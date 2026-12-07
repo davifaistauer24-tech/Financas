@@ -680,3 +680,9 @@ console.log('cartão ritmo', JSON.stringify(res.ritmo.cartao));
   const esp = { 3: [587.71, 990.61, 864.87, 1118.21], 4: [849.68, 982.31, 857.63, 1108.84], 5: [771.95, 984.61, 859.63, 1111.43], 6: [894.83, 972.21, 848.81, 1097.45] };
   Object.keys(esp).forEach((d) => { const l = s.linhas[d - 1]; [l.proj, l.modelo, l.p10, l.p90].forEach((v, i) => { if (Math.abs(v - esp[d][i]) > 0.006) { f++; console.log('DIF previsão dia', d, i, v, esp[d][i]); } }); });
   console.log('Previsão por dia: 16 comparações,', f, 'diferenças'); }
+// Desejos × aba Desejos (gravada 07/12)
+{ const De = require('../src/desejos.js'); const x = De.calcular(dados, res, hoje); let f = 0;
+  const esp = [['Watch8', 'Liberado', 'falta R$ 34 · 43 h de trabalho'], ['Pintar teto', 'Liberado', 'cabe · 10 h de trabalho'], ['Pintar paredes', 'Liberado', 'cabe · 10 h de trabalho']];
+  esp.forEach((e, i) => { const l = x.linhas[i]; if (!l || l.item !== e[0] || l.situacao !== e[1] || l.cabe !== e[2]) { f++; console.log('DIF desejo', i, l); } });
+  if (x.sobra !== 1265.03 || x.valLiberados !== 1899) { f++; console.log('DIF desejos resumo', x.sobra, x.valLiberados); }
+  console.log('Desejos: 5 comparações,', f, 'diferenças'); }

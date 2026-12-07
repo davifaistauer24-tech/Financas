@@ -193,6 +193,16 @@
     if (aba('Carro_Config')) { let on = false; linhas(aba('Carro_Config'), XLSX).forEach((r) => { if (!on) { if (txt(r[0]).trim() === 'Palavra') on = true; return; } if (txt(r[0]).trim()) carroPalavras.push({ palavra: txt(r[0]).trim(), tipo: txt(r[1]).trim() }); }); }
     let estratMeses = 0;
     if (aba('Estratificação')) { const v = linhas(aba('Estratificação'), XLSX)[2]; if (v && isFinite(+v[2]) && +v[2] > 0) estratMeses = +v[2]; }
+    // Desejos: Item | Valor | Prioridade | Adicionado em | (Liberado) | (Faltam) | Decisão | (Situação) | (Cabe?) | Obs. ; faixas em O:P; valor-hora = plan_ValorHoraCent/100
+    const desejos = [], desejosFaixas = [];
+    {
+      const dl = linhas(aba('Desejos'), XLSX); const ci = dl.findIndex((r) => r[1] === 'Item');
+      if (ci >= 0) dl.slice(ci + 1).forEach((r) => { if (r[1] === null || r[1] === '') return; desejos.push({ item: txt(r[1]), valor: num(r[2]), prioridade: txt(r[3]) || 'Média', adicionado: typeof r[4] === 'number' ? serialParaISO(r[4]) : '', decisao: txt(r[7]), obs: txt(r[10]) }); });
+      const fi = dl.findIndex((r) => r[14] === 'Valor a partir de');
+      if (fi >= 0) for (let i = fi + 1; i < dl.length && typeof dl[i][14] === 'number'; i++) desejosFaixas.push({ de: dl[i][14], dias: dl[i][15] });
+    }
+    const vhNome = ((wb.Workbook && wb.Workbook.Names) || []).find((q) => q.Name === 'plan_ValorHoraCent');
+    const valorHora = vhNome && isFinite(+vhNome.Ref) ? +vhNome.Ref / 100 : 0;
     const regrasGrupos = [];
     linhas(aba('Aux_Grupos'), XLSX).slice(1).forEach((r) => { if (txt(r[0]).trim() && txt(r[1]).trim()) regrasGrupos.push({ chave: txt(r[0]), grupo: txt(r[1]).trim(), tipo: txt(r[2]).trim() }); });
     const fotosLiberdade = {};
@@ -351,7 +361,7 @@
     return {
       versao: 1,
       importadoEm: new Date().toISOString(),
-      gastos, renda, entradas: { ajuste, pago }, ganhos, caixinhas, caixinhasPct, planoCongelado, planoDias, orcCfg, regrasGrupos, carroPalavras, estratMeses, fotosLiberdade, fechamentos, fechamentosPlanilha: JSON.parse(JSON.stringify(fechamentos)),
+      gastos, renda, entradas: { ajuste, pago }, ganhos, caixinhas, caixinhasPct, planoCongelado, planoDias, orcCfg, regrasGrupos, carroPalavras, estratMeses, desejos, desejosFaixas, valorHora, fotosLiberdade, fechamentos, fechamentosPlanilha: JSON.parse(JSON.stringify(fechamentos)),
       percentuais, faseProj, caixinhasSaldo, caixinhasDela, caixinhasSaidas, cxOpcoes, acertos, modeloRitmo, ipca, mesesForaModelo, cartoes, temas, tema, assinaturas, assinaturasConfig, premissas: { cvMeses, ticket }, planejados, projecaoPlanilha, ...saudeLib, avisos,
     };
   }
