@@ -1016,8 +1016,9 @@ window.addEventListener('DOMContentLoaded', function () {
 
   // ---------- Supabase (opcional) ----------
   function configSupa() {
-    try { const c = JSON.parse(localStorage.getItem(CHAVE_SUPA) || 'null'); if (c && c.url && c.key) return c; } catch (e) { /* */ }
-    if (window.FINANCAS_CONFIG && window.FINANCAS_CONFIG.url) return window.FINANCAS_CONFIG;
+    const limpa = (c) => { try { return { url: new URL(c.url).origin, key: String(c.key).trim() }; } catch (e) { return null; } };
+    try { const c = JSON.parse(localStorage.getItem(CHAVE_SUPA) || 'null'); if (c && c.url && c.key) return limpa(c); } catch (e) { /* */ }
+    if (window.FINANCAS_CONFIG && window.FINANCAS_CONFIG.url) return limpa(window.FINANCAS_CONFIG);
     return null;
   }
   async function iniciarSupa() {
@@ -1423,7 +1424,8 @@ window.addEventListener('DOMContentLoaded', function () {
       case 'btBackup': baixarBackup(); break;
       case 'btRestaurar': $('#arqJson').click(); break;
       case 'btSupaSalvar': {
-        const url = $('#supaUrl').value.trim().replace(/\/+$/, ''), key = $('#supaKey').value.trim();
+        let url = $('#supaUrl').value.trim(), key = $('#supaKey').value.trim();
+        try { url = new URL(url).origin; } catch (e) { url = ''; }
         if (!/^https:\/\/.+/.test(url) || key.length < 20) { alert('Confira a URL e a chave.'); return; }
         localStorage.setItem(CHAVE_SUPA, JSON.stringify({ url, key })); await iniciarSupa(); render(); break;
       }

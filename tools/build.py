@@ -1,0 +1,34 @@
+import pathlib
+raiz = pathlib.Path(__file__).resolve().parent.parent
+src = raiz/'src'
+css = (src/'style.css').read_text()
+js = '\n'.join((src/f).read_text() for f in ['importer.js','engine.js','app.js'])
+html = f'''<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0f8b8d">
+<title>Minhas finanças</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230f8b8d'/%3E%3Cpath d='M14 44 L28 30 L36 38 L50 20' stroke='white' stroke-width='6' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+<style>
+{css}</style>
+<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js" defer></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js" defer></script>
+<script src="config.js" defer onerror="this.remove()"></script>
+</head>
+<body>
+<main class="app" id="app"></main>
+<button class="fab" id="fab" aria-label="Novo lançamento">+</button>
+<nav class="abas" id="abas"></nav>
+<dialog id="dlg"></dialog>
+<script>
+window.addEventListener('DOMContentLoaded', function () {{
+{js}
+}});
+</script>
+</body>
+</html>
+'''
+(raiz/'index.html').write_text(html)
+print(len(html))
