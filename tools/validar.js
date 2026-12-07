@@ -76,3 +76,49 @@ console.log('cartão ritmo', JSON.stringify(res.ritmo.cartao));
   console.log('parcelas ativas', CT.parcelas(S).length, JSON.stringify(CT.parcelas(S)[0]));
 }
 { const cv = res.custoVida(); console.log('custo de vida', Math.round(cv.vida), 'mínimo', Math.round(cv.minimo), 'básico', Math.round(cv.basico), '(planilha 4020 / 2106 / 1814)'); }
+// Projeção / cartão "Caixinhas até dez/27": app x Projeção!Z3:Z12 e tabela (B:N das linhas 7-18)
+{
+  const Proj = require('../src/projecao.js');
+  const pl = dados.projecaoPlanilha, p = Proj.calcular(dados, res);
+  if (!pl || !p || p.erro) console.log('Projeção do cartão: sem dados para comparar', p && p.erro);
+  else {
+    let dp = 0, n = 0;
+    p.tabela.forEach((t, i) => {
+      const q = pl.tabela[i]; if (!q) { dp++; return; }
+      ['renda', 'inv', 'cx', 'assin', 'parc', 'consumo', 'sobraP10', 'sobraP50', 'sobraP90', 'acuP10', 'acuP50', 'acuP90'].forEach((k) => {
+        n++; if (Math.abs(t[k] - q[k]) > 0.011) { dp++; if (dp < 15) console.log('PROJ-TAB', t.mes, k, 'planilha', q[k], 'app', t[k]); }
+      });
+    });
+    const z = [['faltaP50', Math.round(p.faltaP50), pl.faltaP50], ['faltaP90', Math.round(p.faltaP90), pl.faltaP90], ['pctPlano', p.pctPlano, pl.pctPlano], ['chanceDeficit', p.chanceDeficit, pl.chanceDeficit],
+      ['piorValor', Math.round(p.piorValor), pl.piorValor], ['piorCenario', Math.round(p.piorCenario), pl.piorCenario]];
+    z.forEach(([k, a, b]) => { n++; if (Math.abs(a - b) > 0.0001) { dp++; console.log('PROJ-Z', k, 'planilha', b, 'app', a); } });
+    n++; if (p.texto1 !== pl.texto1.replace(/R\$\s/g, 'R$ ') && p.texto1.replace(/\s+/g, ' ') !== pl.texto1.replace(/\s+/g, ' ')) { dp++; console.log('PROJ-T1', '\n planilha', pl.texto1, '\n app     ', p.texto1); }
+    n++; if (p.texto2.replace(/\s+/g, ' ') !== pl.texto2.replace(/\s+/g, ' ')) { dp++; console.log('PROJ-T2', '\n planilha', pl.texto2, '\n app     ', p.texto2); }
+    console.log('Projeção das caixinhas: comparações', n, 'diferenças', dp, '|', p.texto1);
+  }
+}
+// Ações das parcelas: nenhuma deve quebrar os totais além do esperado
+{
+  const Par = require('../src/parcelas.js'), CT = require('../src/cartoes.js');
+  const clone = () => JSON.parse(JSON.stringify(dados));
+  const S0 = CT.carregar(dados, hoje), ps = CT.parcelas(S0).filter((x) => x.faltam >= 2);
+  let falhas = 0; const ck = (c, m) => { if (!c) { falhas++; console.log('PARCELAS FALHA', m); } };
+  ck(ps.length > 0, 'nenhuma compra com 2+ parcelas a vencer para testar');
+  if (ps.length) {
+    const p = ps[0], soma = (d, ids) => Par.linhas(d, ids).reduce((s, i) => s + d.gastos[i].valor, 0);
+    const tot0 = soma(dados, p), n0 = dados.gastos.length;
+    let d = clone(), r = Par.antecipar(d, p, hoje, p.faltam, 0.01 + Math.round(p.restante * 90) / 100);
+    ck(r.ok && r.qtd === p.faltam, 'antecipar ok'); ck(Par.pendentesAntecipar(d, p, hoje).length === 0, 'antecipar: nada mais a vencer'); ck(Math.abs(soma(d, p) - (tot0 - p.restante + r.pago)) < 0.006, 'antecipar: soma = antes - restante + pago');
+    d = clone(); r = Par.antecipar(d, p, hoje, 1, 0.01 + Math.round(p.valor * 100) / 100 * 0.9);
+    ck(r.ok && r.qtd === 1, 'antecipar 1 parcela'); ck(Par.pendentesAntecipar(d, p, hoje).length === p.faltam - 1, 'antecipar 1: uma sai das futuras');
+    d = clone(); const cartA = d.gastos[Par.linhas(d, p)[0]].forma; r = Par.trocarCartao(d, p);
+    ck(r.ok && Par.linhas(d, p).every((i) => d.gastos[i].forma === r.novo) && r.novo !== cartA, 'trocar cartão');
+    d = clone(); r = Par.renomear(d, p, 'Novo nome teste');
+    ck(r.ok && Par.linhas(d, p).every((i) => d.gastos[i].desc.startsWith('Novo nome teste (')), 'renomear mantém (i/n)');
+    d = clone(); r = Par.cancelar(d, p, hoje);
+    ck(r.ok && r.n === p.faltam && d.gastos.length === n0 - p.faltam && Math.abs(r.soma - p.restante) < 0.006, 'cancelar apaga só as futuras');
+    const Mo = require('../src/engine.js'); Mo.calcular(d, hoje);  // recalcula sem quebrar
+    ck(Par.proximoCodigo(dados) > 'P', 'proximoCodigo'); ck(Par.sufixo('Tablet (3/18)') === ' (3/18)' && Par.sufixo('Sem parcela') === '', 'sufixo');
+  }
+  console.log('Ações das parcelas: falhas', falhas, ps.length ? '| compra testada: ' + ps[0].nome + ' (' + ps[0].faltam + ' a vencer, restante ' + ps[0].restante + ')' : '');
+}

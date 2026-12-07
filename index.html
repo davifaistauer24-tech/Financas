@@ -194,6 +194,8 @@ tr.clicavel { cursor: pointer; }
 @media (min-width: 1000px) and (max-width: 1280px) {
   .kpis { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
+tr.sel td { background: var(--listra); font-weight: 600; }
+.kpi.larga { grid-column: span 2; }
 </style>
 <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js" defer></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js" defer></script>
@@ -443,6 +445,34 @@ window.addEventListener('DOMContentLoaded', function () {
       }
     });
 
+    // Gastos planejados (Aux_Planejados): itens A:O e valores de mês mudados à mão R:T (colunas por rótulo)
+    const planejados = { itens: [], meses: [] };
+    const ap = linhas(aba('Aux_Planejados'), XLSX);
+    if (ap.length) {
+      const cab = ap[0].map((x) => txt(x).trim()), ci = (n, de) => cab.indexOf(n, de || 0);
+      const c = { id: ci('ID'), nome: ci('Nome'), tipo: ci('Tipo'), valor: ci('Valor'), cada: ci('A cada'), ini: ci('Início'), fim: ci('Fim'),
+        grupo: ci('Grupo'), cx: ci('Caixinha'), reaj: ci('Reajuste'), pal: ci('Palavra'), ativo: ci('Ativo'), obs: ci('Obs'), lancar: ci('Lançar'), dia: ci('Dia') };
+      const cm = { id: ci('ID', c.dia + 1), mes: ci('Mês'), valor: ci('Valor', c.dia + 1) };
+      ap.slice(1).forEach((r) => {
+        if (c.id >= 0 && num(r[c.id]) > 0 && txt(r[c.nome]).trim()) planejados.itens.push({
+          id: num(r[c.id]), nome: txt(r[c.nome]).trim(), tipo: txt(r[c.tipo]).trim(), valor: num(r[c.valor]), cada: num(r[c.cada]),
+          ini: mesTexto(r[c.ini]), fim: mesTexto(r[c.fim]), grupo: txt(r[c.grupo]).trim(), caixinha: txt(r[c.cx]).trim(),
+          reajuste: num(r[c.reaj]), palavra: txt(r[c.pal]).trim(), ativo: txt(r[c.ativo]).trim().toLowerCase() !== 'não', obs: txt(r[c.obs]),
+          lancar: txt(r[c.lancar]).trim(), dia: c.dia >= 0 ? num(r[c.dia]) : 0 });
+        if (cm.id >= 0 && cm.mes >= 0 && num(r[cm.id]) > 0 && mesTexto(r[cm.mes]) && r[cm.valor] !== null && r[cm.valor] !== undefined && r[cm.valor] !== '')
+          planejados.meses.push({ id: num(r[cm.id]), mes: mesTexto(r[cm.mes]), valor: num(r[cm.valor]) });
+      });
+    }
+    // Resultado gravado da Projeção (aba Projeção, Z3:Z15, linhas 7-18): o app compara com o que ele calcula
+    let projecaoPlanilha = null;
+    const wp = aba('Projeção');
+    if (wp) {
+      const zv = (n) => (wp['Z' + n] ? wp['Z' + n].v : null);
+      const tab = [];
+      for (let r = 7; r <= 18; r++) { const g = (col) => (wp[col + r] ? wp[col + r].v : null); if (typeof g('M') === 'number') tab.push({ mes: txt(g('A')), renda: g('B'), inv: g('C'), cx: g('D'), assin: g('E'), parc: g('F'), consumo: g('G'), sobraP10: g('H'), sobraP50: g('I'), sobraP90: g('J'), acuP10: g('L'), acuP50: g('M'), acuP90: g('N') }); }
+      if (zv(3)) projecaoPlanilha = { texto1: txt(zv(3)), texto2: txt(zv(4)), faltaP50: zv(6), pctPlano: zv(7), chanceDeficit: zv(8), faltaP90: zv(9), piorMes: txt(zv(10)), piorValor: zv(11), piorCenario: zv(12), tabela: tab };
+    }
+
     if (!gastos.length) avisos.push('Nenhum gasto encontrado na aba Gastos.');
     if (!renda.length) avisos.push('Nenhuma renda encontrada na aba Renda.');
 
@@ -450,7 +480,7 @@ window.addEventListener('DOMContentLoaded', function () {
       versao: 1,
       importadoEm: new Date().toISOString(),
       gastos, renda, entradas: { ajuste, pago }, ganhos, caixinhas, caixinhasPct, planoCongelado,
-      percentuais, faseProj, caixinhasSaldo, acertos, modeloRitmo, ipca, mesesForaModelo, cartoes, temas, tema, assinaturas, premissas: { cvMeses, ticket }, avisos,
+      percentuais, faseProj, caixinhasSaldo, acertos, modeloRitmo, ipca, mesesForaModelo, cartoes, temas, tema, assinaturas, premissas: { cvMeses, ticket }, planejados, projecaoPlanilha, avisos,
     };
   }
 
@@ -1803,6 +1833,461 @@ window.addEventListener('DOMContentLoaded', function () {
   else root.Motor = api;
 })(typeof window !== 'undefined' ? window : globalThis);
 
+// Ações das parcelas — porte de ModuloParcelas (Gastos.xlsm): antecipar, trocar cartão, renomear, cancelar.
+// As parcelas são lançamentos "Descrição (n/m)" em dados.gastos; as ações alteram esses lançamentos
+// (o chamador recalcula). Cada compra é um grupo: o código "parc: P001" das Observações (ou, sem ele,
+// a lista de IDs que Cartoes.parcelas() devolve em p.ids).
+(function (root) {
+  'use strict';
+  const r2 = (x) => (x < 0 ? -1 : 1) * Math.round(Math.abs(x) * 100 + 1e-9) / 100;
+  const mesDe = (iso) => String(iso || '').slice(0, 7);
+  const ehData = (s) => /^\d{4}-\d{2}-\d{2}$/.test(s || '');
+  const depoisDoMes = (data, ref) => ehData(data) && mesDe(data) > mesDe(ref);
+
+  // "parc: P001" nas Observações (ExtrairCodigoParcela)
+  function extrairCodigo(obs) {
+    const s = String(obs || ''), p = s.toLowerCase().indexOf('parc:');
+    if (p < 0) return '';
+    let b = s.slice(p + 5);
+    for (const sep of ['\r', '\n', ';']) { const c = b.indexOf(sep); if (c >= 0) b = b.slice(0, c); }
+    return b.trim().toUpperCase();
+  }
+  // Próximo código livre: maior "P###" + 1 (ProximoCodigoParcela)
+  function proximoCodigo(dados) {
+    let maior = 0;
+    (dados.gastos || []).forEach((g) => { const c = extrairCodigo(g.obs); if (/^P\d+$/.test(c) && +c.slice(1) > maior) maior = +c.slice(1); });
+    return 'P' + String(maior + 1).padStart(3, '0');
+  }
+  // Acrescenta o código na mesma linha, separado por "; " (ObsComCodigoParcela)
+  function obsComCodigo(obs, codigo) {
+    obs = String(obs || '').trim();
+    return obs === '' ? 'parc: ' + codigo : obs + '; parc: ' + codigo;
+  }
+  // " (3/12)" do fim da descrição; "" se não houver (SufixoParcela)
+  function sufixo(d) {
+    d = String(d || '').trim();
+    const p = d.lastIndexOf(' (');
+    if (p > 0 && d.endsWith(')') && /^\d.*\/\d.*$/.test(d.slice(p + 2, d.length - 1))) return d.slice(p);
+    return '';
+  }
+  const descricaoBase = (d) => { d = String(d || '').trim(); return d.slice(0, d.length - sufixo(d).length).trim(); };
+  const numeroParcela = (d) => { const s = sufixo(d); if (!s) return 0; const m = s.slice(2).match(/^\d+/); return m ? +m[0] : 0; };
+
+  // posições em dados.gastos das parcelas do grupo. grupo = { cod, ids } (de Cartoes.parcelas) ou só a lista de IDs.
+  // Com código ("parc: P004") valem TODOS os lançamentos com o código, como no VBA (inclusive uma parcela
+  // lançada em outra forma de pagamento); sem código, os IDs de cartão do grupo.
+  function linhas(dados, grupo) {
+    const cod = grupo && !Array.isArray(grupo) ? grupo.cod : '';
+    const ids = new Set(Array.isArray(grupo) ? grupo : (grupo && grupo.ids) || []);
+    const r = [];
+    (dados.gastos || []).forEach((g, i) => {
+      if (cod ? extrairCodigo(g.obs) === String(cod).toUpperCase() : g.idCartao && ids.has(String(g.idCartao).trim())) r.push(i);
+    });
+    return r;
+  }
+  const ordenarGastos = (dados) => dados.gastos.sort((a, c) => (a.data || '').localeCompare(c.data || ''));
+
+  // ----- Antecipar: as ÚLTIMAS parcelas (a vencer depois do mês do pagamento) vão para a data do pagamento;
+  // com desconto, os valores caem na proporção e o centavo da divisão fica na última.
+  function pendentesAntecipar(dados, ids, dataPag) {
+    return linhas(dados, ids).filter((i) => depoisDoMes(dados.gastos[i].data, dataPag))
+      .sort((a, b) => numeroParcela(dados.gastos[a].desc) - numeroParcela(dados.gastos[b].desc));
+  }
+  function planoAntecipar(dados, ids, dataPag, qtd) {
+    if (!ehData(dataPag)) return { erro: 'Data inválida.' };
+    const pend = pendentesAntecipar(dados, ids, dataPag);
+    if (!pend.length) return { erro: 'Não há parcelas depois de ' + dataPag.slice(5, 7) + '/' + dataPag.slice(0, 4) + '.', pend };
+    qtd = Math.trunc(+qtd);
+    if (!(qtd >= 1 && qtd <= pend.length)) return { erro: 'Escolha de 1 a ' + pend.length + '.', pend };
+    const alvo = pend.slice(pend.length - qtd);
+    const soma = r2(alvo.reduce((s, i) => s + (+dados.gastos[i].valor || 0), 0));
+    return { pend, alvo, soma, de: numeroParcela(dados.gastos[alvo[0]].desc), ate: numeroParcela(dados.gastos[alvo[alvo.length - 1]].desc) };
+  }
+  function antecipar(dados, ids, dataPag, qtd, pago) {
+    const pl = planoAntecipar(dados, ids, dataPag, qtd);
+    if (pl.erro) return pl;
+    if (!(pago > 0)) return { erro: 'Valor inválido.' };
+    let acum = 0;
+    pl.alvo.forEach((i, k) => {
+      const g = dados.gastos[i];
+      const v = k < pl.alvo.length - 1 ? r2((+g.valor || 0) * pago / pl.soma) : r2(pago - acum);
+      acum += v;
+      g.data = dataPag; g.valor = v;
+    });
+    ordenarGastos(dados);
+    return { ok: true, qtd: pl.alvo.length, de: pl.de, ate: pl.ate, soma: pl.soma, pago, desconto: r2(pl.soma - pago) };
+  }
+
+  // ----- Trocar cartão (BTG <-> Nubank): todas as parcelas, inclusive as já pagas
+  function cartaoDestino(dados, ids) {
+    const l = linhas(dados, ids); if (!l.length) return null;
+    const atual = String(dados.gastos[l[0]].forma || '').trim();
+    return { atual, novo: /nubank/i.test(atual) ? 'Cartão BTG' : 'Cartão Nubank', n: l.length };
+  }
+  function trocarCartao(dados, ids) {
+    const d = cartaoDestino(dados, ids); if (!d) return { erro: 'Nenhuma parcela encontrada.' };
+    linhas(dados, ids).forEach((i) => { dados.gastos[i].forma = d.novo; });
+    return { ok: true, ...d };
+  }
+
+  // ----- Renomear: troca a descrição de todas as parcelas, mantendo o "(i/n)"
+  function nomeAtual(dados, ids) { const l = linhas(dados, ids); return l.length ? descricaoBase(dados.gastos[l[0]].desc) : ''; }
+  function renomear(dados, ids, novo) {
+    novo = String(novo || '').trim();
+    const l = linhas(dados, ids); if (!l.length) return { erro: 'Nenhuma parcela encontrada.' };
+    if (novo === '' || novo === descricaoBase(dados.gastos[l[0]].desc)) return { erro: 'Nada a mudar.' };
+    l.forEach((i) => { const g = dados.gastos[i]; g.desc = novo + sufixo(g.desc); });
+    return { ok: true, novo, n: l.length };
+  }
+
+  // ----- Cancelar: apaga as parcelas depois do mês de hoje (as deste mês e anteriores ficam)
+  function futurasCancelar(dados, ids, hoje) {
+    const fut = linhas(dados, ids).filter((i) => depoisDoMes(dados.gastos[i].data, hoje));
+    return { fut, soma: r2(fut.reduce((s, i) => s + (+dados.gastos[i].valor || 0), 0)) };
+  }
+  function cancelar(dados, ids, hoje) {
+    const { fut, soma } = futurasCancelar(dados, ids, hoje);
+    if (!fut.length) return { erro: 'Não há parcelas depois deste mês.' };
+    const set = new Set(fut);
+    dados.gastos = dados.gastos.filter((g, i) => !set.has(i));
+    return { ok: true, n: fut.length, soma };
+  }
+
+  const api = { extrairCodigo, proximoCodigo, obsComCodigo, sufixo, descricaoBase, numeroParcela, linhas, pendentesAntecipar, planoAntecipar,
+    antecipar, cartaoDestino, trocarCartao, nomeAtual, renomear, futurasCancelar, cancelar };
+  if (typeof module !== 'undefined' && module.exports) module.exports = api;
+  else root.Parcelas = api;
+})(typeof window !== 'undefined' ? window : globalThis);
+
+// Projeção de 12 meses (Monte Carlo) e plano das caixinhas — porte de ModuloProjecao.AtualizarProjecao
+// (+ ModeloMesInteiro, PesoMesHist, PercentilPonderado, PlanCompromissoMes/PlanRealizadoMeses do ModuloPlanejados).
+// Alimenta o cartão "Caixinhas até dez/27" do Consolidado (Projeção!Z3:Z12 na planilha).
+// 1.000 cenários com a mesma semente (Randomize 42): o gerador reproduz o Rnd do VBA bit a bit.
+(function (root) {
+  'use strict';
+  const N_MESES = 12, N_CEN = 1000;
+  const MES_INICIO_HIST = '2026-02', HIST_MEIA_VIDA = 3, MES_INICIO_CURVA = '2026-09';
+  const r2 = (x) => (x < 0 ? -1 : 1) * Math.round(Math.abs(x) * 100 + 1e-9) / 100;
+  const roundXL = (x) => (x < 0 ? -1 : 1) * Math.round(Math.abs(x) + 1e-9);
+  const somaMes = (k, n) => { let a = +k.slice(0, 4), m = +k.slice(5, 7) - 1 + n; a += Math.floor(m / 12); m = ((m % 12) + 12) % 12; return a + '-' + String(m + 1).padStart(2, '0'); };
+  const difMeses = (a, b) => (+b.slice(0, 4) * 12 + +b.slice(5, 7)) - (+a.slice(0, 4) * 12 + +a.slice(5, 7));
+  const add = (o, k, v) => { o[k] = (o[k] || 0) + v; };
+  const tem = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
+  const MESES = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
+  const nomeMesCurto = (k) => MESES[+k.slice(5, 7) - 1] + '/' + k.slice(2, 4);
+  const rs0 = (v) => (v < 0 ? '-R$ ' : 'R$ ') + Math.abs(Math.round(v)).toLocaleString('pt-BR');
+  const pct0 = (v) => Math.round(v * 100) + '%';
+
+  // ---------- Rnd do VBA (gerador congruencial de 24 bits) ----------
+  // Rnd -1 : Randomize 42 deixa a semente em 0x404586 (os 16 bits do meio vêm do 42 como Double; achada
+  // varrendo as 2^24 sementes contra a tabela gravada da planilha: só esta reproduz os 36 percentis).
+  // Cada Rnd = semente (semente*1140671485 + 12820163) mod 2^24, devolvida / 2^24.
+  const SEMENTE_42 = 0x404586;
+  function criarRnd() {
+    let seed = SEMENTE_42;
+    return () => {
+      // (seed * 1140671485 + 12820163) mod 2^24, sem estourar 2^53 (1140671485 mod 2^24 = 0xFD43FD)
+      seed = ((((seed * 0xFD4) % 4096) * 4096 + seed * 0x3FD + 12820163) % 16777216);
+      return seed / 16777216;
+    };
+  }
+
+  // ---------- percentis ----------
+  function percentilOrd(v, p) {                 // v ordenado, interpolação linear
+    const n = v.length; if (n === 1) return v[0];
+    const pos = p * (n - 1), lo = Math.floor(pos), fr = pos - lo;
+    return lo >= n - 1 ? v[n - 1] : v[lo] + fr * (v[lo + 1] - v[lo]);
+  }
+  function percentilPonderado(v, w, n, p) {
+    if (n < 1) return 0;
+    const pares = []; let total = 0;
+    for (let i = 0; i < n; i++) { const pw = Math.max(0, w[i]); pares.push([v[i], pw]); total += pw; }
+    if (total <= 0) return 0;
+    pares.sort((a, b) => a[0] - b[0]);
+    let acum = 0, meioAnt = 0;
+    for (let i = 0; i < n; i++) {
+      const meio = (acum + pares[i][1] / 2) / total;
+      if (p <= meio) {
+        if (i === 0) return pares[0][0];
+        if (meio > meioAnt) return pares[i - 1][0] + (p - meioAnt) / (meio - meioAnt) * (pares[i][0] - pares[i - 1][0]);
+        return pares[i][0];
+      }
+      meioAnt = meio; acum += pares[i][1];
+    }
+    return pares[n - 1][0];
+  }
+  const ordenar = (v) => Float64Array.from(v).sort();
+
+  // ---------- Planejados (ModuloPlanejados) ----------
+  const normTxt = (s) => String(s || '').trim().toLowerCase().replace(/[áàâãä]/g, 'a').replace(/[éèêë]/g, 'e').replace(/[íìîï]/g, 'i').replace(/[óòôõö]/g, 'o').replace(/[úùûü]/g, 'u').replace(/ç/g, 'c').replace(/ñ/g, 'n');
+  function criarPlan(dados) {
+    const P = dados.planejados || { itens: [], meses: [] };
+    const itens = P.itens.map((x) => {
+      const it = { ...x };
+      if (it.tipo === 'Anual') it.cada = 12; else if (it.tipo === 'Recorrente' && it.cada < 1) it.cada = 1;
+      return it;
+    });
+    const mudados = {}; P.meses.forEach((m) => { mudados[m.id + '|' + m.mes] = m.valor; });
+    const idxDoId = (id) => itens.findIndex((x) => x.id === id);
+    function valorMes(i, chave) {
+      const it = itens[i]; if (!it || !it.ativo) return 0;
+      const k = it.id + '|' + chave;
+      if (tem(mudados, k)) return mudados[k];
+      if (!it.ini || chave < it.ini) return 0;
+      if (it.fim && chave > it.fim) return 0;
+      const n = difMeses(it.ini, chave);
+      if (it.tipo === 'Provisão') { if (n !== 0) return 0; } else { if (it.cada < 1 || n % it.cada !== 0) return 0; }
+      const anos = +chave.slice(0, 4) - +it.ini.slice(0, 4);
+      return it.valor * Math.pow(1 + it.reajuste, anos > 0 ? anos : 0);
+    }
+    const tagReal = (obs) => { const o = String(obs || ''), p = o.toLowerCase().indexOf('planejado #'); if (p < 0) return 0; const m = o.slice(p + 11).match(/^\s*(\d+)/); return m ? +m[1] : 0; };
+    // realizado por mês e por item (consumo sem parcela e sem gasto pago por caixinha)
+    function realizadoMeses(base, mesIni, mesFim, soReais, semPagoCx) {
+      const res = {};
+      if (!itens.length) return res;
+      const pals = itens.map((it) => (it.ativo ? normTxt(it.palavra || it.nome) : ''));
+      base.g.forEach((b) => {
+        if (!b.ok || b.mes < mesIni || b.mes > mesFim) return;
+        if (semPagoCx && b.pagoCx) return;
+        if (b.tipo !== 'Consumo' || b.parcela) return;
+        let tx = normTxt(b.desc + ' ' + b.obs);
+        const v = b.valor, ch = b.mes;
+        const soma = (i) => { add(res, ch, v); add(res, ch + '|' + i, v); };
+        if (b.planId === 0) {
+          const t = tagReal(b.obs), i = idxDoId(t);
+          if (t > 0 && i >= 0) { if (itens[i].ativo) soma(i); tx = ''; }
+        }
+        if (b.planId > 0) {
+          tx = ''; const i = idxDoId(b.planId);
+          if (i >= 0 && !soReais && itens[i].ativo) soma(i);
+        }
+        if (tx !== '') for (let i = 0; i < itens.length; i++) if (pals[i] !== '' && tx.includes(pals[i])) { soma(i); break; }
+      });
+      return res;
+    }
+    function compromissoMes(chave, reais) {
+      let s = 0;
+      itens.forEach((it, i) => {
+        if (!it.ativo || it.caixinha) return;
+        const p = valorMes(i, chave), rl = reais && tem(reais, chave + '|' + i) ? reais[chave + '|' + i] : 0;
+        s += rl > p ? rl : p;
+      });
+      return s;
+    }
+    return { itens, valorMes, realizadoMeses, compromissoMes };
+  }
+
+  // ---------- Modelo do mês inteiro (ModuloProjecao.ModeloMesInteiro) ----------
+  function modeloMesInteiro(hist, histCh, n, pesoMes) {
+    if (n < 4) return null;
+    const erros = [], pesos = [];
+    let maeM = 0, maeN = 0;
+    for (let k = 0; k < n; k++) {
+      let sw = 0, s = 0;
+      for (let j = k + 1; j < n; j++) { const w = Math.pow(0.5, (difMeses(histCh[j], histCh[k]) - 1) / HIST_MEIA_VIDA); sw += w; s += w * hist[j]; }
+      if (n - 1 - k >= 3 && sw > 0) {
+        const prev = s / sw;
+        erros.push(hist[k] - prev);
+        let pk = pesoMes(histCh[k]); if (pk <= 0) pk = 0.01; pesos.push(pk);
+        maeM += Math.abs(hist[k] - prev); maeN += Math.abs(hist[k] - hist[k + 1]);
+      }
+    }
+    const nE = erros.length; if (nE < 3) return null;
+    let sw = 0, s = 0;
+    for (let k = 0; k < n; k++) { const w = pesoMes(histCh[k]); sw += w; s += w * hist[k]; }
+    if (sw <= 0) return null;
+    let dentro = 0;
+    if (nE >= 4) for (let k = 0; k < nE; k++) {
+      const o = [], wo = [];
+      for (let j = 0; j < nE; j++) if (j !== k) { o.push(erros[j]); wo.push(pesos[j]); }
+      const lo = percentilPonderado(o, wo, nE - 1, 0.1), hi = percentilPonderado(o, wo, nE - 1, 0.9);
+      if (erros[k] >= lo && erros[k] <= hi) dentro++;
+    }
+    return { centro: s / sw, erros, pesos, nE, maeM: maeM / nE, maeN: maeN / nE, dentro };
+  }
+
+  // ---------- Projeção ----------
+  // res = Motor.calcular(dados, hoje). Devolve null com { erro } se faltar histórico.
+  function calcular(dados, res, opts) {
+    opts = opts || {};
+    const hoje = res.hoje, cur = hoje.slice(0, 7), base = res.base, renda = res.renda, plano = res.plano;
+    const chaves = []; for (let m = 1; m <= N_MESES; m++) chaves.push(somaMes(cur, m));
+    const idxFut = {}; chaves.forEach((c, i) => { idxFut[c] = i; });
+    const zeros = () => new Array(N_MESES).fill(0);
+    const assin = zeros(), invAp = zeros(), invRes = zeros(), cxLanc = zeros(), parc = zeros(), varLanc = zeros(), pagoCxFut = zeros();
+    const histVar = {}, varDia = {};
+    let curLanc = 0;
+    const fora = ';' + String(dados.mesesForaModelo || '') + ';';
+    const pesoMes = (ch) => {
+      if (ch < MES_INICIO_HIST || ch >= cur) return 0;
+      if (fora.includes(';' + ch + ';')) return 0;
+      const idade = Math.max(0, difMeses(ch, cur));
+      return Math.pow(0.5, idade / HIST_MEIA_VIDA);
+    };
+    base.g.forEach((b) => {
+      if (!b.ok) return;
+      const ch = b.mes, v = b.valor;
+      if (ch === cur && b.tipo === 'Consumo' && !b.parcela && !b.pagoCx) curLanc += v;
+      if (ch < cur && b.tipo === 'Consumo' && !b.parcela && !b.pagoCx) {
+        if (ch >= MES_INICIO_HIST) add(histVar, ch, v);
+        if (ch >= MES_INICIO_CURVA) add(varDia, b.data, v);
+      }
+      if (tem(idxFut, ch)) {
+        const m = idxFut[ch];
+        switch (b.tipo) {
+          case 'Assinatura': assin[m] += v; break;
+          case 'Aporte': invAp[m] += v; break;
+          case 'Resgate': invRes[m] += v; break;
+          case 'Caixinha': case 'Resgate de caixinha': cxLanc[m] += v; break;
+          case 'Consumo': if (b.parcela) parc[m] += v; else if (b.pagoCx) pagoCxFut[m] += v; else varLanc[m] += v; break;
+          default:
+        }
+      }
+    });
+
+    // planejados: tira do histórico o que já foi gasto com eles; cada mês futuro ganha o planejado
+    const pl = criarPlan(dados), planM = zeros();
+    let planTotal = 0;
+    if (pl.itens.length) {
+      const reais = pl.realizadoMeses(base, somaMes(cur, -12), chaves[N_MESES - 1], false, true);
+      for (let k = 1; k <= 12; k++) {
+        const ch = somaMes(cur, -k);
+        if (tem(histVar, ch) && tem(reais, ch)) { histVar[ch] -= reais[ch]; if (histVar[ch] < 0) histVar[ch] = 0; }
+      }
+      if (tem(reais, cur)) curLanc -= reais[cur];
+      if (curLanc < 0) curLanc = 0;
+      for (let m = 0; m < N_MESES; m++) {
+        planM[m] = pl.compromissoMes(chaves[m], reais); planTotal += planM[m];
+        varLanc[m] -= tem(reais, chaves[m]) ? reais[chaves[m]] : 0;
+        if (varLanc[m] < 0) varLanc[m] = 0;
+      }
+    }
+
+    // histórico de consumo: meses completos (último fechado primeiro)
+    let hist = [], pesoH = [], histCh = [];
+    for (let k = 1; k <= 12; k++) {
+      const ch = somaMes(cur, -k);
+      if (tem(histVar, ch) && pesoMes(ch) > 0) { hist.push(histVar[ch]); pesoH.push(pesoMes(ch)); histCh.push(ch); }
+    }
+    if (hist.length < 3) return { erro: 'Preciso de pelo menos 3 meses completos de consumo para projetar.' };
+    const nHistMeses = hist.length, histIni = histCh[histCh.length - 1], histFim = histCh[0];
+    const mm = modeloMesInteiro(hist, histCh, hist.length, pesoMes);
+    let modeloOk = false, bt = null;
+    if (mm) {
+      modeloOk = true; bt = { mae: mm.maeM, maeIngenuo: mm.maeN, dentro: mm.dentro, n: mm.nE };
+      hist = mm.erros.map((e) => Math.max(0, mm.centro + e)); pesoH = mm.pesos.slice();
+    }
+    const nHist = hist.length, cumH = []; let somaPesoH = 0;
+    for (let k = 0; k < nHist; k++) { somaPesoH += pesoH[k]; cumH.push(somaPesoH); }
+
+    // renda (Painel mensal) e saldo inicial
+    const pm = {}; res.painel.forEach((l) => { pm[l.mes] = l; });
+    let ultimaRenda = 0, sobraCur = 0, arrastoProx = 0;
+    if (pm[cur]) { ultimaRenda = pm[cur].renda; sobraCur = pm[cur].sobra; }
+    const rendaM = zeros();
+    for (let m = 0; m < N_MESES; m++) {
+      const l = pm[chaves[m]];
+      if (l) { if (l.renda > 0) ultimaRenda = l.renda; if (m === 0) arrastoProx = l.arrasto; }
+      rendaM[m] = ultimaRenda;
+    }
+    // resto do mês atual: o que o Modelo do Ritmo ainda espera; sem ele, a curva típica
+    const rc = res.ritmo && res.ritmo.meses && res.ritmo.meses[cur];
+    let restanteCur, restModelo = false;
+    if (rc && typeof rc.restantePrevisto === 'number') { restanteCur = r2(rc.restantePrevisto); restModelo = true; }  // a planilha guarda o resto previsto com 2 casas (bd_RestantePrevisto)
+    else {
+      const fr = +hoje.slice(8, 10) / new Date(Date.UTC(+cur.slice(0, 4), +cur.slice(5, 7), 0)).getUTCDate(), v = [];
+      for (let k = 1; k <= 12; k++) {
+        const ini = somaMes(cur, -k); if (ini < MES_INICIO_CURVA) break;
+        const diasT = new Date(Date.UTC(+ini.slice(0, 4), +ini.slice(5, 7), 0)).getUTCDate(), diaEq = roundXL(fr * diasT);
+        let resto = 0, td = false;
+        for (let d = 1; d <= diasT; d++) { const c = ini + '-' + String(d).padStart(2, '0'); if (tem(varDia, c)) { td = true; if (d > diaEq) resto += varDia[c]; } }
+        if (td) v.push(resto);
+      }
+      if (v.length >= 3) restanteCur = percentilOrd(ordenar(v), 0.5);
+      else restanteCur = percentilPonderado(hist, pesoH, nHist, 0.5) * (1 - fr);
+    }
+    // arrasto: tudo o que a cascata empurrou para depois deste mês
+    let arr = 0;
+    (res.distribuicao || []).forEach((d) => { if (d.mes > cur && d.data && d.data.slice(0, 7) <= cur && d.tipo === 'Consumo') arr += d.valor; });
+    if (arr > arrastoProx) arrastoProx = arr;
+    const s0 = sobraCur - arrastoProx - restanteCur;
+
+    // investimentos: o maior entre o lançado e o plano da aba Renda
+    const inv = zeros(), invProj = new Array(N_MESES).fill(false);
+    for (let m = 0; m < N_MESES; m++) {
+      const p = renda.planoInvestimentoMes(chaves[m]);
+      let planoInv;
+      if (p) planoInv = p.plano + invRes[m];
+      else { let pc = renda.pctSalarioVigente(chaves[m]).pct; if (pc < 0.25) pc = 0.25; planoInv = pc * rendaM[m] + invRes[m]; }
+      if (invAp[m] > 0 && invAp[m] + invRes[m] >= planoInv) inv[m] = invAp[m] + invRes[m]; else { inv[m] = planoInv; invProj[m] = true; }
+    }
+    // caixinhas: lançadas + previstas pelo plano futuro
+    const cx = zeros();
+    for (let m = 0; m < N_MESES; m++) { cx[m] = cxLanc[m]; const pf = plano[chaves[m]]; if (pf && pf.cx > 0) cx[m] += r2(pf.cx); }
+
+    // cenários
+    const det = zeros(); let totPlano = 0;
+    for (let m = 0; m < N_MESES; m++) { det[m] = rendaM[m] - inv[m] - cx[m] - assin[m] - parc[m]; if (cx[m] > 0) totPlano += cx[m]; }
+    const rnd = (opts.rnd || criarRnd)();
+    const faltaC = new Float64Array(N_CEN), minCs = new Float64Array(N_CEN);
+    const sob = [], acu = [], carM = [];
+    for (let m = 0; m < N_MESES; m++) { sob.push(new Float64Array(N_CEN)); acu.push(new Float64Array(N_CEN)); carM.push(new Float64Array(N_CEN)); }
+    let nDef = 0;
+    for (let c = 0; c < N_CEN; c++) {
+      let acumulado = s0, carry = s0, falta = 0, minC = 0;
+      for (let m = 0; m < N_MESES; m++) {
+        const u = rnd() * somaPesoH;
+        let k = 0; while (k < nHist - 1) { if (u < cumH[k]) break; k++; }
+        let consumo = hist[k]; if (varLanc[m] > consumo) consumo = varLanc[m];
+        consumo = consumo + planM[m] + pagoCxFut[m];
+        sob[m][c] = det[m] - consumo; acumulado += sob[m][c]; acu[m][c] = acumulado;
+        const disp = carry + rendaM[m] - inv[m] - assin[m] - parc[m] - consumo;
+        let cxReal;
+        if (cx[m] <= 0) cxReal = cx[m]; else if (disp >= cx[m]) cxReal = cx[m]; else if (disp > 0) cxReal = disp; else cxReal = 0;
+        falta += cx[m] - cxReal; carry = disp - cxReal; carM[m][c] = carry; if (carry < minC) minC = carry;
+      }
+      faltaC[c] = falta; minCs[c] = minC; if (minC < -0.5) nDef++;
+    }
+    const fS = ordenar(faltaC);
+    const faltaP50 = percentilOrd(fS, 0.5), faltaP90 = percentilOrd(fS, 0.9);
+    const pctPlano = totPlano > 0 ? 1 - faltaP50 / totPlano : 1, chanceDeficit = nDef / N_CEN;
+    const piorCenario = percentilOrd(ordenar(minCs), 0.5);
+    let piorMes = '', piorValor = 0;
+    for (let m = 0; m < N_MESES; m++) { const md = percentilOrd(ordenar(carM[m]), 0.5); if (md < piorValor - 0.5) { piorValor = md; piorMes = nomeMesCurto(chaves[m]); } }
+
+    // tabela (percentis do saldo acumulado e da sobra)
+    const tabela = [];
+    for (let m = 0; m < N_MESES; m++) {
+      const a = ordenar(acu[m]);
+      const cenMes = hist.map((h) => det[m] - planM[m] - pagoCxFut[m] - (varLanc[m] > h ? varLanc[m] : h));
+      const sP = (p) => percentilPonderado(cenMes, pesoH, nHist, p);
+      tabela.push({ mes: nomeMesCurto(chaves[m]), renda: rendaM[m], inv: inv[m], cx: cx[m], assin: assin[m], parc: parc[m],
+        consumo: det[m] - sP(0.5), sobraP10: sP(0.1), sobraP50: sP(0.5), sobraP90: sP(0.9),
+        acuP10: percentilOrd(a, 0.1), acuP50: percentilOrd(a, 0.5), acuP90: percentilOrd(a, 0.9) });
+    }
+    const fim = tabela[N_MESES - 1].mes;
+    // texto do cartão (TextosResumo)
+    let t1 = 'Caixinhas até ' + fim + ': ';
+    if (Math.round(faltaP50) < 1 && faltaP50 < 1) t1 += 'o plano cabe inteiro (mediana)';
+    else t1 += 'recebem ' + pct0(pctPlano) + ' do plano  ·  -' + rs0(faltaP50) + ' (mediana; até -' + rs0(faltaP90) + ')';
+    let t2 = 'Faltar dinheiro em algum mês, mesmo sem caixinhas: ' + pct0(chanceDeficit);
+    if (piorMes) t2 += '  ·  pior mês típico: ' + piorMes + ' ' + rs0(piorValor);
+    else if (faltaP50 >= 1) t2 += '  ·  para cumprir: ' + rs0(faltaP50 / N_MESES) + '/mês a menos de consumo';
+    const alerta = faltaP50 >= 1 || chanceDeficit >= 0.1;
+    if (chanceDeficit >= 0.5) {
+      t2 = t1.replace('Caixinhas até ', 'Plano das caixinhas até ');
+      t1 = piorMes ? 'Falta dinheiro: ' + rs0(piorValor) + ' em ' + piorMes + ' (saldo típico)  ·  chance ' + pct0(chanceDeficit)
+        : 'Falta dinheiro até ' + fim + ': pior saldo típico ' + rs0(piorCenario) + '  ·  chance ' + pct0(chanceDeficit);
+    }
+    return { fim, texto1: t1, texto2: t2, alerta, faltaP50, faltaP90, pctPlano, chanceDeficit, piorMes, piorValor, piorCenario, totPlano,
+      s0, sobraCur, arrastoProx, restanteCur, restModelo, planTotal, nHist: nHistMeses, histIni, histFim, modeloOk, bt, tabela };
+  }
+
+  const api = { calcular, criarRnd, percentilOrd, percentilPonderado };
+  if (typeof module !== 'undefined' && module.exports) module.exports = api;
+  else root.Projecao = api;
+})(typeof window !== 'undefined' ? window : globalThis);
+
 /* Minhas finanças — app web (porte do Gastos.xlsm). Sem framework. */
 (function () {
   'use strict';
@@ -1862,6 +2347,7 @@ window.addEventListener('DOMContentLoaded', function () {
     try {
       if (Cartoes.atribuirIDs(E.dados)) salvarLocal();       // compra nova no cartão ganha ID (AtribuirIDs)
       E.res = Motor.calcular(E.dados, E.hoje);
+      try { E.proj = Projecao.calcular(E.dados, E.res); } catch (e) { console.error(e); E.proj = null; }
       // trocas de fase do Ritmo pela previsão ficam guardadas (bd_FaseProj da planilha)
       const fp = E.res.ritmo && E.res.ritmo.faseProjNovo;
       if (fp !== undefined && fp !== (E.dados.faseProj || '')) { E.dados.faseProj = fp; salvarLocal(); agendarEnvio(); }
@@ -2082,6 +2568,7 @@ window.addEventListener('DOMContentLoaded', function () {
       const fat = S.cartoes.reduce((s, c) => s + Cartoes.resumo(S, c).fatura, 0);
       h += kpi('Cartões · em aberto', brl(ab), (ab >= 0.005 ? 'falta pagar' : 'nada em aberto ✓') + ' · fatura de ' + MESES[+mesHoje.slice(5) - 1].slice(0, 3) + ' ' + brl(fat) + (partes.length ? '<br>' + partes.join(' · ') : ''), ab >= 0.005, 'cartoes', 'Clique: pagar e conferir');
     } else if (lp) h += kpi('Fatura esperada', brl(lp.faturaEsperada), 'BTG ' + brl(lp.cartaoBTG) + ' · Nubank ' + brl(lp.cartaoNubank), false, 'cartoes');
+    h += cartaoProjecao();
     h += '</div>';
 
     // meio: Ritmo (ou Cascata do mês futuro) + Orçamento | área da direita
@@ -2305,9 +2792,63 @@ window.addEventListener('DOMContentLoaded', function () {
   }
   function corpoParcelas(S) {
     const ps = Cartoes.parcelas(S), tot = ps.reduce((s, p) => s + p.restante, 0);
-    return `<div class="det">${ps.length} compra(s) parcelada(s) em andamento · falta pagar ${brl2(tot)} depois deste mês. (Antecipar, trocar cartão e cancelar: por enquanto na planilha.)</div>
-      <div class="rolar" style="margin-top:8px"><table><thead><tr><th>Compra</th><th>Cartão</th><th>Parcela</th><th>Valor</th><th>Faltam</th><th>Restante</th><th>Até</th></tr></thead><tbody>
-      ${ps.map((p) => `<tr><td>${esc(p.nome)}${p.adiant ? ' <span class="etq">' + p.adiant + ' adiantada</span>' : ''}</td><td>${esc(p.card)}</td><td>${p.atual}</td><td>${brl2(p.valor)}</td><td>${p.faltam || 'última'}</td><td>${brl2(p.restante)}</td><td>${mesCurto(p.fim.slice(0, 7))}</td></tr>`).join('') || '<tr><td colspan="7">Nenhuma compra parcelada em andamento.</td></tr>'}</tbody></table></div>`;
+    const chave = (p) => p.cod || p.ids[0];
+    if (E.ct.selP && !ps.some((p) => chave(p) === E.ct.selP)) E.ct.selP = '';
+    const sel = !!E.ct.selP, b = (a, t, dica) => `<button class="btn peq" data-pacao="${a}" title="${esc(dica)}"${sel ? '' : ' disabled'}>${t}</button>`;
+    return `<div class="det">${ps.length} compra(s) parcelada(s) em andamento · falta pagar ${brl2(tot)} depois deste mês. Toque numa compra e use os botões.</div>
+      <div class="rolar" style="margin-top:8px"><table id="tbParcelas"><thead><tr><th></th><th>Compra</th><th>Cartão</th><th>Parcela</th><th>Valor</th><th>Faltam</th><th>Restante</th><th>Até</th></tr></thead><tbody>
+      ${ps.map((p) => `<tr class="clicavel${chave(p) === E.ct.selP ? ' sel' : ''}" data-selp="${esc(chave(p))}"><td>${chave(p) === E.ct.selP ? '●' : '○'}</td><td>${esc(p.nome)}${p.adiant ? ' <span class="etq">' + p.adiant + ' adiantada</span>' : ''}</td><td>${esc(p.card)}</td><td>${p.atual}</td><td>${brl2(p.valor)}</td><td>${p.faltam || 'última'}</td><td>${brl2(p.restante)}</td><td>${mesCurto(p.fim.slice(0, 7))}</td></tr>`).join('') || '<tr><td colspan="8">Nenhuma compra parcelada em andamento.</td></tr>'}</tbody></table></div>
+      <div class="ct-barra" style="margin-top:8px">${b('ant', 'Antecipar', 'Traz as últimas parcelas para a data do pagamento (com desconto, se houver)')}${b('tro', 'Trocar cartão', 'Move todas as parcelas para o outro cartão')}${b('ren', 'Renomear', 'Troca a descrição de todas as parcelas')}${b('can', 'Cancelar compra', 'Apaga as parcelas que ainda não venceram')}</div>`;
+  }
+  // ações das parcelas (ModuloParcelas.ParcelaAcao): alteram os lançamentos "(n/m)" e recalculam
+  function parcelaSelecionada() {
+    const S = Cartoes.carregar(E.dados, E.hoje), p = Cartoes.parcelas(S).find((x) => (x.cod || x.ids[0]) === E.ct.selP);
+    return p || null;
+  }
+  function acaoParcela(a) {
+    const p = parcelaSelecionada();
+    if (!p) { E.ct.msg = 'Escolha uma compra na lista.'; render(); return; }
+    const fim = (r, txt) => { if (r.erro) { alert(r.erro); return; } E.ct.msg = txt; E.ct.chave = null; mudou(); };
+    if (a === 'tro') {
+      const d = Parcelas.cartaoDestino(E.dados, p);
+      if (!d || !confirm('Mover as ' + d.n + ' parcelas (inclusive as já pagas) de ' + d.atual + ' para ' + d.novo + '?')) return;
+      const r = Parcelas.trocarCartao(E.dados, p); fim(r, 'Parcelas movidas para ' + r.novo + '.');
+    } else if (a === 'can') {
+      const c = Parcelas.futurasCancelar(E.dados, p, E.hoje);
+      if (!c.fut.length) { alert('Não há parcelas depois deste mês.'); return; }
+      if (!confirm('Apagar as ' + c.fut.length + ' parcelas a partir de ' + Motor.somaMes(E.hoje.slice(0, 7), 1).split('-').reverse().join('/') + ' (' + brl2(c.soma) + ')?\nAs deste mês e anteriores ficam.')) return;
+      const r = Parcelas.cancelar(E.dados, p, E.hoje); fim(r, r.n + ' parcelas apagadas.');
+    } else if (a === 'ren') {
+      const d = $('#dlg'); d.className = '';
+      d.innerHTML = `<form class="form" method="dialog" id="fmPar"><h3>Renomear compra</h3><label>Nova descrição (o (i/n) é mantido)<input name="nome" required value="${esc(Parcelas.nomeAtual(E.dados, p))}" autocomplete="off"></label>
+        <div class="botoes"><button type="button" class="btn" id="btCancelar">Cancelar</button><button class="btn pri">Renomear</button></div></form>`;
+      d.showModal(); $('#btCancelar', d).onclick = () => d.close();
+      $('#fmPar', d).onsubmit = (ev) => { ev.preventDefault(); const r = Parcelas.renomear(E.dados, p, new FormData(ev.target).get('nome')); if (r.erro) { d.close(); return; } d.close(); fim(r, 'Descrição trocada.'); };
+    } else if (a === 'ant') {
+      const d = $('#dlg'); d.className = '';
+      d.innerHTML = `<form class="form" method="dialog" id="fmPar"><h3>Antecipar parcelas · ${esc(p.nome)}</h3>
+        <label>Data do pagamento antecipado<input name="data" type="date" required value="${E.hoje}"></label>
+        <label>Quantas parcelas antecipar (as últimas)<input name="qtd" type="number" min="1" step="1" required value="1"></label>
+        <label>Valor pago pelas parcelas (R$)<input name="pago" inputmode="decimal" required></label>
+        <div class="det" id="antInfo"></div>
+        <div class="botoes"><button type="button" class="btn" id="btCancelar">Cancelar</button><button class="btn pri">Antecipar</button></div></form>`;
+      d.showModal(); $('#btCancelar', d).onclick = () => d.close();
+      const f = $('#fmPar', d), info = $('#antInfo', d); let ultQ = '';
+      const ler = () => ({ data: f.data.value, qtd: f.qtd.value, pago: lerNum(f.pago.value) });
+      const atualizar = (resetaValor) => {
+        const x = ler(), pl = Parcelas.planoAntecipar(E.dados, p, x.data, x.qtd);
+        if (pl.erro) { info.textContent = pl.erro; return; }
+        if (resetaValor || x.qtd !== ultQ) { f.pago.value = String(pl.soma.toFixed(2)).replace('.', ','); ultQ = x.qtd; }
+        const pago = lerNum(f.pago.value);
+        info.textContent = 'Parcelas ' + pl.de + ' a ' + pl.ate + ' (' + pl.alvo.length + ' de ' + pl.pend.length + ' a vencer) vão para ' + dataBR(x.data) + ', somando ' + brl2(isFinite(pago) ? pago : pl.soma) + (isFinite(pago) && Math.abs(pago - pl.soma) > 0.004 ? ' (desconto de ' + brl2(pl.soma - pago) + ')' : '') + '. Valor cheio: ' + brl2(pl.soma) + '.';
+      };
+      f.data.onchange = () => atualizar(true); f.qtd.oninput = () => atualizar(false); f.pago.oninput = () => atualizar(false); atualizar(true);
+      f.onsubmit = (ev) => {
+        ev.preventDefault(); const x = ler(), r = Parcelas.antecipar(E.dados, p, x.data, x.qtd, x.pago);
+        if (r.erro) { info.textContent = r.erro; return; }
+        d.close(); fim(r, 'Antecipação gravada: parcelas ' + r.de + ' a ' + r.ate + ' (' + r.qtd + ') em ' + dataBR(x.data) + ', ' + brl2(r.pago) + (Math.abs(r.desconto) >= 0.005 ? ' (desconto de ' + brl2(r.desconto) + ')' : '') + '.');
+      };
+    }
   }
   function corpoPagos(S) {
     const ps = S.pags.slice().sort((a, b) => (a.data < b.data ? -1 : a.data > b.data ? 1 : 0));
@@ -2378,6 +2919,34 @@ window.addEventListener('DOMContentLoaded', function () {
     E.ct.msg = r.msg;
     if (!r.ok) { render(); return; }
     E.ct.chave = null; mudou();
+  }
+
+  // ---------- Cartão "Caixinhas até dez/27" (Projeção Z3:Z12 da planilha) ----------
+  function cartaoProjecao() {
+    const P = E.proj;
+    if (!P) return kpi('Caixinhas · 12 meses', '—', E.dados.projecaoPlanilha ? 'não deu para calcular a projeção' : 'faltam meses de consumo para projetar', false, '');
+    const pl = E.dados.projecaoPlanilha, val = P.chanceDeficit >= 0.5 ? 'falta dinheiro' : P.faltaP50 < 1 ? 'plano cabe inteiro' : pct(P.pctPlano) + ' do plano';
+    let det = esc(P.texto1.replace(/^[^:]*: /, '')).replace(/^recebem [^ ]+ do plano {2}· /, '');
+    det = (P.faltaP50 < 1 ? 'mediana dos 1.000 cenários' : det) + '<br>' + esc(P.texto2.replace('Faltar dinheiro em algum mês, mesmo sem caixinhas', 'chance de faltar dinheiro'));
+    if (pl) det += '<br>planilha: ' + (Math.abs((pl.faltaP50 || 0) - P.faltaP50) < 1.5 ? 'igual' : 'tinha gravado ' + brl(-(pl.faltaP50 || 0)));
+    return kpi('Caixinhas até ' + P.fim, val, det, P.alerta, 'projecao', 'Clique: tabela mês a mês e comparação com a planilha').replace('<div class="kpi', '<div class="kpi larga');
+  }
+  function mostrarProjecao() {
+    const P = E.proj; if (!P) return;
+    const pl = E.dados.projecaoPlanilha;
+    const dif = (a, b) => (b === null || b === undefined ? '—' : (Math.abs(a - b) < 0.5 ? 'igual' : (a - b > 0 ? '+' : '−') + brl(Math.abs(a - b))));
+    const linhaCmp = (nome, app, plan, fmt) => `<tr><td>${nome}</td><td>${fmt(app)}</td><td>${plan === null || plan === undefined ? '—' : fmt(plan)}</td><td>${dif(app, plan)}</td></tr>`;
+    const f$ = (v) => brl(v), fp = (v) => pct(v);
+    const d = $('#dlg'); d.className = '';
+    d.innerHTML = `<div class="form"><h3>Caixinhas até ${esc(P.fim)} · 1.000 cenários</h3><div class="det">${esc(P.texto1)}<br>${esc(P.texto2)}</div>
+      <div class="det" style="margin-top:6px">Saldo inicial ${brl(P.s0)} (sobra do mês ${brl(P.sobraCur)} − arrasto ${brl(P.arrastoProx)} − resto previsto ${brl(P.restanteCur)}) · histórico ${P.nHist} meses (${esc(P.histIni)} a ${esc(P.histFim)})${P.planTotal >= 0.5 ? ' · inclui ' + brl(P.planTotal) + ' de gastos planejados' : ''}${P.bt ? '<br>Modelo do mês: erro médio ' + brl(P.bt.mae) + ' em ' + P.bt.n + ' meses (mês anterior: ' + brl(P.bt.maeIngenuo) + ') · faixa 10–90% acertou ' + P.bt.dentro + ' de ' + P.bt.n : ''}</div>
+      <div class="rolar" style="margin-top:8px"><table><thead><tr><th></th><th>App</th><th>Planilha</th><th>Diferença</th></tr></thead><tbody>
+      ${linhaCmp('A menos que o plano (mediana)', P.faltaP50, pl && pl.faltaP50, f$)}${linhaCmp('A menos que o plano (P90)', P.faltaP90, pl && pl.faltaP90, f$)}${linhaCmp('% do plano que cabe', P.pctPlano * 100, pl && pl.pctPlano * 100, (v) => nf1.format(v) + '%')}${linhaCmp('Chance de faltar dinheiro', P.chanceDeficit * 100, pl && pl.chanceDeficit * 100, (v) => nf1.format(v) + '%')}
+      </tbody></table></div>
+      <div class="rolar" style="margin-top:8px"><table><thead><tr><th>Mês</th><th>Renda</th><th>Caixinhas</th><th>Saldo P10</th><th>P50</th><th>P90</th></tr></thead><tbody>
+      ${P.tabela.map((t) => `<tr><td>${esc(t.mes)}</td><td>${brl(t.renda)}</td><td>${brl(t.cx)}</td><td>${brl(t.acuP10)}</td><td>${brl(t.acuP50)}</td><td>${brl(t.acuP90)}</td></tr>`).join('')}</tbody></table></div>
+      <div class="botoes"><button class="btn pri" id="btCancelar">Fechar</button></div></div>`;
+    d.showModal(); $('#btCancelar', d).onclick = () => d.close();
   }
   function mostrarCustoVida() {
     const cv = E.res.custoVida();
@@ -2485,7 +3054,7 @@ window.addEventListener('DOMContentLoaded', function () {
     h += `<section class="painel"><h2>Sobre esta versão (v0.2)</h2><p>Calcula como a planilha: cascata (Painel mensal), plano futuro, orçamento congelado, Ritmo completo (fases, Projeção, Modelo do Ritmo com a faixa P10–P90 e as trocas de fase pela previsão), custo de vida, "na conta" e o painel Cartões e conta (pagar por compra, crédito, conferência com o banco e com o app do cartão, Pago automático).</p>
       <p>Conferido contra o Gastos.xlsm de 07/12/2026: 0 diferenças no Painel_Mensal, na Distribuição, no Ritmo, na Projeção e no Pago dos cartões; mesma faixa do fim do mês e mesmos cartões do Consolidado.</p>
       <p>Modelo do Ritmo: ${mr ? 'calibrado na planilha em ' + dataBR(mr.calibradoEm) + ' (base ' + esc(mr.baseDe) + ' a ' + esc(mr.baseAte) + '). A recalibração da virada do mês ainda é feita pela planilha.' : 'sem calibração (importe o xlsm): usa a Projeção e o mês típico.'}</p>
-      <p>Ainda não tem: assinaturas e planejados gerados sozinhos, Virada/provisões, tela das caixinhas, antecipar/trocar parcelas, Saúde, Liberdade, Carteira, Mapa de calor e Fluxo.</p></section>`;
+      <p>Ainda não tem: assinaturas e planejados gerados sozinhos, Virada/provisões, tela das caixinhas, Saúde, Liberdade, Carteira, Mapa de calor e Fluxo.</p></section>`;
     return h + '</div>';
   }
 
@@ -2517,11 +3086,11 @@ window.addEventListener('DOMContentLoaded', function () {
         const n = Math.max(1, Math.min(48, +f.get('parcelas') || 1));
         if (n === 1) E.dados.gastos.push(item);
         else {
-          const cada = Math.floor(valor / n * 100) / 100;
+          const cada = Math.floor(valor / n * 100) / 100, codP = Parcelas.proximoCodigo(E.dados);
           for (let k = 1; k <= n; k++) {
             const data = Motor.somaMes(item.data.slice(0, 7), k - 1) + item.data.slice(7);
             const dataOk = data.slice(8) > String(Motor.diasNoMes(data.slice(0, 7))) ? data.slice(0, 8) + Motor.diasNoMes(data.slice(0, 7)) : data;
-            E.dados.gastos.push({ ...item, data: dataOk, desc: item.desc + ' (' + k + '/' + n + ')', valor: k === n ? Motor.r2(valor - cada * (n - 1)) : cada, precisava: '' });
+            E.dados.gastos.push({ ...item, data: dataOk, desc: item.desc + ' (' + k + '/' + n + ')', valor: k === n ? Motor.r2(valor - cada * (n - 1)) : cada, precisava: '', obs: Parcelas.obsComCodigo(item.obs, codP) });
           }
         }
       } else E.dados.gastos[i] = item;
@@ -2601,7 +3170,7 @@ window.addEventListener('DOMContentLoaded', function () {
 
   // ---------- eventos ----------
   document.addEventListener('click', async (ev) => {
-    const t = ev.target.closest('[data-ctdif],[data-ct],[data-ctaba],[data-ctop],[data-pg],[data-dir],[data-irmes],[data-ano],[data-ir],[data-mes],[data-lista],[data-filtro],[data-gasto],[data-renda],[data-ajuste],[data-pago],[data-acao],#fecharAviso,#ctMsg,button');
+    const t = ev.target.closest('[data-ctdif],[data-selp],[data-pacao],[data-ct],[data-ctaba],[data-ctop],[data-pg],[data-dir],[data-irmes],[data-ano],[data-ir],[data-mes],[data-lista],[data-filtro],[data-gasto],[data-renda],[data-ajuste],[data-pago],[data-acao],#fecharAviso,#ctMsg,button');
     if (!t) return;
     if (t.id === 'fecharAviso') { avisoTxt = ''; render(); return; }
     if (t.id === 'ctMsg') { E.ct.msg = ''; render(); return; }
@@ -2610,6 +3179,8 @@ window.addEventListener('DOMContentLoaded', function () {
       if (t.dataset.ctdif === '+') Cartoes.atualizarValor(S, t.dataset.id); else Cartoes.voltarValor(S, t.dataset.id);
       E.ct.msg = t.dataset.ctdif === '+' ? 'Valor atualizado.' : 'Valor voltou ao que foi pago.'; E.ct.chave = null; mudou(); return;
     }
+    if (t.dataset.selp) { E.ct.selP = t.dataset.selp; render(); return; }
+    if (t.dataset.pacao) { acaoParcela(t.dataset.pacao); return; }
     if (t.dataset.ct) { E.ct.sel[t.dataset.ct] = !E.ct.sel[t.dataset.ct]; render(); return; }
     if (t.dataset.ctaba) { E.ct.aba = t.dataset.ctaba; E.ct.chave = null; E.ct.msg = ''; render(); if (E.ct.aba === '#Pagos') window.scrollTo(0, document.body.scrollHeight); return; }
     if (t.dataset.ctop) {
@@ -2633,6 +3204,7 @@ window.addEventListener('DOMContentLoaded', function () {
     if (t.dataset.acao === 'naconta' && E.mes === E.hoje.slice(0, 7)) { mostrarNaConta(); return; }
     if (t.dataset.acao === 'cartoes') { E.aba = 'cartoes'; render(); window.scrollTo(0, 0); return; }
     if (t.dataset.acao === 'custovida') { mostrarCustoVida(); return; }
+    if (t.dataset.acao === 'projecao') { mostrarProjecao(); return; }
     if (t.dataset.acao === 'ritmo') { E.aba = 'lancamentos'; E.lista = 'gastos'; E.filtro = 'consumo'; render(); window.scrollTo(0, 0); return; }
     switch (t.id) {
       case 'fab': case 'btNovoGasto': if (!E.dados) E.dados = dadosVazios(); if (E.aba === 'lancamentos' && E.lista === 'renda') abrirRenda(); else abrirGasto(); break;

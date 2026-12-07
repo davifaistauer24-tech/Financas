@@ -57,6 +57,7 @@
     try {
       if (Cartoes.atribuirIDs(E.dados)) salvarLocal();       // compra nova no cartão ganha ID (AtribuirIDs)
       E.res = Motor.calcular(E.dados, E.hoje);
+      try { E.proj = Projecao.calcular(E.dados, E.res); } catch (e) { console.error(e); E.proj = null; }
       // trocas de fase do Ritmo pela previsão ficam guardadas (bd_FaseProj da planilha)
       const fp = E.res.ritmo && E.res.ritmo.faseProjNovo;
       if (fp !== undefined && fp !== (E.dados.faseProj || '')) { E.dados.faseProj = fp; salvarLocal(); agendarEnvio(); }
@@ -277,6 +278,7 @@
       const fat = S.cartoes.reduce((s, c) => s + Cartoes.resumo(S, c).fatura, 0);
       h += kpi('Cartões · em aberto', brl(ab), (ab >= 0.005 ? 'falta pagar' : 'nada em aberto ✓') + ' · fatura de ' + MESES[+mesHoje.slice(5) - 1].slice(0, 3) + ' ' + brl(fat) + (partes.length ? '<br>' + partes.join(' · ') : ''), ab >= 0.005, 'cartoes', 'Clique: pagar e conferir');
     } else if (lp) h += kpi('Fatura esperada', brl(lp.faturaEsperada), 'BTG ' + brl(lp.cartaoBTG) + ' · Nubank ' + brl(lp.cartaoNubank), false, 'cartoes');
+    h += cartaoProjecao();
     h += '</div>';
 
     // meio: Ritmo (ou Cascata do mês futuro) + Orçamento | área da direita
@@ -500,9 +502,63 @@
   }
   function corpoParcelas(S) {
     const ps = Cartoes.parcelas(S), tot = ps.reduce((s, p) => s + p.restante, 0);
-    return `<div class="det">${ps.length} compra(s) parcelada(s) em andamento · falta pagar ${brl2(tot)} depois deste mês. (Antecipar, trocar cartão e cancelar: por enquanto na planilha.)</div>
-      <div class="rolar" style="margin-top:8px"><table><thead><tr><th>Compra</th><th>Cartão</th><th>Parcela</th><th>Valor</th><th>Faltam</th><th>Restante</th><th>Até</th></tr></thead><tbody>
-      ${ps.map((p) => `<tr><td>${esc(p.nome)}${p.adiant ? ' <span class="etq">' + p.adiant + ' adiantada</span>' : ''}</td><td>${esc(p.card)}</td><td>${p.atual}</td><td>${brl2(p.valor)}</td><td>${p.faltam || 'última'}</td><td>${brl2(p.restante)}</td><td>${mesCurto(p.fim.slice(0, 7))}</td></tr>`).join('') || '<tr><td colspan="7">Nenhuma compra parcelada em andamento.</td></tr>'}</tbody></table></div>`;
+    const chave = (p) => p.cod || p.ids[0];
+    if (E.ct.selP && !ps.some((p) => chave(p) === E.ct.selP)) E.ct.selP = '';
+    const sel = !!E.ct.selP, b = (a, t, dica) => `<button class="btn peq" data-pacao="${a}" title="${esc(dica)}"${sel ? '' : ' disabled'}>${t}</button>`;
+    return `<div class="det">${ps.length} compra(s) parcelada(s) em andamento · falta pagar ${brl2(tot)} depois deste mês. Toque numa compra e use os botões.</div>
+      <div class="rolar" style="margin-top:8px"><table id="tbParcelas"><thead><tr><th></th><th>Compra</th><th>Cartão</th><th>Parcela</th><th>Valor</th><th>Faltam</th><th>Restante</th><th>Até</th></tr></thead><tbody>
+      ${ps.map((p) => `<tr class="clicavel${chave(p) === E.ct.selP ? ' sel' : ''}" data-selp="${esc(chave(p))}"><td>${chave(p) === E.ct.selP ? '●' : '○'}</td><td>${esc(p.nome)}${p.adiant ? ' <span class="etq">' + p.adiant + ' adiantada</span>' : ''}</td><td>${esc(p.card)}</td><td>${p.atual}</td><td>${brl2(p.valor)}</td><td>${p.faltam || 'última'}</td><td>${brl2(p.restante)}</td><td>${mesCurto(p.fim.slice(0, 7))}</td></tr>`).join('') || '<tr><td colspan="8">Nenhuma compra parcelada em andamento.</td></tr>'}</tbody></table></div>
+      <div class="ct-barra" style="margin-top:8px">${b('ant', 'Antecipar', 'Traz as últimas parcelas para a data do pagamento (com desconto, se houver)')}${b('tro', 'Trocar cartão', 'Move todas as parcelas para o outro cartão')}${b('ren', 'Renomear', 'Troca a descrição de todas as parcelas')}${b('can', 'Cancelar compra', 'Apaga as parcelas que ainda não venceram')}</div>`;
+  }
+  // ações das parcelas (ModuloParcelas.ParcelaAcao): alteram os lançamentos "(n/m)" e recalculam
+  function parcelaSelecionada() {
+    const S = Cartoes.carregar(E.dados, E.hoje), p = Cartoes.parcelas(S).find((x) => (x.cod || x.ids[0]) === E.ct.selP);
+    return p || null;
+  }
+  function acaoParcela(a) {
+    const p = parcelaSelecionada();
+    if (!p) { E.ct.msg = 'Escolha uma compra na lista.'; render(); return; }
+    const fim = (r, txt) => { if (r.erro) { alert(r.erro); return; } E.ct.msg = txt; E.ct.chave = null; mudou(); };
+    if (a === 'tro') {
+      const d = Parcelas.cartaoDestino(E.dados, p);
+      if (!d || !confirm('Mover as ' + d.n + ' parcelas (inclusive as já pagas) de ' + d.atual + ' para ' + d.novo + '?')) return;
+      const r = Parcelas.trocarCartao(E.dados, p); fim(r, 'Parcelas movidas para ' + r.novo + '.');
+    } else if (a === 'can') {
+      const c = Parcelas.futurasCancelar(E.dados, p, E.hoje);
+      if (!c.fut.length) { alert('Não há parcelas depois deste mês.'); return; }
+      if (!confirm('Apagar as ' + c.fut.length + ' parcelas a partir de ' + Motor.somaMes(E.hoje.slice(0, 7), 1).split('-').reverse().join('/') + ' (' + brl2(c.soma) + ')?\nAs deste mês e anteriores ficam.')) return;
+      const r = Parcelas.cancelar(E.dados, p, E.hoje); fim(r, r.n + ' parcelas apagadas.');
+    } else if (a === 'ren') {
+      const d = $('#dlg'); d.className = '';
+      d.innerHTML = `<form class="form" method="dialog" id="fmPar"><h3>Renomear compra</h3><label>Nova descrição (o (i/n) é mantido)<input name="nome" required value="${esc(Parcelas.nomeAtual(E.dados, p))}" autocomplete="off"></label>
+        <div class="botoes"><button type="button" class="btn" id="btCancelar">Cancelar</button><button class="btn pri">Renomear</button></div></form>`;
+      d.showModal(); $('#btCancelar', d).onclick = () => d.close();
+      $('#fmPar', d).onsubmit = (ev) => { ev.preventDefault(); const r = Parcelas.renomear(E.dados, p, new FormData(ev.target).get('nome')); if (r.erro) { d.close(); return; } d.close(); fim(r, 'Descrição trocada.'); };
+    } else if (a === 'ant') {
+      const d = $('#dlg'); d.className = '';
+      d.innerHTML = `<form class="form" method="dialog" id="fmPar"><h3>Antecipar parcelas · ${esc(p.nome)}</h3>
+        <label>Data do pagamento antecipado<input name="data" type="date" required value="${E.hoje}"></label>
+        <label>Quantas parcelas antecipar (as últimas)<input name="qtd" type="number" min="1" step="1" required value="1"></label>
+        <label>Valor pago pelas parcelas (R$)<input name="pago" inputmode="decimal" required></label>
+        <div class="det" id="antInfo"></div>
+        <div class="botoes"><button type="button" class="btn" id="btCancelar">Cancelar</button><button class="btn pri">Antecipar</button></div></form>`;
+      d.showModal(); $('#btCancelar', d).onclick = () => d.close();
+      const f = $('#fmPar', d), info = $('#antInfo', d); let ultQ = '';
+      const ler = () => ({ data: f.data.value, qtd: f.qtd.value, pago: lerNum(f.pago.value) });
+      const atualizar = (resetaValor) => {
+        const x = ler(), pl = Parcelas.planoAntecipar(E.dados, p, x.data, x.qtd);
+        if (pl.erro) { info.textContent = pl.erro; return; }
+        if (resetaValor || x.qtd !== ultQ) { f.pago.value = String(pl.soma.toFixed(2)).replace('.', ','); ultQ = x.qtd; }
+        const pago = lerNum(f.pago.value);
+        info.textContent = 'Parcelas ' + pl.de + ' a ' + pl.ate + ' (' + pl.alvo.length + ' de ' + pl.pend.length + ' a vencer) vão para ' + dataBR(x.data) + ', somando ' + brl2(isFinite(pago) ? pago : pl.soma) + (isFinite(pago) && Math.abs(pago - pl.soma) > 0.004 ? ' (desconto de ' + brl2(pl.soma - pago) + ')' : '') + '. Valor cheio: ' + brl2(pl.soma) + '.';
+      };
+      f.data.onchange = () => atualizar(true); f.qtd.oninput = () => atualizar(false); f.pago.oninput = () => atualizar(false); atualizar(true);
+      f.onsubmit = (ev) => {
+        ev.preventDefault(); const x = ler(), r = Parcelas.antecipar(E.dados, p, x.data, x.qtd, x.pago);
+        if (r.erro) { info.textContent = r.erro; return; }
+        d.close(); fim(r, 'Antecipação gravada: parcelas ' + r.de + ' a ' + r.ate + ' (' + r.qtd + ') em ' + dataBR(x.data) + ', ' + brl2(r.pago) + (Math.abs(r.desconto) >= 0.005 ? ' (desconto de ' + brl2(r.desconto) + ')' : '') + '.');
+      };
+    }
   }
   function corpoPagos(S) {
     const ps = S.pags.slice().sort((a, b) => (a.data < b.data ? -1 : a.data > b.data ? 1 : 0));
@@ -573,6 +629,34 @@
     E.ct.msg = r.msg;
     if (!r.ok) { render(); return; }
     E.ct.chave = null; mudou();
+  }
+
+  // ---------- Cartão "Caixinhas até dez/27" (Projeção Z3:Z12 da planilha) ----------
+  function cartaoProjecao() {
+    const P = E.proj;
+    if (!P) return kpi('Caixinhas · 12 meses', '—', E.dados.projecaoPlanilha ? 'não deu para calcular a projeção' : 'faltam meses de consumo para projetar', false, '');
+    const pl = E.dados.projecaoPlanilha, val = P.chanceDeficit >= 0.5 ? 'falta dinheiro' : P.faltaP50 < 1 ? 'plano cabe inteiro' : pct(P.pctPlano) + ' do plano';
+    let det = esc(P.texto1.replace(/^[^:]*: /, '')).replace(/^recebem [^ ]+ do plano {2}· /, '');
+    det = (P.faltaP50 < 1 ? 'mediana dos 1.000 cenários' : det) + '<br>' + esc(P.texto2.replace('Faltar dinheiro em algum mês, mesmo sem caixinhas', 'chance de faltar dinheiro'));
+    if (pl) det += '<br>planilha: ' + (Math.abs((pl.faltaP50 || 0) - P.faltaP50) < 1.5 ? 'igual' : 'tinha gravado ' + brl(-(pl.faltaP50 || 0)));
+    return kpi('Caixinhas até ' + P.fim, val, det, P.alerta, 'projecao', 'Clique: tabela mês a mês e comparação com a planilha').replace('<div class="kpi', '<div class="kpi larga');
+  }
+  function mostrarProjecao() {
+    const P = E.proj; if (!P) return;
+    const pl = E.dados.projecaoPlanilha;
+    const dif = (a, b) => (b === null || b === undefined ? '—' : (Math.abs(a - b) < 0.5 ? 'igual' : (a - b > 0 ? '+' : '−') + brl(Math.abs(a - b))));
+    const linhaCmp = (nome, app, plan, fmt) => `<tr><td>${nome}</td><td>${fmt(app)}</td><td>${plan === null || plan === undefined ? '—' : fmt(plan)}</td><td>${dif(app, plan)}</td></tr>`;
+    const f$ = (v) => brl(v), fp = (v) => pct(v);
+    const d = $('#dlg'); d.className = '';
+    d.innerHTML = `<div class="form"><h3>Caixinhas até ${esc(P.fim)} · 1.000 cenários</h3><div class="det">${esc(P.texto1)}<br>${esc(P.texto2)}</div>
+      <div class="det" style="margin-top:6px">Saldo inicial ${brl(P.s0)} (sobra do mês ${brl(P.sobraCur)} − arrasto ${brl(P.arrastoProx)} − resto previsto ${brl(P.restanteCur)}) · histórico ${P.nHist} meses (${esc(P.histIni)} a ${esc(P.histFim)})${P.planTotal >= 0.5 ? ' · inclui ' + brl(P.planTotal) + ' de gastos planejados' : ''}${P.bt ? '<br>Modelo do mês: erro médio ' + brl(P.bt.mae) + ' em ' + P.bt.n + ' meses (mês anterior: ' + brl(P.bt.maeIngenuo) + ') · faixa 10–90% acertou ' + P.bt.dentro + ' de ' + P.bt.n : ''}</div>
+      <div class="rolar" style="margin-top:8px"><table><thead><tr><th></th><th>App</th><th>Planilha</th><th>Diferença</th></tr></thead><tbody>
+      ${linhaCmp('A menos que o plano (mediana)', P.faltaP50, pl && pl.faltaP50, f$)}${linhaCmp('A menos que o plano (P90)', P.faltaP90, pl && pl.faltaP90, f$)}${linhaCmp('% do plano que cabe', P.pctPlano * 100, pl && pl.pctPlano * 100, (v) => nf1.format(v) + '%')}${linhaCmp('Chance de faltar dinheiro', P.chanceDeficit * 100, pl && pl.chanceDeficit * 100, (v) => nf1.format(v) + '%')}
+      </tbody></table></div>
+      <div class="rolar" style="margin-top:8px"><table><thead><tr><th>Mês</th><th>Renda</th><th>Caixinhas</th><th>Saldo P10</th><th>P50</th><th>P90</th></tr></thead><tbody>
+      ${P.tabela.map((t) => `<tr><td>${esc(t.mes)}</td><td>${brl(t.renda)}</td><td>${brl(t.cx)}</td><td>${brl(t.acuP10)}</td><td>${brl(t.acuP50)}</td><td>${brl(t.acuP90)}</td></tr>`).join('')}</tbody></table></div>
+      <div class="botoes"><button class="btn pri" id="btCancelar">Fechar</button></div></div>`;
+    d.showModal(); $('#btCancelar', d).onclick = () => d.close();
   }
   function mostrarCustoVida() {
     const cv = E.res.custoVida();
@@ -680,7 +764,7 @@
     h += `<section class="painel"><h2>Sobre esta versão (v0.2)</h2><p>Calcula como a planilha: cascata (Painel mensal), plano futuro, orçamento congelado, Ritmo completo (fases, Projeção, Modelo do Ritmo com a faixa P10–P90 e as trocas de fase pela previsão), custo de vida, "na conta" e o painel Cartões e conta (pagar por compra, crédito, conferência com o banco e com o app do cartão, Pago automático).</p>
       <p>Conferido contra o Gastos.xlsm de 07/12/2026: 0 diferenças no Painel_Mensal, na Distribuição, no Ritmo, na Projeção e no Pago dos cartões; mesma faixa do fim do mês e mesmos cartões do Consolidado.</p>
       <p>Modelo do Ritmo: ${mr ? 'calibrado na planilha em ' + dataBR(mr.calibradoEm) + ' (base ' + esc(mr.baseDe) + ' a ' + esc(mr.baseAte) + '). A recalibração da virada do mês ainda é feita pela planilha.' : 'sem calibração (importe o xlsm): usa a Projeção e o mês típico.'}</p>
-      <p>Ainda não tem: assinaturas e planejados gerados sozinhos, Virada/provisões, tela das caixinhas, antecipar/trocar parcelas, Saúde, Liberdade, Carteira, Mapa de calor e Fluxo.</p></section>`;
+      <p>Ainda não tem: assinaturas e planejados gerados sozinhos, Virada/provisões, tela das caixinhas, Saúde, Liberdade, Carteira, Mapa de calor e Fluxo.</p></section>`;
     return h + '</div>';
   }
 
@@ -712,11 +796,11 @@
         const n = Math.max(1, Math.min(48, +f.get('parcelas') || 1));
         if (n === 1) E.dados.gastos.push(item);
         else {
-          const cada = Math.floor(valor / n * 100) / 100;
+          const cada = Math.floor(valor / n * 100) / 100, codP = Parcelas.proximoCodigo(E.dados);
           for (let k = 1; k <= n; k++) {
             const data = Motor.somaMes(item.data.slice(0, 7), k - 1) + item.data.slice(7);
             const dataOk = data.slice(8) > String(Motor.diasNoMes(data.slice(0, 7))) ? data.slice(0, 8) + Motor.diasNoMes(data.slice(0, 7)) : data;
-            E.dados.gastos.push({ ...item, data: dataOk, desc: item.desc + ' (' + k + '/' + n + ')', valor: k === n ? Motor.r2(valor - cada * (n - 1)) : cada, precisava: '' });
+            E.dados.gastos.push({ ...item, data: dataOk, desc: item.desc + ' (' + k + '/' + n + ')', valor: k === n ? Motor.r2(valor - cada * (n - 1)) : cada, precisava: '', obs: Parcelas.obsComCodigo(item.obs, codP) });
           }
         }
       } else E.dados.gastos[i] = item;
@@ -796,7 +880,7 @@
 
   // ---------- eventos ----------
   document.addEventListener('click', async (ev) => {
-    const t = ev.target.closest('[data-ctdif],[data-ct],[data-ctaba],[data-ctop],[data-pg],[data-dir],[data-irmes],[data-ano],[data-ir],[data-mes],[data-lista],[data-filtro],[data-gasto],[data-renda],[data-ajuste],[data-pago],[data-acao],#fecharAviso,#ctMsg,button');
+    const t = ev.target.closest('[data-ctdif],[data-selp],[data-pacao],[data-ct],[data-ctaba],[data-ctop],[data-pg],[data-dir],[data-irmes],[data-ano],[data-ir],[data-mes],[data-lista],[data-filtro],[data-gasto],[data-renda],[data-ajuste],[data-pago],[data-acao],#fecharAviso,#ctMsg,button');
     if (!t) return;
     if (t.id === 'fecharAviso') { avisoTxt = ''; render(); return; }
     if (t.id === 'ctMsg') { E.ct.msg = ''; render(); return; }
@@ -805,6 +889,8 @@
       if (t.dataset.ctdif === '+') Cartoes.atualizarValor(S, t.dataset.id); else Cartoes.voltarValor(S, t.dataset.id);
       E.ct.msg = t.dataset.ctdif === '+' ? 'Valor atualizado.' : 'Valor voltou ao que foi pago.'; E.ct.chave = null; mudou(); return;
     }
+    if (t.dataset.selp) { E.ct.selP = t.dataset.selp; render(); return; }
+    if (t.dataset.pacao) { acaoParcela(t.dataset.pacao); return; }
     if (t.dataset.ct) { E.ct.sel[t.dataset.ct] = !E.ct.sel[t.dataset.ct]; render(); return; }
     if (t.dataset.ctaba) { E.ct.aba = t.dataset.ctaba; E.ct.chave = null; E.ct.msg = ''; render(); if (E.ct.aba === '#Pagos') window.scrollTo(0, document.body.scrollHeight); return; }
     if (t.dataset.ctop) {
@@ -828,6 +914,7 @@
     if (t.dataset.acao === 'naconta' && E.mes === E.hoje.slice(0, 7)) { mostrarNaConta(); return; }
     if (t.dataset.acao === 'cartoes') { E.aba = 'cartoes'; render(); window.scrollTo(0, 0); return; }
     if (t.dataset.acao === 'custovida') { mostrarCustoVida(); return; }
+    if (t.dataset.acao === 'projecao') { mostrarProjecao(); return; }
     if (t.dataset.acao === 'ritmo') { E.aba = 'lancamentos'; E.lista = 'gastos'; E.filtro = 'consumo'; render(); window.scrollTo(0, 0); return; }
     switch (t.id) {
       case 'fab': case 'btNovoGasto': if (!E.dados) E.dados = dadosVazios(); if (E.aba === 'lancamentos' && E.lista === 'renda') abrirRenda(); else abrirGasto(); break;

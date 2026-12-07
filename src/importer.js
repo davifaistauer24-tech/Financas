@@ -235,6 +235,34 @@
       }
     });
 
+    // Gastos planejados (Aux_Planejados): itens A:O e valores de mês mudados à mão R:T (colunas por rótulo)
+    const planejados = { itens: [], meses: [] };
+    const ap = linhas(aba('Aux_Planejados'), XLSX);
+    if (ap.length) {
+      const cab = ap[0].map((x) => txt(x).trim()), ci = (n, de) => cab.indexOf(n, de || 0);
+      const c = { id: ci('ID'), nome: ci('Nome'), tipo: ci('Tipo'), valor: ci('Valor'), cada: ci('A cada'), ini: ci('Início'), fim: ci('Fim'),
+        grupo: ci('Grupo'), cx: ci('Caixinha'), reaj: ci('Reajuste'), pal: ci('Palavra'), ativo: ci('Ativo'), obs: ci('Obs'), lancar: ci('Lançar'), dia: ci('Dia') };
+      const cm = { id: ci('ID', c.dia + 1), mes: ci('Mês'), valor: ci('Valor', c.dia + 1) };
+      ap.slice(1).forEach((r) => {
+        if (c.id >= 0 && num(r[c.id]) > 0 && txt(r[c.nome]).trim()) planejados.itens.push({
+          id: num(r[c.id]), nome: txt(r[c.nome]).trim(), tipo: txt(r[c.tipo]).trim(), valor: num(r[c.valor]), cada: num(r[c.cada]),
+          ini: mesTexto(r[c.ini]), fim: mesTexto(r[c.fim]), grupo: txt(r[c.grupo]).trim(), caixinha: txt(r[c.cx]).trim(),
+          reajuste: num(r[c.reaj]), palavra: txt(r[c.pal]).trim(), ativo: txt(r[c.ativo]).trim().toLowerCase() !== 'não', obs: txt(r[c.obs]),
+          lancar: txt(r[c.lancar]).trim(), dia: c.dia >= 0 ? num(r[c.dia]) : 0 });
+        if (cm.id >= 0 && cm.mes >= 0 && num(r[cm.id]) > 0 && mesTexto(r[cm.mes]) && r[cm.valor] !== null && r[cm.valor] !== undefined && r[cm.valor] !== '')
+          planejados.meses.push({ id: num(r[cm.id]), mes: mesTexto(r[cm.mes]), valor: num(r[cm.valor]) });
+      });
+    }
+    // Resultado gravado da Projeção (aba Projeção, Z3:Z15, linhas 7-18): o app compara com o que ele calcula
+    let projecaoPlanilha = null;
+    const wp = aba('Projeção');
+    if (wp) {
+      const zv = (n) => (wp['Z' + n] ? wp['Z' + n].v : null);
+      const tab = [];
+      for (let r = 7; r <= 18; r++) { const g = (col) => (wp[col + r] ? wp[col + r].v : null); if (typeof g('M') === 'number') tab.push({ mes: txt(g('A')), renda: g('B'), inv: g('C'), cx: g('D'), assin: g('E'), parc: g('F'), consumo: g('G'), sobraP10: g('H'), sobraP50: g('I'), sobraP90: g('J'), acuP10: g('L'), acuP50: g('M'), acuP90: g('N') }); }
+      if (zv(3)) projecaoPlanilha = { texto1: txt(zv(3)), texto2: txt(zv(4)), faltaP50: zv(6), pctPlano: zv(7), chanceDeficit: zv(8), faltaP90: zv(9), piorMes: txt(zv(10)), piorValor: zv(11), piorCenario: zv(12), tabela: tab };
+    }
+
     if (!gastos.length) avisos.push('Nenhum gasto encontrado na aba Gastos.');
     if (!renda.length) avisos.push('Nenhuma renda encontrada na aba Renda.');
 
@@ -242,7 +270,7 @@
       versao: 1,
       importadoEm: new Date().toISOString(),
       gastos, renda, entradas: { ajuste, pago }, ganhos, caixinhas, caixinhasPct, planoCongelado,
-      percentuais, faseProj, caixinhasSaldo, acertos, modeloRitmo, ipca, mesesForaModelo, cartoes, temas, tema, assinaturas, premissas: { cvMeses, ticket }, avisos,
+      percentuais, faseProj, caixinhasSaldo, acertos, modeloRitmo, ipca, mesesForaModelo, cartoes, temas, tema, assinaturas, premissas: { cvMeses, ticket }, planejados, projecaoPlanilha, avisos,
     };
   }
 

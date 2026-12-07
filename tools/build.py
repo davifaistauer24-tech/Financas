@@ -2,7 +2,7 @@ import pathlib
 raiz = pathlib.Path(__file__).resolve().parent.parent
 src = raiz/'src'
 css = (src/'style.css').read_text()
-js = '\n'.join((src/f).read_text() for f in ['importer.js','cartoes.js','engine.js','app.js'])
+js = '\n'.join((src/f).read_text() for f in ['importer.js','cartoes.js','engine.js','parcelas.js','projecao.js','app.js'])
 html = f'''<!DOCTYPE html>
 <html lang="pt-BR">
 <head>

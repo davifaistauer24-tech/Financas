@@ -185,3 +185,5 @@ tr.clicavel { cursor: pointer; }
 @media (min-width: 1000px) and (max-width: 1280px) {
   .kpis { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
+tr.sel td { background: var(--listra); font-weight: 600; }
+.kpi.larga { grid-column: span 2; }
