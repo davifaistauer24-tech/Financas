@@ -221,6 +221,7 @@
     else if (E.aba === 'desejos') corpo += TelaDesejos.tela(ctxVirada());
     else if (E.aba === 'aporte') corpo += TelaAporte.tela(ctxVirada());
     else if (E.aba === 'plano') corpo += TelaPlano.tela(ctxVirada());
+    else if (E.aba === 'planej') corpo += TelaPlanejados.tela(ctxVirada());
     else if (E.aba === 'cv') corpo += TelaCV.tela(ctxVirada());
     else if (E.aba === 'mais') corpo += telaMais();
     const comMes = E.aba === 'painel' || E.aba === 'lancamentos' || E.aba === 'fluxo';
@@ -257,11 +258,11 @@
   // Menu "Mais" (celular): telas que não cabem na barra de baixo
   function telaMais() {
     const it = (k, ic, t, d) => `<button class="mais-it" data-ir="${k}">${IC[ic]}<span><b>${t}</b><small>${d}</small></span></button>`;
-    return `<div class="mais"><h1 class="sl-t">Mais</h1>${it('cv', 'lista', 'Custo de vida', 'meses, assinaturas e caixinhas essenciais')}${it('plano', 'painel', 'Plano do mês', 'Essencial, Escolha e Sobra planejada; congelar')}${it('aporte', 'carteira', 'Aporte da Carteira', 'calcular aporte, aportar, remessas ao exterior')}${it('desejos', 'lista', 'Desejos', 'espera por faixa de preço, cabe no mês, horas de trabalho')}${it('acertos', 'lista', 'Acertos e outras entradas', 'quem me deve, eu devo, entradas avulsas')}${it('proj', 'mensal', 'Projeção 12 meses', 'sobra mensal e acumulada, faixa P10–P90, chance de déficit')}${it('prev', 'mensal', 'Previsão do mês', 'fim do mês dia a dia, faixa P10–P90')}${it('saude', 'saude', 'Saúde financeira', 'reserva, parcelas x renda, carteira x CDI, poupança')}${it('liberdade', 'lib', 'Liberdade financeira', 'meta, marcos, premissas e projeção')}${it('carteira', 'cartao', 'Carteira', 'alocação por classe, ativos, compras e retorno')}${it('calor', 'painel', 'Mapa de calor', 'em que dias do mês o dinheiro sai')}${it('fluxo', 'mensal', 'Fluxo do dinheiro', 'de onde veio e para onde foi no mês')}${it('estrat', 'lista', 'Estratificação', 'grupos, Pareto, carro e regras de grupos')}${it('virada', 'lista', 'Virada do mês', 'fechamento e plano do mês')}</div>`;
+    return `<div class="mais"><h1 class="sl-t">Mais</h1>${it('planej', 'lista', 'Planejados', 'mapa do ano, valor por mês e copiar ano')}${it('cv', 'lista', 'Custo de vida', 'meses, assinaturas e caixinhas essenciais')}${it('plano', 'painel', 'Plano do mês', 'Essencial, Escolha e Sobra planejada; congelar')}${it('aporte', 'carteira', 'Aporte da Carteira', 'calcular aporte, aportar, remessas ao exterior')}${it('desejos', 'lista', 'Desejos', 'espera por faixa de preço, cabe no mês, horas de trabalho')}${it('acertos', 'lista', 'Acertos e outras entradas', 'quem me deve, eu devo, entradas avulsas')}${it('proj', 'mensal', 'Projeção 12 meses', 'sobra mensal e acumulada, faixa P10–P90, chance de déficit')}${it('prev', 'mensal', 'Previsão do mês', 'fim do mês dia a dia, faixa P10–P90')}${it('saude', 'saude', 'Saúde financeira', 'reserva, parcelas x renda, carteira x CDI, poupança')}${it('liberdade', 'lib', 'Liberdade financeira', 'meta, marcos, premissas e projeção')}${it('carteira', 'cartao', 'Carteira', 'alocação por classe, ativos, compras e retorno')}${it('calor', 'painel', 'Mapa de calor', 'em que dias do mês o dinheiro sai')}${it('fluxo', 'mensal', 'Fluxo do dinheiro', 'de onde veio e para onde foi no mês')}${it('estrat', 'lista', 'Estratificação', 'grupos, Pareto, carro e regras de grupos')}${it('virada', 'lista', 'Virada do mês', 'fechamento e plano do mês')}</div>`;
   }
 
   // ---------- Consolidado ----------
-  function ctxVirada() { return { E, $, esc, brl, pct, MESES, nomeMes, mesCurto, dataBR, mudou, render }; }
+  function ctxVirada() { return { abrirPlanejado, E, $, esc, brl, pct, MESES, nomeMes, mesCurto, dataBR, mudou, render }; }
   function telaPainel() {
     const R = E.res, mes = E.mes, mesHoje = E.hoje.slice(0, 7), nomeM = MESES[+mes.slice(5) - 1];
     const lp = R.painel.find((x) => x.mes === mes);
@@ -1037,7 +1038,7 @@
   document.addEventListener('click', async (ev) => {
     const tt = ev.target.closest('[data-tmes],[data-tcard]');
     if (tt) { E.tendSel = tt.dataset.tmes || tt.dataset.tcard; render(); return; }
-    const t = ev.target.closest('[data-cx],[data-ass],[data-plan],[data-ctdif],[data-selp],[data-pacao],[data-ct],[data-ctaba],[data-ctop],[data-pg],[data-dir],[data-an],[data-es],[data-ac],[data-ds],[data-ap],[data-pl],[data-cv],[data-irmes],[data-ano],[data-ir],[data-mes],[data-lista],[data-filtro],[data-gasto],[data-renda],[data-ajuste],[data-pago],[data-acao],#fecharAviso,#ctMsg,button');
+    const t = ev.target.closest('[data-cx],[data-ass],[data-plan],[data-ctdif],[data-selp],[data-pacao],[data-ct],[data-ctaba],[data-ctop],[data-pg],[data-dir],[data-an],[data-es],[data-pa],[data-ac],[data-ds],[data-ap],[data-pl],[data-cv],[data-irmes],[data-ano],[data-ir],[data-mes],[data-lista],[data-filtro],[data-gasto],[data-renda],[data-ajuste],[data-pago],[data-acao],#fecharAviso,#ctMsg,button');
     if (!t) return;
     if (t.id === 'fecharAviso') { avisoTxt = ''; render(); return; }
     if (t.id === 'ctMsg') { E.ct.msg = ''; render(); return; }
@@ -1049,6 +1050,7 @@
     if (t.dataset.cx) { if (TelaCaixinhas.acao(ctxVirada(), t.dataset.cx, t)) return; }
     if (t.dataset.vir) { TelaVirada.acao(ctxVirada(), t.dataset.vir); return; }
     if (t.dataset.ass !== undefined) { abrirAssinatura(+t.dataset.ass); return; }
+    if (t.dataset.pa) { ev.preventDefault(); if (TelaPlanejados.acao(ctxVirada(), t.dataset.pa)) return; }
     if (t.dataset.plan !== undefined) { abrirPlanejado(+t.dataset.plan); return; }
     if (t.dataset.selp) { E.ct.selP = t.dataset.selp; render(); return; }
     if (t.dataset.pacao) { acaoParcela(t.dataset.pacao); return; }
@@ -1129,6 +1131,7 @@
     if (ev.target.dataset && ev.target.dataset.plin) { TelaPlano.entrada(ctxVirada(), ev.target); return; }
     if (ev.target.dataset && ev.target.dataset.apin) { TelaAporte.entrada(ctxVirada(), ev.target); return; }
     if (ev.target.dataset && ev.target.dataset.dsin) { TelaDesejos.entrada(ctxVirada(), ev.target); return; }
+    if (ev.target.dataset && ev.target.dataset.pain) { TelaPlanejados.entrada(ctxVirada(), ev.target); return; }
     if (ev.target.dataset && ev.target.dataset.acin) { TelaAcertos.entrada(ctxVirada(), ev.target); return; }
     if (ev.target.dataset && ev.target.dataset.esin) { TelaEstrat.entrada(ctxVirada(), ev.target); return; }
     if (ev.target.dataset && ev.target.dataset.anin) { TelaAnalises.entrada(ctxVirada(), ev.target); return; }
