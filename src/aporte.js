@@ -163,8 +163,24 @@
     if (!(enviado > 0) || !(recebidoUsd > 0)) return 'Informe o enviado (R$) e o recebido (US$).';
     if (!(comercial > 0)) return 'Sem a cotação do dólar (Câmbio).';
     const efetivo = enviado / recebidoUsd, custoR = enviado - recebidoUsd * comercial;
-    (dados.carteiraRemessas = dados.carteiraRemessas || []).push({ data, enviado: r2(enviado), recebidoUsd: r2(recebidoUsd), cambioEfetivo: Math.round(efetivo * 1e4) / 1e4, cambioComercial: comercial, custoR: r2(custoR), custoPct: Math.round(custoR / enviado * 1e4) / 1e4, aporte: dados.carteiraPlano ? dados.carteiraPlano.nome : '' });
+    const P = dados.carteiraPlano, plano = P ? P.nome : '';
+    (dados.carteiraRemessas = dados.carteiraRemessas || []).push({ aporte: plano, data, enviado: r2(enviado), recebidoUsd: r2(recebidoUsd), cambioEfetivo: Math.round(efetivo * 1e4) / 1e4, cambioComercial: comercial, custoR: r2(custoR), custoPct: Math.round(custoR / enviado * 1e4) / 1e4, aporte: dados.carteiraPlano ? dados.carteiraPlano.nome : '' });
+    if (plano) ajustarExteriorAoRecebido(dados, plano, comercial);
     return '';
+  }
+  // AjustarExteriorAoRecebido: compras pendentes no exterior do plano passam a somar o que chegou
+  // ((US$ recebidos no plano + US$ parados) × dólar comercial − já comprado no exterior no plano). Devolve true se ajustou.
+  function ajustarExteriorAoRecebido(dados, plano, comercial) {
+    const P = dados.carteiraPlano, C = dados.carteira; if (!P || P.nome !== plano) return false;
+    const ext = (tk) => { const a = C.ativos.find((x) => eqi(x.ticker, tk)); return !!a && ehExterior(C, a); };
+    let chegou = (dados.carteiraRemessas || []).filter((r) => r.aporte === plano).reduce((t, r) => t + (+r.recebidoUsd || 0) * comercial, 0) + (+P.rendUS || 0) * comercial;
+    const ja = (dados.carteiraCompras || []).filter((c) => c.aporte === plano && ext(c.ticker)).reduce((t, c) => t + (+c.valor || 0), 0);
+    const pend = P.linhas.filter((l) => !l.feito && l.aporte > 0 && ext(l.ticker));
+    const tot = pend.reduce((t, l) => t + l.aporte, 0), alvo = chegou - ja;
+    if (!(tot > 0) || !(alvo > 0)) return false;
+    const f = alvo / tot;
+    pend.forEach((l) => { l.aporte = r2(l.aporte * f); if (l.preco > 0 && !l.inteiro) { l.qtd = Math.round(l.aporte / l.preco * 1e4) / 1e4; l.comprar = String(l.qtd); } });
+    P.ajustadoExterior = true; return true;
   }
 
   // Notas dos ativos (questionário Ação/FII): nota = 2 × Sim − nº de perguntas
@@ -181,6 +197,6 @@
     C.ativos.forEach((a) => { if (eqi(a.ticker, ticker)) a.nota = 2 * sim - n; });
     return '';
   }
-  const api = { ativosComQuestionario, perguntasDe, salvarRespostas, calcular, guardarPlano, pendentes, limparPlano, aportar, sincronizarGastos, registrarRemessa, ehExterior, custoRemessa, encherClasse };
+  const api = { ativosComQuestionario, perguntasDe, salvarRespostas, calcular, guardarPlano, pendentes, limparPlano, aportar, sincronizarGastos, registrarRemessa, ajustarExteriorAoRecebido, ehExterior, custoRemessa, encherClasse };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Aporte = api;
 })(typeof window !== 'undefined' ? window : globalThis);
