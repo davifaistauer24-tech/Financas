@@ -5939,7 +5939,27 @@ window.addEventListener('DOMContentLoaded', function () {
     L[campo] = valor;
   }
 
-  const api = { calcular, premissas, medias, marcos, taxas, registrarMes, historico, definir, nper, fv, anosAte, anoDaLiberdade, mil, dec, pc, PADRAO, SEM, APORTE_EXTRA };
+  // Monte Carlo da meta (ModuloGraficosExtra.MontarMonteCarlo): 1000 cenários mensais por 20 anos.
+  // Gerador com semente (o Excel usa Randomize 2026; os números exatos diferem, a faixa não).
+  function monteCarlo(L, ret, vol, hoje, nSim, anos) {
+    nSim = nSim || 1000; anos = anos || 20; const m = anos * 12;
+    if (!(vol > 0.001 && vol <= 1)) vol = 0.12;
+    let a = 2026 >>> 0; const rnd = () => { a = (a + 0x6D2B79F5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+    const gauss = () => { let u = 0; while (u === 0) u = rnd(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * rnd()); };
+    const mU = Math.pow(1 + ret, 1 / 12) - 1, sg = vol / Math.sqrt(12), meta = L.meta, sims = [];
+    let chega = 0;
+    for (let k = 0; k < nSim; k++) {
+      let v = L.pat; const tr = [v]; let bateu = false;
+      for (let t = 1; t <= m; t++) { let r = mU + sg * sg / 2 + sg * gauss(); if (r < -0.5) r = -0.5; v = v * (1 + r) + L.aporte; if (v < 0) v = 0; tr.push(v); if (meta > 0 && (t % 3 === 0 || t === m) && v >= meta) bateu = true; }
+      if (bateu) chega++; sims.push(Float64Array.from(tr));
+    }
+    const q = [0.05, 0.1, 0.25, 0.5, 0.75, 0.9, 0.95], bandas = [];
+    for (let t = 0; t <= m; t += 3) { const col = sims.map((x) => x[t]).sort((x, y) => x - y); bandas.push({ t, p: q.map((f) => col[Math.max(1, Math.floor(nSim * f)) - 1]) }); }
+    const ano0 = +hoje.slice(0, 4); let anoMed = 0;
+    if (meta > 0) { const b = bandas.find((x) => x.p[3] >= meta); if (b) anoMed = ano0 + Math.floor(((+hoje.slice(5, 7) - 1) + b.t) / 12); }
+    return { bandas, meta, vol, nSim, anos, chega: chega / nSim, anoMed, ano0 };
+  }
+  const api = { monteCarlo, calcular, premissas, medias, marcos, taxas, registrarMes, historico, definir, nper, fv, anosAte, anoDaLiberdade, mil, dec, pc, PADRAO, SEM, APORTE_EXTRA };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.Liberdade = api;
 })(typeof window !== 'undefined' ? window : globalThis);
@@ -6391,6 +6411,17 @@ window.addEventListener('DOMContentLoaded', function () {
     for (let x = 0; x <= xmax + 1e-9; x += passo) g += `<text x="${px(x).toFixed(1)}" y="${H - MB + 14}" text-anchor="middle" font-size="10" fill="var(--sub)">${fx(x)}</text>`;
     return { g, px, py };
   }
+  function graficoMC(C, M) {
+    const W = 640, H = 260, l = 46, r = 10, tp = 10, b = 24, n = M.bandas.length - 1, mx = Math.max(M.meta * 1.6, 1) || 1;
+    const px = (i) => l + (W - l - r) * i / n, py = (v) => tp + (H - tp - b) * (1 - Math.min(v, mx) / mx);
+    const area = (a, c) => 'M' + M.bandas.map((x, i) => px(i).toFixed(1) + ',' + py(x.p[a]).toFixed(1)).join('L') + 'L' + M.bandas.slice().reverse().map((x, i) => px(n - i).toFixed(1) + ',' + py(x.p[c]).toFixed(1)).join('L') + 'Z';
+    let g = `<path d="${area(1, 5)}" fill="var(--acento)" opacity=".15"/><path d="${area(2, 4)}" fill="var(--acento)" opacity=".25"/>`;
+    g += `<polyline fill="none" stroke="var(--txt)" stroke-width="1.6" points="${M.bandas.map((x, i) => px(i).toFixed(1) + ',' + py(x.p[3]).toFixed(1)).join(' ')}"/>`;
+    if (M.meta > 0) g += `<line x1="${l}" x2="${W - r}" y1="${py(M.meta)}" y2="${py(M.meta)}" stroke="var(--sub)" stroke-dasharray="5 4"/>`;
+    for (let a = 0; a <= M.anos; a += 5) g += `<text x="${px(a * 4)}" y="${H - 6}" font-size="11" fill="var(--sub)" text-anchor="middle">${M.ano0 + a}</text>`;
+    for (let k = 0; k <= 4; k++) { const v = mx * k / 4; g += `<text x="${l - 4}" y="${py(v) + 4}" font-size="11" fill="var(--sub)" text-anchor="end">${kmil(v)}</text>`; }
+    return `<svg class="lb-graf" viewBox="0 0 ${W} ${H}" role="img" aria-label="Monte Carlo da meta">${g}</svg>`;
+  }
   function graficoMarcos(C, Mc) {
     if (!Mc.curva.length) return '<p class="det">Sem aporte nem retorno para desenhar a curva.</p>';
     const E = eixos(Mc.anosTopo, Mc.topo, (x) => String(Math.round(x)), (y) => kmil(y), Math.max(1, Math.ceil(Mc.anosTopo / 8)));
@@ -6444,6 +6475,10 @@ window.addEventListener('DOMContentLoaded', function () {
       <label>aporte (R$/mês; vazio = o das premissas) ${campo('mAporte', ev(m.aporte) ? txtNum(m.aporte) : '', txtNum(L.aporte))}</label>
       <label>mostrar até <select class="campo-am" data-lbin="mAte"><option${m.ate !== '5 milhões' ? ' selected' : ''}>1 milhão</option><option${m.ate === '5 milhões' ? ' selected' : ''}>5 milhões</option></select></label></div>
       <div class="rolar"><table><thead><tr><th>Marco</th><th>Anos desde o zero</th><th>Trecho</th></tr></thead><tbody>${Mc.pontos.map((x) => `<tr><td>${x.rotulo}</td><td>${n1(x.anos)}</td><td>${x.anos === null ? '—' : n1(x.trecho)}</td></tr>`).join('')}</tbody></table></div></section>`;
+
+    // Monte Carlo da meta
+    { const cr = D.carteira && D.carteira.correlacao, vr = cr && cr.resumo.find((x) => /^Volatilidade da carteira/.test(x.k)), M = L.meta > 0 ? Lb.monteCarlo(L, p.ret, vr ? vr.v : 0, E.hoje) : null;
+      if (M) h += `<section class="painel"><h2>Monte Carlo da meta</h2><div class="sub">${Math.round(M.chega * 100)}% dos ${M.nSim} cenários chegam a ${brl(M.meta)} até ${M.ano0 + M.anos}${M.anoMed ? ' · mediana chega em ' + M.anoMed : ''} · volatilidade ${(M.vol * 100).toFixed(0)}%${vr ? '' : ' (padrão; importe a Correlação)'}</div>${graficoMC(C, M)}<div class="det">faixas: 10–90% e 25–75% dos cenários; linha = mediana; tracejado = meta.</div></section>`; }
 
     h += '<div class="sl-grade"><div class="sl-col">';
     // premissas
@@ -8586,14 +8621,14 @@ window.addEventListener('DOMContentLoaded', function () {
       <div class="lat-bloco"><div class="rot">ANO</div><div class="ano"><button data-ano="-1" aria-label="Ano anterior">‹</button>${ano}<button data-ano="1" aria-label="Próximo ano">›</button></div></div>
       <div class="lat-bloco"><div class="rot">MÊS</div><div class="meses">${meses}</div></div>
       <button class="lat-bt pri" id="btNovoGasto">${IC.mais}Novo gasto</button>
-      ${bt('painel', 'painel', 'Consolidado')}${bt('cartoes', 'cartao', 'Cartões e conta')}${bt('lancamentos', 'lista', 'Lançamentos')}${bt('mensal', 'mensal', 'Painel mensal')}${bt('caixinhas', 'cx', 'Caixinhas')}${bt('saude', 'saude', 'Saúde')}${bt('liberdade', 'lib', 'Liberdade')}${bt('carteira', 'cartao', 'Carteira')}${bt('calor', 'painel', 'Mapa de calor')}${bt('fluxo', 'mensal', 'Fluxo')}${bt('estrat', 'lista', 'Estratificação')}${bt('prev', 'mensal', 'Previsão do mês')}${bt('proj', 'mensal', 'Projeção 12 meses')}${bt('acertos', 'lista', 'Acertos e outras entradas')}${bt('desejos', 'lista', 'Desejos')}${bt('aporte', 'carteira', 'Aporte da Carteira')}${bt('plano', 'painel', 'Plano do mês')}${bt('planej', 'lista', 'Planejados')}${bt('corr', 'painel', 'Correlação')}${bt('cv', 'lista', 'Custo de vida')}${bt('virada', 'lista', 'Virada do mês')}${bt('config', 'config', 'Configurar')}
+      ${bt('painel', 'painel', 'Consolidado')}${bt('cartoes', 'cartao', 'Cartões e conta')}${bt('lancamentos', 'lista', 'Lançamentos')}${bt('mensal', 'mensal', 'Painel mensal')}${bt('caixinhas', 'cx', 'Caixinhas')}${bt('saude', 'saude', 'Saúde')}${bt('liberdade', 'lib', 'Liberdade')}${bt('carteira', 'cartao', 'Carteira')}${bt('calor', 'painel', 'Mapa de calor')}${bt('fluxo', 'mensal', 'Fluxo')}${bt('estrat', 'lista', 'Estratificação')}${bt('prev', 'mensal', 'Previsão do mês')}${bt('proj', 'mensal', 'Projeção 12 meses')}${bt('acertos', 'lista', 'Acertos e outras entradas')}${bt('desejos', 'lista', 'Desejos')}${bt('aporte', 'cartao', 'Aporte da Carteira')}${bt('plano', 'painel', 'Plano do mês')}${bt('planej', 'lista', 'Planejados')}${bt('corr', 'painel', 'Correlação')}${bt('cv', 'lista', 'Custo de vida')}${bt('virada', 'lista', 'Virada do mês')}${bt('config', 'config', 'Configurar')}
     </aside>`;
   }
 
   // Menu "Mais" (celular): telas que não cabem na barra de baixo
   function telaMais() {
     const it = (k, ic, t, d) => `<button class="mais-it" data-ir="${k}">${IC[ic]}<span><b>${t}</b><small>${d}</small></span></button>`;
-    return `<div class="mais"><h1 class="sl-t">Mais</h1>${it('corr', 'painel', 'Correlação da carteira', 'volatilidade e correlação (retrato da planilha)')}${it('planej', 'lista', 'Planejados', 'mapa do ano, valor por mês e copiar ano')}${it('cv', 'lista', 'Custo de vida', 'meses, assinaturas e caixinhas essenciais')}${it('plano', 'painel', 'Plano do mês', 'Essencial, Escolha e Sobra planejada; congelar')}${it('aporte', 'carteira', 'Aporte da Carteira', 'calcular aporte, aportar, remessas ao exterior')}${it('desejos', 'lista', 'Desejos', 'espera por faixa de preço, cabe no mês, horas de trabalho')}${it('acertos', 'lista', 'Acertos e outras entradas', 'quem me deve, eu devo, entradas avulsas')}${it('proj', 'mensal', 'Projeção 12 meses', 'sobra mensal e acumulada, faixa P10–P90, chance de déficit')}${it('prev', 'mensal', 'Previsão do mês', 'fim do mês dia a dia, faixa P10–P90')}${it('saude', 'saude', 'Saúde financeira', 'reserva, parcelas x renda, carteira x CDI, poupança')}${it('liberdade', 'lib', 'Liberdade financeira', 'meta, marcos, premissas e projeção')}${it('carteira', 'cartao', 'Carteira', 'alocação por classe, ativos, compras e retorno')}${it('calor', 'painel', 'Mapa de calor', 'em que dias do mês o dinheiro sai')}${it('fluxo', 'mensal', 'Fluxo do dinheiro', 'de onde veio e para onde foi no mês')}${it('estrat', 'lista', 'Estratificação', 'grupos, Pareto, carro e regras de grupos')}${it('virada', 'lista', 'Virada do mês', 'fechamento e plano do mês')}</div>`;
+    return `<div class="mais"><h1 class="sl-t">Mais</h1>${it('corr', 'painel', 'Correlação da carteira', 'volatilidade e correlação (retrato da planilha)')}${it('planej', 'lista', 'Planejados', 'mapa do ano, valor por mês e copiar ano')}${it('cv', 'lista', 'Custo de vida', 'meses, assinaturas e caixinhas essenciais')}${it('plano', 'painel', 'Plano do mês', 'Essencial, Escolha e Sobra planejada; congelar')}${it('aporte', 'cartao', 'Aporte da Carteira', 'calcular aporte, aportar, remessas ao exterior')}${it('desejos', 'lista', 'Desejos', 'espera por faixa de preço, cabe no mês, horas de trabalho')}${it('acertos', 'lista', 'Acertos e outras entradas', 'quem me deve, eu devo, entradas avulsas')}${it('proj', 'mensal', 'Projeção 12 meses', 'sobra mensal e acumulada, faixa P10–P90, chance de déficit')}${it('prev', 'mensal', 'Previsão do mês', 'fim do mês dia a dia, faixa P10–P90')}${it('saude', 'saude', 'Saúde financeira', 'reserva, parcelas x renda, carteira x CDI, poupança')}${it('liberdade', 'lib', 'Liberdade financeira', 'meta, marcos, premissas e projeção')}${it('carteira', 'cartao', 'Carteira', 'alocação por classe, ativos, compras e retorno')}${it('calor', 'painel', 'Mapa de calor', 'em que dias do mês o dinheiro sai')}${it('fluxo', 'mensal', 'Fluxo do dinheiro', 'de onde veio e para onde foi no mês')}${it('estrat', 'lista', 'Estratificação', 'grupos, Pareto, carro e regras de grupos')}${it('virada', 'lista', 'Virada do mês', 'fechamento e plano do mês')}</div>`;
   }
 
   // ---------- Consolidado ----------
