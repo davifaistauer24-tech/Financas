@@ -16,13 +16,13 @@
   function tabela(cab, linhas) {
     return `<div class="rolagem"><table><tr>${cab.map((c) => `<th>${c}</th>`).join('')}</tr>${linhas.map((l) => `<tr>${l.map((c) => `<td>${c}</td>`).join('')}</tr>`).join('')}</table></div>`;
   }
-  const abas = [['resumo', 'Estratificação'], ['explorar', 'Explorar grupos'], ['classificar', 'Classificar'], ['regras', 'Regras']];
+  const abas = [['resumo', 'Estratificação'], ['explorar', 'Explorar grupos'], ['classificar', 'Classificar'], ['regras', 'Regras'], ['carro', 'Carro']];
 
   function tela(C) {
     const E = C.E, esc = C.esc; if (!E.res) return '';
     let h = `<div class="sl">${volta}<h1 class="sl-t">Estratificação dos gastos</h1><div class="filtros">${abas.map((a) => `<button class="${st.aba === a[0] ? 'ativo' : ''}" data-es="aba:${a[0]}">${a[1]}</button>`).join('')}</div>`;
     if (st.msg) h += `<div class="det">${esc(st.msg)}</div>`;
-    h += st.aba === 'resumo' ? resumo(C) : st.aba === 'explorar' ? explorar(C) : st.aba === 'classificar' ? classificar(C) : regras(C);
+    h += st.aba === 'resumo' ? resumo(C) : st.aba === 'explorar' ? explorar(C) : st.aba === 'classificar' ? classificar(C) : st.aba === 'carro' ? carroCfg(C) : regras(C);
     return h + '</div>';
   }
 
@@ -97,6 +97,13 @@
   }
 
   // ---------- Regras de grupos ----------
+  const TIPOS_CARRO = ['Seguro', 'Impostos e taxas', 'Combustível', 'Manutenção', 'Estacionamento'];
+  function carroCfg(C) {
+    const D = C.E.dados, esc = C.esc, L = D.carroPalavras || [], tipos = TIPOS_CARRO.concat(L.map((x) => x.tipo)).filter((t, i, a) => t && a.indexOf(t) === i);
+    return `<div class="det">Lançamento cuja descrição tem a palavra (início de palavra, sem acento) conta como carro. A primeira linha que bater define o tipo.</div>
+      <div class="det"><input placeholder="Palavra" data-esin="cpal" value="${esc(st.cPal || '')}"> <input list="tpcarro" placeholder="Tipo" data-esin="ctipo" value="${esc(st.cTipo || '')}"><datalist id="tpcarro">${tipos.map((t) => `<option value="${esc(t)}">`).join('')}</datalist> <button class="btn pri" data-es="cnova">Adicionar</button></div>
+      ${tabela(['Palavra', 'Tipo', ''], L.map((x, i) => [esc(x.palavra), esc(x.tipo), `<button data-es="cdel:${i}">Excluir</button>`]))}`;
+  }
   function regras(C) {
     const E = C.E, esc = C.esc, D = E.dados, G = Gr(), lista = D.regrasGrupos || [], grupos = G.listaDeGrupos(D);
     let h = `<div class="det">${lista.length} regra(s). "Contém" pega toda descrição com a palavra (a mais longa vale primeiro); "Exata" só a igual. A regra vale também para os lançamentos já feitos; "grupo: X" nas Observações vence a regra.</div>
@@ -126,6 +133,8 @@
       st.clsMsg = er; if (!er) { st.clsChave = null; st.clsSel = ''; C.mudou(); } else C.render(); return true;
     }
     if (a === 'rnova') { const er = G.salvarRegra(D, -1, st.rChave, st.rGrupo, st.rExata); st.msg = er || 'Regra salva.'; if (!er) { st.rChave = ''; C.mudou(); } else C.render(); return true; }
+    if (a === 'cnova') { const pal = String(st.cPal || '').trim(), tp = String(st.cTipo || '').trim(); if (!pal || !tp) { st.msg = 'Preencha palavra e tipo.'; C.render(); return true; } (D.carroPalavras = D.carroPalavras || []).push({ palavra: pal, tipo: tp }); st.cPal = ''; st.msg = 'Palavra adicionada.'; C.mudou(); return true; }
+    if (a === 'cdel') { D.carroPalavras.splice(+rest, 1); st.msg = 'Palavra excluída.'; C.mudou(); return true; }
     if (a === 'rdel') { const er = G.excluirRegra(D, +rest); st.msg = er || 'Regra excluída.'; if (!er) C.mudou(); else C.render(); return true; }
     return false;
   }
@@ -134,6 +143,8 @@
     if (k === 'meses') { const n = ler(v); st.meses = isFinite(n) ? Math.min(24, Math.max(2, Math.round(n))) : 0; C.E.dados.estratMeses = st.meses; C.mudou(); return; }
     if (k === 'expgrupo') { st.explGrupo = v; st.explSel = ''; C.render(); return; }
     if (k === 'expper') { st.explPer = +v; st.explSel = ''; C.render(); return; }
+    if (k === 'cpal') { st.cPal = v; return; }
+    if (k === 'ctipo') { st.cTipo = v; return; }
     if (k === 'destino') { st.destino = v; return; }
     if (k === 'chave') { st.previaChave = v; return; }
     if (k === 'exata') { st.previaExata = v; return; }

@@ -417,6 +417,25 @@
         }
         if (classes.length) out.carteira.classes = classes;
       }
+      // câmbio (tabela Moeda | Par | Manual | Taxa, à direita das classes) e parâmetros do aporte (K2:K6, N2:N3)
+      const cam = {}; const hm = ca.findIndex((r) => T(r[24]) === 'Moeda');
+      if (hm >= 0) for (let i = hm + 1; i < ca.length && !vazio(ca[i][24]); i++) { const v = typeof ca[i][26] === 'number' ? ca[i][26] : ca[i][27]; if (typeof v === 'number') cam[T(ca[i][24])] = v; }
+      const pn = (i, j) => (ca[i] && typeof ca[i][j] === 'number' ? ca[i][j] : null);
+      out.carteira.cambio = cam;
+      out.carteira.cfg = { aporte: pn(4, 10) || 0, minimo: pn(5, 10) === null ? 1 : pn(5, 10), rendBR: pn(1, 10) || 0, rendUS: pn(2, 10) || 0, minRem: pn(1, 13) === null ? 500 : pn(1, 13), minBTC: pn(2, 13) === null ? 200 : pn(2, 13) };
+    }
+    // Carteira_Notas: perguntas (Questionário | Nº | Pergunta) e respostas por ticker (R1..R11)
+    {
+      const nl = lin('Carteira_Notas'), hn = nl.findIndex((r) => T(r[1]) === 'Ticker' && T(r[2]) === 'Questionário');
+      if (hn >= 0) {
+        const perguntas = [], respostas = {};
+        for (let i = hn + 1; i < nl.length; i++) {
+          const r = nl[i];
+          if (T(r[19]) !== '' && T(r[21]) !== '') perguntas.push({ questionario: T(r[19]), n: +r[20] || 0, pergunta: T(r[21]) });
+          if (T(r[1]) !== '') respostas[T(r[1])] = { questionario: T(r[2]), r: [3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13].map((j) => T(r[j])), em: typeof r[16] === 'number' ? serialParaISO(r[16]) : '' };
+        }
+        if (out.carteira) { out.carteira.perguntas = perguntas; out.carteira.respostas = respostas; }
+      }
     }
     const cc = lin('Carteira_Compras'), hc = cc.findIndex((r) => T(r[1]) === 'Data' && T(r[2]) === 'Classe' && T(r[5]) === 'Valor R$');
     if (hc >= 0) {

@@ -1,0 +1,186 @@
+// Aporte pelo Diagrama do Cerrado (porte de ModuloCarteira.CalcularAporte + AportarTicker + SincronizarAportesGastos).
+// Lógica pura sobre dados.carteira (ativos, classes, cfg, cambio), dados.carteiraPlano, carteiraRemessas e carteiraCompras.
+(function (root) {
+  'use strict';
+  const CUSTO_PADRAO = 0.022, DESC_APORTES = 'Carteira: aportes', MES_INICIO = '2026-11';
+  const r2 = (x) => Math.round((x + Number.EPSILON) * 100) / 100;
+  const eqi = (a, b) => String(a || '').trim().toLowerCase() === String(b || '').trim().toLowerCase();
+
+  function ehExterior(C, a) { const m = C.exterior || {}; if (m[a.ticker] !== undefined) return !!m[a.ticker]; if (/btc|eth|cripto/i.test(a.ticker + ' ' + a.classe)) return false; if (/internacion|reit/i.test(a.classe)) return true; return /^[A-Z]{2,5}(\.L)?$/.test(String(a.ticker).trim()) && (a.valorManual === '' || a.valorManual === undefined); }
+  function custoRemessa(dados) {
+    const R = dados.carteiraRemessas || [];
+    for (let k = R.length - 1; k >= 0; k--) if (isFinite(R[k].custoPct) && R[k].custoPct !== null && R[k].custoPct !== '') return Math.max(0, Math.min(0.2, +R[k].custoPct));
+    return CUSTO_PADRAO;
+  }
+  const taxaUSD = (C) => (C.cambio && C.cambio.USD) || 0;
+
+  function encherClasse(classe, aP, n, cls, ativo, valor, nota, ideal, aloc) {
+    let somaV = 0, nMin = 1e30;
+    for (let i = 0; i < n; i++) if (ativo[i] && eqi(cls[i], classe)) { somaV += valor[i]; if (nota[i] < nMin) nMin = nota[i]; }
+    if (nMin >= 1e30) return;
+    let lo = 0, hi = (aP + somaV) / nMin + 1;
+    for (let it = 0; it < 100; it++) {
+      const nivel = (lo + hi) / 2; let s = 0;
+      for (let i = 0; i < n; i++) if (ativo[i] && eqi(cls[i], classe)) { const x = nivel * nota[i] - valor[i]; if (x > 0) s += x; }
+      if (s > aP) hi = nivel; else lo = nivel;
+    }
+    let s = 0;
+    for (let i = 0; i < n; i++) if (ativo[i] && eqi(cls[i], classe)) { ideal[i] = lo * nota[i]; const x = ideal[i] - valor[i]; if (x > 0) { aloc[i] = x; s += x; } }
+    if (s > 0 && aP > 0) for (let i = 0; i < n; i++) if (ativo[i] && aloc[i] > 0 && eqi(cls[i], classe)) aloc[i] = aloc[i] * aP / s;
+  }
+
+  // p: {aporte, minimo, rendBR, rendUS, minRem, minBTC}; devolve {erro} | {linhas, nAtivos, sobra, extValor, extEnviar, semRemessa, envio, semAtivo, semPreco}
+  function calcular(dados, p) {
+    const C = dados.carteira; if (!C || !(C.ativos || []).length) return { erro: 'Sem carteira importada.' };
+    const mx = Math.max, mn = Math.min;
+    let aporte = mx(0, +p.aporte || 0); const minimo = +p.minimo || 0, rendBR = mx(0, +p.rendBR || 0), rendUS = mx(0, +p.rendUS || 0), minRem = +p.minRem || 0, minBTC = +p.minBTC || 0;
+    let rendUSv = 0;
+    if (rendUS > 0) { rendUSv = rendUS * taxaUSD(C); if (rendUSv <= 0) return { erro: 'Sem a cotação do dólar para converter os rendimentos em US$.' }; }
+    if (aporte <= 0 && rendBR + rendUSv <= 0) return { erro: 'Digite o valor do aporte (ou os rendimentos parados).' };
+    const meta = {}, fracao = {}, atualCl = {};
+    (C.classes || []).forEach((c) => { const k = String(c.classe).trim().toLowerCase(); if (k) { meta[k] = +c.meta || 0; fracao[k] = c.fracao !== false; atualCl[k] = 0; } });
+    const A = C.ativos, n = A.length, custoRem = custoRemessa(dados);
+    const cls = [], tk = [], valor = [], nota = [], preco = [], ideal = new Array(n).fill(0), aloc = new Array(n).fill(0), inteiro = [], qtd = new Array(n).fill(0), ativo = [], ext = [], btc = [], extFixo = new Array(n).fill(0), idealExt = new Array(n).fill(0);
+    let total = 0; const semPreco = [], temAt = {};
+    for (let i = 0; i < n; i++) {
+      const a = A[i]; cls[i] = String(a.classe || '').trim(); tk[i] = String(a.ticker || '').trim(); valor[i] = +a.valor || 0; nota[i] = +a.nota || 0;
+      const q = +a.qtd || 0, manual = a.valorManual !== '' && a.valorManual !== undefined && a.valorManual !== null; preco[i] = !manual && q > 0 ? valor[i] / q : 0;
+      ativo[i] = false; inteiro[i] = false; ext[i] = false; btc[i] = false;
+      if (tk[i]) {
+        ext[i] = ehExterior(C, a); btc[i] = /btc/i.test(tk[i]); total += valor[i];
+        const k = cls[i].toLowerCase(); if (k in atualCl) atualCl[k] += valor[i];
+        if (nota[i] > 0 && k in meta && meta[k] > 0) { ativo[i] = true; if (!valor[i]) semPreco.push(tk[i]); inteiro[i] = preco[i] > 0 && !fracao[k]; }
+      }
+    }
+    const ativoBase = ativo.slice();
+    let aporteValor = aporte + rendBR + rendUSv, semRemessa = false, envio = 0, somaBR = 0, somaExt = 0;
+    for (let PASSO = 1; PASSO <= 2; PASSO++) {
+      for (let iterC = 1; iterC <= 12; iterC++) {
+        for (let i = 0; i < n; i++) ativo[i] = ativoBase[i];
+        let mudou;
+        do {
+          Object.keys(temAt).forEach((k) => delete temAt[k]);
+          for (let i = 0; i < n; i++) if (ativo[i]) temAt[cls[i].toLowerCase()] = true;
+          let somaGap = 0, somaMeta = 0; const apCl = {};
+          Object.keys(temAt).forEach((k) => { apCl[k] = mx(0, meta[k] * (total + aporteValor) - atualCl[k]); somaGap += apCl[k]; somaMeta += meta[k]; });
+          if (somaMeta <= 0) return { erro: 'Nenhum ativo com nota > 0 numa classe com meta > 0.' };
+          Object.keys(temAt).forEach((k) => { apCl[k] = (somaGap >= aporteValor && somaGap > 0) ? aporteValor * apCl[k] / somaGap : apCl[k] + (aporteValor - somaGap) * meta[k] / somaMeta; });
+          for (let i = 0; i < n; i++) { aloc[i] = 0; ideal[i] = 0; }
+          Object.keys(temAt).forEach((k) => encherClasse(k, apCl[k], n, cls, ativo, valor, nota, ideal, aloc));
+          let nAt = 0; for (let i = 0; i < n; i++) if (ativo[i] && aloc[i] > 0) nAt++;
+          mudou = false; let kk = -1;
+          for (let i = 0; i < n; i++) if (nAt > 1 && ativo[i] && aloc[i] > 0 && aloc[i] < (btc[i] ? mx(minimo, minBTC) : minimo)) { if (kk < 0 || aloc[i] < aloc[kk]) kk = i; }
+          if (kk >= 0) { ativo[kk] = false; mudou = true; }
+        } while (mudou);
+        somaBR = 0; somaExt = 0;
+        for (let i = 0; i < n; i++) if (ativo[i] && aloc[i] > 0) { if (ext[i]) somaExt += aloc[i]; else somaBR += aloc[i]; }
+        const custoBRL = mx(0, somaBR - rendBR) + mx(0, somaExt - rendUSv) / (1 - custoRem);
+        if (Math.abs(custoBRL - aporte) < 0.01) break;
+        aporteValor += (aporte - custoBRL) * (1 - custoRem); if (aporteValor < 0) aporteValor = 0;
+      }
+      if (PASSO === 2) break;
+      envio = mx(0, somaExt - rendUSv) / (1 - custoRem);
+      if (minRem <= 0 || envio < 0.5 || envio >= minRem) break;
+      semRemessa = true; let temBR = false;
+      for (let i = 0; i < n; i++) {
+        if (ext[i]) { if (ativo[i] && aloc[i] > 0 && somaExt > 0) { extFixo[i] = aloc[i] * mn(1, rendUSv / somaExt); idealExt[i] = ideal[i]; } ativoBase[i] = false; }
+        else if (ativoBase[i]) temBR = true;
+      }
+      if (!temBR) break;
+      aporteValor = aporte + rendBR;
+    }
+    if (semRemessa) for (let i = 0; i < n; i++) if (ext[i]) { aloc[i] = extFixo[i]; ativo[i] = extFixo[i] >= 0.005; if (ativo[i]) ideal[i] = idealExt[i]; }
+    let resto = 0;
+    for (let i = 0; i < n; i++) if (ativo[i] && inteiro[i]) { qtd[i] = Math.floor(aloc[i] / preco[i] + 0.000001); resto += aloc[i] - qtd[i] * preco[i]; aloc[i] = qtd[i] * preco[i]; }
+    for (;;) {
+      let melhor = -1, maiorFalta = -1e30;
+      for (let i = 0; i < n; i++) if (ativo[i] && inteiro[i] && preco[i] <= resto + 0.005) { const f = ideal[i] - valor[i] - aloc[i]; if (f > maiorFalta) { maiorFalta = f; melhor = i; } }
+      if (melhor < 0) break;
+      qtd[melhor]++; aloc[melhor] += preco[melhor]; resto -= preco[melhor];
+    }
+    let somaIdeal = 0; const ajustavel = (i) => ativo[i] && !inteiro[i] && aloc[i] > 0 && !(semRemessa && ext[i]);
+    for (let i = 0; i < n; i++) if (ajustavel(i)) somaIdeal += aloc[i];
+    if (resto > 0.005 && somaIdeal > 0) { for (let i = 0; i < n; i++) if (ajustavel(i)) aloc[i] += ext[i] ? resto * aloc[i] / somaIdeal * (1 - custoRem) : resto * aloc[i] / somaIdeal; resto = 0; }
+    const sobra = mx(0, resto); let nAtivos = 0, extValor = 0; const linhas = [];
+    for (let i = 0; i < n; i++) {
+      if (ativo[i] && aloc[i] >= 0.005) {
+        const l = { ticker: tk[i], classe: cls[i], aporte: r2(aloc[i]), exterior: ext[i], inteiro: inteiro[i], preco: preco[i] };
+        if (inteiro[i]) { l.qtd = qtd[i]; l.comprar = qtd[i] + (qtd[i] === 1 ? ' unidade' : ' unidades'); }
+        else if (preco[i] > 0) { l.qtd = Math.round(aloc[i] / preco[i] * 1e4) / 1e4; l.comprar = String(l.qtd); } else l.comprar = 'em R$';
+        linhas.push(l); nAtivos++; if (ext[i]) extValor += r2(aloc[i]);
+      }
+    }
+    const extEnviar = extValor > rendUSv + 0.005 && !semRemessa ? (extValor - rendUSv) / (1 - custoRem) : 0;
+    const semAtivo = Object.keys(meta).filter((k) => meta[k] > 0 && !Object.keys(atualCl).some(() => false) && !A.some((a, i) => ativoBase[i] && String(a.classe).trim().toLowerCase() === k) && !A.some((a, i) => ativo[i] && cls[i].toLowerCase() === k));
+    return { linhas, nAtivos, sobra: r2(sobra), extValor, extEnviar: r2(extEnviar), semRemessa, envio, semAtivo, semPreco, custoRem };
+  }
+
+  // grava o plano (para os botões "Aportar") e devolve o nome
+  function guardarPlano(dados, res, p, hoje) {
+    const nome = 'Aporte ' + hoje;
+    dados.carteiraPlano = { nome, criado: hoje, linhas: res.linhas.map((l) => ({ ...l, feito: false })), rendBR: +p.rendBR || 0, rendUS: +p.rendUS || 0, extValor: res.extValor, extEnviar: res.extEnviar, sobra: res.sobra, semRemessa: res.semRemessa };
+    return nome;
+  }
+  function pendentes(dados) { const P = dados.carteiraPlano; return P ? P.linhas.filter((l) => !l.feito).length : 0; }
+  function limparPlano(dados) { dados.carteiraPlano = null; }
+
+  // compra de um ticker do plano: qtd (ou em R$) → Carteira_Compras + valor/qtd do ativo
+  function aportar(dados, ticker, qtd, valor, hoje) {
+    const P = dados.carteiraPlano, C = dados.carteira; if (!P || !C) return 'Sem aporte em andamento.';
+    const l = P.linhas.find((x) => eqi(x.ticker, ticker)); if (!l) return 'Ticker fora do plano.';
+    if (l.feito) return ticker + ' já foi aportado neste aporte.';
+    if (!(valor > 0)) return 'Valor inválido.';
+    const a = C.ativos.find((x) => eqi(x.ticker, ticker)); if (!a) return 'Ticker não está na carteira.';
+    a.qtd = Math.round(((+a.qtd || 0) + (qtd || 0)) * 1e6) / 1e6; a.valor = (+a.valor || 0) + valor;
+    C.valor = C.ativos.reduce((s, x) => s + (+x.valor || 0), 0); C.em = hoje;
+    (dados.carteiraCompras = dados.carteiraCompras || []).push({ data: hoje, classe: a.classe, ticker: a.ticker, qtd: qtd || 0, valor: r2(valor), aporte: P.nome });
+    l.feito = true; l.valorFeito = r2(valor);
+    return '';
+  }
+
+  // linha "Carteira: aportes" (Investimento) por mês: compras no Brasil (menos R$ parados do plano) + remessas enviadas
+  function sincronizarGastos(dados) {
+    const tot = {}, ult = {}, C = dados.carteira; if (!C) return;
+    const rend = {}; (dados.carteiraRendimentos || []).forEach((r) => { if (r.aporte) rend[r.aporte] = (rend[r.aporte] || 0) + (+r.rendBR || 0); });
+    if (dados.carteiraPlano && dados.carteiraPlano.rendBR) rend[dados.carteiraPlano.nome] = Math.max(rend[dados.carteiraPlano.nome] || 0, dados.carteiraPlano.rendBR);
+    const resto = { ...rend };
+    (dados.carteiraCompras || []).forEach((c) => {
+      const mes = (c.data || '').slice(0, 7); let v = +c.valor || 0; if (mes < MES_INICIO || !v) return;
+      const a = C.ativos.find((x) => eqi(x.ticker, c.ticker)); if (a && ehExterior(C, a)) return;
+      if (v > 0 && resto[c.aporte] > 0) { const u = Math.min(v, resto[c.aporte]); v -= u; resto[c.aporte] -= u; }
+      tot[mes] = (tot[mes] || 0) + v; if ((ult[mes] || '') < c.data) ult[mes] = c.data;
+    });
+    (dados.carteiraRemessas || []).forEach((r) => { const mes = (r.data || '').slice(0, 7); const v = +r.enviado || 0; if (mes < MES_INICIO || !v) return; tot[mes] = (tot[mes] || 0) + v; if ((ult[mes] || '') < r.data) ult[mes] = r.data; });
+    const G = dados.gastos, linhas = {};
+    G.forEach((g, i) => { if (eqi(g.desc, DESC_APORTES) && eqi(g.forma, 'Investimento')) { const m = (g.data || '').slice(0, 7); if (m >= MES_INICIO && !(m in linhas)) linhas[m] = i; } });
+    Object.keys(tot).forEach((m) => { const v = r2(tot[m]); if (m in linhas) { if (v > 0.004 && Math.abs(+G[linhas[m]].valor - v) > 0.004) G[linhas[m]].valor = v; } else if (v > 0.004) G.push({ data: ult[m], desc: DESC_APORTES, valor: v, precisava: '', forma: 'Investimento', obs: 'automático: compras no Brasil + remessas da Carteira', idCartao: '' }); });
+    const apagar = Object.keys(linhas).filter((m) => !(m in tot) || r2(tot[m]) <= 0.004).map((m) => linhas[m]).sort((a, b) => b - a);
+    apagar.forEach((i) => G.splice(i, 1));
+  }
+
+  function registrarRemessa(dados, enviado, recebidoUsd, data) {
+    const C = dados.carteira, comercial = taxaUSD(C);
+    if (!(enviado > 0) || !(recebidoUsd > 0)) return 'Informe o enviado (R$) e o recebido (US$).';
+    if (!(comercial > 0)) return 'Sem a cotação do dólar (Câmbio).';
+    const efetivo = enviado / recebidoUsd, custoR = enviado - recebidoUsd * comercial;
+    (dados.carteiraRemessas = dados.carteiraRemessas || []).push({ data, enviado: r2(enviado), recebidoUsd: r2(recebidoUsd), cambioEfetivo: Math.round(efetivo * 1e4) / 1e4, cambioComercial: comercial, custoR: r2(custoR), custoPct: Math.round(custoR / enviado * 1e4) / 1e4, aporte: dados.carteiraPlano ? dados.carteiraPlano.nome : '' });
+    return '';
+  }
+
+  // Notas dos ativos (questionário Ação/FII): nota = 2 × Sim − nº de perguntas
+  function ativosComQuestionario(dados) {
+    const C = dados.carteira; if (!C) return [];
+    const q = {}; (C.classes || []).forEach((c) => { q[String(c.classe).trim().toLowerCase()] = c.questionario; });
+    return C.ativos.filter((a) => a.ticker && /^(ação|fii)$/i.test(q[String(a.classe).trim().toLowerCase()] || '')).map((a) => ({ ticker: a.ticker, classe: a.classe, questionario: q[String(a.classe).trim().toLowerCase()], nota: a.nota }));
+  }
+  const perguntasDe = (dados, quest) => ((dados.carteira && dados.carteira.perguntas) || []).filter((p) => eqi(p.questionario, quest)).sort((a, b) => a.n - b.n).slice(0, 11);
+  function salvarRespostas(dados, ticker, quest, resp, hoje) {
+    const C = dados.carteira, perg = perguntasDe(dados, quest), n = perg.length; if (!C || !n) return 'Sem perguntas para este questionário.';
+    const sim = resp.slice(0, n).filter((x) => x === 'Sim').length;
+    (C.respostas = C.respostas || {})[ticker] = { questionario: quest, r: resp.concat(new Array(11).fill('')).slice(0, 11), em: hoje };
+    C.ativos.forEach((a) => { if (eqi(a.ticker, ticker)) a.nota = 2 * sim - n; });
+    return '';
+  }
+  const api = { ativosComQuestionario, perguntasDe, salvarRespostas, calcular, guardarPlano, pendentes, limparPlano, aportar, sincronizarGastos, registrarRemessa, ehExterior, custoRemessa, encherClasse };
+  if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Aporte = api;
+})(typeof window !== 'undefined' ? window : globalThis);
