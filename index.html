@@ -518,7 +518,7 @@ window.addEventListener('DOMContentLoaded', function () {
     linhas(aba('Acertos'), XLSX).slice(1).forEach((r) => {
       if (r[1] === null || r[1] === '') return;
       acertos.push({ id: r[0], tipo: txt(r[1]), data: serialParaISO(r[2]), desc: txt(r[3]), pessoa: txt(r[4]),
-        valor: num(r[5]), acertado: num(r[6]), situacao: txt(r[7]) });
+        valor: num(r[5]), acertado: num(r[6]), situacao: txt(r[7]), quando: typeof r[8] === 'number' ? serialParaISO(r[8]) : '', prec: txt(r[9]), hist: txt(r[10]) });
     });
 
     // Plano do mês congelado e % do orçamento
@@ -548,6 +548,20 @@ window.addEventListener('DOMContentLoaded', function () {
       if (n.Name === 'cfg_DiasFrenteAssin') orcCfg.assin = t;
       if (n.Name === 'cfg_DiasFrenteMeta') orcCfg.meta = t;
     });
+    const carroPalavras = [];
+    if (aba('Carro_Config')) { let on = false; linhas(aba('Carro_Config'), XLSX).forEach((r) => { if (!on) { if (txt(r[0]).trim() === 'Palavra') on = true; return; } if (txt(r[0]).trim()) carroPalavras.push({ palavra: txt(r[0]).trim(), tipo: txt(r[1]).trim() }); }); }
+    let estratMeses = 0;
+    if (aba('Estratificação')) { const v = linhas(aba('Estratificação'), XLSX)[2]; if (v && isFinite(+v[2]) && +v[2] > 0) estratMeses = +v[2]; }
+    // Desejos: Item | Valor | Prioridade | Adicionado em | (Liberado) | (Faltam) | Decisão | (Situação) | (Cabe?) | Obs. ; faixas em O:P; valor-hora = plan_ValorHoraCent/100
+    const desejos = [], desejosFaixas = [];
+    {
+      const dl = linhas(aba('Desejos'), XLSX); const ci = dl.findIndex((r) => r[1] === 'Item');
+      if (ci >= 0) dl.slice(ci + 1).forEach((r) => { if (r[1] === null || r[1] === '') return; desejos.push({ item: txt(r[1]), valor: num(r[2]), prioridade: txt(r[3]) || 'Média', adicionado: typeof r[4] === 'number' ? serialParaISO(r[4]) : '', decisao: txt(r[7]), obs: txt(r[10]) }); });
+      const fi = dl.findIndex((r) => r[14] === 'Valor a partir de');
+      if (fi >= 0) for (let i = fi + 1; i < dl.length && typeof dl[i][14] === 'number'; i++) desejosFaixas.push({ de: dl[i][14], dias: dl[i][15] });
+    }
+    const vhNome = ((wb.Workbook && wb.Workbook.Names) || []).find((q) => q.Name === 'plan_ValorHoraCent');
+    const valorHora = vhNome && isFinite(+vhNome.Ref) ? +vhNome.Ref / 100 : 0;
     const regrasGrupos = [];
     linhas(aba('Aux_Grupos'), XLSX).slice(1).forEach((r) => { if (txt(r[0]).trim() && txt(r[1]).trim()) regrasGrupos.push({ chave: txt(r[0]), grupo: txt(r[1]).trim(), tipo: txt(r[2]).trim() }); });
     const fotosLiberdade = {};
@@ -706,7 +720,7 @@ window.addEventListener('DOMContentLoaded', function () {
     return {
       versao: 1,
       importadoEm: new Date().toISOString(),
-      gastos, renda, entradas: { ajuste, pago }, ganhos, caixinhas, caixinhasPct, planoCongelado, planoDias, orcCfg, regrasGrupos, fotosLiberdade, fechamentos, fechamentosPlanilha: JSON.parse(JSON.stringify(fechamentos)),
+      gastos, renda, entradas: { ajuste, pago }, ganhos, caixinhas, caixinhasPct, planoCongelado, planoDias, orcCfg, regrasGrupos, carroPalavras, estratMeses, desejos, desejosFaixas, valorHora, fotosLiberdade, fechamentos, fechamentosPlanilha: JSON.parse(JSON.stringify(fechamentos)),
       percentuais, faseProj, caixinhasSaldo, caixinhasDela, caixinhasSaidas, cxOpcoes, acertos, modeloRitmo, ipca, mesesForaModelo, cartoes, temas, tema, assinaturas, assinaturasConfig, premissas: { cvMeses, ticket }, planejados, projecaoPlanilha, ...saudeLib, avisos,
     };
   }
@@ -2141,7 +2155,7 @@ window.addEventListener('DOMContentLoaded', function () {
     return res;
   }
 
-  const api = { projetarFimDoMes, taxaRitmo, roundXL, chancePassarDe, calcular, cascata, tipoMovimento, ehParcela, natureza, caixinhaQuePagou, tagPlanejado, somaMes, diasNoMes, r2, mesDe };
+  const api = { projetarFimDoMes, modeloRitmoPrever, taxaRitmo, roundXL, chancePassarDe, calcular, cascata, tipoMovimento, ehParcela, natureza, caixinhaQuePagou, tagPlanejado, somaMes, diasNoMes, r2, mesDe };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.Motor = api;
 })(typeof window !== 'undefined' ? window : globalThis);
@@ -7034,6 +7048,703 @@ window.addEventListener('DOMContentLoaded', function () {
   else root.TelaAnalises = api;
 })(typeof window !== 'undefined' ? window : globalThis);
 
+// Estratificação dos gastos — porte de ModuloEstratificacao (grupos, Pareto, natureza, faixas, plano x realizado, carro).
+// Puro: calcular(dados, res, hoje, nMeses) → tabelas. Requer Virada.criarGrupos (grupos por descrição).
+(function (root) {
+  'use strict';
+  const mod = (nome, arq) => (typeof module !== 'undefined' && module.exports ? require('./' + arq) : root[nome]);
+  const COM = 'áàâãäéèêëíìîïóòôõöúùûüçñ', SEM = 'aaaaaeeeeiiiiooooouuuucn';
+  const normTxt = (s) => String(s || '').trim().toLowerCase().split('').map((c) => { const i = COM.indexOf(c); return i >= 0 ? SEM[i] : c; }).join('');
+  const semParcela = (s) => String(s || '').replace(/\s*\(\s*\d{1,3}\s*\/\s*\d{1,3}\s*\)\s*$/, '').trim();
+  const PARETO_CORTE = 0.8, PARETO_MIN = 10, PARETO_MAX = 30, TOP_SEM_GRUPO = 15;
+  const NAT = { ESSENCIAL: 'Essencial', ESCOLHA: 'Escolha', FIXO: 'Fixo', PARCELAS: 'Parcelas', PENDENTE: 'Pendente' };
+  const DICA = { Escolha: 'Onde cortar primeiro', Essencial: 'Seu custo mínimo: otimizar, não zerar', Fixo: 'Revisar e cancelar o que não usa', Parcelas: 'Acaba sozinho; evitar novas', Pendente: 'Responder Precisava? na aba Gastos' };
+  const safeDiv = (a, b) => (b !== 0 ? a / b : 0);
+  const somaMes = (k, n) => { let a = +k.slice(0, 4), m = +k.slice(5, 7) - 1 + n; a += Math.floor(m / 12); m = ((m % 12) + 12) % 12; return a + '-' + String(m + 1).padStart(2, '0'); };
+
+  function naturezaLanc(desc, tipo, precisava, ehParcela) {
+    if (tipo === 'Assinatura') return NAT.FIXO;
+    if (ehParcela) return NAT.PARCELAS;
+    const p = normTxt(precisava);
+    return p === 'sim' ? NAT.ESSENCIAL : p === 'nao' ? NAT.ESCOLHA : NAT.PENDENTE;
+  }
+  // ordenação por valor decrescente, estável (insertion sort do VBA)
+  const chavesPorValor = (m) => [...m.keys()].map((k, i) => ({ k, i })).sort((a, b) => (m.get(b.k) - m.get(a.k)) || (a.i - b.i)).map((x) => x.k);
+  const soma = (m, k, v) => m.set(k, (m.get(k) || 0) + v);
+  const get = (m, k) => m.get(k) || 0;
+
+  // NormCarro: minúsculas, sem acento, só [a-z0-9] e espaço simples
+  function normCarro(s) {
+    s = normTxt(s); let o = '';
+    for (const ch of s) { if (/[a-z0-9]/.test(ch)) o += ch; else if (o.slice(-1) !== ' ') o += ' '; }
+    return o.trim();
+  }
+  function palavrasCarro(dados) {
+    const out = [];
+    (dados.carroPalavras || []).forEach((r) => { const k = normCarro(r.palavra); if (k) out.push({ k, tipo: String(r.tipo || '').trim() || 'Outros' }); });
+    return out;
+  }
+
+  function calcular(dados, res, hoje, nMesesIn) {
+    const G = mod('Virada', 'virada.js').criarGrupos(dados);
+    let nMeses = Math.round(+nMesesIn || +dados.estratMeses || 6); if (nMeses < 2) nMeses = 2; if (nMeses > 24) nMeses = 24;
+    const mesFim = hoje.slice(0, 7), mesIni = somaMes(mesFim, -nMeses);
+    const h1 = Math.floor(nMeses / 2), h2 = nMeses - h1, mesMeio = somaMes(mesIni, h1);
+    const gTot = new Map(), gT1 = new Map(), gT2 = new Map(), gEss = new Map(), gEsc = new Map(), gFix = new Map(), gVez = new Map();
+    const nTot = new Map(), sgTot = new Map(), sgVez = new Map();
+    const dsTot = new Map(), dsVez = new Map(), dsNome = new Map(), dsGrupo = new Map(), dsNat = new Map();
+    const fxQ = [0, 0, 0, 0], fxV = [0, 0, 0, 0];
+    let total = 0, qtd = 0, semQ = 0, pendQ = 0, pendV = 0, semV = 0;
+    res.base.g.forEach((b) => {
+      if (!b.ok || b.status === 2) return;
+      const mes = b.mes; if (mes < mesIni || mes >= mesFim) return;
+      if (b.tipo !== 'Consumo' && b.tipo !== 'Assinatura') return;
+      const desc = String(b.desc).trim(), valor = b.valor, nat = naturezaLanc(desc, b.tipo, b.precisava, b.parcela);
+      const grupo = G.grupoDe(desc, b.obs);
+      total += valor; qtd++;
+      soma(gTot, grupo, valor); soma(gVez, grupo, 1); soma(nTot, nat, valor);
+      if (nat === NAT.ESSENCIAL) soma(gEss, grupo, valor); else if (nat === NAT.ESCOLHA) soma(gEsc, grupo, valor);
+      else if (nat === NAT.FIXO || nat === NAT.PARCELAS) soma(gFix, grupo, valor); else { pendQ++; pendV += valor; }
+      if (mes < mesMeio) soma(gT1, grupo, valor); else soma(gT2, grupo, valor);
+      const sd = semParcela(desc), ch = normTxt(sd);
+      soma(dsTot, ch, valor); soma(dsVez, ch, 1); dsNome.set(ch, sd); dsGrupo.set(ch, grupo);
+      if (!dsNat.has(ch)) dsNat.set(ch, nat); else if (dsNat.get(ch) !== nat) dsNat.set(ch, 'Vários');
+      if (grupo === 'Sem grupo') { semQ++; semV += valor; soma(sgTot, sd, valor); soma(sgVez, sd, 1); }
+      if (valor > 0) { const f = valor <= 30 ? 0 : valor <= 100 ? 1 : valor <= 300 ? 2 : 3; fxQ[f]++; fxV[f] += valor; }
+    });
+
+    // por grupo
+    const grupos = []; let acum = 0, nTopG = 0;
+    chavesPorValor(gTot).forEach((k, i) => {
+      acum += gTot.get(k);
+      if (nTopG === 0 && safeDiv(acum, total) >= PARETO_CORTE) nTopG = i + 1;
+      const a1 = get(gT1, k) / h1, a2 = get(gT2, k) / h2, esc = get(gEsc, k) / nMeses;
+      let sinal = '';
+      if (esc > 0 && a2 - a1 >= 30 && a2 - a1 >= 0.2 * a1) sinal = 'Subindo';
+      if (gVez.get(k) / nMeses >= 4 && safeDiv(gTot.get(k), gVez.get(k)) <= 50 && esc > 0) sinal += (sinal === '' ? '' : ' · ') + 'Hábito frequente';
+      if (k === 'Sem grupo') sinal = 'Classificar';
+      grupos.push({ grupo: k, total: gTot.get(k) / nMeses, essencial: get(gEss, k) / nMeses, escolha: esc, fixo: get(gFix, k) / nMeses,
+        pct: safeDiv(gTot.get(k), total), acum: safeDiv(acum, total), vezes: gVez.get(k), tendencia: a2 - a1, sinal });
+    });
+
+    // Pareto por descrição
+    const ch = chavesPorValor(dsTot); let n = 0, nCorte = 0, ac = 0;
+    for (let i = 0; i < ch.length; i++) {
+      if (dsTot.get(ch[i]) <= 0) break;
+      ac += dsTot.get(ch[i]); n = i + 1;
+      if (nCorte === 0 && safeDiv(ac, total) >= PARETO_CORTE) nCorte = n;
+      if (n >= PARETO_MAX) break;
+      if (nCorte > 0 && n >= PARETO_MIN) break;
+    }
+    const pareto = []; ac = 0;
+    for (let i = 0; i < n; i++) {
+      const k = ch[i]; ac += dsTot.get(k);
+      pareto.push({ descricao: dsNome.get(k), grupo: dsGrupo.get(k), natureza: dsNat.get(k), mes: dsTot.get(k) / nMeses, vezes: dsVez.get(k),
+        ticket: safeDiv(dsTot.get(k), dsVez.get(k)), pct: safeDiv(dsTot.get(k), total), acum: safeDiv(ac, total) });
+    }
+
+    const naturezas = [NAT.ESCOLHA, NAT.ESSENCIAL, NAT.FIXO, NAT.PARCELAS, NAT.PENDENTE].filter((k) => nTot.has(k))
+      .map((k) => ({ natureza: k, mes: nTot.get(k) / nMeses, pct: safeDiv(nTot.get(k), total), dica: DICA[k] }));
+    const somaFx = fxV.reduce((s, x) => s + x, 0);
+    const faixas = ['Até R$ 30', 'R$ 30 a 100', 'R$ 100 a 300', 'Acima de R$ 300'].map((r, i) => ({ faixa: r, qtd: fxQ[i], total: fxV[i], pct: safeDiv(fxV[i], somaFx) }));
+    const semGrupo = chavesPorValor(sgTot).slice(0, TOP_SEM_GRUPO).map((k) => ({ descricao: k, vezes: sgVez.get(k), total: sgTot.get(k) }));
+
+    return { mesIni, mesFim, mesMeio, nMeses, total, qtd, pendQ, pendV, semQ, semV,
+      kpis: { mediaMes: safeDiv(total, nMeses), essencialMes: safeDiv(get(nTot, NAT.ESSENCIAL), nMeses), escolhaMes: safeDiv(get(nTot, NAT.ESCOLHA), nMeses) },
+      grupos, nTopG, pareto, nCorteD: nCorte, nDesc: dsTot.size, naturezas, faixas, semGrupo,
+      planoRealizado: planoRealizado(dados, res, hoje), carro: carro(dados, res, hoje) };
+  }
+
+  // Plano do dia 1 × realizado (EscreverPlanoXRealizado): % = gastei ÷ plano congelado
+  function planoRealizado(dados, res, hoje) {
+    const meses = [...new Set((dados.planoCongelado || []).map((p) => p.mes))].sort().slice(-12).reverse();   // como a aba: mais recente primeiro
+    const linhas = ['Investir', 'Caixinhas', 'Fixos', 'Essencial', 'Escolha'];
+    const g = {}; res.distribuicao.forEach((x) => { const k = x.mes + '|' + x.orcamento; g[k] = (g[k] || 0) + x.valor; });   // GasteiPorMesLinha
+    return meses.map((mes) => {
+      const o = res.orcamento(mes), val = (l) => g[mes + '|' + l] || 0;
+      const rs = linhas.map((l) => (o.linhas.find((x) => x.linha === l) || {}));
+      const totPlano = rs.reduce((s, x) => s + (x.plano || 0), 0), totGasto = val('Pendente') + linhas.reduce((s, l) => s + val(l), 0);
+      return { mes, atual: mes === hoje.slice(0, 7), plano: totPlano, gastei: totGasto, dif: totGasto - totPlano,
+        pcts: linhas.map((l, i) => (rs[i].plano > 0 ? val(l) / rs[i].plano : null)) };
+    });
+  }
+
+  // Custo do carro: últimos 12 meses fechados, por palavra-chave (Carro_Config)
+  function carro(dados, res, hoje) {
+    const kw = palavrasCarro(dados), mesFim = hoje.slice(0, 7), mesIni = somaMes(mesFim, -12);
+    const porTipo = new Map(), vezTipo = new Map(), porMes = new Map(), combMes = new Map();
+    const aNome = new Map(), aTipo = new Map(), aPal = new Map(), aVez = new Map(), aTot = new Map();
+    let total = 0, nLanc = 0;
+    if (kw.length) res.base.g.forEach((b) => {
+      if (!b.ok || b.status === 2 || b.mes < mesIni || b.mes >= mesFim) return;
+      if (b.tipo !== 'Consumo' && b.tipo !== 'Assinatura') return;
+      const d = ' ' + normCarro(b.desc) + ' ';
+      const k = kw.find((x) => d.indexOf(' ' + x.k) >= 0); if (!k) return;
+      const chA = d.trim(); aNome.set(chA, semParcela(b.desc)); aTipo.set(chA, k.tipo); aPal.set(chA, k.k);
+      soma(aVez, chA, 1); soma(aTot, chA, b.valor);
+      soma(porTipo, k.tipo, b.valor); soma(vezTipo, k.tipo, 1); soma(porMes, b.mes, b.valor);
+      if (normCarro(k.tipo) === 'combustivel') soma(combMes, b.mes, b.valor);
+      total += b.valor; nLanc++;
+    });
+    const tipos = chavesPorValor(porTipo).map((k) => ({ tipo: k, mes: porTipo.get(k) / 12, total: porTipo.get(k), pct: safeDiv(porTipo.get(k), total), qtd: vezTipo.get(k) }));
+    const meses = []; for (let m = 0; m < 12; m++) { const k = somaMes(mesIni, m); meses.push({ mes: k, total: get(porMes, k), combustivel: get(combMes, k), outros: get(porMes, k) - get(combMes, k) }); }
+    const aud = chavesPorValor(aTot).map((k) => ({ descricao: aNome.get(k), tipo: aTipo.get(k), palavra: aPal.get(k), vezes: aVez.get(k), total: aTot.get(k) }));
+    const V = mod('Motor', 'engine.js');
+    let sal = 0; try { const r = res.renda; sal = r && r.ultimoSalarioAte ? r.ultimoSalarioAte(mesFim) : 0; } catch (e) { /* */ }
+    return { mesIni, mesFim, total, nLanc, mesMedio: total / 12, pctSalario: sal > 0 ? total / (sal * 12) : null, tipos, meses, auditoria: aud, temPalavras: kw.length > 0 };
+  }
+
+  const api = { calcular, planoRealizado, carro, naturezaLanc, normCarro, normTxt, semParcela };
+  if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Estrat = api;
+})(typeof window !== 'undefined' ? window : globalThis);
+
+// Regras de grupos — porte de ModuloGrupos (regras), frm_RegrasGrupos, frm_ClassificarGrupos e frm_ExplorarGrupos (lógica).
+// Opera sobre dados.regrasGrupos [{chave, grupo, tipo:'Contém'|'Exata'}] e as Observações dos gastos ("grupo: X").
+(function (root) {
+  'use strict';
+  const mod = (nome, arq) => (typeof module !== 'undefined' && module.exports ? require('./' + arq) : root[nome]);
+  const COM = 'áàâãäéèêëíìîïóòôõöúùûüçñ', SEM = 'aaaaaeeeeiiiiooooouuuucn';
+  const norm = (s) => String(s || '').trim().toLowerCase().split('').map((c) => { const i = COM.indexOf(c); return i >= 0 ? SEM[i] : c; }).join('');
+  const semParcela = (s) => String(s || '').replace(/\s*\(\s*\d{1,3}\s*\/\s*\d{1,3}\s*\)\s*$/, '').trim();
+  const semParcelaQualquer = (s) => String(s || '').replace(/\s*\(\s*\d{1,3}\s*\/\s*\d{1,3}\s*\)/g, '').trim();   // Explorar: tira de qualquer ponto
+  const G0 = 'Sem grupo';
+  const exata = (r) => norm(r.tipo) === 'exata';
+
+  // GrupoDeRegras: lista de grupos existentes (ordem alfabética sem caixa)
+  function listaDeGrupos(dados) {
+    const m = new Map();
+    (dados.regrasGrupos || []).forEach((r) => { const g = String(r.grupo || '').trim(); if (g && !m.has(g.toLowerCase())) m.set(g.toLowerCase(), g); });
+    return [...m.values()].sort((a, b) => a.localeCompare(b, 'pt', { sensitivity: 'base' }));
+  }
+  const minimoLetras = (ex) => (ex ? 2 : 3);
+
+  // ChaveQueCasa: a regra que classificou a descrição ('' se nenhuma)
+  function chaveQueCasa(dados, desc) {
+    const d = norm(semParcela(desc)), rs = dados.regrasGrupos || [];
+    const ex = rs.find((r) => exata(r) && norm(r.chave) === d); if (ex) return norm(ex.chave);
+    const cont = rs.filter((r) => !exata(r) && norm(r.chave)).sort((a, b) => norm(b.chave).length - norm(a.chave).length);
+    const c = cont.find((r) => d.indexOf(norm(r.chave)) >= 0); return c ? norm(c.chave) : '';
+  }
+
+  // RegraGrupoSalvar (linha 0-based, -1 = nova). Devolve '' se deu certo, senão a mensagem.
+  function salvarRegra(dados, linha, chave, grupo, ehExata) {
+    chave = norm(chave); grupo = String(grupo || '').trim();
+    if (!grupo) return 'Escolha ou digite um grupo.';
+    if (chave.length < minimoLetras(ehExata)) return 'A palavra-chave precisa de pelo menos ' + minimoLetras(ehExata) + ' letras.';
+    dados.regrasGrupos = dados.regrasGrupos || [];
+    const outra = dados.regrasGrupos.findIndex((r, i) => i !== linha && norm(r.chave) === chave);
+    if (outra >= 0) return 'Já existe a regra "' + chave + '" (grupo ' + dados.regrasGrupos[outra].grupo + '). Edite aquela.';
+    const nova = { chave, grupo, tipo: ehExata ? 'Exata' : 'Contém' };
+    if (linha < 0) dados.regrasGrupos.push(nova);
+    else if (linha >= dados.regrasGrupos.length) return 'A regra não está mais na tabela (feche e abra de novo).';
+    else dados.regrasGrupos[linha] = nova;
+    return '';
+  }
+  // AdicionarRegraGrupo: atualiza a regra existente com a mesma chave, senão acrescenta
+  function adicionarRegra(dados, chave, grupo, ehExata) {
+    chave = norm(chave); grupo = String(grupo || '').trim(); if (!chave || !grupo) return;
+    dados.regrasGrupos = dados.regrasGrupos || [];
+    const i = dados.regrasGrupos.findIndex((r) => norm(r.chave) === chave);
+    const nova = { chave, grupo, tipo: ehExata ? 'Exata' : 'Contém' };
+    if (i >= 0) dados.regrasGrupos[i] = nova; else dados.regrasGrupos.push(nova);
+  }
+  function excluirRegra(dados, linha) {
+    if (!dados.regrasGrupos || linha < 0 || linha >= dados.regrasGrupos.length) return 'A regra não está mais na tabela (feche e abra de novo).';
+    dados.regrasGrupos.splice(linha, 1); return '';
+  }
+
+  // Prévia de uma regra: descrições (sem parcela) de consumo/assinatura que casariam, e como estão classificadas hoje
+  function previa(dados, res, chave, ehExata) {
+    const k = norm(chave); if (!k) return { itens: [], qtd: 0, total: 0 };
+    const G = mod('Virada', 'virada.js').criarGrupos(dados), m = new Map();
+    res.base.g.forEach((b) => {
+      if (!b.ok || b.status === 2 || (b.tipo !== 'Consumo' && b.tipo !== 'Assinatura')) return;
+      const d = norm(semParcela(b.desc)); const casa = ehExata ? d === k : d.indexOf(k) >= 0; if (!casa) return;
+      const x = m.get(d) || { descricao: semParcela(b.desc), grupoAtual: G.grupoDe(b.desc, b.obs), vezes: 0, total: 0 };
+      x.vezes++; x.total += b.valor; m.set(d, x);
+    });
+    const itens = [...m.values()].sort((a, b) => b.total - a.total);
+    return { itens, qtd: itens.reduce((s, x) => s + x.vezes, 0), total: itens.reduce((s, x) => s + x.total, 0) };
+  }
+
+  // Fila do Classificar: descrições sem grupo (consumo e assinatura), maiores primeiro
+  function filaSemGrupo(dados, res) {
+    const G = mod('Virada', 'virada.js').criarGrupos(dados), m = new Map();
+    res.base.g.forEach((b) => {
+      if (!b.ok || b.status === 2 || (b.tipo !== 'Consumo' && b.tipo !== 'Assinatura')) return;
+      if (G.grupoDe(b.desc, b.obs) !== G0) return;
+      const k = norm(semParcela(b.desc)), x = m.get(k) || { descricao: semParcela(b.desc), vezes: 0, total: 0 };
+      x.vezes++; x.total += b.valor; m.set(k, x);
+    });
+    return [...m.values()].sort((a, b) => b.total - a.total);
+  }
+
+  // Explorar: tudo que caiu em um grupo ('Sem grupo' ou '*todos*'), por descrição, com o motivo
+  // periodo: 0 = últimos 12 meses completos + mês atual até hoje, 1 = tudo até hoje, 2 = tudo (inclui futuro)
+  function explorar(dados, res, alvo, periodo, hoje) {
+    const G = mod('Virada', 'virada.js').criarGrupos(dados), todos = alvo === '*todos*', ix = new Map(), lista = [];
+    let desde = '0000-01-01', ate = hoje;
+    if (periodo === 0) { const a = +hoje.slice(0, 4), m = +hoje.slice(5, 7) - 12; const d = new Date(Date.UTC(a, m - 1, 1)); desde = d.toISOString().slice(0, 10); }
+    if (periodo === 2) ate = '2999-12-31';
+    let soma = 0, qtd = 0; const meses = new Set();
+    res.base.g.forEach((b) => {
+      if (!b.ok || b.status === 2 || b.data < desde || b.data > ate) return;
+      if (b.tipo !== 'Consumo' && b.tipo !== 'Assinatura') return;
+      const man = G.manual(b.obs); let grupo, origem;
+      if (man) { grupo = man; origem = 'manual (Observações)'; }
+      else { grupo = G.classificar(b.desc); origem = grupo === G0 ? 'nenhuma regra' : 'regra: ' + chaveQueCasa(dados, b.desc); }
+      if (todos) origem = grupo + ' · ' + origem;
+      else if (norm(grupo) !== norm(alvo)) return;
+      const base = semParcelaQualquer(b.desc); let k = norm(base); if (todos) k = norm(grupo) + '|' + k;
+      let x = ix.get(k); if (!x) { x = { descricao: base, chave: k, origem, vezes: 0, total: 0, linhas: [], detalhe: [] }; ix.set(k, x); lista.push(x); }
+      if (x.origem !== origem) x.origem = 'vários (regra e manual)';
+      x.vezes++; x.total += b.valor; x.linhas.push(b.idx);
+      x.detalhe.push({ data: b.data, valor: b.valor, desc: b.desc });
+      soma += b.valor; qtd++; meses.add(b.mes);
+    });
+    lista.sort((a, b) => b.total - a.total);
+    return { itens: lista, qtd, total: soma, meses: meses.size };
+  }
+
+  // Mover só estes: grava "grupo: Destino" nas Observações (troca o anterior)
+  const tirarGrupoManual = (obs) => { let o = String(obs || '').replace(/\s*;?\s*grupo\s*:\s*[^;]*/gi, '').trim(); if (o.startsWith(';')) o = o.slice(1).trim(); return o; };
+  function moverLinhas(dados, linhas, grupo) {
+    linhas.forEach((i) => { const g = dados.gastos[i]; if (!g) return; const o = tirarGrupoManual(g.obs); g.obs = (o === '' ? '' : o + '; ') + 'grupo: ' + grupo; });
+  }
+  function voltarARegra(dados, linhas) { linhas.forEach((i) => { const g = dados.gastos[i]; if (g) g.obs = tirarGrupoManual(g.obs); }); }
+
+  const api = { listaDeGrupos, minimoLetras, chaveQueCasa, salvarRegra, adicionarRegra, excluirRegra, previa, filaSemGrupo, explorar, moverLinhas, voltarARegra, tirarGrupoManual };
+  if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Grupos = api;
+})(typeof window !== 'undefined' ? window : globalThis);
+
+// Tela Estratificação (+ Explorar grupos, Regras de grupos e Classificar) — funcional, sem design final.
+// Contexto C do app.js: { E, $, esc, brl, pct, MESES, nomeMes, mesCurto, dataBR, mudou, render }.
+(function (root) {
+  'use strict';
+  const mod = (nome, arq) => (typeof module !== 'undefined' && module.exports ? require('./' + arq) : root[nome]);
+  const Es = () => mod('Estrat', 'estratificacao.js'), Gr = () => mod('Grupos', 'grupos.js');
+  const st = { aba: 'resumo', meses: 0, explGrupo: 'Sem grupo', explPer: 0, explSel: '', msg: '', clsSel: '', clsMsg: '', previaChave: '', previaExata: false };
+  const nf0 = new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 0 }), nf2 = new Intl.NumberFormat('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const n0 = (v) => nf0.format(v), rs = (v) => (v < 0 ? '−R$ ' : 'R$ ') + nf2.format(Math.abs(v));
+  const p0 = (x) => Math.round(x * 100) + '%', sg = (v) => (v > 0 ? '+' : v < 0 ? '−' : '') + n0(Math.abs(v));
+  const ler = (s) => { s = String(s || '').trim(); return s === '' ? NaN : +s.replace(',', '.'); };
+  const mm = (k) => ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'][+k.slice(5, 7) - 1] + '/' + k.slice(2, 4);
+  const ultimo = (k) => { let a = +k.slice(0, 4), m = +k.slice(5, 7) - 1; if (m < 1) { m = 12; a--; } return a + '-' + String(m).padStart(2, '0'); };
+  const volta = '<a href="#" class="so-mobile" data-ir="mais">‹ Mais</a>';
+
+  function tabela(cab, linhas) {
+    return `<div class="rolagem"><table><tr>${cab.map((c) => `<th>${c}</th>`).join('')}</tr>${linhas.map((l) => `<tr>${l.map((c) => `<td>${c}</td>`).join('')}</tr>`).join('')}</table></div>`;
+  }
+  const abas = [['resumo', 'Estratificação'], ['explorar', 'Explorar grupos'], ['classificar', 'Classificar'], ['regras', 'Regras']];
+
+  function tela(C) {
+    const E = C.E, esc = C.esc; if (!E.res) return '';
+    let h = `<div class="sl">${volta}<h1 class="sl-t">Estratificação dos gastos</h1><div class="filtros">${abas.map((a) => `<button class="${st.aba === a[0] ? 'ativo' : ''}" data-es="aba:${a[0]}">${a[1]}</button>`).join('')}</div>`;
+    if (st.msg) h += `<div class="det">${esc(st.msg)}</div>`;
+    h += st.aba === 'resumo' ? resumo(C) : st.aba === 'explorar' ? explorar(C) : st.aba === 'classificar' ? classificar(C) : regras(C);
+    return h + '</div>';
+  }
+
+  function resumo(C) {
+    const E = C.E, esc = C.esc, e = Es().calcular(E.dados, E.res, E.hoje, st.meses || 0);
+    let h = `<div class="det">Consumo e assinaturas pela data da compra, ${mm(e.mesIni)} a ${mm(ultimo(e.mesFim))}. Tendência = média mensal de ${mm(e.mesMeio)} em diante menos a dos meses anteriores.
+      Meses completos: <input class="campo" size="3" inputmode="numeric" data-esin="meses" value="${e.nMeses}"></div>`;
+    h += `<div class="kpis sl-kpis"><div class="kpi"><div class="rot">MÉDIA POR MÊS</div><div class="val">${n0(e.kpis.mediaMes)}</div></div>
+      <div class="kpi"><div class="rot">ESSENCIAL POR MÊS</div><div class="val">${n0(e.kpis.essencialMes)}</div></div>
+      <div class="kpi"><div class="rot">ESCOLHA POR MÊS</div><div class="val">${n0(e.kpis.escolhaMes)}</div></div>
+      <div class="kpi"><div class="rot">PENDÊNCIAS</div><div class="val">${e.pendQ} · ${e.semQ}</div><div class="det">sem "Precisava?" · sem grupo</div></div></div>`;
+    h += `<h3>Por grupo${e.nTopG ? `: ${e.nTopG} de ${e.grupos.length} grupos somam 80% (valores por mês)` : ' (valores por mês)'}</h3>` + tabela(['Grupo', 'Total', 'Essencial', 'Escolha', 'Fixo/Parcelas', '%', '% acum.', 'Vezes', 'Tendência', 'Sinal'],
+      e.grupos.map((g, i) => [(i < e.nTopG ? '<b>' + esc(g.grupo) + '</b>' : esc(g.grupo)), n0(g.total), n0(g.essencial), n0(g.escolha), n0(g.fixo), p0(g.pct), p0(g.acum), g.vezes, sg(g.tendencia), esc(g.sinal)]));
+    h += `<h3>Por descrição (Pareto)${e.nCorteD ? `: ${e.nCorteD} de ${e.nDesc} somam 80% (valores por mês)` : ''}</h3>` + tabela(['Descrição', 'Grupo', 'Natureza', 'R$/mês', 'Vezes', 'Ticket médio', '%', '% acum.'],
+      e.pareto.map((p) => [esc(p.descricao), esc(p.grupo), esc(p.natureza), n0(p.mes), p.vezes, n0(p.ticket), p0(p.pct), p0(p.acum)]));
+    h += '<h3>Por natureza</h3>' + tabela(['Natureza', 'R$/mês', '%', 'O que fazer'], e.naturezas.map((x) => [esc(x.natureza), n0(x.mes), p0(x.pct), esc(x.dica)]));
+    h += '<h3>Tamanho dos gastos</h3>' + tabela(['Faixa', 'Lançamentos', 'R$ total', '% do valor'], e.faixas.map((x) => [esc(x.faixa), x.qtd, n0(x.total), p0(x.pct)]));
+    h += '<h3>Plano do dia 1 × realizado</h3><div class="det">% = gastei ÷ plano congelado</div>' + tabela(['Mês', 'Plano', 'Gastei', 'Diferença', 'Investir', 'Caixinhas', 'Fixos', 'Essencial', 'Escolha'],
+      e.planoRealizado.map((x) => [mm(x.mes) + (x.atual ? ' (parcial)' : ''), n0(x.plano), n0(x.gastei), sg(x.dif), ...x.pcts.map((p) => (p === null ? '' : p0(p)))]));
+    const c = e.carro;
+    h += `<h3>Carro: ${mm(c.mesIni)} a ${mm(c.meses[11].mes)}</h3>`;
+    if (!c.temPalavras) h += '<div class="det">Sem palavras-chave do carro (aba Carro_Config): reimporte o Gastos.xlsm.</div>';
+    else {
+      h += `<div class="det"><b>R$ ${n0(c.mesMedio)} por mês · R$ ${n0(c.total)} em 12 meses${c.pctSalario !== null ? ' · ' + (c.pctSalario * 100).toFixed(1).replace('.', ',') + '% do salário' : ''}</b><br>Seguro anual pago à vista entra no mês do pagamento; a média de 12 meses já dilui.</div>`;
+      h += tabela(['Tipo', 'R$/mês', '12 meses', '%', 'Lançamentos'], c.tipos.map((x) => [esc(x.tipo), n0(x.mes), n0(x.total), p0(x.pct), x.qtd]));
+      h += '<h4>Carro por mês</h4>' + tabela(['Mês', 'Total', 'Combust.', 'Outros'], c.meses.map((x) => [mm(x.mes), n0(x.total), n0(x.combustivel), n0(x.outros)]));
+      h += '<h4>O que entrou como carro</h4><div class="det">Algo errado? Troque a palavra na aba Carro_Config da planilha e reimporte.</div>' + tabela(['Descrição', 'Tipo', 'Palavra', 'Vezes', 'Total'], c.auditoria.map((x) => [esc(x.descricao), esc(x.tipo), esc(x.palavra), x.vezes, n0(x.total)]));
+    }
+    if (e.pendQ > 0) h += `<div class="det">Precisava? vazio: ${e.pendQ} lançamento(s), R$ ${n0(e.pendV)}. Em Lançamentos, responda Sim ou Não.</div>`;
+    if (e.semQ > 0) h += '<h3>Sem grupo</h3>' + tabela(['Descrição', 'Vezes', 'R$ total'], e.semGrupo.map((x) => [esc(x.descricao), x.vezes, n0(x.total)]));
+    return h;
+  }
+
+  // ---------- Explorar grupos ----------
+  function explorar(C) {
+    const E = C.E, esc = C.esc, D = E.dados, G = Gr(), grupos = G.listaDeGrupos(D);
+    const r = G.explorar(D, E.res, st.explGrupo, st.explPer, E.hoje);
+    const opt = (v, t) => `<option value="${esc(v)}"${st.explGrupo === v ? ' selected' : ''}>${esc(t)}</option>`;
+    let h = `<div class="det">Escolha um grupo e veja tudo que caiu nele, por descrição, com o motivo.</div>
+      <div class="filtros"><select data-esin="expgrupo">${opt('Sem grupo', '(Sem grupo)')}${opt('*todos*', '(Todos)')}${grupos.map((g) => opt(g, g)).join('')}</select>
+      <select data-esin="expper"><option value="0"${st.explPer === 0 ? ' selected' : ''}>Últimos 12 meses</option><option value="1"${st.explPer === 1 ? ' selected' : ''}>Tudo até hoje</option><option value="2"${st.explPer === 2 ? ' selected' : ''}>Tudo (com futuro)</option></select></div>
+      <div class="det">${r.itens.length} descrição(ões) · ${r.qtd} lançamento(s) · R$ ${n0(r.total)} · ${r.meses} mês(es)</div>`;
+    h += tabela(['Descrição', 'Vezes', 'Total', 'Motivo'], r.itens.map((x) => [`<a href="#" data-es="sel:${esc(x.chave)}">${esc(x.descricao)}</a>`, x.vezes, rs(x.total), esc(x.origem)]));
+    const sel = r.itens.find((x) => x.chave === st.explSel);
+    if (sel) {
+      h += `<div class="msg" style="cursor:default"><b>${esc(sel.descricao)}</b> · ${sel.vezes} lançamento(s)<br>${sel.detalhe.slice(0, 12).map((d) => C.dataBR(d.data) + ' ' + nf2.format(d.valor)).join(' · ')}
+        <div class="filtros" style="margin-top:6px"><input class="campo" list="gruposLista" placeholder="Mover para…" data-esin="destino" value="${esc(st.destino || '')}"><datalist id="gruposLista">${grupos.map((g) => `<option value="${esc(g)}">`).join('')}</datalist>
+        <button class="btn peq" data-es="mover">Mover só estes</button><button class="btn peq" data-es="tirar">Voltar a seguir as regras</button></div>
+        <div class="filtros"><input class="campo" placeholder="Palavra-chave da regra" data-esin="chave" value="${esc(st.previaChave || '')}">
+        <label><input type="checkbox" data-esin="exata"${st.previaExata ? ' checked' : ''}> Exata</label><button class="btn peq" data-es="criar">Criar regra para o destino</button></div></div>`;
+    }
+    return h;
+  }
+
+  // ---------- Classificar (fila sem grupo) ----------
+  function classificar(C) {
+    const E = C.E, esc = C.esc, D = E.dados, G = Gr(), fila = G.filaSemGrupo(D, E.res), grupos = G.listaDeGrupos(D);
+    if (!st.clsSel && fila.length) st.clsSel = fila[0].descricao;
+    const sel = fila.find((x) => x.descricao === st.clsSel) || fila[0];
+    let h = `<div class="det">${fila.length} descrição(ões) sem grupo. Clique numa para trazer a palavra-chave; salve a regra e ela sai da fila.</div>`;
+    if (!fila.length) return h + '<div class="det">Tudo classificado.</div>';
+    h += tabela(['Descrição', 'Vezes', 'R$ total'], fila.slice(0, 40).map((x) => [`<a href="#" data-es="cls:${esc(x.descricao)}">${esc(x.descricao)}</a>`, x.vezes, rs(x.total)]));
+    const chave = st.clsChave !== undefined && st.clsChave !== null ? st.clsChave : (sel ? Es().normTxt(sel.descricao) : '');
+    const pv = G.previa(D, E.res, chave, st.clsExata);
+    h += `<div class="msg" style="cursor:default"><b>Nova regra</b><div class="filtros"><input class="campo" data-esin="clschave" value="${esc(chave)}" placeholder="Palavra-chave">
+      <label><input type="checkbox" data-esin="clsexata"${st.clsExata ? ' checked' : ''}> Exata</label>
+      <input class="campo" list="gruposLista2" data-esin="clsgrupo" placeholder="Grupo" value="${esc(st.clsGrupo || '')}"><datalist id="gruposLista2">${grupos.map((g) => `<option value="${esc(g)}">`).join('')}</datalist>
+      <button class="btn pri" data-es="clssalvar">Salvar regra</button></div>
+      <div class="det">${pv.itens.length ? `Pegaria ${pv.itens.length} descrição(ões), ${pv.qtd} lançamento(s), R$ ${n0(pv.total)}: ${pv.itens.slice(0, 6).map((x) => esc(x.descricao) + ' (' + esc(x.grupoAtual) + ')').join(', ')}` : 'Nenhuma descrição casa com essa palavra.'}</div>
+      ${st.clsMsg ? `<div class="det ruim">${esc(st.clsMsg)}</div>` : ''}</div>`;
+    return h;
+  }
+
+  // ---------- Regras de grupos ----------
+  function regras(C) {
+    const E = C.E, esc = C.esc, D = E.dados, G = Gr(), lista = D.regrasGrupos || [], grupos = G.listaDeGrupos(D);
+    let h = `<div class="det">${lista.length} regra(s). "Contém" pega toda descrição com a palavra (a mais longa vale primeiro); "Exata" só a igual. A regra vale também para os lançamentos já feitos; "grupo: X" nas Observações vence a regra.</div>
+      <div class="msg" style="cursor:default"><b>Nova regra</b><div class="filtros"><input class="campo" data-esin="rchave" placeholder="Palavra-chave" value="${esc(st.rChave || '')}">
+      <input class="campo" list="gruposLista3" data-esin="rgrupo" placeholder="Grupo" value="${esc(st.rGrupo || '')}"><datalist id="gruposLista3">${grupos.map((g) => `<option value="${esc(g)}">`).join('')}</datalist>
+      <label><input type="checkbox" data-esin="rexata"${st.rExata ? ' checked' : ''}> Exata</label><button class="btn pri" data-es="rnova">Adicionar</button></div></div>`;
+    const ord = lista.map((r, i) => ({ r, i })).sort((a, b) => a.r.grupo.localeCompare(b.r.grupo, 'pt') || a.r.chave.localeCompare(b.r.chave, 'pt'));
+    h += tabela(['Palavra-chave', 'Grupo', 'Tipo', ''], ord.map((x) => [esc(x.r.chave), esc(x.r.grupo), esc(x.r.tipo || 'Contém'), `<button class="btn peq" data-es="rdel:${x.i}">Excluir</button>`]));
+    return h;
+  }
+
+  function acao(C, v) {
+    const p = v.split(':'), a = p[0], rest = p.slice(1).join(':'), D = C.E.dados, G = Gr();
+    if (a === 'aba') { st.aba = rest; st.msg = ''; C.render(); return true; }
+    if (a === 'sel') { st.explSel = st.explSel === rest ? '' : rest; C.render(); return true; }
+    if (a === 'mover' || a === 'tirar' || a === 'criar') {
+      const r = G.explorar(D, C.E.res, st.explGrupo, st.explPer, C.E.hoje), it = r.itens.find((x) => x.chave === st.explSel); if (!it) return true;
+      if (a === 'tirar') { G.voltarARegra(D, it.linhas); st.msg = '"' + it.descricao + '" volta a seguir as regras.'; C.mudou(); return true; }
+      const dest = String(st.destino || '').trim(); if (!dest) { st.msg = 'Escolha o grupo de destino em "Mover para".'; C.render(); return true; }
+      if (a === 'mover') { G.moverLinhas(D, it.linhas, dest); st.msg = '"' + it.descricao + '" → ' + dest + ' (' + it.linhas.length + ' lançamento(s)).'; C.mudou(); return true; }
+      const er = G.salvarRegra(D, -1, st.previaChave, dest, st.previaExata); st.msg = er || 'Regra salva: "' + st.previaChave + '" → ' + dest + (st.previaExata ? ' (Exata)' : ' (Contém)') + '. Lançamentos com "grupo:" manual não mudam.';
+      if (!er) C.mudou(); else C.render(); return true;
+    }
+    if (a === 'cls') { st.clsSel = rest; st.clsChave = null; st.clsMsg = ''; C.render(); return true; }
+    if (a === 'clssalvar') {
+      const chave = st.clsChave !== undefined && st.clsChave !== null ? st.clsChave : Es().normTxt(st.clsSel), er = G.salvarRegra(D, -1, chave, st.clsGrupo, st.clsExata);
+      st.clsMsg = er; if (!er) { st.clsChave = null; st.clsSel = ''; C.mudou(); } else C.render(); return true;
+    }
+    if (a === 'rnova') { const er = G.salvarRegra(D, -1, st.rChave, st.rGrupo, st.rExata); st.msg = er || 'Regra salva.'; if (!er) { st.rChave = ''; C.mudou(); } else C.render(); return true; }
+    if (a === 'rdel') { const er = G.excluirRegra(D, +rest); st.msg = er || 'Regra excluída.'; if (!er) C.mudou(); else C.render(); return true; }
+    return false;
+  }
+  function entrada(C, el) {
+    const k = el.dataset.esin, v = el.type === 'checkbox' ? el.checked : el.value;
+    if (k === 'meses') { const n = ler(v); st.meses = isFinite(n) ? Math.min(24, Math.max(2, Math.round(n))) : 0; C.E.dados.estratMeses = st.meses; C.mudou(); return; }
+    if (k === 'expgrupo') { st.explGrupo = v; st.explSel = ''; C.render(); return; }
+    if (k === 'expper') { st.explPer = +v; st.explSel = ''; C.render(); return; }
+    if (k === 'destino') { st.destino = v; return; }
+    if (k === 'chave') { st.previaChave = v; return; }
+    if (k === 'exata') { st.previaExata = v; return; }
+    if (k === 'clschave') { st.clsChave = v; C.render(); return; }
+    if (k === 'clsexata') { st.clsExata = v; C.render(); return; }
+    if (k === 'clsgrupo') { st.clsGrupo = v; return; }
+    if (k === 'rchave') { st.rChave = v; return; }
+    if (k === 'rgrupo') { st.rGrupo = v; return; }
+    if (k === 'rexata') { st.rExata = v; return; }
+  }
+
+  const api = { tela, acao, entrada, st };
+  if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.TelaEstrat = api;
+})(typeof window !== 'undefined' ? window : globalThis);
+
+// Previsão do fim do mês, dia a dia (porte de ModuloPrevisao.CalcularMeses, mês corrente)
+(function (root) {
+  'use strict';
+  const M = () => (typeof module !== 'undefined' && module.exports ? require('./engine.js') : root.Motor);
+
+  // devolve {mes, dias, ate, meta, regua, linhas:[{d, gasto, meta, proj, freio, modelo, p10, p90, venc}], hoje}
+  function serieMes(dados, res) {
+    const Mo = M(), R = res.ritmo, hoje = res.hoje, mes = Mo.mesDe(hoje), ate = +hoje.slice(8, 10);
+    const c = R.meses && R.meses[mes];
+    if (!c) return null;
+    const regua = (typeof c.sustentavel === 'number' && c.sustentavel < c.meta) ? c.sustentavel : c.meta;
+    const consumo = R.varRitmo, linhas = [];
+    let ac = 0;
+    for (let d = 1; d <= c.dias; d++) {
+      const k = mes + '-' + String(d).padStart(2, '0');
+      ac += consumo[k] > 0 || consumo[k] < 0 ? consumo[k] : 0;
+      const l = { d, gasto: ac, meta: c.meta, proj: null, freio: false, modelo: false, p10: null, p90: null, venc: 0 };
+      if (d <= ate) {
+        const taxa = Mo.taxaRitmo(dados, res, k);
+        const pr = Mo.projetarFimDoMes(consumo, taxa, R.mesMin, regua, k, -1, true);
+        if (pr) {
+          l.proj = Mo.r2(pr.proj[pr.proj.length - 1]); l.freio = !!pr.freio;
+          if (ac > 0) {
+            const m = Mo.modeloRitmoPrever(dados, consumo, k, d, pr.proj[pr.proj.length - 1]);
+            if (m) { l.modelo = Mo.r2(m.pFim); l.p10 = Mo.r2(m.p10); l.p90 = Mo.r2(m.p90); l.venc = m.venc; }
+          }
+        }
+      }
+      linhas.push(l);
+    }
+    return { mes, dias: c.dias, ate, meta: c.meta, regua, linhas };
+  }
+  const api = { serieMes };
+  if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Previsao = api;
+})(typeof window !== 'undefined' ? window : globalThis);
+
+// Tela Previsão (fim do mês dia a dia) — funcional, sem design final.
+(function (root) {
+  'use strict';
+  const mod = (nome, arq) => (typeof module !== 'undefined' && module.exports ? require('./' + arq) : root[nome]);
+  const nf = new Intl.NumberFormat('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const rs = (v) => (v == null || v === false ? '–' : 'R$ ' + nf.format(v));
+  function tela(C) {
+    const E = C.E; if (!E.res) return '';
+    const s = mod('Previsao', 'previsao.js').serieMes(E.dados, E.res);
+    let h = '<div class="sl"><a href="#" class="so-mobile" data-ir="mais">‹ Mais</a><h1 class="sl-t">Previsão do mês</h1>';
+    if (!s) return h + '<p>Sem dados do mês.</p></div>';
+    const u = s.linhas[s.ate - 1];
+    h += `<div class="det"><b>Previsão hoje: ${rs(u.modelo || u.proj)}</b>${u.modelo ? ` · faixa ${rs(u.p10)} – ${rs(u.p90)}` : ''}<br>Meta do mês ${rs(s.meta)} · gasto até hoje ${rs(u.gasto)}</div>`;
+    h += '<div class="rolagem"><table><tr><th>Dia</th><th>Gasto</th><th>Meta</th><th>Projeção</th><th>Modelo</th><th>P10</th><th>P90</th></tr>' +
+      s.linhas.slice(0, s.ate).reverse().map((l) => `<tr><td>${l.d}</td><td>${rs(l.gasto)}</td><td>${rs(l.meta)}</td><td>${rs(l.proj)}${l.freio ? ' ⏸' : ''}</td><td>${rs(l.modelo)}</td><td>${rs(l.p10)}</td><td>${rs(l.p90)}</td></tr>`).join('') + '</table></div></div>';
+    return h;
+  }
+  const api = { tela };
+  if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.TelaPrevisao = api;
+})(typeof window !== 'undefined' ? window : globalThis);
+
+// Tela Projeção (12 meses à frente) — funcional, sem design final.
+(function (root) {
+  'use strict';
+  const nf = new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 0 });
+  const rs = (v) => (v < 0 ? '−R$ ' : 'R$ ') + nf.format(Math.abs(Math.round(v)));
+  function tela(C) {
+    const E = C.E, P = E.proj; if (!E.res) return '';
+    let h = '<div class="sl"><a href="#" class="so-mobile" data-ir="mais">‹ Mais</a><h1 class="sl-t">Projeção dos próximos 12 meses</h1>';
+    if (!P || !P.tabela) return h + `<p>${C.esc((P && P.erro) || 'Sem projeção.')}</p></div>`;
+    h += `<div class="det"><b>${C.esc(P.texto1)}</b><br>${C.esc(P.texto2)}</div>`;
+    if (P.bt) h += `<p class="peq">Backtest: erro médio ${rs(P.bt.mae)} (ingênuo ${rs(P.bt.maeIngenuo)}), ${Math.round(P.bt.dentro * 100)}% dentro da faixa, ${P.bt.n} pontos.</p>`;
+    h += '<div class="rolagem"><table><tr><th>Mês</th><th>Renda</th><th>Invest.</th><th>Caixinhas</th><th>Assin.</th><th>Parcelas</th><th>Consumo</th><th>Sobra P10</th><th>Sobra P50</th><th>Sobra P90</th><th>Acum. P10</th><th>Acum. P50</th><th>Acum. P90</th></tr>' +
+      P.tabela.map((l) => `<tr><td>${l.mes}</td>${['renda', 'inv', 'cx', 'assin', 'parc', 'consumo', 'sobraP10', 'sobraP50', 'sobraP90', 'acuP10', 'acuP50', 'acuP90'].map((k) => `<td${l[k] < 0 ? ' class="neg"' : ''}>${rs(l[k])}</td>`).join('')}</tr>`).join('') + '</table></div></div>';
+    return h;
+  }
+  const api = { tela };
+  if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.TelaProjecao = api;
+})(typeof window !== 'undefined' ? window : globalThis);
+
+// Acertos: quem me deve / eu devo (porte de ModuloAcertos). Lógica pura sobre dados.acertos, dados.gastos e dados.ganhos.
+(function (root) {
+  'use strict';
+  const RECEBER = 'Me devem', PAGAR = 'Eu devo', ABERTO = 'Aberto', PAGO = 'Pago', PERDOADO = 'Perdoado';
+  const r2 = (v) => Math.round((v + Number.EPSILON) * 100) / 100;
+  const br = (iso) => (iso ? iso.slice(8, 10) + '/' + iso.slice(5, 7) + '/' + iso.slice(2, 4) : '');
+  const lista = (d) => (d.acertos = d.acertos || []);
+  const falta = (a) => Math.max(0, r2((a.valor || 0) - (a.acertado || 0)));
+  function aberto(d, tipo) { let v = 0, q = 0; lista(d).forEach((a) => { if (a.tipo === tipo && a.situacao === ABERTO && falta(a) > 0.004) { v += falta(a); q++; } }); return { valor: r2(v), qtd: q }; }
+  function perdoadoTotal(d) { return r2(lista(d).filter((a) => a.tipo === RECEBER && a.situacao === PERDOADO).reduce((s, a) => s + falta(a), 0)); }
+  function textoNaConta(d, aSairExtra) {
+    const rec = aberto(d, RECEBER).valor, pag = aberto(d, PAGAR).valor + (aSairExtra || 0), p = [];
+    if (pag >= 0.5) p.push('R$ ' + Math.round(pag) + ' a sair'); if (rec >= 0.5) p.push('R$ ' + Math.round(rec) + ' a receber');
+    return p.length ? ' (' + p.join(' · ') + ')' : '';
+  }
+  function precisavaDoGasto(d, data, desc) {
+    for (let i = d.gastos.length - 1; i >= 0; i--) { const g = d.gastos[i]; if (g.data === data && +g.valor > 0 && String(g.desc || '').trim().toLowerCase() === String(desc || '').trim().toLowerCase()) return String(g.precisava || '').trim(); }
+    return '';
+  }
+  function pessoas(d) {
+    const m = {};
+    lista(d).forEach((a) => {
+      const k = String(a.pessoa || '').trim() || '(sem nome)', p = m[k] = m[k] || { nome: k, qtdMeDevem: 0, emprestado: 0, recebido: 0, perdoado: 0, aberto: 0, deve: 0 };
+      if (a.tipo === RECEBER) { p.qtdMeDevem++; p.emprestado += a.valor; p.recebido += a.acertado; if (a.situacao === PERDOADO) p.perdoado += falta(a); else if (a.situacao === ABERTO) p.aberto += falta(a); }
+      else if (a.situacao === ABERTO) p.deve += falta(a);
+    });
+    return Object.values(m).sort((x, y) => (y.aberto + y.deve) - (x.aberto + x.deve));
+  }
+  function novo(d, tipo, data, desc, pessoa, valor, precisava, pagoEm, hoje) {
+    valor = r2(+valor);
+    if (!(valor > 0)) return 'Valor precisa ser maior que zero.';
+    if (!String(pessoa || '').trim()) return 'Falta o nome da pessoa.';
+    const id = lista(d).reduce((m, a) => Math.max(m, +a.id || 0), 0) + 1;
+    const a = { id, tipo, data, desc: String(desc || '').trim(), pessoa: String(pessoa).trim(), valor, acertado: 0, situacao: ABERTO, quando: '', prec: precisava || precisavaDoGasto(d, data, desc), hist: 'registrado em ' + br(hoje) + ';' };
+    d.acertos.push(a);
+    if (tipo === RECEBER && pagoEm) return quitar(d, a, valor, pagoEm, hoje, true);
+    return '';
+  }
+  // extraOk: o app confirma antes (valor a mais vira Outras entradas / gasto PIX)
+  function quitar(d, a, valor, quando, hoje, extraOk) {
+    const fl = falta(a); valor = r2(+valor);
+    if (!(valor > 0)) return 'Valor precisa ser maior que zero.';
+    let extra = 0;
+    if (valor > fl + 0.004) { extra = r2(valor - fl); if (!extraOk) return 'EXTRA:' + extra; valor = fl; }
+    if (a.tipo === RECEBER) {
+      if (valor > 0.004) d.gastos.push({ data: quando, desc: a.desc, valor: -valor, precisava: a.prec, forma: 'PIX', obs: 'reembolso de ' + a.pessoa + ' (acerto ' + a.id + ')', idCartao: '' });
+      if (extra > 0) (d.ganhos = d.ganhos || []).push({ data: quando, desc: 'A mais no acerto: ' + a.desc, valor: extra, obs: 'devolvido a mais por ' + a.pessoa + ' (acerto ' + a.id + ')' });
+    } else if (extra > 0) d.gastos.push({ data: quando, desc: a.desc + ' (a mais no acerto)', valor: extra, precisava: a.prec, forma: 'PIX', obs: 'pago a mais para ' + a.pessoa + ' (acerto ' + a.id + ')', idCartao: '' });
+    a.acertado = r2(a.acertado + valor);
+    a.hist = (a.hist || '') + ' ' + br(quando) + (a.tipo === RECEBER ? ' recebido ' : ' pago ') + 'R$ ' + (valor + extra).toFixed(2).replace('.', ',') + (extra > 0 ? ' (R$ ' + extra.toFixed(2).replace('.', ',') + ' a mais)' : '') + ';';
+    if (a.acertado >= a.valor - 0.004) { a.situacao = PAGO; a.quando = quando; }
+    return '';
+  }
+  function perdoar(d, a, hoje) {
+    const fl = falta(a);
+    if (a.tipo === PAGAR && fl > 0.004) d.gastos.push({ data: hoje, desc: a.desc, valor: -fl, precisava: a.prec, forma: 'PIX', obs: 'perdoado por ' + a.pessoa + ' (acerto ' + a.id + ')', idCartao: '' });
+    a.situacao = PERDOADO; a.quando = hoje;
+    a.hist = (a.hist || '') + ' ' + br(hoje) + (a.tipo === RECEBER ? ' perdoado (não pagou) ' : ' ela perdoou ') + 'R$ ' + fl.toFixed(2).replace('.', ',') + ';';
+  }
+  function excluir(d, id) { d.acertos = lista(d).filter((a) => a.id !== id); }
+  // lançamento de gasto ligado ao acerto (pessoa/Eu devo); "temGasto" = existe compra com mesma data/desc/valor
+  function semGasto(d) { return lista(d).filter((a) => !d.gastos.some((g) => g.data === a.data && +g.valor > 0 && String(g.desc || '').trim().toLowerCase() === a.desc.toLowerCase())); }
+  const api = { RECEBER, PAGAR, ABERTO, PAGO, PERDOADO, falta, aberto, perdoadoTotal, textoNaConta, pessoas, novo, quitar, perdoar, excluir, semGasto, precisavaDoGasto };
+  if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Acertos = api;
+})(typeof window !== 'undefined' ? window : globalThis);
+
+// Tela Acertos (Me devem / Eu devo / Pessoas) e Outras entradas — funcional, sem design final.
+(function (root) {
+  'use strict';
+  const Ac = () => (typeof module !== 'undefined' && module.exports ? require('./acertos.js') : root.Acertos);
+  const nf = new Intl.NumberFormat('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const rs = (v) => (v < 0 ? '−R$ ' : 'R$ ') + nf.format(Math.abs(v));
+  const st = { aba: 'Me devem', msg: '', f: { tipo: 'Me devem', data: '', desc: '', pessoa: '', valor: '', pago: '' }, q: {}, g: { data: '', desc: '', valor: '', obs: '' } };
+  const dBR = (iso) => (iso ? iso.slice(8, 10) + '/' + iso.slice(5, 7) + '/' + iso.slice(2, 4) : '');
+  const ler = (s) => { s = String(s || '').trim(); return s === '' ? NaN : +s.replace(/\./g, '').replace(',', '.'); };
+  const abas = ['Me devem', 'Eu devo', 'Pessoas', 'Outras entradas'];
+  function tela(C) {
+    const E = C.E, esc = C.esc; if (!E.res) return '';
+    const A = Ac(), D = E.dados; D.acertos = D.acertos || [];
+    let h = `<div class="sl"><a href="#" class="so-mobile" data-ir="mais">‹ Mais</a><h1 class="sl-t">Acertos${esc(A.textoNaConta(D, 0))}</h1><div class="filtros">${abas.map((a) => `<button class="${st.aba === a ? 'on' : ''}" data-ac="aba:${a}">${a}</button>`).join('')}</div>`;
+    if (st.msg) h += `<div class="det">${esc(st.msg)}</div>`;
+    if (st.aba === 'Pessoas') {
+      h += '<div class="rolagem"><table><tr><th>Pessoa</th><th>Emprestei</th><th>Recebi</th><th>Perdoado</th><th>Me deve</th><th>Eu devo</th></tr>' + A.pessoas(D).map((p) => `<tr><td>${esc(p.nome)}</td><td>${rs(p.emprestado)}</td><td>${rs(p.recebido)}</td><td>${rs(p.perdoado)}</td><td>${rs(p.aberto)}</td><td>${rs(p.deve)}</td></tr>`).join('') + '</table></div>';
+      return h + `<p class="peq">Perdoado no total: ${rs(A.perdoadoTotal(D))}</p></div>`;
+    }
+    if (st.aba === 'Outras entradas') {
+      const g = st.g, gs = (D.ganhos || []).map((x, i) => ({ x, i })).sort((a, b) => (b.x.data > a.x.data ? 1 : -1));
+      h += `<div class="det"><b>Nova entrada</b><br><input type="date" data-acin="g.data" value="${esc(g.data)}"> <input placeholder="Descrição" data-acin="g.desc" value="${esc(g.desc)}"> <input placeholder="Valor" inputmode="decimal" data-acin="g.valor" value="${esc(g.valor)}"> <input placeholder="Obs." data-acin="g.obs" value="${esc(g.obs)}"> <button data-ac="gadd">Adicionar</button></div>`;
+      h += '<div class="rolagem"><table><tr><th>Data</th><th>Descrição</th><th>Valor</th><th>Obs.</th><th></th></tr>' + gs.map((o) => `<tr><td>${dBR(o.x.data)}</td><td>${esc(o.x.desc)}</td><td>${rs(o.x.valor)}</td><td>${esc(o.x.obs || '')}</td><td><button data-ac="gdel:${o.i}">Apagar</button></td></tr>`).join('') + '</table></div></div>';
+      return h;
+    }
+    const f = st.f; f.tipo = st.aba;
+    h += `<div class="det"><b>Novo acerto (${esc(f.tipo)})</b><br><input type="date" data-acin="f.data" value="${esc(f.data || E.hoje)}"> <input placeholder="Descrição" data-acin="f.desc" value="${esc(f.desc)}"> <input placeholder="Pessoa" data-acin="f.pessoa" value="${esc(f.pessoa)}"> <input placeholder="Valor" inputmode="decimal" data-acin="f.valor" value="${esc(f.valor)}">${f.tipo === 'Me devem' ? ` <input type="date" title="Já recebeu em" data-acin="f.pago" value="${esc(f.pago)}">` : ''} <button data-ac="novo">Registrar</button></div>`;
+    const ab = D.acertos.filter((a) => a.tipo === st.aba && a.situacao === 'Aberto'), fe = D.acertos.filter((a) => a.tipo === st.aba && a.situacao !== 'Aberto');
+    const linha = (a) => `<tr><td>${dBR(a.data)}</td><td>${esc(a.desc)}</td><td>${esc(a.pessoa)}</td><td>${rs(a.valor)}</td><td>${rs(a.acertado)}</td><td>${rs(A.falta(a))}</td><td>${esc(a.situacao)}</td><td>` +
+      (a.situacao === 'Aberto' ? `<input size="7" inputmode="decimal" placeholder="${nf.format(A.falta(a))}" data-acin="q.${a.id}" value="${esc(st.q[a.id] || '')}"><button data-ac="quitar:${a.id}">${a.tipo === 'Me devem' ? 'Recebi' : 'Paguei'}</button><button data-ac="perdoar:${a.id}">Perdoar</button>` : '') + `<button data-ac="excluir:${a.id}">Apagar</button></td></tr>`;
+    const cab = '<tr><th>Data</th><th>Descrição</th><th>Pessoa</th><th>Valor</th><th>Acertado</th><th>Falta</th><th>Situação</th><th></th></tr>';
+    h += `<h3>Em aberto (${ab.length}) — ${rs(A.aberto(D, st.aba).valor)}</h3><div class="rolagem"><table>${cab}${ab.map(linha).join('')}</table></div>`;
+    if (fe.length) h += `<h3>Encerrados (${fe.length})</h3><div class="rolagem"><table>${cab}${fe.map(linha).join('')}</table></div>`;
+    return h + '</div>';
+  }
+  function entrada(C, el) {
+    const k = el.dataset.acin, v = el.value, p = k.split('.');
+    if (p[0] === 'q') st.q[p[1]] = v; else st[p[0]][p[1]] = v;
+  }
+  function acao(C, v) {
+    const p = v.split(':'), a = p[0], r = p.slice(1).join(':'), E = C.E, D = E.dados, A = Ac();
+    const dataOk = (s) => /^\d{4}-\d{2}-\d{2}$/.test(s || '');
+    if (a === 'aba') { st.aba = r; st.msg = ''; C.render(); return true; }
+    if (a === 'novo') {
+      const f = st.f, m = A.novo(D, f.tipo, dataOk(f.data) ? f.data : E.hoje, f.desc, f.pessoa, ler(f.valor), '', dataOk(f.pago) ? f.pago : '', E.hoje);
+      st.msg = m || 'Acerto registrado.'; if (!m) { st.f = { tipo: f.tipo, data: '', desc: '', pessoa: '', valor: '', pago: '' }; } C.mudou(); return true;
+    }
+    if (a === 'quitar' || a === 'perdoar' || a === 'excluir') {
+      const ac = D.acertos.find((x) => String(x.id) === r); if (!ac) return true;
+      if (a === 'excluir') { if (!confirm('Apagar este acerto?')) return true; A.excluir(D, ac.id); st.msg = 'Acerto apagado.'; C.mudou(); return true; }
+      if (a === 'perdoar') { A.perdoar(D, ac, E.hoje); st.msg = 'Acerto perdoado.'; C.mudou(); return true; }
+      const val = st.q[ac.id] ? ler(st.q[ac.id]) : A.falta(ac);
+      let m = A.quitar(D, ac, val, E.hoje, E.hoje, false);
+      if (m.startsWith('EXTRA:')) { const ex = m.slice(6); if (!confirm('Valor R$ ' + ex + ' a mais do que faltava. ' + (ac.tipo === 'Me devem' ? 'A diferença entra em Outras entradas.' : 'A diferença entra como gasto (PIX).') + ' Continuar?')) { st.msg = 'Cancelado.'; C.render(); return true; } m = A.quitar(D, ac, val, E.hoje, E.hoje, true); }
+      delete st.q[ac.id]; st.msg = m || 'Acerto atualizado.'; C.mudou(); return true;
+    }
+    if (a === 'gadd') {
+      const g = st.g, val = ler(g.valor);
+      if (!(val > 0) || !String(g.desc).trim()) { st.msg = 'Preencha descrição e valor.'; C.render(); return true; }
+      (D.ganhos = D.ganhos || []).push({ data: dataOk(g.data) ? g.data : E.hoje, desc: g.desc.trim(), valor: val, obs: g.obs || '' }); st.g = { data: '', desc: '', valor: '', obs: '' }; st.msg = 'Entrada registrada.'; C.mudou(); return true;
+    }
+    if (a === 'gdel') { D.ganhos.splice(+r, 1); st.msg = 'Entrada apagada.'; C.mudou(); return true; }
+    return false;
+  }
+  const api = { tela, acao, entrada, st };
+  if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.TelaAcertos = api;
+})(typeof window !== 'undefined' ? window : globalThis);
+
+// Lista de desejos (porte da aba Desejos): espera por faixa de preço, situação, "cabe?" e horas de trabalho.
+(function (root) {
+  'use strict';
+  const SIT = ['Liberado', 'Esperando', 'Comprado', 'Desisti'], PRI = ['Alta', 'Média', 'Baixa'];
+  const dia = (iso) => Date.UTC(+iso.slice(0, 4), +iso.slice(5, 7) - 1, +iso.slice(8, 10)) / 86400000;
+  const iso = (n) => new Date(n * 86400000).toISOString().slice(0, 10);
+  const FAIXAS_PADRAO = [{ de: 0, dias: 3 }, { de: 100, dias: 7 }, { de: 500, dias: 30 }, { de: 2000, dias: 60 }];
+  function esperaDias(dados, valor) { const f = (dados.desejosFaixas && dados.desejosFaixas.length ? dados.desejosFaixas : FAIXAS_PADRAO); let d = f[0].dias; f.forEach((x) => { if (valor >= x.de) d = x.dias; }); return d; }
+  // sobra: sobra do mês atual no Painel (res.painel); hoje ISO
+  function calcular(dados, res, hoje) {
+    const mes = hoje.slice(0, 7), pm = (res.painel || []).find((l) => l.mes === mes), sobra = pm ? Math.round(pm.sobra * 100) / 100 : 0, vh = dados.valorHora || 0;
+    const linhas = (dados.desejos || []).map((d, i) => {
+      const lib = d.adicionado ? iso(dia(d.adicionado) + esperaDias(dados, +d.valor || 0)) : '';
+      const sit = d.decisao ? d.decisao : (!lib ? 'Esperando' : hoje >= lib ? 'Liberado' : 'Esperando');
+      const faltam = sit === 'Esperando' && lib ? Math.round(dia(lib) - dia(hoje)) : null;
+      let cabe = '';
+      if (sit !== 'Comprado' && sit !== 'Desisti') {
+        const cab = !sobra ? '' : (+d.valor <= sobra ? 'cabe' : 'falta R$ ' + Math.round(d.valor - sobra));
+        const hh = d.valor > 0 && vh > 0 ? Math.round(d.valor / vh) + ' h de trabalho' : '';
+        cabe = cab === '' ? hh : hh === '' ? cab : cab + ' · ' + hh;
+      }
+      const ordem = (SIT.indexOf(sit) + 1 || 5) * 1e7 + ((PRI.indexOf(d.prioridade) + 1) || 4) * 1e6 + (lib ? dia(lib) - 40000 : 999999);
+      return { i, ...d, liberado: lib, situacao: sit, faltam, cabe, ordem };
+    }).sort((a, b) => a.ordem - b.ordem);
+    const soma = (s) => linhas.filter((l) => l.situacao === s).reduce((t, l) => t + (+l.valor || 0), 0);
+    return { linhas, sobra, nEsperando: linhas.filter((l) => l.situacao === 'Esperando').length, nLiberados: linhas.filter((l) => l.situacao === 'Liberado').length, valLiberados: Math.round(soma('Liberado')), economizado: Math.round(soma('Desisti')) };
+  }
+  const api = { calcular, esperaDias, PRI };
+  if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Desejos = api;
+})(typeof window !== 'undefined' ? window : globalThis);
+
+// Tela Desejos — funcional, sem design final.
+(function (root) {
+  'use strict';
+  const De = () => (typeof module !== 'undefined' && module.exports ? require('./desejos.js') : root.Desejos);
+  const nf = new Intl.NumberFormat('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const rs = (v) => 'R$ ' + nf.format(v);
+  const dBR = (iso) => (iso ? iso.slice(8, 10) + '/' + iso.slice(5, 7) + '/' + iso.slice(2, 4) : '');
+  const st = { f: { item: '', valor: '', prio: 'Média', obs: '' }, msg: '' };
+  const ler = (s) => { s = String(s || '').trim(); return s === '' ? NaN : +s.replace(/\./g, '').replace(',', '.'); };
+  function tela(C) {
+    const E = C.E, esc = C.esc; if (!E.res) return '';
+    const x = De().calcular(E.dados, E.res, E.hoje), f = st.f;
+    let h = `<div class="sl"><a href="#" class="so-mobile" data-ir="mais">‹ Mais</a><h1 class="sl-t">Desejos</h1><div class="det">Esperando: ${x.nEsperando} · Liberados: ${x.nLiberados} (R$ ${x.valLiberados}) · Economizado desistindo: R$ ${x.economizado}<br>Sobra do mês atual: ${rs(x.sobra)}</div>`;
+    if (st.msg) h += `<div class="det">${esc(st.msg)}</div>`;
+    h += `<div class="det"><b>Novo desejo</b><br><input placeholder="Item" data-dsin="item" value="${esc(f.item)}"> <input placeholder="Valor" inputmode="decimal" data-dsin="valor" value="${esc(f.valor)}"> <select data-dsin="prio">${De().PRI.map((p) => `<option${f.prio === p ? ' selected' : ''}>${p}</option>`).join('')}</select> <input placeholder="Obs." data-dsin="obs" value="${esc(f.obs)}"> <button data-ds="novo">Adicionar</button></div>`;
+    h += '<div class="rolagem"><table><tr><th>Item</th><th>Valor</th><th>Prior.</th><th>Adicionado</th><th>Liberado em</th><th>Faltam</th><th>Situação</th><th>Cabe?</th><th>Obs.</th><th></th></tr>' +
+      x.linhas.map((l) => `<tr><td>${esc(l.item)}</td><td>${rs(l.valor)}</td><td>${esc(l.prioridade)}</td><td>${dBR(l.adicionado)}</td><td>${dBR(l.liberado)}</td><td>${l.faltam == null ? '' : l.faltam}</td><td>${l.situacao}</td><td>${esc(l.cabe)}</td><td>${esc(l.obs || '')}</td><td>` +
+        (l.decisao ? `<button data-ds="dec:${l.i}:">Reabrir</button>` : `<button data-ds="dec:${l.i}:Comprado">Comprado</button><button data-ds="dec:${l.i}:Desisti">Desisti</button>`) + `<button data-ds="del:${l.i}">Apagar</button></td></tr>`).join('') + '</table></div><p class="peq">"Comprado" não lança gasto: lance em Lançamentos.</p></div>';
+    return h;
+  }
+  function entrada(C, el) { st.f[el.dataset.dsin] = el.value; }
+  function acao(C, v) {
+    const p = v.split(':'), a = p[0], D = C.E.dados; D.desejos = D.desejos || [];
+    if (a === 'novo') {
+      const f = st.f, val = ler(f.valor);
+      if (!f.item.trim() || !(val > 0)) { st.msg = 'Preencha item e valor.'; C.render(); return true; }
+      D.desejos.push({ item: f.item.trim(), valor: val, prioridade: f.prio, adicionado: C.E.hoje, decisao: '', obs: f.obs }); st.f = { item: '', valor: '', prio: 'Média', obs: '' }; st.msg = 'Desejo anotado.'; C.mudou(); return true;
+    }
+    if (a === 'dec') { D.desejos[+p[1]].decisao = p[2] || ''; st.msg = ''; C.mudou(); return true; }
+    if (a === 'del') { if (!confirm('Apagar este desejo?')) return true; D.desejos.splice(+p[1], 1); C.mudou(); return true; }
+    return false;
+  }
+  const api = { tela, acao, entrada };
+  if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.TelaDesejos = api;
+})(typeof window !== 'undefined' ? window : globalThis);
+
 /* Minhas finanças — app web (porte do Gastos.xlsm). Sem framework. */
 (function () {
   'use strict';
@@ -7250,6 +7961,11 @@ window.addEventListener('DOMContentLoaded', function () {
     else if (E.aba === 'carteira') corpo += TelaAnalises.carteira(ctxVirada());
     else if (E.aba === 'calor') corpo += TelaAnalises.calor(ctxVirada());
     else if (E.aba === 'fluxo') corpo += TelaAnalises.fluxo(ctxVirada());
+    else if (E.aba === 'estrat') corpo += TelaEstrat.tela(ctxVirada());
+    else if (E.aba === 'prev') corpo += TelaPrevisao.tela(ctxVirada());
+    else if (E.aba === 'proj') corpo += TelaProjecao.tela(ctxVirada());
+    else if (E.aba === 'acertos') corpo += TelaAcertos.tela(ctxVirada());
+    else if (E.aba === 'desejos') corpo += TelaDesejos.tela(ctxVirada());
     else if (E.aba === 'mais') corpo += telaMais();
     const comMes = E.aba === 'painel' || E.aba === 'lancamentos' || E.aba === 'fluxo';
     root.innerHTML = `<header class="topo"><h1>Minhas finanças</h1>${comMes ? seletorMes() : ''}</header>
@@ -7278,14 +7994,14 @@ window.addEventListener('DOMContentLoaded', function () {
       <div class="lat-bloco"><div class="rot">ANO</div><div class="ano"><button data-ano="-1" aria-label="Ano anterior">‹</button>${ano}<button data-ano="1" aria-label="Próximo ano">›</button></div></div>
       <div class="lat-bloco"><div class="rot">MÊS</div><div class="meses">${meses}</div></div>
       <button class="lat-bt pri" id="btNovoGasto">${IC.mais}Novo gasto</button>
-      ${bt('painel', 'painel', 'Consolidado')}${bt('cartoes', 'cartao', 'Cartões e conta')}${bt('lancamentos', 'lista', 'Lançamentos')}${bt('mensal', 'mensal', 'Painel mensal')}${bt('caixinhas', 'cx', 'Caixinhas')}${bt('saude', 'saude', 'Saúde')}${bt('liberdade', 'lib', 'Liberdade')}${bt('carteira', 'cartao', 'Carteira')}${bt('calor', 'painel', 'Mapa de calor')}${bt('fluxo', 'mensal', 'Fluxo')}${bt('virada', 'lista', 'Virada do mês')}${bt('config', 'config', 'Configurar')}
+      ${bt('painel', 'painel', 'Consolidado')}${bt('cartoes', 'cartao', 'Cartões e conta')}${bt('lancamentos', 'lista', 'Lançamentos')}${bt('mensal', 'mensal', 'Painel mensal')}${bt('caixinhas', 'cx', 'Caixinhas')}${bt('saude', 'saude', 'Saúde')}${bt('liberdade', 'lib', 'Liberdade')}${bt('carteira', 'cartao', 'Carteira')}${bt('calor', 'painel', 'Mapa de calor')}${bt('fluxo', 'mensal', 'Fluxo')}${bt('estrat', 'lista', 'Estratificação')}${bt('prev', 'mensal', 'Previsão do mês')}${bt('proj', 'mensal', 'Projeção 12 meses')}${bt('acertos', 'lista', 'Acertos e outras entradas')}${bt('desejos', 'lista', 'Desejos')}${bt('virada', 'lista', 'Virada do mês')}${bt('config', 'config', 'Configurar')}
     </aside>`;
   }
 
   // Menu "Mais" (celular): telas que não cabem na barra de baixo
   function telaMais() {
     const it = (k, ic, t, d) => `<button class="mais-it" data-ir="${k}">${IC[ic]}<span><b>${t}</b><small>${d}</small></span></button>`;
-    return `<div class="mais"><h1 class="sl-t">Mais</h1>${it('saude', 'saude', 'Saúde financeira', 'reserva, parcelas x renda, carteira x CDI, poupança')}${it('liberdade', 'lib', 'Liberdade financeira', 'meta, marcos, premissas e projeção')}${it('carteira', 'cartao', 'Carteira', 'alocação por classe, ativos, compras e retorno')}${it('calor', 'painel', 'Mapa de calor', 'em que dias do mês o dinheiro sai')}${it('fluxo', 'mensal', 'Fluxo do dinheiro', 'de onde veio e para onde foi no mês')}${it('virada', 'lista', 'Virada do mês', 'fechamento e plano do mês')}</div>`;
+    return `<div class="mais"><h1 class="sl-t">Mais</h1>${it('desejos', 'lista', 'Desejos', 'espera por faixa de preço, cabe no mês, horas de trabalho')}${it('acertos', 'lista', 'Acertos e outras entradas', 'quem me deve, eu devo, entradas avulsas')}${it('proj', 'mensal', 'Projeção 12 meses', 'sobra mensal e acumulada, faixa P10–P90, chance de déficit')}${it('prev', 'mensal', 'Previsão do mês', 'fim do mês dia a dia, faixa P10–P90')}${it('saude', 'saude', 'Saúde financeira', 'reserva, parcelas x renda, carteira x CDI, poupança')}${it('liberdade', 'lib', 'Liberdade financeira', 'meta, marcos, premissas e projeção')}${it('carteira', 'cartao', 'Carteira', 'alocação por classe, ativos, compras e retorno')}${it('calor', 'painel', 'Mapa de calor', 'em que dias do mês o dinheiro sai')}${it('fluxo', 'mensal', 'Fluxo do dinheiro', 'de onde veio e para onde foi no mês')}${it('estrat', 'lista', 'Estratificação', 'grupos, Pareto, carro e regras de grupos')}${it('virada', 'lista', 'Virada do mês', 'fechamento e plano do mês')}</div>`;
   }
 
   // ---------- Consolidado ----------
@@ -8065,7 +8781,7 @@ window.addEventListener('DOMContentLoaded', function () {
   document.addEventListener('click', async (ev) => {
     const tt = ev.target.closest('[data-tmes],[data-tcard]');
     if (tt) { E.tendSel = tt.dataset.tmes || tt.dataset.tcard; render(); return; }
-    const t = ev.target.closest('[data-cx],[data-ass],[data-plan],[data-ctdif],[data-selp],[data-pacao],[data-ct],[data-ctaba],[data-ctop],[data-pg],[data-dir],[data-an],[data-irmes],[data-ano],[data-ir],[data-mes],[data-lista],[data-filtro],[data-gasto],[data-renda],[data-ajuste],[data-pago],[data-acao],#fecharAviso,#ctMsg,button');
+    const t = ev.target.closest('[data-cx],[data-ass],[data-plan],[data-ctdif],[data-selp],[data-pacao],[data-ct],[data-ctaba],[data-ctop],[data-pg],[data-dir],[data-an],[data-es],[data-ac],[data-ds],[data-irmes],[data-ano],[data-ir],[data-mes],[data-lista],[data-filtro],[data-gasto],[data-renda],[data-ajuste],[data-pago],[data-acao],#fecharAviso,#ctMsg,button');
     if (!t) return;
     if (t.id === 'fecharAviso') { avisoTxt = ''; render(); return; }
     if (t.id === 'ctMsg') { E.ct.msg = ''; render(); return; }
@@ -8090,6 +8806,9 @@ window.addEventListener('DOMContentLoaded', function () {
     }
     if (t.dataset.pg) { verPagamento(t.dataset.pg); return; }
     if (t.dataset.an) { if (TelaAnalises.acao(ctxVirada(), t.dataset.an)) return; }
+    if (t.dataset.ds) { ev.preventDefault(); if (TelaDesejos.acao(ctxVirada(), t.dataset.ds)) return; }
+    if (t.dataset.ac) { ev.preventDefault(); if (TelaAcertos.acao(ctxVirada(), t.dataset.ac)) return; }
+    if (t.dataset.es) { ev.preventDefault(); if (TelaEstrat.acao(ctxVirada(), t.dataset.es)) return; }
     if (t.dataset.dir) { E.dir = t.dataset.dir; try { localStorage.setItem(CHAVE_DIR, E.dir); } catch (e) { /* */ } render(); return; }
     if (t.dataset.irmes) { E.mes = t.dataset.irmes; if (E.aba !== 'painel' && E.aba !== 'lancamentos' && E.aba !== 'fluxo') E.aba = 'painel'; render(); return; }
     if (t.dataset.ano) { E.mes = (+E.mes.slice(0, 4) + +t.dataset.ano) + E.mes.slice(4); render(); return; }
@@ -8148,6 +8867,9 @@ window.addEventListener('DOMContentLoaded', function () {
   });
   document.addEventListener('change', (ev) => {
     if (ev.target.dataset && ev.target.dataset.cxin) { TelaCaixinhas.entrada(ctxVirada(), ev.target); return; }
+    if (ev.target.dataset && ev.target.dataset.dsin) { TelaDesejos.entrada(ctxVirada(), ev.target); return; }
+    if (ev.target.dataset && ev.target.dataset.acin) { TelaAcertos.entrada(ctxVirada(), ev.target); return; }
+    if (ev.target.dataset && ev.target.dataset.esin) { TelaEstrat.entrada(ctxVirada(), ev.target); return; }
     if (ev.target.dataset && ev.target.dataset.anin) { TelaAnalises.entrada(ctxVirada(), ev.target); return; }
     if (ev.target.dataset && ev.target.dataset.sain) { TelaSaude.entrada(ctxVirada(), ev.target); return; }
     if (ev.target.dataset && ev.target.dataset.lbin) { TelaLiberdade.entrada(ctxVirada(), ev.target); return; }
