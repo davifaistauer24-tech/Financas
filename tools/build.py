@@ -2,7 +2,7 @@ import pathlib
 raiz = pathlib.Path(__file__).resolve().parent.parent
 src = raiz/'src'
 css = (src/'style.css').read_text()
-js = '\n'.join((src/f).read_text() for f in ['importer.js','cartoes.js','engine.js','parcelas.js','projecao.js','auto.js','modelo.js','virada.js','tela_virada.js','tendencia.js','lupa_ritmo.js','caixinhas.js','planejarpct.js','tela_caixinhas.js','liberdade.js','saude.js','tela_saude.js','tela_liberdade.js','carteira.js','mapacalor.js','fluxo.js','tela_analises.js','estratificacao.js','grupos.js','tela_estrat.js','previsao.js','tela_previsao.js','tela_projecao.js','acertos.js','tela_acertos.js','desejos.js','tela_desejos.js','aporte.js','tela_aporte.js','app.js'])
+js = '\n'.join((src/f).read_text() for f in ['importer.js','cartoes.js','engine.js','parcelas.js','projecao.js','auto.js','modelo.js','virada.js','tela_virada.js','tendencia.js','lupa_ritmo.js','caixinhas.js','planejarpct.js','tela_caixinhas.js','liberdade.js','saude.js','tela_saude.js','tela_liberdade.js','carteira.js','mapacalor.js','fluxo.js','tela_analises.js','estratificacao.js','grupos.js','tela_estrat.js','previsao.js','tela_previsao.js','tela_projecao.js','acertos.js','tela_acertos.js','desejos.js','tela_desejos.js','aporte.js','tela_aporte.js','tela_plano.js','app.js'])
 html = f'''<!DOCTYPE html>
 <html lang="pt-BR">
 <head>
