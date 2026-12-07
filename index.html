@@ -2145,7 +2145,7 @@ window.addEventListener('DOMContentLoaded', function () {
     return res;
   }
 
-  const api = { projetarFimDoMes, taxaRitmo, roundXL, chancePassarDe, calcular, cascata, tipoMovimento, ehParcela, natureza, caixinhaQuePagou, tagPlanejado, somaMes, diasNoMes, r2, mesDe };
+  const api = { projetarFimDoMes, modeloRitmoPrever, taxaRitmo, roundXL, chancePassarDe, calcular, cascata, tipoMovimento, ehParcela, natureza, caixinhaQuePagou, tagPlanejado, somaMes, diasNoMes, r2, mesDe };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.Motor = api;
 })(typeof window !== 'undefined' ? window : globalThis);
@@ -7458,6 +7458,63 @@ window.addEventListener('DOMContentLoaded', function () {
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.TelaEstrat = api;
 })(typeof window !== 'undefined' ? window : globalThis);
 
+// Previsão do fim do mês, dia a dia (porte de ModuloPrevisao.CalcularMeses, mês corrente)
+(function (root) {
+  'use strict';
+  const M = () => (typeof module !== 'undefined' && module.exports ? require('./engine.js') : root.Motor);
+
+  // devolve {mes, dias, ate, meta, regua, linhas:[{d, gasto, meta, proj, freio, modelo, p10, p90, venc}], hoje}
+  function serieMes(dados, res) {
+    const Mo = M(), R = res.ritmo, hoje = res.hoje, mes = Mo.mesDe(hoje), ate = +hoje.slice(8, 10);
+    const c = R.meses && R.meses[mes];
+    if (!c) return null;
+    const regua = (typeof c.sustentavel === 'number' && c.sustentavel < c.meta) ? c.sustentavel : c.meta;
+    const consumo = R.varRitmo, linhas = [];
+    let ac = 0;
+    for (let d = 1; d <= c.dias; d++) {
+      const k = mes + '-' + String(d).padStart(2, '0');
+      ac += consumo[k] > 0 || consumo[k] < 0 ? consumo[k] : 0;
+      const l = { d, gasto: ac, meta: c.meta, proj: null, freio: false, modelo: false, p10: null, p90: null, venc: 0 };
+      if (d <= ate) {
+        const taxa = Mo.taxaRitmo(dados, res, k);
+        const pr = Mo.projetarFimDoMes(consumo, taxa, R.mesMin, regua, k, -1, true);
+        if (pr) {
+          l.proj = Mo.r2(pr.proj[pr.proj.length - 1]); l.freio = !!pr.freio;
+          if (ac > 0) {
+            const m = Mo.modeloRitmoPrever(dados, consumo, k, d, pr.proj[pr.proj.length - 1]);
+            if (m) { l.modelo = Mo.r2(m.pFim); l.p10 = Mo.r2(m.p10); l.p90 = Mo.r2(m.p90); l.venc = m.venc; }
+          }
+        }
+      }
+      linhas.push(l);
+    }
+    return { mes, dias: c.dias, ate, meta: c.meta, regua, linhas };
+  }
+  const api = { serieMes };
+  if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Previsao = api;
+})(typeof window !== 'undefined' ? window : globalThis);
+
+// Tela Previsão (fim do mês dia a dia) — funcional, sem design final.
+(function (root) {
+  'use strict';
+  const mod = (nome, arq) => (typeof module !== 'undefined' && module.exports ? require('./' + arq) : root[nome]);
+  const nf = new Intl.NumberFormat('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const rs = (v) => (v == null || v === false ? '–' : 'R$ ' + nf.format(v));
+  function tela(C) {
+    const E = C.E; if (!E.res) return '';
+    const s = mod('Previsao', 'previsao.js').serieMes(E.dados, E.res);
+    let h = '<div class="sl"><a href="#" class="so-mobile" data-ir="mais">‹ Mais</a><h1 class="sl-t">Previsão do mês</h1>';
+    if (!s) return h + '<p>Sem dados do mês.</p></div>';
+    const u = s.linhas[s.ate - 1];
+    h += `<div class="det"><b>Previsão hoje: ${rs(u.modelo || u.proj)}</b>${u.modelo ? ` · faixa ${rs(u.p10)} – ${rs(u.p90)}` : ''}<br>Meta do mês ${rs(s.meta)} · gasto até hoje ${rs(u.gasto)}</div>`;
+    h += '<div class="rolagem"><table><tr><th>Dia</th><th>Gasto</th><th>Meta</th><th>Projeção</th><th>Modelo</th><th>P10</th><th>P90</th></tr>' +
+      s.linhas.slice(0, s.ate).reverse().map((l) => `<tr><td>${l.d}</td><td>${rs(l.gasto)}</td><td>${rs(l.meta)}</td><td>${rs(l.proj)}${l.freio ? ' ⏸' : ''}</td><td>${rs(l.modelo)}</td><td>${rs(l.p10)}</td><td>${rs(l.p90)}</td></tr>`).join('') + '</table></div></div>';
+    return h;
+  }
+  const api = { tela };
+  if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.TelaPrevisao = api;
+})(typeof window !== 'undefined' ? window : globalThis);
+
 /* Minhas finanças — app web (porte do Gastos.xlsm). Sem framework. */
 (function () {
   'use strict';
@@ -7675,6 +7732,7 @@ window.addEventListener('DOMContentLoaded', function () {
     else if (E.aba === 'calor') corpo += TelaAnalises.calor(ctxVirada());
     else if (E.aba === 'fluxo') corpo += TelaAnalises.fluxo(ctxVirada());
     else if (E.aba === 'estrat') corpo += TelaEstrat.tela(ctxVirada());
+    else if (E.aba === 'prev') corpo += TelaPrevisao.tela(ctxVirada());
     else if (E.aba === 'mais') corpo += telaMais();
     const comMes = E.aba === 'painel' || E.aba === 'lancamentos' || E.aba === 'fluxo';
     root.innerHTML = `<header class="topo"><h1>Minhas finanças</h1>${comMes ? seletorMes() : ''}</header>
@@ -7703,14 +7761,14 @@ window.addEventListener('DOMContentLoaded', function () {
       <div class="lat-bloco"><div class="rot">ANO</div><div class="ano"><button data-ano="-1" aria-label="Ano anterior">‹</button>${ano}<button data-ano="1" aria-label="Próximo ano">›</button></div></div>
       <div class="lat-bloco"><div class="rot">MÊS</div><div class="meses">${meses}</div></div>
       <button class="lat-bt pri" id="btNovoGasto">${IC.mais}Novo gasto</button>
-      ${bt('painel', 'painel', 'Consolidado')}${bt('cartoes', 'cartao', 'Cartões e conta')}${bt('lancamentos', 'lista', 'Lançamentos')}${bt('mensal', 'mensal', 'Painel mensal')}${bt('caixinhas', 'cx', 'Caixinhas')}${bt('saude', 'saude', 'Saúde')}${bt('liberdade', 'lib', 'Liberdade')}${bt('carteira', 'cartao', 'Carteira')}${bt('calor', 'painel', 'Mapa de calor')}${bt('fluxo', 'mensal', 'Fluxo')}${bt('estrat', 'lista', 'Estratificação')}${bt('virada', 'lista', 'Virada do mês')}${bt('config', 'config', 'Configurar')}
+      ${bt('painel', 'painel', 'Consolidado')}${bt('cartoes', 'cartao', 'Cartões e conta')}${bt('lancamentos', 'lista', 'Lançamentos')}${bt('mensal', 'mensal', 'Painel mensal')}${bt('caixinhas', 'cx', 'Caixinhas')}${bt('saude', 'saude', 'Saúde')}${bt('liberdade', 'lib', 'Liberdade')}${bt('carteira', 'cartao', 'Carteira')}${bt('calor', 'painel', 'Mapa de calor')}${bt('fluxo', 'mensal', 'Fluxo')}${bt('estrat', 'lista', 'Estratificação')}${bt('prev', 'mensal', 'Previsão do mês')}${bt('virada', 'lista', 'Virada do mês')}${bt('config', 'config', 'Configurar')}
     </aside>`;
   }
 
   // Menu "Mais" (celular): telas que não cabem na barra de baixo
   function telaMais() {
     const it = (k, ic, t, d) => `<button class="mais-it" data-ir="${k}">${IC[ic]}<span><b>${t}</b><small>${d}</small></span></button>`;
-    return `<div class="mais"><h1 class="sl-t">Mais</h1>${it('saude', 'saude', 'Saúde financeira', 'reserva, parcelas x renda, carteira x CDI, poupança')}${it('liberdade', 'lib', 'Liberdade financeira', 'meta, marcos, premissas e projeção')}${it('carteira', 'cartao', 'Carteira', 'alocação por classe, ativos, compras e retorno')}${it('calor', 'painel', 'Mapa de calor', 'em que dias do mês o dinheiro sai')}${it('fluxo', 'mensal', 'Fluxo do dinheiro', 'de onde veio e para onde foi no mês')}${it('estrat', 'lista', 'Estratificação', 'grupos, Pareto, carro e regras de grupos')}${it('virada', 'lista', 'Virada do mês', 'fechamento e plano do mês')}</div>`;
+    return `<div class="mais"><h1 class="sl-t">Mais</h1>${it('prev', 'mensal', 'Previsão do mês', 'fim do mês dia a dia, faixa P10–P90')}${it('saude', 'saude', 'Saúde financeira', 'reserva, parcelas x renda, carteira x CDI, poupança')}${it('liberdade', 'lib', 'Liberdade financeira', 'meta, marcos, premissas e projeção')}${it('carteira', 'cartao', 'Carteira', 'alocação por classe, ativos, compras e retorno')}${it('calor', 'painel', 'Mapa de calor', 'em que dias do mês o dinheiro sai')}${it('fluxo', 'mensal', 'Fluxo do dinheiro', 'de onde veio e para onde foi no mês')}${it('estrat', 'lista', 'Estratificação', 'grupos, Pareto, carro e regras de grupos')}${it('virada', 'lista', 'Virada do mês', 'fechamento e plano do mês')}</div>`;
   }
 
   // ---------- Consolidado ----------

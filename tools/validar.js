@@ -675,3 +675,8 @@ console.log('cartão ritmo', JSON.stringify(res.ritmo.cartao));
   ck(Gr.salvarRegra(d3, -1, 'loja zeta', 'Lazer', false) === '' && !Gr.filaSemGrupo(d3, Motor.calcular(d3, hoje)).some((x) => x.descricao === 'Loja Zeta teste'), 'regra tira da fila');
   console.log('Grupos: checagens', n, 'falhas', falhas);
 }
+// Previsão por dia × aba Previsão (03/12 a 06/12/2026, gravada em 07/12)
+{ const P = require('../src/previsao.js'); const s = P.serieMes(dados, res); let f = 0;
+  const esp = { 3: [587.71, 990.61, 864.87, 1118.21], 4: [849.68, 982.31, 857.63, 1108.84], 5: [771.95, 984.61, 859.63, 1111.43], 6: [894.83, 972.21, 848.81, 1097.45] };
+  Object.keys(esp).forEach((d) => { const l = s.linhas[d - 1]; [l.proj, l.modelo, l.p10, l.p90].forEach((v, i) => { if (Math.abs(v - esp[d][i]) > 0.006) { f++; console.log('DIF previsão dia', d, i, v, esp[d][i]); } }); });
+  console.log('Previsão por dia: 16 comparações,', f, 'diferenças'); }
