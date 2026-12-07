@@ -58,7 +58,16 @@
       const au = Auto.atualizar(E.dados, E.hoje);              // assinaturas e planejados do Atualizar (começo da cascata)
       if (au.mudou) { salvarLocal(); agendarEnvio(); }
       if (Cartoes.atribuirIDs(E.dados)) salvarLocal();       // compra nova no cartão ganha ID (AtribuirIDs)
+      try {                                                   // Virada: mês novo recalibra o Modelo do Ritmo (RecalibrarModeloRitmo)
+        const rc = Modelo.recalibrarSeMesNovo(E.dados, E.hoje);
+        if (rc.feito) { salvarLocal(); agendarEnvio(); E.viradaMsg = 'Modelo do Ritmo recalibrado com ' + rc.meses + ' meses.'; }
+      } catch (e) { console.error(e); }
       E.res = Motor.calcular(E.dados, E.hoje);
+      try {                                                   // Virada: plano do mês congela sozinho (dia 7) e o mês anterior fecha
+        const vr = Virada.aoAtualizar(E.dados, E.res, E.hoje, TelaVirada.agoraISO());
+        if (vr.mudou) { salvarLocal(); agendarEnvio(); }
+        if (vr.fechamento && vr.fechamento.resumo) E.viradaResumo = vr.fechamento;
+      } catch (e) { console.error(e); }
       try { E.proj = Projecao.calcular(E.dados, E.res); } catch (e) { console.error(e); E.proj = null; }
       // trocas de fase do Ritmo pela previsão ficam guardadas (bd_FaseProj da planilha)
       const fp = E.res.ritmo && E.res.ritmo.faseProjNovo;
@@ -188,6 +197,7 @@
     else if (E.aba === 'lancamentos') corpo += telaLancamentos();
     else if (E.aba === 'mensal') corpo += telaMensal();
     else if (E.aba === 'config') corpo += telaConfig();
+    else if (E.aba === 'virada') corpo += TelaVirada.tela(ctxVirada());
     const comMes = E.aba === 'painel' || E.aba === 'lancamentos';
     root.innerHTML = `<header class="topo"><h1>Minhas finanças</h1>${comMes ? seletorMes() : ''}</header>
       <div class="cons">${lateral()}<div class="principal">${corpo}
@@ -214,16 +224,17 @@
       <div class="lat-bloco"><div class="rot">ANO</div><div class="ano"><button data-ano="-1" aria-label="Ano anterior">‹</button>${ano}<button data-ano="1" aria-label="Próximo ano">›</button></div></div>
       <div class="lat-bloco"><div class="rot">MÊS</div><div class="meses">${meses}</div></div>
       <button class="lat-bt pri" id="btNovoGasto">${IC.mais}Novo gasto</button>
-      ${bt('painel', 'painel', 'Consolidado')}${bt('cartoes', 'cartao', 'Cartões e conta')}${bt('lancamentos', 'lista', 'Lançamentos')}${bt('mensal', 'mensal', 'Painel mensal')}${bt('config', 'config', 'Configurar')}
+      ${bt('painel', 'painel', 'Consolidado')}${bt('cartoes', 'cartao', 'Cartões e conta')}${bt('lancamentos', 'lista', 'Lançamentos')}${bt('mensal', 'mensal', 'Painel mensal')}${bt('virada', 'lista', 'Virada do mês')}${bt('config', 'config', 'Configurar')}
     </aside>`;
   }
 
   // ---------- Consolidado ----------
+  function ctxVirada() { return { E, $, esc, brl, pct, MESES, nomeMes, mesCurto, dataBR, mudou, render }; }
   function telaPainel() {
     const R = E.res, mes = E.mes, mesHoje = E.hoje.slice(0, 7), nomeM = MESES[+mes.slice(5) - 1];
     const lp = R.painel.find((x) => x.mes === mes);
     const orc = R.orcamento(mes), tx = R.taxa(mes), rm = R.resumoMes(mes), cv = R.custoVida();
-    let h = '<div class="kpis">';
+    let h = TelaVirada.resumoBanner(ctxVirada()) + '<div class="kpis">';
     // GASTO DO MÊS
     let det = '';
     if (lp) {
@@ -746,7 +757,7 @@
       <div class="seg"><button class="btn pri" id="btImportar">Importar Gastos.xlsm</button><button class="btn" id="btBackup">Baixar backup (.json)</button><button class="btn" id="btRestaurar">Restaurar backup</button></div>
       <p>Importar substitui todos os dados do app pelos da planilha.</p>
       <input type="file" id="arqXlsm" accept=".xlsm,.xlsx" hidden><input type="file" id="arqJson" accept=".json,application/json" hidden></section>`;
-    if (E.dados && E.dados.gastos.length) h += secaoAssinaturas() + secaoPlanejados();
+    if (E.dados && E.dados.gastos.length) h += '<section class="painel"><h2>Virada do mês</h2><p>Fechamento do mês, "foi gasto?", plano congelado e recalibração do Ritmo.</p><div class="seg"><button class="btn" data-ir="virada">Abrir a Virada do mês</button></div></section>' + secaoAssinaturas() + secaoPlanejados();
     h += '<section class="painel"><h2>Nuvem (Supabase)</h2>';
     if (!c) {
       h += `<p>Sem nuvem: os dados ficam só neste navegador. Para abrir em qualquer computador, ligue o Supabase (instruções no README).</p>
@@ -766,8 +777,8 @@
     const mr = E.dados && E.dados.modeloRitmo;
     h += `<section class="painel"><h2>Sobre esta versão (v0.2)</h2><p>Calcula como a planilha: cascata (Painel mensal), plano futuro, orçamento congelado, Ritmo completo (fases, Projeção, Modelo do Ritmo com a faixa P10–P90 e as trocas de fase pela previsão), custo de vida, "na conta" e o painel Cartões e conta (pagar por compra, crédito, conferência com o banco e com o app do cartão, Pago automático).</p>
       <p>Conferido contra o Gastos.xlsm de 07/12/2026: 0 diferenças no Painel_Mensal, na Distribuição, no Ritmo, na Projeção e no Pago dos cartões; mesma faixa do fim do mês e mesmos cartões do Consolidado.</p>
-      <p>Modelo do Ritmo: ${mr ? 'calibrado na planilha em ' + dataBR(mr.calibradoEm) + ' (base ' + esc(mr.baseDe) + ' a ' + esc(mr.baseAte) + '). A recalibração da virada do mês ainda é feita pela planilha.' : 'sem calibração (importe o xlsm): usa a Projeção e o mês típico.'}</p>
-      <p>Assinaturas e planejados são lançados sozinhos (Config). Ainda não tem: a pergunta "foi gasto?" da Virada, tela das caixinhas, Saúde, Liberdade, Carteira, Mapa de calor e Fluxo.</p></section>`;
+      <p>Modelo do Ritmo: ${mr ? 'calibrado na planilha em ' + dataBR(mr.calibradoEm) + ' (base ' + esc(mr.baseDe) + ' a ' + esc(mr.baseAte) + '). Recalibra sozinho quando entra mês novo.' : 'sem calibração (importe o xlsm): usa a Projeção e o mês típico.'}</p>
+      <p>Assinaturas e planejados são lançados sozinhos (Config). A Virada do mês (fechamento, "foi gasto?", plano congelado) está na tela Virada. Ainda não tem: tela das caixinhas, Saúde, Liberdade, Carteira, Mapa de calor e Fluxo.</p></section>`;
     return h + '</div>';
   }
 
@@ -985,6 +996,7 @@
       if (t.dataset.ctdif === '+') Cartoes.atualizarValor(S, t.dataset.id); else Cartoes.voltarValor(S, t.dataset.id);
       E.ct.msg = t.dataset.ctdif === '+' ? 'Valor atualizado.' : 'Valor voltou ao que foi pago.'; E.ct.chave = null; mudou(); return;
     }
+    if (t.dataset.vir) { TelaVirada.acao(ctxVirada(), t.dataset.vir); return; }
     if (t.dataset.ass !== undefined) { abrirAssinatura(+t.dataset.ass); return; }
     if (t.dataset.plan !== undefined) { abrirPlanejado(+t.dataset.plan); return; }
     if (t.dataset.selp) { E.ct.selP = t.dataset.selp; render(); return; }

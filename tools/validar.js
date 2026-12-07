@@ -170,3 +170,76 @@ console.log('cartão ritmo', JSON.stringify(res.ritmo.cartao));
   ck(Auto.provisaoPrazo('2026-12-09') === '2027-01-05' && Auto.provisaoPrazo('2026-12-31') === '2027-01-10', 'prazo da provisão');
   console.log('Auto: falhas', falhas);
 }
+
+// Virada do mês: recalibração do Modelo do Ritmo, grupos, plano do mês, Fechamentos e a lista da Virada
+{
+  const Md = require('../src/modelo.js'), V = require('../src/virada.js'), Mo = require('../src/engine.js');
+  const clone = () => JSON.parse(JSON.stringify(dados));
+  let falhas = 0; const ck = (c, m) => { if (!c) { falhas++; console.log('VIRADA FALHA', m); } };
+  // 1. recalibração × Aux_ModeloRitmo gravado (tolerância 1e-6)
+  const g = dados.modeloRitmo;
+  if (!g) { console.log('Modelo do Ritmo: sem Aux_ModeloRitmo no xlsm, nada a comparar'); } else {
+    const r = Md.recalibrar(clone(), hoje); ck(r.ok, 'recalibrar: ' + r.motivo);
+    if (r.ok) {
+      const m = r.modelo; let n = 0, max = 0, nd = 0;
+      const cmp = (nome, a, b) => { n++; const d = Math.abs(a - b); if (d > max) max = d; if (d > 1e-6) { nd++; console.log('MODELO DIF', nome, a, b); } };
+      ['meses', 'kz'].forEach((k) => cmp(k, m[k], g[k]));
+      ck(m.baseDe === g.baseDe && m.baseAte === g.baseAte, 'base ' + m.baseDe + '-' + m.baseAte + ' x ' + g.baseDe + '-' + g.baseAte);
+      m.trechos.forEach((t, j) => { const o = g.trechos[j]; ['venc', 'erro', 'q10', 'q90', 'lam'].forEach((k) => cmp('t' + (j + 1) + k, t[k], o[k])); ['mae', 'peso', 'b', 'mu', 'sd'].forEach((k) => t[k].forEach((x, i) => cmp('t' + (j + 1) + k + i, x, o[k][i]))); });
+      console.log('Modelo do Ritmo recalibrado × Aux_ModeloRitmo: comparações', n, 'maior diferença', max.toExponential(2), 'acima de 1e-6:', nd);
+      ck(nd === 0, 'modelo igual ao gravado');
+    }
+    // a recalibração só dispara em mês novo
+    let d = clone(); ck(!Md.recalibrarSeMesNovo(d, hoje).feito, 'mesmo mês não recalibra'); const r2_ = Md.recalibrarSeMesNovo(d, '2027-01-03');
+    ck(r2_.feito && d.modeloRitmo.baseAte === '2026-12' && d.modeloRitmo.meses === g.meses + 1, 'mês novo recalibra e entra dezembro: ' + JSON.stringify(r2_));
+    ck(Mo.calcular(d, '2027-01-03').ritmo, 'motor roda com o modelo novo');
+  }
+  // 2. grupos × coluna Grupo da Distribuição
+  const G = V.criarGrupos(dados), dist = XLSX.utils.sheet_to_json(wb.Sheets['Distribuição'], { header: 1, raw: true }).slice(1).filter((r) => r[0] != null);
+  const kg = (m, d_, v, gr) => m + '|' + d_ + '|' + (Math.round(v * 100) / 100) + '|' + gr, A_ = {}, B_ = {};
+  dist.forEach((r) => { const k = kg(Imp.serialParaISO(r[0]).slice(0, 7), r[1], r[2], r[7]); A_[k] = (A_[k] || 0) + 1; });
+  res.distribuicao.forEach((x) => { const b = res.base.g[x.origem], k = kg(x.mes, x.desc, x.valor, G.grupoDe(b.desc, b.obs)); B_[k] = (B_[k] || 0) + 1; });
+  let dg = 0; new Set([...Object.keys(A_), ...Object.keys(B_)]).forEach((k) => { if (A_[k] !== B_[k]) { dg++; if (dg < 6) console.log('GRUPO DIF', k, A_[k] || 0, B_[k] || 0); } });
+  console.log('Grupos × Distribuição: linhas', dist.length, 'diferenças', dg); ck(dg === 0, 'grupos');
+  // 3. plano do mês × DB_PlanoCongelado do mês atual
+  const mes0 = hoje.slice(0, 7), grav = dados.planoCongelado.filter((p) => p.mes === mes0);
+  if (grav.length) {
+    const p = V.planoDoMes(dados, res, mes0); let dp = 0, np = 0;
+    ck(!!p, 'plano do mês calcula');
+    if (p) V.LINHAS.concat([V.SOBRA_PLAN]).forEach((nome, i) => {
+      const x = grav.find((y) => y.linha === nome); if (!x) return;
+      np += 2; const pr = Math.round(p.pct[i + 1] * 10 + 1e-9) / 10, rs = Math.round(p.rs[i + 1] * 100 + 1e-9) / 100;
+      if (Math.abs(pr - x.pct) > 0.0001) { dp++; console.log('PLANO DIF %', nome, x.pct, pr); }
+      if (Math.abs(rs - x.rs) > 0.006) { dp++; console.log('PLANO DIF R$', nome, x.rs, rs); }
+    });
+    console.log('Plano do mês × DB_PlanoCongelado (' + mes0 + '): comparações', np, 'diferenças', dp); ck(dp === 0, 'plano igual ao gravado');
+    // regra do dia 7 a 10
+    let d = clone(); d.planoCongelado = d.planoCongelado.filter((p_) => p_.mes !== mes0); const rr = Mo.calcular(d, '2026-12-06');
+    ck(!V.planoAutoCongelar(d, rr, '2026-12-06') && V.planoEstado(d, mes0, '2026-12-06') === 'rascunho', 'antes do dia 7 não congela');
+    ck(V.planoAutoCongelar(d, rr, '2026-12-07') && V.planoEstado(d, mes0, '2026-12-07') === 'ajustavel', 'dia 7 congela sozinho');
+    ck(V.planoCongelar(d, rr, mes0, 'manual', '2026-12-10') && V.planoInfo(d, mes0).como === 'ajuste', 'até o dia 10 ajusta (como = ajuste)');
+    ck(V.planoEstado(d, mes0, '2026-12-11') === 'travado' && !V.planoCongelar(d, rr, mes0, 'manual', '2026-12-11'), 'dia 11 trava');
+    ck(Mo.calcular(d, '2026-12-11').orcamento(mes0).congelado, 'orçamento enxerga o plano congelado');
+  }
+  // 4. Fechamentos × aba gravada
+  const cf = V.compararFechamentos(dados, res, hoje), fech = cf.difs.filter((x) => x.situacao === 'fechado').length;
+  console.log('Fechamentos × aba da planilha: meses', cf.meses, 'células', cf.comparacoes, 'diferenças', cf.difs.length, '(em linhas "fechado", congeladas na época:', fech + ')');
+  cf.difs.forEach((x) => console.log('  FECH', x.mes, x.col, JSON.stringify(x.planilha), '→', JSON.stringify(x.app)));
+  { const d = clone(), r0 = V.atualizarFechamentos(d, res, hoje); ck(!r0.mudou && d.fechamentos.length === dados.fechamentos.length, 'Fechamentos: nada a mudar hoje'); }
+  { const d = clone(), nv = '2027-01-03', rr = Mo.calcular(d, nv), r1 = V.atualizarFechamentos(d, rr, nv);
+    ck(r1.novas.join() === '2026-12' && d.fechamentos[0].mes === '2026-12' && /aberto até 05\/01/.test(d.fechamentos[0].situacao) && /Renda R\$/.test(r1.resumo), 'Fechamentos: dezembro fecha em janeiro com resumo');
+    const rr2 = Mo.calcular(d, '2027-01-06'); V.atualizarFechamentos(d, rr2, '2027-01-06'); ck(d.fechamentos[0].situacao === 'fechado', 'Fechamentos: depois do dia 5 congela'); }
+  // 5. Lista da Virada e pergunta Sim/Não (de trás para frente)
+  { const chk = V.checklist(dados, res, hoje); ck(chk.itens.length === 12 && chk.fim === '2026-11' && chk.ini === '2026-12', 'lista da Virada: ' + chk.itens.length); console.log('Virada (' + hoje + '):', chk.feitos + '/' + chk.itens.length, V.faltaTexto(chk)); }
+  { const Au = require('../src/auto.js'), d = clone(), nv = '2027-07-15';
+    Au.salvarItem(d, { nome: 'Teste Virada', tipo: 'Recorrente', valor: 50, cada: 1, ini: mes0, lancar: 'Escolha', dia: 28 }); Au.sincronizarPlanejados(d, hoje);
+    const lista = Au.provisoesVencidas(d, nv), n0 = d.gastos.length;
+    if (lista.length >= 2) {
+      lista.slice().sort((a, b) => b.idx - a.idx).forEach((x, k) => Au.provisaoResolver(d, x.idx, k % 2 === 0));      // alterna Sim/Não, de trás para frente
+      const sim = Math.ceil(lista.length / 2), nao = lista.length - sim;
+      ck(Au.provisoesVencidas(d, nv).length === 0 && d.gastos.length === n0 - nao, 'responder de trás para frente zera a lista (' + lista.length + ': ' + sim + ' sim, ' + nao + ' não)');
+      ck(V.checklist(d, Mo.calcular(d, nv), nv).itens.find((x) => x.chave === 'provis').estado === 2, 'item das provisões marca feito');
+    } else ck(false, 'esperava 2+ provisões vencidas no teste');
+  }
+  console.log('Virada: falhas', falhas);
+}

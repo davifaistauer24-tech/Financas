@@ -196,6 +196,17 @@ tr.clicavel { cursor: pointer; }
 }
 tr.sel td { background: var(--listra); font-weight: 600; }
 .kpi.larga { grid-column: span 2; }
+
+/* Virada do mês */
+.vi { display: flex; gap: 10px; align-items: center; padding: 8px 2px; border-bottom: 1px solid var(--linha); }
+.vi .d { flex: 1; min-width: 0; }
+.vi .d div:first-child { font-weight: 600; }
+.vi .d div:last-child { font-size: 12px; color: var(--sub); }
+.vi-ic { width: 20px; text-align: center; font-weight: 800; color: var(--sub); }
+.vi.e2 .vi-ic { color: var(--bom, #2e8b57); }
+.vi.e1 .vi-ic { color: var(--ruim); }
+.vi-grupo { font-size: 11.5px; color: var(--sub); font-weight: 700; padding: 12px 2px 2px; text-transform: uppercase; }
+.virada .rolar table { font-size: 12.5px; }
 </style>
 <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js" defer></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js" defer></script>
@@ -355,7 +366,37 @@ window.addEventListener('DOMContentLoaded', function () {
     linhas(aba('DB_PlanoCongelado'), XLSX).slice(1).forEach((r) => {
       const mes = mesTexto(r[0]);
       if (!mes) return;
-      planoCongelado.push({ mes, linha: txt(r[1]), pct: num(r[2]), rs: num(r[3]), base: num(r[4]) });
+      planoCongelado.push({ mes, linha: txt(r[1]), pct: num(r[2]), rs: num(r[3]), base: num(r[4]),
+        congeladoEm: serialParaDataHora(r[5]), primeiro: serialParaDataHora(r[6]) || serialParaDataHora(r[5]), como: txt(r[7]) });
+    });
+
+    // Virada do mês: dias do plano congelado, regras de grupos (Aux_Grupos), foto da Liberdade e a aba Fechamentos gravada
+    let planoDias = { congela: 7, limite: 10 };
+    ((wb.Workbook && wb.Workbook.Names) || []).forEach((n) => {
+      const t = (String(n.Ref || '').match(/^"(.*)"$/) || [])[1];
+      if (n.Name === 'cfg_PlanoDiaCongela' && +t >= 1 && +t <= 28) planoDias.congela = +t;
+      if (n.Name === 'cfg_PlanoDiaLimite' && +t >= 1 && +t <= 28) planoDias.limite = +t;
+    });
+    if (planoDias.limite < planoDias.congela) planoDias.limite = planoDias.congela;
+    const regrasGrupos = [];
+    linhas(aba('Aux_Grupos'), XLSX).slice(1).forEach((r) => { if (txt(r[0]).trim() && txt(r[1]).trim()) regrasGrupos.push({ chave: txt(r[0]), grupo: txt(r[1]).trim(), tipo: txt(r[2]).trim() }); });
+    const fotosLiberdade = {};
+    const lib = linhas(aba('Liberdade'), XLSX);
+    lib.forEach((r, i) => {
+      if (txt(r[9]) !== 'Mês' || txt(r[10]) !== 'Patrimônio') return;
+      for (let k = i + 1; k < lib.length; k++) {
+        const x = lib[k]; const mes = typeof x[9] === 'number' ? serialParaISO(x[9]).slice(0, 7) : '';
+        if (!mes) break;
+        if (typeof x[10] === 'number') fotosLiberdade[mes] = { pat: x[10], lib: typeof x[13] === 'number' ? x[13] : null };
+      }
+    });
+    const fechamentos = [];
+    const fl = linhas(aba('Fechamentos'), XLSX), iF = fl.findIndex((r) => txt(r[0]) === 'Mês');
+    if (iF >= 0) fl.slice(iF + 1).forEach((r) => {
+      if (typeof r[0] !== 'number') return;
+      const g = (i) => (r[i] === null || r[i] === undefined || r[i] === '' ? null : r[i]);
+      fechamentos.push({ mes: serialParaISO(r[0]).slice(0, 7), renda: num(r[1]), gasto: num(r[2]), xMedia: g(3), investido: num(r[4]), taxa: g(5), caixinhas: num(r[6]), poupanca: g(7),
+        sobra: g(8), essPlano: g(9), escPlano: g(10), acima: txt(r[11]), pend: txt(r[12]), patrimonio: g(13), liberdade: g(14), situacao: txt(r[15]) });
     });
 
     // % do orçamento (DB_Percentuais): Ano | Mês (nome) | Linha | %
@@ -485,7 +526,7 @@ window.addEventListener('DOMContentLoaded', function () {
     return {
       versao: 1,
       importadoEm: new Date().toISOString(),
-      gastos, renda, entradas: { ajuste, pago }, ganhos, caixinhas, caixinhasPct, planoCongelado,
+      gastos, renda, entradas: { ajuste, pago }, ganhos, caixinhas, caixinhasPct, planoCongelado, planoDias, regrasGrupos, fotosLiberdade, fechamentos, fechamentosPlanilha: JSON.parse(JSON.stringify(fechamentos)),
       percentuais, faseProj, caixinhasSaldo, acertos, modeloRitmo, ipca, mesesForaModelo, cartoes, temas, tema, assinaturas, assinaturasConfig, premissas: { cvMeses, ticket }, planejados, projecaoPlanilha, avisos,
     };
   }
@@ -1590,16 +1631,22 @@ window.addEventListener('DOMContentLoaded', function () {
     return { p10: percentil(cen, 0.25), p50: percentil(cen, 0.5), p90: percentil(cen, 0.75), chance: nEst / cen.length };
   }
 
-  function previsaoRitmo(dados, res) {
-    const R = res.ritmo, hoje = res.hoje, mesHoje = mesDe(hoje), t = +hoje.slice(8, 10);
-    const c = R.meses && R.meses[mesHoje];
-    if (!c) return;
-    // taxa: sem reembolsos (só positivos) e sem a parte emprestada (Acertos "Me devem", não perdoados)
+  // taxa do Ritmo por dia: sem reembolsos (só positivos) e sem a parte emprestada (Acertos "Me devem", não perdoados)
+  function taxaRitmo(dados, res, hoje) {
     const taxa = {};
     res.base.g.forEach((b) => { if (b.ok && b.tipo === 'Consumo' && !b.parcela && consumoRitmo(b, hoje) && b.valor > 0) add(taxa, b.data, b.valor); });
     (dados.acertos || []).forEach((a) => {
       if (a.tipo === 'Me devem' && a.situacao !== 'Perdoado' && +a.valor > 0 && /^\d{4}-\d{2}-\d{2}$/.test(a.data || '') && tem(taxa, a.data)) taxa[a.data] -= +a.valor;
     });
+    return taxa;
+  }
+
+  function previsaoRitmo(dados, res) {
+    const R = res.ritmo, hoje = res.hoje, mesHoje = mesDe(hoje), t = +hoje.slice(8, 10);
+    const c = R.meses && R.meses[mesHoje];
+    if (!c) return;
+    // taxa: sem reembolsos (só positivos) e sem a parte emprestada (Acertos "Me devem", não perdoados)
+    const taxa = taxaRitmo(dados, res, hoje);
     const consumo = R.varRitmo;
     let temConsumoMes = false;
     for (let d = 1; d <= t; d++) if (val(consumo, chaveDia(mesHoje, d)) > 0) temConsumoMes = true;
@@ -1834,7 +1881,7 @@ window.addEventListener('DOMContentLoaded', function () {
     return res;
   }
 
-  const api = { chancePassarDe, calcular, cascata, tipoMovimento, ehParcela, natureza, caixinhaQuePagou, tagPlanejado, somaMes, diasNoMes, r2, mesDe };
+  const api = { projetarFimDoMes, taxaRitmo, roundXL, chancePassarDe, calcular, cascata, tipoMovimento, ehParcela, natureza, caixinhaQuePagou, tagPlanejado, somaMes, diasNoMes, r2, mesDe };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.Motor = api;
 })(typeof window !== 'undefined' ? window : globalThis);
@@ -2728,6 +2775,838 @@ window.addEventListener('DOMContentLoaded', function () {
   else root.Auto = api;
 })(typeof window !== 'undefined' ? window : globalThis);
 
+// Recalibração do Modelo do Ritmo — porte de ModuloModeloRitmo.RecalibrarModeloRitmo (Virada do mês).
+// Testa 7 modelos em cada mês fechado SEM ver o próprio mês, escolhe o vencedor por trecho do mês
+// (dias 1-7, 8-14, 15-21, 22+), a faixa P10-P90 e a regressão ridge final. Devolve a mesma estrutura
+// de dados.modeloRitmo que o importador lê da aba Aux_ModeloRitmo. Sem aleatoriedade.
+// Fora do porte: PrevisaoCongelarHistorico (guarda o histórico da aba Previsão antes de trocar o modelo).
+(function (root) {
+  'use strict';
+  const M = () => (typeof module !== 'undefined' && module.exports ? require('./engine.js') : root.Motor);
+  const MOD_INICIO = '2026-09', MEIA_VIDA = 6, FAIXA_MIN = 0.03, MIN_MESES_SELECAO = 6, KZ_FIXO = 30;
+  const FAIXA_REF = 0.15, FAIXA_REF_FIM = 0.08, FAIXA_N0 = 6, MAX_PONTOS = 2000;
+  const NOMES = ['Projeção atual', 'Histórico', 'Real + resto típico', 'Mistura (histórico + ritmo)', 'Regressão', 'Meses parecidos', 'Combinação'];
+  const trechoDoDia = (d) => (d <= 7 ? 1 : d <= 14 ? 2 : d <= 21 ? 3 : 4);
+  const chaveDia = (mes, d) => mes + '-' + String(d).padStart(2, '0');
+  const val = (o, k) => (Object.prototype.hasOwnProperty.call(o, k) ? o[k] : 0);
+
+  function quantil(v, q) {                 // QuantilRes: ordena uma cópia, interpolação linear
+    const a = v.slice().sort((x, y) => x - y), n = a.length;
+    if (n === 1) return a[0];
+    const pos = 1 + (n - 1) * q, f = Math.floor(pos);
+    if (f >= n) return a[n - 1];
+    return a[f - 1] + (a[f] - a[f - 1]) * (pos - f);
+  }
+
+  // Gauss com pivô parcial (5 x 5, coluna 5 = lado direito); devolve b ou null
+  function resolver5(a) {
+    const b = [0, 0, 0, 0, 0];
+    for (let i = 0; i <= 4; i++) {
+      let p = i;
+      for (let k = i + 1; k <= 4; k++) if (Math.abs(a[k][i]) > Math.abs(a[p][i])) p = k;
+      if (Math.abs(a[p][i]) < 1e-9) return null;
+      if (p !== i) { const t = a[i]; a[i] = a[p]; a[p] = t; }
+      for (let k = i + 1; k <= 4; k++) {
+        const f = a[k][i] / a[i][i];
+        for (let j = i; j <= 5; j++) a[k][j] -= f * a[i][j];
+      }
+    }
+    for (let i = 4; i >= 0; i--) {
+      let t = a[i][5];
+      for (let j = i + 1; j <= 4; j++) t -= a[i][j] * b[j];
+      b[i] = t / a[i][i];
+    }
+    return b;
+  }
+
+  // dados: o objeto do app; hoje: "aaaa-mm-dd". Devolve { ok, modelo, motivo }
+  function recalibrar(dados, hoje) {
+    const Mo = M();
+    const res = Mo.calcular(dados, hoje);
+    const R = res.ritmo;
+    if (!R || !R.varRitmo) return { ok: false, motivo: 'sem gastos para calibrar' };
+    const consumo = R.varRitmo, mesMin = R.mesMin, taxa = Mo.taxaRitmo(dados, res, hoje);
+    const mesHoje = hoje.slice(0, 7), somaMes = Mo.somaMes, diasNoMes = Mo.diasNoMes, roundXL = Mo.roundXL;
+    const fora = ';' + String(dados.mesesForaModelo || '') + ';';
+    const ipca = dados.ipca || [];
+    const fatorIPCA = (ch) => ipca.reduce((f, x) => (x.mes > ch && x.mes < mesHoje ? f * (1 + x.pct / 100) : f), 1);
+    const regua = (mes) => {                 // ReguaDoMesMod: menor entre a linha da fase e a Meta, no fim do mês
+      const c = R.meses && R.meses[mes]; if (!c) return 0;
+      const n = diasNoMes(mes), meta = c.refDiaria * n, fase = c.linhaFase[n] || 0;
+      return fase > 0 && fase < meta ? fase : meta;
+    };
+
+    // ---- base: meses fechados desde MOD_INICIO até o passado, sem os marcados como fora ----
+    const base = [];
+    for (let m = MOD_INICIO; m < mesHoje; m = somaMes(m, 1)) {
+      if (fora.includes(';' + m + ';')) continue;
+      const n = diasNoMes(m), infl = fatorIPCA(m), C = new Array(32).fill(0), GD = new Array(32).fill(0), MX = new Array(32).fill(0);
+      let ac = 0, gd = 0, mx = 0;
+      for (let i = 1; i <= n; i++) {
+        const v = val(consumo, chaveDia(m, i));
+        ac += v; if (v > 0) gd++; if (v > mx) mx = v;
+        C[i] = ac * infl; GD[i] = gd; MX[i] = mx * infl;
+      }
+      base.push({ mes: m, n, infl, C, GD, MX, F: C[n], regua: regua(m) });
+    }
+    const nM = base.length;
+    if (nM < 2) return { ok: false, motivo: 'o modelo precisa de pelo menos 2 meses fechados desde ' + MOD_INICIO };
+    const peso = (i, alvo) => Math.pow(0.5, Math.abs(difMeses(base[i].mes, alvo)) / MEIA_VIDA);
+    const diaEq = (d, na, nb) => Math.min(Math.max(roundXL(d * nb / na), 1), nb - 1);
+    const usa = (i, a, b) => i !== a && i !== b;      // índices 0..nM-1; -1 = nenhum
+
+    function prevHist(cT, nt, d, alvo, sa, sb) {
+      let s = 0, w = 0;
+      for (let i = 0; i < nM; i++) if (usa(i, sa, sb)) { const p = peso(i, alvo); s += p * base[i].F * nt / base[i].n; w += p; }
+      let r = w > 0 ? s / w : 0;
+      if (r < cT[d]) r = cT[d];
+      return r;
+    }
+    function restoTipico(nt, d, alvo, sa, sb) {
+      let s = 0, w = 0;
+      for (let i = 0; i < nM; i++) if (usa(i, sa, sb)) { const p = peso(i, alvo); s += p * (base[i].F - base[i].C[diaEq(d, nt, base[i].n)]); w += p; }
+      return w > 0 ? s / w : 0;
+    }
+    function prevMistura(cT, nt, d, alvo, sa, sb, kz) {
+      const z = d / (d + kz);
+      return z * (cT[d] + restoTipico(nt, d, alvo, sa, sb)) + (1 - z) * prevHist(cT, nt, d, alvo, sa, sb);
+    }
+    function prevParecidos(cT, nt, d, alvo, sa, sb) {
+      let w = 0, s = 0, ws = 0;
+      for (let i = 0; i < nM; i++) if (usa(i, sa, sb)) {
+        const de = diaEq(d, nt, base[i].n);
+        w = peso(i, alvo) / (Math.abs(base[i].C[de] - cT[d]) + 20);
+        s += w * (base[i].F - base[i].C[de]); ws += w;
+      }
+      return ws > 0 ? cT[d] + s / ws : cT[d];
+    }
+    function variaveis(cT, nt, gd, mX, d, alvo, sa, sb) {
+      return [0, cT[d] / d, restoTipico(nt, d, alvo, sa, sb) / Math.max(1, nt - d), gd / d, cT[d] > 1 ? mX / cT[d] : 0];
+    }
+    // regressão ridge do trecho j com os meses da base menos skip; devolve {b, mu, sd} ou null
+    function ajustarRidge(j, skip, lam) {
+      const x = [], y = [];
+      for (let i = 0; i < nM; i++) {
+        if (i === skip) continue;
+        const B = base[i];
+        for (let dd = 1; dd <= B.n - 1; dd++) {
+          if (trechoDoDia(dd) === j && x.length < MAX_PONTOS) {
+            x.push(variaveis(B.C, B.n, B.GD[dd], B.MX[dd], dd, B.mes, i, skip));
+            y.push((B.F - B.C[dd]) / (B.n - dd));
+          }
+        }
+      }
+      const n = x.length;
+      if (n < 3) return null;
+      const mu = [0, 0, 0, 0, 0], sd = [0, 0, 0, 0, 0];
+      for (let c = 1; c <= 4; c++) {
+        for (let r = 0; r < n; r++) mu[c] += x[r][c];
+        mu[c] /= n;
+        for (let r = 0; r < n; r++) sd[c] += Math.pow(x[r][c] - mu[c], 2);
+        sd[c] = Math.sqrt(sd[c] / n);
+        if (sd[c] < 1e-6) sd[c] = 1;
+      }
+      const a = [0, 1, 2, 3, 4].map(() => new Array(6).fill(0));
+      for (let r = 0; r < n; r++) {
+        const zz = [1, 0, 0, 0, 0];
+        for (let c = 1; c <= 4; c++) zz[c] = (x[r][c] - mu[c]) / sd[c];
+        for (let i = 0; i <= 4; i++) { for (let c = 0; c <= 4; c++) a[i][c] += zz[i] * zz[c]; a[i][5] += zz[i] * y[r]; }
+      }
+      for (let i = 1; i <= 4; i++) a[i][i] += lam;
+      const b = resolver5(a);
+      return b ? { b, mu: mu.slice(1), sd: sd.slice(1) } : null;
+    }
+    function prevRidge(cT, nt, gd, mX, d, alvo, sa, sb, f) {
+      const x = variaveis(cT, nt, gd, mX, d, alvo, sa, sb);
+      let r = f.b[0];
+      for (let c = 1; c <= 4; c++) r += f.b[c] * (x[c] - f.mu[c - 1]) / f.sd[c - 1];
+      if (r < 0) r = 0;
+      return cT[d] + r * (nt - d);
+    }
+
+    // ---- pontos de teste: cada dia (1 até o penúltimo) de cada mês fechado ----
+    const pts = [];
+    for (let k = 0; k < nM; k++) for (let d = 1; d <= base[k].n - 1; d++) if (pts.length < MAX_PONTOS && base[k].F > 0) pts.push({ k, d, F: base[k].F, p: new Array(7).fill(0), ok: new Array(7).fill(false) });
+    const nP = pts.length;
+    const proj = (k, d) => {                 // Projeção atual no fim do dia d do mês k, só com o que tinha data até ele
+      const B = base[k], dt = chaveDia(B.mes, d);
+      const pr = Mo.projetarFimDoMes(consumo, taxa, mesMin, B.regua, dt, -1, true);
+      return pr ? pr.proj[pr.proj.length - 1] * B.infl : null;
+    };
+
+    // 1. Projeção atual, Histórico, Real + resto, Meses parecidos
+    pts.forEach((q) => {
+      const B = base[q.k], cT = B.C, d = q.d, nt = B.n;
+      const p0 = proj(q.k, d);
+      if (p0 !== null) { q.p[0] = p0; q.ok[0] = true; }
+      q.p[1] = prevHist(cT, nt, d, B.mes, q.k, q.k); q.ok[1] = true;
+      q.p[2] = cT[d] + restoTipico(nt, d, B.mes, q.k, q.k); q.ok[2] = true;
+      q.p[5] = prevParecidos(cT, nt, d, B.mes, q.k, q.k); q.ok[5] = true;
+    });
+
+    // 2. Mistura: o k da credibilidade que erra menos
+    let kz = 0, melhor = -1;
+    [3, 5, 10, 20, 30, 50, 80].forEach((kk) => {
+      let e = 0;
+      pts.forEach((q) => { const B = base[q.k]; e += Math.abs(prevMistura(B.C, B.n, q.d, B.mes, q.k, q.k, kk) / q.F - 1); });
+      if (nP > 0) e /= nP;
+      if (melhor < 0 || e < melhor - 0.0001) { melhor = e; kz = kk; }
+    });
+    if (nM < MIN_MESES_SELECAO) kz = KZ_FIXO;
+    pts.forEach((q) => { const B = base[q.k]; q.p[3] = prevMistura(B.C, B.n, q.d, B.mes, q.k, q.k, kz); q.ok[3] = true; });
+
+    // 3. Regressão: lambda por trecho, testando cada mês sem ele
+    const lam = [0, 0, 0, 0, 0];
+    for (let j = 1; j <= 4; j++) {
+      melhor = -1;
+      [0.3, 1, 3, 10, 30, 100].forEach((lg) => {
+        let e = 0, cnt = 0;
+        for (let k = 0; k < nM; k++) {
+          const f = ajustarRidge(j, k, lg);
+          if (!f) continue;
+          const B = base[k];
+          for (let d = 1; d <= B.n - 1; d++) if (trechoDoDia(d) === j) {
+            e += Math.abs(prevRidge(B.C, B.n, B.GD[d], B.MX[d], d, B.mes, k, k, f) / B.F - 1); cnt++;
+          }
+        }
+        if (cnt > 0) { e /= cnt; if (melhor < 0 || e < melhor - 0.0001) { melhor = e; lam[j] = lg; } }
+      });
+      if (lam[j] === 0) lam[j] = 10;
+    }
+    for (let k = 0; k < nM; k++) {
+      for (let j = 1; j <= 4; j++) {
+        const f = ajustarRidge(j, k, lam[j]);
+        if (!f) continue;
+        const B = base[k];
+        pts.forEach((q) => { if (q.k === k && trechoDoDia(q.d) === j) { q.p[4] = prevRidge(B.C, B.n, B.GD[q.d], B.MX[q.d], q.d, B.mes, k, k, f); q.ok[4] = true; } });
+      }
+    }
+
+    // 4. Erros por trecho dos modelos 0-5 e a combinação (pesos 1/erro²)
+    const MAE = [0, 1, 2, 3, 4, 5, 6].map(() => [0, 0, 0, 0, 0]);
+    const erros = (m1, m2) => {
+      for (let m = m1; m <= m2; m++) for (let j = 1; j <= 4; j++) {
+        let s = 0, c = 0;
+        pts.forEach((q) => { if (trechoDoDia(q.d) === j && q.ok[m] && q.F > 0) { s += Math.abs(q.p[m] / q.F - 1); c++; } });
+        MAE[m][j] = c > 0 ? s / c : 0;
+      }
+    };
+    erros(0, 5);
+    const PES = [0, 1, 2, 3, 4].map(() => [0, 0, 0, 0, 0, 0]);
+    for (let j = 1; j <= 4; j++) {
+      let s = 0;
+      for (let m = 0; m <= 5; m++) { PES[j][m] = MAE[m][j] > 0 ? 1 / (MAE[m][j] * MAE[m][j]) : 0; s += PES[j][m]; }
+      for (let m = 0; m <= 5; m++) if (s > 0) PES[j][m] /= s;
+    }
+    pts.forEach((q) => {
+      const j = trechoDoDia(q.d); let s = 0, w = 0;
+      for (let m = 0; m <= 5; m++) if (q.ok[m] && PES[j][m] > 0) { s += PES[j][m] * q.p[m]; w += PES[j][m]; }
+      if (w > 0) { q.p[6] = s / w; q.ok[6] = true; }
+    });
+    erros(6, 6);
+
+    // 5. Vencedor por trecho e a faixa (erros do vencedor fora da amostra)
+    const venc = [0, 0, 0, 0, 0], erroV = [0, 0, 0, 0, 0], q10 = [0, 0, 0, 0, 0], q90 = [0, 0, 0, 0, 0];
+    for (let j = 1; j <= 4; j++) {
+      for (let m = 1; m <= 6; m++) if (MAE[m][j] > 0 && (MAE[m][j] < MAE[venc[j]][j] - 0.0001 || MAE[venc[j]][j] <= 0)) venc[j] = m;
+      if (nM < MIN_MESES_SELECAO) venc[j] = 3;
+      erroV[j] = MAE[venc[j]][j];
+      const sm = new Array(nM).fill(0), cN = new Array(nM).fill(0);
+      pts.forEach((q) => {
+        if (trechoDoDia(q.d) === j && q.ok[venc[j]] && q.p[venc[j]] > 0) { sm[q.k] += q.F / q.p[venc[j]] - 1; cN[q.k]++; }
+      });
+      const res_ = [];
+      for (let k = 0; k < nM; k++) if (cN[k] > 0) res_.push(sm[k] / cN[k]);
+      const qr = j === 4 ? FAIXA_REF_FIM : FAIXA_REF, nr = res_.length;
+      q10[j] = -qr; q90[j] = qr;
+      if (nr > 0) {
+        q10[j] = (nr * quantil(res_, 0.1) - FAIXA_N0 * qr) / (nr + FAIXA_N0);
+        q90[j] = (nr * quantil(res_, 0.9) + FAIXA_N0 * qr) / (nr + FAIXA_N0);
+      }
+      q10[j] = Math.min(-FAIXA_MIN, q10[j]); q90[j] = Math.max(FAIXA_MIN, q90[j]);
+    }
+
+    // 6. Regressão final com todos os meses (para o mês atual)
+    const B_ = [0, 1, 2, 3, 4].map(() => [0, 0, 0, 0, 0]), MU = [0, 1, 2, 3, 4].map(() => [0, 0, 0, 0]), SD = [0, 1, 2, 3, 4].map(() => [0, 0, 0, 0]);
+    for (let j = 1; j <= 4; j++) {
+      const f = ajustarRidge(j, -1, lam[j]);
+      if (f) { B_[j] = f.b; MU[j] = f.mu; SD[j] = f.sd; }
+    }
+
+    const trechos = [];
+    for (let j = 1; j <= 4; j++) {
+      trechos.push({ venc: venc[j], erro: erroV[j], q10: q10[j], q90: q90[j], lam: lam[j], mae: [0, 1, 2, 3, 4, 5, 6].map((m) => MAE[m][j]),
+        peso: PES[j].slice(), b: B_[j].slice(), mu: MU[j].slice(), sd: SD[j].map((x) => x || 1), sdGravado: SD[j].slice() });
+    }
+    const modelo = { versao: 1, calibradoEm: hoje, baseDe: base[0].mes, baseAte: base[nM - 1].mes, meses: nM, kz, trechos };
+    return { ok: true, modelo, vencedores: venc.slice(1), pontos: nP };
+  }
+
+  // Precisa recalibrar? (nunca calibrou, ou a última calibração foi em mês anterior ao de hoje)
+  function precisaRecalibrar(dados, hoje) {
+    const m = dados && dados.modeloRitmo;
+    if (!m || m.versao !== 1) return true;
+    return String(m.calibradoEm || '').slice(0, 7) < hoje.slice(0, 7);
+  }
+  // Recalibra e grava em dados.modeloRitmo. Devolve {ok, feito, ...}
+  function recalibrarSeMesNovo(dados, hoje, forcar) {
+    if (!forcar && !precisaRecalibrar(dados, hoje)) return { ok: true, feito: false };
+    const r = recalibrar(dados, hoje);
+    if (!r.ok) return { ok: false, feito: false, motivo: r.motivo };
+    dados.modeloRitmo = r.modelo;
+    return { ok: true, feito: true, vencedores: r.vencedores, meses: r.modelo.meses };
+  }
+
+  const difMeses = (a, b) => (+b.slice(0, 4) * 12 + +b.slice(5, 7)) - (+a.slice(0, 4) * 12 + +a.slice(5, 7));
+  const api = { recalibrar, precisaRecalibrar, recalibrarSeMesNovo, NOMES, trechoDoDia };
+  if (typeof module !== 'undefined' && module.exports) module.exports = api;
+  else root.Modelo = api;
+})(typeof window !== 'undefined' ? window : globalThis);
+
+// Virada do mês — porte de ModuloFechamento (aba Fechamentos), ModuloPlanoCongelado (plano do mês: congela
+// no dia 7, ajuste até o dia 10, trava depois), PlanoDoMesCalc (Processamento), ModuloGrupos (grupo do gasto)
+// e ModuloVirada (lista do que falta para fechar um mês e abrir o outro).
+// Puro: mexe em dados.planoCongelado / dados.fechamentos (no lugar, para o motor enxergar) e devolve o que fez.
+// A pergunta Sim/Não das provisões vencidas usa Auto.provisoesVencidas / Auto.provisaoResolver.
+(function (root) {
+  'use strict';
+  const M = () => (typeof module !== 'undefined' && module.exports ? require('./engine.js') : root.Motor);
+  const A = () => (typeof module !== 'undefined' && module.exports ? require('./auto.js') : root.Auto);
+  const CTm = () => (typeof module !== 'undefined' && module.exports ? require('./cartoes.js') : root.Cartoes);
+  const MD = () => (typeof module !== 'undefined' && module.exports ? require('./modelo.js') : root.Modelo);
+  const r2 = (x) => (x < 0 ? -1 : 1) * Math.round(Math.abs(x) * 100 + 1e-9) / 100;
+  const r1 = (x) => (x < 0 ? -1 : 1) * Math.round(Math.abs(x) * 10 + 1e-9) / 10;
+  const roundXL = (x) => (x < 0 ? -1 : 1) * Math.round(Math.abs(x) + 1e-9);
+  const val = (o, k) => (Object.prototype.hasOwnProperty.call(o, k) ? o[k] : 0);
+  const somaMes = (k, n) => { let a = +k.slice(0, 4), m = +k.slice(5, 7) - 1 + n; a += Math.floor(m / 12); m = ((m % 12) + 12) % 12; return a + '-' + String(m + 1).padStart(2, '0'); };
+  const pad = (n) => String(n).padStart(2, '0');
+  const MESES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
+  const mesExtenso = (k) => MESES[+k.slice(5, 7) - 1];
+  const ddmm = (iso) => iso.slice(8, 10) + '/' + iso.slice(5, 7);
+  const milhar = (v) => String(roundXL(v)).replace(/\B(?=(\d{3})+(?!\d))/g, '.');            // Format(v, "#,##0") em pt-BR
+  const rsTxt = (v) => 'R$ ' + milhar(v);
+  const LINHAS = ['Investir', 'Caixinhas', 'Fixos', 'Essencial', 'Escolha'];
+  const SOBRA_PLAN = 'Sobra planejada';
+  const PCT_ESSENCIAL_PADRAO = 20, PCT_ESCOLHA_PADRAO = 12;
+  const CONSUMO = ['Fixos', 'Essencial', 'Escolha', 'Pendente', 'Pago por caixinha'];
+  const GRUPO_PADRAO = 'Sem grupo';
+
+  // ---------- grupos (ModuloGrupos) ----------
+  const COM = 'áàâãäéèêëíìîïóòôõöúùûüçñ', SEM = 'aaaaaeeeeiiiiooooouuuucn';
+  const normTxt = (s) => String(s || '').trim().toLowerCase().split('').map((c) => { const i = COM.indexOf(c); return i >= 0 ? SEM[i] : c; }).join('');
+  const semParcela = (s) => String(s || '').replace(/\s*\(\s*\d{1,3}\s*\/\s*\d{1,3}\s*\)\s*$/, '').trim();
+  function criarGrupos(dados) {
+    const contem = [], exatas = new Map(), cache = new Map(), nomes = new Map();
+    (dados.regrasGrupos || []).forEach((r) => {
+      const k = normTxt(r.chave), g = String(r.grupo || '').trim(), t = normTxt(r.tipo);
+      if (!k || !g) return;
+      nomes.set(normTxt(g), nomes.get(normTxt(g)) || g);
+      if (t === 'exata') { if (!exatas.has(k)) exatas.set(k, g); } else contem.push({ k, g });
+    });
+    contem.sort((a, b) => b.k.length - a.k.length);                  // ordenação estável: a mais longa primeiro
+    const classificar = (desc) => {
+      const d = normTxt(semParcela(desc));
+      if (cache.has(d)) return cache.get(d);
+      let r = GRUPO_PADRAO;
+      if (exatas.has(d)) r = exatas.get(d);
+      else for (const c of contem) if (d.indexOf(c.k) >= 0) { r = c.g; break; }
+      cache.set(d, r);
+      return r;
+    };
+    const manual = (obs) => {                                          // ExtrairGrupoManual
+      const o = String(obs || ''), p = o.toLowerCase().indexOf('grupo:');
+      if (p < 0) return '';
+      let b = o.slice(p + 6);
+      ['\r', '\n', ';'].forEach((s) => { const c = b.indexOf(s); if (c >= 0) b = b.slice(0, c); });
+      b = b.trim();
+      if (!b) return '';
+      return nomes.get(normTxt(b)) || b;
+    };
+    return { classificar, manual, grupoDe: (desc, obs) => manual(obs) || classificar(desc) };
+  }
+
+  // ---------- plano do mês (PlanoDoMesCalc) ----------
+  function percentualDoMes(dados, k, linha, padrao) {
+    let melhor = '', v = padrao;
+    (dados.percentuais || []).forEach((p) => { if (p.linha === linha && p.mes <= k && p.mes > melhor) { melhor = p.mes; v = +p.pct; } });
+    return v;
+  }
+  function fecharCem(livre, piso, editouEsc, ess, esc) {
+    if (livre < 0) livre = 0; if (piso < 0) piso = 0; if (piso > livre) piso = livre;
+    if (ess < 0) ess = 0; if (esc < 0) esc = 0;
+    if (editouEsc) { if (esc > livre - piso) esc = livre - piso; ess = livre - esc; } else { if (ess > livre) ess = livre; esc = livre - ess; }
+    return { ess: r2(ess), esc: r2(esc) };
+  }
+  // pct/rs (índices 1..6) = Investir, Caixinhas, Fixos, Essencial, Escolha, Sobra planejada. null = sem renda.
+  function planoDoMes(dados, res, chave, o) {
+    o = o || {};
+    const lp = res.painel.find((x) => x.mes === chave);
+    let renda = lp ? lp.renda : 0;
+    if (!renda) renda = res.renda.ultimoSalarioAte(chave);
+    const lancado = [0, 0, 0, 0, 0, 0];
+    const soma = {};
+    res.distribuicao.forEach((x) => { if (x.mes === chave) { soma[x.orcamento] = (soma[x.orcamento] || 0) + x.valor; if (x.tipo) soma['tipo:' + x.tipo] = (soma['tipo:' + x.tipo] || 0) + x.valor; } });
+    lancado[1] = val(soma, 'Investir'); lancado[2] = val(soma, 'tipo:Caixinha'); lancado[3] = val(soma, 'Fixos'); lancado[4] = val(soma, 'Essencial'); lancado[5] = val(soma, 'Escolha');
+    if (renda <= 0) return null;
+    let baseM = res.renda.baseCaixinhasMes(chave).base;
+    if (baseM <= 0) baseM = renda;
+    if (baseM <= 0) return null;
+    const devo = [0, 0, 0, 0, 0, 0];
+    const pi = res.renda.planoInvestimentoMes(chave);
+    devo[1] = pi ? pi.plano : 0;
+    const pctCx = res.plano[chave] ? res.plano[chave].pct : res.cx.pctTotal(chave);
+    devo[2] = pctCx * res.renda.baseCaixinhasMes(chave).base;
+    devo[3] = lancado[3];
+    const ext = renda > baseM ? renda - baseM : 0;
+    const parte = (v) => (baseM > 0 && v > 0 ? v / baseM * 100 : 0);
+    const pct = [0, 0, 0, 0, 0, 0, 0], rs = [0, 0, 0, 0, 0, 0, 0];
+    pct[1] = parte(devo[1] - ext); pct[2] = parte(devo[2]); pct[3] = parte(devo[3]);
+    let livreP = 100 - pct[1] - pct[2] - pct[3]; if (livreP < 0) livreP = 0;
+    for (let i = 1; i <= 3; i++) { rs[i] = devo[i]; pct[i] = r2(pct[i]); }
+    let ess = percentualDoMes(dados, chave, 'Essencial', PCT_ESSENCIAL_PADRAO), esc = percentualDoMes(dados, chave, 'Escolha', PCT_ESCOLHA_PADRAO);
+    let sob = percentualDoMes(dados, chave, SOBRA_PLAN, 0);
+    if (o.ess >= 0) ess = o.ess; if (o.esc >= 0) esc = o.esc; if (o.sob >= 0) sob = o.sob;
+    if (sob < 0) sob = 0; if (sob > livreP) sob = livreP;
+    const piso = o.editouEsc ? -Math.floor(-lancado[4] / baseM * 100) : 0;
+    const f = fecharCem(livreP - sob, piso, !!o.editouEsc, ess, esc);
+    pct[4] = f.ess; pct[5] = f.esc; pct[6] = r2(sob);
+    for (let i = 4; i <= 6; i++) rs[i] = pct[i] / 100 * baseM;
+    return { pct, rs, renda, base: baseM, lancado };
+  }
+
+  // ---------- plano congelado (ModuloPlanoCongelado) ----------
+  const dias = (dados) => ({ congela: (dados.planoDias && dados.planoDias.congela) || 7, limite: Math.max((dados.planoDias && dados.planoDias.limite) || 10, (dados.planoDias && dados.planoDias.congela) || 7) });
+  const linhasDoMes = (dados, mes) => (dados.planoCongelado || []).filter((p) => p.mes === mes);
+  const planoExiste = (dados, mes) => linhasDoMes(dados, mes).length > 0;
+  // "rascunho" | "ajustavel" | "travado" | "semplano"
+  function planoEstado(dados, mes, hoje) {
+    if (planoExiste(dados, mes)) return hoje <= mes + '-' + pad(dias(dados).limite) ? 'ajustavel' : 'travado';
+    return hoje < somaMes(mes, 1) + '-01' ? 'rascunho' : 'semplano';
+  }
+  function planoInfo(dados, mes) {
+    const l = linhasDoMes(dados, mes); if (!l.length) return null;
+    const sob = l.find((x) => x.linha === SOBRA_PLAN);
+    return { ultimo: l[0].congeladoEm || '', primeiro: l[0].primeiro || l[0].congeladoEm || '', como: l[0].como || 'automático', pctSobra: sob ? sob.pct : 0, rsSobra: sob ? sob.rs : 0 };
+  }
+  function planoEstadoCurto(dados, mes, hoje) {
+    const e = planoEstado(dados, mes, hoje);
+    if (e === 'rascunho') return 'rascunho';
+    if (e === 'semplano') return 'sem plano';
+    const i = planoInfo(dados, mes); return 'congelado ' + ddmm((i.primeiro || '').slice(0, 10) || mes + '-01');
+  }
+  // Congela (ou, dentro do prazo, atualiza) com os valores de agora. como = "manual" | "automático" | "ajuste"
+  function planoCongelar(dados, res, mes, como, hoje, agora, opcoes) {
+    const est = planoEstado(dados, mes, hoje);
+    if (est === 'travado' || est === 'semplano') return false;
+    const p = planoDoMes(dados, res, mes, opcoes); if (!p) return false;
+    agora = agora || hoje + 'T12:00';
+    const ant = planoInfo(dados, mes);
+    let primeiro = agora;
+    if (ant) { primeiro = ant.primeiro || agora; if (como === 'manual') como = 'ajuste'; }
+    dados.planoCongelado = dados.planoCongelado || [];
+    for (let i = dados.planoCongelado.length - 1; i >= 0; i--) if (dados.planoCongelado[i].mes === mes) dados.planoCongelado.splice(i, 1);
+    const nomes = LINHAS.concat([SOBRA_PLAN]);
+    for (let i = 1; i <= 6; i++) dados.planoCongelado.push({ mes, linha: nomes[i - 1], pct: r1(p.pct[i]), rs: r2(p.rs[i]), base: r2(p.base), congeladoEm: agora, primeiro, como });
+    return true;
+  }
+  // No Atualizar: mês atual em rascunho e já chegou o dia -> congela sozinho
+  function planoAutoCongelar(dados, res, hoje, agora) {
+    const mes = hoje.slice(0, 7);
+    if (+hoje.slice(8, 10) < dias(dados).congela || planoExiste(dados, mes)) return false;
+    return planoCongelar(dados, res, mes, 'automático', hoje, agora);
+  }
+
+  // ---------- Fechamentos (ModuloFechamento) ----------
+  const DIA_PRAZO = 5, MESES_TIPICO = 6, MIN_ACIMA = 50, PCT_ACIMA = 0.3;
+  function lerDistribuicao(dados, res) {
+    const G = criarGrupos(dados), d = {}, chavesGrp = [], meses = new Set(), cont = {};
+    res.distribuicao.forEach((x) => {
+      meses.add(x.mes);
+      const nat = x.orcamento, b = res.base.g[x.origem] || {};
+      d[x.mes + '|nat:' + nat] = (d[x.mes + '|nat:' + nat] || 0) + x.valor;
+      if (CONSUMO.indexOf(nat) >= 0) {
+        let grupo = G.grupoDe(b.desc || x.desc, b.obs);
+        if (grupo === '' || grupo === GRUPO_PADRAO) { cont[x.mes + '|semgrupo'] = (cont[x.mes + '|semgrupo'] || 0) + 1; if (grupo === '') grupo = '(sem grupo)'; }
+        const k = x.mes + '|grp:' + grupo;
+        if (!(k in d)) chavesGrp.push(k);
+        d[k] = (d[k] || 0) + x.valor;
+        if (nat === 'Pendente') cont[x.mes + '|pend'] = (cont[x.mes + '|pend'] || 0) + 1;
+      }
+    });
+    return { d, cont, chavesGrp, meses: Array.from(meses).sort() };
+  }
+  const gastoDoMes = (d, mes) => CONSUMO.reduce((s, n) => s + val(d, mes + '|nat:' + n), 0);
+  const mesesAnteriores = (mes, meses) => { const c = []; for (let i = meses.length - 1; i >= 0; i--) if (meses[i] < mes) { c.push(meses[i]); if (c.length >= MESES_TIPICO) break; } return c; };
+  function tipicoDosGrupos(D, mes, fator, maxItens) {
+    const ant = mesesAnteriores(mes, D.meses);
+    if (ant.length < 3) return '';
+    const pre = mes + '|grp:', itens = [];
+    D.chavesGrp.forEach((k) => {
+      if (k.slice(0, pre.length) !== pre) return;
+      const grupo = k.slice(pre.length), total = D.d[k] * fator;
+      let media = 0; ant.forEach((m) => { media += val(D.d, m + '|grp:' + grupo); }); media /= ant.length;
+      if (total - media >= Math.max(MIN_ACIMA, PCT_ACIMA * media)) itens.push({ txt: grupo + ' R$ ' + milhar(total) + ' (+' + milhar(total - media) + ')', exc: total - media });
+    });
+    itens.sort((a, b) => b.exc - a.exc);                                // estável: maior excesso primeiro
+    return itens.slice(0, maxItens).map((x) => x.txt).join(' · ');
+  }
+  function montarLinha(dados, res, D, mes, hoje) {
+    const lp = res.painel.find((x) => x.mes === mes), renda = lp ? lp.renda : 0;
+    const gasto = gastoDoMes(D.d, mes), invest = val(D.d, mes + '|nat:Investir');
+    const L = { mes, renda: r2(renda), gasto: r2(gasto), xMedia: null, investido: r2(invest), taxa: null, caixinhas: r2(val(D.d, mes + '|nat:Caixinhas')), poupanca: null, sobra: null, essPlano: null, escPlano: null };
+    const ant = mesesAnteriores(mes, D.meses);
+    if (ant.length >= 3) { let md = 0; ant.forEach((m) => { md += gastoDoMes(D.d, m); }); md /= ant.length; if (md > 0) L.xMedia = gasto / md - 1; }
+    if (renda > 0) { L.taxa = invest / renda; L.poupanca = (L.investido + L.caixinhas) / renda; }
+    if (lp) L.sobra = r2(lp.sobra);
+    const pl = linhasDoMes(dados, mes);
+    if (pl.length) {
+      const rs = (n) => { const x = pl.find((y) => y.linha === n); return x ? x.rs : 0; };
+      if (rs('Essencial') > 0) L.essPlano = val(D.d, mes + '|nat:Essencial') / rs('Essencial');
+      if (rs('Escolha') > 0) L.escPlano = val(D.d, mes + '|nat:Escolha') / rs('Escolha');
+    }
+    L.acima = tipicoDosGrupos(D, mes, 1, 3);
+    const nPend = Math.trunc(val(D.cont, mes + '|pend')), nSem = Math.trunc(val(D.cont, mes + '|semgrupo'));
+    L.pend = nPend + nSem > 0 ? nPend + ' sem Precisava · ' + nSem + ' sem grupo' : '✓';
+    const f = (dados.fotosLiberdade || {})[mes];
+    L.patrimonio = f ? f.pat : null; L.liberdade = f ? f.lib : null;
+    const prazo = somaMes(mes, 1) + '-' + pad(DIA_PRAZO);
+    L.situacao = hoje > prazo ? 'fechado' : 'aberto até ' + ddmm(prazo);
+    return L;
+  }
+  // Calcula todas as linhas como o Atualizar calcularia (sem gravar); usada para comparar e para gravar
+  function calcularFechamentos(dados, res, hoje) {
+    const D = lerDistribuicao(dados, res), mesAtual = hoje.slice(0, 7), out = {};
+    D.meses.forEach((m) => { if (m < mesAtual) out[m] = montarLinha(dados, res, D, m, hoje); });
+    return out;
+  }
+  // Atualizar: refaz as linhas abertas, cria as que faltam (mês fechado com dados). Devolve { novas, ultimaNova, linha }.
+  function atualizarFechamentos(dados, res, hoje) {
+    const D = lerDistribuicao(dados, res), mesAtual = hoje.slice(0, 7);
+    const atual = {}; (dados.fechamentos || []).forEach((l) => { atual[l.mes] = l; });
+    const primeiro = Object.keys(atual).sort()[0] || '';
+    const novas = []; let mudou = false;
+    D.meses.forEach((m) => {
+      if (m >= mesAtual) return;
+      if (!(m in atual)) {
+        if (primeiro && m < primeiro) return;                        // mês antes do 1º da tabela: foi apagado à mão, não volta
+        atual[m] = montarLinha(dados, res, D, m, hoje); novas.push(m); mudou = true;
+      } else if (atual[m].situacao !== 'fechado') {
+        const n = montarLinha(dados, res, D, m, hoje);
+        if (JSON.stringify(n) !== JSON.stringify(atual[m])) mudou = true;
+        atual[m] = n;
+      }
+    });
+    if (mudou || !dados.fechamentos) dados.fechamentos = Object.keys(atual).sort().reverse().map((m) => atual[m]);
+    const ultimaNova = novas.length ? novas[novas.length - 1] : '';
+    return { novas, ultimaNova, mudou, linha: ultimaNova ? atual[ultimaNova] : null, resumo: ultimaNova === somaMes(mesAtual, -1) ? textoResumo(atual[ultimaNova]) : '' };
+  }
+  const pctTxt = (v) => Math.round(v * 100) + '%';
+  function textoResumo(L) {
+    let s = 'Renda ' + rsTxt(L.renda) + '   ·   gasto ' + rsTxt(L.gasto);
+    if (L.xMedia !== null) s += ' (' + (L.xMedia >= 0 ? '+' : '') + pctTxt(L.xMedia) + ' x média)';
+    s += '\nInvestido ' + rsTxt(L.investido);
+    if (L.taxa !== null) s += ' (' + pctTxt(L.taxa) + ' da renda)';
+    if (L.poupanca !== null) s += '   ·   guardado ao todo ' + pctTxt(L.poupanca);
+    if (L.sobra !== null) s += '   ·   sobra ' + rsTxt(L.sobra);
+    if (L.essPlano !== null || L.escPlano !== null) s += '\nDo plano: Essencial ' + (L.essPlano === null ? '-' : pctTxt(L.essPlano)) + '   ·   Escolha ' + (L.escPlano === null ? '-' : pctTxt(L.escPlano));
+    if (L.acima) s += '\n\nAcima do típico: ' + L.acima;
+    if (L.pend !== '✓') s += '\nPendências: ' + L.pend;
+    if (L.patrimonio !== null) s += '\nPatrimônio líquido: ' + rsTxt(L.patrimonio);
+    if (L.liberdade !== null) s += '\nLiberdade: ' + pctTxt(L.liberdade) + ' do caminho';
+    if (/^aberto/.test(L.situacao)) s += '\n\nLançamento atrasado ainda entra: o mês fica ' + L.situacao + '.';
+    return s;
+  }
+
+  // Conferência: recalcula os meses e compara com as linhas da aba Fechamentos gravada pela planilha (dados.fechamentosPlanilha).
+  // Linha "fechado" é congelada de propósito: a diferença mostra o que mudou nos dados depois que o mês fechou.
+  const COLS_RS = ['renda', 'gasto', 'investido', 'caixinhas', 'sobra', 'patrimonio'];
+  const COLS = ['renda', 'gasto', 'xMedia', 'investido', 'taxa', 'caixinhas', 'poupanca', 'sobra', 'essPlano', 'escPlano', 'acima', 'pend', 'patrimonio', 'liberdade', 'situacao'];
+  function compararFechamentos(dados, res, hoje) {
+    const calc = calcularFechamentos(dados, res, hoje), ref = dados.fechamentosPlanilha || [], difs = [];
+    let n = 0;
+    ref.forEach((g) => {
+      const a = calc[g.mes];
+      if (!a) { difs.push({ mes: g.mes, col: '(mês)', planilha: 'existe', app: 'não calculou' }); return; }
+      COLS.forEach((c) => {
+        n++; const x = g[c], y = a[c];
+        const ok = typeof x === 'number' && typeof y === 'number' ? Math.abs(x - y) <= (COLS_RS.indexOf(c) >= 0 ? 0.006 : 1e-6) : (x === y || ((x === null || x === '') && (y === null || y === '')));
+        if (!ok) difs.push({ mes: g.mes, col: c, planilha: x, app: y, situacao: g.situacao });
+      });
+    });
+    return { meses: ref.length, comparacoes: n, difs };
+  }
+
+  // ---------- lista da Virada (ModuloVirada) ----------
+  const naJanela = (hoje) => { const u = M().somaMes(hoje.slice(0, 7), 1) + '-01'; const ultimo = new Date(Date.parse(u + 'T00:00:00Z') - 864e5); return Date.parse(hoje + 'T00:00:00Z') >= ultimo.getTime() - 2 * 864e5 || +hoje.slice(8, 10) <= 5; };
+  function mesesDaVirada(hoje) { const fim = +hoje.slice(8, 10) <= 10 ? somaMes(hoje.slice(0, 7), -1) : hoje.slice(0, 7); return { fim, ini: somaMes(fim, 1) }; }
+  const dias_ = (a, b) => Math.round((Date.parse(a + 'T00:00:00Z') - Date.parse(b + 'T00:00:00Z')) / 864e5);
+  // estado: 2 feito, 1 fazer, 0 ainda não. grupo 1 = fechar o mês, 2 = abrir o mês, 3 = modelo do Ritmo
+  function checklist(dados, res, hoje) {
+    const { fim, ini } = mesesDaVirada(hoje), mesHoje = hoje.slice(0, 7), it = [];
+    const P = (chave, grupo, titulo, estado, detalhe, botao) => it.push({ chave, grupo, titulo, estado, detalhe, botao });
+    const CT = CTm();
+    // 1. conta conferida com o banco
+    const confs = ((dados.cartoes && dados.cartoes.conferencias) || []).filter((c) => String(c.onde).toLowerCase() === 'conta' && ['Bate', 'Centavos', 'Ajustada'].indexOf(c.sit) >= 0);
+    const dBateu = confs.length ? String(confs[confs.length - 1].em).slice(0, 10) : '';
+    if (dBateu && dias_(hoje, dBateu) <= 5) P('conta', 1, 'Conferir a conta com o banco', 2, 'bateu em ' + ddmm(dBateu), 'Conferir');
+    else if (dBateu) P('conta', 1, 'Conferir a conta com o banco', 1, 'bateu pela última vez em ' + ddmm(dBateu), 'Conferir');
+    else P('conta', 1, 'Conferir a conta com o banco', 1, 'nenhuma conferência guardada ainda', 'Conferir');
+    // 2. provisões que passaram
+    const pv = A().provisoesVencidas(dados, hoje);
+    if (!pv.length) P('provis', 1, 'Gastos planejados que passaram da data', 2, 'nenhum esperando resposta', 'Ver');
+    else {
+      let s = pv[0].desc + ' ' + rsTxt(pv[0].valor) + ' (' + ddmm(pv[0].data) + ')'; if (pv.length > 1) s += ' e mais ' + (pv.length - 1);
+      const prazo = pv.map((x) => x.prazo).sort()[0];
+      P('provis', 1, 'Foi gasto? ' + pv.length + (pv.length === 1 ? ' gasto planejado passou' : ' gastos planejados passaram'), 1, s + ' · sem resposta, sai em ' + ddmm(prazo), 'Responder');
+    }
+    // 3. fatura dos cartões
+    try {
+      const S = CT.carregar(dados, hoje); let s = '', emDia = '';
+      S.cartoes.forEach((c) => {
+        let ab = 0, n = 0;
+        S.compras.forEach((x) => { if (x.card.toLowerCase() === c.toLowerCase() && x.data.slice(0, 7) <= fim && CT.cobrada(S, x) && !CT.quitada(x)) { ab += CT.aberto(x); n++; } });
+        if (ab >= 0.005) s += (s ? ' · ' : '') + c + ': falta ' + rsTxt(ab) + ' (' + n + ')'; else emDia += (emDia ? ' e ' : '') + c;
+      });
+      if (!s) P('fatura', 1, 'Pagar a fatura do cartão', 2, 'compras até ' + mesExtenso(fim) + ' pagas', 'Cartões');
+      else P('fatura', 1, 'Pagar a fatura do cartão', 1, s + (emDia ? ' · ' + emDia + ' em dia' : ''), 'Cartões');
+    } catch (e) { P('fatura', 1, 'Pagar a fatura do cartão', 1, 'não consegui ler os cartões', 'Cartões'); }
+    // 4. saldo das caixinhas no app (7 dias)
+    const ativas = (dados.caixinhas || []).filter((c) => c.ativa);
+    let velhas = 0, nunca = 0, maisVelha = '', nomesNunca = '';
+    ativas.forEach((c) => {
+      if (/^\d{4}-\d{2}-\d{2}/.test(c.saldoEm || '')) { if (dias_(hoje, c.saldoEm.slice(0, 10)) > 7) { velhas++; if (!maisVelha || c.saldoEm < maisVelha) maisVelha = c.saldoEm.slice(0, 10); } }
+      else { nunca++; nomesNunca += (nomesNunca ? ', ' : '') + c.nome; }
+    });
+    if (!velhas && !nunca) P('saldos', 1, 'Saldo das caixinhas no app', 2, 'as ' + ativas.length + ' conferidas nos últimos 7 dias', 'Caixinhas');
+    else {
+      let s = velhas ? velhas + ' há mais de 7 dias (desde ' + ddmm(maisVelha) + ')' : '';
+      if (nunca) s += (s ? ' · ' : '') + (nunca <= 2 ? nomesNunca + ' nunca' : nunca + ' nunca conferidas');
+      P('saldos', 1, 'Saldo das caixinhas no app', 1, s, 'Caixinhas');
+    }
+    // 5 e 6. aportes e investimento do mês (plano futuro)
+    const pl = res.plano[fim];
+    if (fim < mesHoje) { P('aportes', 1, 'Aportes das caixinhas', 2, mesExtenso(fim) + ' já virou: o plano não cobra mais', 'Aportes'); P('invest', 1, 'Investimento do mês', 2, mesExtenso(fim) + ' já virou: o plano não cobra mais', 'Carteira'); }
+    else {
+      const cx = pl ? pl.cx : 0, inv = pl ? pl.inv : 0;
+      P('aportes', 1, 'Aportes das caixinhas', cx < 0.5 ? 2 : 1, cx < 0.5 ? 'todos marcados como transferidos' : rsTxt(cx) + ' ainda não marcados como transferidos', 'Aportes');
+      P('invest', 1, 'Investimento do mês', inv < 0.5 ? 2 : 1, inv < 0.5 ? 'o previsto de ' + mesExtenso(fim) + ' está lançado' : rsTxt(inv) + ' previstos, ainda não lançados', 'Carteira');
+    }
+    // 7. salário do mês que abre como Real
+    const tSal = 'Salário de ' + mesExtenso(ini) + ' como Real';
+    const sal = (dados.renda || []).find((x) => (x.data || '').slice(0, 7) === ini && /^salário/i.test(String(x.desc).trim()));
+    if (!sal) P('salario', 2, tSal, mesHoje >= ini ? 1 : 0, 'não há salário de ' + mesExtenso(ini) + ' na Renda', 'Renda');
+    else if (String(sal.situacao).trim().toLowerCase() === 'real') P('salario', 2, tSal, 2, rsTxt(sal.valor) + ' recebido', 'Renda');
+    else if (hoje >= sal.data) P('salario', 2, tSal, 1, 'chegou? está como Projetado (' + rsTxt(sal.valor) + ')', 'Renda');
+    else P('salario', 2, tSal, 0, 'está como Projetado (' + rsTxt(sal.valor) + ') · libera em ' + ddmm(sal.data), 'Renda');
+    // 8. fechamento do mês que fecha
+    const tFech = 'Fechamento de ' + mesExtenso(fim);
+    if ((dados.fechamentos || []).some((l) => l.mes === fim)) P('fech', 2, tFech, 2, 'pronto na aba Fechamentos', 'Fechamentos');
+    else if (mesHoje > fim) P('fech', 2, tFech, 1, 'abra o app para fechar ' + mesExtenso(fim), 'Fechamentos');
+    else P('fech', 2, tFech, 0, 'feito sozinho no 1º dia de ' + mesExtenso(ini), 'Fechamentos');
+    // 9. % das caixinhas do mês que abre cabem na renda
+    const tSobra = '% das caixinhas para ' + mesExtenso(ini), lpi = res.painel.find((x) => x.mes === ini);
+    if (!lpi) P('sobra', 2, tSobra, 0, mesExtenso(ini) + ' ainda não está no Painel', 'Planejar %');
+    else if (lpi.sobra >= 0) P('sobra', 2, tSobra, 2, 'cabem na renda · sobra prevista ' + rsTxt(lpi.sobra), 'Planejar %');
+    else P('sobra', 2, tSobra, 1, 'falta ' + rsTxt(-lpi.sobra) + ' no mês: ajuste os % no Planejar %', 'Planejar %');
+    // 10. assinaturas do mês que abre lançadas
+    const nAss = (dados.gastos || []).filter((g) => (g.data || '').slice(0, 7) === ini && String(g.forma).trim() === 'Assinatura').length;
+    const tAss = 'Assinaturas de ' + mesExtenso(ini);
+    if (nAss) P('assin', 2, tAss, 2, nAss + (nAss === 1 ? ' lançada' : ' lançadas') + ' pelo app', 'Assinaturas');
+    else if (mesHoje >= ini) P('assin', 2, tAss, 1, 'nenhuma lançada', 'Assinaturas');
+    else P('assin', 2, tAss, 0, 'o app lança a partir do dia 1º', 'Assinaturas');
+    // 11. plano do mês congelado (dia 7 a 10)
+    const mp = ini <= mesHoje ? ini : mesHoje, est = planoEstado(dados, mp, hoje), dd = dias(dados);
+    const tPl = 'Plano de ' + mesExtenso(mp) + ' congelado';
+    if (est === 'ajustavel') P('plano', 2, tPl, 2, planoEstadoCurto(dados, mp, hoje) + ' · ajusta até o dia ' + dd.limite, 'Plano');
+    else if (est === 'travado') P('plano', 2, tPl, 2, planoEstadoCurto(dados, mp, hoje) + ' · travado', 'Plano');
+    else if (est === 'rascunho') P('plano', 2, tPl, +hoje.slice(8, 10) >= dd.congela && mp === mesHoje ? 1 : 0, 'rascunho · congela sozinho no dia ' + dd.congela, 'Plano');
+    else P('plano', 2, tPl, 0, 'o mês acabou sem plano', 'Plano');
+    // 12. modelo do Ritmo
+    const mr = dados.modeloRitmo, ultFechado = somaMes(mesHoje, -1);
+    if (!mr) P('ritmo', 3, 'Recalibrar o Ritmo', 1, 'o modelo da previsão ainda não foi calibrado', 'Recalibrar');
+    else if (mr.baseAte < ultFechado && String(mr.calibradoEm).slice(0, 7) < mesHoje) P('ritmo', 3, 'Recalibrar o Ritmo', 1, mesExtenso(ultFechado) + ' fechou e ainda não entrou no modelo', 'Recalibrar');
+    else P('ritmo', 3, 'Ritmo recalibrado em ' + ddmm(String(mr.calibradoEm)), 2, 'base ' + mr.baseDe + ' a ' + mr.baseAte + ' (' + mr.meses + ' meses)', 'Resumo');
+    return { fim, ini, itens: it, feitos: it.filter((x) => x.estado === 2).length, janela: naJanela(hoje) };
+  }
+  function faltaTexto(chk) {
+    const nomes = { conta: 'conferir a conta', provis: 'gastos planejados que passaram', fatura: 'fatura', saldos: 'saldos das caixinhas', aportes: 'aportes', invest: 'investimento', salario: 'salário', fech: 'fechamento', sobra: '% das caixinhas', assin: 'assinaturas', plano: 'plano do mês', ritmo: 'recalibrar o Ritmo' };
+    const f = chk.itens.filter((x) => x.estado === 1).map((x) => nomes[x.chave]);
+    return f.length ? 'falta: ' + f.join(', ') : 'nada para fazer agora';
+  }
+
+  // ---------- tudo que a Virada faz no Atualizar ----------
+  // Chamar DEPOIS de Motor.calcular. Devolve { plano, fechamento } e o que mudou em dados (para salvar/enviar).
+  function aoAtualizar(dados, res, hoje, agora) {
+    const r = { plano: false, fechamento: null, mudou: false };
+    try { r.plano = planoAutoCongelar(dados, res, hoje, agora); } catch (e) { console.error(e); }
+    try { r.fechamento = atualizarFechamentos(dados, res, hoje); } catch (e) { console.error(e); }
+    r.mudou = r.plano || !!(r.fechamento && r.fechamento.mudou);
+    return r;
+  }
+
+  const api = {
+    criarGrupos, planoDoMes, planoEstado, planoInfo, planoEstadoCurto, planoCongelar, planoAutoCongelar, planoExiste, dias,
+    lerDistribuicao, calcularFechamentos, compararFechamentos, COLS, atualizarFechamentos, textoResumo, tipicoDosGrupos,
+    checklist, faltaTexto, naJanela, mesesDaVirada, aoAtualizar, mesExtenso, LINHAS, SOBRA_PLAN,
+  };
+  if (typeof module !== 'undefined' && module.exports) module.exports = api;
+  else root.Virada = api;
+})(typeof window !== 'undefined' ? window : globalThis);
+
+// Tela da Virada do mês: lista do que falta, pergunta Sim/Não das provisões vencidas, plano do mês congelado,
+// Fechamentos (app × aba gravada na planilha) e recalibração do Modelo do Ritmo.
+// Recebe o contexto C do app.js: { E, $, esc, brl, pct, MESES, nomeMes, mesCurto, dataBR, mudou, render }.
+(function (root) {
+  'use strict';
+  const V = () => (typeof module !== 'undefined' && module.exports ? require('./virada.js') : root.Virada);
+  const A = () => (typeof module !== 'undefined' && module.exports ? require('./auto.js') : root.Auto);
+  const MD = () => (typeof module !== 'undefined' && module.exports ? require('./modelo.js') : root.Modelo);
+  const NOME_COL = { renda: 'Renda', gasto: 'Assin. + consumo', xMedia: 'x média 6m', investido: 'Investido', taxa: 'Taxa invest.', caixinhas: 'Caixinhas', poupanca: 'Poupança', sobra: 'Sobra', essPlano: 'Essencial x plano', escPlano: 'Escolha x plano', acima: 'Acima do típico', pend: 'Pendências', patrimonio: 'Patrimônio', liberdade: 'Liberdade', situacao: 'Situação' };
+  const ICONE = { 2: '✓', 1: '●', 0: '○' };
+  const BOTAO_IR = { conta: 'cartoes', fatura: 'cartoes' };
+
+  function agoraISO() { const d = new Date(), p = (n) => String(n).padStart(2, '0'); return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()) + 'T' + p(d.getHours()) + ':' + p(d.getMinutes()); }
+
+  function resumoBanner(C) {                       // linha no Painel quando a Virada está na janela e falta algo
+    const E = C.E; if (!E.res) return '';
+    if (E.viradaResumo && !E.viradaResumoVisto) return `<div class="msg" data-ir="virada">Fechamento de ${C.esc(V().mesExtenso(E.viradaResumo.ultimaNova))} pronto. <small>Toque para ver.</small></div>`;
+    const chk = V().checklist(E.dados, E.res, E.hoje);
+    const provPend = chk.itens.some((x) => x.chave === 'provis' && x.estado === 1);        // pergunta pendente aparece mesmo fora da janela
+    if (!((chk.janela && chk.feitos < chk.itens.length) || provPend)) return '';
+    return `<div class="msg" data-ir="virada">Virada do mês (${C.esc(V().mesExtenso(chk.fim))} → ${C.esc(V().mesExtenso(chk.ini))}): ${chk.feitos} de ${chk.itens.length} feitos · ${C.esc(V().faltaTexto(chk))}. <small>Toque para abrir.</small></div>`;
+  }
+
+  function secaoLista(C, chk) {
+    const { esc } = C, E = C.E;
+    const grupos = [[1, 'Fechar ' + V().mesExtenso(chk.fim)], [2, 'Abrir ' + V().mesExtenso(chk.ini)], [3, 'Modelo do Ritmo']];
+    let h = `<section class="painel"><h2>Virada do mês</h2><div class="sub">${esc(V().mesExtenso(chk.fim))} fecha, ${esc(V().mesExtenso(chk.ini))} abre · ${chk.feitos} de ${chk.itens.length} feitos · ${esc(V().faltaTexto(chk))}</div>`;
+    grupos.forEach(([g, tit]) => {
+      const its = chk.itens.filter((x) => x.grupo === g); if (!its.length) return;
+      h += `<div class="vi-grupo">${esc(tit)}</div>`;
+      its.forEach((x) => {
+        let bt = '';
+        if (x.chave === 'provis' && x.estado === 1) bt = '<button class="btn peq pri" data-vir="provis">Responder</button>';
+        else if (x.chave === 'ritmo') bt = '<button class="btn peq" data-vir="ritmo">' + (x.estado === 2 ? 'Recalibrar de novo' : 'Recalibrar') + '</button>';
+        else if (BOTAO_IR[x.chave] && x.estado !== 2) bt = `<button class="btn peq" data-ir="${BOTAO_IR[x.chave]}">${esc(x.botao)}</button>`;
+        else if (x.chave === 'salario' && x.estado !== 2) bt = '<button class="btn peq" data-vir="renda">Renda</button>';
+        else if (x.chave === 'assin' && x.estado !== 2) bt = '<button class="btn peq" data-ir="config">Assinaturas</button>';
+        h += `<div class="vi e${x.estado}"><span class="vi-ic">${ICONE[x.estado]}</span><div class="d"><div>${esc(x.titulo)}</div><div>${esc(x.detalhe)}</div></div>${bt}</div>`;
+      });
+    });
+    if (E.viradaMsg) h += `<div class="det" style="margin-top:8px">${esc(E.viradaMsg)}</div>`;
+    return h + '</section>';
+  }
+
+  function secaoPlano(C) {
+    const { E, esc, brl } = C, Vi = V(), mes = E.hoje.slice(0, 7), est = Vi.planoEstado(E.dados, mes, E.hoje), dd = Vi.dias(E.dados);
+    const orc = E.res.orcamento(mes), info = Vi.planoInfo(E.dados, mes);
+    const txtEst = { rascunho: 'Rascunho: congela sozinho no dia ' + dd.congela + '.', ajustavel: 'Congelado ' + (info ? C.dataBR((info.primeiro || '').slice(0, 10)) : '') + ' (' + (info ? info.como : '') + '). Acompanha o que você salvar até o dia ' + dd.limite + '; depois trava.', travado: 'Travado: passou do dia ' + dd.limite + '.', semplano: 'Mês sem plano.' }[est];
+    let h = `<section class="painel"><h2>Plano de ${esc(C.MESES[+mes.slice(5) - 1])} (congelado)</h2><div class="sub">${esc(txtEst)}</div>`;
+    if (orc.congelado) {
+      h += '<div class="rolar"><table><tr><th>Linha</th><th>%</th><th>Plano</th><th>Gastei</th></tr>';
+      orc.linhas.forEach((l) => { h += `<tr><td>${esc(l.linha)}</td><td>${l.pct === null ? '·' : String(l.pct).replace('.', ',') + '%'}</td><td>${l.plano === null ? '·' : brl(l.plano)}</td><td class="${l.plano !== null && l.linha !== 'Investir' && l.gastei > l.plano + 0.5 ? 'ruim' : ''}">${brl(l.gastei)}</td></tr>`; });
+      if (orc.sobraPlanejada !== null) h += `<tr><td>Sobra planejada</td><td></td><td>${brl(orc.sobraPlanejada)}</td><td></td></tr>`;
+      h += '</table></div>';
+    }
+    if (est === 'rascunho' || est === 'ajustavel') h += `<div class="seg" style="margin-top:8px"><button class="btn pri" data-vir="congelar">${est === 'rascunho' ? 'Congelar agora' : 'Atualizar o congelado com os valores de agora'}</button></div>`;
+    return h + '</section>';
+  }
+
+  const fmtCel = (c, v) => {
+    if (v === null || v === undefined || v === '') return '·';
+    if (['renda', 'gasto', 'investido', 'caixinhas', 'sobra', 'patrimonio'].indexOf(c) >= 0) return Math.round(v).toLocaleString('pt-BR');
+    if (typeof v === 'number') return (c === 'xMedia' && v > 0 ? '+' : '') + Math.round(v * 100) + '%';
+    return String(v);
+  };
+  function secaoFechamentos(C) {
+    const { E, esc } = C, Vi = V(), L = E.dados.fechamentos || [];
+    let h = `<section class="painel" id="secFech"><h2>Fechamentos</h2><div class="sub">Um mês por linha, pelo mês de impacto. Fica aberto até o dia 5 do mês seguinte; depois congela.</div>`;
+    if (!L.length) return h + '<p class="det">Nenhum mês fechado ainda.</p></section>';
+    h += '<div class="rolar"><table><tr><th>Mês</th>' + Vi.COLS.map((c) => `<th>${esc(NOME_COL[c])}</th>`).join('') + '</tr>';
+    L.forEach((l) => {
+      h += `<tr><td>${C.mesCurto(l.mes)}</td>` + Vi.COLS.map((c) => {
+        const ruim = (c === 'essPlano' || c === 'escPlano') && l[c] > 1 || (c === 'xMedia' && l[c] > 0.15) || (c === 'acima' && l[c] !== '') || (c === 'pend' && l[c] !== '✓');
+        return `<td class="${ruim ? 'ruim' : ''}" style="${c === 'acima' || c === 'pend' ? 'white-space:normal;min-width:150px' : ''}">${esc(fmtCel(c, l[c]))}</td>`;
+      }).join('') + '</tr>';
+    });
+    h += '</table></div>';
+    // conferência com a aba gravada na planilha
+    const ref = E.dados.fechamentosPlanilha || [];
+    if (ref.length) {
+      const cmp = Vi.compararFechamentos(E.dados, E.res, E.hoje);
+      h += `<h2 style="margin-top:14px">Conferência com a aba Fechamentos da planilha</h2><div class="sub">${cmp.meses} meses, ${cmp.comparacoes} células: ${cmp.difs.length === 0 ? 'o app recalcula tudo igual' : cmp.difs.length + ' diferentes'}. Mês "fechado" não muda mais; a diferença mostra o que mudou nos dados depois do fechamento.</div>`;
+      if (cmp.difs.length) {
+        h += '<div class="rolar"><table><tr><th>Mês</th><th>Coluna</th><th>Planilha</th><th>App agora</th></tr>';
+        cmp.difs.forEach((d) => { h += `<tr><td>${C.mesCurto(d.mes)}${d.situacao ? ' <span class="etq">' + esc(d.situacao) + '</span>' : ''}</td><td>${esc(NOME_COL[d.col] || d.col)}</td><td style="white-space:normal">${esc(fmtCel(d.col, d.planilha))}</td><td style="white-space:normal">${esc(fmtCel(d.col, d.app))}</td></tr>`; });
+        h += '</table></div>';
+      }
+    }
+    return h + '</section>';
+  }
+
+  function secaoRitmo(C) {
+    const { E, esc } = C, mr = E.dados.modeloRitmo, M = MD();
+    let h = '<section class="painel"><h2>Modelo do Ritmo</h2>';
+    if (!mr) return h + '<p class="det">Sem calibração. Recalibre na lista acima.</p></section>';
+    h += `<div class="sub">Calibrado em ${esc(C.dataBR(String(mr.calibradoEm).slice(0, 10)))} com ${mr.meses} ${mr.meses === 1 ? 'mês' : 'meses'} (${esc(mr.baseDe)} a ${esc(mr.baseAte)}). Recalibra sozinho quando entra mês novo.</div>`;
+    h += '<div class="rolar"><table><tr><th>Dias</th><th>Vencedor</th><th>Erro</th><th>Faixa 90%</th></tr>';
+    const T = ['1 a 7', '8 a 14', '15 a 21', '22 em diante'];
+    mr.trechos.forEach((t, j) => { h += `<tr><td>${T[j]}</td><td>${esc(M.NOMES[t.venc])}</td><td>${(t.erro * 100).toFixed(1).replace('.', ',')}%</td><td>${(t.q10 * 100).toFixed(0)}% a +${(t.q90 * 100).toFixed(0)}%</td></tr>`; });
+    return h + '</table></div></section>';
+  }
+
+  function tela(C) {
+    const E = C.E; if (!E.res) return '';
+    const chk = V().checklist(E.dados, E.res, E.hoje);
+    let resumo = '';
+    if (E.viradaResumo) { resumo = `<section class="painel"><h2>Fechamento de ${C.esc(V().mesExtenso(E.viradaResumo.ultimaNova))}</h2><div style="white-space:pre-line;margin-top:6px">${C.esc(E.viradaResumo.resumo)}</div></section>`; E.viradaResumoVisto = true; }
+    return '<div class="virada">' + resumo + secaoLista(C, chk) + secaoPlano(C) + secaoFechamentos(C) + secaoRitmo(C) + '</div>';
+  }
+
+  // ---- pergunta Sim/Não das provisões vencidas ----
+  function perguntar(C) {
+    const { E, $, esc, brl, dataBR } = C, d = $('#dlg'), A_ = A();
+    const lista = A_.provisoesVencidas(E.dados, E.hoje);
+    if (!lista.length) { if (d.open) d.close(); E.viradaMsg = 'Nenhum gasto planejado esperando resposta.'; C.render(); return; }
+    d.className = '';
+    d.innerHTML = `<form class="form" method="dialog"><h3>Foi gasto?</h3><p class="det">Gastos planejados cuja data já passou. <b>Sim</b> vira gasto real. <b>Não</b> tira a linha e pula o mês desse item. Sem resposta, saem sozinhos até 5 dias depois do fim do mês.</p>
+      ${lista.map((x, k) => `<div class="vi"><div class="d"><div>${esc(x.desc)} · ${brl(x.valor)}</div><div>${dataBR(x.data)} · sai em ${dataBR(x.prazo)}</div></div><button type="button" class="btn peq pri" data-prov="${x.idx}" data-sn="1">Sim</button><button type="button" class="btn peq" data-prov="${x.idx}" data-sn="0">Não</button></div>`).join('')}
+      <div class="botoes"><button type="button" class="btn" id="btProvTodasSim">Sim para todos</button><button type="button" class="btn" id="btProvFechar">Fechar</button></div></form>`;
+    if (!d.open) d.showModal();
+    $('#btProvFechar', d).onclick = () => d.close();
+    $('#btProvTodasSim', d).onclick = () => { responderTodas(C, true); };
+    d.querySelectorAll('[data-prov]').forEach((b) => { b.onclick = () => { A_.provisaoResolver(E.dados, +b.dataset.prov, b.dataset.sn === '1'); C.mudou(); perguntar(C); }; });
+  }
+  // de trás para frente: "Não" remove a linha e os índices seguintes mudam
+  function responderTodas(C, foiGasto) {
+    const lista = A().provisoesVencidas(C.E.dados, C.E.hoje).sort((a, b) => b.idx - a.idx);
+    lista.forEach((x) => A().provisaoResolver(C.E.dados, x.idx, foiGasto));
+    C.mudou(); perguntar(C);
+  }
+
+  // ---- ações da tela ----
+  function acao(C, a) {
+    const E = C.E, Vi = V();
+    if (a === 'provis') { perguntar(C); return true; }
+    if (a === 'renda') { E.aba = 'lancamentos'; E.lista = 'renda'; E.mes = Vi.mesesDaVirada(E.hoje).ini; C.render(); return true; }
+    if (a === 'congelar') {
+      const ok = Vi.planoCongelar(E.dados, E.res, E.hoje.slice(0, 7), 'manual', E.hoje, agoraISO());
+      E.viradaMsg = ok ? 'Plano do mês congelado com os valores de agora.' : 'Não deu para congelar (mês sem renda ou plano já travado).';
+      C.mudou(); return true;
+    }
+    if (a === 'ritmo') {
+      const r = MD().recalibrarSeMesNovo(E.dados, E.hoje, true);
+      E.viradaMsg = r.ok ? 'Modelo recalibrado com ' + r.meses + ' ' + (r.meses === 1 ? 'mês' : 'meses') + '. Vencedores por trecho: ' + r.vencedores.map((v) => MD().NOMES[v]).join(', ') + '.' : 'Não consegui recalibrar: ' + r.motivo + '.';
+      C.mudou(); return true;
+    }
+    return false;
+  }
+
+  const api = { tela, resumoBanner, perguntar, acao, agoraISO };
+  if (typeof module !== 'undefined' && module.exports) module.exports = api;
+  else root.TelaVirada = api;
+})(typeof window !== 'undefined' ? window : globalThis);
+
 /* Minhas finanças — app web (porte do Gastos.xlsm). Sem framework. */
 (function () {
   'use strict';
@@ -2788,7 +3667,16 @@ window.addEventListener('DOMContentLoaded', function () {
       const au = Auto.atualizar(E.dados, E.hoje);              // assinaturas e planejados do Atualizar (começo da cascata)
       if (au.mudou) { salvarLocal(); agendarEnvio(); }
       if (Cartoes.atribuirIDs(E.dados)) salvarLocal();       // compra nova no cartão ganha ID (AtribuirIDs)
+      try {                                                   // Virada: mês novo recalibra o Modelo do Ritmo (RecalibrarModeloRitmo)
+        const rc = Modelo.recalibrarSeMesNovo(E.dados, E.hoje);
+        if (rc.feito) { salvarLocal(); agendarEnvio(); E.viradaMsg = 'Modelo do Ritmo recalibrado com ' + rc.meses + ' meses.'; }
+      } catch (e) { console.error(e); }
       E.res = Motor.calcular(E.dados, E.hoje);
+      try {                                                   // Virada: plano do mês congela sozinho (dia 7) e o mês anterior fecha
+        const vr = Virada.aoAtualizar(E.dados, E.res, E.hoje, TelaVirada.agoraISO());
+        if (vr.mudou) { salvarLocal(); agendarEnvio(); }
+        if (vr.fechamento && vr.fechamento.resumo) E.viradaResumo = vr.fechamento;
+      } catch (e) { console.error(e); }
       try { E.proj = Projecao.calcular(E.dados, E.res); } catch (e) { console.error(e); E.proj = null; }
       // trocas de fase do Ritmo pela previsão ficam guardadas (bd_FaseProj da planilha)
       const fp = E.res.ritmo && E.res.ritmo.faseProjNovo;
@@ -2918,6 +3806,7 @@ window.addEventListener('DOMContentLoaded', function () {
     else if (E.aba === 'lancamentos') corpo += telaLancamentos();
     else if (E.aba === 'mensal') corpo += telaMensal();
     else if (E.aba === 'config') corpo += telaConfig();
+    else if (E.aba === 'virada') corpo += TelaVirada.tela(ctxVirada());
     const comMes = E.aba === 'painel' || E.aba === 'lancamentos';
     root.innerHTML = `<header class="topo"><h1>Minhas finanças</h1>${comMes ? seletorMes() : ''}</header>
       <div class="cons">${lateral()}<div class="principal">${corpo}
@@ -2944,16 +3833,17 @@ window.addEventListener('DOMContentLoaded', function () {
       <div class="lat-bloco"><div class="rot">ANO</div><div class="ano"><button data-ano="-1" aria-label="Ano anterior">‹</button>${ano}<button data-ano="1" aria-label="Próximo ano">›</button></div></div>
       <div class="lat-bloco"><div class="rot">MÊS</div><div class="meses">${meses}</div></div>
       <button class="lat-bt pri" id="btNovoGasto">${IC.mais}Novo gasto</button>
-      ${bt('painel', 'painel', 'Consolidado')}${bt('cartoes', 'cartao', 'Cartões e conta')}${bt('lancamentos', 'lista', 'Lançamentos')}${bt('mensal', 'mensal', 'Painel mensal')}${bt('config', 'config', 'Configurar')}
+      ${bt('painel', 'painel', 'Consolidado')}${bt('cartoes', 'cartao', 'Cartões e conta')}${bt('lancamentos', 'lista', 'Lançamentos')}${bt('mensal', 'mensal', 'Painel mensal')}${bt('virada', 'lista', 'Virada do mês')}${bt('config', 'config', 'Configurar')}
     </aside>`;
   }
 
   // ---------- Consolidado ----------
+  function ctxVirada() { return { E, $, esc, brl, pct, MESES, nomeMes, mesCurto, dataBR, mudou, render }; }
   function telaPainel() {
     const R = E.res, mes = E.mes, mesHoje = E.hoje.slice(0, 7), nomeM = MESES[+mes.slice(5) - 1];
     const lp = R.painel.find((x) => x.mes === mes);
     const orc = R.orcamento(mes), tx = R.taxa(mes), rm = R.resumoMes(mes), cv = R.custoVida();
-    let h = '<div class="kpis">';
+    let h = TelaVirada.resumoBanner(ctxVirada()) + '<div class="kpis">';
     // GASTO DO MÊS
     let det = '';
     if (lp) {
@@ -3476,7 +4366,7 @@ window.addEventListener('DOMContentLoaded', function () {
       <div class="seg"><button class="btn pri" id="btImportar">Importar Gastos.xlsm</button><button class="btn" id="btBackup">Baixar backup (.json)</button><button class="btn" id="btRestaurar">Restaurar backup</button></div>
       <p>Importar substitui todos os dados do app pelos da planilha.</p>
       <input type="file" id="arqXlsm" accept=".xlsm,.xlsx" hidden><input type="file" id="arqJson" accept=".json,application/json" hidden></section>`;
-    if (E.dados && E.dados.gastos.length) h += secaoAssinaturas() + secaoPlanejados();
+    if (E.dados && E.dados.gastos.length) h += '<section class="painel"><h2>Virada do mês</h2><p>Fechamento do mês, "foi gasto?", plano congelado e recalibração do Ritmo.</p><div class="seg"><button class="btn" data-ir="virada">Abrir a Virada do mês</button></div></section>' + secaoAssinaturas() + secaoPlanejados();
     h += '<section class="painel"><h2>Nuvem (Supabase)</h2>';
     if (!c) {
       h += `<p>Sem nuvem: os dados ficam só neste navegador. Para abrir em qualquer computador, ligue o Supabase (instruções no README).</p>
@@ -3496,8 +4386,8 @@ window.addEventListener('DOMContentLoaded', function () {
     const mr = E.dados && E.dados.modeloRitmo;
     h += `<section class="painel"><h2>Sobre esta versão (v0.2)</h2><p>Calcula como a planilha: cascata (Painel mensal), plano futuro, orçamento congelado, Ritmo completo (fases, Projeção, Modelo do Ritmo com a faixa P10–P90 e as trocas de fase pela previsão), custo de vida, "na conta" e o painel Cartões e conta (pagar por compra, crédito, conferência com o banco e com o app do cartão, Pago automático).</p>
       <p>Conferido contra o Gastos.xlsm de 07/12/2026: 0 diferenças no Painel_Mensal, na Distribuição, no Ritmo, na Projeção e no Pago dos cartões; mesma faixa do fim do mês e mesmos cartões do Consolidado.</p>
-      <p>Modelo do Ritmo: ${mr ? 'calibrado na planilha em ' + dataBR(mr.calibradoEm) + ' (base ' + esc(mr.baseDe) + ' a ' + esc(mr.baseAte) + '). A recalibração da virada do mês ainda é feita pela planilha.' : 'sem calibração (importe o xlsm): usa a Projeção e o mês típico.'}</p>
-      <p>Assinaturas e planejados são lançados sozinhos (Config). Ainda não tem: a pergunta "foi gasto?" da Virada, tela das caixinhas, Saúde, Liberdade, Carteira, Mapa de calor e Fluxo.</p></section>`;
+      <p>Modelo do Ritmo: ${mr ? 'calibrado na planilha em ' + dataBR(mr.calibradoEm) + ' (base ' + esc(mr.baseDe) + ' a ' + esc(mr.baseAte) + '). Recalibra sozinho quando entra mês novo.' : 'sem calibração (importe o xlsm): usa a Projeção e o mês típico.'}</p>
+      <p>Assinaturas e planejados são lançados sozinhos (Config). A Virada do mês (fechamento, "foi gasto?", plano congelado) está na tela Virada. Ainda não tem: tela das caixinhas, Saúde, Liberdade, Carteira, Mapa de calor e Fluxo.</p></section>`;
     return h + '</div>';
   }
 
@@ -3715,6 +4605,7 @@ window.addEventListener('DOMContentLoaded', function () {
       if (t.dataset.ctdif === '+') Cartoes.atualizarValor(S, t.dataset.id); else Cartoes.voltarValor(S, t.dataset.id);
       E.ct.msg = t.dataset.ctdif === '+' ? 'Valor atualizado.' : 'Valor voltou ao que foi pago.'; E.ct.chave = null; mudou(); return;
     }
+    if (t.dataset.vir) { TelaVirada.acao(ctxVirada(), t.dataset.vir); return; }
     if (t.dataset.ass !== undefined) { abrirAssinatura(+t.dataset.ass); return; }
     if (t.dataset.plan !== undefined) { abrirPlanejado(+t.dataset.plan); return; }
     if (t.dataset.selp) { E.ct.selP = t.dataset.selp; render(); return; }

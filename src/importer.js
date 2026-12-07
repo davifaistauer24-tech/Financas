@@ -145,7 +145,37 @@
     linhas(aba('DB_PlanoCongelado'), XLSX).slice(1).forEach((r) => {
       const mes = mesTexto(r[0]);
       if (!mes) return;
-      planoCongelado.push({ mes, linha: txt(r[1]), pct: num(r[2]), rs: num(r[3]), base: num(r[4]) });
+      planoCongelado.push({ mes, linha: txt(r[1]), pct: num(r[2]), rs: num(r[3]), base: num(r[4]),
+        congeladoEm: serialParaDataHora(r[5]), primeiro: serialParaDataHora(r[6]) || serialParaDataHora(r[5]), como: txt(r[7]) });
+    });
+
+    // Virada do mês: dias do plano congelado, regras de grupos (Aux_Grupos), foto da Liberdade e a aba Fechamentos gravada
+    let planoDias = { congela: 7, limite: 10 };
+    ((wb.Workbook && wb.Workbook.Names) || []).forEach((n) => {
+      const t = (String(n.Ref || '').match(/^"(.*)"$/) || [])[1];
+      if (n.Name === 'cfg_PlanoDiaCongela' && +t >= 1 && +t <= 28) planoDias.congela = +t;
+      if (n.Name === 'cfg_PlanoDiaLimite' && +t >= 1 && +t <= 28) planoDias.limite = +t;
+    });
+    if (planoDias.limite < planoDias.congela) planoDias.limite = planoDias.congela;
+    const regrasGrupos = [];
+    linhas(aba('Aux_Grupos'), XLSX).slice(1).forEach((r) => { if (txt(r[0]).trim() && txt(r[1]).trim()) regrasGrupos.push({ chave: txt(r[0]), grupo: txt(r[1]).trim(), tipo: txt(r[2]).trim() }); });
+    const fotosLiberdade = {};
+    const lib = linhas(aba('Liberdade'), XLSX);
+    lib.forEach((r, i) => {
+      if (txt(r[9]) !== 'Mês' || txt(r[10]) !== 'Patrimônio') return;
+      for (let k = i + 1; k < lib.length; k++) {
+        const x = lib[k]; const mes = typeof x[9] === 'number' ? serialParaISO(x[9]).slice(0, 7) : '';
+        if (!mes) break;
+        if (typeof x[10] === 'number') fotosLiberdade[mes] = { pat: x[10], lib: typeof x[13] === 'number' ? x[13] : null };
+      }
+    });
+    const fechamentos = [];
+    const fl = linhas(aba('Fechamentos'), XLSX), iF = fl.findIndex((r) => txt(r[0]) === 'Mês');
+    if (iF >= 0) fl.slice(iF + 1).forEach((r) => {
+      if (typeof r[0] !== 'number') return;
+      const g = (i) => (r[i] === null || r[i] === undefined || r[i] === '' ? null : r[i]);
+      fechamentos.push({ mes: serialParaISO(r[0]).slice(0, 7), renda: num(r[1]), gasto: num(r[2]), xMedia: g(3), investido: num(r[4]), taxa: g(5), caixinhas: num(r[6]), poupanca: g(7),
+        sobra: g(8), essPlano: g(9), escPlano: g(10), acima: txt(r[11]), pend: txt(r[12]), patrimonio: g(13), liberdade: g(14), situacao: txt(r[15]) });
     });
 
     // % do orçamento (DB_Percentuais): Ano | Mês (nome) | Linha | %
@@ -275,7 +305,7 @@
     return {
       versao: 1,
       importadoEm: new Date().toISOString(),
-      gastos, renda, entradas: { ajuste, pago }, ganhos, caixinhas, caixinhasPct, planoCongelado,
+      gastos, renda, entradas: { ajuste, pago }, ganhos, caixinhas, caixinhasPct, planoCongelado, planoDias, regrasGrupos, fotosLiberdade, fechamentos, fechamentosPlanilha: JSON.parse(JSON.stringify(fechamentos)),
       percentuais, faseProj, caixinhasSaldo, acertos, modeloRitmo, ipca, mesesForaModelo, cartoes, temas, tema, assinaturas, assinaturasConfig, premissas: { cvMeses, ticket }, planejados, projecaoPlanilha, avisos,
     };
   }

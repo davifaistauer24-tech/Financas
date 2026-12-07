@@ -736,16 +736,22 @@
     return { p10: percentil(cen, 0.25), p50: percentil(cen, 0.5), p90: percentil(cen, 0.75), chance: nEst / cen.length };
   }
 
-  function previsaoRitmo(dados, res) {
-    const R = res.ritmo, hoje = res.hoje, mesHoje = mesDe(hoje), t = +hoje.slice(8, 10);
-    const c = R.meses && R.meses[mesHoje];
-    if (!c) return;
-    // taxa: sem reembolsos (só positivos) e sem a parte emprestada (Acertos "Me devem", não perdoados)
+  // taxa do Ritmo por dia: sem reembolsos (só positivos) e sem a parte emprestada (Acertos "Me devem", não perdoados)
+  function taxaRitmo(dados, res, hoje) {
     const taxa = {};
     res.base.g.forEach((b) => { if (b.ok && b.tipo === 'Consumo' && !b.parcela && consumoRitmo(b, hoje) && b.valor > 0) add(taxa, b.data, b.valor); });
     (dados.acertos || []).forEach((a) => {
       if (a.tipo === 'Me devem' && a.situacao !== 'Perdoado' && +a.valor > 0 && /^\d{4}-\d{2}-\d{2}$/.test(a.data || '') && tem(taxa, a.data)) taxa[a.data] -= +a.valor;
     });
+    return taxa;
+  }
+
+  function previsaoRitmo(dados, res) {
+    const R = res.ritmo, hoje = res.hoje, mesHoje = mesDe(hoje), t = +hoje.slice(8, 10);
+    const c = R.meses && R.meses[mesHoje];
+    if (!c) return;
+    // taxa: sem reembolsos (só positivos) e sem a parte emprestada (Acertos "Me devem", não perdoados)
+    const taxa = taxaRitmo(dados, res, hoje);
     const consumo = R.varRitmo;
     let temConsumoMes = false;
     for (let d = 1; d <= t; d++) if (val(consumo, chaveDia(mesHoje, d)) > 0) temConsumoMes = true;
@@ -980,7 +986,7 @@
     return res;
   }
 
-  const api = { chancePassarDe, calcular, cascata, tipoMovimento, ehParcela, natureza, caixinhaQuePagou, tagPlanejado, somaMes, diasNoMes, r2, mesDe };
+  const api = { projetarFimDoMes, taxaRitmo, roundXL, chancePassarDe, calcular, cascata, tipoMovimento, ehParcela, natureza, caixinhaQuePagou, tagPlanejado, somaMes, diasNoMes, r2, mesDe };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.Motor = api;
 })(typeof window !== 'undefined' ? window : globalThis);
