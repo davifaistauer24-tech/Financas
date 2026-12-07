@@ -322,7 +322,12 @@
       s0, sobraCur, arrastoProx, restanteCur, restModelo, planTotal, nHist: nHistMeses, histIni, histFim, modeloOk, bt, tabela };
   }
 
-  const api = { calcular, criarRnd, percentilOrd, percentilPonderado };
+  // PesoMesHist (ModuloProjecao): peso do mês completo no consumo típico (meia-vida de 3 meses; só desde fev/26 e fora dos meses excluídos)
+  function pesoMesHist(dados, cur) {
+    const fora = ';' + String(dados.mesesForaModelo || '') + ';';
+    return (ch) => (ch < MES_INICIO_HIST || ch >= cur || fora.includes(';' + ch + ';') ? 0 : Math.pow(0.5, Math.max(0, difMeses(ch, cur)) / HIST_MEIA_VIDA));
+  }
+  const api = { calcular, criarRnd, percentilOrd, percentilPonderado, criarPlan, pesoMesHist };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.Projecao = api;
 })(typeof window !== 'undefined' ? window : globalThis);

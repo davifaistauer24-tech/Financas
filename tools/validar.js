@@ -243,3 +243,93 @@ console.log('cartão ritmo', JSON.stringify(res.ritmo.cartao));
   }
   console.log('Virada: falhas', falhas);
 }
+
+// Caixinhas: saldos, plano de 12 meses e Planejar % contra o que a planilha tem gravado
+{
+  const Cx = require('../src/caixinhas.js'), PP = require('../src/planejarpct.js'), Mo = require('../src/engine.js');
+  const clone = () => JSON.parse(JSON.stringify(dados));
+  let falhas = 0; const ck = (c, m) => { if (!c) { falhas++; console.log('CAIXINHAS FALHA', m); } };
+  const S = Cx.carregar(dados, res.renda, hoje), mes0 = hoje.slice(0, 7);
+  ck(S.itens.length === dados.caixinhas.filter((c) => c.ativa).length, 'ativas: ' + S.itens.length);
+  // 1. Saldo: Saúde (gravada em 02/12) → o "calculado" de 06/12 que gerou a Diferença na conferência gravada no cadastro
+  let ds = 0, ns = 0;
+  const sa = XLSX.utils.sheet_to_json(wb.Sheets['Saúde'], { header: 1, raw: true });
+  const iSa = sa.findIndex((r) => r[1] === 'Caixinha marcada');
+  const dSaude = sa[1] && /Atualizada em (\d\d)\/(\d\d)\/(\d{4})/.exec(String(sa[1][1]));
+  if (iSa >= 0 && dSaude) {
+    const dia = dSaude[3] + '-' + dSaude[2] + '-' + dSaude[1];
+    for (let r = iSa + 1; r < sa.length && typeof sa[r][2] === 'number' && sa[r][1] !== 'Outras reservas (R$)'; r++) {
+      const c = dados.caixinhas.find((x) => x.nome === sa[r][1]); if (!c || typeof c.dif !== 'number' || !/^\d{4}-\d{2}-\d{2}$/.test(c.saldoEm)) continue;
+      const d = clone(); d.caixinhas.forEach((x) => { if (x.nome === c.nome) { x.saldoApp = sa[r][2]; x.saldoEm = dia; } });
+      // saldo do app gravado em c.saldoEm foi digitado nesse dia: a Diferença = digitado - calculado (a partir do "Hoje" da Saúde, que é sem a parte dela)
+      const S2 = Cx.carregar(d, res.renda, c.saldoEm), it = S2.itens.find((x) => x.nome === c.nome), difApp = Math.round((c.saldoApp - (it.hoje - it.hojeDela)) * 100) / 100;
+      ns++; if (Math.abs(difApp - c.dif) > 0.011) { ds++; console.log('SALDO DIF', c.nome, 'planilha', c.dif, 'app', difApp); }
+    }
+  }
+  console.log('Saldos (Saúde de ' + (dSaude ? dSaude[0].slice(14) : '?') + ' → Diferença na conferência): comparações', ns, 'diferenças', ds); ck(ns >= 2 && ds === 0, 'saldos: ' + ns + ' comparações');
+  // 2. Plano de 12 meses × Projeção (Renda, Investimentos, Caixinhas, Assinaturas, Parcelas) e Painel mensal (Separado + assin.)
+  const pr = XLSX.utils.sheet_to_json(wb.Sheets['Projeção'], { header: 1, raw: true });
+  const iPr = pr.findIndex((r) => r[0] === 'Mês' && r[1] === 'Renda');
+  const pm = XLSX.utils.sheet_to_json(wb.Sheets['Painel_Mensal'], { header: 1, raw: true }), iPm = pm.findIndex((r) => r[0] === 'Mês');
+  const P = PP.carregar(dados, res, S), e = PP.novoEstado(P, dados);
+  let dp = 0, np = 0; const cmp = (nome, esp, got, m) => { np++; if (Math.abs(esp - got) > 0.006) { dp++; console.log('PLANO DIF', m, nome, 'planilha', esp, 'app', got); } };
+  for (let m = 0; m < 12; m++) {
+    const l = pr[iPr + 1 + m]; if (!l) { dp++; continue; }
+    cmp('renda', l[1], P.rendaM[m], P.ch[m]); cmp('investir', l[2], P.investir(m), P.ch[m]); cmp('caixinhas', l[3], PP.caixinhas(P, e, m), P.ch[m]);
+    cmp('caixinhas (aporte do cálculo)', l[3], S.aporteMes(null, m + 1), P.ch[m]); cmp('assinaturas', l[4], P.assin[m], P.ch[m]); cmp('parcelas', l[5], P.parc[m], P.ch[m]);
+    const lp = pm.slice(iPm + 1).find((r) => typeof r[0] === 'number' && Imp.serialParaISO(r[0]).slice(0, 7) === P.ch[m]);
+    if (lp) { cmp('Painel: renda', lp[1], P.rendaM[m], P.ch[m]); cmp('Painel: separado + assin.', lp[2], P.investir(m) + PP.caixinhas(P, e, m) + P.assin[m], P.ch[m]); }
+  }
+  console.log('Plano (Planejar %) × Projeção e Painel_Mensal: comparações', np, 'diferenças', dp); ck(dp === 0, 'plano igual ao gravado');
+  // 3. Caixinhas_Config (todo % gravado das ativas) e vigência (o último até o mês); DB_Percentuais não entra no Planejar % (é do orçamento, conferido no Painel e no plano congelado)
+  let dc = 0, nc = 0;
+  (dados.caixinhasPct || []).forEach((x) => {
+    const it = S.itens.find((y) => y.nome.toLowerCase() === String(x.nome).toLowerCase()); if (!it || x.pct === null || !x.mes) return;
+    nc++; if (Math.abs(S.pct(it, x.mes) - x.pct) > 1e-9 && it.tipo !== 'Saldo') { dc++; console.log('PCT DIF', x.nome, x.mes, x.pct, S.pct(it, x.mes)); }
+  });
+  console.log('Caixinhas_Config: % gravados conferidos', nc, 'diferenças', dc); ck(dc === 0, 'pct igual ao gravado');
+  { const v = S.itens.find((x) => x.nome === 'Viagens'); ck(S.pct(v, '2027-12') === 0.09 && S.pct(v, '2026-11') === 0.04, 'vigência: nov/26 4%, dez/27 repete 9% (célula vazia)'); }
+  // 4. Saldo de Saldo (Caixinhas_Saldo): igual ao que o "na conta" já usa
+  { const g = S.saldoContaGuardado(), g2 = res.naConta ? res.naConta().guardado : null;
+    console.log('Caixinhas de Saldo guardado (app)', Math.round(g.total * 100) / 100, 'na conta', g2 === null ? 'n/d' : Math.round(g2 * 100) / 100); if (g2 !== null) ck(Math.abs(g.total - g2) < 0.006, 'guardado = na conta'); }
+  // 5. Operações
+  { // Aportes: só vira lançamento quando marca a transferência; desmarcar no mês atual/futuro apaga a linha
+    const d = clone(), Sx = Cx.carregar(d, res.renda, hoje), it = Sx.itens.find((x) => x.nome === 'Viagens'), n0 = d.gastos.length;
+    ck(Sx.meuLancado(it, '2027-01') === 0 && it.aporteProj[1], 'jan/27 é só previsão');
+    ck(Cx.adiantarMeu(Sx, it, '2027-01', it.aporte[1], '2026-12-07') === '' && d.gastos.length === n0 + 1, 'marcar cria a linha');
+    const g = d.gastos.find((x) => x.desc === 'Caixinha: Viagens' && x.data === '2027-01-01'); ck(g && g.obs === 'transferido em 07/12/2026' && g.forma === 'Reserva', 'linha no dia 1 com "transferido em"');
+    const S3 = Cx.carregar(d, Mo.calcular(d, hoje).renda, hoje), i3 = S3.itens.find((x) => x.nome === 'Viagens');
+    ck(!i3.aporteProj[1] && Math.abs(S3.meuAdiantado(i3, '2027-01').v - it.aporte[1]) < 0.006 && Math.abs(i3.aporte[1] - it.aporte[1]) < 0.006, 'depois de marcar deixa de ser previsão e conta no mês de competência');
+    ck(S3.dados.gastos.length === n0 + 1 && Cx.adiantarMeu(S3, i3, '2027-01', 0, '') === '' && d.gastos.length === n0, 'desmarcar apaga a linha (volta a ser previsão)');
+    // parte dela só conta quando marca
+    const p = Sx.itens.find((x) => x.nome === 'Casa'), k = 3; const antes = p.delaProj[k];
+    Cx.salvarDelaMes(Sx, p, Sx.meses[k], 1000, '2026-12-07', true); const S4 = Cx.carregar(d, res.renda, hoje), p4 = S4.itens.find((x) => x.nome === 'Casa');
+    ck(antes && !p4.delaProj[k] && p4.delaReg[k] && Math.abs(p4.delaMes[k] - 1000) < 0.006, 'parte dela: previsão vira registrada ao marcar');
+    ck(Cx.apagarDelaMes(S4, p4, Sx.meses[k]) && Cx.carregar(d, res.renda, hoje).itens.find((x) => x.nome === 'Casa').delaProj[k], 'desmarcar volta a ser previsão');
+    // guardar mais (avulso): entra no saldo mas não é o aporte do mês
+    const S5 = Cx.carregar(d, res.renda, hoje), c5 = S5.itens.find((x) => x.nome === 'Carro'), h0 = c5.hoje, a0 = c5.aporte[0];
+    Cx.guardarAvulso(S5, c5, 100); const S6 = Cx.carregar(d, Mo.calcular(d, hoje).renda, hoje), c6 = S6.itens.find((x) => x.nome === 'Carro');
+    ck(Math.abs(c6.hoje - h0 - 100) < 0.01, 'avulso entra no saldo (' + (c6.hoje - h0).toFixed(2) + ')'); ck(c6.aporte[0] === a0 && S6.avulsoMes(c6, mes0) === 100, 'avulso não é o aporte do mês');
+    // % : vale daquele mês em diante e os meses que repetiam o antigo vão junto
+    const S7 = Cx.carregar(d, res.renda, hoje), c7 = S7.itens.find((x) => x.nome === 'Carro'), ex = S7.mesesParaCopiar(c7, '2027-01', 0.05);
+    Cx.salvarPct(S7, c7, '2027-01', 0.05, ex.meses); const S8 = Cx.carregar(d, res.renda, hoje), c8 = S8.itens.find((x) => x.nome === 'Carro');
+    ck(S8.pct(c8, '2026-12') === 0.04 && S8.pct(c8, '2027-01') === 0.05 && S8.pct(c8, '2027-08') === 0.05, '% vale do mês em diante');
+    // sincronizar: aporte não transferido volta a % x base; transferido fica
+    const d2 = clone(); const gx = d2.gastos.find((x) => x.desc === 'Caixinha: Casa' && x.data === '2026-12-01'); ck(!!gx, 'achou aporte de dez');
+    const v0 = gx.valor; ck(Cx.sincronizarAportes(d2, res.renda, hoje) === 0 && gx.valor === v0, 'transferido fica como está');
+    gx.obs = ''; gx.valor = 1; ck(Cx.sincronizarAportes(d2, res.renda, hoje) === 1 && Math.abs(gx.valor - v0) < 0.006, 'não transferido volta a % x base (' + v0 + ')');
+  }
+  { // gasto pago por caixinha: compra com "caixinha: nome" + "Resgate: nome" com "cobre:"; o orçamento do mês não pesa e o resgate neutraliza
+    const d = clone(), Sx = Cx.carregar(d, res.renda, hoje), it = Sx.itens.find((x) => x.nome === 'Davi + Alice'), r0 = Mo.calcular(d, hoje), o0 = r0.orcamento(mes0);
+    Cx.gastoDaCaixinha(Sx, it, { data: '2026-12-07', desc: 'Teste pizza', valorTotal: 80, valorCx: 50, forma: 'PIX', precisava: 'Não', obs: '' });
+    const ult = d.gastos.filter((x) => x.desc === 'Teste pizza' || x.obs === 'cobre: Teste pizza');
+    ck(ult.length === 3 && ult.some((x) => x.valor === 50 && x.obs === 'caixinha: Davi + Alice') && ult.some((x) => x.valor === 30 && x.obs === '') && ult.some((x) => x.valor === -50 && x.forma === 'Reserva'), 'gasto da caixinha grava compra, resto e resgate');
+    const r1 = Mo.calcular(d, hoje), o1 = r1.orcamento(mes0); const lin = (o, n) => o.linhas.find((l) => l.linha === n);
+    ck(Math.abs((lin(o1, 'Escolha').gastei - lin(o0, 'Escolha').gastei) - 30) < 0.006 && Math.abs((lin(o1, 'Caixinhas').gastei - lin(o0, 'Caixinhas').gastei)) < 0.006, 'só o resto (R$ 30) pesa em Escolha; a parte da caixinha se anula com o resgate');
+    const sug = Cx.sugestoesPagosPorCaixinha(d, hoje, Mo.tipoMovimento);
+    ck(Array.isArray(sug.sugestoes) && sug.semPar.every((x) => x.falta > 0), 'sugestões de marcar pagos');
+    const d3 = clone(); const gg = d3.gastos.find((x) => x.desc === 'Xis Adelmo'); const o3 = gg.obs; d3.gastos.forEach((x) => { if (Cx.caixinhaQuePagou(x.obs) === 'Davi + Alice') x.obs = ''; }); const sg = Cx.sugestoesPagosPorCaixinha(d3, hoje, Mo.tipoMovimento);
+    ck(sg.sugestoes.some((x) => x.candidatos.includes(d3.gastos.indexOf(gg))), 'achou o gasto sem marca do mesmo valor'); Cx.marcarPagoPorCaixinha(d3, d3.gastos.indexOf(gg), 'Davi + Alice'); ck(gg.obs === 'caixinha: Davi + Alice' && o3 === gg.obs, 'marcar devolve "caixinha: nome"');
+  }
+  console.log('Caixinhas: falhas', falhas);
+}

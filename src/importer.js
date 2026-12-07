@@ -108,14 +108,36 @@
 
     // Caixinhas
     const caixinhas = [];
-    linhas(aba('Caixinhas_Cadastro'), XLSX).slice(1).forEach((r) => {
+    const cxLin = linhas(aba('Caixinhas_Cadastro'), XLSX), cxCab = (cxLin[0] || []).map((h) => txt(h).trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, ''));
+    const cxCol = (pref, def) => { const j = cxCab.findIndex((h) => h.startsWith(pref)); return j >= 0 ? j : def; };   // colunas pelo rótulo (a planilha ganhou colunas com o tempo)
+    const C = { saldo: cxCol('saldo no app', 3), saldoEm: cxCol('saldo em', 4), meta: cxCol('meta (r', 5), metaAte: cxCol('meta ate', 6), obs: cxCol('obs. do saldo', 7), tipo: cxCol('tipo', 8),
+      proj: cxCol('projetar', 9), ordem: cxCol('ordem', 10), taxa: cxCol('rende', 11), delaModo: cxCol('aporte dela', 12), delaValor: cxCol('dela: valor', 13), delaDesde: cxCol('dela desde', 14),
+      dif: cxCol('diferenca', 15), emerg: cxCol('reserva de emerg', 16), cv: cxCol('custo de vida', 17), icone: cxCol('icone', 18), cor: cxCol('cor', 19) };
+    const numOuNull = (v) => (typeof v === 'number' ? v : null);
+    cxLin.slice(1).forEach((r) => {
       const nome = txt(r[0]).trim();
       if (!nome) return;
       caixinhas.push({
         nome, criada: mesTexto(r[1]), ativa: txt(r[2]).trim() === 'Sim',
-        saldoApp: typeof r[3] === 'number' ? r[3] : null, saldoEm: serialParaISO(r[4]),
-        meta: typeof r[5] === 'number' ? r[5] : null, tipo: txt(r[8]).trim(), custoVida: txt(r[17]).trim(),
+        saldoApp: numOuNull(r[C.saldo]), saldoEm: serialParaISO(r[C.saldoEm]),
+        meta: numOuNull(r[C.meta]), tipo: txt(r[C.tipo]).trim(), custoVida: txt(r[C.cv]).trim(),
+        obsSaldo: txt(r[C.obs]).trim(), metaAte: mesTexto(r[C.metaAte]), proj: mesTexto(r[C.proj]), ordem: numOuNull(r[C.ordem]), taxa: numOuNull(r[C.taxa]),
+        delaModo: txt(r[C.delaModo]).trim(), delaValor: numOuNull(r[C.delaValor]), delaDesde: mesTexto(r[C.delaDesde]), dif: numOuNull(r[C.dif]),
+        emerg: txt(r[C.emerg]).trim(), icone: txt(r[C.icone]).trim(), cor: numOuNull(r[C.cor]),
       });
+    });
+    // Aporte dela (Caixinhas_Dela: Caixinha | Mês | Valor | Obs. | Depositado em) e saídas planejadas (Caixinhas_Saidas: Caixinha | Mês | Valor | Descrição)
+    const caixinhasDela = [];
+    linhas(aba('Caixinhas_Dela'), XLSX).slice(1).forEach((r) => {
+      const nome = txt(r[0]).trim(), mes = mesTexto(r[1]);
+      if (!nome || mes.length !== 7) return;
+      caixinhasDela.push({ caixinha: nome, mes, valor: typeof r[2] === 'number' ? r[2] : null, obs: txt(r[3]), depositado: serialParaISO(r[4]) || '' });
+    });
+    const caixinhasSaidas = [];
+    linhas(aba('Caixinhas_Saidas'), XLSX).slice(1).forEach((r) => {
+      const nome = txt(r[0]).trim(), mes = mesTexto(r[1]);
+      if (!nome || mes.length !== 7 || typeof r[2] !== 'number') return;
+      caixinhasSaidas.push({ caixinha: nome, mes, valor: Math.abs(r[2]), desc: txt(r[3]).trim() });
     });
     const caixinhasPct = [];
     linhas(aba('Caixinhas_Config'), XLSX).slice(1).forEach((r) => {
@@ -197,6 +219,12 @@
       if (n.Name === 'bd_FaseProj') faseProj = nomeTexto(n);
       if (n.Name === 'cfg_MesesForaModelo') mesesForaModelo = nomeTexto(n);
     });
+
+    // Opções das caixinhas (nomes ocultos cx_* e pp_*, texto)
+    const cxOpcoes = {};
+    const mapaOp = { cx_Rendimento: 'rendimento', cx_TaxaAno: 'taxa', cx_Alvo: 'alvo', cx_Modo: 'modo', cx_Parte: 'parte', cx_ConsumoNoTotal: 'cons', cx_Historico: 'hist', cx_GrafDela: 'grafDela',
+      cx_LimitePct: 'limite', cx_RendaDela: 'renda', cx_DiaDela: 'dia', cx_VisaoConsumo: 'visaoCons', cx_PeriodoGastos: 'periodoGastos', pp_ConsumoModo: 'ppModo', pp_ConsumoPct: 'ppPct' };
+    nomes.forEach((n) => { if (mapaOp[n.Name]) cxOpcoes[mapaOp[n.Name]] = nomeTexto(n); });
 
     // Modelo do Ritmo (Aux_ModeloRitmo, gravado pela Virada) e IPCA (Aux_Indices D:E)
     let modeloRitmo = null;
@@ -306,7 +334,7 @@
       versao: 1,
       importadoEm: new Date().toISOString(),
       gastos, renda, entradas: { ajuste, pago }, ganhos, caixinhas, caixinhasPct, planoCongelado, planoDias, regrasGrupos, fotosLiberdade, fechamentos, fechamentosPlanilha: JSON.parse(JSON.stringify(fechamentos)),
-      percentuais, faseProj, caixinhasSaldo, acertos, modeloRitmo, ipca, mesesForaModelo, cartoes, temas, tema, assinaturas, assinaturasConfig, premissas: { cvMeses, ticket }, planejados, projecaoPlanilha, avisos,
+      percentuais, faseProj, caixinhasSaldo, caixinhasDela, caixinhasSaidas, cxOpcoes, acertos, modeloRitmo, ipca, mesesForaModelo, cartoes, temas, tema, assinaturas, assinaturasConfig, premissas: { cvMeses, ticket }, planejados, projecaoPlanilha, avisos,
     };
   }
 

@@ -207,6 +207,26 @@ tr.sel td { background: var(--listra); font-weight: 600; }
 .vi.e1 .vi-ic { color: var(--ruim); }
 .vi-grupo { font-size: 11.5px; color: var(--sub); font-weight: 700; padding: 12px 2px 2px; text-transform: uppercase; }
 .virada .rolar table { font-size: 12.5px; }
+
+/* Caixinhas */
+.cx-grade { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 8px; margin-top: 4px; }
+.cx-card { border: 1px solid var(--borda); border-radius: 12px; padding: 9px 11px; cursor: pointer; background: var(--bg); min-width: 0; }
+.cx-card:hover, .cx-card.sel { border-color: var(--acento); }
+.cx-card.sel { background: color-mix(in srgb, var(--acento) 8%, var(--card)); }
+.cx-n { font-weight: 700; display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+.cx-v { font-size: 20px; font-weight: 700; margin: 2px 0; }
+.cx-graf { width: 100%; height: 40px; margin-top: 4px; display: block; }
+.cx-meta { margin: 8px 0 2px; font-size: 13px; padding: 6px 10px; border-radius: 10px; background: var(--listra); }
+.cx-meta.ok { border-left: 4px solid var(--acento); } .cx-meta.ruim { border-left: 4px solid var(--ruim); }
+.cx-hero { display: flex; gap: 18px; align-items: center; flex-wrap: wrap; margin: 8px 0; }
+.cx-hero b { font-size: 20px; display: block; } .cx-hero .rot { font-size: 10.5px; text-transform: uppercase; color: var(--sub); font-weight: 700; }
+.cx-hero label { margin-left: auto; font-size: 12px; color: var(--sub); display: grid; gap: 3px; }
+.cx-ap { font-size: 12.5px; } .cx-ap td { padding: 4px 5px; vertical-align: middle; } .cx-ap tr.passado td { color: var(--sub); }
+.cx-ap .campo { padding: 4px 6px; font-size: 13px; width: 100%; min-width: 64px; }
+.cx-ap input[type=date] { min-width: 118px; }
+.cx-marca { border: 0; background: none; font-size: 22px; cursor: pointer; color: var(--sub); line-height: 1; } .cx-marca.on { color: var(--acento); }
+.dest { color: var(--aviso); font-weight: 600; } .ruim { color: var(--ruim); }
+@media (max-width: 999px) { .cx-hero label { margin-left: 0; } }
 </style>
 <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js" defer></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js" defer></script>
@@ -329,14 +349,36 @@ window.addEventListener('DOMContentLoaded', function () {
 
     // Caixinhas
     const caixinhas = [];
-    linhas(aba('Caixinhas_Cadastro'), XLSX).slice(1).forEach((r) => {
+    const cxLin = linhas(aba('Caixinhas_Cadastro'), XLSX), cxCab = (cxLin[0] || []).map((h) => txt(h).trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, ''));
+    const cxCol = (pref, def) => { const j = cxCab.findIndex((h) => h.startsWith(pref)); return j >= 0 ? j : def; };   // colunas pelo rótulo (a planilha ganhou colunas com o tempo)
+    const C = { saldo: cxCol('saldo no app', 3), saldoEm: cxCol('saldo em', 4), meta: cxCol('meta (r', 5), metaAte: cxCol('meta ate', 6), obs: cxCol('obs. do saldo', 7), tipo: cxCol('tipo', 8),
+      proj: cxCol('projetar', 9), ordem: cxCol('ordem', 10), taxa: cxCol('rende', 11), delaModo: cxCol('aporte dela', 12), delaValor: cxCol('dela: valor', 13), delaDesde: cxCol('dela desde', 14),
+      dif: cxCol('diferenca', 15), emerg: cxCol('reserva de emerg', 16), cv: cxCol('custo de vida', 17), icone: cxCol('icone', 18), cor: cxCol('cor', 19) };
+    const numOuNull = (v) => (typeof v === 'number' ? v : null);
+    cxLin.slice(1).forEach((r) => {
       const nome = txt(r[0]).trim();
       if (!nome) return;
       caixinhas.push({
         nome, criada: mesTexto(r[1]), ativa: txt(r[2]).trim() === 'Sim',
-        saldoApp: typeof r[3] === 'number' ? r[3] : null, saldoEm: serialParaISO(r[4]),
-        meta: typeof r[5] === 'number' ? r[5] : null, tipo: txt(r[8]).trim(), custoVida: txt(r[17]).trim(),
+        saldoApp: numOuNull(r[C.saldo]), saldoEm: serialParaISO(r[C.saldoEm]),
+        meta: numOuNull(r[C.meta]), tipo: txt(r[C.tipo]).trim(), custoVida: txt(r[C.cv]).trim(),
+        obsSaldo: txt(r[C.obs]).trim(), metaAte: mesTexto(r[C.metaAte]), proj: mesTexto(r[C.proj]), ordem: numOuNull(r[C.ordem]), taxa: numOuNull(r[C.taxa]),
+        delaModo: txt(r[C.delaModo]).trim(), delaValor: numOuNull(r[C.delaValor]), delaDesde: mesTexto(r[C.delaDesde]), dif: numOuNull(r[C.dif]),
+        emerg: txt(r[C.emerg]).trim(), icone: txt(r[C.icone]).trim(), cor: numOuNull(r[C.cor]),
       });
+    });
+    // Aporte dela (Caixinhas_Dela: Caixinha | Mês | Valor | Obs. | Depositado em) e saídas planejadas (Caixinhas_Saidas: Caixinha | Mês | Valor | Descrição)
+    const caixinhasDela = [];
+    linhas(aba('Caixinhas_Dela'), XLSX).slice(1).forEach((r) => {
+      const nome = txt(r[0]).trim(), mes = mesTexto(r[1]);
+      if (!nome || mes.length !== 7) return;
+      caixinhasDela.push({ caixinha: nome, mes, valor: typeof r[2] === 'number' ? r[2] : null, obs: txt(r[3]), depositado: serialParaISO(r[4]) || '' });
+    });
+    const caixinhasSaidas = [];
+    linhas(aba('Caixinhas_Saidas'), XLSX).slice(1).forEach((r) => {
+      const nome = txt(r[0]).trim(), mes = mesTexto(r[1]);
+      if (!nome || mes.length !== 7 || typeof r[2] !== 'number') return;
+      caixinhasSaidas.push({ caixinha: nome, mes, valor: Math.abs(r[2]), desc: txt(r[3]).trim() });
     });
     const caixinhasPct = [];
     linhas(aba('Caixinhas_Config'), XLSX).slice(1).forEach((r) => {
@@ -418,6 +460,12 @@ window.addEventListener('DOMContentLoaded', function () {
       if (n.Name === 'bd_FaseProj') faseProj = nomeTexto(n);
       if (n.Name === 'cfg_MesesForaModelo') mesesForaModelo = nomeTexto(n);
     });
+
+    // Opções das caixinhas (nomes ocultos cx_* e pp_*, texto)
+    const cxOpcoes = {};
+    const mapaOp = { cx_Rendimento: 'rendimento', cx_TaxaAno: 'taxa', cx_Alvo: 'alvo', cx_Modo: 'modo', cx_Parte: 'parte', cx_ConsumoNoTotal: 'cons', cx_Historico: 'hist', cx_GrafDela: 'grafDela',
+      cx_LimitePct: 'limite', cx_RendaDela: 'renda', cx_DiaDela: 'dia', cx_VisaoConsumo: 'visaoCons', cx_PeriodoGastos: 'periodoGastos', pp_ConsumoModo: 'ppModo', pp_ConsumoPct: 'ppPct' };
+    nomes.forEach((n) => { if (mapaOp[n.Name]) cxOpcoes[mapaOp[n.Name]] = nomeTexto(n); });
 
     // Modelo do Ritmo (Aux_ModeloRitmo, gravado pela Virada) e IPCA (Aux_Indices D:E)
     let modeloRitmo = null;
@@ -527,7 +575,7 @@ window.addEventListener('DOMContentLoaded', function () {
       versao: 1,
       importadoEm: new Date().toISOString(),
       gastos, renda, entradas: { ajuste, pago }, ganhos, caixinhas, caixinhasPct, planoCongelado, planoDias, regrasGrupos, fotosLiberdade, fechamentos, fechamentosPlanilha: JSON.parse(JSON.stringify(fechamentos)),
-      percentuais, faseProj, caixinhasSaldo, acertos, modeloRitmo, ipca, mesesForaModelo, cartoes, temas, tema, assinaturas, assinaturasConfig, premissas: { cvMeses, ticket }, planejados, projecaoPlanilha, avisos,
+      percentuais, faseProj, caixinhasSaldo, caixinhasDela, caixinhasSaidas, cxOpcoes, acertos, modeloRitmo, ipca, mesesForaModelo, cartoes, temas, tema, assinaturas, assinaturasConfig, premissas: { cvMeses, ticket }, planejados, projecaoPlanilha, avisos,
     };
   }
 
@@ -2336,7 +2384,12 @@ window.addEventListener('DOMContentLoaded', function () {
       s0, sobraCur, arrastoProx, restanteCur, restModelo, planTotal, nHist: nHistMeses, histIni, histFim, modeloOk, bt, tabela };
   }
 
-  const api = { calcular, criarRnd, percentilOrd, percentilPonderado };
+  // PesoMesHist (ModuloProjecao): peso do mês completo no consumo típico (meia-vida de 3 meses; só desde fev/26 e fora dos meses excluídos)
+  function pesoMesHist(dados, cur) {
+    const fora = ';' + String(dados.mesesForaModelo || '') + ';';
+    return (ch) => (ch < MES_INICIO_HIST || ch >= cur || fora.includes(';' + ch + ';') ? 0 : Math.pow(0.5, Math.max(0, difMeses(ch, cur)) / HIST_MEIA_VIDA));
+  }
+  const api = { calcular, criarRnd, percentilOrd, percentilPonderado, criarPlan, pesoMesHist };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.Projecao = api;
 })(typeof window !== 'undefined' ? window : globalThis);
@@ -3607,6 +3660,1384 @@ window.addEventListener('DOMContentLoaded', function () {
   else root.TelaVirada = api;
 })(typeof window !== 'undefined' ? window : globalThis);
 
+// Caixinhas — porte de ModuloCaixinhas (cálculo e gravação), ModuloPagoCaixinha e a regra do Planejar % (ModuloPlanejarPct).
+// Saldo de hoje = saldo do app (digitado, com data) + aportes e resgates lançados depois dele + o que ela depositou
+// + rendimento (juros compostos por dia). Só Reserva é projetada (60 meses); Consumo fica no saldo de hoje; Saldo é a parte
+// do livre guardada no banco (Caixinhas_Saldo, fora da aba Gastos). Tudo puro: recebe os dados, a renda do motor e "hoje".
+(function (root) {
+  'use strict';
+  const HOR = 60, LONGE = 360, HIST_MAX = 12, DIAS_VELHO = 31, DIAS_DUVIDA = 10, ALVO_PADRAO = 12, HIST_PADRAO = 6, LIMITE_PADRAO = 30, ALVO_MAX = 36;
+  const MARCA_AVULSO = 'avulso (fora do aporte do mês)', MARCA_TRANSF = 'transferido em ';
+  const T_RES = 'Reserva', T_CONS = 'Consumo', T_SALDO = 'Saldo';
+  const D_NAO = 0, D_IGUAL = 1, D_PCT = 2, D_FIXO = 3;
+  const MESES = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
+
+  // ---------- utilidades ----------
+  const r2 = (x) => (x < 0 ? -1 : 1) * Math.round(Math.abs(x) * 100 + 1e-9) / 100;
+  const norm = (s) => String(s || '').trim().toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
+  const chave = (s) => norm(s).replace(/ {2,}/g, ' ').trim();
+  const eqTxt = (a, b) => String(a || '').trim().toLowerCase() === String(b || '').trim().toLowerCase();
+  const vbVal = (s) => { const m = String(s).trim().match(/^[+-]?(\d+(\.\d*)?|\.\d+)/); return m ? Number(m[0]) : 0; };
+  const somaMes = (k, n) => { let a = +k.slice(0, 4), m = +k.slice(5, 7) - 1 + n; a += Math.floor(m / 12); m = ((m % 12) + 12) % 12; return a + '-' + String(m + 1).padStart(2, '0'); };
+  const dn = (iso) => Math.round(Date.UTC(+iso.slice(0, 4), +iso.slice(5, 7) - 1, +iso.slice(8, 10)) / 86400000);
+  const isoDe = (n) => new Date(n * 86400000).toISOString().slice(0, 10);
+  const ultimoDia = (a, m) => new Date(Date.UTC(a, m, 0)).getUTCDate();                 // m = 1..12 ; m = 0 = dezembro do ano anterior
+  const rotuloMes = (k) => (k && k.length === 7 ? MESES[+k.slice(5, 7) - 1] + '/' + k.slice(2, 4) : '');
+  const brInt = (v) => Math.abs(Math.round(v)).toLocaleString('pt-BR');
+  const rs = (v) => (v < -0.5 ? '-R$ ' : 'R$ ') + brInt(v);
+  const rs2 = (v) => (v < 0 ? '-R$ ' : 'R$ ') + Math.abs(v).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const pctTexto = (p) => { const x = Math.round(p * 1000) / 10; return String(x).replace('.', ',') + '%'; };
+  const dataBR = (iso) => (iso ? iso.slice(8, 10) + '/' + iso.slice(5, 7) + '/' + iso.slice(0, 4) : '');
+  const tempoTexto = (m) => {
+    if (m < 12) return m + (m === 1 ? ' mês' : ' meses');
+    const a = Math.floor(m / 12), r = m % 12;
+    return a + (a === 1 ? ' ano' : ' anos') + (r > 0 ? ' e ' + r + (r === 1 ? ' mês' : ' meses') : '');
+  };
+  const tipoNormal = (s) => {
+    s = String(s || '').trim().toLowerCase();
+    if (s.startsWith('cons')) return T_CONS;
+    if (s.startsWith('sald')) return T_SALDO;
+    if (s.startsWith('res') || s.startsWith('meta')) return T_RES;
+    return '';
+  };
+  const delaCodigo = (s) => {
+    s = String(s || '').trim().toLowerCase();
+    if (s === '' || s === 'não' || s === 'nao') return D_NAO;
+    if (s.startsWith('mesmo') || s === 'igual') return D_IGUAL;
+    if (s.startsWith('r$') || s.startsWith('fixo')) return D_FIXO;
+    if (s.includes('%')) return D_PCT;
+    return D_NAO;
+  };
+  const delaTexto = (m) => (m === D_IGUAL ? 'Mesmo %' : m === D_PCT ? '% próprio' : m === D_FIXO ? 'R$ fixo' : '');
+  const CLASSES_CV = ['Gasto essencial', 'Gasto escolha', 'Patrimônio'];
+
+  // "Caixinha: Viagens", "Resgate: Viagens", "Resgate caixinha Viagens"... -> nome normalizado; "" se não for de caixinha
+  function caixinhaDoTexto(descricao) {
+    const d = chave(descricao);
+    for (const p of ['resgate da caixinha ', 'resgate caixinha ', 'resgate:', 'caixinha:', 'caixinha ']) if (d.startsWith(p)) return d.slice(p.length).trim();
+    return '';
+  }
+  const obsAvulso = (obs) => String(obs || '').toLowerCase().includes('avulso');
+  function dataTransferida(obs) {                                // "transferido em 27/10/2026" nas Observações -> ISO ('' = não tem)
+    obs = String(obs || '');
+    const p = obs.toLowerCase().indexOf(MARCA_TRANSF);
+    if (p < 0) return '';
+    const partes = obs.slice(p + MARCA_TRANSF.length, p + MARCA_TRANSF.length + 10).trim().split('/');
+    if (partes.length < 3) return '';
+    const dia = vbVal(partes[0]), m = vbVal(partes[1]);
+    let a = vbVal(String(partes[2]).slice(0, 4));
+    if (a > 0 && a < 100) a += 2000;
+    if (dia < 1 || dia > 31 || m < 1 || m > 12 || a < 2000) return '';
+    return isoDe(Date.UTC(a, m - 1, dia) / 86400000);
+  }
+  const marcaTransf = (iso) => MARCA_TRANSF + dataBR(iso);
+  function tirarMarcaTransf(obs) {
+    obs = String(obs || '');
+    const p = obs.toLowerCase().indexOf(MARCA_TRANSF);
+    if (p < 0) return obs.trim();
+    let antes = obs.slice(0, p).trim(), depois = obs.slice(p + MARCA_TRANSF.length + 10).trim();
+    while (antes && '·|;'.includes(antes.slice(-1))) antes = antes.slice(0, -1).trim();
+    while (depois && '·|;'.includes(depois.slice(0, 1))) depois = depois.slice(1).trim();
+    return antes && depois ? antes + ' · ' + depois : antes + depois;
+  }
+
+  // ---------- opções (nomes ocultos cx_*) ----------
+  function opcoes(dados) {
+    const o = dados.cxOpcoes || {};
+    const hist = o.hist === undefined || o.hist === '' ? HIST_PADRAO : Math.max(0, Math.min(HIST_MAX, vbVal(o.hist)));
+    let dia = o.dia === undefined || o.dia === '' ? 1 : vbVal(o.dia);
+    if (dia < 1) dia = 1; else if (dia > 31) dia = 31;
+    return {
+      rendimento: o.rendimento === 'Sim', taxa: vbVal(o.taxa || ''), alvo: o.alvo || '', modo: o.modo || '', soMinha: o.parte === 'Minha', consNoTotal: o.cons === 'Sim',
+      hist, grafDela: o.grafDela !== 'Não', limite: o.limite === undefined || o.limite === '' ? LIMITE_PADRAO : vbVal(o.limite), rendaDela: vbVal(o.renda || ''), diaDela: dia,
+      visaoCons: o.visaoCons === 'saldo' || o.visaoCons === 'gastos' ? o.visaoCons : 'es', periodoGastos: [3, 6, 12].includes(vbVal(o.periodoGastos || '')) ? vbVal(o.periodoGastos) : 1,
+    };
+  }
+  const numNome = (x) => String(x).replace(',', '.');
+
+  // =========================================================
+  // LEITURA E CÁLCULO
+  // =========================================================
+  function carregar(dados, renda, hoje) {
+    const op = opcoes(dados);
+    const hojeN = dn(hoje), cur = hoje.slice(0, 7);
+    const mesRel = (k) => (k && k.length === 7 ? (+k.slice(0, 4) - +cur.slice(0, 4)) * 12 + (+k.slice(5, 7) - +cur.slice(5, 7)) : -9999);
+    const mesRelData = (iso) => (+iso.slice(0, 4) - +cur.slice(0, 4)) * 12 + (+iso.slice(5, 7) - +cur.slice(5, 7));
+    const meses = [], fim = [], fimAnt = [];
+    for (let k = 0; k <= HOR; k++) { const m = somaMes(cur, k); meses.push(m); fim.push(dn(m + '-01') + ultimoDia(+m.slice(0, 4), +m.slice(5, 7)) - 1); }
+    for (let j = 1; j <= HIST_MAX; j++) { const m = somaMes(cur, -j); fimAnt[j] = dn(m + '-01') + ultimoDia(+m.slice(0, 4), +m.slice(5, 7)) - 1; }
+
+    // ativas na ordem da coluna Ordem (sem ordem: a das linhas, depois das com ordem)
+    const ordenadas = (dados.caixinhas || []).map((c, idx) => ({ c, idx })).filter((x) => x.c.ativa && String(x.c.nome || '').trim() !== '')
+      .map((x) => ({ ...x, ord: typeof x.c.ordem === 'number' ? x.c.ordem : 1e6 + x.idx + 2 }));
+    ordenadas.sort((a, b) => a.ord - b.ord);
+    const itens = ordenadas.map(({ c, idx }) => {
+      const nome = String(c.nome).trim();
+      const temSaldo = typeof c.saldoApp === 'number' && /^\d{4}-\d{2}-\d{2}$/.test(c.saldoEm || '');
+      return {
+        idx, nome, chave: chave(nome), criada: c.criada || '', temSaldo, saldo: temSaldo ? c.saldoApp : 0, saldoEm: temSaldo ? c.saldoEm : '', obs: c.obsSaldo || '',
+        soGuardado: false, ultGuardar: '', meta: typeof c.meta === 'number' && c.meta > 0 ? c.meta : 0, metaAte: c.metaAte || '', tipo: tipoNormal(c.tipo), proj: c.proj || '',
+        temTaxa: typeof c.taxa === 'number', taxaCx: typeof c.taxa === 'number' ? c.taxa : 0, delaModo: delaCodigo(c.delaModo), delaValor: typeof c.delaValor === 'number' ? c.delaValor : 0,
+        delaDesde: c.delaDesde || '', temDif: typeof c.dif === 'number', dif: typeof c.dif === 'number' ? c.dif : 0, emerg: String(c.emerg || '').trim().toLowerCase() === 'sim',
+        icone: c.icone || '', cor: typeof c.cor === 'number' ? c.cor : 0, custoVida: c.custoVida || '',
+        hoje: 0, hojeDela: 0, serie: [], serieDela: [], aporte: [], aporteProj: [], delaMes: [], delaProj: [], delaReg: [], temResg: [], saidaPlan: [], contrib: [], contribDela: [],
+        hist: [], histDela: [], histOk: [], entrou: [], saiu: [],
+      };
+    });
+    const idxPorChave = {}; itens.forEach((it, i) => { idxPorChave[it.chave] = i; });
+    const ehSaldoNome = (nome) => itens.some((it) => it.tipo === T_SALDO && eqTxt(it.nome, nome));
+
+    // config de % (Caixinhas_Config)
+    const conf = (dados.caixinhasPct || []);
+    function pctDe(nome, mesK) {
+      if (ehSaldoNome(nome)) return { pct: 0, origem: '' };
+      let origem = '', pct = 0;
+      conf.forEach((x) => {
+        if (!eqTxt(x.nome, nome) || x.pct === null || x.pct === undefined || x.pct === '') return;
+        const mc = x.mes || '';
+        if (mc <= mesK && mc > origem) { origem = mc; pct = +x.pct || 0; }
+      });
+      return { pct, origem };
+    }
+    const pctMes = (it, mesK) => pctDe(it.nome, mesK).pct;
+    const salMemo = {}, baseMemo = {};
+    const salario = (mesK) => (mesK in salMemo ? salMemo[mesK] : (salMemo[mesK] = renda.ultimoSalarioAte(mesK)));
+    const baseObj = (mesK) => (mesK in baseMemo ? baseMemo[mesK] : (baseMemo[mesK] = renda.baseCaixinhasMes(mesK)));
+    const base = (mesK) => baseObj(mesK).base;
+
+    // movimentos (forma Reserva da aba Gastos + Caixinhas_Saldo): { data real, valor, mês de competência, adiantado?, avulso? }
+    const mov = {};
+    (dados.gastos || []).forEach((x) => {
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(x.data || '') || !eqTxt(x.forma, 'Reserva')) return;
+      const ch = caixinhaDoTexto(x.desc), v = +x.valor || 0;
+      if (!ch || v === 0) return;
+      let d = x.data, marcado = false;
+      const dt = dataTransferida(x.obs);
+      if (dt) { d = dt; marcado = true; }
+      (mov[ch] = mov[ch] || []).push({ d, v, mes: x.data.slice(0, 7), marcado, avulso: v > 0 && obsAvulso(x.obs) });
+    });
+    (dados.caixinhasSaldo || []).forEach((x) => {
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(x.data || '')) return;
+      const ch = chave(x.caixinha), v = +x.valor || 0;
+      if (!ch || v === 0) return;
+      (mov[ch] = mov[ch] || []).push({ d: x.data, v, mes: x.data.slice(0, 7), marcado: false, avulso: false });
+    });
+    // aporte dela (Caixinhas_Dela); linha "previsto (...)" feita sozinha em versões antigas não conta
+    const dela = {}, delaLinha = {};
+    (dados.caixinhasDela || []).forEach((x, idx) => {
+      const ch = chave(x.caixinha), mes = String(x.mes || '');
+      if (!ch || mes.length !== 7) return;
+      delaLinha[ch + '|' + mes] = idx;
+      if (typeof x.valor === 'number' && String(x.obs || '').trim().toLowerCase().slice(0, 9) !== 'previsto ') (dela[ch] = dela[ch] || []).push({ mes, v: x.valor, idx, dReal: x.depositado || '' });
+    });
+    // saídas planejadas (em ordem de mês)
+    const saidas = {};
+    (dados.caixinhasSaidas || []).forEach((x, idx) => {
+      const ch = chave(x.caixinha), mes = String(x.mes || '');
+      if (!ch || mes.length !== 7 || typeof x.valor !== 'number') return;
+      const lista = (saidas[ch] = saidas[ch] || []);
+      let p = 0; while (p < lista.length && lista[p].mes <= mes) p++;
+      lista.splice(p, 0, { mes, v: Math.abs(x.valor), desc: x.desc || '', idx });
+    });
+
+    // Caixinha de Saldo sem saldo do app mas com guardar/tirar: o saldo é o que foi guardado (zip 234)
+    itens.forEach((it) => {
+      if (it.tipo !== T_SALDO || it.temSaldo || !mov[it.chave]) return;
+      let d1 = '', dU = '';
+      mov[it.chave].forEach((m) => { if (m.d <= hoje) { if (!d1 || m.d < d1) d1 = m.d; if (m.d > dU) dU = m.d; } });
+      if (d1) { it.temSaldo = true; it.saldo = 0; it.saldoEm = isoDe(dn(d1) - 1); it.soGuardado = true; it.ultGuardar = dU; }
+    });
+
+    const taxaDe = (it) => (!op.rendimento ? 0 : it.temTaxa ? it.taxaCx / 100 : op.taxa > 0 ? op.taxa / 100 : 0);
+    const dataDela = (mesK) => {
+      const a = +mesK.slice(0, 4), m = +mesK.slice(5, 7); let dia = op.diaDela;
+      const ult = ultimoDia(a, m); if (dia < 1) dia = 1; if (dia > ult) dia = ult;
+      return dn(mesK + '-' + String(dia).padStart(2, '0'));
+    };
+    const valorDela = (it, mesK) => {
+      if (it.delaModo === D_IGUAL) return r2(pctMes(it, mesK) * op.rendaDela);
+      if (it.delaModo === D_PCT) return r2(it.delaValor * op.rendaDela);
+      if (it.delaModo === D_FIXO) return r2(it.delaValor);
+      return 0;
+    };
+    const saidaPlanejada = (it, mesK) => { let s = 0; (saidas[it.chave] || []).forEach((x) => { if (x.mes === mesK) s += x.v; }); return s; };
+
+    function calcularUma(it) {
+      const taxa = taxaDe(it);
+      const fator = (dias) => (taxa <= 0 || dias <= 0 ? 1 : Math.pow(1 + taxa, dias / 365));
+      const cresce = (v, dias) => (v <= 0 ? v : v * fator(dias));
+      // fluxos: { dn (data real), v, dela?, mes (competência), avulso? }
+      const fl = [];
+      (mov[it.chave] || []).forEach((m) => fl.push({ dn: dn(m.d), v: m.v, dela: false, mes: m.mes, avulso: m.avulso }));
+      (dela[it.chave] || []).forEach((m) => fl.push({ dn: m.dReal ? dn(m.dReal) : dataDela(m.mes), v: m.v, dela: true, mes: m.mes, avulso: false }));
+      for (let k = 0; k <= HOR; k++) {
+        it.aporte[k] = 0; it.aporteProj[k] = false; it.delaMes[k] = 0; it.delaProj[k] = false; it.delaReg[k] = false; it.temResg[k] = false; it.saidaPlan[k] = 0;
+        it.contrib[k] = 0; it.contribDela[k] = 0; it.serie[k] = 0; it.serieDela[k] = 0;
+      }
+      for (let j = 0; j <= HIST_MAX; j++) { it.hist[j] = 0; it.histDela[j] = 0; it.histOk[j] = false; it.entrou[j] = 0; it.saiu[j] = 0; }
+      const temAporte = new Array(HOR + 1).fill(false);
+      const saldoEmN = it.temSaldo ? dn(it.saldoEm) : 0;
+
+      // 1. lançamentos por mês (competência) e o que entrou e saiu (pela data real)
+      fl.forEach((f) => {
+        let k = mesRel(f.mes);
+        if (k >= 0 && k <= HOR && it.tipo !== T_SALDO) {
+          if (f.dela) it.delaMes[k] += f.v;
+          else if (f.avulso) { /* entra no saldo, mas não é o aporte do mês */ }
+          else if (f.v > 0) { temAporte[k] = true; it.aporte[k] += f.v; } else it.temResg[k] = true;
+        }
+        k = mesRelData(isoDe(f.dn));
+        if (k <= 0 && k >= -HIST_MAX) { if (f.v > 0) it.entrou[-k] += f.v; else it.saiu[-k] -= f.v; }
+      });
+      (dela[it.chave] || []).forEach((m) => { const k = mesRel(m.mes); if (k >= 0 && k <= HOR) it.delaReg[k] = true; });
+
+      // saldo numa data (a partir do "Saldo em"): lançamentos depois dele em ordem de data; só o positivo rende
+      const saldoNaData = (tFim) => {
+        const l = fl.filter((f) => f.dn > saldoEmN && f.dn <= tFim).map((f) => ({ d: f.dn, v: f.v })).sort((a, b) => a.d - b.d);
+        let b = it.saldo, tAnt = saldoEmN;
+        l.forEach((x) => { b = cresce(b, x.d - tAnt) + x.v; tAnt = x.d; });
+        return cresce(b, tFim - tAnt);
+      };
+
+      // 2. hoje e a parte dela hoje
+      let b = 0, h = 0;
+      if (it.temSaldo) {
+        b = saldoNaData(hojeN);
+        fl.forEach((f) => { if (f.dela && f.dn <= hojeN) h += f.v * fator(hojeN - f.dn); });
+      }
+      it.hoje = b; it.hojeDela = h;
+
+      // 3. histórico: fim de cada mês passado = hoje, desfazendo o que veio depois
+      if (it.temSaldo) {
+        for (let j = 1; j <= HIST_MAX; j++) {
+          const t = fimAnt[j];
+          if (isoDe(t).slice(0, 7) < it.criada) continue;
+          let s;
+          if (t >= saldoEmN) s = saldoNaData(t);
+          else {
+            s = it.saldo;
+            fl.forEach((f) => { if (f.dn > t && f.dn <= saldoEmN) s -= f.v * fator(saldoEmN - f.dn); });
+            if (s > 0) s = s / fator(saldoEmN - t);
+          }
+          it.hist[j] = s; it.histOk[j] = true;
+          fl.forEach((f) => { if (f.dela && f.dn <= t) it.histDela[j] += f.v * fator(t - f.dn); });
+        }
+      }
+
+      // 4. seu aporte previsto (% x base) nos meses sem lançamento
+      for (let k = 0; k <= HOR; k++) {
+        if (!temAporte[k] && meses[k] >= it.criada) {
+          const v = r2(pctMes(it, meses[k]) * base(meses[k]));
+          if (v > 0) { it.aporte[k] = v; it.aporteProj[k] = true; }
+        }
+      }
+      if (it.tipo === T_CONS) {                                   // Consumo não é projetada: fica no saldo de hoje
+        for (let k = 0; k <= HOR; k++) { it.serie[k] = b; it.serieDela[k] = h; }
+        return;
+      }
+      // 5. fim de cada mês
+      let tAnt = hojeN, soma = 0, somaDela = 0;
+      for (let k = 0; k <= HOR; k++) {
+        if (!it.delaReg[k] && it.delaModo !== D_NAO && it.delaDesde !== '' && meses[k] >= it.delaDesde) {
+          const v = valorDela(it, meses[k]);
+          if (v !== 0) { it.delaMes[k] = v; it.delaProj[k] = true; }
+        }
+        if (!it.temResg[k]) it.saidaPlan[k] = saidaPlanejada(it, meses[k]);
+        const dIni = k === 0 ? hojeN : dn(meses[k] + '-01');
+        b = cresce(b, fim[k] - tAnt); h = cresce(h, fim[k] - tAnt);
+        fl.forEach((f) => {
+          if (f.dn > hojeN && f.dn <= fim[k] && f.dn > tAnt) {
+            b += f.v * fator(fim[k] - f.dn); soma += f.v;
+            if (f.dela) { h += f.v * fator(fim[k] - f.dn); somaDela += f.v; }
+          }
+        });
+        if (it.aporteProj[k]) { b += it.aporte[k] * fator(fim[k] - dIni); soma += it.aporte[k]; }
+        if (it.delaProj[k]) {
+          let d = dataDela(meses[k]); if (d < hojeN) d = hojeN;
+          const v = it.delaMes[k];
+          b += v * fator(fim[k] - d); h += v * fator(fim[k] - d); soma += v; somaDela += v;
+        }
+        if (it.saidaPlan[k] > 0) { b -= it.saidaPlan[k] * fator(fim[k] - dIni); soma -= it.saidaPlan[k]; }
+        it.serie[k] = b; it.serieDela[k] = h; it.contrib[k] = soma; it.contribDela[k] = somaDela;
+        tAnt = fim[k];
+      }
+    }
+    itens.forEach(calcularUma);
+
+    // ---------- consultas ----------
+    const noTotal = (it) => it.tipo !== T_CONS || op.consNoTotal;
+    const parte = (total, d) => (op.soMinha ? total - d : total);
+    const S = { dados, hoje, cur, op, itens, meses, mov, dela, delaLinha, saidas, pctDe, pctMes, salario, base, baseExtra: (mesK) => baseObj(mesK).extra, mesRel, idxPorChave,
+      noTotal, parte, taxaDe, valorDela, ehSaldoNome };
+    S.indiceDoNome = (nome) => { const i = idxPorChave[chave(nome)]; return i === undefined ? -1 : i; };
+    S.diasDoSaldo = (it) => (it.soGuardado ? hojeN - dn(it.ultGuardar) : it.temSaldo ? hojeN - dn(it.saldoEm) : 0);
+    // Hoje: it = null soma só as caixinhas com saldo do app (e que entram no Total)
+    S.hojeDe = (it) => (it ? parte(it.hoje, it.hojeDela) : itens.reduce((s, x) => s + (x.temSaldo && noTotal(x) ? parte(x.hoje, x.hojeDela) : 0), 0));
+    S.hojeDelaDe = (it) => (it ? it.hojeDela : itens.reduce((s, x) => s + (x.temSaldo && noTotal(x) ? x.hojeDela : 0), 0));
+    S.noMes = (it, k) => (k < 0 || k > HOR ? 0 : it ? parte(it.serie[k], it.serieDela[k]) : itens.reduce((s, x) => s + (noTotal(x) ? parte(x.serie[k], x.serieDela[k]) : 0), 0));
+    S.noMesDela = (it, k) => (k < 0 || k > HOR ? 0 : it ? it.serieDela[k] : itens.reduce((s, x) => s + (noTotal(x) ? x.serieDela[k] : 0), 0));
+    S.aporteMes = (it, k) => (k < 0 || k > HOR ? 0 : it ? it.aporte[k] : itens.reduce((s, x) => s + x.aporte[k], 0));       // todas, inclusive Consumo: é o que sai do salário
+    S.aporteDelaMes = (it, k) => (k < 0 || k > HOR ? 0 : it ? it.delaMes[k] : itens.reduce((s, x) => s + x.delaMes[k], 0));
+    S.rendimentoAte = (it, k) => {
+      if (k < 0 || k > HOR) return 0;
+      let t = 0;
+      itens.forEach((x) => { if ((!it && noTotal(x)) || it === x) t += parte(x.serie[k] - x.hoje - x.contrib[k], x.serieDela[k] - x.hojeDela - x.contribDela[k]); });
+      return t;
+    };
+    S.pct = (it, mesK) => (it ? pctMes(it, mesK) : itens.reduce((s, x) => s + (mesK >= x.criada ? pctMes(x, mesK) : 0), 0));
+    S.pctAcimaDoLimite = (mesK) => op.limite > 0 && S.pct(null, mesK) > op.limite / 100 + 0.00001;
+    S.alvo = () => { const k = mesRel(op.alvo); return k < 1 || k > ALVO_MAX ? ALVO_PADRAO : k; };
+    S.alvoDe = (it, geral) => { const k = mesRel(it.proj); return k >= 1 && k <= ALVO_MAX ? k : geral; };
+    S.temConsumo = () => itens.some((x) => x.tipo === T_CONS);
+    S.meuLancado = (it, mesK) => (it.tipo === T_SALDO ? 0 : (mov[it.chave] || []).reduce((s, m) => s + (m.mes === mesK && m.v > 0 && !m.avulso ? m.v : 0), 0));
+    S.meuAdiantado = (it, mesK) => { let r = null; (mov[it.chave] || []).forEach((m) => { if (m.mes === mesK && m.v > 0 && m.marcado) r = { d: m.d, v: m.v }; }); return r; };
+    S.avulsoMes = (it, mesK) => (mov[it.chave] || []).reduce((s, m) => s + (m.mes === mesK && m.avulso ? m.v : 0), 0);
+    S.delaRegistrado = (it, mesK) => { let v = 0, ok = false; (dela[it.chave] || []).forEach((m) => { if (m.mes === mesK) { v += m.v; ok = true; } }); return ok ? { v } : null; };
+    S.delaDataReal = (it, mesK) => { let d = ''; (dela[it.chave] || []).forEach((m) => { if (m.mes === mesK && m.dReal) d = m.dReal; }); return d; };
+    S.saidasDe = (it) => saidas[it.chave] || [];
+    S.reservaEmergencia = () => {
+      let total = 0, n = 0, semSaldo = '';
+      itens.forEach((x) => { if (!x.emerg) return; n++; if (x.temSaldo) total += x.hoje - x.hojeDela; else semSaldo += (semSaldo ? ', ' : '') + x.nome; });
+      return { total, n, semSaldo };
+    };
+    S.pendencias = () => {
+      let semSaldo = '', velhos = '', n = 0;
+      itens.forEach((x) => {
+        if (!x.temSaldo) { semSaldo += (semSaldo ? ', ' : '') + x.nome; n++; }
+        else if (S.diasDoSaldo(x) > DIAS_VELHO) { velhos += (velhos ? ', ' : '') + x.nome + ' (' + S.diasDoSaldo(x) + ' dias)'; n++; }
+      });
+      return { n, semSaldo, velhos };
+    };
+    // Aportes deste mês já lançados até hoje e recentes (até 10 dias): pode ser que ainda não apareçam no saldo do app
+    S.aportesRecentes = (it) => {
+      let total = 0, quando = '';
+      (mov[it.chave] || []).forEach((m) => { if (m.v > 0 && m.d <= hoje && dn(m.d) >= hojeN - DIAS_DUVIDA && m.d.slice(0, 7) === meses[0]) { total += m.v; quando = m.d.slice(8, 10) + '/' + m.d.slice(5, 7); } });
+      return { tem: total > 0, total, quando };
+    };
+    S.mudancasPct = (it, k0) => {
+      let pAnt = pctMes(it, somaMes(cur, k0)), n = 0;
+      let s = 'de ' + rotuloMes(somaMes(cur, k0)) + ' em diante: ' + pctTexto(pAnt);
+      for (let k = k0 + 1; k <= k0 + 36; k++) {
+        const p = pctMes(it, somaMes(cur, k));
+        if (Math.abs(p - pAnt) > 0.00001) { s += ' · ' + rotuloMes(somaMes(cur, k)) + ': ' + pctTexto(p); pAnt = p; n++; if (n === 3) break; }
+      }
+      return s;
+    };
+    // Mês (0 = atual) em que o saldo projetado chega em "valor"; depois dos 60 segue com o aporte do último mês até 360; -1 = não chega
+    S.mesQueChega = (it, valor) => {
+      if (valor <= 0) return -1;
+      for (let k = 0; k <= HOR; k++) if (it.serie[k] >= valor) return k;
+      if (it.tipo === T_CONS) return -1;
+      let b = it.serie[HOR];
+      const R = taxaDe(it), f = R > 0 ? Math.pow(1 + R, 1 / 12) : 1, aP = it.aporte[HOR], dl = it.delaMes[HOR];
+      for (let k = HOR + 1; k <= LONGE; k++) { if (b > 0) b *= f; b += aP + dl; if (b >= valor) return k; }
+      return -1;
+    };
+    function planoComExtra(it, kT, pp) {
+      if (kT < 1) return '';
+      let kIni = 1, pAtual = pctMes(it, meses[1]), t = '', n = 0;
+      for (let k = 2; k <= kT + 1; k++) {
+        const pk = k <= kT ? pctMes(it, meses[k]) : 0;
+        if (k > kT || Math.abs(pk - pAtual) > 0.00001) {
+          n++;
+          if (n > 3) { t += ' · ...'; break; }
+          t += ' · ' + rotuloMes(meses[kIni]) + (k - 1 > kIni ? '–' + rotuloMes(meses[k - 1]) : '') + ' ' + pctTexto(pAtual) + ' → ' + pctTexto(pAtual + pp);
+          kIni = k; pAtual = pk;
+        }
+      }
+      return t ? t.slice(3) : '';
+    }
+    // Meta: duas linhas de texto, estado (1 ok, -1 falta, 0 neutro) e fração hoje/meta (-1 = sem barra). tem=false: sem meta
+    S.analiseMeta = (it) => {
+      const R = { tem: false, linha1: '', linha2: '', estado: 0, frac: -1 };
+      if (it.meta <= 0 || it.tipo === T_CONS) return R;
+      R.tem = true;
+      if (!it.temSaldo) { R.linha1 = 'Digite o saldo do app para acompanhar a meta.'; return R; }
+      R.frac = Math.max(0, Math.min(1, it.hoje / it.meta));
+      if (it.hoje >= it.meta) { R.estado = 1; R.linha1 = '✓ Meta batida: ' + rs(it.hoje) + ' hoje.'; return R; }
+      if (it.metaAte) {
+        let kT = mesRel(it.metaAte); if (kT < 0) kT = -1;
+        if (kT < 0) { R.estado = -1; R.linha1 = 'O prazo (' + rotuloMes(it.metaAte) + ') já passou.'; R.linha2 = 'Escolha outro mês para a meta.'; return R; }
+        if (kT > HOR) kT = HOR;
+        const p = it.serie[kT];
+        if (p >= it.meta - 0.5) { R.estado = 1; R.linha1 = '✓ No ritmo: chega a ' + rs(p) + ' em ' + rotuloMes(it.metaAte) + '.'; R.linha2 = 'Sobram ' + rs(p - it.meta) + ' acima da meta.'; }
+        else {
+          R.estado = -1;
+          const falta = it.meta - p;
+          R.linha1 = 'Atrasada: faltam ' + rs(falta) + ' em ' + rotuloMes(it.metaAte) + ' (chega a ' + rs(p) + ').';
+          if (kT < 1) R.linha2 = 'O prazo é este mês.';
+          else {
+            const extra = falta / kT, sal = salario(meses[1]);
+            R.linha2 = 'Aporte necessário: +' + rs(extra) + '/mês além do plano, até ' + rotuloMes(it.metaAte) + '.';
+            if (sal > 0) R.linha2 += '\n= +' + pctTexto(extra / sal) + ' do salário em cada mês: ' + planoComExtra(it, kT, extra / sal);
+          }
+        }
+        return R;
+      }
+      const k = S.mesQueChega(it, it.meta);
+      if (k >= 0) { R.estado = 1; R.linha1 = 'No ritmo atual, chega em ' + rotuloMes(meses[0] && somaMes(cur, k)) + '.'; R.linha2 = k <= 1 ? 'Já no próximo fechamento.' : 'Daqui a ' + tempoTexto(k) + '.'; return R; }
+      R.estado = -1; R.linha1 = 'No ritmo atual, não chega em 30 anos.'; R.linha2 = 'Suba o % do salário ou escolha um prazo.';
+      return R;
+    };
+    // Selo da meta: 0 sem meta (ou sem saldo), 1 batida, 2 no ritmo, 3 atrasada
+    S.statusMeta = (it) => {
+      const a = S.analiseMeta(it);
+      if (!a.tem || !it.temSaldo) return 0;
+      if (it.hoje >= it.meta) return 1;
+      return a.estado === 1 ? 2 : a.estado === -1 ? 3 : 0;
+    };
+    // Meses depois de "mesK" que repetiam o % antigo (ou herdam o % e já têm aporte lançado); para no primeiro mês com outro % definido
+    S.mesesParaCopiar = (it, mesK, pctNovo) => {
+      const col = [], pctAntigo = pctDe(it.nome, mesK).pct;
+      if (Math.abs(pctAntigo - pctNovo) < 0.00001) return { meses: col, pctAntigo, rotulos: '' };
+      const comAporte = {};
+      (mov[it.chave] || []).forEach((m) => { if (m.v > 0) comAporte[m.mes] = true; });
+      for (let k = 1; k <= HOR; k++) {
+        const chMes = somaMes(mesK, k);
+        const expl = conf.find((x) => eqTxt(x.nome, it.nome) && x.mes === chMes && x.pct !== null && x.pct !== undefined && x.pct !== '');
+        if (expl) { if (Math.abs((+expl.pct || 0) - pctAntigo) < 0.00001) col.push(chMes); else break; }
+        else if (comAporte[chMes]) col.push(chMes);
+      }
+      const rot = col.map((m, i) => (i === 0 ? '' : i === col.length - 1 ? ' e ' : ', ') + rotuloMes(m)).join('');
+      return { meses: col, pctAntigo, rotulos: rot };
+    };
+    S.aportesJaFeitos = (it, mesK) => {                              // aportes que a desativação apagaria e que podem já ter sido feitos
+      const r = [];
+      (mov[it.chave] || []).forEach((m) => { if (m.v > 0 && m.mes >= mesK && m.d <= hoje) r.push({ mes: m.mes, valor: m.v, d: m.d, adiantado: m.marcado }); });
+      return r;
+    };
+    S.resumoDesativar = (it, mesK) => {
+      let n = 0, soma = 0;
+      (mov[it.chave] || []).forEach((m) => { if (m.v > 0 && m.mes >= mesK) { n++; soma += m.v; } });
+      return { n, soma };
+    };
+    S.contarLancamentos = (it) => (mov[it.chave] || []).length;
+    // Guardado (Saldo) sem o rendimento estimado: saldo do app + guardar/tirar depois dele até hoje
+    S.saldoSemRendimento = (it) => {
+      let s = it.temSaldo ? it.saldo : 0; const d0 = it.temSaldo ? it.saldoEm : '';
+      (mov[it.chave] || []).forEach((m) => { if (m.d > d0 && m.d <= hoje) s += m.v; });
+      return s;
+    };
+    S.saldoContaGuardado = () => {
+      let total = 0, n = 0, nomes = '';
+      itens.forEach((x) => { if (x.tipo === T_SALDO) { total += S.saldoSemRendimento(x); n++; nomes = x.nome; } });
+      return { total, nomes: n > 1 ? n + ' caixinhas' : nomes };
+    };
+    S.mesesHistorico = () => op.hist;
+    return S;
+  }
+
+  // =========================================================
+  // GRAVAÇÃO (mexe em dados; quem chama roda mudou())
+  // =========================================================
+  const ordenaGastos = (dados) => dados.gastos.sort((a, c) => (a.data || '').localeCompare(c.data || ''));
+  const cadastro = (S, it) => S.dados.caixinhas[it.idx];
+  const opSet = (dados, k, v) => { dados.cxOpcoes = dados.cxOpcoes || {}; dados.cxOpcoes[k] = v; };
+
+  // Saldo do app (com a data de hoje); dif = saldo digitado - calculado (undefined = não houve). Devolve { rendimento } (caixinha de Saldo)
+  function salvarSaldo(S, it, valor, obs, dif) {
+    const c = cadastro(S, it); let rend = 0;
+    if (it.tipo === T_SALDO && it.temSaldo) {                              // o que passou do guardado vira "Rendimento: <nome>" em Outras entradas
+      rend = r2(valor - S.saldoSemRendimento(it));
+      if (rend >= 0.01) (S.dados.ganhos = S.dados.ganhos || []).push({ data: S.hoje, desc: 'Rendimento: ' + it.nome, valor: rend, obs: 'caixinha de Saldo (atualizou o saldo)' });
+    }
+    c.saldoApp = r2(valor); c.saldoEm = S.hoje; c.obsSaldo = obs || '';
+    c.dif = dif === undefined || dif === null ? null : r2(dif);
+    return { rendimento: rend };
+  }
+  // Confere o saldo digitado: se há aporte recente (até 10 dias) o chamador pergunta se já aparece no app; "esperado" = o calculado hoje
+  function conferirSaldo(S, it, valor) { return { esperado: it.hoje, dif: it.temSaldo ? r2(valor - it.hoje) : undefined }; }
+  function salvarMeta(S, it, valor, mesAte) { const c = cadastro(S, it); if (valor > 0) { c.meta = r2(valor); c.metaAte = mesAte || ''; } else { c.meta = null; c.metaAte = ''; } }
+  function salvarTipo(S, it, tipo) { cadastro(S, it).tipo = tipo || ''; }
+  function salvarEmergencia(S, it, sim) { cadastro(S, it).emerg = sim ? 'Sim' : ''; }
+  function salvarTaxa(S, it, tem, pctAno) { cadastro(S, it).taxa = tem ? pctAno : null; }
+  function salvarDela(S, it, modo, valor, desde) {
+    const c = cadastro(S, it);
+    if (modo === D_NAO) { c.delaModo = ''; return; }
+    c.delaModo = delaTexto(modo); c.delaValor = modo === D_PCT ? valor : modo === D_FIXO ? r2(valor) : null; c.delaDesde = desde || '';
+  }
+  function salvarCustoVida(S, it, classe) { cadastro(S, it).custoVida = CLASSES_CV.includes(classe) ? classe : ''; }
+  function salvarVisual(S, it, icone, cor) { const c = cadastro(S, it); c.icone = icone || ''; c.cor = cor > 0 ? cor : null; }
+  function definirOpcao(dados, qual, valor) {                            // modo, parte, cons, hist, grafDela, limite, renda, dia
+    const ok = ['modo', 'parte', 'cons', 'hist', 'grafDela', 'limite', 'renda', 'dia'];
+    if (ok.includes(qual)) opSet(dados, qual, String(valor));
+  }
+  function definirRendimento(dados, ligado) { opSet(dados, 'rendimento', ligado ? 'Sim' : 'Não'); }
+  function definirTaxa(dados, pctAno) { opSet(dados, 'taxa', numNome(pctAno)); }
+  function definirAlvo(dados, mesK) { opSet(dados, 'alvo', mesK || ''); }
+  function definirVisaoConsumo(dados, v) { opSet(dados, 'visaoCons', v); }
+  function definirPeriodoGastos(dados, k) { opSet(dados, 'periodoGastos', String(k)); }
+
+  // "Guardar mais": aporte avulso de hoje ("Caixinha: <nome>", Reserva, Observações "avulso ..."): sai do livre e entra no saldo, não é o aporte do mês
+  function guardarAvulso(S, it, valor) {
+    if (!(valor > 0)) return false;
+    S.dados.gastos.push({ data: S.hoje, desc: 'Caixinha: ' + it.nome, valor: r2(valor), precisava: '—', forma: 'Reserva', obs: MARCA_AVULSO, idCartao: '' });
+    ordenaGastos(S.dados); return true;
+  }
+  // Caixinha de Saldo: guardar (+) ou tirar (-), com a data de hoje (Caixinhas_Saldo). Só muda o "na conta".
+  function moverSaldo(S, it, valor) {
+    if (!valor) return false;
+    const v = r2(valor), dados = S.dados;
+    dados.caixinhasSaldo = dados.caixinhasSaldo || [];
+    dados.caixinhasSaldo.push({ data: S.hoje, caixinha: it.nome, valor: v, obs: v > 0 ? 'guardou' : 'tirou' });
+    if (it.temSaldo && !it.soGuardado && it.saldoEm >= S.hoje) cadastro(S, it).saldoApp = r2(it.saldo + v);   // saldo do app digitado hoje: o guardar/tirar de hoje já muda o que o app mostra
+    return true;
+  }
+  const linhasAporte = (S, nome, mesK) => {
+    const ch = chave(nome), r = [];
+    S.dados.gastos.forEach((x, idx) => {
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(x.data || '') || !eqTxt(x.forma, 'Reserva')) return;
+      if (x.data.slice(0, 7) === mesK && (+x.valor || 0) > 0 && caixinhaDoTexto(x.desc) === ch && !obsAvulso(x.obs)) r.push(idx);
+    });
+    return r;
+  };
+  // Marca o SEU aporte de mesK como já transferido em dataReal (ISO): a linha fica no dia 1 do mês, com "transferido em dd/mm/aaaa". '' desfaz. Devolve '' se deu certo, senão o motivo.
+  function adiantarMeu(S, it, mesK, valor, dataReal) {
+    const dados = S.dados, linhas = linhasAporte(S, it.nome, mesK);
+    if (linhas.length > 1) return rotuloMes(mesK) + ' tem mais de 1 aporte desta caixinha na aba Gastos: deixe só um.';
+    if (linhas.length === 0) {
+      if (!dataReal) return '';
+      dados.gastos.push({ data: mesK + '-01', desc: 'Caixinha: ' + it.nome, valor: r2(valor), precisava: '—', forma: 'Reserva', obs: marcaTransf(dataReal), idCartao: '' });
+      ordenaGastos(dados); return '';
+    }
+    const g = dados.gastos[linhas[0]];
+    let obs = tirarMarcaTransf(g.obs);
+    if (!dataReal && mesK >= S.cur && obs.trim() === '') { dados.gastos.splice(linhas[0], 1); return ''; }   // desfazer no mês atual/futuro sem outra observação: volta a ser só previsão
+    if (dataReal) { g.valor = r2(valor); if (obs) obs += ' · '; obs += marcaTransf(dataReal); }
+    g.obs = obs;
+    return '';
+  }
+  // O que ela depositou num mês (cria ou corrige a linha da Caixinhas_Dela). mexerData: grava a data real do depósito ('' = apaga)
+  function salvarDelaMes(S, it, mesK, valor, dataReal, mexerData) {
+    const dados = S.dados; dados.caixinhasDela = dados.caixinhasDela || [];
+    let idx = S.delaLinha[it.chave + '|' + mesK], row;
+    if (idx === undefined) { row = { caixinha: it.nome, mes: mesK, valor: 0, obs: '', depositado: '' }; dados.caixinhasDela.push(row); }
+    else row = dados.caixinhasDela[idx];
+    row.valor = r2(valor); row.obs = 'informado em ' + dataBR(S.hoje);
+    if (mexerData) {
+      if (dataReal) { row.depositado = dataReal; row.obs = 'adiantado: depositou em ' + dataBR(dataReal); } else row.depositado = '';
+    }
+    return true;
+  }
+  function apagarDelaMes(S, it, mesK) {
+    const idx = S.delaLinha[it.chave + '|' + mesK];
+    if (idx === undefined) return true;
+    S.dados.caixinhasDela.splice(idx, 1);
+    return true;
+  }
+  function adicionarSaida(S, it, mesK, valor, desc) {
+    (S.dados.caixinhasSaidas = S.dados.caixinhasSaidas || []).push({ caixinha: it.nome, mes: mesK, valor: r2(Math.abs(valor)), desc: desc || '' });
+    return true;
+  }
+  function removerSaida(S, it, n) {                                       // n = posição (0..) na lista em ordem de mês
+    const s = S.saidasDe(it)[n]; if (!s) return false;
+    S.dados.caixinhasSaidas.splice(s.idx, 1); return true;
+  }
+  // Troca a caixinha com a vizinha (delta -1 sobe, +1 desce); grava a ordem de todas as ativas
+  function mover(S, it, delta) {
+    const i = S.itens.indexOf(it), alvo = i + delta;
+    if (alvo < 0 || alvo >= S.itens.length) return i;
+    S.itens.forEach((x, j) => { cadastro(S, x).ordem = j + 1; });
+    cadastro(S, it).ordem = alvo + 1; cadastro(S, S.itens[alvo]).ordem = i + 1;
+    return alvo;
+  }
+  // % de um mês (+ os meses "extras" aceitos). Só grava o %: não cria lançamento em Gastos (o aporte é previsão até marcar a transferência)
+  function salvarPct(S, it, mesK, pct, extras) {
+    const dados = S.dados; dados.caixinhasPct = dados.caixinhasPct || [];
+    const grava = (mes) => {
+      const r = dados.caixinhasPct.find((x) => eqTxt(x.nome, it.nome) && x.mes === mes);
+      if (r) r.pct = pct; else dados.caixinhasPct.push({ nome: it.nome, mes, pct });
+    };
+    grava(mesK);
+    (extras || []).forEach((m) => { const r = dados.caixinhasPct.find((x) => eqTxt(x.nome, it.nome) && x.mes === m); if (r && r.pct !== null && r.pct !== undefined && r.pct !== '') grava(m); });
+    return it.nome + ': ' + pctTexto(pct) + ' em ' + rotuloMes(mesK) + ((extras || []).length ? ' e mais ' + extras.length + (extras.length === 1 ? ' mês' : ' meses') : '') + '. Fica como previsto até você marcar a transferência.';
+  }
+  // 0 não existe, 1 ativa, 2 desativada
+  function situacaoNome(dados, nome) { const c = (dados.caixinhas || []).find((x) => chave(x.nome) === chave(nome)); return c ? (c.ativa ? 1 : 2) : 0; }
+  function criar(dados, nome, hoje) {                                    // nova caixinha (criada no mês atual) ou reativação de uma desativada
+    nome = String(nome || '').trim(); if (!nome) return false;
+    dados.caixinhas = dados.caixinhas || [];
+    const c = dados.caixinhas.find((x) => chave(x.nome) === chave(nome));
+    if (c) { c.ativa = true; c.criada = hoje.slice(0, 7); return true; }
+    dados.caixinhas.push({ nome, criada: hoje.slice(0, 7), ativa: true, saldoApp: null, saldoEm: '', meta: null, tipo: '', custoVida: '', obsSaldo: '', metaAte: '', proj: '', ordem: null, taxa: null, delaModo: '', delaValor: null, delaDesde: '', dif: null, emerg: '', icone: '', cor: null });
+    return true;
+  }
+  // Renomeia no cadastro, no histórico de %, nos lançamentos da aba Gastos (aporte vira "Caixinha: <novo>", resgate "Resgate: <novo>") e nas abas dela/saídas/saldo
+  function renomear(S, it, novo) {
+    novo = String(novo || '').trim(); if (!novo) return false;
+    const dados = S.dados, antigo = it.nome;
+    cadastro(S, it).nome = novo;
+    (dados.caixinhasPct || []).forEach((x) => { if (eqTxt(x.nome, antigo)) x.nome = novo; });
+    dados.gastos.forEach((x) => { if (eqTxt(x.forma, 'Reserva') && caixinhaDoTexto(x.desc) === it.chave) x.desc = ((+x.valor || 0) < 0 ? 'Resgate: ' : 'Caixinha: ') + novo; });
+    [dados.caixinhasDela, dados.caixinhasSaidas].forEach((l) => (l || []).forEach((x) => { if (chave(x.caixinha) === it.chave) x.caixinha = novo; }));
+    (dados.caixinhasSaldo || []).forEach((x) => { if (chave(x.caixinha) === it.chave) x.caixinha = novo; });
+    return true;
+  }
+  // Desativa a partir de mesK: cadastro "Não", % desse mês em diante e os aportes lançados desse mês em diante. manter = { 'aaaa-mm': true } (já feitos, ficam lançados)
+  function desativar(S, it, mesK, manter) {
+    const dados = S.dados; cadastro(S, it).ativa = false;
+    let nConf = 0, nMant = 0, nApag = 0;
+    dados.caixinhasPct = (dados.caixinhasPct || []).filter((x) => { if (eqTxt(x.nome, it.nome) && (x.mes || '') >= mesK) { nConf++; return false; } return true; });
+    dados.gastos = dados.gastos.filter((x) => {
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(x.data || '') || !eqTxt(x.forma, 'Reserva')) return true;
+      if (x.data.slice(0, 7) >= mesK && (+x.valor || 0) > 0 && caixinhaDoTexto(x.desc) === it.chave) {
+        if (manter && manter[x.data.slice(0, 7)]) { nMant++; return true; }
+        nApag++; return false;
+      }
+      return true;
+    });
+    return it.nome + ' desativada: ' + nConf + ' mês(es) de % e ' + nApag + ' lançamento(s) removidos' + (nMant > 0 ? ' (' + nMant + ' já feito(s) mantido(s))' : '') + '.';
+  }
+  // Atualizar: os SEUS aportes do mês atual em diante que ainda não foram feitos (sem "transferido em") voltam a % x base com a renda de agora.
+  // Só corrige o valor: não cria nem apaga linha, nem mexe em mês com mais de 1 aporte da mesma caixinha. Devolve quantos atualizou.
+  function sincronizarAportes(dados, renda, hoje) {
+    const S = carregar(dados, renda, hoje);
+    const grupos = {};
+    dados.gastos.forEach((x, idx) => {
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(x.data || '') || !eqTxt(x.forma, 'Reserva')) return;
+      const mesL = x.data.slice(0, 7);
+      if (mesL < S.cur || !((+x.valor || 0) > 0) || obsAvulso(x.obs)) return;
+      const ch = caixinhaDoTexto(x.desc);
+      if (S.idxPorChave[ch] === undefined) return;
+      (grupos[ch + '|' + mesL] = grupos[ch + '|' + mesL] || []).push(idx);
+    });
+    let n = 0;
+    Object.keys(grupos).forEach((k) => {
+      const col = grupos[k];
+      if (col.length !== 1) return;
+      const g = dados.gastos[col[0]];
+      if (dataTransferida(g.obs)) return;
+      const [ch, mesL] = k.split('|'), it = S.itens[S.idxPorChave[ch]];
+      const pct = S.pctMes(it, mesL);
+      if (pct > 0 && S.salario(mesL) > 0) {
+        const v = r2(pct * S.base(mesL));
+        if (Math.abs(v - (+g.valor || 0)) > 0.004) { g.valor = v; n++; }
+      }
+    });
+    return n;
+  }
+
+  // ---------- gasto pago por caixinha (ModuloPagoCaixinha + frm_NovoGasto "Da caixinha") ----------
+  const caixinhaQuePagou = (obs) => {
+    const s = String(obs || ''), p = s.toLowerCase().indexOf('caixinha:');
+    if (p < 0) return '';
+    let b = s.slice(p + 9);
+    for (const sep of ['\r', '\n', ';']) { const c = b.indexOf(sep); if (c >= 0) b = b.slice(0, c); }
+    return b.trim();
+  };
+  // Grava a compra normal e o "Resgate: <nome>" (Reserva, negativo) no mesmo dia: só a parte da caixinha leva "caixinha: <nome>" (sai das 5 linhas e se anula com o resgate)
+  function gastoDaCaixinha(S, it, f) {      // f = { data, desc, valorTotal, valorCx, forma, precisava, obs }
+    const dados = S.dados, total = Math.abs(+f.valorTotal || 0), vCx = Math.min(Math.abs(+f.valorCx || 0), total);
+    if (!(vCx > 0) || !f.desc) return false;
+    const resto = r2(total - vCx), obsU = String(f.obs || '').trim();
+    dados.gastos.push({ data: f.data, desc: f.desc, valor: r2(vCx), precisava: f.precisava || '', forma: f.forma, obs: 'caixinha: ' + it.nome + (obsU ? '; ' + obsU : ''), idCartao: '' });
+    if (resto >= 0.01) dados.gastos.push({ data: f.data, desc: f.desc, valor: resto, precisava: f.precisava || '', forma: f.forma, obs: obsU, idCartao: '' });
+    dados.gastos.push({ data: f.data, desc: 'Resgate: ' + it.nome, valor: -r2(vCx), precisava: '—', forma: 'Reserva', obs: 'cobre: ' + f.desc.trim(), idCartao: '' });
+    ordenaGastos(dados); return true;
+  }
+  // Resgates dos últimos 6 meses ainda sem gasto marcado: para cada um, os gastos sem marca do mesmo valor (até 31 dias antes ou depois). Nada é marcado sem confirmar.
+  function sugestoesPagosPorCaixinha(dados, hoje, tipoMov) {
+    const M = 6, JAN = 31, limite = somaMes(hoje.slice(0, 7), -M) + '-01', hojeN = dn(hoje), g = dados.gastos;
+    const r = [], semPar = [];
+    g.forEach((x, i) => {
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(x.data || '') || !eqTxt(x.forma, 'Reserva') || (+x.valor || 0) >= 0) return;
+      let desc = String(x.desc || '').trim(), nome;
+      const p = desc.indexOf(':');
+      if (p >= 0) nome = desc.slice(p + 1).trim(); else if (desc.toLowerCase().slice(0, 17) === 'resgate caixinha ') nome = desc.slice(17).trim(); else nome = desc;
+      if (!nome || x.data < limite || x.data > hoje) return;
+      const dR = dn(x.data);
+      let ja = 0;
+      g.forEach((y) => { if (/^\d{4}-\d{2}-\d{2}$/.test(y.data || '') && Math.abs(dn(y.data) - dR) <= JAN && chave(caixinhaQuePagou(y.obs)) === chave(nome)) ja += +y.valor || 0; });
+      const falta = -(+x.valor) - ja;
+      if (falta <= 0.009) return;
+      const cand = [];
+      g.forEach((y, k) => {
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(y.data || '') || Math.abs(dn(y.data) - dR) > JAN || Math.abs((+y.valor || 0) - falta) > 0.009) return;
+        if (tipoMov(y.forma, +y.valor || 0) !== 'Consumo' || caixinhaQuePagou(y.obs) !== '') return;
+        cand.push(k);
+      });
+      if (cand.length) r.push({ resgate: i, nome, falta, data: x.data, candidatos: cand }); else semPar.push({ resgate: i, nome, falta, data: x.data });
+    });
+    return { sugestoes: r, semPar };
+  }
+  function marcarPagoPorCaixinha(dados, idxGasto, nome) {
+    const g = dados.gastos[idxGasto]; if (!g) return false;
+    const obs = String(g.obs || '').trim();
+    g.obs = (obs === '' ? '' : obs + '; ') + 'caixinha: ' + nome;
+    return true;
+  }
+
+  const api = { carregar, opcoes, T_RES, T_CONS, T_SALDO, D_NAO, D_IGUAL, D_PCT, D_FIXO, HOR, DIAS_VELHO, CLASSES_CV, rotuloMes, rs, rs2, pctTexto, tempoTexto, delaTexto, delaCodigo, tipoNormal, caixinhaDoTexto, dataTransferida,
+    salvarSaldo, conferirSaldo, salvarMeta, salvarTipo, salvarEmergencia, salvarTaxa, salvarDela, salvarCustoVida, salvarVisual, definirOpcao, definirRendimento, definirTaxa, definirAlvo,
+    definirVisaoConsumo, definirPeriodoGastos, guardarAvulso, moverSaldo, adiantarMeu, salvarDelaMes, apagarDelaMes, adicionarSaida, removerSaida, mover, salvarPct, situacaoNome, criar, renomear,
+    desativar, sincronizarAportes, gastoDaCaixinha, sugestoesPagosPorCaixinha, marcarPagoPorCaixinha, caixinhaQuePagou, somaMes };
+  if (typeof module !== 'undefined' && module.exports) module.exports = api;
+  else root.Caixinhas = api;
+})(typeof window !== 'undefined' ? window : globalThis);
+
+// Planejar % — porte de ModuloPlanejarPct (as contas da página "Planejar %" do gerenciador de Caixinhas).
+// Próximos 12 meses (a partir do mês que vem): o que cada coisa leva da renda, com as mesmas regras da Projeção.
+// Simulação: % novo de uma caixinha (ou de investir) a partir de um mês vale para os meses seguintes que repetiam o % antigo.
+(function (root) {
+  'use strict';
+  const N = 12, PASSO = 0.005;
+  const P = () => (typeof module !== 'undefined' && module.exports ? require('./projecao.js') : root.Projecao);
+  const C = () => (typeof module !== 'undefined' && module.exports ? require('./caixinhas.js') : root.Caixinhas);
+  const r2 = (x) => (x < 0 ? -1 : 1) * Math.round(Math.abs(x) * 100 + 1e-9) / 100;
+  const somaMes = (k, n) => { let a = +k.slice(0, 4), m = +k.slice(5, 7) - 1 + n; a += Math.floor(m / 12); m = ((m % 12) + 12) % 12; return a + '-' + String(m + 1).padStart(2, '0'); };
+  const add = (o, k, v) => { o[k] = (o[k] || 0) + v; };
+  const has = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
+  const norm = (s) => String(s || '').trim().toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
+
+  // res = Motor.calcular(...); S = Caixinhas.carregar(...). Devolve o estado do Planejar % (PpCarregar)
+  function carregar(dados, res, S) {
+    const cur = res.hoje.slice(0, 7), base = res.base, renda = res.renda;
+    const ch = []; for (let m = 1; m <= N; m++) ch.push(somaMes(cur, m));
+    const idx = {}; ch.forEach((c, i) => { idx[c] = i; });
+    const z = () => new Array(N).fill(0);
+    const assin = z(), parc = z(), invAp = z(), invRes = z(), invPlano = z(), invLancV = z(), inv = z(), plan = z(), rendaM = z(), sal = z();
+    const invLanc = new Array(N).fill(false);
+    const nCx = S.itens.length;
+    const cxL = S.itens.map(() => z()), cxLanc = S.itens.map(() => new Array(N).fill(false)), cxBase = S.itens.map(() => z());
+    const hist = {}, ess = {};
+    const caixinhaDaDesc = (desc) => {                                    // a de nome mais longo contido na descrição
+      let melhor = -1, tam = 0; const d = String(desc || '').toLowerCase();
+      S.itens.forEach((it, j) => { if (d.includes(it.nome.toLowerCase()) && it.nome.length > tam) { tam = it.nome.length; melhor = j; } });
+      return melhor;
+    };
+    base.g.forEach((b) => {
+      if (!b.ok) return;
+      if (b.mes < cur) {
+        if (b.tipo === 'Consumo' && !b.parcela && !b.pagoCx) { add(hist, b.mes, b.valor); if (norm(b.precisava) === 'sim') add(ess, b.mes, b.valor); }
+      } else if (has(idx, b.mes)) {
+        const m = idx[b.mes];
+        switch (b.tipo) {
+          case 'Assinatura': assin[m] += b.valor; break;
+          case 'Aporte': invAp[m] += b.valor; break;
+          case 'Resgate': invRes[m] += b.valor; break;
+          case 'Caixinha': {
+            let j = caixinhaDaDesc(b.desc);
+            if (/avulso/i.test(b.obs || '')) j = -1;                      // (235) avulso não é o aporte do mês
+            if (j >= 0) { cxL[j][m] += b.valor; cxLanc[j][m] = true; }
+            break;
+          }
+          case 'Consumo': if (b.parcela) parc[m] += b.valor; break;
+          default:
+        }
+      }
+    });
+    // renda e salário
+    const pm = {}; res.painel.forEach((l) => { pm[l.mes] = l; });
+    let ultRenda = pm[cur] ? pm[cur].renda : 0;
+    for (let m = 0; m < N; m++) {
+      if (pm[ch[m]] && pm[ch[m]].renda > 0) ultRenda = pm[ch[m]].renda;
+      sal[m] = renda.ultimoSalarioAte(ch[m]); rendaM[m] = ultRenda;
+      if (rendaM[m] <= 0) rendaM[m] = sal[m];
+      if (sal[m] <= 0) sal[m] = rendaM[m];
+    }
+    // investir (igual à Projeção): o maior entre o lançado e o plano
+    for (let m = 0; m < N; m++) {
+      const p = renda.planoInvestimentoMes(ch[m]);
+      if (p) invPlano[m] = p.plano + invRes[m];
+      else { let pc = renda.pctSalarioVigente(ch[m]).pct; if (pc < 0.25) pc = 0.25; invPlano[m] = pc * sal[m] + invRes[m]; }
+      if (invAp[m] > 0) { invLanc[m] = true; invLancV[m] = invAp[m] + invRes[m]; }
+      inv[m] = invPlano[m];
+      if (invLanc[m] && invLancV[m] > inv[m]) inv[m] = invLancV[m];
+      if (inv[m] < 0) inv[m] = 0;
+    }
+    // caixinhas: aporte lançado; sem lançamento, o % em vigor x base
+    S.itens.forEach((it, j) => {
+      for (let m = 0; m < N; m++) if (it.criada <= ch[m]) cxBase[j][m] = cxLanc[j][m] ? cxL[j][m] : r2(S.pct(it, ch[m]) * S.base(ch[m]));
+    });
+    // planejados (sem contar duas vezes; o histórico perde o que foi gasto com eles)
+    const pl = P().criarPlan(dados);
+    const reais = pl.realizadoMeses(base, somaMes(cur, -12), ch[N - 1], false, true);
+    for (let m = 0; m < N; m++) plan[m] = pl.compromissoMes(ch[m], reais);
+    Object.keys(hist).forEach((k) => {
+      if (!has(reais, k)) return;
+      hist[k] -= reais[k]; if (hist[k] < 0) hist[k] = 0;
+      if (has(ess, k)) { ess[k] -= reais[k]; if (ess[k] < 0) ess[k] = 0; }
+    });
+    // consumo típico: mediana ponderada dos meses completos (igual à Projeção)
+    const peso = P().pesoMesHist(dados, cur), vals = [], valsE = [], pesos = [];
+    for (let k = 1; k <= 12; k++) {
+      const c = somaMes(cur, -k);
+      if (has(hist, c) && peso(c) > 0) { vals.push(hist[c]); pesos.push(peso(c)); valsE.push(has(ess, c) ? ess[c] : 0); }
+    }
+    const n = vals.length;
+    let tipico = 0, essencial = 0;
+    if (n >= 3) { tipico = P().percentilPonderado(vals, pesos, n, 0.5); essencial = P().percentilPonderado(valsE, pesos, n, 0.5); if (essencial > tipico) essencial = tipico; }
+
+    const o = C().opcoes(dados), dd = dados.cxOpcoes || {};
+    const pct = (j, mesK) => (j === 0 ? renda.pctSalarioVigente(mesK).pct : S.pct(S.itens[j - 1], mesK));
+    const PPA = {
+      N, ch, rendaM, sal, assin, parc, plan, tipico, essencial, nHist: n, nCx, op: o, S,
+      pctInvestir: (mesK) => renda.pctSalarioVigente(mesK).pct,
+      salarioMedio: () => sal.reduce((s, x) => s + x, 0) / N,
+      consumoMeu: () => dd.ppModo === 'meu',
+      consumoPctSalvo: () => Number(dd.ppPct) || 0,
+      pctAtual: (j, inicio) => pct(j, inicio),
+      // Investir no mês m (0..11) com o % simulado a partir de "inicio" (pctSim < 0 = sem mudança)
+      investir(m, pctSim, inicio) {
+        let v = inv[m];
+        if (pctSim === undefined || pctSim < 0 || !inicio || ch[m] < inicio) return v;
+        const pat = renda.pctSalarioVigente(inicio).pct;
+        if (Math.abs(pctSim - pat) < 0.00001) return v;
+        if (Math.abs(renda.pctSalarioVigente(ch[m]).pct - pat) > 0.00001) return v;     // % próprio mais à frente
+        v = invPlano[m] + (pctSim - pat) * sal[m];
+        if (invLanc[m] && invLancV[m] > v) v = invLancV[m];
+        return v < 0 ? 0 : v;
+      },
+      // Aporte da caixinha j (1..nCx) no mês m com o % simulado a partir de "inicio"
+      caixinha(j, m, pctSim, inicio) {
+        const it = S.itens[j - 1];
+        let v = cxBase[j - 1][m];
+        if (pctSim === undefined || pctSim < 0 || !inicio || ch[m] < inicio || it.criada > ch[m]) return v;
+        const pat = S.pct(it, inicio);
+        if (Math.abs(pctSim - pat) < 0.00001) return v;
+        if (Math.abs(S.pct(it, ch[m]) - pat) > 0.00001) return v;                          // % próprio mais à frente: fica
+        return r2(pctSim * S.base(ch[m]));
+      },
+    };
+    return PPA;
+  }
+
+  // ---------- a simulação da página (estado: { inicio, pctSim[0..nCx], consMeu, consPct }) ----------
+  function novoEstado(PPA, dados) {
+    const e = { inicio: PPA.ch[0], pctSim: [], consMeu: PPA.consumoMeu(), consPct: PPA.consumoPctSalvo() };
+    for (let j = 0; j <= PPA.nCx; j++) e.pctSim[j] = PPA.pctAtual(j, e.inicio);
+    if (e.consPct <= 0) e.consPct = pctTipico(PPA);
+    if (PPA.tipico <= 0 && e.consPct > 0) e.consMeu = true;                                  // sem histórico: só o Meu % funciona
+    return e;
+  }
+  const roundVB = (x) => { const f = Math.floor(x), d = x - f; return Math.abs(d - 0.5) < 1e-9 ? (f % 2 === 0 ? f : f + 1) : Math.round(x); };   // Round() do VBA: meio para o par
+  function pctTipico(PPA) { const sm = PPA.salarioMedio(); return sm > 0 ? roundVB(PPA.tipico / sm / PASSO) * PASSO : 0; }
+  const mudou = (PPA, e, j) => Math.abs(e.pctSim[j] - PPA.pctAtual(j, e.inicio)) > 0.00001;
+  function valor(PPA, e, j, m) {
+    if (j === 0) return mudou(PPA, e, 0) ? PPA.investir(m, e.pctSim[0], e.inicio) : PPA.investir(m);
+    return mudou(PPA, e, j) ? PPA.caixinha(j, m, e.pctSim[j], e.inicio) : PPA.caixinha(j, m);
+  }
+  const caixinhas = (PPA, e, m) => { let s = 0; for (let j = 1; j <= PPA.nCx; j++) s += valor(PPA, e, j, m); return s; };
+  const contas = (PPA, m) => PPA.assin[m] + PPA.parc[m] + PPA.plan[m];
+  const consumo = (PPA, e, m) => (e.consMeu ? e.consPct * PPA.sal[m] : PPA.tipico);
+  const sobra = (PPA, e, m) => PPA.rendaM[m] - valor(PPA, e, 0, m) - caixinhas(PPA, e, m) - contas(PPA, m) - consumo(PPA, e, m);
+  // Mudar a "a partir de": os % não editados acompanham o mês escolhido
+  function mudarInicio(PPA, e, novoInicio) {
+    const ed = e.pctSim.map((_, j) => mudou(PPA, e, j));
+    e.inicio = novoInicio;
+    e.pctSim.forEach((_, j) => { if (!ed[j]) e.pctSim[j] = PPA.pctAtual(j, e.inicio); });
+  }
+  function mudarConsumo(PPA, e, acao) {
+    if (acao === 'tipico') { if (PPA.tipico <= 0) return; e.consMeu = false; }
+    else if (acao === 'meu') e.consMeu = true;
+    else if (acao === 'mais' || acao === 'menos') {
+      if (!e.consMeu) { e.consMeu = true; if (pctTipico(PPA) > 0) e.consPct = pctTipico(PPA); }
+      e.consPct = acao === 'mais' ? Math.round((e.consPct + PASSO) * 1e4) / 1e4 : Math.max(0, Math.round((e.consPct - PASSO) * 1e4) / 1e4);
+    }
+  }
+  function passo(e, j, sinal) { e.pctSim[j] = Math.max(0, Math.round((e.pctSim[j] + sinal * PASSO) * 1e4) / 1e4); }
+  function salvarConsumo(dados, e) { dados.cxOpcoes = dados.cxOpcoes || {}; dados.cxOpcoes.ppModo = e.consMeu ? 'meu' : 'tipico'; dados.cxOpcoes.ppPct = String(Math.round(e.consPct * 1e4) / 1e4); }
+  // Salva as caixinhas mudadas a partir do mês de início (Investir é só simulação: o % mora na aba Renda). Devolve { n, msg }
+  function salvar(PPA, e, dados) {
+    const Cx = C(), S = PPA.S; let n = 0;
+    if (S.salario(e.inicio) <= 0) return { n: 0, msg: 'Não achei salário na aba Renda até ' + Cx.rotuloMes(e.inicio) + '.', erro: true };
+    for (let j = 1; j <= PPA.nCx; j++) {
+      if (!mudou(PPA, e, j)) continue;
+      const it = S.itens[j - 1], ex = S.mesesParaCopiar(it, e.inicio, e.pctSim[j]);
+      Cx.salvarPct(S, it, e.inicio, e.pctSim[j], ex.meses); n++;
+    }
+    salvarConsumo(dados, e);
+    return { n, msg: n ? 'Salvo: ' + n + (n === 1 ? ' caixinha' : ' caixinhas') + ' a partir de ' + Cx.rotuloMes(e.inicio) + '.' : '' };
+  }
+
+  const api = { carregar, novoEstado, valor, caixinhas, contas, consumo, sobra, mudou, mudarInicio, mudarConsumo, passo, pctTipico, salvar, salvarConsumo, PASSO };
+  if (typeof module !== 'undefined' && module.exports) module.exports = api;
+  else root.PlanejarPct = api;
+})(typeof window !== 'undefined' ? window : globalThis);
+
+// Tela de Caixinhas: abas Caixinhas (cadastro, saldo, meta, ajustes), Aportes (marcar a transferência dela e a sua), Planejar % e o gasto pago por caixinha.
+// Porte da parte de operação do frm_GerenciarCaixinhas (clsPaginaCaixinhas, clsAjustesCaixinhas, clsQuadroAportes, clsPlanejarPct).
+// Recebe o contexto C do app.js: { E, $, esc, brl, pct, MESES, nomeMes, mesCurto, dataBR, mudou, render }.
+(function (root) {
+  'use strict';
+  const X = () => (typeof module !== 'undefined' && module.exports ? require('./caixinhas.js') : root.Caixinhas);
+  const PPm = () => (typeof module !== 'undefined' && module.exports ? require('./planejarpct.js') : root.PlanejarPct);
+  const Mo = () => (typeof module !== 'undefined' && module.exports ? require('./engine.js') : root.Motor);
+  const AP_ANTES = 3, AP_DEPOIS = 6;
+  const FORMAS_PAGTO = ['PIX', 'Cartão BTG', 'Cartão Nubank', 'Dinheiro'];
+  const TIPOS = [['Reserva', 'Reserva (guarda e é projetada)'], ['Consumo', 'Consumo (entra e sai no mês)'], ['Saldo', 'Saldo (parte do livre guardada para render)']];
+  const somaMes = (k, n) => { let a = +k.slice(0, 4), m = +k.slice(5, 7) - 1 + n; a += Math.floor(m / 12); m = ((m % 12) + 12) % 12; return a + '-' + String(m + 1).padStart(2, '0'); };
+
+  // "1.234,56", "1234,56", "1234.56", "R$ 1.234", "4,5%"  (LerValorTexto)
+  function ler(s) {
+    s = String(s === undefined || s === null ? '' : s).trim().replace(/\s|R\$|%/g, '');
+    if (s === '') return NaN;
+    if (s.includes(',')) s = s.replace(/\./g, '').replace(',', '.'); else if (/^\d{1,3}(\.\d{3})+$/.test(s)) s = s.replace(/\./g, '');
+    const n = Number(s); return isFinite(n) ? n : NaN;
+  }
+  const txtNum = (x) => String(Math.round(x * 100) / 100).replace('.', ',');
+  const T = (C) => (C.E.cxTela = C.E.cxTela || { sub: 'caixinhas', sel: '', msg: '', ap: null, pp: null });
+  const carregar = (C) => X().carregar(C.E.dados, C.E.res.renda, C.E.hoje);
+  const itemSel = (C, S) => S.itens.find((x) => x.nome === T(C).sel) || null;
+  const msg = (C, t) => { T(C).msg = t; };
+
+  // ================= abas =================
+  function tela(C) {
+    const E = C.E; if (!E.res) return '';
+    const t = T(C), Cx = X();
+    if (!(E.dados.caixinhas || []).length) return '<div class="vazio painel"><p>Nenhuma caixinha nos dados.</p><p>Importe o Gastos.xlsm em Configurações (aba Caixinhas_Cadastro) ou crie uma nova.</p><button class="btn pri" data-cx="nova">Nova caixinha</button></div>';
+    const S = carregar(C);
+    const aba = (k, n) => `<button data-cx="sub:${k}" class="${t.sub === k ? 'ativo' : ''}">${n}</button>`;
+    let h = `<div class="cx"><div class="ct-abas">${aba('caixinhas', 'Caixinhas')}${aba('aportes', 'Aportes')}${aba('planejar', 'Planejar %')}<button data-ir="config">Planejados</button></div><div class="ct-corpo">`;
+    if (t.msg) h += `<div class="msg" data-cx="msgfechar">${C.esc(t.msg)} <small>(toque para fechar)</small></div>`;
+    if (!(E.dados.cxOpcoes && Object.keys(E.dados.cxOpcoes).length)) h += '<div class="msg" data-ir="config">Dados importados antes das Caixinhas: importe o Gastos.xlsm de novo (Config) para trazer rendimento, parte da Alice e opções.</div>';
+    if (t.sub === 'aportes') h += abaAportes(C, S);
+    else if (t.sub === 'planejar') h += abaPlanejar(C, S);
+    else h += abaCaixinhas(C, S, Cx);
+    return h + '</div></div>';
+  }
+
+  // ---------- aba Caixinhas ----------
+  function barra(C, S, i, v, h) {                                   // mini gráfico: histórico + projeção até o alvo
+    const alvo = S.alvoDe(i, S.alvo()), pts = [];
+    for (let j = S.op.hist; j >= 1; j--) if (i.histOk[j]) pts.push(S.parte(i.hist[j], i.histDela[j]));
+    pts.push(S.parte(i.hoje, i.hojeDela));
+    if (i.tipo !== 'Consumo') for (let k = 0; k <= alvo; k++) pts.push(S.parte(i.serie[k], i.serieDela[k]));
+    if (pts.length < 2) return '';
+    const mx = Math.max(...pts, i.meta || 0), mn = Math.min(...pts, 0), W = 300, H = 56, sx = W / (pts.length - 1), y = (v2) => H - 4 - (v2 - mn) / ((mx - mn) || 1) * (H - 8);
+    const nH = pts.length - (i.tipo === 'Consumo' ? 0 : alvo + 1) ;
+    const d = pts.map((p, k) => (k ? 'L' : 'M') + (k * sx).toFixed(1) + ' ' + y(p).toFixed(1)).join(' ');
+    const meta = i.meta > 0 ? `<line x1="0" x2="${W}" y1="${y(i.meta).toFixed(1)}" y2="${y(i.meta).toFixed(1)}" stroke="var(--aviso)" stroke-dasharray="4 3" stroke-width="1"/>` : '';
+    return `<svg class="cx-graf" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-hidden="true">${meta}<path d="${d}" fill="none" stroke="var(--acento)" stroke-width="2"/><circle cx="${((nH - 1) * sx).toFixed(1)}" cy="${y(pts[nH - 1]).toFixed(1)}" r="3" fill="var(--acento)"/></svg>`;
+  }
+  function abaCaixinhas(C, S, Cx) {
+    const { esc, brl, E } = C, t = T(C), op = S.op, mes0 = S.cur;
+    const pend = S.pendencias(), hojeT = S.hojeDe(null), ap0 = S.aporteMes(null, 0);
+    let h = `<div class="kpis"><div class="kpi"><div class="rot">Hoje${op.soMinha ? ' (só a minha parte)' : ''}</div><div class="val">${brl(hojeT)}</div><div class="det">${S.itens.filter((x) => x.temSaldo && S.noTotal(x)).length} caixinhas com saldo do app${S.hojeDelaDe(null) > 0.5 ? ' · parte da Alice ' + brl(S.hojeDelaDe(null)) : ''}</div></div>
+      <div class="kpi"><div class="rot">Aporte de ${C.mesCurto(mes0)}</div><div class="val">${brl(ap0)}</div><div class="det">${S.pct(null, mes0) ? Cx.pctTexto(S.pct(null, mes0)) + ' do salário' : 'sem %'} · limite ${op.limite ? op.limite + '%' : 'sem aviso'}</div></div>
+      <div class="kpi"><div class="rot">Em ${S.alvo()} meses</div><div class="val">${brl(S.noMes(null, S.alvo()))}</div><div class="det">${op.rendimento ? 'rendimento ligado' + (op.taxa ? ' (' + String(op.taxa).replace('.', ',') + '% ao ano)' : '') : 'sem rendimento'}</div></div></div>`;
+    if (S.pctAcimaDoLimite(mes0)) h += `<div class="msg" data-cx="geral">A soma dos % do salário (${Cx.pctTexto(S.pct(null, mes0))}) passou do limite de ${op.limite}%.</div>`;
+    if (pend.n) h += `<div class="msg" data-cx="geral">${pend.semSaldo ? 'Sem saldo do app: ' + esc(pend.semSaldo) + '. ' : ''}${pend.velhos ? 'Saldo com mais de ' + Cx.DIAS_VELHO + ' dias: ' + esc(pend.velhos) + '.' : ''}</div>`;
+    h += '<div class="seg" style="margin:8px 0"><button class="btn peq" data-cx="nova">+ Nova caixinha</button><button class="btn peq" data-cx="gasto">Gasto pago por caixinha</button><button class="btn peq" data-cx="pagos">Marcar gastos pagos</button><button class="btn peq" data-cx="geral">Opções gerais</button></div>';
+    h += '<div class="cx-grade">' + S.itens.map((i) => {
+      const consumo = i.tipo === 'Consumo', saldo = i.tipo === 'Saldo', st = S.statusMeta(i), dias = S.diasDoSaldo(i);
+      const sel = t.sel === i.nome ? ' sel' : '', hojeV = S.parte(i.hoje, i.hojeDela);
+      return `<div class="cx-card${sel}" data-cx="sel:${esc(i.nome)}"><div class="cx-n">${esc(i.nome)}<span class="etq">${esc(i.tipo || 'Reserva?')}</span>${i.emerg ? '<span class="etq">emergência</span>' : ''}</div>
+        <div class="cx-v">${i.temSaldo ? brl(hojeV) : '<span class="ruim">sem saldo</span>'}</div>
+        <div class="det">${i.temSaldo ? (i.soGuardado ? 'só o guardado' : 'app ' + C.dataBR(i.saldoEm).slice(0, 5)) + ' · ' + (dias <= 0 ? 'hoje' : dias + ' d') + (dias > Cx.DIAS_VELHO ? ' ⚠' : '') : 'digite o saldo do app'}${i.hojeDela > 0.5 ? ' · dela ' + brl(i.hojeDela) : ''}</div>
+        <div class="det">${saldo ? 'livre guardado' : brl(i.aporte[0]) + ' em ' + C.mesCurto(mes0) + (i.aporteProj[0] ? ' (previsto)' : ' ✓') + ' · ' + Cx.pctTexto(S.pct(i, mes0))}${st ? ' · ' + ['', 'meta batida', 'no ritmo', 'atrasada'][st] : ''}</div>${barra(C, S, i)}</div>`;
+    }).join('') + '</div>';
+    const i = itemSel(C, S);
+    if (i) h += detalhe(C, S, i, Cx);
+    else h += '<p class="det" style="margin-top:8px">Toque numa caixinha para ver o saldo, os próximos aportes e as ações.</p>';
+    return h;
+  }
+  function detalhe(C, S, i, Cx) {
+    const { esc, brl } = C, op = S.op, mes0 = S.cur, nome = esc(i.nome), alvo = S.alvoDe(i, S.alvo()), ana = S.analiseMeta(i);
+    const consumo = i.tipo === 'Consumo', saldoT = i.tipo === 'Saldo';
+    let h = `<section class="painel"><h2>${nome} · ${esc(i.tipo || 'Reserva (tipo não definido)')}</h2>`;
+    if (i.temSaldo) {
+      h += `<div class="decomp"><div><span>Saldo hoje (calculado)</span><span>${brl2(C, i.hoje)}</span></div>`;
+      if (i.hojeDela > 0.5) h += `<div><span>… sua parte / parte da Alice</span><span>${brl2(C, i.hoje - i.hojeDela)} / ${brl2(C, i.hojeDela)}</span></div>`;
+      if (!i.soGuardado) h += `<div><span>Saldo do app digitado</span><span>${brl2(C, i.saldo)} em ${C.dataBR(i.saldoEm)} (${S.diasDoSaldo(i)} d)</span></div>`;
+      if (i.temDif) h += `<div><span>Última conferência</span><span>${Math.abs(i.dif) < 1 ? '✓ bateu' : (i.dif > 0 ? 'veio ' + brl2(C, i.dif) + ' acima' : 'veio ' + brl2(C, -i.dif) + ' abaixo')}</span></div>`;
+      if (!consumo) h += `<div><span>Em ${C.mesCurto(S.meses[alvo])}</span><span>${brl(S.parte(i.serie[alvo], i.serieDela[alvo]))}${S.rendimentoAte(i, alvo) > 0.5 ? ' (rende ' + brl(S.rendimentoAte(i, alvo)) + ')' : ''}</span></div>`;
+      h += '</div>';
+    } else h += '<p class="det">Sem saldo do app: a projeção mostra só o que entra a partir de hoje. Digite o saldo para ter o “hoje”.</p>';
+    if (ana.tem) h += `<div class="cx-meta ${ana.estado === 1 ? 'ok' : ana.estado === -1 ? 'ruim' : ''}" style="white-space:pre-line">Meta ${brl(i.meta)}${i.metaAte ? ' até ' + C.mesCurto(i.metaAte) : ''} · ${esc(ana.linha1)}${ana.linha2 ? '\n' + esc(ana.linha2) : ''}</div>`;
+    if (!saldoT) {
+      h += '<h2 style="margin-top:10px">Próximos aportes</h2><div class="rolar"><table><tr><th>Mês</th><th>%</th><th>Seu</th>' + (i.delaModo ? '<th>Alice</th>' : '') + '<th>Saldo no fim</th></tr>';
+      for (let k = 0; k < 6; k++) {
+        const mk = S.meses[k]; if (mk < i.criada) continue;
+        const feito = i.aporte[k] > 0.5 && !i.aporteProj[k];
+        h += `<tr><td>${C.mesCurto(mk)}</td><td>${Cx.pctTexto(S.pct(i, mk))}</td><td class="${feito ? 'ok' : ''}">${feito ? '✓ ' : ''}${brl2(C, i.aporte[k])}${i.aporteProj[k] ? ' <small>previsto</small>' : ''}</td>${i.delaModo ? `<td>${brl2(C, i.delaMes[k])}${i.delaProj[k] ? ' <small>previsto</small>' : ''}</td>` : ''}<td>${consumo ? '·' : brl(S.parte(i.serie[k], i.serieDela[k]))}</td></tr>`;
+      }
+      h += '</table></div>';
+      const sd = S.saidasDe(i);
+      if (sd.length) h += `<p class="det">Saídas planejadas: ${sd.map((x) => C.mesCurto(x.mes) + ' ' + brl(x.v) + (x.desc ? ' (' + esc(x.desc) + ')' : '')).join(' · ')}</p>`;
+    }
+    h += `<div class="seg" style="margin-top:8px"><button class="btn pri" data-cx="saldo">Atualizar saldo</button>${saldoT ? '<button class="btn" data-cx="moversaldo">Guardar / tirar</button>' : '<button class="btn" data-cx="avulso">Guardar mais</button>'}${saldoT ? '' : '<button class="btn" data-cx="pct">% do salário</button><button class="btn" data-cx="meta">Meta</button>'}<button class="btn" data-cx="ajustes">Ajustes</button>${saldoT ? '' : '<button class="btn" data-cx="saidas">Saídas planejadas</button>'}</div>
+      <div class="seg" style="margin-top:6px"><button class="btn peq" data-cx="sobe">↑</button><button class="btn peq" data-cx="desce">↓</button><button class="btn peq" data-cx="renomear">Renomear</button><button class="btn peq perigo" data-cx="desativar">Desativar</button></div></section>`;
+    return h;
+  }
+  const brl2 = (C, v) => { v = Math.round((v || 0) * 100) / 100; return (v < 0 ? '−R$ ' : 'R$ ') + Math.abs(v).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); };
+
+  // ---------- aba Aportes ----------
+  function linhasAportes(C, S) {
+    const Cx = X(), rows = [], hoje = C.E.hoje;
+    for (let k = -AP_ANTES; k <= AP_DEPOIS; k++) {
+      const mes = somaMes(S.cur, k);
+      S.itens.forEach((i) => {
+        if (mes < i.criada) return;
+        const prev = Math.round(S.pct(i, mes) * S.base(mes) * 100) / 100, lanc = S.meuLancado(i, mes);
+        if (prev > 0.004 || lanc > 0.004) {
+          const ad = S.meuAdiantado(i, mes);
+          rows.push({ mes, nome: i.nome, tipo: 'eu', prev, feito: lanc > 0.004, valor: lanc > 0.004 ? lanc : prev, data: ad ? ad.d : '', pct: S.pct(i, mes),
+            sit: ad ? 'transferido ' + C.dataBR(ad.d).slice(0, 5) : lanc > 0.004 ? 'lançado' : aFazer(mes, S.cur) });
+        }
+        let tem = i.delaModo !== Cx.D_NAO && i.delaDesde !== '' && mes >= i.delaDesde;
+        const reg = S.delaRegistrado(i, mes); let p = 0;
+        if (tem) p = Math.round(S.valorDela(i, mes) * 100) / 100;
+        if (p > 0.004 || reg) {
+          const dr = reg ? S.delaDataReal(i, mes) : '';
+          rows.push({ mes, nome: i.nome, tipo: 'dela', prev: p, feito: !!reg, valor: reg ? reg.v : p, data: dr, pct: null, sit: reg ? (dr ? 'depositou ' + C.dataBR(dr).slice(0, 5) : 'registrado') : aFazer(mes, S.cur) });
+        }
+      });
+    }
+    rows.forEach((r) => { r.feito0 = r.feito; r.valor0 = Math.round(r.valor * 100) / 100; r.data0 = r.data; r.pct0 = r.pct; });
+    return rows;
+  }
+  const aFazer = (mes, cur) => (mes < cur ? 'não marcado' : mes === cur ? 'a fazer este mês' : 'previsto');
+  function lerAportesDoDom(C) {
+    const t = T(C); if (!t.ap) return;
+    t.ap.forEach((r, n) => {
+      const v = document.querySelector(`[data-cxin="apv:${n}"]`), d = document.querySelector(`[data-cxin="apd:${n}"]`), p = document.querySelector(`[data-cxin="app:${n}"]`);
+      if (v) { const x = ler(v.value); if (isFinite(x)) r.valor = x; }
+      if (d) r.data = d.value;
+      if (p) { const x = ler(p.value); if (isFinite(x) && Math.abs(x - Math.round(r.pct * 1000) / 10) > 0.0001) { r.pct = x / 100; r.pctEd = true; } }
+    });
+  }
+  function abaAportes(C, S) {
+    const { esc } = C, t = T(C), Cx = X();
+    if (!t.ap) t.ap = linhasAportes(C, S);
+    const hoje = S.cur, feitos = t.ap.filter((r) => r.mes === hoje && r.feito).length, doMes = t.ap.filter((r) => r.mes === hoje).length, atras = t.ap.filter((r) => r.mes < hoje && !r.feito).length;
+    let h = `<div class="sub">Este mês: ${feitos} de ${doMes} ${doMes === 1 ? 'feito' : 'feitos'}${atras ? ' · ' + atras + (atras === 1 ? ' mês passado sem marcar' : ' meses passados sem marcar') : ''}. Marque quando transferir (o aporte só vira lançamento aí), ajuste % (vale do mês em diante), valor e data, e Grave.</div>`;
+    if (!t.ap.length) return h + '<p class="det">Nenhum aporte previsto nem lançado nestes meses.</p>';
+    h += '<div class="rolar"><table class="cx-ap"><tr><th>Mês</th><th>Caixinha</th><th>Quem</th><th>%</th><th>Previsto</th><th>Feito</th><th>Valor</th><th>Data</th><th>Situação</th></tr>';
+    t.ap.forEach((r, n) => {
+      const mudou = r.feito !== r.feito0, sit = mudou ? (r.feito ? 'marcar ao gravar' : 'desmarcar ao gravar') : r.sit;
+      const cls = mudou ? 'dest' : r.feito ? 'ok' : r.sit === 'não marcado' ? 'ruim' : '';
+      const pctCel = r.tipo === 'eu' ? (r.mes >= S.cur ? `<input class="campo" size="4" data-cxin="app:${n}" value="${String(Math.round(r.pct * 1000) / 10).replace('.', ',')}">` : Cx.pctTexto(r.pct)) : '–';
+      h += `<tr class="${r.mes < S.cur ? 'passado' : ''}"><td>${C.mesCurto(r.mes)}</td><td>${esc(r.nome)}</td><td>${r.tipo === 'eu' ? 'Eu' : 'Alice'}</td><td>${pctCel}</td><td>${r.prev > 0 ? brl2(C, r.prev) : '–'}</td>
+        <td><button class="cx-marca${r.feito ? ' on' : ''}" data-cx="marca:${n}" aria-label="${r.tipo === 'eu' ? 'Transferi' : 'Ela depositou'}">${r.feito ? '☑' : '☐'}</button></td>
+        <td><input class="campo" size="8" inputmode="decimal" data-cxin="apv:${n}" value="${txtNum(r.valor)}"></td><td><input class="campo" type="date" data-cxin="apd:${n}" value="${r.data || ''}"></td><td class="${cls}">${esc(sit)}</td></tr>`;
+    });
+    return h + '</table></div><div class="seg" style="margin-top:8px"><button class="btn pri" data-cx="ap:gravar">Gravar</button><button class="btn" data-cx="ap:desfazer">Desfazer</button></div>';
+  }
+  function gravarAportes(C) {
+    const t = T(C), Cx = X(); lerAportesDoDom(C);
+    let S = carregar(C), erros = [], nPct = 0, n = 0;
+    t.ap.forEach((r) => {                                          // % primeiro (como no VBA): vale do mês em diante, com os meses que repetiam o antigo
+      if (!r.pctEd) return;
+      const it = S.itens.find((x) => x.nome === r.nome);
+      if (!it || !(r.pct >= 0 && r.pct <= 1)) { erros.push(r.nome + ' ' + Cx.rotuloMes(r.mes) + ': % não entendido'); return; }
+      const ex = S.mesesParaCopiar(it, r.mes, r.pct);
+      Cx.salvarPct(S, it, r.mes, r.pct, ex.meses); nPct++; S = carregar(C);
+    });
+    t.ap.forEach((r) => {
+      let d = r.data || '', valor = r.valor; if (!(valor > 0)) valor = r.prev;
+      let mudouLinha = r.feito !== r.feito0;
+      if (r.feito && !mudouLinha) mudouLinha = Math.abs(valor - r.valor0) > 0.004 || (d !== r.data0 && d !== '');
+      if (!mudouLinha) return;
+      S = carregar(C);
+      const it = S.itens.find((x) => x.nome === r.nome); let m = '';
+      if (!it) m = 'caixinha não encontrada';
+      else if (r.tipo === 'eu') m = r.feito ? Cx.adiantarMeu(S, it, r.mes, valor, d || C.E.hoje) : Cx.adiantarMeu(S, it, r.mes, r.valor0, '');
+      else if (r.feito) Cx.salvarDelaMes(S, it, r.mes, valor, d || C.E.hoje, true); else Cx.apagarDelaMes(S, it, r.mes);
+      if (m) erros.push(r.nome + ' ' + Cx.rotuloMes(r.mes) + ': ' + m); else n++;
+    });
+    t.ap = null;
+    if (!n && !nPct && !erros.length) { msg(C, 'Nada mudou.'); C.render(); return; }
+    msg(C, [nPct ? nPct + (nPct === 1 ? ' % mudado' : ' % mudados') : '', n ? n + (n === 1 ? ' aporte gravado' : ' aportes gravados') : '', erros.length ? 'Não deu certo: ' + erros.join('; ') : ''].filter(Boolean).join(', ') + '.');
+    C.mudou();
+  }
+
+  // ---------- aba Planejar % ----------
+  function ppEstado(C, S) {
+    const t = T(C), PP = PPm();
+    if (!t.pp || t.pp.cx !== S.itens.length) {
+      const P = PP.carregar(C.E.dados, C.E.res, S);
+      t.pp = { P, e: PP.novoEstado(P, C.E.dados), cx: S.itens.length };
+    } else t.pp.P = PP.carregar(C.E.dados, C.E.res, S);
+    return t.pp;
+  }
+  function abaPlanejar(C, S) {
+    const { esc, brl } = C, Cx = X(), PP = PPm(), st = ppEstado(C, S), P = st.P, e = st.e, mM = P.ch.indexOf(e.inicio);
+    const pc = (j) => Cx.pctTexto(e.pctSim[j]);
+    const sob = PP.sobra(P, e, mM);
+    let h = `<div class="sub">Próximos 12 meses. Mexa nos % e veja quanto sobra; o % novo vale do mês escolhido em diante (nos meses que repetiam o antigo). <a href="#" data-ir="config">Gastos planejados (Config)</a></div>
+      <div class="cx-hero"><div><div class="rot">Renda em ${C.mesCurto(e.inicio)}</div><b>${brl(P.rendaM[mM])}</b></div><div><div class="rot">Sobra</div><b class="${sob < -0.5 ? 'ruim' : 'ok'}">${brl(sob)}</b></div>
+      <label>A partir de <select data-cxin="pp:inicio">${P.ch.map((m) => `<option value="${m}"${m === e.inicio ? ' selected' : ''}>${C.mesCurto(m)}</option>`).join('')}</select></label></div>`;
+    const lin = (j, nome) => {
+      const mud = PP.mudou(P, e, j), v = PP.valor(P, e, j, mM);
+      return `<div class="vi"><div class="d"><div>${esc(nome)}${mud ? ' <small class="dest">era ' + Cx.pctTexto(P.pctAtual(j, e.inicio)) + '</small>' : ''}</div><div>${brl(v)} em ${C.mesCurto(e.inicio)}</div></div>
+        ${j === 0 ? `<span class="det">${pc(0)} (só simula; o % mora na Renda)</span>` : ''}<button class="btn peq" data-cx="pp:menos:${j}">−</button><input class="campo" size="4" data-cxin="pp:pct:${j}" value="${String(Math.round(e.pctSim[j] * 1000) / 10).replace('.', ',')}">%<button class="btn peq" data-cx="pp:mais:${j}">+</button></div>`;
+    };
+    h += '<h2 style="margin-top:10px">Você decide</h2>' + lin(0, 'Investir') + S.itens.map((it, k) => lin(k + 1, it.nome)).join('');
+    const cm = PP.consumo(P, e, mM), tip = P.tipico, ess = P.essencial;
+    let nota = '';
+    if (tip <= 0) nota = 'Sem histórico de consumo (menos de 3 meses): escolha um % em Meu %.';
+    else if (!e.consMeu) nota = `Típico ${brl(tip)} (mediana de 12 meses) · Essencial ${brl(ess)} (só o que precisava)`;
+    else if (ess > 0 && cm < ess - 0.5) nota = `Abaixo do essencial (${brl(ess)}): só cortando coisas necessárias. Não dá para contar com isso.`;
+    else if (cm < tip - 0.5) nota = `Corta ${brl(tip - cm)}/mês dos não essenciais. Faixa possível: ${brl(ess)} a ${brl(tip)}.`;
+    else nota = `Acima do típico (${brl(tip)}). Essencial ${brl(ess)}.`;
+    h += `<h2 style="margin-top:10px">Já comprometido em ${C.mesCurto(e.inicio)}</h2><div class="decomp"><div><span>Assinaturas</span><span>${brl(P.assin[mM])}</span></div><div><span>Parcelas</span><span>${brl(P.parc[mM])}</span></div><div><span>Gastos planejados</span><span>${brl(P.plan[mM])}</span></div>
+      <div><span>Consumo (${e.consMeu ? 'Meu ' + Cx.pctTexto(e.consPct) + ' do salário' : 'típico'})</span><span>${brl(cm)}</span></div></div>
+      <div class="seg" style="margin:6px 0"><button class="btn peq${!e.consMeu ? ' pri' : ''}" data-cx="pp:cons:tipico"${tip > 0 ? '' : ' disabled'}>Típico</button><button class="btn peq${e.consMeu ? ' pri' : ''}" data-cx="pp:cons:meu">Meu %</button><button class="btn peq" data-cx="pp:cons:menos">−</button><button class="btn peq" data-cx="pp:cons:mais">+</button></div><p class="det" style="margin-top:0">${esc(nota)}</p>`;
+    h += '<h2 style="margin-top:10px">12 meses</h2><div class="rolar"><table><tr><th>Mês</th><th>Renda</th><th>Investir</th><th>Caixinhas</th><th>Contas</th><th>Consumo</th><th>Sobra</th></tr>';
+    const neg = [];
+    for (let m = 0; m < 12; m++) {
+      const s = PP.sobra(P, e, m); if (s < -0.5) neg.push(C.mesCurto(P.ch[m]) + ' (' + brl(s) + ')');
+      h += `<tr class="${P.ch[m] === e.inicio ? 'sel' : ''}"><td>${C.mesCurto(P.ch[m])}</td><td>${brl(P.rendaM[m])}</td><td>${brl(PP.valor(P, e, 0, m))}</td><td>${brl(PP.caixinhas(P, e, m))}</td><td>${brl(PP.contas(P, m))}</td><td>${brl(PP.consumo(P, e, m))}</td><td class="${s < -0.5 ? 'ruim' : ''}">${brl(s)}</td></tr>`;
+    }
+    h += '</table></div>' + (neg.length ? `<p class="det ruim">Meses no vermelho: ${neg.join(' · ')}.</p>` : '<p class="det">Nenhum mês no vermelho com este plano.</p>');
+    const nMud = e.pctSim.filter((_, j) => PP.mudou(P, e, j)).length;
+    h += `<div class="seg" style="margin-top:8px"><button class="btn pri" data-cx="pp:salvar">Salvar${nMud ? ' (' + nMud + ' ' + (nMud === 1 ? 'mudança' : 'mudanças') + ')' : ''}</button><button class="btn" data-cx="pp:desfazer">Desfazer</button></div>`;
+    return h;
+  }
+  function ppAcao(C, a) {
+    const t = T(C), PP = PPm(), S = carregar(C), st = ppEstado(C, S), P = st.P, e = st.e, p = a.split(':');
+    if (p[0] === 'mais' || p[0] === 'menos') PP.passo(e, +p[1], p[0] === 'mais' ? 1 : -1);
+    else if (p[0] === 'cons') { PP.mudarConsumo(P, e, p[1]); PP.salvarConsumo(C.E.dados, e); C.E.dados.atualizadoEm = new Date().toISOString(); C.mudou(); return; }
+    else if (p[0] === 'desfazer') { for (let j = 0; j <= P.nCx; j++) e.pctSim[j] = P.pctAtual(j, e.inicio); msg(C, 'Voltou para os % em vigor (o consumo escolhido continua).'); }
+    else if (p[0] === 'salvar') {
+      const r = PP.salvar(P, e, C.E.dados);
+      if (r.erro) { alert(r.msg); return; }
+      t.pp = null; msg(C, r.n ? r.msg + ' Os meses seguintes que repetiam o % antigo mudam junto. Investir não é gravado aqui (aba Renda).' : 'Nada mudou para salvar (o consumo escolhido já fica guardado).'); C.mudou(); return;
+    }
+    C.render();
+  }
+
+  // ================= diálogos =================
+  function dialogo(C, html, onSubmit, largo) {
+    const d = C.$('#dlg'); d.className = largo ? 'largo' : '';
+    d.innerHTML = html; d.showModal();
+    const f = d.querySelector('form'), bc = d.querySelector('[data-fecha]');
+    if (bc) bc.onclick = () => d.close();
+    if (f) f.onsubmit = (ev) => { ev.preventDefault(); if (onSubmit(new FormData(f), d) !== false) { if (d.open) d.close(); } };
+    return d;
+  }
+  const botoes = (ok) => `<div class="botoes"><button type="button" class="btn" data-fecha>Cancelar</button><button class="btn pri">${ok || 'Salvar'}</button></div>`;
+
+  function dlgSaldo(C, S, i) {
+    const Cx = X(), { esc } = C, rec = S.aportesRecentes(i);
+    dialogo(C, `<form class="form" method="dialog"><h3>${esc(i.nome)} · saldo do app</h3><p class="det">${i.temSaldo ? 'Último: ' + brl2(C, i.saldo) + ' em ' + C.dataBR(i.saldoEm) + '. Pelas contas, hoje ≈ ' + brl2(C, i.hoje) + '.' : 'Digite o saldo que aparece no app do banco para esta caixinha.'}</p>
+      <label>Saldo hoje (R$)<input name="v" inputmode="decimal" required value="${i.temSaldo ? txtNum(i.saldo) : ''}"></label>
+      ${rec.tem ? `<label>O aporte de ${rec.quando} (${brl2(C, rec.total)}) já aparece nesse saldo do app?<select name="ja"><option value="s">Sim, já está no saldo</option><option value="n">Não, ainda vai entrar (eu somo ao saldo)</option></select></label>` : ''}${botoes()}</form>`, (f) => {
+      let v = ler(f.get('v'));
+      if (!isFinite(v) || v < 0) { alert('Digite o saldo em reais, ex.: 1.234,56'); return false; }
+      let obs = '';
+      if (rec.tem && f.get('ja') === 'n') { v += rec.total; obs = 'inclui ' + brl2(C, rec.total) + ' do aporte de ' + rec.quando + ' que ainda ia entrar'; }
+      const conf = Cx.conferirSaldo(S, i, v), r = Cx.salvarSaldo(S, i, v, obs, conf.dif);
+      let m = i.nome + ': ' + brl2(C, v) + ' salvo.';
+      if (i.tipo === 'Saldo' && i.temSaldo) m += r.rendimento >= 0.01 ? ' Rendimento ' + brl2(C, r.rendimento) + ' entrou no livre (Outras entradas).' : (r.rendimento <= -0.01 ? ' Ficou ' + brl2(C, -r.rendimento) + ' abaixo do guardado: faltou registrar uma retirada?' : '');
+      if (conf.dif !== undefined) m += Math.abs(conf.dif) < 1 ? ' Bateu com o calculado.' : ' Calculado: ' + brl2(C, conf.esperado) + ' (' + (conf.dif > 0 ? '+' : '−') + brl2(C, Math.abs(conf.dif)) + ').';
+      msg(C, m); C.mudou();
+    });
+  }
+  function dlgValor(C, S, i, titulo, nota, ok, fn) {
+    dialogo(C, `<form class="form" method="dialog"><h3>${C.esc(i.nome)}</h3><p class="det">Saldo hoje ${brl2(C, i.hoje)}${i.aporte[0] > 0.5 ? ' · aporte do mês ' + brl2(C, i.aporte[0]) + ' (continua previsto)' : ''}.<br>${C.esc(nota)}</p><label>${C.esc(titulo)}<input name="v" inputmode="decimal" required></label>${botoes(ok)}</form>`, (f) => {
+      const v = Math.round(ler(f.get('v')) * 100) / 100;
+      if (!isFinite(v) || v === 0) { alert('Valor inválido.'); return false; }
+      return fn(v);
+    });
+  }
+  function dlgMeta(C, S, i) {
+    dialogo(C, `<form class="form" method="dialog"><h3>${C.esc(i.nome)} · meta</h3><div class="lado"><label>Meta (R$, vazio apaga)<input name="v" inputmode="decimal" value="${i.meta ? txtNum(i.meta) : ''}"></label><label>Até (mês, opcional)<input name="m" type="month" value="${i.metaAte || ''}"></label></div>${botoes()}</form>`, (f) => {
+      const v = f.get('v').trim() === '' ? 0 : ler(f.get('v'));
+      if (!isFinite(v)) { alert('Meta inválida.'); return false; }
+      X().salvarMeta(S, i, v, f.get('m') || ''); msg(C, v > 0 ? 'Meta de ' + i.nome + ' salva.' : 'Meta de ' + i.nome + ' apagada.'); C.mudou();
+    });
+  }
+  function dlgAjustes(C, S, i) {
+    const Cx = X(), { esc } = C, o = S.op;
+    const opt = (v, t, sel) => `<option value="${esc(v)}"${sel ? ' selected' : ''}>${esc(t)}</option>`;
+    dialogo(C, `<form class="form" method="dialog"><h3>${esc(i.nome)} · ajustes</h3>
+      <label>Tipo<select name="tipo">${opt('', 'Não definido (vale Reserva)', !i.tipo)}${TIPOS.map(([v, t]) => opt(v, t, i.tipo === v)).join('')}</select></label>
+      <label>Custo de vida<select name="cv">${opt('', 'Patrimônio (pendente, se vazio)', !i.custoVida)}${Cx.CLASSES_CV.map((c) => opt(c, c, i.custoVida === c)).join('')}</select></label>
+      <label style="display:flex;gap:8px;align-items:center"><input type="checkbox" name="em"${i.emerg ? ' checked' : ''} style="width:auto"> Reserva de emergência (conta na Saúde)</label>
+      <label>Rende % ao ano (líquido, vazio = o geral)<input name="taxa" inputmode="decimal" value="${i.temTaxa ? txtNum(i.taxaCx) : ''}"></label>
+      <h2 style="margin-top:4px">Parte da Alice</h2>
+      <div class="lado"><label>Como ela aporta<select name="dm">${opt(0, 'Não tem', i.delaModo === 0)}${opt(1, 'Mesmo % que o meu', i.delaModo === 1)}${opt(2, '% próprio da renda dela', i.delaModo === 2)}${opt(3, 'R$ fixo por mês', i.delaModo === 3)}</select></label>
+      <label>Valor (% ou R$)<input name="dv" inputmode="decimal" value="${i.delaModo === 2 ? txtNum(i.delaValor * 100) : i.delaModo === 3 ? txtNum(i.delaValor) : ''}"></label></div>
+      <label>Desde (mês)<input name="dd" type="month" value="${i.delaDesde || ''}"></label>${botoes()}</form>`, (f) => {
+      let tx = f.get('taxa').trim() === '' ? NaN : ler(f.get('taxa')), tem = f.get('taxa').trim() !== '';
+      if (tem && (!isFinite(tx) || tx < 0 || tx >= 50)) { alert('Rende ao ano: digite em % já sem IR, ex.: 11,5 (vazio = o geral).'); return false; }
+      const modo = +f.get('dm'); let dv = 0;
+      if (modo === 2) { dv = ler(f.get('dv')); if (!isFinite(dv) || dv <= 0 || dv > 100) { alert('Digite o % da renda dela, ex.: 10'); return false; } dv /= 100; }
+      if (modo === 3) { dv = ler(f.get('dv')); if (!isFinite(dv) || dv <= 0) { alert('Digite quanto ela põe por mês, ex.: 600'); return false; } }
+      if (modo !== 0 && !f.get('dd')) { alert('Escolha desde que mês ela aporta.'); return false; }
+      Cx.salvarTipo(S, i, f.get('tipo')); Cx.salvarCustoVida(S, i, f.get('cv')); Cx.salvarEmergencia(S, i, f.get('em') === 'on'); Cx.salvarTaxa(S, i, tem, tx);
+      if (tem && !o.rendimento) { Cx.definirTaxa(C.E.dados, 0); Cx.definirRendimento(C.E.dados, true); }        // taxa própria só vale com o rendimento ligado
+      Cx.salvarDela(S, i, modo, dv, f.get('dd') || '');
+      msg(C, 'Ajustes de ' + i.nome + ' salvos.'); C.mudou();
+    });
+  }
+  function dlgGeral(C, S) {
+    const Cx = X(), o = S.op, dd = C.E.dados, opt = (v, t, sel) => `<option value="${v}"${sel ? ' selected' : ''}>${t}</option>`;
+    dialogo(C, `<form class="form" method="dialog"><h3>Opções gerais das caixinhas</h3>
+      <div class="lado"><label>Rendimento geral (% ao ano líquido, vazio = não rende)<input name="taxa" inputmode="decimal" value="${o.rendimento && o.taxa ? txtNum(o.taxa) : ''}"></label><label>Aviso: soma dos % do salário acima de (0 = sem aviso)<input name="lim" inputmode="decimal" value="${o.limite}"></label></div>
+      <div class="lado"><label>Renda dela (R$/mês, só para projetar)<input name="renda" inputmode="decimal" value="${o.rendaDela ? txtNum(o.rendaDela) : ''}"></label><label>Dia em que ela deposita (1 a 31)<input name="dia" inputmode="numeric" value="${o.diaDela}"></label></div>
+      <div class="lado"><label>Valores<select name="parte">${opt('Total', 'Total (o que o app do banco mostra)', !o.soMinha)}${opt('Minha', 'Só a minha parte', o.soMinha)}</select></label><label>Consumo no Total<select name="cons">${opt('Não', 'Não', !o.consNoTotal)}${opt('Sim', 'Sim', o.consNoTotal)}</select></label></div>
+      <div class="lado"><label>Meses de histórico<select name="hist">${[0, 3, 6, 12].map((x) => opt(x, x + (x === 1 ? ' mês' : ' meses'), o.hist === x)).join('')}</select></label><label>Projetar até (geral)<input name="alvo" type="month" value="${o.alvo || ''}"></label></div>${botoes()}</form>`, (f) => {
+      let taxa = f.get('taxa').trim() === '' ? 0 : ler(f.get('taxa')), renda = f.get('renda').trim() === '' ? 0 : ler(f.get('renda')), dia = ler(f.get('dia')), lim = f.get('lim').trim() === '' ? 0 : ler(f.get('lim'));
+      if (!isFinite(taxa) || taxa < 0 || taxa >= 50) { alert('Rendimento: % ao ano já sem IR, ex.: 11,5 (vazio = não rende).'); return false; }
+      if (!isFinite(renda) || renda < 0) { alert('Renda dela: em reais, ex.: 3.500'); return false; }
+      if (!isFinite(dia) || dia < 1 || dia > 31 || dia !== Math.floor(dia)) { alert('Dia que ela deposita: de 1 a 31.'); return false; }
+      if (!isFinite(lim) || lim < 0 || lim > 100) { alert('Aviso: % do salário de 0 a 100 (0 = sem aviso).'); return false; }
+      ['parte', 'cons', 'hist'].forEach((k) => Cx.definirOpcao(dd, k, f.get(k)));
+      Cx.definirOpcao(dd, 'renda', String(renda).replace(',', '.')); Cx.definirOpcao(dd, 'dia', String(dia)); Cx.definirOpcao(dd, 'limite', String(lim).replace(',', '.'));
+      Cx.definirAlvo(dd, f.get('alvo') || ''); Cx.definirTaxa(dd, taxa);
+      Cx.definirRendimento(dd, taxa > 0 || S.itens.some((x) => x.temTaxa));                                       // taxa própria só vale com o rendimento ligado
+      msg(C, 'Opções gerais salvas.'); C.mudou();
+    });
+  }
+  function dlgPct(C, S, i) {
+    const Cx = X(), meses = []; for (let k = -2; k <= 12; k++) meses.push(somaMes(S.cur, k));
+    const html = (mes) => { const p = S.pct(i, mes), o = S.pctDe(i.nome, mes).origem;
+      return `<form class="form" method="dialog"><h3>${C.esc(i.nome)} · % do salário</h3><div class="lado"><label>Mês<select name="mes" id="selPctMes">${meses.map((m) => `<option value="${m}"${m === mes ? ' selected' : ''}>${C.mesCurto(m)}</option>`).join('')}</select></label><label>% do salário<input name="p" inputmode="decimal" required value="${String(Math.round(p * 1000) / 10).replace('.', ',')}"></label></div>
+      <p class="det">= ${brl2(C, p * S.base(mes))} em ${C.mesCurto(mes)}${S.baseExtra(mes) > 0.5 ? ' (c/ ' + brl2(C, S.baseExtra(mes)) + ' de extra)' : ''}. Vale de ${C.mesCurto(mes)} em diante.${o && o !== mes ? ' Hoje vem de ' + C.mesCurto(o) + '.' : ''}<br>${Cx.rotuloMes(mes) ? C.esc(S.mudancasPct(i, Math.max(0, S.mesRel(mes)))) : ''}</p>${botoes()}</form>`; };
+    const salvar = (f) => {
+      const p = ler(f.get('p')), mes = f.get('mes');
+      if (!isFinite(p) || p < 0 || p > 100) { alert('Digite o % do salário, ex.: 4 ou 4,5'); return false; }
+      if (p > 0 && S.salario(mes) <= 0) { alert('Não achei salário na aba Renda até ' + Cx.rotuloMes(mes) + '.'); return false; }
+      const ex = S.mesesParaCopiar(i, mes, p / 100); let extras = ex.meses;
+      if (extras.length && !confirm('Usar ' + Cx.pctTexto(p / 100) + ' também em ' + ex.rotulos + '?\n\nEsses meses repetiam o valor antigo (' + Cx.pctTexto(ex.pctAntigo) + ') ou já tinham aporte lançado com ele.\nCancelar = muda só ' + Cx.rotuloMes(mes) + '.')) extras = [];
+      let m = Cx.salvarPct(S, i, mes, p / 100, extras);
+      const S2 = X().carregar(C.E.dados, C.E.res.renda, C.E.hoje);
+      if (S2.pctAcimaDoLimite(mes)) m += ' Atenção: a soma dos % (' + Cx.pctTexto(S2.pct(null, mes)) + ') passou do limite de ' + S2.op.limite + '%.';
+      msg(C, m); C.mudou();
+    };
+    const d = dialogo(C, html(S.cur), salvar);
+    const troca = (ev) => {                                           // mudou o mês: mostra o % em vigor dele
+      d.innerHTML = html(ev.target.value);
+      d.querySelector('[data-fecha]').onclick = () => d.close();
+      d.querySelector('form').onsubmit = (e2) => { e2.preventDefault(); if (salvar(new FormData(e2.target)) !== false) d.close(); };
+      d.querySelector('#selPctMes').onchange = troca;
+    };
+    d.querySelector('#selPctMes').onchange = troca;
+  }
+  function dlgSaidas(C, S, i) {
+    const Cx = X(), sd = S.saidasDe(i), meses = []; for (let k = 0; k <= 36; k++) meses.push(somaMes(S.cur, k));
+    const d = dialogo(C, `<form class="form" method="dialog"><h3>${C.esc(i.nome)} · saídas planejadas</h3><p class="det">Mês sem resgate lançado usa a saída planejada na projeção.</p>
+      ${sd.length ? sd.map((x, n) => `<div class="vi"><div class="d"><div>${C.mesCurto(x.mes)} · ${brl2(C, x.v)}</div><div>${C.esc(x.desc)}</div></div><button type="button" class="btn peq perigo" data-rm="${n}">Remover</button></div>`).join('') : '<p class="det">Nenhuma saída planejada.</p>'}
+      <div class="lado"><label>Mês<select name="mes">${meses.map((m) => `<option value="${m}">${C.mesCurto(m)}</option>`).join('')}</select></label><label>Valor (R$)<input name="v" inputmode="decimal"></label></div><label>Descrição<input name="desc"></label>
+      <div class="botoes"><button type="button" class="btn" data-fecha>Fechar</button><button class="btn pri">Incluir saída</button></div></form>`, (f) => {
+      const v = ler(f.get('v')); if (!isFinite(v) || v <= 0) { alert('Digite o valor da saída.'); return false; }
+      Cx.adicionarSaida(S, i, f.get('mes'), v, f.get('desc')); msg(C, 'Saída planejada incluída em ' + i.nome + '.'); C.mudou();
+    });
+    d.querySelectorAll('[data-rm]').forEach((b) => { b.onclick = () => { Cx.removerSaida(S, i, +b.dataset.rm); d.close(); msg(C, 'Saída removida.'); C.mudou(); }; });
+  }
+  function dlgNova(C, S) {
+    const Cx = X();
+    dialogo(C, `<form class="form" method="dialog"><h3>Nova caixinha</h3><label>Nome<input name="n" required autocomplete="off"></label><p class="det">Criada em ${C.mesCurto(C.E.hoje.slice(0, 7))}. Se existir uma desativada com o mesmo nome, ela é reativada.</p>${botoes('Criar')}</form>`, (f) => {
+      const n = f.get('n').trim(), sit = Cx.situacaoNome(C.E.dados, n);
+      if (!n) return false;
+      if (sit === 1) { alert('Já existe uma caixinha ativa com esse nome.'); return false; }
+      Cx.criar(C.E.dados, n, C.E.hoje); T(C).sel = n; msg(C, sit === 2 ? n + ' reativada a partir de ' + Cx.rotuloMes(C.E.hoje.slice(0, 7)) + '.' : n + ' criada. Digite o saldo do app e defina o % do salário.'); C.mudou();
+    });
+  }
+  function dlgRenomear(C, S, i) {
+    const Cx = X();
+    dialogo(C, `<form class="form" method="dialog"><h3>Renomear ${C.esc(i.nome)}</h3><label>Novo nome<input name="n" required value="${C.esc(i.nome)}"></label><p class="det">Muda no cadastro, no histórico de %, nos ${S.contarLancamentos(i)} lançamentos da caixinha e nas abas da Alice, saídas e saldo.</p>${botoes()}</form>`, (f) => {
+      const n = f.get('n').trim(); if (!n || n === i.nome) return;
+      if (Cx.situacaoNome(C.E.dados, n) && n.toLowerCase() !== i.nome.toLowerCase()) { alert('Já existe uma caixinha com esse nome.'); return false; }
+      Cx.renomear(S, i, n); T(C).sel = n; msg(C, i.nome + ' → ' + n + '.'); C.mudou();
+    });
+  }
+  function dlgDesativar(C, S, i) {
+    const Cx = X(), mes = S.cur, rs = S.resumoDesativar(i, mes), jaFeitos = S.aportesJaFeitos(i, mes);
+    dialogo(C, `<form class="form" method="dialog"><h3>Desativar ${C.esc(i.nome)}</h3><p class="det">A partir de ${C.mesCurto(mes)}: tira os % e apaga ${rs.n} aporte(s) lançado(s) (${brl2(C, rs.soma)}). Meses anteriores ficam intactos. O saldo do app não some: reative quando quiser.</p>
+      ${jaFeitos.length ? '<p class="det">Estes aportes têm data até hoje e podem já ter sido feitos. Marque os que já foram (ficam lançados):</p>' + jaFeitos.map((x, n) => `<label style="display:flex;gap:8px;align-items:center"><input type="checkbox" name="m${n}" style="width:auto"> ${C.mesCurto(x.mes)} · ${brl2(C, x.valor)} em ${C.dataBR(x.d).slice(0, 5)}</label>`).join('') : ''}${botoes('Desativar')}</form>`, (f) => {
+      const manter = {}; jaFeitos.forEach((x, n) => { if (f.get('m' + n) === 'on') manter[x.mes] = true; });
+      const m = Cx.desativar(S, i, mes, manter); T(C).sel = ''; msg(C, m); C.mudou();
+    });
+  }
+  function dlgGasto(C, S) {
+    const E = C.E, { esc } = C, cands = S.itens.filter((x) => x.tipo !== 'Saldo');
+    dialogo(C, `<form class="form" method="dialog"><h3>Gasto pago por caixinha</h3><p class="det">Grava a compra (a parte da caixinha leva “caixinha: nome”) e um “Resgate: nome” no mesmo dia, que anula a parte da caixinha no orçamento do mês.</p>
+      <label>Caixinha<select name="cx">${cands.map((x) => `<option${x.nome === T(C).sel ? ' selected' : ''}>${esc(x.nome)}</option>`).join('')}</select></label>
+      <label>Descrição<input name="desc" required autocomplete="off"></label>
+      <div class="lado"><label>Valor total (R$)<input name="vt" inputmode="decimal" required></label><label>Parte da caixinha (R$)<input name="vc" inputmode="decimal" placeholder="vazio = tudo"></label></div>
+      <div class="lado"><label>Data<input name="data" type="date" required value="${E.hoje}"></label><label>Forma<select name="forma">${FORMAS_PAGTO.map((f) => `<option>${f}</option>`).join('')}</select></label></div>
+      <div class="lado"><label>Precisava?<select name="prec"><option value="">—</option><option>Sim</option><option>Não</option></select></label><label>Observações<input name="obs"></label></div>${botoes('Gravar')}</form>`, (f) => {
+      const vt = ler(f.get('vt')), vc = f.get('vc').trim() === '' ? vt : ler(f.get('vc'));
+      if (!isFinite(vt) || vt <= 0 || !isFinite(vc) || vc <= 0) { alert('Valores inválidos.'); return false; }
+      const it = S.itens.find((x) => x.nome === f.get('cx'));
+      X().gastoDaCaixinha(S, it, { data: f.get('data'), desc: f.get('desc').trim(), valorTotal: vt, valorCx: vc, forma: f.get('forma'), precisava: f.get('prec'), obs: f.get('obs') });
+      msg(C, 'Salvo: ' + f.get('desc').trim() + ' · ' + brl2(C, vt) + ' · ' + brl2(C, Math.min(vc, vt)) + ' da caixinha ' + it.nome + '.'); C.mudou();
+    });
+  }
+  function dlgPagos(C) {
+    const Cx = X(), { esc } = C, E = C.E, r = Cx.sugestoesPagosPorCaixinha(E.dados, E.hoje, Mo().tipoMovimento);
+    const html = () => {
+      const q = Cx.sugestoesPagosPorCaixinha(E.dados, E.hoje, Mo().tipoMovimento);
+      let h = '<form class="form" method="dialog"><h3>Gasto pago com caixinha</h3><p class="det">Resgates dos últimos 6 meses que ainda não têm gasto marcado. Nada é marcado sem você confirmar: “Sim” grava “caixinha: nome” nas Observações do gasto.</p>';
+      if (!q.sugestoes.length && !q.semPar.length) h += '<p class="det">Nada a marcar: os resgates dos últimos 6 meses já têm gasto marcado.</p>';
+      q.sugestoes.forEach((s) => {
+        h += `<div class="painel"><div class="det">Resgate de “${esc(s.nome)}”: ${brl2(C, s.falta)} em ${C.dataBR(s.data).slice(0, 5)}. Este gasto foi pago com ele?</div>` + s.candidatos.map((k) => { const g = E.dados.gastos[k];
+          return `<div class="vi"><div class="d"><div>${esc(g.desc)} · ${brl2(C, g.valor)}</div><div>${C.dataBR(g.data).slice(0, 5)} · ${esc(g.forma)}</div></div><button type="button" class="btn peq pri" data-marca="${k}" data-nm="${esc(s.nome)}">Sim</button></div>`; }).join('') + '</div>';
+      });
+      if (q.semPar.length) h += '<p class="det">Sem gasto do mesmo valor (marque à mão com “caixinha: nome” nas Observações do gasto):<br>' + q.semPar.map((x) => esc(x.nome) + ': ' + brl2(C, x.falta) + ' em ' + C.dataBR(x.data).slice(0, 5)).join('<br>') + '</p>';
+      return h + '<div class="botoes"><button type="button" class="btn" data-fecha>Fechar</button></div></form>';
+    };
+    const d = C.$('#dlg'); d.className = 'largo';
+    const pinta = () => { d.innerHTML = html(); d.querySelector('[data-fecha]').onclick = () => d.close();
+      d.querySelectorAll('[data-marca]').forEach((b) => { b.onclick = () => { Cx.marcarPagoPorCaixinha(E.dados, +b.dataset.marca, b.dataset.nm); E.dados.atualizadoEm = new Date().toISOString(); msg(C, 'Gasto marcado como pago por ' + b.dataset.nm + '.'); pinta(); }; }); };
+    pinta(); d.showModal(); d.addEventListener('close', () => { C.mudou(); }, { once: true });
+    void r;
+  }
+
+  // ================= ações e entradas =================
+  function acao(C, a, el) {
+    const t = T(C), Cx = X(); let S;
+    if (a === 'msgfechar') { t.msg = ''; C.render(); return true; }
+    if (a.startsWith('sub:')) { lerAportesDoDom(C); t.sub = a.slice(4); t.msg = ''; if (t.sub === 'aportes') t.ap = null; if (t.sub === 'planejar') t.pp = null; C.render(); window.scrollTo && window.scrollTo(0, 0); return true; }
+    if (a.startsWith('sel:')) { const n = a.slice(4); t.sel = t.sel === n ? '' : n; C.render(); return true; }
+    if (a.startsWith('pp:')) { ppAcao(C, a.slice(3)); return true; }
+    if (a.startsWith('marca:')) { lerAportesDoDom(C); const r = t.ap[+a.slice(6)]; r.feito = !r.feito; if (r.feito && !r.data) r.data = C.E.hoje; C.render(); return true; }
+    if (a === 'ap:gravar') { gravarAportes(C); return true; }
+    if (a === 'ap:desfazer') { t.ap = null; msg(C, 'Voltou ao que está gravado.'); C.render(); return true; }
+    S = carregar(C);
+    if (a === 'nova') { dlgNova(C, S); return true; }
+    if (a === 'geral') { dlgGeral(C, S); return true; }
+    if (a === 'gasto') { dlgGasto(C, S); return true; }
+    if (a === 'pagos') { dlgPagos(C); return true; }
+    const i = itemSel(C, S); if (!i) return false;
+    if (a === 'saldo') dlgSaldo(C, S, i);
+    else if (a === 'avulso') dlgValor(C, S, i, 'Quanto você guardou a mais hoje? (R$)', 'Sai do livre e entra no saldo. Não conta como o aporte do mês.', 'Guardar', (v) => { if (v <= 0) { alert('Digite um valor positivo.'); return false; } Cx.guardarAvulso(S, i, v); msg(C, i.nome + ': guardou ' + brl2(C, v) + ' a mais (avulso).'); C.mudou(); });
+    else if (a === 'moversaldo') dlgValor(C, S, i, 'Quanto você guardou? (tirou = negativo)', 'Continua no livre: só muda o “na conta”.', 'Salvar', (v) => { Cx.moverSaldo(S, i, v); msg(C, i.nome + ': ' + (v > 0 ? 'guardou ' : 'tirou ') + brl2(C, Math.abs(v)) + '.'); C.mudou(); });
+    else if (a === 'meta') dlgMeta(C, S, i);
+    else if (a === 'ajustes') dlgAjustes(C, S, i);
+    else if (a === 'pct') dlgPct(C, S, i);
+    else if (a === 'saidas') dlgSaidas(C, S, i);
+    else if (a === 'renomear') dlgRenomear(C, S, i);
+    else if (a === 'desativar') dlgDesativar(C, S, i);
+    else if (a === 'sobe' || a === 'desce') { Cx.mover(S, i, a === 'sobe' ? -1 : 1); C.mudou(); }
+    else return false;
+    return true;
+  }
+  // campos que mudam sem botão (select do Planejar %, % digitado)
+  function entrada(C, el) {
+    const k = el.dataset.cxin, PP = PPm();
+    if (k.startsWith('pp:')) {
+      const S = carregar(C), st = ppEstado(C, S), p = k.split(':');
+      if (p[1] === 'inicio') PP.mudarInicio(st.P, st.e, el.value);
+      else if (p[1] === 'pct') { const v = ler(el.value); if (isFinite(v) && v >= 0 && v <= 100) st.e.pctSim[+p[2]] = Math.round(v * 10) / 1000; }
+      C.render(); return true;
+    }
+    if (k.startsWith('app:')) {                                         // % de um aporte: vale do mês em diante (os seguintes que repetiam o antigo mudam junto); o previsto acompanha
+      const t = T(C), n = +k.slice(4), r = t.ap[n], S = carregar(C), v = ler(el.value);
+      if (!isFinite(v) || v < 0 || v > 100) return true;
+      lerAportesDoDom(C);
+      const antigo = r.pct0, novo = v / 100;
+      let parou = false;
+      t.ap.forEach((x, m) => {
+        if (x.tipo !== 'eu' || x.nome !== r.nome || x.mes < r.mes || x.mes < S.cur || parou) return;
+        if (m !== n && Math.abs(x.pct0 - antigo) > 0.00001) { parou = true; return; }          // outro % definido mais à frente: para
+        x.pct = novo; x.pctEd = true; x.prev = Math.round(novo * S.base(x.mes) * 100) / 100;
+        if (!x.feito0 && Math.abs(x.valor - x.valor0) < 0.005) x.valor = x.prev;
+      });
+      C.render(); return true;
+    }
+    return false;
+  }
+
+  const api = { tela, acao, entrada, ler };
+  if (typeof module !== 'undefined' && module.exports) module.exports = api;
+  else root.TelaCaixinhas = api;
+})(typeof window !== 'undefined' ? window : globalThis);
+
 /* Minhas finanças — app web (porte do Gastos.xlsm). Sem framework. */
 (function () {
   'use strict';
@@ -3672,6 +5103,9 @@ window.addEventListener('DOMContentLoaded', function () {
         if (rc.feito) { salvarLocal(); agendarEnvio(); E.viradaMsg = 'Modelo do Ritmo recalibrado com ' + rc.meses + ' meses.'; }
       } catch (e) { console.error(e); }
       E.res = Motor.calcular(E.dados, E.hoje);
+      try {                                                   // Atualizar: aportes de caixinha ainda não transferidos voltam a % x base (CxSincronizarAportes)
+        if (Caixinhas.sincronizarAportes(E.dados, E.res.renda, E.hoje)) { salvarLocal(); agendarEnvio(); E.res = Motor.calcular(E.dados, E.hoje); }
+      } catch (e) { console.error(e); }
       try {                                                   // Virada: plano do mês congela sozinho (dia 7) e o mês anterior fecha
         const vr = Virada.aoAtualizar(E.dados, E.res, E.hoje, TelaVirada.agoraISO());
         if (vr.mudou) { salvarLocal(); agendarEnvio(); }
@@ -3786,9 +5220,10 @@ window.addEventListener('DOMContentLoaded', function () {
     cartao: '<svg viewBox="0 0 14 14" aria-hidden="true"><rect x="1.5" y="3" width="11" height="8" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.3"/><path d="M1.5 6h11" stroke="currentColor" stroke-width="1.3"/></svg>',
     lista: '<svg viewBox="0 0 14 14" aria-hidden="true"><path d="M2 3.5h10M2 7h10M2 10.5h10" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></svg>',
     mensal: '<svg viewBox="0 0 14 14" aria-hidden="true"><rect x="1.5" y="2.5" width="11" height="10" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.3"/><path d="M1.5 5.5h11M5 2.5V1M9 2.5V1" stroke="currentColor" stroke-width="1.3"/></svg>',
+    cx: '<svg viewBox="0 0 14 14" aria-hidden="true"><ellipse cx="7" cy="8.2" rx="5" ry="4" fill="none" stroke="currentColor" stroke-width="1.3"/><path d="M5 2.2h4M7 5.2v3" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></svg>',
     config: '<svg viewBox="0 0 14 14" aria-hidden="true"><circle cx="7" cy="7" r="2" fill="none" stroke="currentColor" stroke-width="1.3"/><path d="M7 1.5v2M7 10.5v2M1.5 7h2M10.5 7h2M3.1 3.1l1.4 1.4M9.5 9.5l1.4 1.4M3.1 10.9l1.4-1.4M9.5 4.5l1.4-1.4" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/></svg>',
   };
-  const ABAS = [['painel', 'painel', 'Painel'], ['cartoes', 'cartao', 'Cartões'], ['lancamentos', 'lista', 'Lançamentos'], ['mensal', 'mensal', 'Mensal'], ['config', 'config', 'Config']];
+  const ABAS = [['painel', 'painel', 'Painel'], ['cartoes', 'cartao', 'Cartões'], ['lancamentos', 'lista', 'Lançamentos'], ['mensal', 'mensal', 'Mensal'], ['caixinhas', 'cx', 'Caixas'], ['config', 'config', 'Config']];
 
 
   // ---------- render ----------
@@ -3807,6 +5242,7 @@ window.addEventListener('DOMContentLoaded', function () {
     else if (E.aba === 'mensal') corpo += telaMensal();
     else if (E.aba === 'config') corpo += telaConfig();
     else if (E.aba === 'virada') corpo += TelaVirada.tela(ctxVirada());
+    else if (E.aba === 'caixinhas') corpo += TelaCaixinhas.tela(ctxVirada());
     const comMes = E.aba === 'painel' || E.aba === 'lancamentos';
     root.innerHTML = `<header class="topo"><h1>Minhas finanças</h1>${comMes ? seletorMes() : ''}</header>
       <div class="cons">${lateral()}<div class="principal">${corpo}
@@ -3833,7 +5269,7 @@ window.addEventListener('DOMContentLoaded', function () {
       <div class="lat-bloco"><div class="rot">ANO</div><div class="ano"><button data-ano="-1" aria-label="Ano anterior">‹</button>${ano}<button data-ano="1" aria-label="Próximo ano">›</button></div></div>
       <div class="lat-bloco"><div class="rot">MÊS</div><div class="meses">${meses}</div></div>
       <button class="lat-bt pri" id="btNovoGasto">${IC.mais}Novo gasto</button>
-      ${bt('painel', 'painel', 'Consolidado')}${bt('cartoes', 'cartao', 'Cartões e conta')}${bt('lancamentos', 'lista', 'Lançamentos')}${bt('mensal', 'mensal', 'Painel mensal')}${bt('virada', 'lista', 'Virada do mês')}${bt('config', 'config', 'Configurar')}
+      ${bt('painel', 'painel', 'Consolidado')}${bt('cartoes', 'cartao', 'Cartões e conta')}${bt('lancamentos', 'lista', 'Lançamentos')}${bt('mensal', 'mensal', 'Painel mensal')}${bt('caixinhas', 'cx', 'Caixinhas')}${bt('virada', 'lista', 'Virada do mês')}${bt('config', 'config', 'Configurar')}
     </aside>`;
   }
 
@@ -4366,7 +5802,7 @@ window.addEventListener('DOMContentLoaded', function () {
       <div class="seg"><button class="btn pri" id="btImportar">Importar Gastos.xlsm</button><button class="btn" id="btBackup">Baixar backup (.json)</button><button class="btn" id="btRestaurar">Restaurar backup</button></div>
       <p>Importar substitui todos os dados do app pelos da planilha.</p>
       <input type="file" id="arqXlsm" accept=".xlsm,.xlsx" hidden><input type="file" id="arqJson" accept=".json,application/json" hidden></section>`;
-    if (E.dados && E.dados.gastos.length) h += '<section class="painel"><h2>Virada do mês</h2><p>Fechamento do mês, "foi gasto?", plano congelado e recalibração do Ritmo.</p><div class="seg"><button class="btn" data-ir="virada">Abrir a Virada do mês</button></div></section>' + secaoAssinaturas() + secaoPlanejados();
+    if (E.dados && E.dados.gastos.length) h += '<section class="painel"><h2>Virada do mês</h2><p>Fechamento do mês, "foi gasto?", plano congelado e recalibração do Ritmo.</p><div class="seg"><button class="btn" data-ir="virada">Abrir a Virada do mês</button></div></section><section class="painel"><h2>Caixinhas</h2><p>Saldo do app, aportes (marcar a transferência), Planejar % e gasto pago por caixinha.</p><div class="seg"><button class="btn" data-ir="caixinhas">Abrir as Caixinhas</button></div></section>' + secaoAssinaturas() + secaoPlanejados();
     h += '<section class="painel"><h2>Nuvem (Supabase)</h2>';
     if (!c) {
       h += `<p>Sem nuvem: os dados ficam só neste navegador. Para abrir em qualquer computador, ligue o Supabase (instruções no README).</p>
@@ -4596,7 +6032,7 @@ window.addEventListener('DOMContentLoaded', function () {
 
   // ---------- eventos ----------
   document.addEventListener('click', async (ev) => {
-    const t = ev.target.closest('[data-ass],[data-plan],[data-ctdif],[data-selp],[data-pacao],[data-ct],[data-ctaba],[data-ctop],[data-pg],[data-dir],[data-irmes],[data-ano],[data-ir],[data-mes],[data-lista],[data-filtro],[data-gasto],[data-renda],[data-ajuste],[data-pago],[data-acao],#fecharAviso,#ctMsg,button');
+    const t = ev.target.closest('[data-cx],[data-ass],[data-plan],[data-ctdif],[data-selp],[data-pacao],[data-ct],[data-ctaba],[data-ctop],[data-pg],[data-dir],[data-irmes],[data-ano],[data-ir],[data-mes],[data-lista],[data-filtro],[data-gasto],[data-renda],[data-ajuste],[data-pago],[data-acao],#fecharAviso,#ctMsg,button');
     if (!t) return;
     if (t.id === 'fecharAviso') { avisoTxt = ''; render(); return; }
     if (t.id === 'ctMsg') { E.ct.msg = ''; render(); return; }
@@ -4605,6 +6041,7 @@ window.addEventListener('DOMContentLoaded', function () {
       if (t.dataset.ctdif === '+') Cartoes.atualizarValor(S, t.dataset.id); else Cartoes.voltarValor(S, t.dataset.id);
       E.ct.msg = t.dataset.ctdif === '+' ? 'Valor atualizado.' : 'Valor voltou ao que foi pago.'; E.ct.chave = null; mudou(); return;
     }
+    if (t.dataset.cx) { if (TelaCaixinhas.acao(ctxVirada(), t.dataset.cx, t)) return; }
     if (t.dataset.vir) { TelaVirada.acao(ctxVirada(), t.dataset.vir); return; }
     if (t.dataset.ass !== undefined) { abrirAssinatura(+t.dataset.ass); return; }
     if (t.dataset.plan !== undefined) { abrirPlanejado(+t.dataset.plan); return; }
@@ -4676,6 +6113,7 @@ window.addEventListener('DOMContentLoaded', function () {
     }
   });
   document.addEventListener('change', (ev) => {
+    if (ev.target.dataset && ev.target.dataset.cxin) { TelaCaixinhas.entrada(ctxVirada(), ev.target); return; }
     if (ev.target.id === 'ctConta' && ev.target.value.trim()) conferirConta(true);
     if (ev.target.id === 'ctApp' && ev.target.value.trim()) conferirApp(true);
     if (ev.target.id === 'selTema') { try { localStorage.setItem(CHAVE_TEMA, ev.target.value); } catch (e) { /* */ } aplicarTema(); render(); }

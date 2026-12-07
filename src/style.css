@@ -198,3 +198,23 @@ tr.sel td { background: var(--listra); font-weight: 600; }
 .vi.e1 .vi-ic { color: var(--ruim); }
 .vi-grupo { font-size: 11.5px; color: var(--sub); font-weight: 700; padding: 12px 2px 2px; text-transform: uppercase; }
 .virada .rolar table { font-size: 12.5px; }
+
+/* Caixinhas */
+.cx-grade { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 8px; margin-top: 4px; }
+.cx-card { border: 1px solid var(--borda); border-radius: 12px; padding: 9px 11px; cursor: pointer; background: var(--bg); min-width: 0; }
+.cx-card:hover, .cx-card.sel { border-color: var(--acento); }
+.cx-card.sel { background: color-mix(in srgb, var(--acento) 8%, var(--card)); }
+.cx-n { font-weight: 700; display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+.cx-v { font-size: 20px; font-weight: 700; margin: 2px 0; }
+.cx-graf { width: 100%; height: 40px; margin-top: 4px; display: block; }
+.cx-meta { margin: 8px 0 2px; font-size: 13px; padding: 6px 10px; border-radius: 10px; background: var(--listra); }
+.cx-meta.ok { border-left: 4px solid var(--acento); } .cx-meta.ruim { border-left: 4px solid var(--ruim); }
+.cx-hero { display: flex; gap: 18px; align-items: center; flex-wrap: wrap; margin: 8px 0; }
+.cx-hero b { font-size: 20px; display: block; } .cx-hero .rot { font-size: 10.5px; text-transform: uppercase; color: var(--sub); font-weight: 700; }
+.cx-hero label { margin-left: auto; font-size: 12px; color: var(--sub); display: grid; gap: 3px; }
+.cx-ap { font-size: 12.5px; } .cx-ap td { padding: 4px 5px; vertical-align: middle; } .cx-ap tr.passado td { color: var(--sub); }
+.cx-ap .campo { padding: 4px 6px; font-size: 13px; width: 100%; min-width: 64px; }
+.cx-ap input[type=date] { min-width: 118px; }
+.cx-marca { border: 0; background: none; font-size: 22px; cursor: pointer; color: var(--sub); line-height: 1; } .cx-marca.on { color: var(--acento); }
+.dest { color: var(--aviso); font-weight: 600; } .ruim { color: var(--ruim); }
+@media (max-width: 999px) { .cx-hero label { margin-left: 0; } }
