@@ -8110,6 +8110,32 @@ window.addEventListener('DOMContentLoaded', function () {
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.TelaPlano = api;
 })(typeof window !== 'undefined' ? window : globalThis);
 
+// Tela Custo de vida (porte de frm_CustoVida): meses, classificar assinaturas e caixinhas. Sem design final.
+(function (root) {
+  'use strict';
+  const nf = new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 0 }), rs = (v) => 'R$ ' + nf.format(v);
+  const st = { msg: '' };
+  function tela(C) {
+    const E = C.E, esc = C.esc; if (!E.res) return '';
+    const D = E.dados, cv = E.res.custoVida();
+    let h = `<div class="sl"><a href="#" class="so-mobile" data-ir="mais">‹ Mais</a><h1 class="sl-t">Custo de vida</h1>`;
+    if (st.msg) h += `<div class="det">${esc(st.msg)}</div>`;
+    h += `<div class="det"><b>Custo de vida ${rs(cv.vida)}/mês</b> · mínimo ${rs(cv.minimo)} · básico ${rs(cv.basico)}<br>Período: ${cv.meses} ${cv.meses === 1 ? 'mês' : 'meses'} (${esc(cv.periodo)}) <button data-cv="meses:-1">−</button><button data-cv="meses:1">+</button>${cv.pendAss || cv.pendCx ? `<br>Falta classificar: ${cv.pendAss} assinatura(s), ${cv.pendCx} caixinha(s).` : ''}</div>`;
+    h += '<h3>Assinaturas ativas</h3><div class="rolagem"><table><tr><th>Assinatura</th><th>Essencial?</th><th></th></tr>' + (D.assinaturas || []).filter((a) => a.ativa).map((a, i) => `<tr><td>${esc(a.nome)}</td><td>${esc(a.essencial || '?')}</td><td><button data-cv="ass:${(D.assinaturas || []).indexOf(a)}:Sim">Essencial</button><button data-cv="ass:${(D.assinaturas || []).indexOf(a)}:Não">Escolha</button></td></tr>`).join('') + '</table></div>';
+    h += '<h3>Caixinhas</h3><div class="rolagem"><table><tr><th>Caixinha</th><th>Classe</th><th></th></tr>' + (D.caixinhas || []).filter((c) => c.ativa && String(c.nome || '').trim()).map((c) => { const i = D.caixinhas.indexOf(c); return `<tr><td>${esc(c.nome)}</td><td>${esc(c.custoVida || '?')}</td><td><button data-cv="cx:${i}:Gasto essencial">Gasto essencial</button><button data-cv="cx:${i}:Gasto escolha">Gasto escolha</button><button data-cv="cx:${i}:Patrimônio">Patrimônio</button></td></tr>`; }).join('') + '</table></div></div>';
+    return h;
+  }
+  function acao(C, v) {
+    const p = v.split(':'), D = C.E.dados;
+    if (p[0] === 'meses') { const n = Math.min(12, Math.max(1, (+((D.premissas || {}).cvMeses) || 6) + +p[1])); D.premissas = D.premissas || {}; D.premissas.cvMeses = n; st.msg = ''; C.mudou(); return true; }
+    if (p[0] === 'ass') { D.assinaturas[+p[1]].essencial = p[2]; C.mudou(); return true; }
+    if (p[0] === 'cx') { D.caixinhas[+p[1]].custoVida = p[2]; C.mudou(); return true; }
+    return false;
+  }
+  const api = { tela, acao };
+  if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.TelaCV = api;
+})(typeof window !== 'undefined' ? window : globalThis);
+
 /* Minhas finanças — app web (porte do Gastos.xlsm). Sem framework. */
 (function () {
   'use strict';
@@ -8333,6 +8359,7 @@ window.addEventListener('DOMContentLoaded', function () {
     else if (E.aba === 'desejos') corpo += TelaDesejos.tela(ctxVirada());
     else if (E.aba === 'aporte') corpo += TelaAporte.tela(ctxVirada());
     else if (E.aba === 'plano') corpo += TelaPlano.tela(ctxVirada());
+    else if (E.aba === 'cv') corpo += TelaCV.tela(ctxVirada());
     else if (E.aba === 'mais') corpo += telaMais();
     const comMes = E.aba === 'painel' || E.aba === 'lancamentos' || E.aba === 'fluxo';
     root.innerHTML = `<header class="topo"><h1>Minhas finanças</h1>${comMes ? seletorMes() : ''}</header>
@@ -8361,14 +8388,14 @@ window.addEventListener('DOMContentLoaded', function () {
       <div class="lat-bloco"><div class="rot">ANO</div><div class="ano"><button data-ano="-1" aria-label="Ano anterior">‹</button>${ano}<button data-ano="1" aria-label="Próximo ano">›</button></div></div>
       <div class="lat-bloco"><div class="rot">MÊS</div><div class="meses">${meses}</div></div>
       <button class="lat-bt pri" id="btNovoGasto">${IC.mais}Novo gasto</button>
-      ${bt('painel', 'painel', 'Consolidado')}${bt('cartoes', 'cartao', 'Cartões e conta')}${bt('lancamentos', 'lista', 'Lançamentos')}${bt('mensal', 'mensal', 'Painel mensal')}${bt('caixinhas', 'cx', 'Caixinhas')}${bt('saude', 'saude', 'Saúde')}${bt('liberdade', 'lib', 'Liberdade')}${bt('carteira', 'cartao', 'Carteira')}${bt('calor', 'painel', 'Mapa de calor')}${bt('fluxo', 'mensal', 'Fluxo')}${bt('estrat', 'lista', 'Estratificação')}${bt('prev', 'mensal', 'Previsão do mês')}${bt('proj', 'mensal', 'Projeção 12 meses')}${bt('acertos', 'lista', 'Acertos e outras entradas')}${bt('desejos', 'lista', 'Desejos')}${bt('aporte', 'carteira', 'Aporte da Carteira')}${bt('plano', 'painel', 'Plano do mês')}${bt('virada', 'lista', 'Virada do mês')}${bt('config', 'config', 'Configurar')}
+      ${bt('painel', 'painel', 'Consolidado')}${bt('cartoes', 'cartao', 'Cartões e conta')}${bt('lancamentos', 'lista', 'Lançamentos')}${bt('mensal', 'mensal', 'Painel mensal')}${bt('caixinhas', 'cx', 'Caixinhas')}${bt('saude', 'saude', 'Saúde')}${bt('liberdade', 'lib', 'Liberdade')}${bt('carteira', 'cartao', 'Carteira')}${bt('calor', 'painel', 'Mapa de calor')}${bt('fluxo', 'mensal', 'Fluxo')}${bt('estrat', 'lista', 'Estratificação')}${bt('prev', 'mensal', 'Previsão do mês')}${bt('proj', 'mensal', 'Projeção 12 meses')}${bt('acertos', 'lista', 'Acertos e outras entradas')}${bt('desejos', 'lista', 'Desejos')}${bt('aporte', 'carteira', 'Aporte da Carteira')}${bt('plano', 'painel', 'Plano do mês')}${bt('cv', 'lista', 'Custo de vida')}${bt('virada', 'lista', 'Virada do mês')}${bt('config', 'config', 'Configurar')}
     </aside>`;
   }
 
   // Menu "Mais" (celular): telas que não cabem na barra de baixo
   function telaMais() {
     const it = (k, ic, t, d) => `<button class="mais-it" data-ir="${k}">${IC[ic]}<span><b>${t}</b><small>${d}</small></span></button>`;
-    return `<div class="mais"><h1 class="sl-t">Mais</h1>${it('plano', 'painel', 'Plano do mês', 'Essencial, Escolha e Sobra planejada; congelar')}${it('aporte', 'carteira', 'Aporte da Carteira', 'calcular aporte, aportar, remessas ao exterior')}${it('desejos', 'lista', 'Desejos', 'espera por faixa de preço, cabe no mês, horas de trabalho')}${it('acertos', 'lista', 'Acertos e outras entradas', 'quem me deve, eu devo, entradas avulsas')}${it('proj', 'mensal', 'Projeção 12 meses', 'sobra mensal e acumulada, faixa P10–P90, chance de déficit')}${it('prev', 'mensal', 'Previsão do mês', 'fim do mês dia a dia, faixa P10–P90')}${it('saude', 'saude', 'Saúde financeira', 'reserva, parcelas x renda, carteira x CDI, poupança')}${it('liberdade', 'lib', 'Liberdade financeira', 'meta, marcos, premissas e projeção')}${it('carteira', 'cartao', 'Carteira', 'alocação por classe, ativos, compras e retorno')}${it('calor', 'painel', 'Mapa de calor', 'em que dias do mês o dinheiro sai')}${it('fluxo', 'mensal', 'Fluxo do dinheiro', 'de onde veio e para onde foi no mês')}${it('estrat', 'lista', 'Estratificação', 'grupos, Pareto, carro e regras de grupos')}${it('virada', 'lista', 'Virada do mês', 'fechamento e plano do mês')}</div>`;
+    return `<div class="mais"><h1 class="sl-t">Mais</h1>${it('cv', 'lista', 'Custo de vida', 'meses, assinaturas e caixinhas essenciais')}${it('plano', 'painel', 'Plano do mês', 'Essencial, Escolha e Sobra planejada; congelar')}${it('aporte', 'carteira', 'Aporte da Carteira', 'calcular aporte, aportar, remessas ao exterior')}${it('desejos', 'lista', 'Desejos', 'espera por faixa de preço, cabe no mês, horas de trabalho')}${it('acertos', 'lista', 'Acertos e outras entradas', 'quem me deve, eu devo, entradas avulsas')}${it('proj', 'mensal', 'Projeção 12 meses', 'sobra mensal e acumulada, faixa P10–P90, chance de déficit')}${it('prev', 'mensal', 'Previsão do mês', 'fim do mês dia a dia, faixa P10–P90')}${it('saude', 'saude', 'Saúde financeira', 'reserva, parcelas x renda, carteira x CDI, poupança')}${it('liberdade', 'lib', 'Liberdade financeira', 'meta, marcos, premissas e projeção')}${it('carteira', 'cartao', 'Carteira', 'alocação por classe, ativos, compras e retorno')}${it('calor', 'painel', 'Mapa de calor', 'em que dias do mês o dinheiro sai')}${it('fluxo', 'mensal', 'Fluxo do dinheiro', 'de onde veio e para onde foi no mês')}${it('estrat', 'lista', 'Estratificação', 'grupos, Pareto, carro e regras de grupos')}${it('virada', 'lista', 'Virada do mês', 'fechamento e plano do mês')}</div>`;
   }
 
   // ---------- Consolidado ----------
@@ -9148,7 +9175,7 @@ window.addEventListener('DOMContentLoaded', function () {
   document.addEventListener('click', async (ev) => {
     const tt = ev.target.closest('[data-tmes],[data-tcard]');
     if (tt) { E.tendSel = tt.dataset.tmes || tt.dataset.tcard; render(); return; }
-    const t = ev.target.closest('[data-cx],[data-ass],[data-plan],[data-ctdif],[data-selp],[data-pacao],[data-ct],[data-ctaba],[data-ctop],[data-pg],[data-dir],[data-an],[data-es],[data-ac],[data-ds],[data-ap],[data-pl],[data-irmes],[data-ano],[data-ir],[data-mes],[data-lista],[data-filtro],[data-gasto],[data-renda],[data-ajuste],[data-pago],[data-acao],#fecharAviso,#ctMsg,button');
+    const t = ev.target.closest('[data-cx],[data-ass],[data-plan],[data-ctdif],[data-selp],[data-pacao],[data-ct],[data-ctaba],[data-ctop],[data-pg],[data-dir],[data-an],[data-es],[data-ac],[data-ds],[data-ap],[data-pl],[data-cv],[data-irmes],[data-ano],[data-ir],[data-mes],[data-lista],[data-filtro],[data-gasto],[data-renda],[data-ajuste],[data-pago],[data-acao],#fecharAviso,#ctMsg,button');
     if (!t) return;
     if (t.id === 'fecharAviso') { avisoTxt = ''; render(); return; }
     if (t.id === 'ctMsg') { E.ct.msg = ''; render(); return; }
@@ -9173,6 +9200,7 @@ window.addEventListener('DOMContentLoaded', function () {
     }
     if (t.dataset.pg) { verPagamento(t.dataset.pg); return; }
     if (t.dataset.an) { if (TelaAnalises.acao(ctxVirada(), t.dataset.an)) return; }
+    if (t.dataset.cv) { ev.preventDefault(); if (TelaCV.acao(ctxVirada(), t.dataset.cv)) return; }
     if (t.dataset.pl) { ev.preventDefault(); if (TelaPlano.acao(ctxVirada(), t.dataset.pl)) return; }
     if (t.dataset.ap) { ev.preventDefault(); if (TelaAporte.acao(ctxVirada(), t.dataset.ap)) return; }
     if (t.dataset.ds) { ev.preventDefault(); if (TelaDesejos.acao(ctxVirada(), t.dataset.ds)) return; }
