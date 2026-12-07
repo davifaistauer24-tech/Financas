@@ -295,7 +295,10 @@
   // (199) prazo da provisão sem resposta: dia 5 do mês seguinte, ou 10 dias depois da data se for depois
   const somaDias = (iso, n) => new Date(Date.parse(iso + 'T00:00:00Z') + n * 86400000).toISOString().slice(0, 10);
   function provisaoPrazo(d) { const a = somaMes(d.slice(0, 7), 1) + '-05', b = somaDias(d, 10); return a > b ? a : b; }
+  // Log (aba Log da planilha): o que o app fez sozinho. Guarda os 300 últimos.
+  function log(dados, txt) { const d = new Date(); (dados.log = dados.log || []).unshift({ em: new Date(d - d.getTimezoneOffset() * 6e4).toISOString().slice(0, 16), txt: String(txt) }); if (dados.log.length > 300) dados.log.length = 300; }
   function guardarSemResposta(dados, desc, v, d) {
+    log(dados, 'Gasto planejado tirado sem resposta: ' + desc + ' R$ ' + (Math.round(v * 100) / 100).toFixed(2).replace('.', ',') + ' (' + d + ')');
     const item = { desc: String(desc).slice(0, 24).replace(/[|;]/g, ' '), valor: Math.round(v * 100) / 100, data: d };
     dados.provSemResposta = [item].concat(dados.provSemResposta || []).slice(0, 10);
   }
@@ -422,7 +425,7 @@
   }
 
   const api = {
-    atualizar, TIPOS, INTERVALO,
+    atualizar, log, TIPOS, INTERVALO,
     chaveAss, mesmaAss, gerarAssinaturas, valorAssinatura, listarAssinaturas, inativasPendentes, apagarIndices, renomearAssinatura,
     novaAssinatura, editarAssinatura, desativarAssinatura, reativarAssinatura, proximaCobrancaPrevista,
     lista, valorMes, dataNoMesItem, realizadoMeses, compromissoMes, sincronizarPlanejados, provisoesVencidas, provisaoResolver, provisaoPrazo,
