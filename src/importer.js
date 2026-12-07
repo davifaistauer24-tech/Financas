@@ -437,6 +437,23 @@
         if (out.carteira) { out.carteira.perguntas = perguntas; out.carteira.respostas = respostas; }
       }
     }
+    // Carteira_Correlacao: retrato gravado pela planilha (o app não baixa cotações)
+    {
+      const cl = lin('Carteira_Correlacao'), hr = cl.findIndex((r) => T(r[1]) === 'Resumo'), ha = cl.findIndex((r) => T(r[1]) === 'Ativo' && T(r[2]) === 'Classe');
+      if (hr >= 0 && ha > hr && out.carteira) {
+        const num = (v) => (typeof v === 'number' ? v : null), resumo = [];
+        for (let i = hr + 1; i < ha && T(cl[i][1]) !== ''; i++) if (num(cl[i][9]) !== null) resumo.push({ k: T(cl[i][1]), v: cl[i][9] });
+        const periodo = T(cl[hr + 1][9]), hc = cl.findIndex((r, i) => i >= hr && T(r[12]) === 'Classe');
+        const classes = [], matCls = [], pesoCls = [];
+        if (hc >= 0) { const cab = cl[hc]; let ce = 13; while (T(cab[ce]) !== '' && T(cab[ce]) !== 'Peso') { classes.push(T(cab[ce])); ce++; }
+          for (let i = hc + 1; i < cl.length && T(cl[i][12]) !== '' && classes.includes(T(cl[i][12])); i++) { matCls.push(classes.map((_, j) => num(cl[i][13 + j]))); pesoCls.push(num(cl[i][13 + classes.length])); } }
+        const ativos = [], nomes = [], matAt = [];
+        for (let i = ha + 1; i < cl.length && T(cl[i][1]) !== ''; i++) { const r = cl[i];
+          ativos.push({ ativo: T(r[1]), classe: T(r[2]), serie: T(r[3]), moeda: T(r[4]), usar: T(r[5]), peso: num(r[6]) || 0, meses: num(r[7]) || 0, saltos: num(r[8]) || 0, vol: num(r[9]), corr: num(r[10]) });
+          nomes.push(T(r[12])); const lin2 = []; for (let j = 13; j < 13 + 200; j++) { if (j - 13 >= 0 && lin2.length >= 0 && cl[ha][j] === undefined) break; if (T(cl[ha][j]) === '') break; lin2.push(num(r[j])); } matAt.push(lin2); }
+        out.carteira.correlacao = { periodo, resumo, classes, matCls, pesoCls, ativos, nomes, matAt };
+      }
+    }
     const cc = lin('Carteira_Compras'), hc = cc.findIndex((r) => T(r[1]) === 'Data' && T(r[2]) === 'Classe' && T(r[5]) === 'Valor R$');
     if (hc >= 0) {
       const compras = [];

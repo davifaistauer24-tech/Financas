@@ -796,6 +796,23 @@ window.addEventListener('DOMContentLoaded', function () {
         if (out.carteira) { out.carteira.perguntas = perguntas; out.carteira.respostas = respostas; }
       }
     }
+    // Carteira_Correlacao: retrato gravado pela planilha (o app não baixa cotações)
+    {
+      const cl = lin('Carteira_Correlacao'), hr = cl.findIndex((r) => T(r[1]) === 'Resumo'), ha = cl.findIndex((r) => T(r[1]) === 'Ativo' && T(r[2]) === 'Classe');
+      if (hr >= 0 && ha > hr && out.carteira) {
+        const num = (v) => (typeof v === 'number' ? v : null), resumo = [];
+        for (let i = hr + 1; i < ha && T(cl[i][1]) !== ''; i++) if (num(cl[i][9]) !== null) resumo.push({ k: T(cl[i][1]), v: cl[i][9] });
+        const periodo = T(cl[hr + 1][9]), hc = cl.findIndex((r, i) => i >= hr && T(r[12]) === 'Classe');
+        const classes = [], matCls = [], pesoCls = [];
+        if (hc >= 0) { const cab = cl[hc]; let ce = 13; while (T(cab[ce]) !== '' && T(cab[ce]) !== 'Peso') { classes.push(T(cab[ce])); ce++; }
+          for (let i = hc + 1; i < cl.length && T(cl[i][12]) !== '' && classes.includes(T(cl[i][12])); i++) { matCls.push(classes.map((_, j) => num(cl[i][13 + j]))); pesoCls.push(num(cl[i][13 + classes.length])); } }
+        const ativos = [], nomes = [], matAt = [];
+        for (let i = ha + 1; i < cl.length && T(cl[i][1]) !== ''; i++) { const r = cl[i];
+          ativos.push({ ativo: T(r[1]), classe: T(r[2]), serie: T(r[3]), moeda: T(r[4]), usar: T(r[5]), peso: num(r[6]) || 0, meses: num(r[7]) || 0, saltos: num(r[8]) || 0, vol: num(r[9]), corr: num(r[10]) });
+          nomes.push(T(r[12])); const lin2 = []; for (let j = 13; j < 13 + 200; j++) { if (j - 13 >= 0 && lin2.length >= 0 && cl[ha][j] === undefined) break; if (T(cl[ha][j]) === '') break; lin2.push(num(r[j])); } matAt.push(lin2); }
+        out.carteira.correlacao = { periodo, resumo, classes, matCls, pesoCls, ativos, nomes, matAt };
+      }
+    }
     const cc = lin('Carteira_Compras'), hc = cc.findIndex((r) => T(r[1]) === 'Data' && T(r[2]) === 'Classe' && T(r[5]) === 'Valor R$');
     if (hc >= 0) {
       const compras = [];
@@ -8265,6 +8282,30 @@ window.addEventListener('DOMContentLoaded', function () {
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.TelaPlanejados = api;
 })(typeof window !== 'undefined' ? window : globalThis);
 
+// Correlação da carteira: retrato gravado pela planilha (cotações vêm do STOCKHISTORY do Excel; o app não baixa).
+(function (root) {
+  'use strict';
+  const pc = (v, d) => (v === null || v === undefined ? '' : (v * 100).toFixed(d === undefined ? 0 : d).replace('.', ',') + '%');
+  const cor = (v) => (v === null || v === undefined ? '' : v >= 0.9999 ? '' : v > 0 ? `background:rgba(220,60,60,${Math.min(v, 1) * 0.5})` : `background:rgba(60,110,220,${Math.min(-v, 1) * 0.5})`);
+  const st = { ativos: false };
+  function tela(C) {
+    const E = C.E, esc = C.esc, c = E.dados && E.dados.carteira && E.dados.carteira.correlacao;
+    if (!c) return '<div class="sl"><a href="#" data-ir="mais">‹ Mais</a><h1 class="sl-t">Correlação</h1><div class="det">Sem dados: reimporte o Gastos.xlsm (Config) depois de abrir a aba Carteira_Correlacao e recalcular na planilha.</div></div>';
+    let h = `<div class="sl"><a href="#" data-ir="mais">‹ Mais</a><h1 class="sl-t">Correlação da carteira</h1><p class="peq">Retrato gravado na planilha (${esc(c.periodo)}). Para atualizar, recalcule na planilha e reimporte. 1 = andam juntos · 0 = sem relação · −1 = ao contrário.</p>`;
+    h += '<table>' + c.resumo.map((x) => `<tr><td>${esc(x.k)}</td><td>${Math.abs(x.v) < 10 && !/Razão/.test(x.k) ? pc(x.v, 1) : String(Math.round(x.v * 100) / 100).replace('.', ',')}</td></tr>`).join('') + '</table>';
+    h += '<h3>Entre classes</h3><div class="rolagem"><table><tr><th></th>' + c.classes.map((x) => `<th>${esc(x.slice(0, 9))}</th>`).join('') + '<th>Peso</th></tr>' +
+      c.classes.map((n, i) => `<tr><td>${esc(n)}</td>` + c.matCls[i].map((v) => `<td style="${cor(v)}">${v === null ? '' : v.toFixed(2).replace('.', ',')}</td>`).join('') + `<td>${pc(c.pesoCls[i], 1)}</td></tr>`).join('') + '</table></div>';
+    h += `<h3>Ativos</h3><div class="rolagem"><table><tr><th>Ativo</th><th>Classe</th><th>Peso</th><th>Meses</th><th>Vol.</th><th>Corr. carteira</th></tr>` +
+      c.ativos.map((a) => `<tr><td>${esc(a.ativo)}</td><td>${esc(a.classe)}</td><td>${pc(a.peso, 1)}</td><td>${a.meses}${a.saltos ? ' (' + a.saltos + ' salto)' : ''}</td><td>${pc(a.vol)}</td><td>${a.corr === null ? '' : a.corr.toFixed(2).replace('.', ',')}</td></tr>`).join('') + '</table></div>';
+    h += `<p><button data-co="mat">${st.ativos ? 'Esconder' : 'Ver'} matriz entre ativos</button></p>`;
+    if (st.ativos) h += '<div class="rolagem"><table><tr><th></th>' + c.nomes.map((x) => `<th>${esc(x.slice(0, 5))}</th>`).join('') + '</tr>' + c.nomes.map((n, i) => `<tr><td>${esc(n)}</td>` + c.matAt[i].map((v) => `<td style="${cor(v)}">${v === null ? '' : v.toFixed(1).replace('.', ',')}</td>`).join('') + '</tr>').join('') + '</table></div>';
+    return h + '</div>';
+  }
+  function acao(C, v) { if (v === 'mat') { st.ativos = !st.ativos; C.render(); return true; } return false; }
+  const api = { tela, acao };
+  if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.TelaCorrelacao = api;
+})(typeof window !== 'undefined' ? window : globalThis);
+
 // Tela Custo de vida (porte de frm_CustoVida): meses, classificar assinaturas e caixinhas. Sem design final.
 (function (root) {
   'use strict';
@@ -8514,6 +8555,7 @@ window.addEventListener('DOMContentLoaded', function () {
     else if (E.aba === 'desejos') corpo += TelaDesejos.tela(ctxVirada());
     else if (E.aba === 'aporte') corpo += TelaAporte.tela(ctxVirada());
     else if (E.aba === 'plano') corpo += TelaPlano.tela(ctxVirada());
+    else if (E.aba === 'corr') corpo += TelaCorrelacao.tela(ctxVirada());
     else if (E.aba === 'planej') corpo += TelaPlanejados.tela(ctxVirada());
     else if (E.aba === 'cv') corpo += TelaCV.tela(ctxVirada());
     else if (E.aba === 'mais') corpo += telaMais();
@@ -8521,7 +8563,7 @@ window.addEventListener('DOMContentLoaded', function () {
     root.innerHTML = `<header class="topo"><h1>Minhas finanças</h1>${comMes ? seletorMes() : ''}</header>
       <div class="cons">${lateral()}<div class="principal">${corpo}
       <div class="sync" id="sync" style="text-align:center;margin-top:16px">${esc(E.statusSync)}${E.res ? ' · hoje ' + dataBR(E.hoje) : ''}</div></div></div>`;
-    const abaNav = ['saude', 'liberdade', 'virada', 'carteira', 'calor', 'fluxo'].includes(E.aba) ? 'mais' : E.aba;     // telas do menu "Mais" acendem a aba Mais
+    const abaNav = ['saude', 'liberdade', 'virada', 'corr', 'planej', 'carteira', 'calor', 'fluxo'].includes(E.aba) ? 'mais' : E.aba;     // telas do menu "Mais" acendem a aba Mais
     $('#abas').innerHTML = ABAS.map(([k, i, t]) => `<button data-ir="${k}" class="${abaNav === k ? 'ativo' : ''}">${IC[i]}${t}</button>`).join('');
     $('#fab').style.display = (E.res || E.aba === 'lancamentos') && E.aba !== 'cartoes' ? '' : 'none';
     if (E.aba === 'painel' && E.res) desenharRitmo();
@@ -8544,14 +8586,14 @@ window.addEventListener('DOMContentLoaded', function () {
       <div class="lat-bloco"><div class="rot">ANO</div><div class="ano"><button data-ano="-1" aria-label="Ano anterior">‹</button>${ano}<button data-ano="1" aria-label="Próximo ano">›</button></div></div>
       <div class="lat-bloco"><div class="rot">MÊS</div><div class="meses">${meses}</div></div>
       <button class="lat-bt pri" id="btNovoGasto">${IC.mais}Novo gasto</button>
-      ${bt('painel', 'painel', 'Consolidado')}${bt('cartoes', 'cartao', 'Cartões e conta')}${bt('lancamentos', 'lista', 'Lançamentos')}${bt('mensal', 'mensal', 'Painel mensal')}${bt('caixinhas', 'cx', 'Caixinhas')}${bt('saude', 'saude', 'Saúde')}${bt('liberdade', 'lib', 'Liberdade')}${bt('carteira', 'cartao', 'Carteira')}${bt('calor', 'painel', 'Mapa de calor')}${bt('fluxo', 'mensal', 'Fluxo')}${bt('estrat', 'lista', 'Estratificação')}${bt('prev', 'mensal', 'Previsão do mês')}${bt('proj', 'mensal', 'Projeção 12 meses')}${bt('acertos', 'lista', 'Acertos e outras entradas')}${bt('desejos', 'lista', 'Desejos')}${bt('aporte', 'carteira', 'Aporte da Carteira')}${bt('plano', 'painel', 'Plano do mês')}${bt('cv', 'lista', 'Custo de vida')}${bt('virada', 'lista', 'Virada do mês')}${bt('config', 'config', 'Configurar')}
+      ${bt('painel', 'painel', 'Consolidado')}${bt('cartoes', 'cartao', 'Cartões e conta')}${bt('lancamentos', 'lista', 'Lançamentos')}${bt('mensal', 'mensal', 'Painel mensal')}${bt('caixinhas', 'cx', 'Caixinhas')}${bt('saude', 'saude', 'Saúde')}${bt('liberdade', 'lib', 'Liberdade')}${bt('carteira', 'cartao', 'Carteira')}${bt('calor', 'painel', 'Mapa de calor')}${bt('fluxo', 'mensal', 'Fluxo')}${bt('estrat', 'lista', 'Estratificação')}${bt('prev', 'mensal', 'Previsão do mês')}${bt('proj', 'mensal', 'Projeção 12 meses')}${bt('acertos', 'lista', 'Acertos e outras entradas')}${bt('desejos', 'lista', 'Desejos')}${bt('aporte', 'carteira', 'Aporte da Carteira')}${bt('plano', 'painel', 'Plano do mês')}${bt('planej', 'lista', 'Planejados')}${bt('corr', 'painel', 'Correlação')}${bt('cv', 'lista', 'Custo de vida')}${bt('virada', 'lista', 'Virada do mês')}${bt('config', 'config', 'Configurar')}
     </aside>`;
   }
 
   // Menu "Mais" (celular): telas que não cabem na barra de baixo
   function telaMais() {
     const it = (k, ic, t, d) => `<button class="mais-it" data-ir="${k}">${IC[ic]}<span><b>${t}</b><small>${d}</small></span></button>`;
-    return `<div class="mais"><h1 class="sl-t">Mais</h1>${it('planej', 'lista', 'Planejados', 'mapa do ano, valor por mês e copiar ano')}${it('cv', 'lista', 'Custo de vida', 'meses, assinaturas e caixinhas essenciais')}${it('plano', 'painel', 'Plano do mês', 'Essencial, Escolha e Sobra planejada; congelar')}${it('aporte', 'carteira', 'Aporte da Carteira', 'calcular aporte, aportar, remessas ao exterior')}${it('desejos', 'lista', 'Desejos', 'espera por faixa de preço, cabe no mês, horas de trabalho')}${it('acertos', 'lista', 'Acertos e outras entradas', 'quem me deve, eu devo, entradas avulsas')}${it('proj', 'mensal', 'Projeção 12 meses', 'sobra mensal e acumulada, faixa P10–P90, chance de déficit')}${it('prev', 'mensal', 'Previsão do mês', 'fim do mês dia a dia, faixa P10–P90')}${it('saude', 'saude', 'Saúde financeira', 'reserva, parcelas x renda, carteira x CDI, poupança')}${it('liberdade', 'lib', 'Liberdade financeira', 'meta, marcos, premissas e projeção')}${it('carteira', 'cartao', 'Carteira', 'alocação por classe, ativos, compras e retorno')}${it('calor', 'painel', 'Mapa de calor', 'em que dias do mês o dinheiro sai')}${it('fluxo', 'mensal', 'Fluxo do dinheiro', 'de onde veio e para onde foi no mês')}${it('estrat', 'lista', 'Estratificação', 'grupos, Pareto, carro e regras de grupos')}${it('virada', 'lista', 'Virada do mês', 'fechamento e plano do mês')}</div>`;
+    return `<div class="mais"><h1 class="sl-t">Mais</h1>${it('corr', 'painel', 'Correlação da carteira', 'volatilidade e correlação (retrato da planilha)')}${it('planej', 'lista', 'Planejados', 'mapa do ano, valor por mês e copiar ano')}${it('cv', 'lista', 'Custo de vida', 'meses, assinaturas e caixinhas essenciais')}${it('plano', 'painel', 'Plano do mês', 'Essencial, Escolha e Sobra planejada; congelar')}${it('aporte', 'carteira', 'Aporte da Carteira', 'calcular aporte, aportar, remessas ao exterior')}${it('desejos', 'lista', 'Desejos', 'espera por faixa de preço, cabe no mês, horas de trabalho')}${it('acertos', 'lista', 'Acertos e outras entradas', 'quem me deve, eu devo, entradas avulsas')}${it('proj', 'mensal', 'Projeção 12 meses', 'sobra mensal e acumulada, faixa P10–P90, chance de déficit')}${it('prev', 'mensal', 'Previsão do mês', 'fim do mês dia a dia, faixa P10–P90')}${it('saude', 'saude', 'Saúde financeira', 'reserva, parcelas x renda, carteira x CDI, poupança')}${it('liberdade', 'lib', 'Liberdade financeira', 'meta, marcos, premissas e projeção')}${it('carteira', 'cartao', 'Carteira', 'alocação por classe, ativos, compras e retorno')}${it('calor', 'painel', 'Mapa de calor', 'em que dias do mês o dinheiro sai')}${it('fluxo', 'mensal', 'Fluxo do dinheiro', 'de onde veio e para onde foi no mês')}${it('estrat', 'lista', 'Estratificação', 'grupos, Pareto, carro e regras de grupos')}${it('virada', 'lista', 'Virada do mês', 'fechamento e plano do mês')}</div>`;
   }
 
   // ---------- Consolidado ----------
@@ -9332,7 +9374,7 @@ window.addEventListener('DOMContentLoaded', function () {
   document.addEventListener('click', async (ev) => {
     const tt = ev.target.closest('[data-tmes],[data-tcard]');
     if (tt) { E.tendSel = tt.dataset.tmes || tt.dataset.tcard; render(); return; }
-    const t = ev.target.closest('[data-cx],[data-ass],[data-plan],[data-ctdif],[data-selp],[data-pacao],[data-ct],[data-ctaba],[data-ctop],[data-pg],[data-dir],[data-an],[data-es],[data-pa],[data-ac],[data-ds],[data-ap],[data-pl],[data-cv],[data-irmes],[data-ano],[data-ir],[data-mes],[data-lista],[data-filtro],[data-gasto],[data-renda],[data-ajuste],[data-pago],[data-acao],#fecharAviso,#ctMsg,button');
+    const t = ev.target.closest('[data-cx],[data-ass],[data-plan],[data-ctdif],[data-selp],[data-pacao],[data-ct],[data-ctaba],[data-ctop],[data-pg],[data-dir],[data-an],[data-es],[data-pa],[data-co],[data-ac],[data-ds],[data-ap],[data-pl],[data-cv],[data-irmes],[data-ano],[data-ir],[data-mes],[data-lista],[data-filtro],[data-gasto],[data-renda],[data-ajuste],[data-pago],[data-acao],#fecharAviso,#ctMsg,button');
     if (!t) return;
     if (t.id === 'fecharAviso') { avisoTxt = ''; render(); return; }
     if (t.id === 'ctMsg') { E.ct.msg = ''; render(); return; }
@@ -9344,6 +9386,7 @@ window.addEventListener('DOMContentLoaded', function () {
     if (t.dataset.cx) { if (TelaCaixinhas.acao(ctxVirada(), t.dataset.cx, t)) return; }
     if (t.dataset.vir) { TelaVirada.acao(ctxVirada(), t.dataset.vir); return; }
     if (t.dataset.ass !== undefined) { abrirAssinatura(+t.dataset.ass); return; }
+    if (t.dataset.co) { ev.preventDefault(); if (TelaCorrelacao.acao(ctxVirada(), t.dataset.co)) return; }
     if (t.dataset.pa) { ev.preventDefault(); if (TelaPlanejados.acao(ctxVirada(), t.dataset.pa)) return; }
     if (t.dataset.plan !== undefined) { abrirPlanejado(+t.dataset.plan); return; }
     if (t.dataset.selp) { E.ct.selP = t.dataset.selp; render(); return; }
