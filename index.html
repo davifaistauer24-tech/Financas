@@ -1893,6 +1893,11 @@ window.addEventListener('DOMContentLoaded', function () {
     if (!E.supa || !E.usuario) return;
     try {
       E.statusSync = 'sincronizando…'; renderSync();
+      if (!inicio && E.baseRemota && !E.pendente) {           // nada mudou na nuvem: não baixa o JSON
+        const q = await E.supa.from('financas').select('atualizado_em').eq('user_id', E.usuario.id).maybeSingle();
+        if (q.error) throw q.error;
+        if (q.data && q.data.atualizado_em === E.baseRemota) { E.statusSync = 'salvo na nuvem'; renderSync(); return; }
+      }
       const r = await baixarRemoto();
       const localT = E.dados && E.dados.atualizadoEm;
       if (!r) { if (E.dados && E.dados.gastos.length) await enviar(true); }
@@ -1919,7 +1924,10 @@ window.addEventListener('DOMContentLoaded', function () {
     if (!E.supa || !E.usuario) return;
     try {
       if (!forcar && E.baseRemota) {
-        const r = await baixarRemoto();
+        // só a data (não o JSON inteiro): economiza tráfego do Supabase; baixa tudo só se mudou
+        const q = await E.supa.from('financas').select('atualizado_em').eq('user_id', E.usuario.id).maybeSingle();
+        if (q.error) throw q.error;
+        const r = q.data && q.data.atualizado_em > E.baseRemota ? await baixarRemoto() : null;
         if (r && r.atualizado_em > E.baseRemota) {
           if (confirm('Os dados na nuvem mudaram em outro aparelho desde que você abriu. OK = usar os da nuvem (descarta a mudança deste aparelho). Cancelar = gravar os deste aparelho por cima.')) {
             E.dados = r.dados; E.baseRemota = r.atualizado_em; E.pendente = false; salvarLocal(); aplicarTema(); recalcular(); E.statusSync = 'salvo na nuvem'; render(); return;
