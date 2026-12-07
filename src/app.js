@@ -211,12 +211,15 @@
     else if (E.aba === 'caixinhas') corpo += TelaCaixinhas.tela(ctxVirada());
     else if (E.aba === 'saude') corpo += TelaSaude.tela(ctxVirada());
     else if (E.aba === 'liberdade') corpo += TelaLiberdade.tela(ctxVirada());
+    else if (E.aba === 'carteira') corpo += TelaAnalises.carteira(ctxVirada());
+    else if (E.aba === 'calor') corpo += TelaAnalises.calor(ctxVirada());
+    else if (E.aba === 'fluxo') corpo += TelaAnalises.fluxo(ctxVirada());
     else if (E.aba === 'mais') corpo += telaMais();
-    const comMes = E.aba === 'painel' || E.aba === 'lancamentos';
+    const comMes = E.aba === 'painel' || E.aba === 'lancamentos' || E.aba === 'fluxo';
     root.innerHTML = `<header class="topo"><h1>Minhas finanças</h1>${comMes ? seletorMes() : ''}</header>
       <div class="cons">${lateral()}<div class="principal">${corpo}
       <div class="sync" id="sync" style="text-align:center;margin-top:16px">${esc(E.statusSync)}${E.res ? ' · hoje ' + dataBR(E.hoje) : ''}</div></div></div>`;
-    const abaNav = ['saude', 'liberdade', 'virada'].includes(E.aba) ? 'mais' : E.aba;     // telas do menu "Mais" acendem a aba Mais
+    const abaNav = ['saude', 'liberdade', 'virada', 'carteira', 'calor', 'fluxo'].includes(E.aba) ? 'mais' : E.aba;     // telas do menu "Mais" acendem a aba Mais
     $('#abas').innerHTML = ABAS.map(([k, i, t]) => `<button data-ir="${k}" class="${abaNav === k ? 'ativo' : ''}">${IC[i]}${t}</button>`).join('');
     $('#fab').style.display = (E.res || E.aba === 'lancamentos') && E.aba !== 'cartoes' ? '' : 'none';
     if (E.aba === 'painel' && E.res) desenharRitmo();
@@ -239,14 +242,14 @@
       <div class="lat-bloco"><div class="rot">ANO</div><div class="ano"><button data-ano="-1" aria-label="Ano anterior">‹</button>${ano}<button data-ano="1" aria-label="Próximo ano">›</button></div></div>
       <div class="lat-bloco"><div class="rot">MÊS</div><div class="meses">${meses}</div></div>
       <button class="lat-bt pri" id="btNovoGasto">${IC.mais}Novo gasto</button>
-      ${bt('painel', 'painel', 'Consolidado')}${bt('cartoes', 'cartao', 'Cartões e conta')}${bt('lancamentos', 'lista', 'Lançamentos')}${bt('mensal', 'mensal', 'Painel mensal')}${bt('caixinhas', 'cx', 'Caixinhas')}${bt('saude', 'saude', 'Saúde')}${bt('liberdade', 'lib', 'Liberdade')}${bt('virada', 'lista', 'Virada do mês')}${bt('config', 'config', 'Configurar')}
+      ${bt('painel', 'painel', 'Consolidado')}${bt('cartoes', 'cartao', 'Cartões e conta')}${bt('lancamentos', 'lista', 'Lançamentos')}${bt('mensal', 'mensal', 'Painel mensal')}${bt('caixinhas', 'cx', 'Caixinhas')}${bt('saude', 'saude', 'Saúde')}${bt('liberdade', 'lib', 'Liberdade')}${bt('carteira', 'cartao', 'Carteira')}${bt('calor', 'painel', 'Mapa de calor')}${bt('fluxo', 'mensal', 'Fluxo')}${bt('virada', 'lista', 'Virada do mês')}${bt('config', 'config', 'Configurar')}
     </aside>`;
   }
 
   // Menu "Mais" (celular): telas que não cabem na barra de baixo
   function telaMais() {
     const it = (k, ic, t, d) => `<button class="mais-it" data-ir="${k}">${IC[ic]}<span><b>${t}</b><small>${d}</small></span></button>`;
-    return `<div class="mais"><h1 class="sl-t">Mais</h1>${it('saude', 'saude', 'Saúde financeira', 'reserva, parcelas x renda, carteira x CDI, poupança')}${it('liberdade', 'lib', 'Liberdade financeira', 'meta, marcos, premissas e projeção')}${it('virada', 'lista', 'Virada do mês', 'fechamento e plano do mês')}</div>`;
+    return `<div class="mais"><h1 class="sl-t">Mais</h1>${it('saude', 'saude', 'Saúde financeira', 'reserva, parcelas x renda, carteira x CDI, poupança')}${it('liberdade', 'lib', 'Liberdade financeira', 'meta, marcos, premissas e projeção')}${it('carteira', 'cartao', 'Carteira', 'alocação por classe, ativos, compras e retorno')}${it('calor', 'painel', 'Mapa de calor', 'em que dias do mês o dinheiro sai')}${it('fluxo', 'mensal', 'Fluxo do dinheiro', 'de onde veio e para onde foi no mês')}${it('virada', 'lista', 'Virada do mês', 'fechamento e plano do mês')}</div>`;
   }
 
   // ---------- Consolidado ----------
@@ -373,7 +376,7 @@
   // Área da direita com seletor (Na conta | Grupos | Renda | Parcelas | Plano)
   function areaDireita(mes, lp, rm, orc) {
     const R = E.res, mesHoje = E.hoje.slice(0, 7);
-    const ops = [['naconta', 'Na conta'], ['grupos', 'Grupos'], ['renda', 'Renda'], ['parcelas', 'Parcelas'], ['plano', 'Plano futuro'], ['saude', 'Saúde']];
+    const ops = [['naconta', 'Na conta'], ['grupos', 'Grupos'], ['renda', 'Renda'], ['parcelas', 'Parcelas'], ['plano', 'Plano futuro'], ['calor', 'Calor'], ['fluxo', 'Fluxo'], ['carteira', 'Carteira'], ['saude', 'Saúde']];
     if (!ops.some((o) => o[0] === E.dir)) E.dir = 'grupos';
     let h = `<div class="painel"><div class="seg-dir">${ops.map(([k, t]) => `<button data-dir="${k}" class="${E.dir === k ? 'ativo' : ''}">${t}</button>`).join('')}</div>`;
     if (E.dir === 'naconta') {
@@ -401,6 +404,12 @@
       const tot = ps.reduce((s, p) => s + p.restante, 0);
       h += `<h2>Parcelas em andamento</h2><div class="sub">falta ${brl(tot)} depois deste mês</div><div class="rolar" style="margin-top:8px"><table><thead><tr><th>Compra</th><th>Parcela</th><th>Valor</th><th>Faltam</th><th>Até</th></tr></thead><tbody>
         ${ps.map((p) => `<tr><td>${esc(p.nome)}</td><td>${p.atual}</td><td>${brl(p.valor)}</td><td>${p.faltam || 'última'}</td><td>${mesCurto(p.fim.slice(0, 7))}</td></tr>`).join('') || '<tr><td colspan="5">Nenhuma.</td></tr>'}</tbody></table></div>`;
+    } else if (E.dir === 'calor') {
+      h += TelaAnalises.resumoCalor(ctxVirada());
+    } else if (E.dir === 'fluxo') {
+      h += TelaAnalises.resumoFluxo(ctxVirada());
+    } else if (E.dir === 'carteira') {
+      h += TelaAnalises.resumoCarteira(ctxVirada());
     } else if (E.dir === 'saude') {
       h += TelaSaude.resumoConsolidado(ctxVirada());
     } else if (E.dir === 'plano') {
@@ -809,7 +818,7 @@
     h += `<section class="painel"><h2>Sobre esta versão (v0.2)</h2><p>Calcula como a planilha: cascata (Painel mensal), plano futuro, orçamento congelado, Ritmo completo (fases, Projeção, Modelo do Ritmo com a faixa P10–P90 e as trocas de fase pela previsão), custo de vida, "na conta" e o painel Cartões e conta (pagar por compra, crédito, conferência com o banco e com o app do cartão, Pago automático).</p>
       <p>Conferido contra o Gastos.xlsm de 07/12/2026: 0 diferenças no Painel_Mensal, na Distribuição, no Ritmo, na Projeção e no Pago dos cartões; mesma faixa do fim do mês e mesmos cartões do Consolidado.</p>
       <p>Modelo do Ritmo: ${mr ? 'calibrado na planilha em ' + dataBR(mr.calibradoEm) + ' (base ' + esc(mr.baseDe) + ' a ' + esc(mr.baseAte) + '). Recalibra sozinho quando entra mês novo.' : 'sem calibração (importe o xlsm): usa a Projeção e o mês típico.'}</p>
-      <p>Assinaturas e planejados são lançados sozinhos (Config). A Virada do mês (fechamento, "foi gasto?", plano congelado) está na tela Virada. Ainda não tem: tela das caixinhas, Saúde, Liberdade, Carteira, Mapa de calor e Fluxo.</p></section>`;
+      <p>Assinaturas e planejados são lançados sozinhos (Config). A Virada do mês (fechamento, "foi gasto?", plano congelado) está na tela Virada. Ainda não tem: Notas e Pareto do seletor do Consolidado.</p></section>`;
     return h + '</div>';
   }
 
@@ -1020,7 +1029,7 @@
   document.addEventListener('click', async (ev) => {
     const tt = ev.target.closest('[data-tmes],[data-tcard]');
     if (tt) { E.tendSel = tt.dataset.tmes || tt.dataset.tcard; render(); return; }
-    const t = ev.target.closest('[data-cx],[data-ass],[data-plan],[data-ctdif],[data-selp],[data-pacao],[data-ct],[data-ctaba],[data-ctop],[data-pg],[data-dir],[data-irmes],[data-ano],[data-ir],[data-mes],[data-lista],[data-filtro],[data-gasto],[data-renda],[data-ajuste],[data-pago],[data-acao],#fecharAviso,#ctMsg,button');
+    const t = ev.target.closest('[data-cx],[data-ass],[data-plan],[data-ctdif],[data-selp],[data-pacao],[data-ct],[data-ctaba],[data-ctop],[data-pg],[data-dir],[data-an],[data-irmes],[data-ano],[data-ir],[data-mes],[data-lista],[data-filtro],[data-gasto],[data-renda],[data-ajuste],[data-pago],[data-acao],#fecharAviso,#ctMsg,button');
     if (!t) return;
     if (t.id === 'fecharAviso') { avisoTxt = ''; render(); return; }
     if (t.id === 'ctMsg') { E.ct.msg = ''; render(); return; }
@@ -1044,8 +1053,9 @@
       render(); return;
     }
     if (t.dataset.pg) { verPagamento(t.dataset.pg); return; }
+    if (t.dataset.an) { if (TelaAnalises.acao(ctxVirada(), t.dataset.an)) return; }
     if (t.dataset.dir) { E.dir = t.dataset.dir; try { localStorage.setItem(CHAVE_DIR, E.dir); } catch (e) { /* */ } render(); return; }
-    if (t.dataset.irmes) { E.mes = t.dataset.irmes; if (E.aba !== 'painel' && E.aba !== 'lancamentos') E.aba = 'painel'; render(); return; }
+    if (t.dataset.irmes) { E.mes = t.dataset.irmes; if (E.aba !== 'painel' && E.aba !== 'lancamentos' && E.aba !== 'fluxo') E.aba = 'painel'; render(); return; }
     if (t.dataset.ano) { E.mes = (+E.mes.slice(0, 4) + +t.dataset.ano) + E.mes.slice(4); render(); return; }
     if (t.dataset.ir) { ev.preventDefault(); E.aba = t.dataset.ir; render(); window.scrollTo(0, 0); return; }
     if (t.dataset.mes !== undefined) { const n = +t.dataset.mes; E.mes = n === 0 ? E.hoje.slice(0, 7) : Motor.somaMes(E.mes, n); render(); return; }
@@ -1102,6 +1112,7 @@
   });
   document.addEventListener('change', (ev) => {
     if (ev.target.dataset && ev.target.dataset.cxin) { TelaCaixinhas.entrada(ctxVirada(), ev.target); return; }
+    if (ev.target.dataset && ev.target.dataset.anin) { TelaAnalises.entrada(ctxVirada(), ev.target); return; }
     if (ev.target.dataset && ev.target.dataset.sain) { TelaSaude.entrada(ctxVirada(), ev.target); return; }
     if (ev.target.dataset && ev.target.dataset.lbin) { TelaLiberdade.entrada(ctxVirada(), ev.target); return; }
     if (ev.target.id === 'ctConta' && ev.target.value.trim()) conferirConta(true);

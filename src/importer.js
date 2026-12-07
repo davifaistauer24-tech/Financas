@@ -388,9 +388,21 @@
       for (let i = hi + 1; i < ca.length; i++) {
         const r = ca[i]; if (vazio(r[c['Classe']]) || vazio(r[c['Ticker']])) break;
         ativos.push({ classe: T(r[c['Classe']]), ticker: T(r[c['Ticker']]), qtdInicial: typeof r[c['Qtd inicial']] === 'number' ? r[c['Qtd inicial']] : 0,
-          valorManual: vazio(r[c['Valor manual']]) ? '' : r[c['Valor manual']], valor: typeof r[c['Valor R$']] === 'number' ? r[c['Valor R$']] : 0 });
+          valorManual: vazio(r[c['Valor manual']]) ? '' : r[c['Valor manual']], valor: typeof r[c['Valor R$']] === 'number' ? r[c['Valor R$']] : 0,
+          qtd: typeof r[c['Qtd']] === 'number' ? r[c['Qtd']] : 0, nota: typeof r[c['Nota']] === 'number' ? r[c['Nota']] : null });
       }
       out.carteira = { ativos, valor: ativos.reduce((s, a) => s + a.valor, 0), em: new Date().toISOString().slice(0, 10) };
+      // tabela de classes (acima dos ativos): meta, questionário, fração e o risco % gravado (vem da Correlação; o app não recalcula)
+      const hk = ca.findIndex((r) => T(r[1]) === 'Classe' && T(r[2]) === 'Meta %');
+      if (hk >= 0) {
+        const k = {}; ca[hk].forEach((x, j) => { if (x !== null) k[T(x)] = j; });
+        const classes = [];
+        for (let i = hk + 1; i < ca.length; i++) {
+          const r = ca[i]; const nome = T(r[k['Classe']]); if (nome === '' || nome === 'Total') break;
+          classes.push({ classe: nome, meta: +r[k['Meta %']] || 0, questionario: T(r[k['Questionário']]), fracao: T(r[k['Fração']]) !== 'Não', risco: typeof r[k['Risco %']] === 'number' ? r[k['Risco %']] : null });
+        }
+        if (classes.length) out.carteira.classes = classes;
+      }
     }
     const cc = lin('Carteira_Compras'), hc = cc.findIndex((r) => T(r[1]) === 'Data' && T(r[2]) === 'Classe' && T(r[5]) === 'Valor R$');
     if (hc >= 0) {

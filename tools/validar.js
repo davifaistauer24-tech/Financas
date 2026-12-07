@@ -504,3 +504,115 @@ console.log('cartão ritmo', JSON.stringify(res.ritmo.cartao));
   console.log('Saúde e Liberdade: comparações', n, 'diferenças', dif);
   maiores.slice(0, 40).forEach((x) => console.log('  DIF', x[0], x[1], 'planilha', JSON.stringify(x[2]), 'app', JSON.stringify(x[3]), isFinite(x[4]) ? 'tamanho ' + x[4] : ''));
 }
+
+// ===== Carteira, Mapa de calor e Fluxo (porte 6b): compara com o que as abas e o desenho do Fluxo têm gravado =====
+{
+  const Ca = require('../src/carteira.js'), Mc = require('../src/mapacalor.js'), Fx = require('../src/fluxo.js');
+  let n = 0, dif = 0; const lista = [];
+  const cmp = (sec, ref, esp, got, tol) => {
+    n++; const nume = typeof esp === 'number' && typeof got === 'number';
+    const ruim = nume ? Math.abs(esp - got) > (tol === undefined ? 0.006 : tol) : String(esp === undefined || esp === null ? '' : esp) !== String(got === undefined || got === null ? '' : got);
+    if (ruim) { dif++; lista.push([sec, ref, esp, got, nume ? Math.abs(esp - got) : '']); }
+  };
+  const rowsOf = (nome) => XLSX.utils.sheet_to_json(wb.Sheets[nome], { header: 1, raw: true, defval: null });
+  // ---- Carteira
+  {
+    const cw = wb.Sheets['Carteira'], v = (a) => (cw[a] ? cw[a].v : null), C = Ca.calcular(dados);
+    if (!C.ok) { console.log('Carteira: sem dados importados'); }
+    else {
+      const rows = rowsOf('Carteira'); const hk = rows.findIndex((r) => r[1] === 'Classe' && r[2] === 'Meta %'), ha = rows.findIndex((r) => r[2] === 'Ticker' && r[8] === 'Valor R$');
+      C.classes.forEach((c, i) => {
+        const r = hk + 2 + i;                         // linha da planilha (1-based)
+        cmp('Carteira', 'B' + r, v('B' + r), c.classe); cmp('Carteira', 'C' + r, v('C' + r), c.meta, 1e-9); cmp('Carteira', 'F' + r, v('F' + r), c.atual, 0.006);
+        cmp('Carteira', 'G' + r, v('G' + r), c.pct, 1e-9); cmp('Carteira', 'H' + r, v('H' + r), c.dif, 1e-9);
+        if (c.risco !== null) cmp('Carteira', 'I' + r, v('I' + r), c.risco, 1e-9);
+      });
+      const rt = hk + 2 + C.classes.length; cmp('Carteira', 'F' + rt, v('F' + rt), C.total, 0.006); cmp('Carteira', 'C' + rt, v('C' + rt), C.metaTotal, 1e-9);
+      let k = ha + 2;
+      C.classes.forEach((c) => c.ativos.forEach((a) => { if (typeof v('I' + k) === 'number') { cmp('Carteira', 'C' + k, v('C' + k), a.ticker); cmp('Carteira', 'H' + k, v('H' + k), a.qtd, 1e-9); cmp('Carteira', 'I' + k, v('I' + k), a.valor, 0.006); cmp('Carteira', 'J' + k, v('J' + k), a.pctClasse, 1e-9); if (a.nota !== null) cmp('Carteira', 'K' + k, v('K' + k), a.nota, 1e-9); } k++; }));
+      cmp('Carteira', 'ativos', rows.slice(ha + 1).filter((r) => r[2] && typeof r[8] === 'number').length, C.nAtivos);
+      cmp('Carteira', 'B2 (patrimônio)', v('B2').replace(/\s+/g, ' ').split('·')[0].trim(), 'Patrimônio na carteira: R$ ' + Math.round(C.totalAtivos).toLocaleString('pt-BR'));
+      cmp('Carteira', 'Carteira_Compras (linhas)', rows.length ? rowsOf('Carteira_Compras').slice(5).filter((r) => typeof r[1] === 'number').length : 0, C.compras.length);
+      // compra e valor digitado: soma o valor e leva à TIR da Saúde (sem mexer nos dados reais)
+      const cp = JSON.parse(JSON.stringify(dados)), t0 = cp.carteira.ativos[0].ticker, v0 = cp.carteira.ativos[0].valor, tot0 = cp.carteira.valor;
+      cmp('Carteira', 'registrarCompra', '', Ca.registrarCompra(cp, { data: hoje, ticker: t0, qtd: 1, valor: 100 }, hoje));
+      cmp('Carteira', 'compra: valor do ativo', v0 + 100, cp.carteira.ativos[0].valor, 1e-9); cmp('Carteira', 'compra: total', tot0 + 100, cp.carteira.valor, 1e-6);
+      cmp('Carteira', 'compra: histórico', dados.carteiraCompras.length + 1, cp.carteiraCompras.length);
+      cmp('Carteira', 'valor digitado', true, Ca.definirValor(cp, t0, 5000, hoje)); cmp('Carteira', 'valor digitado: total', tot0 + 100 - v0 - 100 + 5000, cp.carteira.valor, 1e-6);
+      console.log('Carteira: patrimônio', C.total.toFixed(2), 'ativos', C.nAtivos, 'classes', C.classes.length, 'compras', C.compras.length);
+    }
+  }
+  // ---- Mapa de calor (aba): a aba conta tudo (incluindo agendado/previsto); o app mostra o real e deixa o por vir à parte
+  {
+    const mw = wb.Sheets['Mapa de calor'], v = (a) => (mw[a] ? mw[a].v : null), col = (c) => XLSX.utils.encode_col(c - 1), G = Mc.grade(res, hoje, { comVir: true });
+    const txtMes = (m) => ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'][+m.slice(5) - 1] + '/' + m.slice(2, 4);
+    // a aba foi gravada em "Atualizado em dd/mm hh:mm" (02/12): células de dias depois disso são do app mais novo (informativas, fora da contagem)
+    const at = /Atualizado em (\d{2})\/(\d{2})/.exec(v('B2') || ''), atISO = at ? hoje.slice(0, 4) + '-' + at[2] + '-' + at[1] : hoje; const novas = [];
+    G.meses.forEach((l, i) => {
+      const r = 6 + i; cmp('Mapa de calor', 'B' + r, v('B' + r), txtMes(l.mes) + (l.andamento ? ' *' : ''));
+      let totE = 0;
+      for (let d = 1; d <= 31; d++) {
+        const a = col(2 + d) + r, e = v(a), got = d <= 31 && l.dias[d] !== null && l.dias[d] !== 0 ? Math.round(Math.abs(l.dias[d]) + 1e-9) * (l.dias[d] < 0 ? -1 : 1) : null;
+        if (l.mes + '-' + String(d).padStart(2, '0') > atISO) { if ((e || 0) !== (got || 0)) novas.push(a + ' planilha ' + (e || 0) + ' app ' + (got || 0)); continue; }
+        cmp('Mapa de calor', a, e === null ? 0 : e, got === null ? 0 : got, 0);
+      }
+      const totAte = l.dias.reduce((s2, x, d) => (d > 0 && x !== null && l.mes + '-' + String(d).padStart(2, '0') <= atISO ? s2 + x : s2), 0);
+      if (l.andamento) { if (Math.round(totAte) !== (v('AI' + r) || 0)) { cmp('Mapa de calor', 'AI' + r + ' (até ' + atISO + ')', v('AI' + r), Math.round(totAte), 0); } }
+      else cmp('Mapa de calor', 'AI' + r, v('AI' + r), l.totalArred, 0);
+    });
+    const rm = 6 + G.meses.length;
+    cmp('Mapa de calor', 'B' + rm, v('B' + rm), 'Média');
+    for (let d = 1; d <= 31; d++) { const a = col(2 + d) + rm, e = v(a); cmp('Mapa de calor', a, e === null ? 0 : e, G.media[d] === null ? 0 : G.media[d], 0); }
+    cmp('Mapa de calor', 'AI' + rm, v('AI' + rm), G.mediaTotal, 0);
+    const rr = rm + 3;
+    G.semana.forEach((x, i) => { cmp('Mapa de calor', 'B' + (rr + 1 + i), v('B' + (rr + 1 + i)), x.rot); cmp('Mapa de calor', 'E' + (rr + 1 + i), v('E' + (rr + 1 + i)), x.rs, 1e-6); cmp('Mapa de calor', 'H' + (rr + 1 + i), v('H' + (rr + 1 + i)), x.pct, 1e-9); });
+    G.dow.forEach((x, i) => { cmp('Mapa de calor', 'N' + (rr + 1 + i), v('N' + (rr + 1 + i)), x.rot); cmp('Mapa de calor', 'Q' + (rr + 1 + i), v('Q' + (rr + 1 + i)), x.rs, 1e-6); cmp('Mapa de calor', 'T' + (rr + 1 + i), v('T' + (rr + 1 + i)), x.pct, 1e-9); });
+    // o que o app mostra (só o real): diferença para a aba, só informativo (a aba conta o agendado e o previsto)
+    const Gr = Mc.grade(res, hoje); let so = 0; Gr.meses.forEach((l, i) => { so += l.totalArred - G.meses[i].totalArred; });
+    const cal = Mc.calendario(res, hoje, hoje.slice(0, 7), 'hist'), calM = Mc.calendario(res, hoje, '2026-11', 'hist');
+    if (novas.length) console.log('Mapa de calor: gravado em ' + atISO + '; depois disso o app tem a mais (fora da contagem):', novas.join(' · '));
+    console.log('Mapa de calor: aba × app (regra da aba) ok; só o real difere da aba em R$', so.toFixed(0), '(agendado/previsto de dez) · calendário dez: real', cal.total.toFixed(2), 'por vir', cal.totVir.toFixed(2), 'P95', cal.ref.toFixed(2), '· nov: total', calM.total.toFixed(2), 'P95', calM.ref.toFixed(2), 'maior dia', calM.maiorDia);
+    // total do calendário de um mês fechado = total da aba (mesmo critério para meses passados)
+    const lN = G.meses.find((l) => l.mes === '2026-11'); cmp('Mapa de calor', 'calendário nov × aba', lN.total, calM.total, 1e-6);
+    cmp('Mapa de calor', 'calendário: dias', 30, calM.dias.length); cmp('Mapa de calor', 'calendário: 1º dia (nov/26 = domingo)', 6, calM.desloc);
+  }
+  // ---- Fluxo: o desenho do Consolidado (formas Flx_n, altura do bloco = valor × escala) gravado na planilha
+  {
+    const wbF = XLSX.read(buf, { type: 'buffer', bookFiles: true }); let xml = '';
+    Object.keys(wbF.files).filter((k) => /xl\/drawings\/drawing\d+\.xml$/.test(k)).forEach((k) => { const c = String(wbF.files[k].content); if (c.includes('"Flx_1"')) xml = c; });
+    if (!xml) console.log('Fluxo: a planilha não tem o Fluxo desenhado (nada conferido)');
+    else {
+      const sh = []; (xml.match(/<xdr:sp\b[\s\S]*?<\/xdr:sp>/g) || []).forEach((b) => {
+        const nm = /name="(Flx_\d+)"/.exec(b); if (!nm) return; const off = /<a:off x="(-?\d+)" y="(-?\d+)"\/><a:ext cx="(\d+)" cy="(\d+)"/.exec(b); if (!off) return;
+        sh.push({ nome: nm[1], texto: (b.match(/<a:t>([^<]*)<\/a:t>/g) || []).map((t) => t.replace(/<\/?a:t>/g, '')).join('').replace(/&amp;/g, '&'), x: +off[1], y: +off[2], w: +off[3], h: +off[4] });
+      });
+      const rotulos = sh.filter((s) => s.texto && s.h > 200000 && s.h < 400000 && s.w > 1500000).map((s) => ({ ...s, titulo: s.texto.split(/\r?\n/)[0].trim(), rs: (/R\$ ([\d.]+)/.exec(s.texto.split(/\r?\n/)[1] || '') || [])[1] })), blocos = sh.filter((s) => !s.texto && s.w === 152400);
+      const dx = (r, b) => Math.min(Math.abs(r.x - b.x), Math.abs(r.x + r.w - (b.x + b.w)));
+      const bloco = (r) => blocos.filter((b) => Math.abs(b.y - (r.y + 304930)) < 40).sort((a, b) => dx(r, a) - dx(r, b))[0];
+            const mesesFx = ['2026-12']; const F = Fx.calcular(dados, res, hoje, mesesFx[0]);
+      const todos = [].concat(F.fontes.map((x) => ['entrada', x]), F.destinos.filter((x) => x.v > 0.005).map((x) => ['destino', x]), F.grupos.map((x) => ['grupo', x]));
+      const meioR = rotulos.find((r) => /^Dinheiro do|^Gasto do/.test(r.titulo)), meioB = meioR && bloco(meioR);
+      const sobraApp = F.fontes.find((x) => x.nome.slice(0, 5) === 'Sobra');
+      const escala = meioB ? meioB.h / (F.total - (sobraApp && sobraApp.v <= F.destinos[0].v + 0.005 && F.fontes.length > 1 ? sobraApp.v : 0)) : 0;     // EMU por R$, do bloco do meio
+      const nomeEsp = (nm) => nm;
+      todos.forEach(([t, x]) => {
+        const r = rotulos.find((q) => q.titulo === nomeEsp(x.nome)); const b = r && bloco(r);
+        n++; if (!b) { dif++; lista.push(['Fluxo', t + ' ' + x.nome, 'bloco não achado no desenho', x.v.toFixed(2), '']); return; }
+        if (r.rs !== undefined) { n++; const esp = Number(r.rs.replace(/\./g, '')), got = Math.round(x.v + 1e-9); if (esp !== got) { dif++; lista.push(['Fluxo', t + ' ' + x.nome + ' (rótulo R$)', esp, got, Math.abs(esp - got)]); } }
+        const vPl = b.h / escala, minimo = b.h <= 25400 + 2; if (minimo) { if (x.v * escala > 25400 + 2) { dif++; lista.push(['Fluxo', t + ' ' + x.nome, 'bloco mínimo (<= 2 pt)', x.v.toFixed(2), '']); } return; }
+        if (Math.abs(vPl - x.v) > 0.05) { dif++; lista.push(['Fluxo', t + ' ' + x.nome, vPl.toFixed(2), x.v.toFixed(2), Math.abs(vPl - x.v).toFixed(2)]); }
+      });
+      cmp('Fluxo', 'blocos no desenho (entradas + sobra + meio + destinos + grupos)', sh.filter((s) => !s.texto && s.w === 152400).length, todos.length + 1);
+      const cab = sh.find((s) => /entrou no período/.test(s.texto)); const tot = cab && /R\$ ([\d.]+,\d{2})/.exec(cab.texto);
+      cmp('Fluxo', 'total "entrou no período"', tot ? Number(tot[1].replace(/\./g, '').replace(',', '.')) : null, F.entrou, 0.006);
+      const sb = painelSobra = res.painel.find((l) => l.mes === '2026-12');
+      cmp('Fluxo', 'Ainda livre × Sobra do Painel (conferência da própria macro)', sb.sobra, F.nu - F.alem, 0.5);
+      // conservação: entradas = destinos em qualquer mês, e o Não usado = Sobra do Painel nos meses fechados e no atual
+      res.painel.filter((l) => l.mes >= '2026-01' && l.mes <= hoje.slice(0, 7)).forEach((l) => { const f = Fx.calcular(dados, res, hoje, l.mes); cmp('Fluxo', 'Painel ' + l.mes + ': Não usado − além = Sobra', l.sobra, f.nu - f.alem, 0.5); });
+      res.painel.forEach((l) => { const f = Fx.calcular(dados, res, hoje, l.mes); cmp('Fluxo', 'soma ' + l.mes + ': entradas = saídas', f.soma.s + f.alem, f.soma.d + f.nu + f.alem, 1e-6); });
+      console.log('Fluxo: dez/26 entrou', F.entrou.toFixed(2), 'blocos', todos.length, 'escala', (escala / 12700).toFixed(4), 'pt/R$');
+    }
+  }
+  console.log('Carteira, Mapa de calor e Fluxo: comparações', n, 'diferenças', dif);
+  lista.slice(0, 40).forEach((x) => console.log('  DIF', x[0], x[1], 'planilha', JSON.stringify(x[2]), 'app', JSON.stringify(x[3]), x[4] !== '' ? 'tamanho ' + x[4] : ''));
+}

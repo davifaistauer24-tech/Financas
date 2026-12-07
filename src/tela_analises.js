@@ -1,0 +1,207 @@
+// Telas Carteira, Mapa de calor e Fluxo + as opções "Carteira", "Calor" e "Fluxo" do seletor da direita do Consolidado.
+// Contexto C do app.js: { E, $, esc, brl, pct, MESES, nomeMes, mesCurto, dataBR, mudou, render }.
+(function (root) {
+  'use strict';
+  const mod = (nome, arq) => (typeof module !== 'undefined' && module.exports ? require('./' + arq) : root[nome]);
+  const Ca = () => mod('Carteira', 'carteira.js'), Mc = () => mod('MapaCalor', 'mapacalor.js'), Fx = () => mod('Fluxo', 'fluxo.js'), Sa = () => mod('Saude', 'saude.js');
+  const est = { calorSel: '', calorEsc: 'hist', fluxoSel: '', cartAberta: {} };
+  try { if (typeof localStorage !== 'undefined') est.calorEsc = localStorage.getItem('calorEscala') === 'mes' ? 'mes' : 'hist'; } catch (e) { /* */ }
+  const nf2 = new Intl.NumberFormat('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const rs2 = (v) => (v < 0 ? '−R$ ' : 'R$ ') + nf2.format(Math.abs(v));
+  const p1 = (x) => (x * 100).toFixed(1).replace('.', ',') + '%';
+  const ler = (s) => { s = String(s === undefined || s === null ? '' : s).trim().replace(/\s|R\$|%/g, ''); if (s === '') return NaN; if (s.includes(',')) s = s.replace(/\./g, '').replace(',', '.'); const n = Number(s); return isFinite(n) ? n : NaN; };
+  const tinta = (t) => `background:color-mix(in srgb,var(--acento) ${Math.round(t * 100)}%,var(--card));${t > 0.6 ? 'color:var(--acento-txt)' : ''}`;
+  const volta = '<a href="#" class="so-mobile" data-ir="mais">‹ Mais</a>';
+  const DOW3 = ['seg', 'ter', 'qua', 'qui', 'sex', 'sáb', 'dom'];
+
+  // ====================== CARTEIRA ======================
+  function carteira(C) {
+    const E = C.E, esc = C.esc, brl = C.brl, D = E.dados;
+    if (!E.res) return '';
+    const K = Ca().calcular(D);
+    let h = `<div class="sl">${volta}<h1 class="sl-t">Carteira</h1>`;
+    if (!K.ok) return h + `<div class="msg" data-ir="config">${esc(K.sem)}</div></div>`;
+    const maior = K.classes.filter((c) => c.meta > 0).sort((a, b) => Math.abs(b.dif) - Math.abs(a.dif))[0];
+    const S = Sa().calcular(D, E.res, E.hoje), CA = S.carteira;
+    h += `<div class="det">Valores da planilha (importados em ${C.dataBR(D.carteira.em || '')}${K.manual ? ', com o que você digitou' : ''}); o app não busca cotação: digite o valor de um ativo para atualizar. Aporte sugerido, remessas e questionário de notas ficam na planilha.</div>`;
+    h += `<div class="kpis sl-kpis" style="margin-top:8px"><div class="kpi"><div class="rot">PATRIMÔNIO</div><div class="val">${brl(K.total)}</div><div class="det">${K.nAtivos} ativos em ${K.classes.length} classes</div></div>
+      <div class="kpi"><div class="rot">MAIOR DESVIO DA META</div><div class="val ${maior && Math.abs(maior.dif) > 0.03 ? 'ruim' : ''}">${maior ? (maior.dif >= 0 ? '+' : '−') + p1(Math.abs(maior.dif)) : '—'}</div><div class="det">${maior ? esc(maior.classe) : ''}</div></div>
+      <div class="kpi"><div class="rot">RETORNO (TIR)</div><div class="val ${CA.alerta ? 'ruim' : ''}">${esc(CA.txt || '—')}</div><div class="det">${esc(CA.det || '')} · <a href="#" data-ir="saude">Saúde</a></div></div></div>`;
+    // alocação
+    h += '<section class="painel"><h2>Alocação por classe</h2><div class="sub">atual x meta; "falta" = quanto comprar (+) ou passar da meta (−) com o patrimônio de hoje</div><div class="rolar"><table><thead><tr><th>Classe</th><th>Meta</th><th>Atual R$</th><th>Atual</th><th>Dif.</th><th>Falta p/ meta</th><th>Risco</th></tr></thead><tbody>';
+    const maxP = Math.max(...K.classes.map((c) => Math.max(c.pct, c.meta)), 0.01);
+    K.classes.forEach((c) => {
+      h += `<tr><td>${esc(c.classe)}</td><td>${p1(c.meta)}</td><td>${brl(c.atual)}</td><td><div style="display:flex;gap:6px;align-items:center"><div class="barra" style="flex:1;min-width:46px"><div style="width:${c.pct / maxP * 100}%"></div></div>${p1(c.pct)}</div></td>
+        <td class="${Math.abs(c.dif) > 0.03 ? 'ruim' : ''}">${(c.dif >= 0 ? '+' : '−') + p1(Math.abs(c.dif))}</td><td>${brl(c.falta)}</td><td>${c.risco === null ? '—' : p1(c.risco)}</td></tr>`;
+    });
+    h += `<tr class="total"><td>Total</td><td>${p1(K.metaTotal)}</td><td>${brl(K.total)}</td><td>${p1(K.totalAtivos > 0 ? K.total / K.totalAtivos : 0)}</td><td></td><td></td><td></td></tr></tbody></table></div>
+      <p class="det">Risco % = quanto cada classe pesa no risco da carteira (aba Correlação da planilha; o app mostra o último valor gravado).</p></section>`;
+    // ativos por classe
+    h += '<section class="painel"><h2>Ativos</h2><div class="sub">valor em R$ editável (campo amarelo): o que você digitar vira o valor do ativo e o total da carteira</div>';
+    K.classes.forEach((c) => {
+      if (!c.ativos.length) return;
+      const ab = est.cartAberta[c.classe] !== false;
+      h += `<h3 class="clicavel" data-an="cart:cl:${esc(c.classe)}" style="margin:10px 0 4px;font-size:13px;cursor:pointer">${ab ? '▾' : '▸'} ${esc(c.classe)} <small style="font-weight:400;color:var(--sub)">${c.ativos.length} ativos · ${brl(c.atual)}</small></h3>`;
+      if (ab) {
+        h += '<div class="rolar"><table><thead><tr><th>Ticker</th><th>Qtd</th><th>Valor R$</th><th>% na classe</th><th>Nota</th></tr></thead><tbody>';
+        c.ativos.forEach((a) => { h += `<tr><td>${esc(a.ticker)}</td><td>${String(Math.round(a.qtd * 1e4) / 1e4).replace('.', ',')}</td><td><input class="campo-am" inputmode="decimal" data-anin="valor:${esc(a.ticker)}" value="${String(Math.round(a.valor * 100) / 100).replace('.', ',')}" style="width:90px;text-align:right"></td><td>${a.pctClasse === null ? '—' : p1(a.pctClasse)}</td><td>${a.nota === null ? '—' : a.nota}</td></tr>`; });
+        h += '</tbody></table></div>';
+      }
+    });
+    h += '<p class="det">Nota = a da planilha (questionário de cada ativo); nota ≤ 0 tira o ativo do aporte sugerido.</p></section>';
+    // compras
+    const tks = K.classes.reduce((l, c) => l.concat(c.ativos.map((a) => a.ticker)), []);
+    h += `<section class="painel"><h2>Compras</h2><div class="sub">cada compra soma à quantidade e ao valor do ativo e entra na TIR da Saúde</div>
+      <div class="sl-lins"><div class="sl-lin"><span>Ticker</span><span class="v"><select id="anTk" class="campo-am">${tks.map((t) => `<option>${esc(t)}</option>`).join('')}</select></span></div>
+      <div class="sl-lin"><span>Data</span><span class="v"><input id="anDt" type="date" class="campo-am" value="${E.hoje}"></span></div>
+      <div class="sl-lin"><span>Quantidade</span><span class="v"><input id="anQt" class="campo-am" inputmode="decimal" placeholder="0"></span></div>
+      <div class="sl-lin"><span>Valor pago (R$)</span><span class="v"><input id="anVl" class="campo-am" inputmode="decimal" placeholder="0"></span></div></div>
+      <button class="btn pri" data-an="cart:comprar" style="margin-top:6px">Registrar compra</button><div id="anMsg" class="det"></div>`;
+    h += '<div class="rolar" style="margin-top:8px"><table><thead><tr><th>Data</th><th>Classe</th><th>Ticker</th><th>Qtd</th><th>Valor R$</th><th>Aporte</th></tr></thead><tbody>';
+    h += K.compras.map((c) => `<tr><td>${C.dataBR(c.data)}</td><td>${esc(c.classe)}</td><td>${esc(c.ticker)}</td><td>${String(c.qtd).replace('.', ',')}</td><td>${rs2(c.valor)}</td><td>${esc(c.aporte || '')}</td></tr>`).join('') || '<tr><td colspan="6">Nenhuma compra no histórico.</td></tr>';
+    return h + '</tbody></table></div></section></div>';
+  }
+  function resumoCarteira(C) {
+    const K = Ca().calcular(C.E.dados), brl = C.brl;
+    if (!K.ok) return '<h2>Carteira</h2><p class="det">Importe o Gastos.xlsm de novo (Config) para trazer a carteira.</p>';
+    const max = Math.max(...K.classes.map((c) => Math.max(c.pct, c.meta)), 0.01);
+    return `<h2>Carteira · ${brl(K.total)}</h2><div class="sub">atual (barra) x meta (traço)</div><div class="barras" style="margin-top:6px">${K.classes.map((c) => `<div class="b"><span>${C.esc(c.classe)}</span><div class="tr" style="position:relative"><div style="width:${c.pct / max * 100}%"></div><i style="position:absolute;top:-2px;bottom:-2px;left:${c.meta / max * 100}%;width:2px;background:var(--txt)"></i></div><span class="${Math.abs(c.dif) > 0.03 ? 'ruim' : ''}">${p1(c.pct)} <small>/ ${p1(c.meta)}</small></span></div>`).join('')}</div>
+      <p class="det" style="margin-top:8px"><a href="#" data-ir="carteira">Abrir a Carteira completa</a> · <a href="#" data-ir="saude">Retorno na Saúde</a></p>`;
+  }
+
+  // ====================== MAPA DE CALOR ======================
+  function calor(C) {
+    const E = C.E, esc = C.esc, brl = C.brl;
+    if (!E.res) return '';
+    const G = Mc().grade(E.res, E.hoje), nm = (k) => C.mesCurto(k);
+    const pos = []; G.meses.forEach((l) => l.dias.forEach((v) => { if (v > 0) pos.push(v); }));
+    const ref = Mc().percentilPositivo(Object.fromEntries(pos.map((v, i) => [i, v])), 0.95, '') || 1;
+    let h = `<div class="sl">${volta}<h1 class="sl-t">Mapa de calor do consumo</h1><div class="det">Em que dias do mês o dinheiro sai: consumo do dia a dia pela data da compra, sem parcelas, assinaturas e o pago por caixinha, desde ${nm(G.meses[0].mes)}. Cor mais forte = mais gasto no dia. Agendado e previsto ficam fora (só aparecem na dica). Toque num dia para ver as compras.</div>
+      <section class="painel"><div class="rolar"><table class="calor"><thead><tr><th>Mês</th>${Array.from({ length: 31 }, (_, i) => `<th>${i + 1}</th>`).join('')}<th>Total</th></tr></thead><tbody>`;
+    G.meses.forEach((l) => {
+      h += `<tr><td>${nm(l.mes)}${l.andamento ? ' *' : ''}</td>`;
+      for (let d = 1; d <= 31; d++) {
+        const v = l.dias[d];
+        if (v === null) { h += '<td class="nd"></td>'; continue; }
+        const k = l.mes + '-' + String(d).padStart(2, '0'), t = v > 0 ? 0.15 + 0.85 * Math.min(1, v / ref) : 0;
+        h += `<td data-an="calor:dia:${k}" class="${est.calorSel === k ? 'sel' : ''}" style="${v > 0 ? tinta(t) : ''}">${v !== 0 ? Math.round(v) : ''}</td>`;
+      }
+      h += `<td><b>${Math.round(l.total).toLocaleString('pt-BR')}</b></td></tr>`;
+    });
+    h += '<tr class="med"><td>Média</td>';
+    for (let d = 1; d <= 31; d++) h += `<td>${G.media[d] ? G.media[d] : ''}</td>`;
+    h += `<td><b>${G.mediaTotal === null ? '' : G.mediaTotal.toLocaleString('pt-BR')}</b></td></tr></tbody></table></div><p class="det">* mês em andamento (fora da média e dos resumos).</p>`;
+    if (est.calorSel) h += detalheDia(C, est.calorSel);
+    h += '</section><div class="sl-grade"><div class="sl-col">';
+    const tab = (tit, l) => `<section class="painel"><h2>${tit}</h2><div class="barras">${l.map((x) => `<div class="b"><span>${x.rot}</span><div class="tr"><div style="width:${(x.pct || 0) * 100 / Math.max(...l.map((y) => y.pct || 0), 0.01)}%"></div></div><span>${x.rs === null ? '—' : brl(x.rs)} <small>${pct0(x.pct)}</small></span></div>`).join('')}</div><p class="det">R$/mês = média dos meses fechados${G.nFechados ? ' (' + G.nFechados + ')' : ''}</p></section>`;
+    h += tab('Por semana do mês', G.semana) + '</div><div class="sl-col">' + tab('Por dia da semana', G.dow) + '</div></div></div>';
+    return h;
+  }
+  const pct0 = (x) => (x === null || x === undefined ? '' : Math.round(x * 100) + '%');
+  function detalheDia(C, k) {
+    const E = C.E, dia = Mc().calendario(E.res, E.hoje, k.slice(0, 7), est.calorEsc).dias[+k.slice(8, 10) - 1];
+    if (!dia) return '';
+    const it = Mc().itensDoDia(dia), dt = new Date(k + 'T12:00:00Z');
+    const lin = (x, tag) => `<div><span>${C.esc(x.desc)}${tag ? ' <small>(' + tag + ')</small>' : ''}</span><span>${rs2(x.v)}</span></div>`;
+    return `<div class="decomp" style="margin-top:8px"><div class="total"><span>${DOW3[dia.dow - 1]} ${C.dataBR(k)}</span><span>${rs2(dia.v)}${it.reais.length > 1 ? ' · ' + it.reais.length + ' compras' : ''}</span></div>${it.reais.map((x) => lin(x)).join('')}${it.vir.map((x) => lin(x, x.vir + ', fora do total')).join('')}${it.cx.map((x) => lin(x, 'caixinha, fora do total')).join('')}${dia.itens.length ? '' : '<div><span>Sem compras neste dia.</span><span></span></div>'}</div>`;
+  }
+  // opção "Calor" do Consolidado: calendário do mês escolhido (seg a dom x semanas)
+  function resumoCalor(C) {
+    const E = C.E, mes = E.mes, cal = Mc().calendario(E.res, E.hoje, mes, est.calorEsc), esc = C.esc;
+    let h = `<h2>Gastos por dia · ${C.nomeMes(mes)}</h2><div class="sub">consumo do dia a dia, sem parcelas e assinaturas · contorno = hoje${cal.totVir > 0 ? ' · tracejado = agendado/previsto' : ''}${cal.nVenc > 0 ? ' · vermelho = passou da data' : ''}</div>
+      <div style="display:flex;justify-content:space-between;align-items:flex-end;flex-wrap:wrap;gap:6px;margin:6px 0"><div><b style="font-size:22px">${rs2(cal.total)}</b> <small>em ${cal.diasCom} dias com gasto</small>${cal.totVir > 0 ? '<br><small style="color:var(--aviso)">por vir (agendado/previsto) ' + C.brl(cal.totVir) + '</small>' : ''}</div>
+      <div class="seg-dir" style="margin:0"><button data-an="calor:esc:hist" class="${est.calorEsc === 'hist' ? 'ativo' : ''}">Histórico</button><button data-an="calor:esc:mes" class="${est.calorEsc === 'mes' ? 'ativo' : ''}">Mês</button></div></div>
+      <div class="cal7">${DOW3.map((d) => `<div class="cab">${d.toUpperCase()}</div>`).join('')}${'<div></div>'.repeat(cal.desloc)}`;
+    cal.dias.forEach((x) => {
+      const cls = (x.hoje ? ' hoje' : '') + (x.vir > 0 && x.v === 0 ? (x.venc ? ' venc' : ' vir') : '') + (est.calorSel === x.k ? ' sel' : '');
+      h += `<div class="dia${cls}" data-an="calor:dia:${x.k}" style="${x.v > 0 ? tinta(x.t) : ''}"><span>${x.d}</span><b>${x.v > 0 ? 'R$ ' + Math.round(x.v) : x.v < 0 ? '−R$ ' + Math.round(-x.v) : x.vir > 0 ? 'R$ ' + Math.round(x.vir) : '–'}</b></div>`;
+    });
+    h += `</div><div class="det" style="margin-top:6px">média por dia com gasto ${C.brl(cal.media)} · maior dia ${cal.maiorDia ? cal.maiorDia + ' (' + C.brl(cal.maiorV) + ')' : '—'} · ${cal.diasSem} de ${cal.diasConta} dias sem gasto · escala ${est.calorEsc === 'mes' ? 'maior dia do mês' : 'P95 dos 12 meses (R$ ' + Math.round(cal.ref) + ')'}</div>`;
+    if (est.calorSel && est.calorSel.slice(0, 7) === mes) h += detalheDia(C, est.calorSel);
+    return h + `<p class="det" style="margin-top:8px"><a href="#" data-ir="calor">Abrir o Mapa de calor completo</a></p>`;
+  }
+
+  // ====================== FLUXO ======================
+  const COR = { dest: 'var(--acento)', naousado: 'var(--naousado)', cx: 'var(--caixinha)', inv: 'var(--bom)', reemb: 'color-mix(in srgb,var(--gasto) 35%,var(--card))', neg: 'var(--ruim)', negp: 'color-mix(in srgb,var(--ruim) 55%,var(--card))',
+    consumo: 'var(--gasto)', ref: 'var(--ref)', assin: 'var(--assin)', cxp: 'color-mix(in srgb,var(--caixinha) 55%,var(--card))', invp: 'color-mix(in srgb,var(--bom) 55%,var(--card))', ajm: 'color-mix(in srgb,var(--ruim) 50%,var(--sub))' };
+  function fluxoSvg(C, F, W) {
+    const esc = C.esc, brl = C.brl, H = Math.round(Math.max(330, Math.min(480, W * 0.62)));
+    const L = Fx().layout(F, W, H - 26), nW = L.nW, tot = F.total, miolo = L.meio;
+    const cor = (c) => COR[c] || c || 'var(--acento)';
+    const trunc = (s, n) => (s.length > n ? s.slice(0, n - 1) + '…' : s);
+    const est_ = W < 520, ncol = (f) => Math.max(8, Math.floor(f / 5.6));
+    const ABREV = { 'Investir previsto': 'Investir prev.', 'Caixinhas previstas': 'Caixinhas prev.', 'Arrasto previsto': 'Arrasto prev.', 'Livre para o mês': 'Livre p/ o mês' };
+    let s = `<svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="Fluxo do dinheiro" style="display:block;max-width:${W}px;font-size:10.5px">`;
+    const faixa = (f) => { if (f.h <= 0.01) return ''; const xm = (f.x1 + f.x2) / 2; return `<path data-an="fluxo:${f.de}:${esc(f.nome)}" d="M${f.x1},${f.y1} C${xm},${f.y1} ${xm},${f.y2} ${f.x2},${f.y2} L${f.x2},${f.y2 + f.h} C${xm},${f.y2 + f.h} ${xm},${f.y1 + f.h} ${f.x1},${f.y1 + f.h} Z" fill="${cor(f.cor)}" opacity=".38"><title>${esc(f.nome)}</title></path>`; };
+    L.faixas.forEach((f) => { s += faixa(f); });
+    const bloco = (x, y, h, c, chave, nome) => `<rect data-an="fluxo:${chave}:${esc(nome)}" x="${x}" y="${y}" width="${nW}" height="${h}" fill="${cor(c)}" stroke="var(--txt)" stroke-width="1"/>`;
+    const rot = (x, y, nome, v, base, fim, nch) => `<text x="${fim ? x + nW : x}" y="${y - 14}" text-anchor="${fim ? 'end' : 'start'}" font-weight="700" fill="var(--txt)">${esc(trunc(est_ && nch < 16 ? (ABREV[nome] || nome) : nome, nch))}<title>${esc(nome)}</title></text><text x="${fim ? x + nW : x}" y="${y - 3}" text-anchor="${fim ? 'end' : 'start'}" fill="var(--sub)">${brl(v)}${base > 0 ? ' · ' + Math.round(v / base * 100) + '%' : ''}</text>`;
+    if (!L.unica) L.fontes.forEach((f) => { s += bloco(L.xc[0], f.y, f.h, f.cor, 'f', f.nome) + rot(L.xc[0], f.y, f.nome, f.v, tot, false, ncol(W * (est_ ? 0.27 : 0.3) - 6)); });
+    const nomeMeio = (F.mFaltou > 0.005 ? 'Gasto do ' : 'Dinheiro do ') + 'mês';
+    s += bloco(L.xc[1], miolo.y, miolo.h, 'dest', 'm', nomeMeio) + rot(L.xc[1], miolo.y, L.unica ? L.fontes[0].nome : nomeMeio, miolo.v, 0, false, ncol(W * (est_ ? 0.25 : 0.3) - 6));
+    if (L.sobra) s += bloco(L.xc[1], L.sobra.y, L.sobra.h, 'naousado', 'f', L.sobra.nome) + rot(L.xc[1], L.sobra.y, L.sobra.nome, L.sobra.v, tot, false, ncol(W * (est_ ? 0.25 : 0.3) - 6));
+    L.dest.forEach((d) => { s += bloco(L.xc[2], d.y, d.h, d.cor, 'd', d.nome) + rot(L.xc[2], d.y, d.nome, d.v, tot, false, ncol(W * (est_ ? 0.24 : 0.3))); });
+    L.grupos.forEach((g) => { s += bloco(L.xc[3], g.y, g.h, g.livre ? 'naousado' : 'consumo', 'g', g.nome) + rot(L.xc[3], g.y, g.nome, g.v, F.destinos[0].v, true, ncol(W * (est_ ? 0.24 : 0.3))); });
+    return s + '</svg>';
+  }
+  function fluxoCorpo(C, W) {
+    const E = C.E, esc = C.esc, brl = C.brl;
+    let F; try { F = Fx().calcular(E.dados, E.res, E.hoje, E.mes); } catch (e) { return '<p class="det">Não foi possível montar o fluxo deste mês.</p>'; }
+    if (!(F.total > 0.005) || !F.fontes.length) return `<h2>Fluxo do dinheiro</h2><p class="det">Sem entradas em ${C.nomeMes(E.mes)}.</p>`;
+    let h = `<h2>Fluxo do dinheiro</h2><div class="sub">${C.nomeMes(E.mes)} · de onde veio e para onde foi${F.mFaltou > 0.005 ? ` · <b class="ruim">gastou ${brl(F.mFaltou)} a mais do que tinha</b>` : ''}${F.aviso ? ` · <b class="ruim">${esc(F.aviso)}</b>` : ''}</div>
+      <div style="margin:4px 0"><b style="font-size:22px">${rs2(F.entrou)}</b> <small>entrou no período</small></div>${fluxoSvg(C, F, W)}`;
+    if (est.fluxoSel) h += fluxoDica(C, F, est.fluxoSel);
+    else h += '<p class="det">Toque num bloco ou faixa para ver o que o compõe.</p>';
+    return h;
+  }
+  function fluxoDica(C, F, sel) {
+    const i = sel.indexOf(':'), tipo = sel.slice(0, i), nome = sel.slice(i + 1), brl = C.brl, esc = C.esc;
+    const cat = tipo === 'g' ? 'g:' + nome : tipo === 'd' ? nome : tipo === 'f' && nome === 'Reembolsos' ? 'Reembolsos' : tipo === 'f' && nome === 'Resgate de caixinha' ? 'Resgate de caixinha' : tipo === 'f' && /empurrado/.test(nome) ? 'Faltou' : '';
+    const d = cat ? Fx().dicaDe(F, nome, cat) : '';
+    const exp = { 'd:Livre para o mês': 'o que sobra depois de parcelas, arrasto, assinaturas, caixinhas e investimentos = consumo do dia a dia + não usado', 'd:Investir previsto': 'plano da aba Renda (% investir) que ainda não foi aportado',
+      'd:Caixinhas previstas': '% das caixinhas ainda não lançado neste mês', 'd:Arrasto': 'cartão de antes do período que passou para ele', 'd:Arrasto previsto': 'a previsão do Ritmo passa da meta: o cartão deve transbordar', 'd:Ajuste manual': 'a coluna Ajuste do Painel mensal', 'f:Ajuste manual': 'a coluna Ajuste do Painel mensal',
+      'g:Ainda livre': 'o que ainda pode gastar no mês (= Sobra do Painel, que já desconta o investimento e as caixinhas previstos)', 'g:Não usado': 'o que sobrou do livre (= Sobra do Painel mensal)', 'f:Outras entradas': 'presentes, PIX de alguém (Config > Outras entradas)',
+      'f:Resgate de investimento': 'resgatou mais do que aportou no período', 'f:Gastou além do disponível': 'PIX/dinheiro que passou do disponível', 'f:Falta no planejado': 'o planejado e o lançado passam do que vai entrar' };
+    const alvo = [].concat(F.fontes.map((x) => ['f', x]), F.destinos.map((x) => ['d', x]), F.grupos.map((x) => ['g', x]), [['m', { nome, v: F.total }]]).find((x) => x[0] === tipo && x[1].nome === nome);
+    let h = `<div class="decomp" style="margin-top:8px"><div class="total"><span>${esc(nome)}</span><span>${alvo ? brl(alvo[1].v) : ''}</span></div>`;
+    if (d) { h += d.linhas.map((x) => `<div><span>${esc(x[0])}</span><span>${brl(x[1])}</span></div>`).join(''); if (d.mais) h += `<div><span>e mais ${d.mais.n}</span><span>${brl(d.mais.v)}</span></div>`; }
+    if (exp[sel]) h += `<div><span style="color:var(--sub);white-space:normal">${esc(exp[sel])}</span><span></span></div>`;
+    return h + '</div>';
+  }
+  const larguraFluxo = (cheia) => { const w = typeof window !== 'undefined' ? window.innerWidth : 700; return w <= 900 ? Math.max(330, w - 40) : cheia ? Math.min(1000, w - 330) : 470; };
+  function fluxo(C) {
+    if (!C.E.res) return '';
+    return `<div class="sl">${volta}<h1 class="sl-t">Fluxo do dinheiro</h1><div class="det">Mês escolhido em cima. Mesmas regras da cascata: pago por caixinha fica fora, "(transbordo)" de compra de antes do mês = Arrasto, "(n/m)" = Parcelas.</div><section class="painel">${fluxoCorpo(C, larguraFluxo(true))}</section></div>`;
+  }
+  const resumoFluxo = (C) => fluxoCorpo(C, larguraFluxo(false)) + '<p class="det" style="margin-top:8px"><a href="#" data-ir="fluxo">Abrir o Fluxo em tela cheia</a></p>';
+
+  // ====================== ações ======================
+  // data-an="cart:cl:Classe" | "cart:comprar" | "calor:dia:AAAA-MM-DD" | "calor:esc:hist|mes" | "fluxo:f|d|g|m:Nome"
+  function acao(C, v) {
+    const p = v.split(':'), a = p[0], b = p[1], rest = p.slice(2).join(':');
+    if (a === 'cart' && b === 'cl') { est.cartAberta[rest] = est.cartAberta[rest] === false; C.render(); return true; }
+    if (a === 'cart' && b === 'comprar') {
+      const tk = C.$('#anTk').value, dt = C.$('#anDt').value, qt = ler(C.$('#anQt').value), vl = ler(C.$('#anVl').value), msg = C.$('#anMsg');
+      const er = Ca().registrarCompra(C.E.dados, { data: dt, ticker: tk, qtd: isFinite(qt) ? qt : 0, valor: vl }, C.E.hoje);
+      if (er) { msg.textContent = er; msg.className = 'det ruim'; return true; }
+      C.mudou(); return true;
+    }
+    if (a === 'calor' && b === 'dia') { est.calorSel = est.calorSel === rest ? '' : rest; C.render(); return true; }
+    if (a === 'calor' && b === 'esc') { est.calorEsc = rest === 'mes' ? 'mes' : 'hist'; try { localStorage.setItem('calorEscala', est.calorEsc); } catch (e) { /* */ } C.render(); return true; }
+    if (a === 'fluxo') { const k = b + ':' + rest; est.fluxoSel = est.fluxoSel === k ? '' : k; C.render(); return true; }
+    return false;
+  }
+  function entrada(C, el) {
+    const k = el.dataset.anin || '';
+    if (k.indexOf('valor:') === 0) {
+      const x = ler(el.value);
+      if (!isFinite(x) || x < 0 || !Ca().definirValor(C.E.dados, k.slice(6), x, C.E.hoje)) { C.render(); return true; }
+      C.mudou(); return true;
+    }
+    return false;
+  }
+
+  const api = { carteira, calor, fluxo, resumoCarteira, resumoCalor, resumoFluxo, acao, entrada, est };
+  if (typeof module !== 'undefined' && module.exports) module.exports = api;
+  else root.TelaAnalises = api;
+})(typeof window !== 'undefined' ? window : globalThis);
