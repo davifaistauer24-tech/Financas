@@ -333,3 +333,95 @@ console.log('cartão ritmo', JSON.stringify(res.ritmo.cartao));
   }
   console.log('Caixinhas: falhas', falhas);
 }
+
+// Tendência do orçamento (ModuloOrcamentoPainel): app × formas "orp_" gravadas no desenho da aba Consolidado
+{
+  const { execFileSync } = require('child_process'); const Td = require('../src/tendencia.js');
+  let falhas = 0, n = 0; const ck = (c, m) => { n++; if (!c) { falhas++; console.log('TENDÊNCIA DIF', m); } };
+  let xml = '';
+  try {
+    const lista = execFileSync('unzip', ['-Z1', arq], { encoding: 'utf8', maxBuffer: 1 << 26 }).split('\n').filter((x) => /^xl\/drawings\/drawing\d+\.xml$/.test(x));
+    for (const f of lista) { const t = execFileSync('unzip', ['-p', arq, f], { encoding: 'utf8', maxBuffer: 1 << 28 }); if (t.includes('name="orp_')) { xml = t; break; } }
+  } catch (e) { /* sem unzip */ }
+  const T = Td.calcular(dados, res, hoje, hoje.slice(0, 7));
+  if (!xml) console.log('Tendência: a planilha não tem as formas orp_ gravadas (ou sem unzip): números do app não conferidos, só calculados:', T.meses.map((m) => m.ch + ' ' + Math.round(m.g) + '/' + Math.round(m.R)).join(' | '));
+  else {
+    const formas = {};
+    (xml.match(/<xdr:(sp|grpSp)\b[\s\S]*?<\/xdr:\1>/g) || []).forEach(() => {});
+    const re = /<xdr:sp\b[\s\S]*?<\/xdr:sp>/g; let m;
+    while ((m = re.exec(xml))) {
+      const nome = (m[0].match(/<xdr:cNvPr [^>]*name="(orp_[^"]*)"/) || [])[1]; if (!nome) continue;
+      const cy = +((m[0].match(/<a:ext cx="\d+" cy="(\d+)"/) || [])[1] || 0), cx = +((m[0].match(/<a:ext cx="(\d+)"/) || [])[1] || 0);
+      formas[nome] = { cy, cx, t: (m[0].match(/<a:t>[^<]*<\/a:t>/g) || []).map((x) => x.replace(/<\/?a:t>/g, '')).join('') };
+    }
+    const num = (s) => +String(s).replace(/[^\d]/g, '');
+    // escala: EMU por R$ = soma das alturas dos segmentos ÷ gasto do mês (igual em todos os meses)
+    let kEmu = 0;
+    T.meses.forEach((mm) => { const hs = [1, 2, 3, 4].map((k) => (formas['orp_s' + mm.ch + '_' + k] || {}).cy || 0), sh = hs.reduce((a, b) => a + b, 0); if (sh && mm.g > 0.5 && !kEmu) kEmu = sh / mm.g; });
+    ck(kEmu > 0, 'escala das barras encontrada');
+    T.meses.forEach((mm) => {
+      const v = formas['orp_v' + mm.ch];
+      ck(v ? num(v.t) === Math.round(mm.g) : mm.g <= 0.5, mm.ch + ' total do gasto planilha ' + (v && v.t) + ' app ' + Math.round(mm.g));
+      const rv = formas['orp_rv' + mm.ch] || formas['orp_rc' + mm.ch];
+      ck(rv ? num(rv.t) === Math.round(mm.R) : mm.R <= 0, mm.ch + ' renda planilha ' + (rv && rv.t) + ' app ' + Math.round(mm.R));
+      ck(!!formas['orp_rc' + mm.ch] === (mm.R > T.vMax + 0.5), mm.ch + ' renda acima da escala (seta) igual');
+      [mm.F, mm.E, mm.S, mm.C].forEach((val, k) => {
+        const s = formas['orp_s' + mm.ch + '_' + (k + 1)];
+        if (val > 0.5) ck(s && Math.abs(s.cy / kEmu - val) < 0.5, mm.ch + ' segmento ' + (k + 1) + ' planilha ' + (s ? (s.cy / kEmu).toFixed(2) : 'falta') + ' app ' + val.toFixed(2)); else ck(!s, mm.ch + ' segmento ' + (k + 1) + ' ausente');
+      });
+      const h = formas['orp_h' + mm.ch];
+      if (mm.R > mm.g + 0.5 && !(mm.R > T.vMax + 0.5)) ck(h && Math.abs(h.cy / kEmu - (mm.R - mm.g)) < 0.5, mm.ch + ' guardado hachurado planilha ' + (h ? (h.cy / kEmu).toFixed(2) : 'falta') + ' app ' + (mm.R - mm.g).toFixed(2));
+    });
+    const c = T.cartoes, txt = (k) => (formas[k] || {}).t;
+    ck(txt('orp_c1v') === c.gasto.val, 'Gasto real valor ' + txt('orp_c1v') + ' × ' + c.gasto.val); ck(txt('orp_c1u') === c.gasto.un, 'Gasto real unidade ' + txt('orp_c1u') + ' × ' + c.gasto.un); ck(txt('orp_c1d') === c.gasto.dir, 'Gasto real direita ' + txt('orp_c1d') + ' × ' + c.gasto.dir);
+    ck(txt('orp_c2v') === c.rig.val && txt('orp_c2d') === c.rig.dir, 'Rigidez ' + txt('orp_c2v') + '/' + txt('orp_c2d') + ' × ' + c.rig.val + '/' + c.rig.dir);
+    ck(txt('orp_c3v') === c.dias.val && txt('orp_c3u') === c.dias.un && txt('orp_c3d') === c.dias.dir && txt('orp_c3s') === c.dias.sub, 'Dias à frente ' + [txt('orp_c3v'), txt('orp_c3u'), txt('orp_c3d'), txt('orp_c3s')].join('/') + ' × ' + [c.dias.val, c.dias.un, c.dias.dir, c.dias.sub].join('/'));
+    const bt = formas.orp_c3bt, bf = formas.orp_c3bf; ck(bt && bf && Math.abs(bf.cx / bt.cx - c.dias.barra / c.dias.meta) < 0.002, 'barra dos dias à frente planilha ' + (bt && bf ? (bf.cx / bt.cx).toFixed(4) : '?') + ' app ' + (c.dias.barra / c.dias.meta).toFixed(4) + ' (dias ' + c.dias.barra.toFixed(3) + ')');
+    ck((txt('orp_plano') || '').includes(T.estPlano), 'pílula do plano "' + (txt('orp_plano') || '').trim() + '" × ' + T.estPlano);
+    ['orp_lt1', 'orp_lt2', 'orp_lt3', 'orp_lt4', 'orp_lt5'].forEach((k, i) => ck(txt(k) === ['Fixos', 'Essencial', 'Escolha', 'Caixinha', 'renda'][i], 'legenda ' + k));
+    T.meses.forEach((mm, i) => { const r = txt('orp_n' + (i + 1)), esp = !mm.ok ? Td.f0 && ['jan','fev','mar','abr','mai','jun','jul','ago','set','out','nov','dez'][+mm.ch.slice(5) - 1] : ['jan','fev','mar','abr','mai','jun','jul','ago','set','out','nov','dez'][+mm.ch.slice(5) - 1] + (mm.R > 0 ? ' · ' + Td.pc0(mm.g / mm.R) : ''); ck(r === esp, 'rótulo do mês ' + r + ' × ' + esp); });
+    // nomes ocultos que a planilha grava para o resto previsto (usado nos dias à frente do mês seguinte)
+    const nome = ((new RegExp('<definedName name="bd_RestantePrevisto"[^>]*>"([^"]*)"').exec(execFileSync('unzip', ['-p', arq, 'xl/workbook.xml'], { encoding: 'utf8', maxBuffer: 1 << 26 }))) || [])[1] || '';
+    const rcm = res.ritmo.meses[hoje.slice(0, 7)];
+    if (nome && rcm) ck(Math.abs(+nome.split('|')[1] - Math.round(rcm.restantePrevisto * 100) / 100) < 0.006, 'bd_RestantePrevisto planilha ' + nome + ' app ' + (rcm.restantePrevisto || 0).toFixed(2));
+    console.log('Tendência: números do app', JSON.stringify({ meses: T.meses.map((x) => [x.ch, Math.round(x.g), Math.round(x.R)]), gasto: c.gasto.val, rig: c.rig.val, dias: T.dias.toFixed(3), livre: T.livre, diario: T.diario.toFixed(2), proxD: T.proxD.toFixed(2), vMax: T.vMax }));
+  }
+  console.log('Tendência: comparações', n, 'diferenças', falhas);
+}
+
+// Lupa do Ritmo (ModuloLupaRitmo): linhas do app × aba Aux_Lupa gravada (x, Real, fase, Projeção, a cada 0,1 dia) e regras da janela
+{
+  const Lp = require('../src/lupa_ritmo.js'); let falhas = 0, n = 0; const ck = (c, m) => { n++; if (!c) { falhas++; console.log('LUPA DIF', m); } };
+  const mes = hoje.slice(0, 7), m = res.ritmo.meses[mes], dia = +hoje.slice(8, 10);
+  const ws = wb.Sheets['Aux_Lupa'];
+  if (!m || !m.corrente) console.log('Lupa: sem mês corrente');
+  else {
+    const S = Lp.preparar(m, dia, 40, 0.3, 232);
+    ck(!!S, 'janela inicial criada');
+    if (ws) {
+      const L = XLSX.utils.sheet_to_json(ws, { header: 1, raw: true }).filter((r) => typeof r[0] === 'number');
+      ck(L.length === S.N, 'pontos da Aux_Lupa ' + L.length + ' × app ' + S.N);
+      let md = 0;
+      L.forEach((r, k) => {
+        const i = k + 1, x = Math.round(r[0] * 10) / 10;
+        if (Math.abs(S.X[i] - x) > 1e-9) { ck(false, 'x ' + x + ' × ' + S.X[i]); return; }
+        const tR = typeof r[1] === 'number', tP = typeof r[3] === 'number';
+        ck(tR === S.temR[i], 'dia ' + x + ' tem Real igual'); ck(tP === S.temP[i], 'dia ' + x + ' tem Projeção igual');
+        if (tR && S.temR[i]) md = Math.max(md, Math.abs(r[1] - S.real[i]));
+        if (typeof r[2] === 'number') md = Math.max(md, Math.abs(r[2] - S.fase[i]));
+        if (tP && S.temP[i]) md = Math.max(md, Math.abs(r[3] - S.proj[i]));
+      });
+      ck(md < 0.01, 'maior diferença Real/fase/Projeção ' + md.toExponential(2) + ' (limite R$ 0,01)');
+      console.log('Lupa: Aux_Lupa linhas', L.length, 'maior diferença R$', md.toExponential(2));
+    } else console.log('Lupa: planilha sem Aux_Lupa gravada (linhas não conferidas)');
+    // regras da janela e do arraste (porte de 238/241/243)
+    ck(Math.abs(S.d0 - (dia + 3 - 6)) < 1e-9 && Math.abs(S.larg - 6) < 1e-9, 'janela inicial = 3 dias para cada lado de hoje (' + S.d0 + '+' + S.larg + ')');
+    ck(Lp.limitar(S, -99) === -3 && Lp.limitar(S, 99) === S.n - 3, 'arraste passa das bordas até meia janela (dia 0 e fim do mês no centro)');
+    S.d0 = -3; Lp.aplicarEixos(S); ck(S.yMin <= 1e-9 || S.yMin >= -S.vao / 2 - 1e-9, 'piso: R$ 0 chega ao centro, não passa (' + S.yMin.toFixed(1) + ')');
+    S.yOff = -1e6; S.d0 = 2; Lp.aplicarEixos(S); ck(Math.abs(S.yMin + S.vao / 2) < 1e-6 && Math.abs(S.yMax - S.vao / 2) < 1e-6, 'descendo muito: R$ 0 fica no centro do círculo');
+    S.d0 = S.d0Ini; S.yOff = S.yOffIni; Lp.aplicarEixos(S); ck(Math.abs((S.yMin + S.yMax) / 2 - (S.vao / 2 + S.yMin)) < 1e-9 && Lp.fora(S) === false, 'voltar ao início (◎) restaura a vista');
+    ck(/^DIAS \d+–\d+/.test(Lp.titulo(S)), 'título ' + Lp.titulo(S));
+    const dc = Lp.dica(S, dia); ck(dc.length === 4 && /^dia /.test(dc[0]) && /folga|acima/.test(dc[3]), 'dica no ponto de hoje ' + dc.join(' | '));
+  }
+  console.log('Lupa: comparações', n, 'diferenças', falhas);
+}

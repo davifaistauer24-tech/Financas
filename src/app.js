@@ -316,13 +316,18 @@
         ${rt.corrente ? `<div class="progs"><div class="prog"><span>${pct(pm)} · ${diaFim} de ${rt.dias} dias</span><div class="tr"><div style="width:${Math.min(100, pm * 100)}%"></div></div></div>
         <div class="prog${pg - pm > 0.05 ? ' ruim' : ''}"><span>gasto ${pct(pg)} · ${brl(real)} de ${brl(marco)}</span><div class="tr"><div style="width:${Math.min(100, pg * 100)}%"></div></div></div></div>` : ''}</div>`;
     } else if (lp) h += painelCascata(lp, nomeM);
-    h += `<div class="painel"><div class="cab"><div><h2>Orçamento</h2><div class="sub">${textoPlano(orc)}</div></div></div>${tabelaOrcamento(orc)}</div>`;
+    h += `<div class="painel"><div class="cab"><div><h2>Orçamento</h2><div class="sub">${textoPlano(orc)}</div></div></div>${tendenciaOrcamento()}${tabelaOrcamento(orc)}</div>`;
     h += '</div><div>' + areaDireita(mes, lp, rm, orc) + '</div></div>';
     if (R.avisos.length) h += `<div class="msg">${R.avisos.map(esc).join('<br>')}</div>`;
     return h;
   }
   function kpi(rot, val, det, alerta, acao, dica) {
     return `<div class="kpi${acao ? ' clicavel' : ''}"${acao ? ` data-acao="${acao}"` : ''}${dica ? ` title="${esc(dica)}"` : ''}><div class="rot">${esc(rot)}</div><div class="val${alerta ? ' ruim' : ''}">${val}</div><div class="det">${det || ''}</div></div>`;
+  }
+  // Tendência do orçamento (ModuloOrcamentoPainel): últimos 6 meses até o mês escolhido + 3 cartões; tocar num mês ou cartão mostra o detalhe
+  function tendenciaOrcamento() {
+    if (typeof Tendencia === 'undefined' || !E.res.painel.length) return '';
+    try { return Tendencia.html(Tendencia.calcular(E.dados, E.res, E.hoje, E.mes), E.tendSel); } catch (e) { return ''; }
   }
   function textoPlano(o) {
     if (!o.congelado) return 'Sem plano congelado neste mês · gasto ' + brl(o.total);
@@ -428,15 +433,18 @@
     rotsDir.forEach((r) => { let yy = y(r.v) + 4; if (yy < yAnt + 13) yy = yAnt + 13; yAnt = yy; g += `<text x="${lado + 8}" y="${yy.toFixed(1)}" style="fill:${r.cor}${r.b ? ';font-weight:700' : ''}" font-size="${r.fino ? 10 : 11}">${esc(r.t)}</text>`; });
     g += `<path d="M${x(diaFim)} ${y(m.real[diaFim])} V${y(m.linhaFase[diaFim])}" stroke="var(--borda)" stroke-dasharray="2 3"/>`;
     g += `<circle cx="${x(diaFim)}" cy="${y(m.real[diaFim])}" r="4.5" fill="var(--card)" stroke="var(--burn)" stroke-width="2"/>`;
+    if (m.corrente) g += `<circle class="lp-alvo" cx="${x(diaFim)}" cy="${y(m.real[diaFim])}" r="15" fill="transparent" stroke="none"><title>Toque para ampliar os últimos e os próximos dias</title></circle>`;
     const tx = x(diaFim) > W / 2 ? 'end' : 'start', dx = tx === 'end' ? -8 : 8;
     g += `<text x="${x(diaFim) + dx}" y="${y(m.real[diaFim]) + 16}" text-anchor="${tx}" style="fill:var(--txt);font-weight:700">${brl(m.real[diaFim])}</text>`;
     if (m.corrente) g += `<text x="${x(diaFim) + dx}" y="${Math.max(12, y(m.linhaFase[diaFim]) - 6)}" text-anchor="${tx}" font-size="10.5">linha hoje ${brl(m.linhaFase[diaFim])}</text>`;
     alvo.innerHTML = `<svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="Gráfico do ritmo do mês">${g}</svg>`;
+    if (typeof LupaRitmo !== 'undefined') LupaRitmo.montar({ alvo, m, mes: E.mes, diaFim, W, H, L, Rr, T, B, max, x, y });
     const leg = $('#legRitmo');
     if (leg) leg.innerHTML = `<span><svg width="18" height="4"><rect width="18" height="3" rx="1.5" fill="var(--burn)"/></svg>Real ${brl(m.real[diaFim])}</span>`
       + (proj ? `<span><svg width="18" height="4"><path d="M0 2h18" stroke="var(--burn)" stroke-width="2" stroke-dasharray="2 3"/></svg>Projeção ~${brl(fx ? fx.fim : proj[n])}</span>` : '')
       + `<span><svg width="18" height="4"><path d="M0 2h18" stroke="var(--ref)" stroke-width="1.5" stroke-dasharray="5 3"/></svg>Linha da fase ${brl(marco)}</span>`
-      + (m.marcos.length > 1 ? `<span>fase ${m.faseFim + 1} de ${m.marcos.length}</span>` : '');
+      + (m.marcos.length > 1 ? `<span>fase ${m.faseFim + 1} de ${m.marcos.length}</span>` : '')
+      + (m.corrente ? '<span class="lp-dicaleg">◎ toque no ponto de hoje para ampliar</span>' : '');
   }
 
   // ---------- Cartões e conta (frm_Cartoes) ----------
@@ -992,6 +1000,8 @@
 
   // ---------- eventos ----------
   document.addEventListener('click', async (ev) => {
+    const tt = ev.target.closest('[data-tmes],[data-tcard]');
+    if (tt) { E.tendSel = tt.dataset.tmes || tt.dataset.tcard; render(); return; }
     const t = ev.target.closest('[data-cx],[data-ass],[data-plan],[data-ctdif],[data-selp],[data-pacao],[data-ct],[data-ctaba],[data-ctop],[data-pg],[data-dir],[data-irmes],[data-ano],[data-ir],[data-mes],[data-lista],[data-filtro],[data-gasto],[data-renda],[data-ajuste],[data-pago],[data-acao],#fecharAviso,#ctMsg,button');
     if (!t) return;
     if (t.id === 'fecharAviso') { avisoTxt = ''; render(); return; }
