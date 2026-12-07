@@ -740,9 +740,17 @@
     if (E.lista === 'renda') return h + listaRenda();
     const filtros = [['tudo', 'Tudo'], ['consumo', 'Consumo'], ['cartao', 'Cartão'], ['fixos', 'Fixos'], ['guardar', 'Caixinhas e invest.']];
     h += `<div class="filtros">${filtros.map(([k, t]) => `<button class="${E.filtro === k ? 'ativo' : ''}" data-filtro="${k}">${t}</button>`).join('')}</div>`;
-    const b = E.busca.trim().toLowerCase();
+    const GR = Virada.criarGrupos(E.dados), grs = [...new Set(E.dados.gastos.map((g) => GR.grupoDe(g.desc, g.obs)))].sort((a, c) => a.localeCompare(c, 'pt'));
+    const formas = [...new Set(E.dados.gastos.map((g) => g.forma).filter(Boolean))].sort();
+    const sel = (k, rot, ops) => `<select data-fl="${k}"><option value="">${rot}</option>${ops.map(([v, t]) => `<option value="${esc(v)}"${E['f' + k] === v ? ' selected' : ''}>${esc(t)}</option>`).join('')}</select>`;
+    h += `<div class="filtros">${sel('Grupo', 'Todos os grupos', grs.map((x) => [x, x]))}${sel('Forma', 'Todas as formas', formas.map((x) => [x, x]))}${sel('Prec', 'Precisava?', [['sim', 'Sim'], ['nao', 'Não'], ['vazio', 'Sem resposta']])}<input class="busca" style="max-width:110px" inputmode="decimal" placeholder="valor ≥" data-fl="Min" value="${esc(E.fMin || '')}"></div>`;
+    const b = E.busca.trim().toLowerCase(), fMin = parseFloat(String(E.fMin || '').replace(',', '.')) || 0;
     let itens = E.dados.gastos.map((g, i) => ({ g, i, base: E.res.base.g[i] })).filter(({ g }) => (b ? (g.desc + ' ' + g.obs).toLowerCase().includes(b) : (g.data || '').slice(0, 7) === E.mes));
-    itens = itens.filter(({ base }) => {
+    itens = itens.filter(({ g, base }) => {
+      if (E.fGrupo && GR.grupoDe(g.desc, g.obs) !== E.fGrupo) return false;
+      if (E.fForma && g.forma !== E.fForma) return false;
+      if (E.fPrec) { const q = String(g.precisava || '').trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, ''), k = q === '' ? 'vazio' : q.startsWith('s') ? 'sim' : 'nao'; if (k !== E.fPrec) return false; }
+      if (fMin && Math.abs(g.valor) < fMin) return false;
       if (E.filtro === 'consumo') return base.tipo === 'Consumo' && !base.parcela;
       if (E.filtro === 'cartao') return base.forma.toLowerCase().startsWith('cartão');
       if (E.filtro === 'fixos') return base.natureza === 'Fixos';
@@ -1122,6 +1130,7 @@
     if (ev.target.id === 'ctConta') { E.ct.conta = ev.target.value; conferirConta(false); return; }
     if (ev.target.id === 'ctApp') { E.ct.app[E.ct.aba] = ev.target.value; conferirApp(false); return; }
     if (ev.target.id === 'ctSaiu') { E.ct.saiuManual = ev.target.value.trim() !== ''; return; }
+    if (ev.target.dataset && ev.target.dataset.fl === 'Min') { E['f' + ev.target.dataset.fl] = ev.target.value; const pos = ev.target.selectionStart; render(); const q = document.querySelector('[data-fl=Min]'); if (q) { q.focus(); q.setSelectionRange(pos, pos); } return; }
     if (ev.target.id === 'busca') {
       E.busca = ev.target.value;
       const pos = ev.target.selectionStart;
@@ -1134,6 +1143,7 @@
     if (ev.target.dataset && ev.target.dataset.plin) { TelaPlano.entrada(ctxVirada(), ev.target); return; }
     if (ev.target.dataset && ev.target.dataset.apin) { TelaAporte.entrada(ctxVirada(), ev.target); return; }
     if (ev.target.dataset && ev.target.dataset.dsin) { TelaDesejos.entrada(ctxVirada(), ev.target); return; }
+    if (ev.target.dataset && ev.target.dataset.fl && ev.target.dataset.fl !== 'Min') { E['f' + ev.target.dataset.fl] = ev.target.value; render(); return; }
     if (ev.target.dataset && ev.target.dataset.pain) { TelaPlanejados.entrada(ctxVirada(), ev.target); return; }
     if (ev.target.dataset && ev.target.dataset.acin) { TelaAcertos.entrada(ctxVirada(), ev.target); return; }
     if (ev.target.dataset && ev.target.dataset.esin) { TelaEstrat.entrada(ctxVirada(), ev.target); return; }
