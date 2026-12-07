@@ -2575,24 +2575,25 @@ window.addEventListener('DOMContentLoaded', function () {
     const det = zeros(); let totPlano = 0;
     for (let m = 0; m < N_MESES; m++) { det[m] = rendaM[m] - inv[m] - cx[m] - assin[m] - parc[m]; if (cx[m] > 0) totPlano += cx[m]; }
     const rnd = (opts.rnd || criarRnd)();
-    const faltaC = new Float64Array(N_CEN), minCs = new Float64Array(N_CEN);
+    const faltaC = new Float64Array(N_CEN), minCs = new Float64Array(N_CEN), folgaC = new Float64Array(N_CEN), folMesC = new Float64Array(N_CEN);
     const sob = [], acu = [], carM = [];
     for (let m = 0; m < N_MESES; m++) { sob.push(new Float64Array(N_CEN)); acu.push(new Float64Array(N_CEN)); carM.push(new Float64Array(N_CEN)); }
     let nDef = 0;
     for (let c = 0; c < N_CEN; c++) {
-      let acumulado = s0, carry = s0, falta = 0, minC = 0;
+      let acumulado = s0, carry = s0, falta = 0, minC = 0, fol = s0, folMes = 1e300;
       for (let m = 0; m < N_MESES; m++) {
         const u = rnd() * somaPesoH;
         let k = 0; while (k < nHist - 1) { if (u < cumH[k]) break; k++; }
         let consumo = hist[k]; if (varLanc[m] > consumo) consumo = varLanc[m];
         consumo = consumo + planM[m] + pagoCxFut[m];
         sob[m][c] = det[m] - consumo; acumulado += sob[m][c]; acu[m][c] = acumulado;
+        if (acumulado < fol) fol = acumulado; if (acumulado / (m + 1) < folMes) folMes = acumulado / (m + 1);
         const disp = carry + rendaM[m] - inv[m] - assin[m] - parc[m] - consumo;
         let cxReal;
         if (cx[m] <= 0) cxReal = cx[m]; else if (disp >= cx[m]) cxReal = cx[m]; else if (disp > 0) cxReal = disp; else cxReal = 0;
         falta += cx[m] - cxReal; carry = disp - cxReal; carM[m][c] = carry; if (carry < minC) minC = carry;
       }
-      faltaC[c] = falta; minCs[c] = minC; if (minC < -0.5) nDef++;
+      faltaC[c] = falta; minCs[c] = minC; folgaC[c] = fol; if (s0 < folMes) folMes = s0; folMesC[c] = folMes; if (minC < -0.5) nDef++;
     }
     const fS = ordenar(faltaC);
     const faltaP50 = percentilOrd(fS, 0.5), faltaP90 = percentilOrd(fS, 0.9);
@@ -2601,6 +2602,36 @@ window.addEventListener('DOMContentLoaded', function () {
     let piorMes = '', piorValor = 0;
     for (let m = 0; m < N_MESES; m++) { const md = percentilOrd(ordenar(carM[m]), 0.5); if (md < piorValor - 0.5) { piorValor = md; piorMes = nomeMesCurto(chaves[m]); } }
 
+    // pode gastar a mais (P25 e mediana): busca binária do valor extra hoje que ainda deixa o percentil da folga >= 0
+    const PCT_PODE = 0.25, restoTot = curLanc + restanteCur;
+    const simularFolga = (hv, cw, nH, s0x, pp) => {
+      const rn = criarRnd(), f = new Float64Array(N_CEN);
+      for (let c = 0; c < N_CEN; c++) {
+        let aC = s0x, fo = s0x;
+        for (let m = 0; m < N_MESES; m++) {
+          const u = rn() * cw[nH - 1]; let k = 0; while (k < nH - 1) { if (u < cw[k]) break; k++; }
+          let consumo = hv[k]; if (varLanc[m] > consumo) consumo = varLanc[m];
+          consumo = consumo + planM[m] + pagoCxFut[m]; aC = aC + det[m] - consumo; if (aC < fo) fo = aC;
+        }
+        f[c] = fo;
+      }
+      return percentilOrd(ordenar(f), pp);
+    };
+    const podeBusca = (pp, teto) => {
+      if (teto < 1 || nHist < 1) return 0;
+      let nH = nHist + 1; if (nH > 12) nH = 12;
+      const hv = [restoTot], wv = [1], cw = [];
+      for (let k = 1; k < nH; k++) { hv.push(hist[k - 1]); wv.push(pesoH[k - 1] * Math.pow(0.5, 1 / HIST_MEIA_VIDA)); }
+      wv.forEach((w, i) => cw.push((i ? cw[i - 1] : 0) + w));
+      const f0 = simularFolga(hv, cw, nH, s0, pp); if (f0 < 1) return 0;
+      let hi = Math.min(f0, teto), lo;
+      hv[0] = restoTot + hi;
+      if (simularFolga(hv, cw, nH, s0 - hi, pp) >= 0) lo = hi;
+      else { lo = 0; for (let it = 0; it < 14; it++) { const meio = (lo + hi) / 2; hv[0] = restoTot + meio; if (simularFolga(hv, cw, nH, s0 - meio, pp) >= 0) lo = meio; else hi = meio; } }
+      return Math.floor(lo / 10) * 10;
+    };
+    let podeP25 = podeBusca(PCT_PODE, percentilOrd(ordenar(folgaC), PCT_PODE)), podeP50 = podeBusca(0.5, percentilOrd(ordenar(folgaC), 0.5)), podeMes = percentilOrd(ordenar(folMesC), PCT_PODE);
+    podeP25 = Math.max(0, podeP25); podeP50 = Math.max(0, podeP50); podeMes = Math.max(0, podeMes);
     // tabela (percentis do saldo acumulado e da sobra)
     const tabela = [];
     for (let m = 0; m < N_MESES; m++) {
@@ -2619,13 +2650,14 @@ window.addEventListener('DOMContentLoaded', function () {
     let t2 = 'Faltar dinheiro em algum mês, mesmo sem caixinhas: ' + pct0(chanceDeficit);
     if (piorMes) t2 += '  ·  pior mês típico: ' + piorMes + ' ' + rs0(piorValor);
     else if (faltaP50 >= 1) t2 += '  ·  para cumprir: ' + rs0(faltaP50 / N_MESES) + '/mês a menos de consumo';
+    else if (podeP25 >= 1) t2 += '  ·  pode gastar a mais hoje: ' + rs0(podeP25) + ' (mediana ' + rs0(podeP50) + ') ou ' + rs0(podeMes) + '/mês';
     const alerta = faltaP50 >= 1 || chanceDeficit >= 0.1;
     if (chanceDeficit >= 0.5) {
       t2 = t1.replace('Caixinhas até ', 'Plano das caixinhas até ');
       t1 = piorMes ? 'Falta dinheiro: ' + rs0(piorValor) + ' em ' + piorMes + ' (saldo típico)  ·  chance ' + pct0(chanceDeficit)
         : 'Falta dinheiro até ' + fim + ': pior saldo típico ' + rs0(piorCenario) + '  ·  chance ' + pct0(chanceDeficit);
     }
-    return { fim, texto1: t1, texto2: t2, alerta, faltaP50, faltaP90, pctPlano, chanceDeficit, piorMes, piorValor, piorCenario, totPlano,
+    return { podeP25, podeP50, podeMes, fim, texto1: t1, texto2: t2, alerta, faltaP50, faltaP90, pctPlano, chanceDeficit, piorMes, piorValor, piorCenario, totPlano,
       s0, sobraCur, arrastoProx, restanteCur, restModelo, planTotal, nHist: nHistMeses, histIni, histFim, modeloOk, bt, tabela };
   }
 
@@ -7565,6 +7597,7 @@ window.addEventListener('DOMContentLoaded', function () {
     let h = '<div class="sl"><a href="#" class="so-mobile" data-ir="mais">‹ Mais</a><h1 class="sl-t">Projeção dos próximos 12 meses</h1>';
     if (!P || !P.tabela) return h + `<p>${C.esc((P && P.erro) || 'Sem projeção.')}</p></div>`;
     h += `<div class="det"><b>${C.esc(P.texto1)}</b><br>${C.esc(P.texto2)}</div>`;
+    if (P.podeP25 > 0) h += `<p class="peq">Pode gastar a mais hoje: ${rs(P.podeP25)} (mediana ${rs(P.podeP50)}) ou ${rs(P.podeMes)}/mês.</p>`;
     if (P.bt) h += `<p class="peq">Backtest: erro médio ${rs(P.bt.mae)} (ingênuo ${rs(P.bt.maeIngenuo)}), ${Math.round(P.bt.dentro * 100)}% dentro da faixa, ${P.bt.n} pontos.</p>`;
     h += '<div class="rolagem"><table><tr><th>Mês</th><th>Renda</th><th>Invest.</th><th>Caixinhas</th><th>Assin.</th><th>Parcelas</th><th>Consumo</th><th>Sobra P10</th><th>Sobra P50</th><th>Sobra P90</th><th>Acum. P10</th><th>Acum. P50</th><th>Acum. P90</th></tr>' +
       P.tabela.map((l) => `<tr><td>${l.mes}</td>${['renda', 'inv', 'cx', 'assin', 'parc', 'consumo', 'sobraP10', 'sobraP50', 'sobraP90', 'acuP10', 'acuP50', 'acuP90'].map((k) => `<td${l[k] < 0 ? ' class="neg"' : ''}>${rs(l[k])}</td>`).join('')}</tr>`).join('') + '</table></div></div>';
@@ -8110,6 +8143,89 @@ window.addEventListener('DOMContentLoaded', function () {
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.TelaPlano = api;
 })(typeof window !== 'undefined' ? window : globalThis);
 
+// Planejados: mapa do ano e copiar ano (porte de PlanCopiarAno / PlanRealizadoAno, só a parte de dados).
+(function (root) {
+  'use strict';
+  const A = () => (typeof module !== 'undefined' && module.exports ? require('./auto.js') : root.Auto);
+  const norm = (s) => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').trim().toLowerCase();
+  const r2 = (x) => Math.round((x + Number.EPSILON) * 100) / 100;
+  const itens = (d) => (d.planejados && d.planejados.itens) || [];
+  // mapa: por item, os 12 valores do ano (valor, mudado) e total
+  function mapa(dados, ano) {
+    const Au = A(), linhas = itens(dados).map((it) => {
+      const meses = []; let tot = 0;
+      for (let m = 1; m <= 12; m++) { const mes = ano + '-' + String(m).padStart(2, '0'), v = Au.valorMes(dados, it, mes); meses.push({ mes, valor: v.valor, mudado: v.mudado }); tot += v.valor; }
+      return { id: it.id, nome: it.nome, tipo: it.tipo, ativo: it.ativo, meses, total: r2(tot) };
+    }).filter((l) => l.total > 0 || l.meses.some((x) => x.mudado));
+    const porMes = []; for (let m = 0; m < 12; m++) porMes.push(r2(linhas.reduce((s, l) => s + l.meses[m].valor, 0)));
+    return { ano, linhas, porMes, total: r2(porMes.reduce((a, b) => a + b, 0)) };
+  }
+  function copiarAno(dados, origem, destino, reajuste) {
+    const Au = A(); let n = 0; const lista = itens(dados).map((x) => ({ ...x }));
+    lista.forEach((it) => {
+      if (it.tipo === 'Provisão') {
+        if (String(it.ini).slice(0, 4) !== String(origem)) return;
+        const chD = destino + String(it.ini).slice(4);
+        if (itens(dados).some((x) => x.tipo === 'Provisão' && x.ini === chD && norm(x.nome) === norm(it.nome))) return;
+        const r = Au.salvarItem(dados, { id: 0, nome: it.nome, tipo: 'Provisão', valor: r2(it.valor * (1 + reajuste)), cada: 0, dia: it.dia, ini: chD, fim: '', grupo: it.grupo, caixinha: it.caixinha, palavra: it.palavra, lancar: it.lancar, ativo: true, obs: 'copiado de ' + origem, reajuste: 0 });
+        if (r.ok) n++;
+      } else {
+        for (let m = 1; m <= 12; m++) {
+          const mm = String(m).padStart(2, '0'), v = Au.valorMes(dados, it, origem + '-' + mm);
+          if (v.mudado) { Au.definirMes(dados, it.id, destino + '-' + mm, r2(v.valor * (1 + reajuste))); n++; }
+        }
+      }
+    });
+    return n;
+  }
+  const api = { mapa, copiarAno };
+  if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.PlanejadosAno = api;
+})(typeof window !== 'undefined' ? window : globalThis);
+
+// Tela Planejados: mapa do ano, valor por mês, copiar ano. Sem design final.
+(function (root) {
+  'use strict';
+  const PA = () => (typeof module !== 'undefined' && module.exports ? require('./planejados_ano.js') : root.PlanejadosAno);
+  const Au = () => (typeof module !== 'undefined' && module.exports ? require('./auto.js') : root.Auto);
+  const nf = new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 0 });
+  const MES = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
+  const st = { ano: 0, msg: '', edit: '', val: '', rej: '0', destino: 0 };
+  const ler = (s) => { s = String(s === undefined || s === null ? '' : s).trim(); return s === '' ? NaN : +s.replace(/\./g, '').replace(',', '.'); };
+  function tela(C) {
+    const E = C.E, esc = C.esc; if (!E.res) return '';
+    if (!st.ano) { st.ano = +E.hoje.slice(0, 4); st.destino = st.ano + 1; }
+    const M = PA().mapa(E.dados, st.ano);
+    let h = `<div class="sl"><a href="#" class="so-mobile" data-ir="mais">‹ Mais</a><h1 class="sl-t">Planejados de ${st.ano}</h1><div class="filtros"><button data-pa="ano:-1">‹</button><button data-pa="ano:1">›</button> <button data-pa="novo">+ Novo planejado</button></div>`;
+    if (st.msg) h += `<div class="det">${esc(st.msg)}</div>`;
+    h += '<div class="rolagem"><table><tr><th>Item</th>' + MES.map((m) => `<th>${m}</th>`).join('') + '<th>Total</th></tr>' +
+      M.linhas.map((l) => `<tr><td><a href="#" data-plan="${l.id}">${esc(l.nome)}</a>${l.ativo ? '' : ' (inativo)'}</td>` + l.meses.map((x) => `<td${x.mudado ? ' style="font-weight:700"' : ''}><a href="#" data-pa="cel:${l.id}|${x.mes}|${x.valor}">${x.valor ? nf.format(x.valor) : '·'}</a></td>`).join('') + `<td>${nf.format(l.total)}</td></tr>`).join('') +
+      `<tr><td><b>Total</b></td>${M.porMes.map((v) => `<td>${nf.format(v)}</td>`).join('')}<td><b>${nf.format(M.total)}</b></td></tr></table></div><p class="peq">Toque num valor para mudar só aquele mês (negrito = mudado à mão). Vazio volta à regra do item.</p>`;
+    if (st.edit) { const [id, mes] = st.edit.split('|'); const it = E.dados.planejados.itens.find((x) => String(x.id) === id); h += `<div class="det"><b>${esc(it ? it.nome : '')} · ${mes}</b> <input size="9" inputmode="decimal" placeholder="valor (vazio = regra)" data-pain="val" value="${esc(st.val)}"> <button data-pa="celsalvar">Salvar</button> <button data-pa="celfechar">Cancelar</button></div>`; }
+    h += `<div class="det"><b>Copiar ${st.ano} para</b> <input size="5" type="number" data-pain="destino" value="${st.destino}"> com reajuste <input size="4" inputmode="decimal" data-pain="rej" value="${esc(st.rej)}">% <button data-pa="copiar">Copiar</button><br><span class="peq">Provisões do ano viram provisões no destino; valores mudados à mão dos recorrentes são copiados. Não duplica.</span></div></div>`;
+    return h;
+  }
+  function entrada(C, el) { st[el.dataset.pain] = el.dataset.pain === 'destino' ? +el.value : el.value; }
+  function acao(C, v) {
+    const p = v.split(':'), a = p[0], r = p.slice(1).join(':'), E = C.E, D = E.dados;
+    if (a === 'ano') { st.ano += +r; st.destino = st.ano + 1; st.edit = ''; C.render(); return true; }
+    if (a === 'novo') { C.abrirPlanejado(null); return true; }
+    if (a === 'cel') { const [id, mes, val] = r.split('|'); st.edit = id + '|' + mes; st.val = +val ? String(+val).replace('.', ',') : ''; C.render(); return true; }
+    if (a === 'celfechar') { st.edit = ''; C.render(); return true; }
+    if (a === 'celsalvar') {
+      const [id, mes] = st.edit.split('|'), x = ler(st.val);
+      Au().definirMes(D, +id, mes, isNaN(x) ? null : x); Au().sincronizarPlanejados(D, E.hoje, { soId: +id, refazer: true }); st.edit = ''; st.msg = 'Mês atualizado.'; C.mudou(); return true;
+    }
+    if (a === 'copiar') {
+      const rej = (ler(st.rej) || 0) / 100;
+      if (!(st.destino > 2000) || st.destino === st.ano) { st.msg = 'Escolha um ano de destino diferente.'; C.render(); return true; }
+      const n = PA().copiarAno(D, st.ano, st.destino, rej); Au().sincronizarPlanejados(D, E.hoje, {}); st.msg = n + ' item(ns)/mês(es) copiado(s) para ' + st.destino + '.'; C.mudou(); return true;
+    }
+    return false;
+  }
+  const api = { tela, acao, entrada };
+  if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.TelaPlanejados = api;
+})(typeof window !== 'undefined' ? window : globalThis);
+
 // Tela Custo de vida (porte de frm_CustoVida): meses, classificar assinaturas e caixinhas. Sem design final.
 (function (root) {
   'use strict';
@@ -8359,6 +8475,7 @@ window.addEventListener('DOMContentLoaded', function () {
     else if (E.aba === 'desejos') corpo += TelaDesejos.tela(ctxVirada());
     else if (E.aba === 'aporte') corpo += TelaAporte.tela(ctxVirada());
     else if (E.aba === 'plano') corpo += TelaPlano.tela(ctxVirada());
+    else if (E.aba === 'planej') corpo += TelaPlanejados.tela(ctxVirada());
     else if (E.aba === 'cv') corpo += TelaCV.tela(ctxVirada());
     else if (E.aba === 'mais') corpo += telaMais();
     const comMes = E.aba === 'painel' || E.aba === 'lancamentos' || E.aba === 'fluxo';
@@ -8395,11 +8512,11 @@ window.addEventListener('DOMContentLoaded', function () {
   // Menu "Mais" (celular): telas que não cabem na barra de baixo
   function telaMais() {
     const it = (k, ic, t, d) => `<button class="mais-it" data-ir="${k}">${IC[ic]}<span><b>${t}</b><small>${d}</small></span></button>`;
-    return `<div class="mais"><h1 class="sl-t">Mais</h1>${it('cv', 'lista', 'Custo de vida', 'meses, assinaturas e caixinhas essenciais')}${it('plano', 'painel', 'Plano do mês', 'Essencial, Escolha e Sobra planejada; congelar')}${it('aporte', 'carteira', 'Aporte da Carteira', 'calcular aporte, aportar, remessas ao exterior')}${it('desejos', 'lista', 'Desejos', 'espera por faixa de preço, cabe no mês, horas de trabalho')}${it('acertos', 'lista', 'Acertos e outras entradas', 'quem me deve, eu devo, entradas avulsas')}${it('proj', 'mensal', 'Projeção 12 meses', 'sobra mensal e acumulada, faixa P10–P90, chance de déficit')}${it('prev', 'mensal', 'Previsão do mês', 'fim do mês dia a dia, faixa P10–P90')}${it('saude', 'saude', 'Saúde financeira', 'reserva, parcelas x renda, carteira x CDI, poupança')}${it('liberdade', 'lib', 'Liberdade financeira', 'meta, marcos, premissas e projeção')}${it('carteira', 'cartao', 'Carteira', 'alocação por classe, ativos, compras e retorno')}${it('calor', 'painel', 'Mapa de calor', 'em que dias do mês o dinheiro sai')}${it('fluxo', 'mensal', 'Fluxo do dinheiro', 'de onde veio e para onde foi no mês')}${it('estrat', 'lista', 'Estratificação', 'grupos, Pareto, carro e regras de grupos')}${it('virada', 'lista', 'Virada do mês', 'fechamento e plano do mês')}</div>`;
+    return `<div class="mais"><h1 class="sl-t">Mais</h1>${it('planej', 'lista', 'Planejados', 'mapa do ano, valor por mês e copiar ano')}${it('cv', 'lista', 'Custo de vida', 'meses, assinaturas e caixinhas essenciais')}${it('plano', 'painel', 'Plano do mês', 'Essencial, Escolha e Sobra planejada; congelar')}${it('aporte', 'carteira', 'Aporte da Carteira', 'calcular aporte, aportar, remessas ao exterior')}${it('desejos', 'lista', 'Desejos', 'espera por faixa de preço, cabe no mês, horas de trabalho')}${it('acertos', 'lista', 'Acertos e outras entradas', 'quem me deve, eu devo, entradas avulsas')}${it('proj', 'mensal', 'Projeção 12 meses', 'sobra mensal e acumulada, faixa P10–P90, chance de déficit')}${it('prev', 'mensal', 'Previsão do mês', 'fim do mês dia a dia, faixa P10–P90')}${it('saude', 'saude', 'Saúde financeira', 'reserva, parcelas x renda, carteira x CDI, poupança')}${it('liberdade', 'lib', 'Liberdade financeira', 'meta, marcos, premissas e projeção')}${it('carteira', 'cartao', 'Carteira', 'alocação por classe, ativos, compras e retorno')}${it('calor', 'painel', 'Mapa de calor', 'em que dias do mês o dinheiro sai')}${it('fluxo', 'mensal', 'Fluxo do dinheiro', 'de onde veio e para onde foi no mês')}${it('estrat', 'lista', 'Estratificação', 'grupos, Pareto, carro e regras de grupos')}${it('virada', 'lista', 'Virada do mês', 'fechamento e plano do mês')}</div>`;
   }
 
   // ---------- Consolidado ----------
-  function ctxVirada() { return { E, $, esc, brl, pct, MESES, nomeMes, mesCurto, dataBR, mudou, render }; }
+  function ctxVirada() { return { abrirPlanejado, E, $, esc, brl, pct, MESES, nomeMes, mesCurto, dataBR, mudou, render }; }
   function telaPainel() {
     const R = E.res, mes = E.mes, mesHoje = E.hoje.slice(0, 7), nomeM = MESES[+mes.slice(5) - 1];
     const lp = R.painel.find((x) => x.mes === mes);
@@ -9175,7 +9292,7 @@ window.addEventListener('DOMContentLoaded', function () {
   document.addEventListener('click', async (ev) => {
     const tt = ev.target.closest('[data-tmes],[data-tcard]');
     if (tt) { E.tendSel = tt.dataset.tmes || tt.dataset.tcard; render(); return; }
-    const t = ev.target.closest('[data-cx],[data-ass],[data-plan],[data-ctdif],[data-selp],[data-pacao],[data-ct],[data-ctaba],[data-ctop],[data-pg],[data-dir],[data-an],[data-es],[data-ac],[data-ds],[data-ap],[data-pl],[data-cv],[data-irmes],[data-ano],[data-ir],[data-mes],[data-lista],[data-filtro],[data-gasto],[data-renda],[data-ajuste],[data-pago],[data-acao],#fecharAviso,#ctMsg,button');
+    const t = ev.target.closest('[data-cx],[data-ass],[data-plan],[data-ctdif],[data-selp],[data-pacao],[data-ct],[data-ctaba],[data-ctop],[data-pg],[data-dir],[data-an],[data-es],[data-pa],[data-ac],[data-ds],[data-ap],[data-pl],[data-cv],[data-irmes],[data-ano],[data-ir],[data-mes],[data-lista],[data-filtro],[data-gasto],[data-renda],[data-ajuste],[data-pago],[data-acao],#fecharAviso,#ctMsg,button');
     if (!t) return;
     if (t.id === 'fecharAviso') { avisoTxt = ''; render(); return; }
     if (t.id === 'ctMsg') { E.ct.msg = ''; render(); return; }
@@ -9187,6 +9304,7 @@ window.addEventListener('DOMContentLoaded', function () {
     if (t.dataset.cx) { if (TelaCaixinhas.acao(ctxVirada(), t.dataset.cx, t)) return; }
     if (t.dataset.vir) { TelaVirada.acao(ctxVirada(), t.dataset.vir); return; }
     if (t.dataset.ass !== undefined) { abrirAssinatura(+t.dataset.ass); return; }
+    if (t.dataset.pa) { ev.preventDefault(); if (TelaPlanejados.acao(ctxVirada(), t.dataset.pa)) return; }
     if (t.dataset.plan !== undefined) { abrirPlanejado(+t.dataset.plan); return; }
     if (t.dataset.selp) { E.ct.selP = t.dataset.selp; render(); return; }
     if (t.dataset.pacao) { acaoParcela(t.dataset.pacao); return; }
@@ -9267,6 +9385,7 @@ window.addEventListener('DOMContentLoaded', function () {
     if (ev.target.dataset && ev.target.dataset.plin) { TelaPlano.entrada(ctxVirada(), ev.target); return; }
     if (ev.target.dataset && ev.target.dataset.apin) { TelaAporte.entrada(ctxVirada(), ev.target); return; }
     if (ev.target.dataset && ev.target.dataset.dsin) { TelaDesejos.entrada(ctxVirada(), ev.target); return; }
+    if (ev.target.dataset && ev.target.dataset.pain) { TelaPlanejados.entrada(ctxVirada(), ev.target); return; }
     if (ev.target.dataset && ev.target.dataset.acin) { TelaAcertos.entrada(ctxVirada(), ev.target); return; }
     if (ev.target.dataset && ev.target.dataset.esin) { TelaEstrat.entrada(ctxVirada(), ev.target); return; }
     if (ev.target.dataset && ev.target.dataset.anin) { TelaAnalises.entrada(ctxVirada(), ev.target); return; }
