@@ -198,7 +198,8 @@
       for (let k = i + 1; k < lib.length; k++) {
         const x = lib[k]; const mes = typeof x[9] === 'number' ? serialParaISO(x[9]).slice(0, 7) : '';
         if (!mes) break;
-        if (typeof x[10] === 'number') fotosLiberdade[mes] = { pat: x[10], lib: typeof x[13] === 'number' ? x[13] : null };
+        if (typeof x[10] === 'number') fotosLiberdade[mes] = { pat: x[10], lib: typeof x[13] === 'number' ? x[13] : null,
+          custo: typeof x[11] === 'number' ? x[11] : null, meta: typeof x[12] === 'number' ? x[12] : null, aporte: typeof x[14] === 'number' ? x[14] : null, anos: typeof x[15] === 'number' ? x[15] : null };
       }
     });
     const fechamentos = [];
@@ -337,6 +338,9 @@
       if (zv(3)) projecaoPlanilha = { texto1: txt(zv(3)), texto2: txt(zv(4)), faltaP50: zv(6), pctPlano: zv(7), chanceDeficit: zv(8), faltaP90: zv(9), piorMes: txt(zv(10)), piorValor: zv(11), piorCenario: zv(12), tabela: tab };
     }
 
+    // Saúde e Liberdade: premissas (campos amarelos, por rótulo), CDI (Aux_Indices A:B), Carteira e Carteira_Compras
+    const saudeLib = lerSaudeLiberdade(wb, XLSX, aba, avisos);
+
     if (!gastos.length) avisos.push('Nenhum gasto encontrado na aba Gastos.');
     if (!renda.length) avisos.push('Nenhuma renda encontrada na aba Renda.');
 
@@ -344,8 +348,76 @@
       versao: 1,
       importadoEm: new Date().toISOString(),
       gastos, renda, entradas: { ajuste, pago }, ganhos, caixinhas, caixinhasPct, planoCongelado, planoDias, orcCfg, regrasGrupos, fotosLiberdade, fechamentos, fechamentosPlanilha: JSON.parse(JSON.stringify(fechamentos)),
-      percentuais, faseProj, caixinhasSaldo, caixinhasDela, caixinhasSaidas, cxOpcoes, acertos, modeloRitmo, ipca, mesesForaModelo, cartoes, temas, tema, assinaturas, assinaturasConfig, premissas: { cvMeses, ticket }, planejados, projecaoPlanilha, avisos,
+      percentuais, faseProj, caixinhasSaldo, caixinhasDela, caixinhasSaidas, cxOpcoes, acertos, modeloRitmo, ipca, mesesForaModelo, cartoes, temas, tema, assinaturas, assinaturasConfig, premissas: { cvMeses, ticket }, planejados, projecaoPlanilha, ...saudeLib, avisos,
     };
+  }
+
+  // Saúde (ModuloSaude) e Liberdade (ModuloLiberdade): o que a planilha guarda e o app não calcula sozinho.
+  // Tudo por rótulo (célula de texto e o valor logo à direita), não por posição fixa.
+  function lerSaudeLiberdade(wb, XLSX, aba, avisos) {
+    const lin = (n) => { const w = aba(n); if (!w) return []; const c0 = w['!ref'] ? XLSX.utils.decode_range(w['!ref']).s.c : 0; const rows = XLSX.utils.sheet_to_json(w, { header: 1, raw: true, defval: null }); return c0 ? rows.map((r) => Array(c0).fill(null).concat(r)) : rows; };
+    const T = (v) => (v === null || v === undefined ? '' : String(v));
+    const vazio = (v) => v === null || v === undefined || v === '';
+    // valor à direita do rótulo (até 3 colunas: células mescladas)
+    const rot = (rows, texto) => {
+      const t = texto.toLowerCase();
+      for (const r of rows) for (let j = 0; j < r.length; j++) if (T(r[j]).trim().toLowerCase() === t) { for (let k = 1; k <= 3; k++) if (!vazio(r[j + k])) return r[j + k]; return null; }
+      return undefined;                                          // rótulo não existe
+    };
+    const out = {};
+    // ---- Saúde
+    const sa = lin('Saúde');
+    if (sa.length) {
+      const nome = (n) => { const x = ((wb.Workbook && wb.Workbook.Names) || []).find((q) => q.Name === n); const m = x && String(x.Ref || '').match(/^"(.*)"$/); return m ? m[1] : ''; };
+      const pega = (rotulo, nm) => { const v = rot(sa, rotulo); return v === undefined ? (nome(nm) === '' ? null : nome(nm)) : v; };
+      const n0 = (v) => (typeof v === 'number' ? v : (v !== null && v !== '' && isFinite(+v) ? +v : null));
+      const meses = n0(pega('Meta (meses)', 'sau_MesesMeta')), extra = n0(pega('Outras reservas (R$)', 'sau_ReservaExtra')), pct = n0(pega('Sua caixinha rende (% do CDI)', 'sau_PctCdi'));
+      const bd = pega('Data-base', 'sau_BaseData'), bv = n0(pega('Valor da carteira na data-base', 'sau_BaseValor'));
+      out.saude = { mesesMeta: meses > 0 ? meses : 6, extra: extra || 0, baseData: typeof bd === 'number' ? serialParaISO(bd) : (/^\d{4}-\d{2}-\d{2}$/.test(T(bd)) ? T(bd) : ''), baseValor: bv || 0, pctCdi: pct > 0 ? pct : 100 };
+    } else avisos.push('Aba Saúde não encontrada: premissas da Saúde com os padrões.');
+    // ---- CDI diário (Aux_Indices A:B)
+    const ai = lin('Aux_Indices'), cdi = [];
+    ai.slice(1).forEach((r) => { if (typeof r[0] === 'number' && typeof r[1] === 'number') cdi.push([serialParaISO(r[0]), r[1]]); });
+    if (cdi.length) out.cdi = cdi;
+    // ---- Carteira (ativos) e compras
+    const ca = lin('Carteira');
+    const hi = ca.findIndex((r) => T(r[2]) === 'Ticker' && T(r[8]) === 'Valor R$');
+    if (hi >= 0) {
+      const c = {}; ca[hi].forEach((x, j) => { if (x !== null) c[T(x)] = j; });
+      const ativos = [];
+      for (let i = hi + 1; i < ca.length; i++) {
+        const r = ca[i]; if (vazio(r[c['Classe']]) || vazio(r[c['Ticker']])) break;
+        ativos.push({ classe: T(r[c['Classe']]), ticker: T(r[c['Ticker']]), qtdInicial: typeof r[c['Qtd inicial']] === 'number' ? r[c['Qtd inicial']] : 0,
+          valorManual: vazio(r[c['Valor manual']]) ? '' : r[c['Valor manual']], valor: typeof r[c['Valor R$']] === 'number' ? r[c['Valor R$']] : 0 });
+      }
+      out.carteira = { ativos, valor: ativos.reduce((s, a) => s + a.valor, 0), em: new Date().toISOString().slice(0, 10) };
+    }
+    const cc = lin('Carteira_Compras'), hc = cc.findIndex((r) => T(r[1]) === 'Data' && T(r[2]) === 'Classe' && T(r[5]) === 'Valor R$');
+    if (hc >= 0) {
+      const compras = [];
+      for (let i = hc + 1; i < cc.length; i++) { const r = cc[i]; if (typeof r[1] !== 'number') continue; compras.push({ data: serialParaISO(r[1]), classe: T(r[2]), ticker: T(r[3]), qtd: +r[4] || 0, valor: +r[5] || 0, aporte: T(r[6]) }); }
+      out.carteiraCompras = compras;
+    }
+    // ---- Liberdade
+    const li = lin('Liberdade');
+    if (li.length) {
+      const n0 = (v) => (typeof v === 'number' ? v : null);
+      const taxa = n0(rot(li, 'Taxa de retirada (ao ano)')), ret = n0(rot(li, 'Retorno real (ao ano)')), man = n0(rot(li, 'Aporte mensal'));
+      const meses = n0(rot(li, 'Meses na média')), nasc = n0(rot(li, 'Ano de nascimento'));
+      const mret = n0(rot(li, 'retorno real (ao ano)')), maporte = n0(rot(li, 'aporte (R$/mês; vazio = o das premissas)')), mate = rot(li, 'mostrar até');
+      const lib = { taxa: taxa > 0 ? taxa : 0.04, ret: ret > 0 ? ret : 0.05, aporteMan: man, meses: meses >= 1 ? Math.trunc(meses) : 12, nasc: nasc || 0,
+        marcos: { ret: mret, aporte: maporte, ate: T(mate) === '5 milhões' ? '5 milhões' : '1 milhão' }, pat: [], custoConta: {} };
+      const hp = li.findIndex((r) => T(r[1]) === 'Item' && T(r[2]) === 'Valor R$' && T(r[3]) === 'Conta?');
+      for (let i = hp + 1; hp >= 0 && i < li.length; i++) {
+        const r = li[i]; if (vazio(r[1]) || T(r[1]).startsWith('Total')) break;
+        lib.pat.push({ item: T(r[1]), valor: typeof r[2] === 'number' ? r[2] : null, conta: T(r[3]) === 'Não' ? 'Não' : 'Sim', obs: T(r[4]), auto: T(r[1]) === 'Carteira' });
+      }
+      const hg = li.findIndex((r) => T(r[1]) === 'Grupo' && T(r[2]) === 'Conta?');
+      for (let i = hg + 1; hg >= 0 && i < li.length; i++) { const r = li[i]; if (vazio(r[1]) || T(r[1]).startsWith('Total')) break; if (T(r[2]) === 'Não' || (T(r[1]).startsWith('Caixinhas (') && T(r[2]) === 'Sim')) lib.custoConta[T(r[1])] = T(r[2]); }
+      if (!lib.pat.length) lib.pat = [{ item: 'Carteira', valor: null, conta: 'Sim', obs: 'automático (aba Carteira)', auto: true }, { item: 'Verallia (Amundi)', valor: null, conta: 'Sim', obs: '' }, { item: 'Previdência', valor: null, conta: 'Não', obs: '' }, { item: 'Outros', valor: null, conta: 'Sim', obs: '' }];
+      out.liberdade = lib;
+    } else avisos.push('Aba Liberdade não encontrada: premissas da Liberdade com os padrões.');
+    return out;
   }
 
   function importarArrayBuffer(buf, XLSX) {

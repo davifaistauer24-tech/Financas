@@ -425,3 +425,82 @@ console.log('cartão ritmo', JSON.stringify(res.ritmo.cartao));
   }
   console.log('Lupa: comparações', n, 'diferenças', falhas);
 }
+
+// Saúde e Liberdade: cada número do app contra a célula gravada nas abas Saúde e Liberdade
+{
+  const Sa = require('../src/saude.js'), Lb = require('../src/liberdade.js');
+  let n = 0, dif = 0; const maiores = [];
+  const nt = (s) => String(s === undefined || s === null ? '' : s).replace(/ /g, ' ').replace(/\r?\n/g, '\n').replace(/[ \t]+/g, ' ').trim();
+  const cmp = (aba, cel, got, tol, rot) => {
+    const w = wb.Sheets[aba], c = w && w[cel]; const esp = c ? c.v : undefined; n++;
+    let ruim = false, tam = 0;
+    if (typeof esp === 'number') { tam = Math.abs((typeof got === 'number' ? got : NaN) - esp); ruim = !(tam <= (tol || 1e-6) * Math.max(1, Math.abs(esp))); }
+    else { ruim = nt(esp) !== nt(got); tam = NaN; }
+    if (ruim) { dif++; maiores.push([aba + '!' + cel, rot || '', esp, got, tam]); }
+  };
+  // ----- Saúde: a aba foi gravada em 02/12 (reserva, carteira e CDI daquele dia); o app é refeito para aquele dia
+  const ws = wb.Sheets['Saúde'];
+  if (!ws || !dados.saude) console.log('Saúde: planilha sem a aba (nada conferido)');
+  else {
+    const v = (c) => (ws[c] ? ws[c].v : undefined);
+    const m = /Atualizada em (\d{2})\/(\d{2})\/(\d{4})/.exec(v('B2') || ''); const dia = m ? m[3] + '-' + m[2] + '-' + m[1] : hoje;
+    const res0 = dia === hoje ? res : Motor.calcular(dados, dia);
+    const ate = /CDI de (\d{2})\/(\d{2})\/(\d{4})/.exec(v('B2') || ''); const cdiAte = ate ? ate[3] + '-' + ate[2] + '-' + ate[1] : '9999';
+    const lib0 = { carteira: v('H12') };
+    const S = Sa.calcular(dados, res0, dia, { cdi: dados.cdi.filter((x) => x[0] <= cdiAte), atual: v('H12'), reservaPartes: [v('C10'), v('C11')].filter((x) => typeof x === 'number'), libOpt: lib0 });
+    const R = S.reserva, PA = S.parcelas, EV = S.estilo, CA = S.carteira, CD = S.cdi, LI = S.liberdade, PO = S.poupanca;
+    cmp('Saúde', 'B5', R.txt); cmp('Saúde', 'B6', R.det); cmp('Saúde', 'C5', PA.txt); cmp('Saúde', 'C6', PA.det); cmp('Saúde', 'G5', EV.txt); cmp('Saúde', 'G6', EV.det); cmp('Saúde', 'H5', CA.txt); cmp('Saúde', 'H6', CA.det);
+    cmp('Saúde', 'C12', R.extra); cmp('Saúde', 'C13', R.total); cmp('Saúde', 'C14', R.custoMedio); cmp('Saúde', 'C15', R.custoEss); cmp('Saúde', 'C16', R.nMeses); cmp('Saúde', 'C17', R.mesesRes); cmp('Saúde', 'C18', R.mesesEss);
+    cmp('Saúde', 'C19', S.meta); cmp('Saúde', 'C20', R.falta); cmp('Saúde', 'D20', R.metaTxt); cmp('Saúde', 'D14', R.notaVida); cmp('Saúde', 'D15', R.notaMin);
+    R.linhas.forEach((l, i) => { cmp('Saúde', 'B' + (10 + i), l.nome); });
+    PA.linhas.forEach((l, i) => { const r = 24 + i; const w = ws['B' + r]; n++; if (!w || Imp.serialParaISO(w.v).slice(0, 7) !== l.mes) { dif++; maiores.push(['Saúde!B' + r, 'mês', w && w.v, l.mes]); } cmp('Saúde', 'C' + r, l.parcelas); cmp('Saúde', 'D' + r, l.renda); cmp('Saúde', 'E' + r, l.pct); });
+    cmp('Saúde', 'C36', PA.total);
+    cmp('Saúde', 'C41', EV.c1); cmp('Saúde', 'D41', EV.c2); cmp('Saúde', 'C42', EV.r1); cmp('Saúde', 'D42', EV.r2); cmp('Saúde', 'C43', EV.pc1); cmp('Saúde', 'C44', EV.n1); cmp('Saúde', 'D44', EV.n2); cmp('Saúde', 'E45', EV.ipca, 1e-9); cmp('Saúde', 'B46', EV.nota);
+    cmp('Saúde', 'H9', dados.saude.baseData ? Math.round(Date.UTC(+dados.saude.baseData.slice(0, 4), +dados.saude.baseData.slice(5, 7) - 1, +dados.saude.baseData.slice(8)) / 86400000) + 25569 : null);
+    cmp('Saúde', 'H10', CA.baseValor); cmp('Saúde', 'H11', CA.compras); cmp('Saúde', 'H12', CA.atual); cmp('Saúde', 'H13', CA.ganho); cmp('Saúde', 'H14', CA.tir, 1e-9); cmp('Saúde', 'I14', 'período de ' + CA.dias + ' dias');
+    cmp('Saúde', 'H15', CA.tirCdi, 1e-9); cmp('Saúde', 'H16', CA.tirIpca, 1e-9); cmp('Saúde', 'H17', CA.real, 1e-9); cmp('Saúde', 'H18', CA.fvCdi); cmp('Saúde', 'I18', 'diferença: ' + CA.difTxt.replace(/^(-?)R\$/, '$1R$')); cmp('Saúde', 'G19', CA.nota);
+    cmp('Saúde', 'H22', CD.cdi, 1e-9); cmp('Saúde', 'I22', 'taxa de ' + CD.quando.slice(8) + '/' + CD.quando.slice(5, 7) + '/' + CD.quando.slice(0, 4)); cmp('Saúde', 'H23', CD.c12, 1e-9); cmp('Saúde', 'H24', CD.ipca, 1e-9); cmp('Saúde', 'H25', CD.pct);
+    CD.faixas.forEach((f, i) => { cmp('Saúde', 'G' + (27 + i), f.faixa); cmp('Saúde', 'H' + (27 + i), f.ir); cmp('Saúde', 'I' + (27 + i), f.liq, 1e-9); });
+    LI.linhas.forEach((l, i) => { cmp('Saúde', 'G' + (35 + i), l.rot); cmp('Saúde', 'H' + (35 + i), l.meta); cmp('Saúde', 'I' + (35 + i), l.pct, 1e-9); cmp('Saúde', 'J' + (35 + i), l.anos, 1e-9); });
+    cmp('Saúde', 'G39', LI.resumo);
+    cmp('Saúde', 'H42', PO.renda); cmp('Saúde', 'I42', PO.nMeses + ' meses com renda'); cmp('Saúde', 'H43', PO.poupado); cmp('Saúde', 'H44', PO.taxaInv, 1e-9); cmp('Saúde', 'H45', PO.taxa, 1e-9);
+    // resumo do mini-cartão e alerta (nomes ocultos sau_Resumo / sau_Alerta)
+    const nm = (k) => { const x = (wb.Workbook.Names || []).find((q) => q.Name === k); const t = x && /^"(.*)"$/.exec(x.Ref || ''); return t ? t[1] : undefined; };
+    n++; if (nt(nm('sau_Resumo')) !== nt(S.resumo.replace(/ /g, ' '))) { dif++; maiores.push(['sau_Resumo', '', nm('sau_Resumo'), S.resumo]); }
+    n++; if (nm('sau_Alerta') !== (S.alerta ? '1' : '0')) { dif++; maiores.push(['sau_Alerta', '', nm('sau_Alerta'), S.alerta]); }
+    // o app hoje (07/12) × o que a planilha gravou em 02/12: só informativo
+    const Sh = Sa.calcular(dados, res, hoje);
+    const lin = Sh.reserva.linhas.map((l, i) => l.nome + ' ' + (l.parte === null ? '—' : l.parte.toFixed(2)) + ' (planilha ' + (v('C' + (10 + i)) || 0).toFixed(2) + ')').join(' · ');
+    console.log('Saúde: gravada em', dia, '| hoje no app: reserva', Sh.reserva.txt, '(' + lin + ') · carteira', Sh.carteira.txt, '· resumo "' + Sh.resumo + '"');
+  }
+  // ----- Liberdade: as fórmulas da aba estão com o valor do último cálculo do Excel (ao vivo): compara tudo com o app de hoje
+  const wl = wb.Sheets['Liberdade'];
+  if (!wl || !dados.liberdade) console.log('Liberdade: planilha sem a aba (nada conferido)');
+  else {
+    const L = Lb.calcular(dados, res, hoje), T = L.txt, Mc = L.marcos, p = L.p;
+    const k = (c, g, t, r) => cmp('Liberdade', c, g, t, r);
+    k('B5', L.pct, 1e-9); k('C5', T.em); k('C6', T.emDet); k('G5', T.bas); k('G6', T.basDet); k('J5', L.meta); k('J6', T.metaDet); k('N5', L.aporte); k('N6', T.aporteDet);
+    k('B6', T.pctDet); k('B8', L.pct, 1e-9); k('J8', L.pctBas, 1e-9); k('B9', T.frase1); k('J9', T.frase2);
+    k('H28', L.pat); k('H29', L.custoPlan); k('H30', L.extra); k('H31', L.custoMes); k('H32', L.meta); k('H33', L.pct, 1e-9); k('H34', L.aporteAuto); k('H35', L.aporte); k('H36', L.txMes, 1e-9);
+    k('H37', L.anos, 1e-9); k('H38', L.anosPess, 1e-9); k('H39', L.anosOtim, 1e-9); k('H40', L.anosMais, 1e-9); k('H41', L.anoFI); k('H42', L.idadeFI); k('H43', L.rendaHoje); k('H44', L.custoBas);
+    k('H45', L.metaBas); k('H46', L.pctBas, 1e-9); k('H47', L.anosBas, 1e-9); k('H48', L.anoBas); k('H49', L.janela);
+    L.patLinhas.forEach((x, i) => { if (x.auto) k('C' + (38 + i), x.valor); });
+    k('C42', L.pat); k('D70', L.medias.linhas.reduce((s, x) => s + (x.conta === 'Sim' ? x.valor : 0), 0));
+    L.medias.linhas.forEach((x, i) => { k('B' + (47 + i), x.grupo); k('C' + (47 + i), x.conta); k('D' + (47 + i), x.valor); });
+    // projeção ano a ano AA..AG (linhas 2 a 47) e marcos AK..AS
+    L.proj.forEach((x, i) => { const r = 2 + i; k('AA' + r, x.anos); k('AB' + r, x.ano); k('AC' + r, x.pess, 1e-9); k('AD' + r, x.base, 1e-9); k('AE' + r, x.otim, 1e-9); k('AF' + r, x.meta); k('AG' + r, x.metaBas); });
+    k('AK2', Math.pow(1 + Mc.ret, 1 / 12) - 1, 1e-12); k('AK3', Mc.aporte); k('AK4', Mc.passo); k('AK5', Mc.n); k('AK6', Mc.topo); k('AK7', Mc.anosTopo, 1e-9); k('AK8', Mc.voce, 1e-9);
+    Mc.pontos.forEach((x, i) => { const r = 11 + i; k('AK' + r, x.valor); k('AL' + r, x.anos, 1e-9); k('AM' + r, x.y, 1e-9); k('AN' + r, x.rotulo); k('AO' + r, x.antes, 1e-9); k('AR' + r, x.trechoTxt); });
+    Mc.curva.forEach((x, i) => { const r = 23 + i; k('AK' + r, x.anos, 1e-9); k('AL' + r, x.y, 1e-9); });
+    k('AM8', Mc.voceTxt); k('N11', Mc.nota);
+    // histórico: o app grava a foto do mês; a planilha gravou a dela no último cálculo
+    const f = dados.fotosLiberdade[hoje.slice(0, 7)]; const mesF = Object.keys(dados.fotosLiberdade).sort();
+    const cp = JSON.parse(JSON.stringify(dados)); Lb.registrarMes(cp, L, hoje); const g = cp.fotosLiberdade[hoje.slice(0, 7)];
+    const fd = [];                                                                // a foto da planilha é de outro momento (cotações da Carteira mudam): só informativo, fora da contagem
+    if (f) ['pat', 'lib', 'custo', 'meta', 'aporte', 'anos'].forEach((c) => { if (typeof f[c] === 'number' && Math.abs(f[c] - g[c]) > (c === 'lib' ? 1e-4 : c === 'anos' ? 0.051 : 0.01)) fd.push(c + ' planilha ' + f[c] + ' app ' + g[c]); });
+    if (fd.length) console.log('Liberdade: foto de ' + hoje.slice(0, 7) + ' gravada antes (carteira com outra cotação), não contada:', fd.join(' · '));
+    console.log('Liberdade: patrimônio', Math.round(L.pat), 'meta', Math.round(L.meta), '% do caminho', (L.pct * 100).toFixed(1) + '%', 'anos', L.anos.toFixed(1), '| fotos', mesF.length);
+  }
+  console.log('Saúde e Liberdade: comparações', n, 'diferenças', dif);
+  maiores.slice(0, 40).forEach((x) => console.log('  DIF', x[0], x[1], 'planilha', JSON.stringify(x[2]), 'app', JSON.stringify(x[3]), isFinite(x[4]) ? 'tamanho ' + x[4] : ''));
+}
