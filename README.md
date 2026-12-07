@@ -21,6 +21,6 @@ O código fica público; os dados não (ficam no Supabase, só com o seu login).
 Projeto grátis do Supabase pausa depois de 7 dias sem uso; é só reativar no site.
 
 ## Código
-- `src/` — importer.js (lê o .xlsm), engine.js (motor: porte do VBA), app.js (telas), style.css.
+- `src/` — importer.js (lê o .xlsm), cartoes.js (Cartões e conta: ModuloCartoes), engine.js (motor: cascata, Ritmo completo com Projeção e Modelo do Ritmo, custo de vida), app.js (telas), style.css (cores = aba Temas).
 - `python3 tools/build.py` gera o `index.html` (um arquivo só).
-- `npm i xlsx@0.18.5 && node tools/validar.js Gastos.xlsm 2026-12-07` compara o motor com os valores da planilha (Painel_Mensal, Distribuição, Aux_Burndown).
+- `npm i xlsx@0.18.5 && node tools/validar.js Gastos.xlsm 2026-12-07` compara o motor com os valores da planilha (Painel_Mensal, Distribuição, Aux_Burndown com a Projeção, faixa do fim do mês, Pago dos cartões, custo de vida).

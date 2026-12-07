@@ -508,7 +508,7 @@
       meses[mes] = {
         mes, dias: n, meta: disp, sustentavel: sust, sobraPlanejada: Math.min(sobraPlan, sust),
         marcos: mk.v, tipos: mk.t, real, linhaFase: f.linha, faseFim: f.faseFim, segs: f.segs,
-        refDiaria: disp / n, corrente,
+        refDiaria: disp / n, corrente, faseRealHoje: f.faseRealHoje,
       };
     }
     // cartão Ritmo do mês atual
@@ -528,7 +528,315 @@
         sustAnterior: c.faseFim > 0 ? c.marcos[c.faseFim - 1] : null,
       };
     }
-    return { meses, cartao, varRitmo };
+    return { meses, cartao, varRitmo, parcelas, evsBase, mesMin };
+  }
+
+  // ---------- Ritmo completo: Projeção, Modelo do Ritmo e trocas de fase pela previsão ----------
+  // Porte de ModuloCascata.ProjetarFimDoMes / PrevisaoDoMes / AvaliarFaseProjecao /
+  // AjustarCaminhoProjecao / PreverFimDoMes e ModuloModeloRitmo.ModeloRitmoPrever / ChancePassarDe.
+  const PROJ = { meiaVida: 5, meiaVolta: 7, credib: 10, inicio: '2026-09', tetoPct: 0.85, tetoMin: 7, tetoJanela: 180 };
+  const FASE = { diaProj: 20, margem1: 0.1, diaMargem2: 25, margem2: 0.07, volta: 0.05, minDias: 3 };
+  const MOD = { inicio: '2026-09', meiaVidaMeses: 6 };
+  const roundXL = (x) => (x < 0 ? -1 : 1) * Math.round(Math.abs(x) + 1e-9);      // ROUND(x;0) do Excel
+  const diaSerial = (iso) => Math.round(Date.UTC(+iso.slice(0, 4), +iso.slice(5, 7) - 1, +iso.slice(8, 10)) / 864e5);
+  const serialDia = (n) => new Date(n * 864e5).toISOString().slice(0, 10);
+  const chaveDia = (mes, d) => mes + '-' + String(d).padStart(2, '0');
+  const tem = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
+  function percentil(v, p) {                // v ordenado; interpolação linear (Percentil do VBA)
+    const n = v.length;
+    if (n === 1) return v[0];
+    const pos = p * (n - 1), lo = Math.floor(pos), fr = pos - lo;
+    return lo >= n - 1 ? v[n - 1] : v[lo] + fr * (v[lo + 1] - v[lo]);
+  }
+  function normalCDF(z) {                   // NORM.S.DIST(z; VERDADEIRO), erro < 1,5e-7
+    const t = 1 / (1 + 0.3275911 * Math.abs(z) / Math.SQRT2);
+    const y = 1 - (((((1.061405429 * t - 1.453152027) * t) + 1.421413741) * t - 0.284496736) * t + 0.254829592) * t * Math.exp(-z * z / 2);
+    return z >= 0 ? (1 + y) / 2 : (1 - y) / 2;
+  }
+  function chancePassarDe(limite, p10, p50, p90) {
+    if (p90 <= p10) return p50 > limite ? 1 : 0;
+    const sg = (limite >= p50 ? Math.max(p90 - p50, 0.01) : Math.max(p50 - p10, 0.01)) / 1.2816;
+    return 1 - normalCDF((limite - p50) / sg);
+  }
+
+  function projetarFimDoMes(gasto, taxa, mesMin, disponivelMes, hoje, reguaHoje, semFuturo) {
+    const mesHoje = mesDe(hoje), t = +hoje.slice(8, 10), nDias = diasNoMes(mesHoje);
+    const proj = new Array(nDias + 1).fill(0);
+    let acHoje = 0, acOntem = 0;
+    for (let d = 1; d <= t; d++) { const v = val(gasto, chaveDia(mesHoje, d)); acHoje += v; if (d < t) acOntem += v; }
+    // teto do dia de gasto alto: P85 dos dias com data real até ontem
+    const sHoje = diaSerial(hoje);
+    let dIni = diaSerial(PROJ.inicio + '-01');
+    if (dIni < sHoje - PROJ.tetoJanela) dIni = sHoje - PROJ.tetoJanela;
+    let teto = 0, temTeto = false;
+    if (sHoje - dIni >= PROJ.tetoMin) {
+      const dias = [];
+      for (let s = dIni; s <= sHoje - 1; s++) { let v = val(taxa, serialDia(s)); if (v < 0) v = 0; dias.push(v); }
+      dias.sort((a, b) => a - b);
+      teto = percentil(dias, PROJ.tetoPct); temTeto = teto > 0;
+    }
+    // ritmo do mês nos dias completos
+    const n = t - 1;
+    let lamR = 0, lamM = 0, lamH = 0, temHist = false;
+    if (n >= 1) {
+      const phi = Math.pow(0.5, 1 / PROJ.meiaVida);
+      let sw = 0, swv = 0, soma = 0;
+      for (let i = 1; i <= n; i++) {
+        let v = val(taxa, chaveDia(mesHoje, i));
+        if (v < 0) v = 0;
+        if (temTeto && v > teto) v = teto;
+        const w = Math.pow(phi, n - i); sw += w; swv += w * v; soma += v;
+      }
+      lamR = swv / sw; lamM = soma / n;
+    }
+    // histórico: consumo por dia restante depois do mesmo ponto do mês
+    const hist = [];
+    for (let k = 1; k <= 12; k++) {
+      const mt = somaMes(mesHoje, -k);
+      if (mt < mesMin || mt < PROJ.inicio) break;
+      const diasT = diasNoMes(mt), diaEq = roundXL(t / nDias * diasT);
+      if (diaEq < diasT) {
+        let resto = 0, temDado = false;
+        for (let d = 1; d <= diasT; d++) { const ch = chaveDia(mt, d); if (tem(taxa, ch)) { temDado = true; if (d > diaEq) resto += taxa[ch]; } }
+        if (temDado) hist.push(resto / (diasT - diaEq));
+      }
+    }
+    if (hist.length) { hist.sort((a, b) => a - b); lamH = percentil(hist, 0.5); temHist = true; }
+    if (n < 1) { if (!temHist) return null; lamR = lamH; lamM = lamH; }
+    let z = 0, lam0;
+    if (temHist) { z = n / (n + PROJ.credib); lam0 = z * lamM + (1 - z) * lamH; } else lam0 = lamM;
+    if (lamR < 0) lamR = 0;
+    if (lam0 < 0) lam0 = 0;
+    let freio;
+    if (reguaHoje >= 0) freio = acHoje > reguaHoje;
+    else if (disponivelMes > 0) freio = acHoje > disponivelMes / nDias * t;
+    else freio = true;
+    const phiVolta = Math.pow(0.5, 1 / PROJ.meiaVolta);
+    let restoHoje = 0;
+    for (let d = t; d <= nDias; d++) {
+      let tx;
+      if (freio) { if (temHist) { tx = z * lamR + (1 - z) * lamH; if (tx < 0) tx = 0; } else tx = lamR; }
+      else tx = lam0 + (lamR - lam0) * Math.pow(phiVolta, d - t);
+      if (d === t) {
+        if (t === nDias) { proj[d] = acOntem + tx; if (acHoje > proj[d]) proj[d] = acHoje; }
+        else { proj[d] = acHoje; restoHoje = acOntem + tx - acHoje; if (restoHoje < 0) restoHoje = 0; }
+      } else {
+        const fut = semFuturo ? 0 : val(gasto, chaveDia(mesHoje, d));
+        proj[d] = proj[d - 1] + tx + fut;
+        if (d === t + 1) proj[d] += restoHoje;
+      }
+    }
+    return { proj, freio, lamR, lamM, lamH, teto };
+  }
+
+  // Modelo do Ritmo (tabela da calibração da planilha: Aux_ModeloRitmo)
+  function modeloRitmoPrever(dados, consumo, hoje, t, projAtualFim) {
+    const tab = dados.modeloRitmo;
+    if (!tab || tab.versao !== 1 || !Array.isArray(tab.trechos) || tab.trechos.length < 4) return null;
+    const alvo = mesDe(hoje), nt = diasNoMes(alvo);
+    if (t < 1 || t > nt) return null;
+    const fora = ';' + String(dados.mesesForaModelo || '') + ';';
+    const ipca = dados.ipca || [];
+    const fatorIPCA = (ch) => ipca.reduce((f, x) => (x.mes > ch && x.mes < alvo ? f * (1 + x.pct / 100) : f), 1);
+    const base = [];
+    for (let m = MOD.inicio; m < alvo; m = somaMes(m, 1)) {
+      if (fora.includes(';' + m + ';')) continue;
+      const n = diasNoMes(m), infl = fatorIPCA(m), C = [0];
+      let ac = 0;
+      for (let i = 1; i <= n; i++) { ac += val(consumo, chaveDia(m, i)); C[i] = ac * infl; }
+      base.push({ mes: m, n, C, F: C[n] });
+    }
+    if (base.length < 2) return null;
+    const cT = [0]; let gd = 0, mX = 0;
+    for (let i = 1; i <= t; i++) { const v = val(consumo, chaveDia(alvo, i)); cT[i] = cT[i - 1] + v; if (v > 0) gd++; if (v > mX) mX = v; }
+    const j = t <= 7 ? 1 : t <= 14 ? 2 : t <= 21 ? 3 : 4;
+    const tr = tab.trechos[j - 1];
+    const kz = tab.kz > 0 ? tab.kz : 30;
+    const peso = (b) => Math.pow(0.5, Math.abs(difMeses(b.mes, alvo)) / MOD.meiaVidaMeses);
+    const diaEq = (d, na, nb) => Math.min(Math.max(roundXL(d * nb / na), 1), nb - 1);
+    const prevHist = () => { let s = 0, w = 0; base.forEach((b) => { const p = peso(b); s += p * b.F * nt / b.n; w += p; }); const r = w > 0 ? s / w : 0; return r < cT[t] ? cT[t] : r; };
+    const restoTipico = () => { let s = 0, w = 0; base.forEach((b) => { const p = peso(b); s += p * (b.F - b.C[diaEq(t, nt, b.n)]); w += p; }); return w > 0 ? s / w : 0; };
+    const p = [];
+    p[0] = projAtualFim;
+    p[1] = prevHist();
+    p[2] = cT[t] + restoTipico();
+    const zz = t / (t + kz);
+    p[3] = zz * (cT[t] + restoTipico()) + (1 - zz) * prevHist();
+    const x = [0, cT[t] / t, restoTipico() / Math.max(1, nt - t), gd / t, cT[t] > 1 ? mX / cT[t] : 0];
+    let R = tr.b[0];
+    for (let c = 1; c <= 4; c++) R += tr.b[c] * (x[c] - tr.mu[c - 1]) / (tr.sd[c - 1] || 1);
+    if (R < 0) R = 0;
+    p[4] = cT[t] + R * (nt - t);
+    let s = 0, ws = 0;
+    base.forEach((b) => { const de = diaEq(t, nt, b.n); const w = peso(b) / (Math.abs(b.C[de] - cT[t]) + 20); s += w * (b.F - b.C[de]); ws += w; });
+    p[5] = ws > 0 ? cT[t] + s / ws : cT[t];
+    s = 0; ws = 0;
+    for (let m = 0; m <= 5; m++) { s += tr.peso[m] * p[m]; ws += tr.peso[m]; }
+    p[6] = ws > 0 ? s / ws : p[0];
+    const venc = tr.venc >= 0 && tr.venc <= 6 ? tr.venc : 0;
+    let pFim = p[venc];
+    if (pFim < cT[t]) pFim = cT[t];
+    let p10 = pFim * (1 + tr.q10);
+    const p90 = pFim * (1 + tr.q90);
+    if (p10 < cT[t]) p10 = cT[t];
+    return { pFim, p10, p90, venc, modelos: p, trecho: j };
+  }
+  function previsaoDoMes(dados, consumo, hoje, t, proj) {
+    const pf = proj[proj.length - 1];
+    const m = modeloRitmoPrever(dados, consumo, hoje, t, pf);
+    if (m) return { modelo: true, ...m };
+    let p10 = -1;
+    if (t >= FASE.diaMargem2) p10 = pf / (1 + FASE.margem2); else if (t >= FASE.diaProj) p10 = pf / (1 + FASE.margem1);
+    return { modelo: false, pFim: pf, p10, p90: pf / (1 - FASE.volta), venc: 0 };
+  }
+  function ultimoEventoDia(evs, chave) {
+    let u = 0;
+    String(evs || '').split(';').forEach((p) => { const c = p.split('|'); if (c.length >= 3 && c[0] === chave && vbVal(c[1]) > u) u = Math.trunc(vbVal(c[1])); });
+    return u;
+  }
+  function avaliarFaseProjecao(chave, hoje, p10, p90, realHoje, mV, fase, faseReal, evsBase) {
+    const nm = mV.length;
+    if (nm < 2 || hoje < 2) return null;
+    let nova = fase;
+    if (p10 > 0) while (nova < nm - 1 && p10 > mV[nova]) nova++;
+    if (nova === fase && fase > faseReal && hoje - ultimoEventoDia(evsBase, chave) >= FASE.minDias) {
+      if (realHoje < mV[fase - 1] && p90 < mV[fase - 1]) nova = fase - 1;
+    }
+    return nova !== fase ? evsBase + ';' + chave + '|' + hoje + '|' + nova : null;
+  }
+  function ajustarCaminhoProjecao(proj, t, pFim) {
+    const n = proj.length - 1;
+    if (t < 1) return;
+    if (t >= n) { proj[n] = pFim; return; }
+    const a = proj[t], z = proj[n] - a;
+    for (let d = t + 1; d <= n; d++) proj[d] = z > 0.01 ? a + (pFim - a) * (proj[d] - a) / z : a + (pFim - a) * (d - t) / (n - t);
+  }
+  function eventosRecentesFase(evs, hoje) {
+    const lim = somaMes(mesDe(hoje), -3);
+    let s = String(evs || '').split(';').filter((p) => { const c = p.split('|'); return p && c.length >= 3 && c[0] >= lim; }).map((p) => ';' + p).join('');
+    while (s.length > 240) { const i = s.indexOf(';', 1); if (i < 0) { s = ''; break; } s = s.slice(i); }
+    return s;
+  }
+  // Curva típica (sem modelo): cenários = lançado no mês + o resto de cada mês passado
+  function preverFimDoMesTipico(consumo, mesMin, disp, hoje) {
+    const mes = mesDe(hoje), n = diasNoMes(mes), fr = +hoje.slice(8, 10) / n;
+    let lancado = 0;
+    for (let d = 1; d <= n; d++) lancado += val(consumo, chaveDia(mes, d));
+    const cen = []; let nEst = 0;
+    for (let k = 1; k <= 12; k++) {
+      const mt = somaMes(mes, -k);
+      if (mt < mesMin || mt < '2026-09') break;
+      const diasT = diasNoMes(mt), diaEq = roundXL(fr * diasT);
+      let resto = 0, temDado = false;
+      for (let d = 1; d <= diasT; d++) { const ch = chaveDia(mt, d); if (tem(consumo, ch)) { temDado = true; if (d > diaEq) resto += consumo[ch]; } }
+      if (temDado) { cen.push(lancado + resto); if (lancado + resto > disp) nEst++; }
+    }
+    if (cen.length < 3) return null;
+    cen.sort((a, b) => a - b);
+    return { p10: percentil(cen, 0.25), p50: percentil(cen, 0.5), p90: percentil(cen, 0.75), chance: nEst / cen.length };
+  }
+
+  function previsaoRitmo(dados, res) {
+    const R = res.ritmo, hoje = res.hoje, mesHoje = mesDe(hoje), t = +hoje.slice(8, 10);
+    const c = R.meses && R.meses[mesHoje];
+    if (!c) return;
+    // taxa: sem reembolsos (só positivos) e sem a parte emprestada (Acertos "Me devem", não perdoados)
+    const taxa = {};
+    res.base.g.forEach((b) => { if (b.ok && b.tipo === 'Consumo' && !b.parcela && consumoRitmo(b, hoje) && b.valor > 0) add(taxa, b.data, b.valor); });
+    (dados.acertos || []).forEach((a) => {
+      if (a.tipo === 'Me devem' && a.situacao !== 'Perdoado' && +a.valor > 0 && /^\d{4}-\d{2}-\d{2}$/.test(a.data || '') && tem(taxa, a.data)) taxa[a.data] -= +a.valor;
+    });
+    const consumo = R.varRitmo;
+    let temConsumoMes = false;
+    for (let d = 1; d <= t; d++) if (val(consumo, chaveDia(mesHoje, d)) > 0) temConsumoMes = true;
+    let disp = c.marcos[c.faseFim], regua = c.linhaFase[t];
+    let pr = projetarFimDoMes(consumo, taxa, R.mesMin, disp, hoje, regua, false);
+    let evs = R.evsBase, prev = null;
+    if (pr) {
+      prev = previsaoDoMes(dados, consumo, hoje, t, pr.proj);
+      if (temConsumoMes) {
+        const novo = avaliarFaseProjecao(mesHoje, t, prev.p10, prev.p90, c.real[t], c.marcos, c.faseFim, c.faseRealHoje, R.evsBase);
+        if (novo) {
+          evs = novo;
+          const f = faseDoMes(mesHoje, c.dias, t, c.real, c.marcos, evs);
+          c.linhaFase = f.linha; c.segs = f.segs; c.faseFim = f.faseFim; c.faseRealHoje = f.faseRealHoje;
+          disp = c.marcos[c.faseFim]; regua = c.linhaFase[t];
+          pr = projetarFimDoMes(consumo, taxa, R.mesMin, disp, hoje, regua, false);
+          prev = previsaoDoMes(dados, consumo, hoje, t, pr.proj);
+        }
+      }
+      if (prev.modelo) ajustarCaminhoProjecao(pr.proj, t, prev.pFim);
+      if (temConsumoMes) { c.projecao = []; for (let d = t; d <= c.dias; d++) c.projecao[d] = r2(pr.proj[d]); }
+      let totalMes = 0;
+      for (let d = 1; d <= c.dias; d++) totalMes += val(consumo, chaveDia(mesHoje, d));
+      c.restantePrevisto = Math.max(0, pr.proj[c.dias] - totalMes);
+      c.freio = pr.freio;
+      if (prev.modelo && temConsumoMes) c.faixa = { p10: prev.p10, fim: prev.pFim, p90: prev.p90, venc: prev.venc, trecho: prev.trecho };
+    }
+    R.faseProjNovo = eventosRecentesFase(evs, hoje);
+    // cartão: fase atual depois da previsão e o "Fim do mês"
+    if (R.cartao) {
+      const k = R.cartao, diasRest = k.diasRestantes;
+      k.ritmoFase = (c.marcos[c.faseFim] - k.gasto) / diasRest;
+      k.folga = c.linhaFase[t] - k.gasto;
+      k.marcoFase = c.marcos[c.faseFim]; k.tipoFase = c.tipos[c.faseFim]; k.fase = c.faseFim;
+      k.sustAnterior = c.faseFim > 0 ? c.marcos[c.faseFim - 1] : null;
+      if (c.faixa) {
+        k.fim = { fonte: 'modelo', p10: c.faixa.p10, p50: c.faixa.fim, p90: c.faixa.p90, chance: k.ritmoMeta >= 0 ? chancePassarDe(k.dispMeta, c.faixa.p10, c.faixa.fim, c.faixa.p90) : null };
+      } else {
+        const tp = preverFimDoMesTipico(consumo, R.mesMin, k.dispMeta, hoje);
+        if (tp) k.fim = { fonte: 'tipica', p10: tp.p10, p50: tp.p50, p90: tp.p90, chance: k.ritmoMeta >= 0 ? tp.chance : null };
+      }
+    }
+  }
+
+  // ---------- Custo de vida (ModuloCustoVida.CustoVidaCalcular) ----------
+  function custoVida(dados, res) {
+    const hoje = res.hoje, cur = mesDe(hoje);
+    let meses = Math.trunc(+((dados.premissas || {}).cvMeses) || 6);
+    if (meses < 1 || meses > 12) meses = 6;
+    const sel = {}; let n = 0, ini = '', fim = '';
+    for (let k = 1; k <= 36; k++) { const ch = somaMes(cur, -k); if (ch < '2026-02') break; sel[ch] = true; n++; if (!fim) fim = ch; ini = ch; if (n >= meses) break; }
+    const fut = {}, prox12 = {};
+    for (let k = 1; k <= meses; k++) fut[somaMes(cur, k)] = true;
+    for (let k = 1; k <= 12; k++) prox12[somaMes(cur, k)] = true;
+    const simNao = (x) => { const t = norm(x); return t === 'sim' || t === 's' ? 'Sim' : t === 'nao' || t === 'n' ? 'Não' : ''; };
+    const classe = (x) => { const t = norm(x); return t === 'gasto essencial' ? 'Gasto essencial' : t === 'gasto escolha' ? 'Gasto escolha' : t === 'patrimonio' ? 'Patrimônio' : ''; };
+    const chAss = (x) => norm(String(x || '').replace(/\u00a0/g, ' ')).replace(/ {2,}/g, ' ');
+    const ess = {}; let pendAss = 0, pendCx = 0;
+    (dados.assinaturas || []).forEach((a) => { ess[chAss(a.nome)] = simNao(a.essencial); if (a.ativa && !simNao(a.essencial)) pendAss++; });
+    const cxCl = {};
+    (dados.caixinhas || []).filter((c) => c.ativa && String(c.nome || '').trim()).forEach((c) => { cxCl[norm(c.nome)] = classe(c.custoVida); if (!classe(c.custoVida)) pendCx++; });
+    const R = { consEss: 0, consEsc: 0, consPend: 0, parcHist: 0, parcFut: 0, assTot: 0, assEss: 0, cxEss: 0, cxEsc: 0 };
+    res.base.g.forEach((b) => {
+      if (!b.ok) return;
+      if (b.tipo === 'Consumo') {
+        if (b.parcela) { if (sel[b.mes]) R.parcHist += b.valor; if (fut[b.mes]) R.parcFut += b.valor; }
+        else if (sel[b.mes] && b.status !== 2) {
+          const cx = caixinhaQuePagou(b.obs), cl = cx ? cxCl[norm(cx)] || '' : '';
+          if (cl !== 'Gasto essencial' && cl !== 'Gasto escolha') {
+            const p = norm(b.precisava);
+            if (p === 'sim') R.consEss += b.valor; else if (p === 'nao') R.consEsc += b.valor; else R.consPend += b.valor;
+          }
+        }
+      } else if (b.tipo === 'Assinatura' && prox12[b.mes]) {
+        R.assTot += b.valor / 12;
+        if (ess[chAss(b.desc)] === 'Sim') R.assEss += b.valor / 12;
+      }
+    });
+    const sal = res.renda.ultimoSalarioAte(cur);
+    res.cx.ativas.forEach((c) => {
+      const v = res.cx.pctDe(c.nome.trim(), cur) * sal, cl = cxCl[norm(c.nome)] || '';
+      if (cl === 'Gasto essencial') R.cxEss += v; else if (cl === 'Gasto escolha') R.cxEsc += v;
+    });
+    R.ticket = +((dados.premissas || {}).ticket) || 0;
+    if (n > 0) { R.consEss /= n; R.consEsc /= n; R.consPend /= n; R.parcHist /= n; }
+    R.parcFut /= meses;
+    R.vida = R.consEss + R.consEsc + R.consPend + R.parcHist + R.assTot + R.cxEss + R.cxEsc + R.ticket;
+    R.minimo = R.consEss + R.parcFut + R.assEss + R.ticket;
+    R.basico = R.consEss + R.assEss + R.cxEss + R.ticket;
+    Object.assign(R, { meses: n, mesesPedidos: meses, periodo: n ? ini + ' a ' + fim : '', pendAss, pendCx });
+    return R;
   }
 
   // ---------- Resumo do mês para os cartões ----------
@@ -652,17 +960,27 @@
     return { mes: val(ren, mes) > 0 ? val(inv, mes) / val(ren, mes) : null, media: sr > 0 ? si / sr : null, meses: n, investido: val(inv, mes), renda: val(ren, mes) };
   }
 
+  const CT = typeof root.Cartoes !== 'undefined' ? root.Cartoes : (typeof require === 'function' ? require('./cartoes.js') : null);
   function calcular(dados, hoje) {
+    // Pago do Painel mensal vem do painel de cartões (CtRecalcPago) quando há pagamentos
+    let cartoes = null;
+    if (CT && dados.cartoes && (dados.cartoes.pagamentos || []).length) {
+      cartoes = CT.carregar(dados, hoje);
+      dados = { ...dados, entradas: { ...dados.entradas, pago: CT.pagoPorMes(cartoes) } };
+    }
     const res = cascata(dados, hoje);
+    res.cartoes = cartoes;
     res.ritmo = ritmo(dados, res);
+    previsaoRitmo(dados, res);
     res.resumoMes = (mes) => resumoMes(dados, res, mes);
     res.orcamento = (mes) => orcamento(dados, res, mes);
     res.naConta = () => naConta(dados, res);
     res.taxa = (mes) => taxaInvestimento(res, mes);
+    res.custoVida = () => custoVida(dados, res);
     return res;
   }
 
-  const api = { calcular, cascata, tipoMovimento, ehParcela, natureza, caixinhaQuePagou, tagPlanejado, somaMes, diasNoMes, r2, mesDe };
+  const api = { chancePassarDe, calcular, cascata, tipoMovimento, ehParcela, natureza, caixinhaQuePagou, tagPlanejado, somaMes, diasNoMes, r2, mesDe };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.Motor = api;
 })(typeof window !== 'undefined' ? window : globalThis);

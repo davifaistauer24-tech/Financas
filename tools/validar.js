@@ -46,3 +46,33 @@ bd.forEach(r => {
 });
 console.log('Burndown: dias', bd.length, 'diferenças', db);
 console.log('cartão ritmo', JSON.stringify(res.ritmo.cartao));
+// Projeção (coluna E) e faixa do modelo (bd_FaixaPrevisao)
+{
+  const mesH = hoje.slice(0, 7), m = res.ritmo.meses[mesH];
+  let dp = 0, np = 0;
+  bd.forEach((r) => {
+    const dia = Imp.serialParaISO(r[0]); if (dia.slice(0, 7) !== mesH || r[4] == null || r[4] === '') return;
+    np++; const got = m.projecao ? m.projecao[+dia.slice(8)] : undefined;
+    if (got == null || Math.abs(got - r[4]) > 0.011) { dp++; if (dp < 10) console.log('PROJ', dia, r[4], got); }
+  });
+  console.log('Projeção: dias', np, 'diferenças', dp);
+  const nm = (wb.Workbook.Names || []).find((n) => n.Name === 'bd_FaixaPrevisao');
+  console.log('Faixa planilha', nm && nm.Ref, '| app', m.faixa && [m.faixa.p10, m.faixa.fim, m.faixa.p90, m.faixa.venc].map((x) => Math.round(x * 100) / 100).join('|'));
+  const nr = (wb.Workbook.Names || []).find((n) => n.Name === 'bd_RestantePrevisto');
+  console.log('Restante planilha', nr && nr.Ref, '| app', m.restantePrevisto && m.restantePrevisto.toFixed(2), '| faseProj app', JSON.stringify(res.ritmo.faseProjNovo));
+  console.log('cartão fim', JSON.stringify(res.ritmo.cartao.fim));
+}
+// Cartões: Pago calculado x Pago da planilha; esperado no app; na conta
+{
+  const CT = require('../src/cartoes.js');
+  const S = CT.carregar(dados, hoje);
+  const pg = CT.pagoPorMes(S); let dpg = 0;
+  const meses = new Set([...Object.keys(pg), ...Object.keys(dados.entradas.pago)]);
+  meses.forEach((m) => { const a = pg[m] || 0, b = dados.entradas.pago[m] || 0; if (Math.abs(a - b) > 0.006) { dpg++; console.log('PAGO', m, 'planilha', b, 'app', a); } });
+  console.log('Pago: meses', meses.size, 'diferenças', dpg, '| compras', S.compras.length, 'pagamentos', S.pags.length, 'alocações', S.alocs.length);
+  S.cartoes.forEach((c) => console.log('cartão', c, 'esperado app', CT.esperadoApp(S, c), JSON.stringify(CT.resumo(S, c))));
+  const nc = res.naConta(); console.log('na conta', nc && nc.conta.toFixed(2), 'livre', nc && nc.livre.toFixed(2));
+  console.log('últimas conferências', JSON.stringify(dados.cartoes.conferencias.slice(-4)));
+  console.log('parcelas ativas', CT.parcelas(S).length, JSON.stringify(CT.parcelas(S)[0]));
+}
+{ const cv = res.custoVida(); console.log('custo de vida', Math.round(cv.vida), 'mínimo', Math.round(cv.minimo), 'básico', Math.round(cv.basico), '(planilha 4020 / 2106 / 1814)'); }
