@@ -17,7 +17,9 @@
       M.linhas.map((l) => `<tr><td><a href="#" data-plan="${l.id}">${esc(l.nome)}</a>${l.ativo ? '' : ' (inativo)'}</td>` + l.meses.map((x) => `<td${x.mudado ? ' style="font-weight:700"' : ''}><a href="#" data-pa="cel:${l.id}|${x.mes}|${x.valor}">${x.valor ? nf.format(x.valor) : '·'}</a></td>`).join('') + `<td>${nf.format(l.total)}</td></tr>`).join('') +
       `<tr><td><b>Total</b></td>${M.porMes.map((v) => `<td>${nf.format(v)}</td>`).join('')}<td><b>${nf.format(M.total)}</b></td></tr></table></div><p class="peq">Toque num valor para mudar só aquele mês (negrito = mudado à mão). Vazio volta à regra do item.</p>`;
     if (st.edit) { const [id, mes] = st.edit.split('|'); const it = E.dados.planejados.itens.find((x) => String(x.id) === id); h += `<div class="det"><b>${esc(it ? it.nome : '')} · ${mes}</b> <input size="9" inputmode="decimal" placeholder="valor (vazio = regra)" data-pain="val" value="${esc(st.val)}"> <button data-pa="celsalvar">Salvar</button> <button data-pa="celfechar">Cancelar</button></div>`; }
-    h += `<div class="det"><b>Copiar ${st.ano} para</b> <input size="5" type="number" data-pain="destino" value="${st.destino}"> com reajuste <input size="4" inputmode="decimal" data-pain="rej" value="${esc(st.rej)}">% <button data-pa="copiar">Copiar</button><br><span class="peq">Provisões do ano viram provisões no destino; valores mudados à mão dos recorrentes são copiados. Não duplica.</span></div></div>`;
+    h += `<div class="det"><b>Copiar ${st.ano} para</b> <input size="5" type="number" data-pain="destino" value="${st.destino}"> com reajuste <input size="4" inputmode="decimal" data-pain="rej" value="${esc(st.rej)}">% <button data-pa="copiar">Copiar</button><br><span class="peq">Provisões do ano viram provisões no destino; valores mudados à mão dos recorrentes são copiados. Não duplica.</span></div>`;
+    const sg = PA().sugestoes(E.dados, E.hoje, 15);
+    h += `<div class="det"><b>Sugestões do histórico</b>${sg.length ? '' : ' <span class="peq">nenhum gasto repetido sem planejado.</span>'}` + sg.map((s, i) => `<div>${esc(s.nome)} · R$ ${nf.format(s.valor)} a cada ${s.cada} m · ${s.vezes}× · próx. ${s.prox} <button data-pa="sug:${i}">Criar</button></div>`).join('') + '</div></div>';
     return h;
   }
   function entrada(C, el) { st[el.dataset.pain] = el.dataset.pain === 'destino' ? +el.value : el.value; }
@@ -31,6 +33,7 @@
       const [id, mes] = st.edit.split('|'), x = ler(st.val);
       Au().definirMes(D, +id, mes, isNaN(x) ? null : x); Au().sincronizarPlanejados(D, E.hoje, { soId: +id, refazer: true }); st.edit = ''; st.msg = 'Mês atualizado.'; C.mudou(); return true;
     }
+    if (a === 'sug') { const s = PA().sugestoes(D, E.hoje, 15)[+r]; if (s) { const q = PA().aceitarSugestao(D, s); Au().sincronizarPlanejados(D, E.hoje, {}); st.msg = q && q.ok === false ? 'Não criou: ' + (q.erro || '') : 'Planejado criado: ' + s.nome; C.mudou(); } return true; }
     if (a === 'copiar') {
       const rej = (ler(st.rej) || 0) / 100;
       if (!(st.destino > 2000) || st.destino === st.ano) { st.msg = 'Escolha um ano de destino diferente.'; C.render(); return true; }

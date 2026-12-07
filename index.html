@@ -8178,7 +8178,43 @@ window.addEventListener('DOMContentLoaded', function () {
     });
     return n;
   }
-  const api = { mapa, copiarAno };
+  // PlanSugestoes: gastos de consumo que se repetem (1x por mês, intervalo regular de 2 a 13 meses) e ainda não têm item.
+  const COM = 'áàâãäéèêëíìîïóòôõöúùûüçñ', SEM = 'aaaaaeeeeiiiiooooouuuucn';
+  const nrm = (s) => String(s || '').trim().toLowerCase().split('').map((c) => { const i = COM.indexOf(c); return i >= 0 ? SEM[i] : c; }).join('');
+  const semP = (s) => String(s || '').replace(/\s*\(\s*\d{1,3}\s*\/\s*\d{1,3}\s*\)\s*$/, '').trim();
+  const mi = (k) => +k.slice(0, 4) * 12 + (+k.slice(5, 7) - 1);
+  const somaM = (k, n) => { const t = mi(k) + n; return Math.floor(t / 12) + '-' + String((t % 12) + 1).padStart(2, '0'); };
+  function sugestoes(dados, hoje, maximo) {
+    const Mo = typeof module !== 'undefined' && module.exports ? require('./engine.js') : root.Motor;
+    const G = (typeof module !== 'undefined' && module.exports ? require('./virada.js') : root.Virada).criarGrupos(dados);
+    const ja = new Set(itens(dados).map((it) => nrm(it.palavra || it.nome)));
+    const m = new Map(), hojeM = hoje.slice(0, 7);
+    dados.gastos.forEach((g) => {
+      if (!/^\d{4}-\d{2}-\d{2}/.test(g.data || '') || g.data.slice(0, 10) > hoje) return;
+      const v = +g.valor || 0;
+      if (!(v > 0) || Mo.tipoMovimento(g.forma, v) !== 'Consumo' || Mo.ehParcela(g.desc)) return;
+      const k = nrm(semP(g.desc)); if (k.length < 3 || ja.has(k)) return;
+      const x = m.get(k) || { nome: semP(g.desc), grupo: G.grupoDe(g.desc, g.obs), meses: {}, soma: 0 };
+      const mes = g.data.slice(0, 7); x.meses[mes] = (x.meses[mes] || 0) + 1; x.soma += v; m.set(k, x);
+    });
+    const out = [];
+    m.forEach((x) => {
+      const ms = Object.keys(x.meses).sort(); if (ms.length < 2 || ms.some((q) => x.meses[q] > 1)) return;
+      const difs = []; for (let j = 1; j < ms.length; j++) difs.push(mi(ms[j]) - mi(ms[j - 1]));
+      const med = difs.reduce((a, b) => a + b, 0) / difs.length;
+      if (difs.some((d) => Math.abs(d - med) > 1) || med < 2 || med > 13) return;
+      let cada = 12, dist = 99; [2, 3, 4, 6, 12].forEach((o) => { if (Math.abs(med - o) < dist) { dist = Math.abs(med - o); cada = o; } });
+      let prox = somaM(ms[ms.length - 1], cada); while (prox < hojeM) prox = somaM(prox, cada);
+      const v = x.soma / ms.length;
+      out.push({ nome: x.nome, valor: r2(v), cada, prox, vezes: ms.length, grupo: x.grupo, pontos: v * 12 / cada });
+    });
+    out.sort((a, b) => b.pontos - a.pontos);
+    return out.slice(0, maximo || 15);
+  }
+  function aceitarSugestao(dados, s) {
+    return A().salvarItem(dados, { id: 0, nome: s.nome, tipo: s.cada >= 12 ? 'Anual' : 'Recorrente', valor: s.valor, cada: s.cada >= 12 ? 0 : s.cada, dia: 0, ini: s.prox, fim: '', grupo: s.grupo === 'Sem grupo' ? '' : s.grupo, caixinha: '', palavra: s.nome, lancar: '', ativo: true, obs: 'sugestão do histórico', reajuste: 0 });
+  }
+  const api = { mapa, copiarAno, sugestoes, aceitarSugestao };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.PlanejadosAno = api;
 })(typeof window !== 'undefined' ? window : globalThis);
 
@@ -8201,7 +8237,9 @@ window.addEventListener('DOMContentLoaded', function () {
       M.linhas.map((l) => `<tr><td><a href="#" data-plan="${l.id}">${esc(l.nome)}</a>${l.ativo ? '' : ' (inativo)'}</td>` + l.meses.map((x) => `<td${x.mudado ? ' style="font-weight:700"' : ''}><a href="#" data-pa="cel:${l.id}|${x.mes}|${x.valor}">${x.valor ? nf.format(x.valor) : '·'}</a></td>`).join('') + `<td>${nf.format(l.total)}</td></tr>`).join('') +
       `<tr><td><b>Total</b></td>${M.porMes.map((v) => `<td>${nf.format(v)}</td>`).join('')}<td><b>${nf.format(M.total)}</b></td></tr></table></div><p class="peq">Toque num valor para mudar só aquele mês (negrito = mudado à mão). Vazio volta à regra do item.</p>`;
     if (st.edit) { const [id, mes] = st.edit.split('|'); const it = E.dados.planejados.itens.find((x) => String(x.id) === id); h += `<div class="det"><b>${esc(it ? it.nome : '')} · ${mes}</b> <input size="9" inputmode="decimal" placeholder="valor (vazio = regra)" data-pain="val" value="${esc(st.val)}"> <button data-pa="celsalvar">Salvar</button> <button data-pa="celfechar">Cancelar</button></div>`; }
-    h += `<div class="det"><b>Copiar ${st.ano} para</b> <input size="5" type="number" data-pain="destino" value="${st.destino}"> com reajuste <input size="4" inputmode="decimal" data-pain="rej" value="${esc(st.rej)}">% <button data-pa="copiar">Copiar</button><br><span class="peq">Provisões do ano viram provisões no destino; valores mudados à mão dos recorrentes são copiados. Não duplica.</span></div></div>`;
+    h += `<div class="det"><b>Copiar ${st.ano} para</b> <input size="5" type="number" data-pain="destino" value="${st.destino}"> com reajuste <input size="4" inputmode="decimal" data-pain="rej" value="${esc(st.rej)}">% <button data-pa="copiar">Copiar</button><br><span class="peq">Provisões do ano viram provisões no destino; valores mudados à mão dos recorrentes são copiados. Não duplica.</span></div>`;
+    const sg = PA().sugestoes(E.dados, E.hoje, 15);
+    h += `<div class="det"><b>Sugestões do histórico</b>${sg.length ? '' : ' <span class="peq">nenhum gasto repetido sem planejado.</span>'}` + sg.map((s, i) => `<div>${esc(s.nome)} · R$ ${nf.format(s.valor)} a cada ${s.cada} m · ${s.vezes}× · próx. ${s.prox} <button data-pa="sug:${i}">Criar</button></div>`).join('') + '</div></div>';
     return h;
   }
   function entrada(C, el) { st[el.dataset.pain] = el.dataset.pain === 'destino' ? +el.value : el.value; }
@@ -8215,6 +8253,7 @@ window.addEventListener('DOMContentLoaded', function () {
       const [id, mes] = st.edit.split('|'), x = ler(st.val);
       Au().definirMes(D, +id, mes, isNaN(x) ? null : x); Au().sincronizarPlanejados(D, E.hoje, { soId: +id, refazer: true }); st.edit = ''; st.msg = 'Mês atualizado.'; C.mudou(); return true;
     }
+    if (a === 'sug') { const s = PA().sugestoes(D, E.hoje, 15)[+r]; if (s) { const q = PA().aceitarSugestao(D, s); Au().sincronizarPlanejados(D, E.hoje, {}); st.msg = q && q.ok === false ? 'Não criou: ' + (q.erro || '') : 'Planejado criado: ' + s.nome; C.mudou(); } return true; }
     if (a === 'copiar') {
       const rej = (ler(st.rej) || 0) / 100;
       if (!(st.destino > 2000) || st.destino === st.ano) { st.msg = 'Escolha um ano de destino diferente.'; C.render(); return true; }
@@ -9059,7 +9098,7 @@ window.addEventListener('DOMContentLoaded', function () {
     h += `<section class="painel"><h2>Dados</h2>${E.dados && E.dados.gastos.length ? `<p>${E.dados.gastos.length} gastos e ${E.dados.renda.length} rendas${E.dados.importadoEm ? ' · importado em ' + dataBR(E.dados.importadoEm.slice(0, 10)) : ''}.</p>` : '<p>Nenhum dado ainda.</p>'}
       <div class="seg"><button class="btn pri" id="btImportar">Importar Gastos.xlsm</button><button class="btn" id="btBackup">Baixar backup (.json)</button><button class="btn" id="btRestaurar">Restaurar backup</button></div>
       <p>Importar substitui todos os dados do app pelos da planilha.</p>
-      <input type="file" id="arqXlsm" accept=".xlsm,.xlsx" hidden><input type="file" id="arqJson" accept=".json,application/json" hidden></section>`;
+      <input type="file" id="arqXlsm" hidden><input type="file" id="arqJson" accept=".json,application/json" hidden></section>`;
     if (E.dados && E.dados.gastos.length) h += '<section class="painel"><h2>Virada do mês</h2><p>Fechamento do mês, "foi gasto?", plano congelado e recalibração do Ritmo.</p><div class="seg"><button class="btn" data-ir="virada">Abrir a Virada do mês</button></div></section><section class="painel"><h2>Caixinhas</h2><p>Saldo do app, aportes (marcar a transferência), Planejar % e gasto pago por caixinha.</p><div class="seg"><button class="btn" data-ir="caixinhas">Abrir as Caixinhas</button></div></section>' + secaoAssinaturas() + secaoPlanejados();
     h += '<section class="painel"><h2>Nuvem (Supabase)</h2>';
     if (!c) {
@@ -9171,6 +9210,7 @@ window.addEventListener('DOMContentLoaded', function () {
   async function importarXlsm(arq) {
     if (!window.XLSX) { aviso('Biblioteca de leitura do Excel não carregou (sem internet?).'); return; }
     if (E.dados && E.dados.gastos.length && !confirm('Substituir os dados do app pelos da planilha?')) return;
+    aviso('Lendo ' + arq.name + ' (' + Math.round(arq.size / 1024) + ' KB)…');
     try {
       const buf = await arq.arrayBuffer();
       const d = Importador.importarArrayBuffer(new Uint8Array(buf), XLSX);
@@ -9394,7 +9434,7 @@ window.addEventListener('DOMContentLoaded', function () {
     if (ev.target.id === 'ctConta' && ev.target.value.trim()) conferirConta(true);
     if (ev.target.id === 'ctApp' && ev.target.value.trim()) conferirApp(true);
     if (ev.target.id === 'selTema') { try { localStorage.setItem(CHAVE_TEMA, ev.target.value); } catch (e) { /* */ } aplicarTema(); render(); }
-    if (ev.target.id === 'arqXlsm' && ev.target.files[0]) importarXlsm(ev.target.files[0]);
+    if (ev.target.id === 'arqXlsm' && ev.target.files[0]) { const f = ev.target.files[0]; ev.target.value = ''; importarXlsm(f); }
     if (ev.target.id === 'arqJson' && ev.target.files[0]) restaurarBackup(ev.target.files[0]);
   });
   document.addEventListener('visibilitychange', () => {
