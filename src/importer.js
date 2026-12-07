@@ -159,7 +159,7 @@
     linhas(aba('Acertos'), XLSX).slice(1).forEach((r) => {
       if (r[1] === null || r[1] === '') return;
       acertos.push({ id: r[0], tipo: txt(r[1]), data: serialParaISO(r[2]), desc: txt(r[3]), pessoa: txt(r[4]),
-        valor: num(r[5]), acertado: num(r[6]), situacao: txt(r[7]) });
+        valor: num(r[5]), acertado: num(r[6]), situacao: txt(r[7]), quando: typeof r[8] === 'number' ? serialParaISO(r[8]) : '', prec: txt(r[9]), hist: txt(r[10]) });
     });
 
     // Plano do mês congelado e % do orçamento
