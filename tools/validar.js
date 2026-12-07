@@ -122,3 +122,51 @@ console.log('cartão ritmo', JSON.stringify(res.ritmo.cartao));
   }
   console.log('Ações das parcelas: falhas', falhas, ps.length ? '| compra testada: ' + ps[0].nome + ' (' + ps[0].faltam + ' a vencer, restante ' + ps[0].restante + ')' : '');
 }
+
+// Assinaturas e planejados automáticos: o app regera os lançamentos que a planilha gravou
+{
+  const Auto = require('../src/auto.js'), Mo = require('../src/engine.js');
+  const clone = () => JSON.parse(JSON.stringify(dados));
+  let falhas = 0; const ck = (c, m) => { if (!c) { falhas++; console.log('AUTO FALHA', m); } };
+  const nl = (s) => String(s || '').replace(/\r\n/g, '\n');
+  const ehPl = (g) => Mo.tagPlanejado(g.obs) > 0;
+  const ehAs = (g) => String(g.forma).trim() === 'Assinatura';
+  const mes0 = hoje.slice(0, 7), lim = Mo.somaMes(mes0, 12);
+  // 1. idempotência: nada a mudar na planilha tal como está
+  let d = clone(); const r0 = Auto.atualizar(d, hoje);
+  ck(!r0.mudou && d.gastos.length === dados.gastos.length, 'idempotência: ' + JSON.stringify(r0));
+  // 2. apaga o que o Atualizar gera (de hoje até +12 meses; planejados: só o futuro) e regera
+  const ass0 = (g) => ehAs(g) && g.data.slice(0, 7) >= mes0 && g.data.slice(0, 7) <= lim;
+  const pl0 = (g) => ehPl(g) && g.data > hoje;
+  d = clone(); d.gastos = d.gastos.filter((g) => !ass0(g) && !pl0(g));
+  const apagados = dados.gastos.length - d.gastos.length;
+  const r1 = Auto.atualizar(d, hoje);
+  const chave = (g) => [g.data, g.desc, (Math.round(g.valor * 100) / 100), g.precisava, g.forma, nl(g.obs)].join('|');
+  const conta = (arr) => arr.reduce((o, g) => { const k = chave(g); o[k] = (o[k] || 0) + 1; return o; }, {});
+  const A = conta(dados.gastos.filter((g) => ass0(g) || pl0(g))), B = conta(d.gastos.filter((g) => ass0(g) || pl0(g)));
+  let dif = 0; new Set([...Object.keys(A), ...Object.keys(B)]).forEach((k) => { if (A[k] !== B[k]) { dif++; console.log('AUTO DIF', k, 'planilha', A[k] || 0, 'app', B[k] || 0); } });
+  console.log('Assinaturas/planejados regerados: apagados', apagados, 'criados', r1.assinaturas.criadas, 'assinaturas +', r1.planejados, 'planejados | diferenças', dif);
+  ck(dif === 0, 'lançamentos regerados iguais aos da planilha');
+  // 3. Painel mensal com os lançamentos regerados
+  const resD = Mo.calcular(d, hoje); let dpm = 0, npm = 0;
+  res.painel.forEach((l) => { const o = resD.painel.find((x) => x.mes === l.mes); cols.slice(1).forEach((c) => { npm++; if (!o || Math.abs((o[c] || 0) - (l[c] || 0)) > 0.006) { dpm++; if (dpm < 10) console.log('AUTO PAINEL', l.mes, c, l[c], o && o[c]); } }); });
+  console.log('Painel com lançamentos regerados: comparações', npm, 'diferenças', dpm); ck(dpm === 0, 'painel igual');
+  // 4. mudanças: preço, dia, desativar, planejado novo, vencida
+  const ass = Auto.listarAssinaturas(dados, hoje).filter((x) => x.ativa && x.frequencia === 'Mensal')[0];
+  d = clone(); Auto.editarAssinatura(d, ass.nome, { valor: ass.valor + 10, dia: 5 }, hoje); const r2_ = Auto.gerarAssinaturas(d, hoje);
+  ck(r2_.atualizadas > 0 && r2_.redatadas > 0, 'editar valor e dia reajusta e muda a data: ' + JSON.stringify(r2_));
+  d = clone(); const pend = Auto.desativarAssinatura(d, ass.nome, hoje); const nApag = Auto.apagarIndices(d, pend.futuros);
+  ck(nApag > 0 && !Auto.gerarAssinaturas(d, hoje).mudou, 'desativar apaga os futuros e não regera');
+  d = clone(); const rp = Auto.salvarItem(d, { nome: 'Teste', tipo: 'Recorrente', valor: 50, cada: 3, ini: mes0, lancar: 'Escolha', dia: 28 });
+  const np = Auto.sincronizarPlanejados(d, hoje); ck(rp.ok && np >= 4, 'planejado novo lança as ocorrências: ' + np);
+  const vc = Auto.provisoesVencidas(d, '2027-07-15'); ck(vc.length >= 1 && vc.every((x) => x.data < '2027-07-15'), 'provisões vencidas');
+  const i0 = vc[0].idx, id0 = vc[0].id; Auto.provisaoResolver(d, i0, true); ck(/planejado #/.test(d.gastos[i0].obs), 'Sim vira planejado #N');
+  if (vc.length > 1) {
+    const ult = vc[vc.length - 1], n0 = d.gastos.length;
+    ck(Auto.provisaoResolver(d, ult.idx, false) && d.gastos.length === n0 - 1, 'Não remove a linha');
+    ck(d.planejados.meses.some((m) => m.id === ult.id && m.mes === ult.data.slice(0, 7) && m.valor === 0), 'Não pula o mês do item');
+    Auto.sincronizarPlanejados(d, '2027-07-15'); ck(!d.gastos.some((g) => Mo.tagPlanejado(g.obs) === ult.id && g.data === ult.data), 'Não: o Atualizar não recria');
+  }
+  ck(Auto.provisaoPrazo('2026-12-09') === '2027-01-05' && Auto.provisaoPrazo('2026-12-31') === '2027-01-10', 'prazo da provisão');
+  console.log('Auto: falhas', falhas);
+}

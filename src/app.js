@@ -55,6 +55,8 @@
     E.hoje = hojeISO();
     if (!E.dados || !E.dados.gastos.length) { E.res = null; return; }
     try {
+      const au = Auto.atualizar(E.dados, E.hoje);              // assinaturas e planejados do Atualizar (começo da cascata)
+      if (au.mudou) { salvarLocal(); agendarEnvio(); }
       if (Cartoes.atribuirIDs(E.dados)) salvarLocal();       // compra nova no cartão ganha ID (AtribuirIDs)
       E.res = Motor.calcular(E.dados, E.hoje);
       try { E.proj = Projecao.calcular(E.dados, E.res); } catch (e) { console.error(e); E.proj = null; }
@@ -744,6 +746,7 @@
       <div class="seg"><button class="btn pri" id="btImportar">Importar Gastos.xlsm</button><button class="btn" id="btBackup">Baixar backup (.json)</button><button class="btn" id="btRestaurar">Restaurar backup</button></div>
       <p>Importar substitui todos os dados do app pelos da planilha.</p>
       <input type="file" id="arqXlsm" accept=".xlsm,.xlsx" hidden><input type="file" id="arqJson" accept=".json,application/json" hidden></section>`;
+    if (E.dados && E.dados.gastos.length) h += secaoAssinaturas() + secaoPlanejados();
     h += '<section class="painel"><h2>Nuvem (Supabase)</h2>';
     if (!c) {
       h += `<p>Sem nuvem: os dados ficam só neste navegador. Para abrir em qualquer computador, ligue o Supabase (instruções no README).</p>
@@ -764,7 +767,7 @@
     h += `<section class="painel"><h2>Sobre esta versão (v0.2)</h2><p>Calcula como a planilha: cascata (Painel mensal), plano futuro, orçamento congelado, Ritmo completo (fases, Projeção, Modelo do Ritmo com a faixa P10–P90 e as trocas de fase pela previsão), custo de vida, "na conta" e o painel Cartões e conta (pagar por compra, crédito, conferência com o banco e com o app do cartão, Pago automático).</p>
       <p>Conferido contra o Gastos.xlsm de 07/12/2026: 0 diferenças no Painel_Mensal, na Distribuição, no Ritmo, na Projeção e no Pago dos cartões; mesma faixa do fim do mês e mesmos cartões do Consolidado.</p>
       <p>Modelo do Ritmo: ${mr ? 'calibrado na planilha em ' + dataBR(mr.calibradoEm) + ' (base ' + esc(mr.baseDe) + ' a ' + esc(mr.baseAte) + '). A recalibração da virada do mês ainda é feita pela planilha.' : 'sem calibração (importe o xlsm): usa a Projeção e o mês típico.'}</p>
-      <p>Ainda não tem: assinaturas e planejados gerados sozinhos, Virada/provisões, tela das caixinhas, Saúde, Liberdade, Carteira, Mapa de calor e Fluxo.</p></section>`;
+      <p>Assinaturas e planejados são lançados sozinhos (Config). Ainda não tem: a pergunta "foi gasto?" da Virada, tela das caixinhas, Saúde, Liberdade, Carteira, Mapa de calor e Fluxo.</p></section>`;
     return h + '</div>';
   }
 
@@ -878,9 +881,102 @@
     } catch (e) { aviso('Backup inválido: ' + e.message); }
   }
 
+  // ---------- Assinaturas e planejados (Config) ----------
+  const mesBR = (k) => (k ? k.slice(5, 7) + '/' + k.slice(0, 4) : '—');
+  const FREQS = ['Mensal', 'Trimestral', 'Semestral', 'Anual'];
+  function secaoAssinaturas() {
+    const l = Auto.listarAssinaturas(E.dados, E.hoje);
+    if (!Array.isArray(E.dados.assinaturasConfig)) return '<section class="painel"><h2>Assinaturas</h2><p>Importe o Gastos.xlsm de novo para trazer os preços das assinaturas.</p></section>';
+    const ativas = l.filter((x) => x.ativa), tot = ativas.reduce((s, x) => s + x.valor / Auto.INTERVALO[x.frequencia] * 1, 0);
+    const linha = (x) => `<div class="item" data-ass="${x.idx}"><div class="d"><div>${esc(x.nome)}${x.ativa ? '' : '<span class="etq">desativada</span>'}</div><div>${esc(x.frequencia)} · dia ${x.dia}${x.ativa && x.proxima ? ' · próxima ' + dataBR(x.proxima) : ''}</div></div><div class="v">${brl2(x.valor)}</div></div>`;
+    return `<section class="painel"><h2>Assinaturas</h2><p>O app lança sozinho as assinaturas ativas do mês atual até 12 meses à frente (como o Atualizar da planilha). ${ativas.length} ativas · ${brl2(tot)} por mês em média.</p>
+      <div class="lista" style="padding:0 4px">${ativas.map(linha).join('')}${l.filter((x) => !x.ativa).map(linha).join('')}</div>
+      <div class="seg" style="margin-top:8px"><button class="btn pri" id="btAssNova">+ Nova assinatura</button></div></section>`;
+  }
+  function abrirAssinatura(idx) {
+    const novo = idx === null, d = $('#dlg'); d.className = '';
+    const c = novo ? { nome: '', frequencia: 'Mensal', ativa: true, dia: +E.hoje.slice(8) } : E.dados.assinaturas[idx];
+    if (!novo && !c) return;
+    const valor = novo ? '' : Auto.valorAssinatura(E.dados, c.nome, E.hoje.slice(0, 7));
+    const reativar = !novo && !c.ativa;
+    const prev = reativar ? Auto.proximaCobrancaPrevista(E.dados, c.nome) : '';
+    const sug = reativar ? (prev >= E.hoje ? prev : E.hoje) : E.hoje;
+    d.innerHTML = `<form class="form" id="fmAss"><h3>${novo ? 'Nova assinatura' : reativar ? 'Reativar assinatura' : 'Editar assinatura'}</h3>
+      <label>Nome<input name="nome" required value="${esc(c.nome)}" ${reativar ? 'readonly' : ''}></label>
+      ${novo ? `<label>Frequência<select name="freq">${FREQS.map((f) => `<option>${f}</option>`).join('')}</select></label>` : `<div class="det">${esc(c.frequencia)}</div>`}
+      <div class="lado"><label>Valor (R$)<input name="valor" inputmode="decimal" ${novo ? 'required' : ''} value="${valor === '' ? '' : String(valor).replace('.', ',')}"></label>
+      ${novo || reativar ? `<label>${reativar ? 'Próxima cobrança' : '1ª cobrança'}<input name="primeira" type="date" required value="${sug}"></label>` : `<label>Dia da cobrança<input name="dia" type="number" min="1" max="31" value="${c.dia || 1}"></label>`}</div>
+      ${novo ? '' : '<div class="det">Valor novo vale a partir do mês atual; o dia muda os lançamentos do mês atual em diante.</div>'}
+      ${reativar && prev >= E.hoje ? `<div class="det">Pelo ciclo antigo, a próxima cobrança seria em ${dataBR(prev)}.</div>` : ''}
+      <div class="botoes">${novo || reativar ? '' : '<button type="button" class="btn perigo" id="btDesativar">Desativar</button>'}<button type="button" class="btn" id="btCancelar">Cancelar</button><button class="btn pri">${reativar ? 'Reativar' : 'Salvar'}</button></div></form>`;
+    d.showModal(); $('#btCancelar', d).onclick = () => d.close();
+    const bd = $('#btDesativar', d);
+    if (bd) bd.onclick = () => {
+      if (!confirm('Desativar "' + c.nome + '"? O que já foi cobrado fica; os lançamentos depois de hoje são apagados (se houver cobrança hoje, você escolhe se fica).')) return;
+      const pend = Auto.desativarAssinatura(E.dados, c.nome, E.hoje), apagar = pend.futuros.slice();
+      pend.hoje.forEach((i) => { const g = E.dados.gastos[i]; if (!confirm('A cobrança de hoje de "' + g.desc + '" (' + brl2(g.valor) + ') já foi feita?\nOK = sim, o gasto fica. Cancelar = não, o gasto é apagado.')) apagar.push(i); });
+      Auto.apagarIndices(E.dados, apagar); d.close(); mudou();
+    };
+    $('#fmAss', d).onsubmit = (ev) => {
+      ev.preventDefault();
+      const f = new FormData(ev.target), vt = String(f.get('valor') || '').trim(), v = vt === '' ? NaN : lerNum(vt);
+      if (vt !== '' && !isFinite(v)) { alert('Valor inválido'); return; }
+      let r;
+      if (novo) r = Auto.novaAssinatura(E.dados, f.get('nome'), f.get('freq'), v, f.get('primeira'));
+      else if (reativar) r = Auto.reativarAssinatura(E.dados, c.nome, f.get('primeira'), isFinite(v) ? v : undefined);
+      else {
+        const nome = String(f.get('nome')).trim();
+        if (nome !== c.nome && !confirm('Renomear "' + c.nome + '" para "' + nome + '"? O nome muda no cadastro, nos preços e em todos os lançamentos (histórico inclusive).')) return;
+        r = Auto.editarAssinatura(E.dados, c.nome, { nome, valor: isFinite(v) ? v : undefined, dia: f.get('dia') }, E.hoje);
+      }
+      if (!r.ok) { alert(r.erro); return; }
+      d.close(); mudou();
+    };
+  }
+  const descPlan = (it) => (it.tipo === 'Provisão' ? 'provisão em ' + mesBR(it.ini) : it.tipo === 'Anual' ? 'todo ano em ' + it.ini.slice(5, 7) + '/' : 'a cada ' + it.cada + (it.cada === 1 ? ' mês' : ' meses') + ' desde ' + mesBR(it.ini)) + (it.fim ? ' até ' + mesBR(it.fim) : '');
+  function secaoPlanejados() {
+    const its = Auto.lista(E.dados), mes0 = E.hoje.slice(0, 7);
+    const prox = (it) => { for (let k = 0; k <= 36; k++) { const m = Motor.somaMes(mes0, k), v = Auto.valorMes(E.dados, it, m).valor; if (v > 0) return { m, v }; } return null; };
+    const linha = (it) => { const p = prox(it); return `<div class="item" data-plan="${it.id}"><div class="d"><div>${esc(it.nome)}${it.ativo ? '' : '<span class="etq">inativo</span>'}${it.lancar ? `<span class="etq">lança · ${it.lancar}</span>` : ''}${it.caixinha ? `<span class="etq">${esc(it.caixinha)} paga</span>` : ''}</div><div>${esc(descPlan(it))}${p ? ' · próximo ' + mesBR(p.m) : ''}</div></div><div class="v">${brl2(it.valor)}</div></div>`; };
+    return `<section class="painel"><h2>Gastos planejados</h2><p>Itens com "Lançar" viram provisões (<code>planejado: N</code>) nos próximos 12 meses, sozinhas a cada recálculo. Com caixinha que paga, o dinheiro sai dos aportes dela e nada é lançado.</p>
+      <div class="lista" style="padding:0 4px">${its.length ? its.map(linha).join('') : '<div class="det" style="padding:8px 0">Nenhum planejado.</div>'}</div>
+      <div class="seg" style="margin-top:8px"><button class="btn pri" id="btPlanNovo">+ Novo planejado</button></div></section>`;
+  }
+  function abrirPlanejado(id) {
+    const novo = id === null, d = $('#dlg'); d.className = '';
+    const it = novo ? { id: 0, nome: '', tipo: 'Recorrente', valor: '', cada: 6, ini: E.hoje.slice(0, 7), fim: '', grupo: '', caixinha: '', reajuste: 0, palavra: '', ativo: true, obs: '', lancar: 'Essencial', dia: 0 } : Auto.lista(E.dados).find((x) => x.id === id);
+    if (!it) return;
+    const caixas = [...new Set([...(E.dados.caixinhas || []).map((x) => x.nome || x.caixinha).filter(Boolean), it.caixinha].filter(Boolean))];
+    d.innerHTML = `<form class="form" id="fmPlan"><h3>${novo ? 'Novo planejado' : 'Editar planejado'}</h3>
+      <label>Nome<input name="nome" required value="${esc(it.nome)}"></label>
+      <div class="lado"><label>Tipo<select name="tipo">${Auto.TIPOS.map((t) => `<option${t === it.tipo ? ' selected' : ''}>${t}</option>`).join('')}</select></label>
+      <label>Valor (R$)<input name="valor" inputmode="decimal" required value="${it.valor === '' ? '' : String(it.valor).replace('.', ',')}"></label></div>
+      <div class="lado"><label>A cada (meses, só recorrente)<input name="cada" type="number" min="1" max="60" value="${it.cada || 1}"></label>
+      <label>Dia do mês (vazio = último)<input name="dia" type="number" min="1" max="31" value="${it.dia || ''}"></label></div>
+      <div class="lado"><label>Início<input name="ini" type="month" required value="${it.ini}"></label><label>Fim (opcional)<input name="fim" type="month" value="${it.fim}"></label></div>
+      <div class="lado"><label>Grupo<input name="grupo" value="${esc(it.grupo)}"></label><label>Reajuste % ao ano<input name="reajuste" inputmode="decimal" value="${it.reajuste ? String(Math.round(it.reajuste * 10000) / 100).replace('.', ',') : ''}"></label></div>
+      <div class="lado"><label>Caixinha que paga<input name="caixinha" list="lsCx" value="${esc(it.caixinha)}"></label><datalist id="lsCx">${caixas.map((x) => `<option value="${esc(x)}">`).join('')}</datalist>
+      <label>Palavra no gasto real (vazio = nome)<input name="palavra" value="${esc(it.palavra)}"></label></div>
+      <label>Lançar na lista de gastos<select name="lancar"><option value=""${it.lancar === '' ? ' selected' : ''}>Não lança</option><option${it.lancar === 'Essencial' ? ' selected' : ''}>Essencial</option><option${it.lancar === 'Escolha' ? ' selected' : ''}>Escolha</option></select></label>
+      <label><span><input type="checkbox" name="ativo"${it.ativo ? ' checked' : ''}> Ativo</span></label>
+      <div class="botoes">${novo ? '' : '<button type="button" class="btn perigo" id="btApagar">Remover</button>'}<button type="button" class="btn" id="btCancelar">Cancelar</button><button class="btn pri">Salvar</button></div></form>`;
+    d.showModal(); $('#btCancelar', d).onclick = () => d.close();
+    if (!novo) $('#btApagar', d).onclick = () => { if (confirm('Remover "' + it.nome + '"? As provisões futuras dele saem da lista de gastos.')) { Auto.removerItem(E.dados, it.id); d.close(); mudou(); } };
+    $('#fmPlan', d).onsubmit = (ev) => {
+      ev.preventDefault();
+      const f = new FormData(ev.target), valor = lerNum(f.get('valor')), rj = String(f.get('reajuste') || '').trim();
+      if (!isFinite(valor)) { alert('Valor inválido'); return; }
+      const r = Auto.salvarItem(E.dados, { id: novo ? 0 : it.id, nome: f.get('nome'), tipo: f.get('tipo'), valor, cada: f.get('cada'), dia: f.get('dia'), ini: f.get('ini'), fim: f.get('fim'),
+        grupo: f.get('grupo'), caixinha: f.get('caixinha'), palavra: f.get('palavra'), lancar: f.get('lancar'), ativo: f.get('ativo') === 'on', obs: it.obs, reajuste: rj === '' ? 0 : (lerNum(rj) || 0) / 100 });
+      if (!r.ok) { alert(r.erro); return; }
+      Auto.sincronizarPlanejados(E.dados, E.hoje, { soId: r.id, refazer: true });   // salvar o item acerta as linhas futuras
+      d.close(); mudou();
+    };
+  }
+
   // ---------- eventos ----------
   document.addEventListener('click', async (ev) => {
-    const t = ev.target.closest('[data-ctdif],[data-selp],[data-pacao],[data-ct],[data-ctaba],[data-ctop],[data-pg],[data-dir],[data-irmes],[data-ano],[data-ir],[data-mes],[data-lista],[data-filtro],[data-gasto],[data-renda],[data-ajuste],[data-pago],[data-acao],#fecharAviso,#ctMsg,button');
+    const t = ev.target.closest('[data-ass],[data-plan],[data-ctdif],[data-selp],[data-pacao],[data-ct],[data-ctaba],[data-ctop],[data-pg],[data-dir],[data-irmes],[data-ano],[data-ir],[data-mes],[data-lista],[data-filtro],[data-gasto],[data-renda],[data-ajuste],[data-pago],[data-acao],#fecharAviso,#ctMsg,button');
     if (!t) return;
     if (t.id === 'fecharAviso') { avisoTxt = ''; render(); return; }
     if (t.id === 'ctMsg') { E.ct.msg = ''; render(); return; }
@@ -889,6 +985,8 @@
       if (t.dataset.ctdif === '+') Cartoes.atualizarValor(S, t.dataset.id); else Cartoes.voltarValor(S, t.dataset.id);
       E.ct.msg = t.dataset.ctdif === '+' ? 'Valor atualizado.' : 'Valor voltou ao que foi pago.'; E.ct.chave = null; mudou(); return;
     }
+    if (t.dataset.ass !== undefined) { abrirAssinatura(+t.dataset.ass); return; }
+    if (t.dataset.plan !== undefined) { abrirPlanejado(+t.dataset.plan); return; }
     if (t.dataset.selp) { E.ct.selP = t.dataset.selp; render(); return; }
     if (t.dataset.pacao) { acaoParcela(t.dataset.pacao); return; }
     if (t.dataset.ct) { E.ct.sel[t.dataset.ct] = !E.ct.sel[t.dataset.ct]; render(); return; }
@@ -918,6 +1016,8 @@
     if (t.dataset.acao === 'ritmo') { E.aba = 'lancamentos'; E.lista = 'gastos'; E.filtro = 'consumo'; render(); window.scrollTo(0, 0); return; }
     switch (t.id) {
       case 'fab': case 'btNovoGasto': if (!E.dados) E.dados = dadosVazios(); if (E.aba === 'lancamentos' && E.lista === 'renda') abrirRenda(); else abrirGasto(); break;
+      case 'btAssNova': abrirAssinatura(null); break;
+      case 'btPlanNovo': abrirPlanejado(null); break;
       case 'btAjustar': ajustarConta(); break;
       case 'btCtSalvar': salvarCartao(); break;
       case 'btImportar': $('#arqXlsm').click(); break;

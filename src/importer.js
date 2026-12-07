@@ -222,7 +222,13 @@
     const assinaturas = [];
     linhas(aba('Assinaturas_Cadastro'), XLSX).slice(1).forEach((r) => {
       const nome = txt(r[0]).trim();
-      if (nome) assinaturas.push({ nome, frequencia: txt(r[1]), ativa: txt(r[2]).trim() === 'Sim', dia: num(r[3]), essencial: txt(r[5]).trim() });
+      if (nome) assinaturas.push({ nome, frequencia: txt(r[1]), ativa: txt(r[2]).trim() === 'Sim', dia: num(r[3]), inicio: mesTexto(r[4]), essencial: txt(r[5]).trim() });
+    });
+    // Preços por vigência (Assinaturas_Config): Nome | Valor | Vigência (aaaa-mm)
+    const assinaturasConfig = [];
+    linhas(aba('Assinaturas_Config'), XLSX).slice(1).forEach((r) => {
+      const nome = txt(r[0]).trim();
+      if (nome && mesTexto(r[2])) assinaturasConfig.push({ nome, valor: num(r[1]), vig: mesTexto(r[2]) });
     });
     // Premissas do custo de vida: meses (cv_Meses) e ticket (lib_Extra)
     let cvMeses = 6, ticket = 0;
@@ -270,7 +276,7 @@
       versao: 1,
       importadoEm: new Date().toISOString(),
       gastos, renda, entradas: { ajuste, pago }, ganhos, caixinhas, caixinhasPct, planoCongelado,
-      percentuais, faseProj, caixinhasSaldo, acertos, modeloRitmo, ipca, mesesForaModelo, cartoes, temas, tema, assinaturas, premissas: { cvMeses, ticket }, planejados, projecaoPlanilha, avisos,
+      percentuais, faseProj, caixinhasSaldo, acertos, modeloRitmo, ipca, mesesForaModelo, cartoes, temas, tema, assinaturas, assinaturasConfig, premissas: { cvMeses, ticket }, planejados, projecaoPlanilha, avisos,
     };
   }
 

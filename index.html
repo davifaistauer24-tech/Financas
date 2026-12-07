@@ -432,7 +432,13 @@ window.addEventListener('DOMContentLoaded', function () {
     const assinaturas = [];
     linhas(aba('Assinaturas_Cadastro'), XLSX).slice(1).forEach((r) => {
       const nome = txt(r[0]).trim();
-      if (nome) assinaturas.push({ nome, frequencia: txt(r[1]), ativa: txt(r[2]).trim() === 'Sim', dia: num(r[3]), essencial: txt(r[5]).trim() });
+      if (nome) assinaturas.push({ nome, frequencia: txt(r[1]), ativa: txt(r[2]).trim() === 'Sim', dia: num(r[3]), inicio: mesTexto(r[4]), essencial: txt(r[5]).trim() });
+    });
+    // Preços por vigência (Assinaturas_Config): Nome | Valor | Vigência (aaaa-mm)
+    const assinaturasConfig = [];
+    linhas(aba('Assinaturas_Config'), XLSX).slice(1).forEach((r) => {
+      const nome = txt(r[0]).trim();
+      if (nome && mesTexto(r[2])) assinaturasConfig.push({ nome, valor: num(r[1]), vig: mesTexto(r[2]) });
     });
     // Premissas do custo de vida: meses (cv_Meses) e ticket (lib_Extra)
     let cvMeses = 6, ticket = 0;
@@ -480,7 +486,7 @@ window.addEventListener('DOMContentLoaded', function () {
       versao: 1,
       importadoEm: new Date().toISOString(),
       gastos, renda, entradas: { ajuste, pago }, ganhos, caixinhas, caixinhasPct, planoCongelado,
-      percentuais, faseProj, caixinhasSaldo, acertos, modeloRitmo, ipca, mesesForaModelo, cartoes, temas, tema, assinaturas, premissas: { cvMeses, ticket }, planejados, projecaoPlanilha, avisos,
+      percentuais, faseProj, caixinhasSaldo, acertos, modeloRitmo, ipca, mesesForaModelo, cartoes, temas, tema, assinaturas, assinaturasConfig, premissas: { cvMeses, ticket }, planejados, projecaoPlanilha, avisos,
     };
   }
 
@@ -2288,6 +2294,440 @@ window.addEventListener('DOMContentLoaded', function () {
   else root.Projecao = api;
 })(typeof window !== 'undefined' ? window : globalThis);
 
+// Assinaturas e gastos planejados automáticos — porte de ModuloAssinaturas, frm_GerenciarAssinaturas
+// (só o que afeta cálculo) e ModuloPlanejados / clsPlanejados (provisões "planejado: N", realizado
+// "planejado #N", lançamento automático, vencimento). Puro: mexe em dados.gastos / dados.assinaturas /
+// dados.assinaturasConfig / dados.planejados e devolve contagens. O Atualizar da planilha roda as duas
+// rotinas no começo da cascata (GerarLancamentosAssinaturas, depois PlanSincronizarGastos): aqui,
+// Auto.atualizar(dados, hoje) faz o mesmo antes de cada recálculo.
+(function (root) {
+  'use strict';
+
+  const M = () => (typeof module !== 'undefined' && module.exports ? require('./engine.js') : root.Motor);
+  const r2 = (x) => { const s = x < 0 ? -1 : 1; return s * Math.round(Math.abs(x) * 100 + 1e-9) / 100; };
+  const somaMes = (k, n) => { let a = +k.slice(0, 4), m = +k.slice(5, 7) - 1 + n; a += Math.floor(m / 12); m = ((m % 12) + 12) % 12; return a + '-' + String(m + 1).padStart(2, '0'); };
+  const difMeses = (a, b) => (+b.slice(0, 4) * 12 + +b.slice(5, 7)) - (+a.slice(0, 4) * 12 + +a.slice(5, 7));
+  const diasNoMes = (k) => new Date(Date.UTC(+k.slice(0, 4), +k.slice(5, 7), 0)).getUTCDate();
+  const norm = (s) => String(s || '').trim().toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
+  const dataNoMes = (k, dia) => k + '-' + String(Math.min(dia, diasNoMes(k))).padStart(2, '0');
+  const MES_OK = /^\d{4}-(0[1-9]|1[0-2])$/;
+  const mesValido = (s) => { s = String(s || '').trim(); return MES_OK.test(s) ? s : ''; };
+  const INTERVALO = { Mensal: 1, Trimestral: 3, Semestral: 6, Anual: 12 };
+
+  // =====================================================================
+  // ASSINATURAS
+  // =====================================================================
+  // ChaveAssinatura: sem maiúsculas, acentos e espaços a mais (liga cadastro, preços e lançamentos)
+  const chaveAss = (nome) => norm(String(nome || '').replace(/ /g, ' ')).replace(/ {2,}/g, ' ');
+  const mesmaAss = (a, b) => chaveAss(a) === chaveAss(b) && chaveAss(a) !== '';
+  const diaCobranca = (v) => { const n = Math.trunc(Number(v)); return isFinite(n) && n >= 1 && n <= 31 ? n : 1; };
+  const ehAss = (g) => String(g.forma || '').trim() === 'Assinatura';
+
+  // GerarLancamentosAssinaturas: do mês atual a +12 meses, cria o que falta, reajusta o preço e a data.
+  // Sem assinaturasConfig nos dados (importados por versão antiga): não faz nada.
+  function gerarAssinaturas(dados, hoje) {
+    const out = { criadas: 0, atualizadas: 0, redatadas: 0, puladas: 0 };
+    if (!dados || !Array.isArray(dados.assinaturas) || !Array.isArray(dados.assinaturasConfig)) return out;
+    const cad = dados.assinaturas, conf = dados.assinaturasConfig;
+    const mesAtual = hoje.slice(0, 7), limite = somaMes(mesAtual, 12);
+    const existentes = {};
+    dados.gastos.forEach((g, i) => {
+      if (!ehAss(g) || !/^\d{4}-\d{2}-\d{2}/.test(g.data || '')) return;
+      const k = chaveAss(g.desc) + '|' + g.data.slice(0, 7);
+      if (!(k in existentes)) existentes[k] = { i, valor: +g.valor || 0, data: g.data };
+    });
+    cad.forEach((c) => {
+      const nome = String(c.nome || '').trim(); if (!nome) return;
+      const chave = chaveAss(nome);
+      if (c.ativa !== true && c.ativa !== 'Sim') return;
+      const dia = diaCobranca(c.dia), iv = INTERVALO[c.frequencia];
+      if (!iv) { out.puladas++; return; }
+      const preços = conf.filter((x) => chaveAss(x.nome) === chave);
+      let vigAnt = '';
+      preços.forEach((x) => { if (vigAnt === '' || x.vig < vigAnt) vigAnt = x.vig; });
+      if (vigAnt === '') { out.puladas++; return; }
+      let ancora = vigAnt;
+      if (/^\d{4}-\d{2}$/.test(String(c.inicio || '').trim())) ancora = String(c.inicio).trim();   // reativada: o ciclo recomeça
+      let passos = Math.ceil(difMeses(ancora, mesAtual) / iv); if (passos < 0) passos = 0;
+      let mes = somaMes(ancora, passos * iv), guarda = 0;
+      while (mes <= limite) {
+        if (++guarda > 50) break;
+        let melhor = '', valor = -1;
+        preços.forEach((x) => { if (x.vig <= mes && (melhor === '' || x.vig > melhor)) { melhor = x.vig; valor = x.valor; } });
+        if (valor >= 0) {
+          const k = chave + '|' + mes, data = dataNoMes(mes, dia);
+          if (!(k in existentes)) {
+            dados.gastos.push({ data, desc: nome, valor: r2(valor), precisava: '—', forma: 'Assinatura', obs: '', idCartao: '' });
+            existentes[k] = { i: dados.gastos.length - 1, valor, data };
+            out.criadas++;
+          } else {
+            const e = existentes[k], g = dados.gastos[e.i];
+            if (Math.abs(e.valor - valor) > 0.001) { g.valor = valor; out.atualizadas++; }
+            if (e.data !== data) { g.data = data; out.redatadas++; }
+            existentes[k] = { i: e.i, valor, data };
+          }
+        }
+        mes = somaMes(mes, iv);
+      }
+    });
+    out.mudou = out.criadas + out.atualizadas + out.redatadas > 0;
+    return out;
+  }
+
+  // Preço vigente no mês (ObterValorAtualAssinatura): a vigência mais recente <= mês; senão a 1ª
+  function valorAssinatura(dados, nome, mes) {
+    const l = (dados.assinaturasConfig || []).filter((x) => mesmaAss(x.nome, nome));
+    let melhor = null;
+    l.forEach((x) => { if (x.vig <= mes && (!melhor || x.vig >= melhor.vig)) melhor = x; });
+    if (!melhor) l.forEach((x) => { if (!melhor || x.vig < melhor.vig) melhor = x; });
+    return melhor ? melhor.valor : 0;
+  }
+  const primeiraVigencia = (dados, nome) => (dados.assinaturasConfig || []).filter((x) => mesmaAss(x.nome, nome)).reduce((m, x) => (m === '' || x.vig < m ? x.vig : m), '');
+
+  // Lista para a tela: uma linha por nome (a primeira do cadastro)
+  function listarAssinaturas(dados, hoje) {
+    const mes = hoje.slice(0, 7), vistos = new Set(), out = [];
+    (dados.assinaturas || []).forEach((c, idx) => {
+      const k = chaveAss(c.nome); if (!k || vistos.has(k)) return; vistos.add(k);
+      const ativa = (dados.assinaturas || []).some((x) => chaveAss(x.nome) === k && x.ativa);
+      const lanc = dados.gastos.filter((g) => ehAss(g) && chaveAss(g.desc) === k && g.data >= hoje).sort((a, b) => a.data.localeCompare(b.data));
+      out.push({ idx, nome: c.nome, frequencia: c.frequencia, dia: diaCobranca(c.dia), ativa, valor: valorAssinatura(dados, c.nome, mes), inicio: c.inicio || '', proxima: lanc[0] ? lanc[0].data : '' });
+    });
+    return out;
+  }
+
+  // LimparAssinaturasInativas (só o cálculo): lançamentos de assinatura desativada (e não reativada)
+  // ainda não cobrados: depois de hoje = sai; hoje = pergunta (a tela decide). Devolve os índices.
+  function inativasPendentes(dados, hoje) {
+    const ativas = new Set(), inativas = new Set();
+    (dados.assinaturas || []).forEach((c) => { const k = chaveAss(c.nome); if (!k) return; (c.ativa ? ativas : inativas).add(k); });
+    ativas.forEach((k) => inativas.delete(k));
+    const futuros = [], hojeLista = [];
+    dados.gastos.forEach((g, i) => {
+      if (!ehAss(g) || !/^\d{4}-\d{2}-\d{2}/.test(g.data || '') || !inativas.has(chaveAss(g.desc))) return;
+      if (g.data > hoje) futuros.push(i); else if (g.data === hoje) hojeLista.push(i);
+    });
+    return { futuros, hoje: hojeLista };
+  }
+  function apagarIndices(dados, idxs) {
+    const s = new Set(idxs); const n = dados.gastos.length;
+    dados.gastos = dados.gastos.filter((_, i) => !s.has(i));
+    return n - dados.gastos.length;
+  }
+
+  // RenomearAssinatura: cadastro, preços e todos os lançamentos "Assinatura". Devolve os lançamentos mudados.
+  function renomearAssinatura(dados, antigo, novo) {
+    novo = String(novo || '').trim(); const k = chaveAss(antigo);
+    if (!k || !novo) return 0;
+    (dados.assinaturas || []).forEach((c) => { if (chaveAss(c.nome) === k) c.nome = novo; });
+    (dados.assinaturasConfig || []).forEach((c) => { if (chaveAss(c.nome) === k) c.nome = novo; });
+    let n = 0;
+    dados.gastos.forEach((g) => { if (ehAss(g) && chaveAss(g.desc) === k && g.desc !== novo) { g.desc = novo; n++; } });
+    return n;
+  }
+
+  // Nova assinatura (frm_GerenciarAssinaturas "+ Nova"): dia e mês de início vêm da 1ª cobrança
+  function novaAssinatura(dados, nome, freq, valor, primeira) {
+    nome = String(nome || '').trim();
+    if (!nome) return { ok: false, erro: 'Informe o nome.' };
+    if (!INTERVALO[freq]) return { ok: false, erro: 'Frequência inválida.' };
+    if (!(valor >= 0) || !isFinite(valor)) return { ok: false, erro: 'Valor inválido.' };
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(primeira || '')) return { ok: false, erro: 'Informe a data da 1ª cobrança.' };
+    const ja = (dados.assinaturas || []).find((c) => mesmaAss(c.nome, nome));
+    if (ja) return { ok: false, erro: ja.ativa ? 'Já existe uma assinatura ativa com esse nome.' : 'Essa assinatura existiu antes e foi desativada: use Reativar.' };
+    dados.assinaturas = dados.assinaturas || []; dados.assinaturasConfig = dados.assinaturasConfig || [];
+    dados.assinaturas.push({ nome, frequencia: freq, ativa: true, dia: +primeira.slice(8), inicio: '', essencial: '' });
+    dados.assinaturasConfig.push({ nome, valor: r2(valor), vig: primeira.slice(0, 7) });
+    return { ok: true };
+  }
+
+  // Editar (nome, valor, dia). Valor novo vale a partir do mês atual (ou da 1ª vigência, se ainda não começou)
+  function editarAssinatura(dados, nomeAtual, { nome, valor, dia }, hoje) {
+    let nomeValor = nomeAtual, renomeados = 0;
+    nome = String(nome || '').trim();
+    if (nome && nome !== nomeAtual) {
+      if (!mesmaAss(nome, nomeAtual) && (dados.assinaturas || []).some((c) => mesmaAss(c.nome, nome))) return { ok: false, erro: 'Já existe uma assinatura com esse nome.' };
+      renomeados = renomearAssinatura(dados, nomeAtual, nome); nomeValor = nome;
+    }
+    if (dia !== undefined && dia !== null && dia !== '') (dados.assinaturas || []).forEach((c) => { if (mesmaAss(c.nome, nomeValor)) c.dia = diaCobranca(dia); });
+    if (valor !== undefined && valor !== null && isFinite(valor)) {
+      const mesAtual = hoje.slice(0, 7), atual = valorAssinatura(dados, nomeValor, mesAtual);
+      if (Math.abs(valor - atual) > 0.001) {
+        let mes = mesAtual; const p = primeiraVigencia(dados, nomeValor); if (p > mes) mes = p;
+        const l = (dados.assinaturasConfig || []).find((x) => mesmaAss(x.nome, nomeValor) && x.vig === mes);
+        if (l) l.valor = valor; else dados.assinaturasConfig.push({ nome: nomeValor, valor, vig: mes });
+      }
+    }
+    return { ok: true, renomeados };
+  }
+
+  // Desativa (todas as linhas com o nome) e devolve o que a limpeza pede
+  function desativarAssinatura(dados, nome, hoje) {
+    (dados.assinaturas || []).forEach((c) => { if (mesmaAss(c.nome, nome)) c.ativa = false; });
+    return inativasPendentes(dados, hoje);
+  }
+  // Primeira cobrança prevista pelo ciclo antigo depois do último lançamento (ProximaCobrancaPrevista)
+  function proximaCobrancaPrevista(dados, nome) {
+    const c = (dados.assinaturas || []).find((x) => mesmaAss(x.nome, nome)); if (!c) return '';
+    const iv = INTERVALO[c.frequencia]; if (!iv) return '';
+    const dia = diaCobranca(c.dia);
+    let ini = String(c.inicio || '').trim(); if (!/^\d{4}-\d{2}$/.test(ini)) ini = primeiraVigencia(dados, nome);
+    if (!/^\d{4}-\d{2}$/.test(ini)) return '';
+    let ultimo = '';
+    dados.gastos.forEach((g) => { if (ehAss(g) && mesmaAss(g.desc, nome) && g.data > ultimo) ultimo = g.data; });
+    for (let k = 0; k <= 600; k++) { const d = dataNoMes(somaMes(ini, k * iv), dia); if (d > ultimo) return d; }
+    return '';
+  }
+  // Reativa: dia e início do ciclo vêm da data da próxima cobrança; valor novo vale desde esse mês
+  function reativarAssinatura(dados, nome, primeira, valor) {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(primeira || '')) return { ok: false, erro: 'Informe a data da próxima cobrança.' };
+    const mesIni = primeira.slice(0, 7), ant = valorAssinatura(dados, nome, mesIni);
+    (dados.assinaturas || []).forEach((c) => { if (mesmaAss(c.nome, nome)) { c.ativa = true; c.dia = +primeira.slice(8); c.inicio = mesIni; } });
+    if (valor !== undefined && valor !== null && isFinite(valor) && Math.abs(valor - ant) > 0.001) {
+      const l = (dados.assinaturasConfig || []).find((x) => mesmaAss(x.nome, nome) && x.vig === mesIni);
+      if (l) l.valor = valor; else dados.assinaturasConfig.push({ nome, valor, vig: mesIni });
+    }
+    return { ok: true };
+  }
+
+  // =====================================================================
+  // PLANEJADOS
+  // =====================================================================
+  const TIPOS = ['Recorrente', 'Anual', 'Provisão'];
+  const tipoValido = (s) => { const n = norm(s); return n === 'anual' ? 'Anual' : n === 'provisao' ? 'Provisão' : 'Recorrente'; };
+  const itens = (dados) => ((dados.planejados && dados.planejados.itens) || []);
+  // Item como PlanCarregar o lê (Anual = a cada 12; Recorrente < 1 = 1)
+  function normItem(x) {
+    const it = { ...x, tipo: tipoValido(x.tipo), ini: mesValido(x.ini), fim: mesValido(x.fim), dia: Math.trunc(+x.dia) > 0 && +x.dia <= 31 ? Math.trunc(+x.dia) : 0 };
+    it.lancar = /^essencial$/i.test(it.lancar || '') ? 'Essencial' : /^escolha$/i.test(it.lancar || '') ? 'Escolha' : '';
+    it.cada = Math.trunc(+x.cada) || 0;
+    if (it.tipo === 'Anual') it.cada = 12; else if (it.tipo === 'Recorrente' && it.cada < 1) it.cada = 1;
+    it.reajuste = +x.reajuste || 0; it.grupo = String(x.grupo || '').trim(); it.caixinha = String(x.caixinha || '').trim();
+    it.ativo = x.ativo !== false;
+    return it;
+  }
+  const lista = (dados) => itens(dados).map(normItem);
+
+  // PlanValorMes: o mês mudado à mão, se houver; senão a regra do tipo com o reajuste dos anos desde o início
+  function valorMes(dados, it, mes, soRegra) {
+    if (!it || !it.ativo) return { valor: 0, mudado: false };
+    const k = it.id + '|' + mes;
+    if (!soRegra) {
+      const m = ((dados.planejados && dados.planejados.meses) || []).find((x) => x.id === it.id && x.mes === mes);
+      if (m) return { valor: +m.valor || 0, mudado: true };
+    }
+    const r = (valor) => ({ valor, mudado: false });
+    if (!it.ini || mes < it.ini) return r(0);
+    if (it.fim && mes > it.fim) return r(0);
+    const n = difMeses(it.ini, mes);
+    if (it.tipo === 'Provisão') { if (n !== 0) return r(0); } else { if (it.cada < 1 || n % it.cada !== 0) return r(0); }
+    const anos = +mes.slice(0, 4) - +it.ini.slice(0, 4);
+    return r(it.valor * Math.pow(1 + it.reajuste, anos > 0 ? anos : 0));
+  }
+  const dataNoMesItem = (it, mes) => dataNoMes(mes, it.dia > 0 ? it.dia : 31);   // 0 = último dia do mês
+
+  const tagPlanejado = (obs) => M().tagPlanejado(obs);
+  function tagReal(obs) {
+    const o = String(obs || ''), p = o.toLowerCase().indexOf('planejado #'); if (p < 0) return 0;
+    const m = o.slice(p + 11).match(/^\s*(\d+)/); return m ? +m[1] : 0;
+  }
+  function grupoDaObs(obs) {
+    const o = String(obs || ''), p = o.toLowerCase().indexOf('grupo:'); if (p < 0) return '';
+    let b = o.slice(p + 6);
+    for (const sep of ['\r', '\n', ';']) { const c = b.indexOf(sep); if (c >= 0) b = b.slice(0, c); }
+    return b.trim();
+  }
+  function obsTrocarGrupo(obs, g) {
+    const o = String(obs || ''), p = o.toLowerCase().indexOf('grupo:');
+    if (p < 0) return o === '' ? 'grupo: ' + g : o + '\n' + 'grupo: ' + g;
+    const resto = o.slice(p + 6); let q = -1;
+    for (const sep of ['\r', '\n', ';']) { const c = resto.indexOf(sep); if (c >= 0 && (q < 0 || c < q)) q = c; }
+    return o.slice(0, p) + 'grupo: ' + g + (q < 0 ? '' : resto.slice(q));
+  }
+  const obsDoItem = (it) => 'planejado: ' + it.id + (it.grupo ? '\n' + 'grupo: ' + it.grupo : '');
+  const precisavaDe = (it) => (it.lancar === 'Escolha' ? 'Não' : 'Sim');
+  const lancaNoGastos = (it) => it.lancar !== '' && it.ativo && it.caixinha === '';
+
+  // PlanRealizadoMeses: consumo sem parcela por mês (e por item) cuja descrição/obs tem a palavra do item,
+  // ou ligado pelo número ("planejado #N"); as provisões ("planejado: N") contam para o item delas
+  // (a menos que soReais). Chaves "aaaa-mm" e "aaaa-mm|id".
+  function realizadoMeses(dados, its, mesIni, mesFim, soReais) {
+    const res = {}; if (!its.length) return res;
+    const Mo = M();
+    const pals = its.map((it) => (it.ativo ? norm(it.palavra || it.nome) : ''));
+    const idx = (id) => its.findIndex((x) => x.id === id);
+    const soma = (ch, i, v) => { res[ch] = (res[ch] || 0) + v; res[ch + '|' + its[i].id] = (res[ch + '|' + its[i].id] || 0) + v; };
+    dados.gastos.forEach((g) => {
+      if (!/^\d{4}-\d{2}-\d{2}/.test(g.data || '')) return;
+      const ch = g.data.slice(0, 7); if (ch < mesIni || ch > mesFim) return;
+      const v = +g.valor || 0;
+      if (Mo.tipoMovimento(g.forma, v) !== 'Consumo' || Mo.ehParcela(g.desc)) return;
+      let tx = norm(g.desc + ' ' + (g.obs || ''));
+      const idTag = tagPlanejado(g.obs);
+      if (idTag === 0) {
+        const t = tagReal(g.obs), i = idx(t);
+        if (t > 0 && i >= 0) { if (its[i].ativo) soma(ch, i, v); tx = ''; }
+      }
+      if (idTag > 0) {
+        tx = ''; const i = idx(idTag);
+        if (i >= 0 && !soReais && its[i].ativo) soma(ch, i, v);
+      }
+      if (tx !== '') for (let i = 0; i < its.length; i++) if (pals[i] !== '' && tx.includes(pals[i])) { soma(ch, i, v); break; }
+    });
+    return res;
+  }
+
+  // Quanto os planejados levam do mês sem contar duas vezes (PlanCompromissoMes)
+  function compromissoMes(dados, mes, reais) {
+    let t = 0;
+    lista(dados).forEach((it) => {
+      if (!it.ativo || it.caixinha !== '') return;
+      const p = valorMes(dados, it, mes).valor, rl = (reais && reais[mes + '|' + it.id]) || 0;
+      t += rl > p ? rl : p;
+    });
+    return t;
+  }
+
+  // (199) prazo da provisão sem resposta: dia 5 do mês seguinte, ou 10 dias depois da data se for depois
+  const somaDias = (iso, n) => new Date(Date.parse(iso + 'T00:00:00Z') + n * 86400000).toISOString().slice(0, 10);
+  function provisaoPrazo(d) { const a = somaMes(d.slice(0, 7), 1) + '-05', b = somaDias(d, 10); return a > b ? a : b; }
+  function guardarSemResposta(dados, desc, v, d) {
+    const item = { desc: String(desc).slice(0, 24).replace(/[|;]/g, ' '), valor: Math.round(v * 100) / 100, data: d };
+    dados.provSemResposta = [item].concat(dados.provSemResposta || []).slice(0, 10);
+  }
+  // Conferência da conta: "Pode ser: ..." quando a diferença bate com provisão tirada sem resposta nos últimos 60 dias
+  function dicaSemResposta(dados, dif, hoje) {
+    if (dif > -1 || !(dados.provSemResposta || []).length) return '';
+    const lim = somaDias(hoje, -60), L = dados.provSemResposta.filter((x) => x.data >= lim);
+    const f = (x) => x.desc + ' R$ ' + x.valor.toFixed(2).replace('.', ',') + ' (' + x.data.slice(8) + '/' + x.data.slice(5, 7) + ')';
+    for (const x of L) if (Math.abs(Math.abs(dif) - x.valor) <= 1) return ' Pode ser: ' + f(x) + ', gasto planejado tirado por falta de resposta. Se foi gasto, lance no Novo gasto.';
+    const soma = L.reduce((s, x) => s + x.valor, 0);
+    if (soma > 0 && Math.abs(Math.abs(dif) - soma) <= 1) return ' Pode ser: ' + L.map(f).join(', ') + ', gastos planejados tirados por falta de resposta.';
+    return '';
+  }
+
+  // PlanSincronizarGastos: mantém na lista de gastos as provisões "planejado: N" dos itens com "Lançar"
+  // (hoje até +12 meses). Sem refazer: só cria o que falta e tira o que não vale mais. Devolve as mudanças.
+  function sincronizarPlanejados(dados, hoje, opc) {
+    opc = opc || {}; const soId = opc.soId || 0, refazer = !!opc.refazer;
+    const its = lista(dados); if (!its.length && !dados.gastos.some((g) => tagPlanejado(g.obs) > 0)) return 0;
+    const mes0 = hoje.slice(0, 7), chFim = somaMes(mes0, 12);
+    const reais = realizadoMeses(dados, its, mes0, chFim, true);
+    const existe = {}, apagar = new Set(); let n = 0;
+    const idxItem = (id) => its.findIndex((x) => x.id === id);
+    dados.gastos.forEach((g, R) => {
+      const id = tagPlanejado(g.obs);
+      if (!(id > 0) || !/^\d{4}-\d{2}-\d{2}/.test(g.data || '') || (soId && id !== soId)) return;
+      const ch = g.data.slice(0, 7), chave = id + '|' + ch, i = idxItem(id);
+      if (g.data <= hoje) {
+        // história, não recria; se o gasto real do item já foi lançado no mês, a provisão sai (senão conta duas vezes)
+        if (i >= 0 && ((reais[ch + '|' + id]) !== undefined)) apagar.add(R);
+        else if (hoje > provisaoPrazo(g.data)) { apagar.add(R); guardarSemResposta(dados, g.desc, +g.valor || 0, g.data); }
+        else existe[chave] = R;
+      } else {
+        let v = 0;
+        if (i >= 0 && lancaNoGastos(its[i]) && !(chave in existe) && reais[ch + '|' + id] === undefined) v = r2(valorMes(dados, its[i], ch).valor);
+        if (v > 0) {
+          existe[chave] = R; const it = its[i], dd = dataNoMesItem(it, ch);
+          if (g.data !== dd && (refazer || (it.dia === 0 && g.data.slice(8) === '30'))) { g.data = dd; n++; }
+          if (it.grupo !== '' && norm(grupoDaObs(g.obs)) !== norm(it.grupo)) { g.obs = obsTrocarGrupo(g.obs, it.grupo); n++; }
+          if (refazer && (Math.abs((+g.valor || 0) - v) > 0.004 || g.desc !== it.nome || (g.precisava || '') !== precisavaDe(it))) {
+            g.desc = it.nome; g.valor = v; g.precisava = precisavaDe(it); n++;
+          }
+        } else apagar.add(R);
+      }
+    });
+    if (apagar.size) { n += apagar.size; dados.gastos = dados.gastos.filter((_, i) => !apagar.has(i)); }
+    its.forEach((it) => {
+      if ((soId && it.id !== soId) || !lancaNoGastos(it)) return;
+      for (let k = 0; k <= 12; k++) {
+        const ch = somaMes(mes0, k), d = dataNoMesItem(it, ch), chave = it.id + '|' + ch;
+        if ((d >= hoje || k === 0) && !(chave in existe) && reais[ch + '|' + it.id] === undefined) {
+          const v = r2(valorMes(dados, it, ch).valor);
+          if (v > 0) { dados.gastos.push({ data: d, desc: it.nome, valor: v, precisava: precisavaDe(it), forma: 'PIX', obs: obsDoItem(it), idCartao: '' }); existe[chave] = -1; n++; }
+        }
+      }
+    });
+    return n;
+  }
+
+  // (199)/(201) Provisões que passaram da data: linha com "planejado: N" e data antes de hoje.
+  // A pergunta Sim/Não da Virada usa estas duas funções (a tela fica para o próximo item).
+  function provisoesVencidas(dados, hoje) {
+    const out = [];
+    dados.gastos.forEach((g, i) => { if (/^\d{4}-\d{2}-\d{2}/.test(g.data || '') && g.data < hoje && tagPlanejado(g.obs) > 0) out.push({ idx: i, id: tagPlanejado(g.obs), desc: g.desc, valor: +g.valor || 0, data: g.data, prazo: provisaoPrazo(g.data) }); });
+    return out.sort((a, b) => a.data.localeCompare(b.data));
+  }
+  // Sim = vira gasto real ("planejado: N" -> "planejado #N"); Não = a linha sai e o mês do item fica pulado (0).
+  // Cuidado: com "Não" os índices seguintes mudam: responda de trás para frente ou recarregue a lista.
+  function provisaoResolver(dados, idx, foiGasto) {
+    const g = dados.gastos[idx]; if (!g) return false;
+    const id = tagPlanejado(g.obs); if (id === 0) return false;
+    if (foiGasto) {
+      const o = String(g.obs), p = o.toLowerCase().indexOf('planejado:');
+      let q = p + 10; while (q < o.length && ' 0123456789'.includes(o[q])) q++;
+      g.obs = o.slice(0, p) + 'planejado #' + id + o.slice(q);
+    } else {
+      const ch = g.data.slice(0, 7);
+      dados.gastos.splice(idx, 1);
+      definirMes(dados, id, ch, 0);
+    }
+    return true;
+  }
+
+  // ----- gravação dos itens (tela de planejados) -----
+  function proximoId(dados) { return itens(dados).reduce((m, x) => Math.max(m, +x.id || 0), 0) + 1; }
+  function salvarItem(dados, f) {
+    dados.planejados = dados.planejados || { itens: [], meses: [] };
+    const nome = String(f.nome || '').trim(); if (!nome) return { ok: false, erro: 'Informe o nome.' };
+    if (!(+f.valor >= 0) || !isFinite(+f.valor)) return { ok: false, erro: 'Valor inválido.' };
+    const tipo = tipoValido(f.tipo), ini = mesValido(f.ini);
+    if (!ini) return { ok: false, erro: 'Informe o mês de início.' };
+    const fim = mesValido(f.fim);
+    if (fim && fim < ini) return { ok: false, erro: 'O fim vem antes do início.' };
+    const it = { id: f.id || proximoId(dados), nome, tipo, valor: +f.valor, cada: tipo === 'Recorrente' ? Math.max(1, Math.trunc(+f.cada) || 1) : tipo === 'Anual' ? 12 : 0,
+      ini, fim: tipo === 'Provisão' ? '' : fim, grupo: String(f.grupo || '').trim(), caixinha: String(f.caixinha || '').trim(), reajuste: (+f.reajuste || 0),
+      palavra: String(f.palavra || '').trim(), ativo: f.ativo !== false, obs: String(f.obs || ''), lancar: f.lancar === 'Essencial' || f.lancar === 'Escolha' ? f.lancar : '', dia: Math.trunc(+f.dia) > 0 && +f.dia <= 31 ? Math.trunc(+f.dia) : 0 };
+    const k = dados.planejados.itens.findIndex((x) => x.id === it.id);
+    if (k >= 0) dados.planejados.itens[k] = it; else dados.planejados.itens.push(it);
+    return { ok: true, id: it.id };
+  }
+  function removerItem(dados, id) {
+    if (!dados.planejados) return false;
+    dados.planejados.itens = dados.planejados.itens.filter((x) => x.id !== id);
+    dados.planejados.meses = dados.planejados.meses.filter((x) => x.id !== id);
+    return true;
+  }
+  // valor de um mês mudado à mão (null = volta para a regra)
+  function definirMes(dados, id, mes, valor) {
+    mes = mesValido(mes); if (!mes) return false;
+    dados.planejados = dados.planejados || { itens: [], meses: [] };
+    const L = dados.planejados.meses, k = L.findIndex((x) => x.id === id && x.mes === mes);
+    if (valor === null || valor === undefined) { if (k >= 0) L.splice(k, 1); }
+    else if (k >= 0) L[k].valor = +valor; else L.push({ id, mes, valor: +valor });
+    return true;
+  }
+
+  // Atualizar (começo da cascata): assinaturas, depois planejados. Nunca derruba quem chamou.
+  function atualizar(dados, hoje) {
+    const r = { assinaturas: null, planejados: 0, mudou: false };
+    try { r.assinaturas = gerarAssinaturas(dados, hoje); } catch (e) { console.error(e); }
+    try { r.planejados = sincronizarPlanejados(dados, hoje); } catch (e) { console.error(e); }
+    r.mudou = !!(r.assinaturas && r.assinaturas.mudou) || r.planejados > 0;
+    return r;
+  }
+
+  const api = {
+    atualizar, TIPOS, INTERVALO,
+    chaveAss, mesmaAss, gerarAssinaturas, valorAssinatura, listarAssinaturas, inativasPendentes, apagarIndices, renomearAssinatura,
+    novaAssinatura, editarAssinatura, desativarAssinatura, reativarAssinatura, proximaCobrancaPrevista,
+    lista, valorMes, dataNoMesItem, realizadoMeses, compromissoMes, sincronizarPlanejados, provisoesVencidas, provisaoResolver, provisaoPrazo,
+    dicaSemResposta, salvarItem, removerItem, definirMes, tagReal,
+  };
+  if (typeof module !== 'undefined' && module.exports) module.exports = api;
+  else root.Auto = api;
+})(typeof window !== 'undefined' ? window : globalThis);
+
 /* Minhas finanças — app web (porte do Gastos.xlsm). Sem framework. */
 (function () {
   'use strict';
@@ -2345,6 +2785,8 @@ window.addEventListener('DOMContentLoaded', function () {
     E.hoje = hojeISO();
     if (!E.dados || !E.dados.gastos.length) { E.res = null; return; }
     try {
+      const au = Auto.atualizar(E.dados, E.hoje);              // assinaturas e planejados do Atualizar (começo da cascata)
+      if (au.mudou) { salvarLocal(); agendarEnvio(); }
       if (Cartoes.atribuirIDs(E.dados)) salvarLocal();       // compra nova no cartão ganha ID (AtribuirIDs)
       E.res = Motor.calcular(E.dados, E.hoje);
       try { E.proj = Projecao.calcular(E.dados, E.res); } catch (e) { console.error(e); E.proj = null; }
@@ -3034,6 +3476,7 @@ window.addEventListener('DOMContentLoaded', function () {
       <div class="seg"><button class="btn pri" id="btImportar">Importar Gastos.xlsm</button><button class="btn" id="btBackup">Baixar backup (.json)</button><button class="btn" id="btRestaurar">Restaurar backup</button></div>
       <p>Importar substitui todos os dados do app pelos da planilha.</p>
       <input type="file" id="arqXlsm" accept=".xlsm,.xlsx" hidden><input type="file" id="arqJson" accept=".json,application/json" hidden></section>`;
+    if (E.dados && E.dados.gastos.length) h += secaoAssinaturas() + secaoPlanejados();
     h += '<section class="painel"><h2>Nuvem (Supabase)</h2>';
     if (!c) {
       h += `<p>Sem nuvem: os dados ficam só neste navegador. Para abrir em qualquer computador, ligue o Supabase (instruções no README).</p>
@@ -3054,7 +3497,7 @@ window.addEventListener('DOMContentLoaded', function () {
     h += `<section class="painel"><h2>Sobre esta versão (v0.2)</h2><p>Calcula como a planilha: cascata (Painel mensal), plano futuro, orçamento congelado, Ritmo completo (fases, Projeção, Modelo do Ritmo com a faixa P10–P90 e as trocas de fase pela previsão), custo de vida, "na conta" e o painel Cartões e conta (pagar por compra, crédito, conferência com o banco e com o app do cartão, Pago automático).</p>
       <p>Conferido contra o Gastos.xlsm de 07/12/2026: 0 diferenças no Painel_Mensal, na Distribuição, no Ritmo, na Projeção e no Pago dos cartões; mesma faixa do fim do mês e mesmos cartões do Consolidado.</p>
       <p>Modelo do Ritmo: ${mr ? 'calibrado na planilha em ' + dataBR(mr.calibradoEm) + ' (base ' + esc(mr.baseDe) + ' a ' + esc(mr.baseAte) + '). A recalibração da virada do mês ainda é feita pela planilha.' : 'sem calibração (importe o xlsm): usa a Projeção e o mês típico.'}</p>
-      <p>Ainda não tem: assinaturas e planejados gerados sozinhos, Virada/provisões, tela das caixinhas, Saúde, Liberdade, Carteira, Mapa de calor e Fluxo.</p></section>`;
+      <p>Assinaturas e planejados são lançados sozinhos (Config). Ainda não tem: a pergunta "foi gasto?" da Virada, tela das caixinhas, Saúde, Liberdade, Carteira, Mapa de calor e Fluxo.</p></section>`;
     return h + '</div>';
   }
 
@@ -3168,9 +3611,102 @@ window.addEventListener('DOMContentLoaded', function () {
     } catch (e) { aviso('Backup inválido: ' + e.message); }
   }
 
+  // ---------- Assinaturas e planejados (Config) ----------
+  const mesBR = (k) => (k ? k.slice(5, 7) + '/' + k.slice(0, 4) : '—');
+  const FREQS = ['Mensal', 'Trimestral', 'Semestral', 'Anual'];
+  function secaoAssinaturas() {
+    const l = Auto.listarAssinaturas(E.dados, E.hoje);
+    if (!Array.isArray(E.dados.assinaturasConfig)) return '<section class="painel"><h2>Assinaturas</h2><p>Importe o Gastos.xlsm de novo para trazer os preços das assinaturas.</p></section>';
+    const ativas = l.filter((x) => x.ativa), tot = ativas.reduce((s, x) => s + x.valor / Auto.INTERVALO[x.frequencia] * 1, 0);
+    const linha = (x) => `<div class="item" data-ass="${x.idx}"><div class="d"><div>${esc(x.nome)}${x.ativa ? '' : '<span class="etq">desativada</span>'}</div><div>${esc(x.frequencia)} · dia ${x.dia}${x.ativa && x.proxima ? ' · próxima ' + dataBR(x.proxima) : ''}</div></div><div class="v">${brl2(x.valor)}</div></div>`;
+    return `<section class="painel"><h2>Assinaturas</h2><p>O app lança sozinho as assinaturas ativas do mês atual até 12 meses à frente (como o Atualizar da planilha). ${ativas.length} ativas · ${brl2(tot)} por mês em média.</p>
+      <div class="lista" style="padding:0 4px">${ativas.map(linha).join('')}${l.filter((x) => !x.ativa).map(linha).join('')}</div>
+      <div class="seg" style="margin-top:8px"><button class="btn pri" id="btAssNova">+ Nova assinatura</button></div></section>`;
+  }
+  function abrirAssinatura(idx) {
+    const novo = idx === null, d = $('#dlg'); d.className = '';
+    const c = novo ? { nome: '', frequencia: 'Mensal', ativa: true, dia: +E.hoje.slice(8) } : E.dados.assinaturas[idx];
+    if (!novo && !c) return;
+    const valor = novo ? '' : Auto.valorAssinatura(E.dados, c.nome, E.hoje.slice(0, 7));
+    const reativar = !novo && !c.ativa;
+    const prev = reativar ? Auto.proximaCobrancaPrevista(E.dados, c.nome) : '';
+    const sug = reativar ? (prev >= E.hoje ? prev : E.hoje) : E.hoje;
+    d.innerHTML = `<form class="form" id="fmAss"><h3>${novo ? 'Nova assinatura' : reativar ? 'Reativar assinatura' : 'Editar assinatura'}</h3>
+      <label>Nome<input name="nome" required value="${esc(c.nome)}" ${reativar ? 'readonly' : ''}></label>
+      ${novo ? `<label>Frequência<select name="freq">${FREQS.map((f) => `<option>${f}</option>`).join('')}</select></label>` : `<div class="det">${esc(c.frequencia)}</div>`}
+      <div class="lado"><label>Valor (R$)<input name="valor" inputmode="decimal" ${novo ? 'required' : ''} value="${valor === '' ? '' : String(valor).replace('.', ',')}"></label>
+      ${novo || reativar ? `<label>${reativar ? 'Próxima cobrança' : '1ª cobrança'}<input name="primeira" type="date" required value="${sug}"></label>` : `<label>Dia da cobrança<input name="dia" type="number" min="1" max="31" value="${c.dia || 1}"></label>`}</div>
+      ${novo ? '' : '<div class="det">Valor novo vale a partir do mês atual; o dia muda os lançamentos do mês atual em diante.</div>'}
+      ${reativar && prev >= E.hoje ? `<div class="det">Pelo ciclo antigo, a próxima cobrança seria em ${dataBR(prev)}.</div>` : ''}
+      <div class="botoes">${novo || reativar ? '' : '<button type="button" class="btn perigo" id="btDesativar">Desativar</button>'}<button type="button" class="btn" id="btCancelar">Cancelar</button><button class="btn pri">${reativar ? 'Reativar' : 'Salvar'}</button></div></form>`;
+    d.showModal(); $('#btCancelar', d).onclick = () => d.close();
+    const bd = $('#btDesativar', d);
+    if (bd) bd.onclick = () => {
+      if (!confirm('Desativar "' + c.nome + '"? O que já foi cobrado fica; os lançamentos depois de hoje são apagados (se houver cobrança hoje, você escolhe se fica).')) return;
+      const pend = Auto.desativarAssinatura(E.dados, c.nome, E.hoje), apagar = pend.futuros.slice();
+      pend.hoje.forEach((i) => { const g = E.dados.gastos[i]; if (!confirm('A cobrança de hoje de "' + g.desc + '" (' + brl2(g.valor) + ') já foi feita?\nOK = sim, o gasto fica. Cancelar = não, o gasto é apagado.')) apagar.push(i); });
+      Auto.apagarIndices(E.dados, apagar); d.close(); mudou();
+    };
+    $('#fmAss', d).onsubmit = (ev) => {
+      ev.preventDefault();
+      const f = new FormData(ev.target), vt = String(f.get('valor') || '').trim(), v = vt === '' ? NaN : lerNum(vt);
+      if (vt !== '' && !isFinite(v)) { alert('Valor inválido'); return; }
+      let r;
+      if (novo) r = Auto.novaAssinatura(E.dados, f.get('nome'), f.get('freq'), v, f.get('primeira'));
+      else if (reativar) r = Auto.reativarAssinatura(E.dados, c.nome, f.get('primeira'), isFinite(v) ? v : undefined);
+      else {
+        const nome = String(f.get('nome')).trim();
+        if (nome !== c.nome && !confirm('Renomear "' + c.nome + '" para "' + nome + '"? O nome muda no cadastro, nos preços e em todos os lançamentos (histórico inclusive).')) return;
+        r = Auto.editarAssinatura(E.dados, c.nome, { nome, valor: isFinite(v) ? v : undefined, dia: f.get('dia') }, E.hoje);
+      }
+      if (!r.ok) { alert(r.erro); return; }
+      d.close(); mudou();
+    };
+  }
+  const descPlan = (it) => (it.tipo === 'Provisão' ? 'provisão em ' + mesBR(it.ini) : it.tipo === 'Anual' ? 'todo ano em ' + it.ini.slice(5, 7) + '/' : 'a cada ' + it.cada + (it.cada === 1 ? ' mês' : ' meses') + ' desde ' + mesBR(it.ini)) + (it.fim ? ' até ' + mesBR(it.fim) : '');
+  function secaoPlanejados() {
+    const its = Auto.lista(E.dados), mes0 = E.hoje.slice(0, 7);
+    const prox = (it) => { for (let k = 0; k <= 36; k++) { const m = Motor.somaMes(mes0, k), v = Auto.valorMes(E.dados, it, m).valor; if (v > 0) return { m, v }; } return null; };
+    const linha = (it) => { const p = prox(it); return `<div class="item" data-plan="${it.id}"><div class="d"><div>${esc(it.nome)}${it.ativo ? '' : '<span class="etq">inativo</span>'}${it.lancar ? `<span class="etq">lança · ${it.lancar}</span>` : ''}${it.caixinha ? `<span class="etq">${esc(it.caixinha)} paga</span>` : ''}</div><div>${esc(descPlan(it))}${p ? ' · próximo ' + mesBR(p.m) : ''}</div></div><div class="v">${brl2(it.valor)}</div></div>`; };
+    return `<section class="painel"><h2>Gastos planejados</h2><p>Itens com "Lançar" viram provisões (<code>planejado: N</code>) nos próximos 12 meses, sozinhas a cada recálculo. Com caixinha que paga, o dinheiro sai dos aportes dela e nada é lançado.</p>
+      <div class="lista" style="padding:0 4px">${its.length ? its.map(linha).join('') : '<div class="det" style="padding:8px 0">Nenhum planejado.</div>'}</div>
+      <div class="seg" style="margin-top:8px"><button class="btn pri" id="btPlanNovo">+ Novo planejado</button></div></section>`;
+  }
+  function abrirPlanejado(id) {
+    const novo = id === null, d = $('#dlg'); d.className = '';
+    const it = novo ? { id: 0, nome: '', tipo: 'Recorrente', valor: '', cada: 6, ini: E.hoje.slice(0, 7), fim: '', grupo: '', caixinha: '', reajuste: 0, palavra: '', ativo: true, obs: '', lancar: 'Essencial', dia: 0 } : Auto.lista(E.dados).find((x) => x.id === id);
+    if (!it) return;
+    const caixas = [...new Set([...(E.dados.caixinhas || []).map((x) => x.nome || x.caixinha).filter(Boolean), it.caixinha].filter(Boolean))];
+    d.innerHTML = `<form class="form" id="fmPlan"><h3>${novo ? 'Novo planejado' : 'Editar planejado'}</h3>
+      <label>Nome<input name="nome" required value="${esc(it.nome)}"></label>
+      <div class="lado"><label>Tipo<select name="tipo">${Auto.TIPOS.map((t) => `<option${t === it.tipo ? ' selected' : ''}>${t}</option>`).join('')}</select></label>
+      <label>Valor (R$)<input name="valor" inputmode="decimal" required value="${it.valor === '' ? '' : String(it.valor).replace('.', ',')}"></label></div>
+      <div class="lado"><label>A cada (meses, só recorrente)<input name="cada" type="number" min="1" max="60" value="${it.cada || 1}"></label>
+      <label>Dia do mês (vazio = último)<input name="dia" type="number" min="1" max="31" value="${it.dia || ''}"></label></div>
+      <div class="lado"><label>Início<input name="ini" type="month" required value="${it.ini}"></label><label>Fim (opcional)<input name="fim" type="month" value="${it.fim}"></label></div>
+      <div class="lado"><label>Grupo<input name="grupo" value="${esc(it.grupo)}"></label><label>Reajuste % ao ano<input name="reajuste" inputmode="decimal" value="${it.reajuste ? String(Math.round(it.reajuste * 10000) / 100).replace('.', ',') : ''}"></label></div>
+      <div class="lado"><label>Caixinha que paga<input name="caixinha" list="lsCx" value="${esc(it.caixinha)}"></label><datalist id="lsCx">${caixas.map((x) => `<option value="${esc(x)}">`).join('')}</datalist>
+      <label>Palavra no gasto real (vazio = nome)<input name="palavra" value="${esc(it.palavra)}"></label></div>
+      <label>Lançar na lista de gastos<select name="lancar"><option value=""${it.lancar === '' ? ' selected' : ''}>Não lança</option><option${it.lancar === 'Essencial' ? ' selected' : ''}>Essencial</option><option${it.lancar === 'Escolha' ? ' selected' : ''}>Escolha</option></select></label>
+      <label><span><input type="checkbox" name="ativo"${it.ativo ? ' checked' : ''}> Ativo</span></label>
+      <div class="botoes">${novo ? '' : '<button type="button" class="btn perigo" id="btApagar">Remover</button>'}<button type="button" class="btn" id="btCancelar">Cancelar</button><button class="btn pri">Salvar</button></div></form>`;
+    d.showModal(); $('#btCancelar', d).onclick = () => d.close();
+    if (!novo) $('#btApagar', d).onclick = () => { if (confirm('Remover "' + it.nome + '"? As provisões futuras dele saem da lista de gastos.')) { Auto.removerItem(E.dados, it.id); d.close(); mudou(); } };
+    $('#fmPlan', d).onsubmit = (ev) => {
+      ev.preventDefault();
+      const f = new FormData(ev.target), valor = lerNum(f.get('valor')), rj = String(f.get('reajuste') || '').trim();
+      if (!isFinite(valor)) { alert('Valor inválido'); return; }
+      const r = Auto.salvarItem(E.dados, { id: novo ? 0 : it.id, nome: f.get('nome'), tipo: f.get('tipo'), valor, cada: f.get('cada'), dia: f.get('dia'), ini: f.get('ini'), fim: f.get('fim'),
+        grupo: f.get('grupo'), caixinha: f.get('caixinha'), palavra: f.get('palavra'), lancar: f.get('lancar'), ativo: f.get('ativo') === 'on', obs: it.obs, reajuste: rj === '' ? 0 : (lerNum(rj) || 0) / 100 });
+      if (!r.ok) { alert(r.erro); return; }
+      Auto.sincronizarPlanejados(E.dados, E.hoje, { soId: r.id, refazer: true });   // salvar o item acerta as linhas futuras
+      d.close(); mudou();
+    };
+  }
+
   // ---------- eventos ----------
   document.addEventListener('click', async (ev) => {
-    const t = ev.target.closest('[data-ctdif],[data-selp],[data-pacao],[data-ct],[data-ctaba],[data-ctop],[data-pg],[data-dir],[data-irmes],[data-ano],[data-ir],[data-mes],[data-lista],[data-filtro],[data-gasto],[data-renda],[data-ajuste],[data-pago],[data-acao],#fecharAviso,#ctMsg,button');
+    const t = ev.target.closest('[data-ass],[data-plan],[data-ctdif],[data-selp],[data-pacao],[data-ct],[data-ctaba],[data-ctop],[data-pg],[data-dir],[data-irmes],[data-ano],[data-ir],[data-mes],[data-lista],[data-filtro],[data-gasto],[data-renda],[data-ajuste],[data-pago],[data-acao],#fecharAviso,#ctMsg,button');
     if (!t) return;
     if (t.id === 'fecharAviso') { avisoTxt = ''; render(); return; }
     if (t.id === 'ctMsg') { E.ct.msg = ''; render(); return; }
@@ -3179,6 +3715,8 @@ window.addEventListener('DOMContentLoaded', function () {
       if (t.dataset.ctdif === '+') Cartoes.atualizarValor(S, t.dataset.id); else Cartoes.voltarValor(S, t.dataset.id);
       E.ct.msg = t.dataset.ctdif === '+' ? 'Valor atualizado.' : 'Valor voltou ao que foi pago.'; E.ct.chave = null; mudou(); return;
     }
+    if (t.dataset.ass !== undefined) { abrirAssinatura(+t.dataset.ass); return; }
+    if (t.dataset.plan !== undefined) { abrirPlanejado(+t.dataset.plan); return; }
     if (t.dataset.selp) { E.ct.selP = t.dataset.selp; render(); return; }
     if (t.dataset.pacao) { acaoParcela(t.dataset.pacao); return; }
     if (t.dataset.ct) { E.ct.sel[t.dataset.ct] = !E.ct.sel[t.dataset.ct]; render(); return; }
@@ -3208,6 +3746,8 @@ window.addEventListener('DOMContentLoaded', function () {
     if (t.dataset.acao === 'ritmo') { E.aba = 'lancamentos'; E.lista = 'gastos'; E.filtro = 'consumo'; render(); window.scrollTo(0, 0); return; }
     switch (t.id) {
       case 'fab': case 'btNovoGasto': if (!E.dados) E.dados = dadosVazios(); if (E.aba === 'lancamentos' && E.lista === 'renda') abrirRenda(); else abrirGasto(); break;
+      case 'btAssNova': abrirAssinatura(null); break;
+      case 'btPlanNovo': abrirPlanejado(null); break;
       case 'btAjustar': ajustarConta(); break;
       case 'btCtSalvar': salvarCartao(); break;
       case 'btImportar': $('#arqXlsm').click(); break;
