@@ -616,3 +616,62 @@ console.log('cartão ritmo', JSON.stringify(res.ritmo.cartao));
   console.log('Carteira, Mapa de calor e Fluxo: comparações', n, 'diferenças', dif);
   lista.slice(0, 40).forEach((x) => console.log('  DIF', x[0], x[1], 'planilha', JSON.stringify(x[2]), 'app', JSON.stringify(x[3]), x[4] !== '' ? 'tamanho ' + x[4] : ''));
 }
+
+// ---------- Estratificação × aba gravada (03/12: mês atual dez, set–nov) ----------
+{
+  const Es = require('../src/estratificacao.js'); let n = 0, dif = 0; const lista = [];
+  const ws = wb.Sheets['Estratificação'];
+  if (!ws) console.log('Estratificação: aba ausente');
+  else {
+    const A = XLSX.utils.sheet_to_json(ws, { header: 1, raw: true, defval: '' });
+    const e = Es.calcular(dados, Motor.calcular(dados, hoje), hoje);
+    const eq = (nome, a, b, tol) => { n++; const ok = typeof a === 'number' && typeof b === 'number' ? Math.abs(a - b) <= (tol || 0.005) : String(a) === String(b); if (!ok) { dif++; lista.push([nome, a, b]); } };
+    const achar = (txt, col) => A.findIndex((r) => String(r[col]) === txt);
+    // por grupo (B..K)
+    let r0 = achar('Grupo', 1) + 1; e.grupos.forEach((g, i) => { const r = A[r0 + i]; ['grupo', 'total', 'essencial', 'escolha', 'fixo', 'pct', 'acum', 'vezes', 'tendencia', 'sinal'].forEach((k, j) => eq('grupo ' + g.grupo + ' ' + k, r[1 + j], g[k], 0.005)); });
+    eq('qtd grupos', A.slice(r0).findIndex((r) => String(r[1]) === ''), e.grupos.length);
+    // Pareto (N..U)
+    r0 = achar('Descrição', 13) + 1; e.pareto.forEach((p, i) => { const r = A[r0 + i]; ['descricao', 'grupo', 'natureza', 'mes', 'vezes', 'ticket', 'pct', 'acum'].forEach((k, j) => eq('pareto ' + p.descricao + ' ' + k, r[13 + j], p[k], 0.005)); });
+    eq('pareto linhas', A.slice(r0).findIndex((r) => String(r[13]) === ''), e.pareto.length);
+    // natureza
+    r0 = achar('Natureza', 1) + 1; e.naturezas.forEach((x, i) => { const r = A[r0 + i]; eq('nat ' + x.natureza, r[1], x.natureza); eq('nat mes ' + x.natureza, r[2], x.mes); eq('nat pct ' + x.natureza, r[3], x.pct); eq('nat dica ' + x.natureza, String(r[4]).slice(0, 20), x.dica.slice(0, 20)); });
+    // faixas
+    r0 = achar('Faixa', 13) + 1; e.faixas.forEach((x, i) => { const r = A[r0 + i]; eq('faixa ' + x.faixa, r[13], x.faixa); eq('faixa qtd', r[14], x.qtd); eq('faixa total', r[15], x.total); eq('faixa pct', r[16], x.pct); });
+    // KPIs (linha 6: B, D, F)
+    eq('kpi média', String(A[5][1]).replace(/\./g, ''), Math.round(e.kpis.mediaMes).toLocaleString('pt-BR').replace(/\./g, ''));
+    eq('kpi essencial', String(A[5][3]).replace(/\./g, ''), Math.round(e.kpis.essencialMes).toLocaleString('pt-BR').replace(/\./g, ''));
+    eq('kpi escolha', String(A[5][5]).replace(/\./g, ''), Math.round(e.kpis.escolhaMes).toLocaleString('pt-BR').replace(/\./g, ''));
+    // plano × realizado: só meses fechados (o mês atual mudou desde 03/12)
+    r0 = achar('Mês', 1) + 1; e.planoRealizado.filter((x) => !x.atual).forEach((x, i) => { const r = A[r0 + 1 + i]; eq('plano ' + x.mes + ' plano', r[2], x.plano); eq('plano gastei ' + x.mes, r[3], x.gastei, 0.01); eq('plano dif ' + x.mes, r[4], x.dif, 0.01); x.pcts.forEach((p, j) => eq('plano pct ' + x.mes + ' ' + j, r[5 + j], p === null ? '' : p, 0.005)); });
+    // carro: tipos, meses, auditoria
+    r0 = achar('Tipo', 1) + 1; e.carro.tipos.forEach((x, i) => { const r = A[r0 + i]; eq('carro tipo ' + x.tipo, r[1], x.tipo); eq('carro mes ' + x.tipo, r[2], x.mes); eq('carro total ' + x.tipo, r[3], x.total); eq('carro pct ' + x.tipo, r[4], x.pct); eq('carro qtd ' + x.tipo, r[5], x.qtd); });
+    r0 = achar('Mês', 13) + 1; e.carro.meses.forEach((x, i) => { const r = A[r0 + i]; eq('carro mês total ' + x.mes, r[14], x.total); eq('carro mês comb ' + x.mes, r[15], x.combustivel); eq('carro mês outros ' + x.mes, r[16], x.outros); });
+    r0 = A.findIndex((r) => String(r[1]) === 'Descrição' && String(r[2]) === 'Tipo') + 1; e.carro.auditoria.forEach((x, i) => { const r = A[r0 + i]; eq('aud ' + x.descricao, r[1], x.descricao); eq('aud tipo', r[2], x.tipo); eq('aud palavra', r[3], x.palavra); eq('aud vezes', r[4], x.vezes); eq('aud total', r[5], x.total); });
+    eq('carro auditoria linhas', A.slice(r0).filter((r) => String(r[1]) !== '').length, e.carro.auditoria.length);
+  }
+  console.log('Estratificação × aba gravada: comparações', n, 'diferenças', dif);
+  lista.slice(0, 30).forEach((x) => console.log('  DIF', x[0], 'planilha', JSON.stringify(x[1]), 'app', JSON.stringify(x[2])));
+}
+
+// ---------- Grupos (regras, explorar, mover) ----------
+{
+  const Gr = require('../src/grupos.js'), Vi = require('../src/virada.js'); let falhas = 0, n = 0; const ck = (c, m) => { n++; if (!c) { falhas++; console.log('GRUPOS FALHA', m); } };
+  const clone = () => JSON.parse(JSON.stringify(dados)); const d = clone(); const r = Motor.calcular(d, hoje); const G = Vi.criarGrupos(d);
+  // a regra citada em "Explorar" é a que de fato classificou
+  let ok = 0, tot = 0; r.base.g.forEach((b) => { if (!b.ok || (b.tipo !== 'Consumo' && b.tipo !== 'Assinatura') || G.manual(b.obs)) return; const g = G.classificar(b.desc); if (g === 'Sem grupo') return; tot++; const k = Gr.chaveQueCasa(d, b.desc); const reg = d.regrasGrupos.find((x) => Gr.chaveQueCasa({ regrasGrupos: [x] }, b.desc) === k && x.grupo === g); if (k && reg) ok++; });
+  ck(tot > 100 && ok === tot, 'chaveQueCasa coerente com classificar: ' + ok + '/' + tot);
+  const ex = Gr.explorar(d, r, 'Alimentação', 0, hoje); ck(ex.itens.length > 5 && ex.itens.every((x) => x.linhas.length === x.vezes), 'explorar Alimentação');
+  const todos = Gr.explorar(d, r, '*todos*', 1, hoje); ck(todos.qtd >= ex.qtd, 'explorar todos >= grupo');
+  // validações de salvar
+  ck(Gr.salvarRegra(d, -1, 'ab', 'X', false) !== '', 'mínimo 3 letras (Contém)'); ck(Gr.salvarRegra(d, -1, 'ab', 'X', true) === '', 'mínimo 2 letras (Exata)'); d.regrasGrupos.pop();
+  ck(Gr.salvarRegra(d, -1, 'zzzxx', '', false) !== '', 'grupo vazio'); ck(Gr.salvarRegra(d, -1, d.regrasGrupos[0].chave, 'Y', false).startsWith('Já existe'), 'duplicada');
+  // mover só estes e voltar
+  const it = ex.itens[0], antes = d.gastos[it.linhas[0]].obs; Gr.moverLinhas(d, it.linhas, 'Grupo Novo');
+  const r2 = Motor.calcular(d, hoje); const ex2 = Gr.explorar(d, r2, 'Grupo Novo', 0, hoje); ck(ex2.qtd === it.vezes && ex2.itens[0].origem.startsWith('manual'), 'mover grava grupo: nas Observações');
+  Gr.voltarARegra(d, it.linhas); ck(String(d.gastos[it.linhas[0]].obs || '').trim() === String(antes || '').replace(/\s*;?\s*grupo\s*:\s*[^;]*/gi, '').trim(), 'voltar a seguir as regras');
+  // regra nova pega as descrições sem grupo
+  const d3 = clone(); d3.gastos.push({ data: '2026-11-20', desc: 'Loja Zeta teste', valor: 10, precisava: 'Não', forma: 'PIX', obs: '' }); const r3 = Motor.calcular(d3, hoje);
+  ck(Gr.filaSemGrupo(d3, r3).some((x) => x.descricao === 'Loja Zeta teste'), 'fila sem grupo');
+  ck(Gr.salvarRegra(d3, -1, 'loja zeta', 'Lazer', false) === '' && !Gr.filaSemGrupo(d3, Motor.calcular(d3, hoje)).some((x) => x.descricao === 'Loja Zeta teste'), 'regra tira da fila');
+  console.log('Grupos: checagens', n, 'falhas', falhas);
+}

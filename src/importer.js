@@ -189,6 +189,10 @@
       if (n.Name === 'cfg_DiasFrenteAssin') orcCfg.assin = t;
       if (n.Name === 'cfg_DiasFrenteMeta') orcCfg.meta = t;
     });
+    const carroPalavras = [];
+    if (aba('Carro_Config')) { let on = false; linhas(aba('Carro_Config'), XLSX).forEach((r) => { if (!on) { if (txt(r[0]).trim() === 'Palavra') on = true; return; } if (txt(r[0]).trim()) carroPalavras.push({ palavra: txt(r[0]).trim(), tipo: txt(r[1]).trim() }); }); }
+    let estratMeses = 0;
+    if (aba('Estratificação')) { const v = linhas(aba('Estratificação'), XLSX)[2]; if (v && isFinite(+v[2]) && +v[2] > 0) estratMeses = +v[2]; }
     const regrasGrupos = [];
     linhas(aba('Aux_Grupos'), XLSX).slice(1).forEach((r) => { if (txt(r[0]).trim() && txt(r[1]).trim()) regrasGrupos.push({ chave: txt(r[0]), grupo: txt(r[1]).trim(), tipo: txt(r[2]).trim() }); });
     const fotosLiberdade = {};
@@ -347,7 +351,7 @@
     return {
       versao: 1,
       importadoEm: new Date().toISOString(),
-      gastos, renda, entradas: { ajuste, pago }, ganhos, caixinhas, caixinhasPct, planoCongelado, planoDias, orcCfg, regrasGrupos, fotosLiberdade, fechamentos, fechamentosPlanilha: JSON.parse(JSON.stringify(fechamentos)),
+      gastos, renda, entradas: { ajuste, pago }, ganhos, caixinhas, caixinhasPct, planoCongelado, planoDias, orcCfg, regrasGrupos, carroPalavras, estratMeses, fotosLiberdade, fechamentos, fechamentosPlanilha: JSON.parse(JSON.stringify(fechamentos)),
       percentuais, faseProj, caixinhasSaldo, caixinhasDela, caixinhasSaidas, cxOpcoes, acertos, modeloRitmo, ipca, mesesForaModelo, cartoes, temas, tema, assinaturas, assinaturasConfig, premissas: { cvMeses, ticket }, planejados, projecaoPlanilha, ...saudeLib, avisos,
     };
   }
