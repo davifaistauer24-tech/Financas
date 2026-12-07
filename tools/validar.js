@@ -692,3 +692,5 @@ console.log('cartão ritmo', JSON.stringify(res.ritmo.cartao));
   if (r.erro || Math.abs(soma - esperado) > 0.05 + r.sobra) { f++; console.log('DIF aporte soma', soma, esperado, r.erro); }
   if (r.linhas.some((l) => l.aporte < c.minimo)) { f++; console.log('DIF aporte abaixo do mínimo'); }
   console.log('Aporte: invariantes (soma = aporte + rendimentos, mínimo),', f, 'falhas |', r.nAtivos, 'ativos, sobra', r.sobra); }
+// Pode gastar a mais × Projeção!Z13:Z15 (gravados 0 em 07/12: falta dinheiro no plano)
+{ const Pj = require('../src/projecao.js'); const p = Pj.calcular(dados, res); const f = (p.podeP25 !== 0 ? 1 : 0) + (p.podeP50 !== 0 ? 1 : 0) + (Math.round(p.podeMes) !== 0 ? 1 : 0); console.log('Pode gastar a mais: 3 comparações,', f, 'diferenças'); }

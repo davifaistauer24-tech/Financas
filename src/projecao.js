@@ -268,24 +268,25 @@
     const det = zeros(); let totPlano = 0;
     for (let m = 0; m < N_MESES; m++) { det[m] = rendaM[m] - inv[m] - cx[m] - assin[m] - parc[m]; if (cx[m] > 0) totPlano += cx[m]; }
     const rnd = (opts.rnd || criarRnd)();
-    const faltaC = new Float64Array(N_CEN), minCs = new Float64Array(N_CEN);
+    const faltaC = new Float64Array(N_CEN), minCs = new Float64Array(N_CEN), folgaC = new Float64Array(N_CEN), folMesC = new Float64Array(N_CEN);
     const sob = [], acu = [], carM = [];
     for (let m = 0; m < N_MESES; m++) { sob.push(new Float64Array(N_CEN)); acu.push(new Float64Array(N_CEN)); carM.push(new Float64Array(N_CEN)); }
     let nDef = 0;
     for (let c = 0; c < N_CEN; c++) {
-      let acumulado = s0, carry = s0, falta = 0, minC = 0;
+      let acumulado = s0, carry = s0, falta = 0, minC = 0, fol = s0, folMes = 1e300;
       for (let m = 0; m < N_MESES; m++) {
         const u = rnd() * somaPesoH;
         let k = 0; while (k < nHist - 1) { if (u < cumH[k]) break; k++; }
         let consumo = hist[k]; if (varLanc[m] > consumo) consumo = varLanc[m];
         consumo = consumo + planM[m] + pagoCxFut[m];
         sob[m][c] = det[m] - consumo; acumulado += sob[m][c]; acu[m][c] = acumulado;
+        if (acumulado < fol) fol = acumulado; if (acumulado / (m + 1) < folMes) folMes = acumulado / (m + 1);
         const disp = carry + rendaM[m] - inv[m] - assin[m] - parc[m] - consumo;
         let cxReal;
         if (cx[m] <= 0) cxReal = cx[m]; else if (disp >= cx[m]) cxReal = cx[m]; else if (disp > 0) cxReal = disp; else cxReal = 0;
         falta += cx[m] - cxReal; carry = disp - cxReal; carM[m][c] = carry; if (carry < minC) minC = carry;
       }
-      faltaC[c] = falta; minCs[c] = minC; if (minC < -0.5) nDef++;
+      faltaC[c] = falta; minCs[c] = minC; folgaC[c] = fol; if (s0 < folMes) folMes = s0; folMesC[c] = folMes; if (minC < -0.5) nDef++;
     }
     const fS = ordenar(faltaC);
     const faltaP50 = percentilOrd(fS, 0.5), faltaP90 = percentilOrd(fS, 0.9);
@@ -294,6 +295,36 @@
     let piorMes = '', piorValor = 0;
     for (let m = 0; m < N_MESES; m++) { const md = percentilOrd(ordenar(carM[m]), 0.5); if (md < piorValor - 0.5) { piorValor = md; piorMes = nomeMesCurto(chaves[m]); } }
 
+    // pode gastar a mais (P25 e mediana): busca binária do valor extra hoje que ainda deixa o percentil da folga >= 0
+    const PCT_PODE = 0.25, restoTot = curLanc + restanteCur;
+    const simularFolga = (hv, cw, nH, s0x, pp) => {
+      const rn = criarRnd(), f = new Float64Array(N_CEN);
+      for (let c = 0; c < N_CEN; c++) {
+        let aC = s0x, fo = s0x;
+        for (let m = 0; m < N_MESES; m++) {
+          const u = rn() * cw[nH - 1]; let k = 0; while (k < nH - 1) { if (u < cw[k]) break; k++; }
+          let consumo = hv[k]; if (varLanc[m] > consumo) consumo = varLanc[m];
+          consumo = consumo + planM[m] + pagoCxFut[m]; aC = aC + det[m] - consumo; if (aC < fo) fo = aC;
+        }
+        f[c] = fo;
+      }
+      return percentilOrd(ordenar(f), pp);
+    };
+    const podeBusca = (pp, teto) => {
+      if (teto < 1 || nHist < 1) return 0;
+      let nH = nHist + 1; if (nH > 12) nH = 12;
+      const hv = [restoTot], wv = [1], cw = [];
+      for (let k = 1; k < nH; k++) { hv.push(hist[k - 1]); wv.push(pesoH[k - 1] * Math.pow(0.5, 1 / HIST_MEIA_VIDA)); }
+      wv.forEach((w, i) => cw.push((i ? cw[i - 1] : 0) + w));
+      const f0 = simularFolga(hv, cw, nH, s0, pp); if (f0 < 1) return 0;
+      let hi = Math.min(f0, teto), lo;
+      hv[0] = restoTot + hi;
+      if (simularFolga(hv, cw, nH, s0 - hi, pp) >= 0) lo = hi;
+      else { lo = 0; for (let it = 0; it < 14; it++) { const meio = (lo + hi) / 2; hv[0] = restoTot + meio; if (simularFolga(hv, cw, nH, s0 - meio, pp) >= 0) lo = meio; else hi = meio; } }
+      return Math.floor(lo / 10) * 10;
+    };
+    let podeP25 = podeBusca(PCT_PODE, percentilOrd(ordenar(folgaC), PCT_PODE)), podeP50 = podeBusca(0.5, percentilOrd(ordenar(folgaC), 0.5)), podeMes = percentilOrd(ordenar(folMesC), PCT_PODE);
+    podeP25 = Math.max(0, podeP25); podeP50 = Math.max(0, podeP50); podeMes = Math.max(0, podeMes);
     // tabela (percentis do saldo acumulado e da sobra)
     const tabela = [];
     for (let m = 0; m < N_MESES; m++) {
@@ -312,13 +343,14 @@
     let t2 = 'Faltar dinheiro em algum mês, mesmo sem caixinhas: ' + pct0(chanceDeficit);
     if (piorMes) t2 += '  ·  pior mês típico: ' + piorMes + ' ' + rs0(piorValor);
     else if (faltaP50 >= 1) t2 += '  ·  para cumprir: ' + rs0(faltaP50 / N_MESES) + '/mês a menos de consumo';
+    else if (podeP25 >= 1) t2 += '  ·  pode gastar a mais hoje: ' + rs0(podeP25) + ' (mediana ' + rs0(podeP50) + ') ou ' + rs0(podeMes) + '/mês';
     const alerta = faltaP50 >= 1 || chanceDeficit >= 0.1;
     if (chanceDeficit >= 0.5) {
       t2 = t1.replace('Caixinhas até ', 'Plano das caixinhas até ');
       t1 = piorMes ? 'Falta dinheiro: ' + rs0(piorValor) + ' em ' + piorMes + ' (saldo típico)  ·  chance ' + pct0(chanceDeficit)
         : 'Falta dinheiro até ' + fim + ': pior saldo típico ' + rs0(piorCenario) + '  ·  chance ' + pct0(chanceDeficit);
     }
-    return { fim, texto1: t1, texto2: t2, alerta, faltaP50, faltaP90, pctPlano, chanceDeficit, piorMes, piorValor, piorCenario, totPlano,
+    return { podeP25, podeP50, podeMes, fim, texto1: t1, texto2: t2, alerta, faltaP50, faltaP90, pctPlano, chanceDeficit, piorMes, piorValor, piorCenario, totPlano,
       s0, sobraCur, arrastoProx, restanteCur, restModelo, planTotal, nHist: nHistMeses, histIni, histFim, modeloOk, bt, tabela };
   }
 
