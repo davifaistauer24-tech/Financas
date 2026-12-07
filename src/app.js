@@ -167,6 +167,7 @@
     const root = $('#app');
     if (!E.mes) E.mes = E.hoje.slice(0, 7);
     let corpo = '';
+    if (E.dados && E.dados.gastos.length && !E.dados.temas && E.aba !== 'config') corpo += '<div class="msg" data-ir="config">Dados importados por uma versão anterior: importe o Gastos.xlsm de novo (Config) para trazer cartões, modelo do Ritmo, custo de vida e tema.</div>';
     if (avisoTxt) corpo += `<div class="msg" id="fecharAviso">${esc(avisoTxt)} <small>(toque para fechar)</small></div>`;
     if (!E.res && E.aba !== 'config') {
       corpo += `<div class="vazio painel"><p>Sem dados ainda.</p><p>Importe o Gastos.xlsm em Configurações${E.supa ? ' ou entre na sua conta para baixar da nuvem' : ''}.</p>
