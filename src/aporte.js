@@ -166,6 +166,21 @@
     (dados.carteiraRemessas = dados.carteiraRemessas || []).push({ data, enviado: r2(enviado), recebidoUsd: r2(recebidoUsd), cambioEfetivo: Math.round(efetivo * 1e4) / 1e4, cambioComercial: comercial, custoR: r2(custoR), custoPct: Math.round(custoR / enviado * 1e4) / 1e4, aporte: dados.carteiraPlano ? dados.carteiraPlano.nome : '' });
     return '';
   }
-  const api = { calcular, guardarPlano, pendentes, limparPlano, aportar, sincronizarGastos, registrarRemessa, ehExterior, custoRemessa, encherClasse };
+
+  // Notas dos ativos (questionário Ação/FII): nota = 2 × Sim − nº de perguntas
+  function ativosComQuestionario(dados) {
+    const C = dados.carteira; if (!C) return [];
+    const q = {}; (C.classes || []).forEach((c) => { q[String(c.classe).trim().toLowerCase()] = c.questionario; });
+    return C.ativos.filter((a) => a.ticker && /^(ação|fii)$/i.test(q[String(a.classe).trim().toLowerCase()] || '')).map((a) => ({ ticker: a.ticker, classe: a.classe, questionario: q[String(a.classe).trim().toLowerCase()], nota: a.nota }));
+  }
+  const perguntasDe = (dados, quest) => ((dados.carteira && dados.carteira.perguntas) || []).filter((p) => eqi(p.questionario, quest)).sort((a, b) => a.n - b.n).slice(0, 11);
+  function salvarRespostas(dados, ticker, quest, resp, hoje) {
+    const C = dados.carteira, perg = perguntasDe(dados, quest), n = perg.length; if (!C || !n) return 'Sem perguntas para este questionário.';
+    const sim = resp.slice(0, n).filter((x) => x === 'Sim').length;
+    (C.respostas = C.respostas || {})[ticker] = { questionario: quest, r: resp.concat(new Array(11).fill('')).slice(0, 11), em: hoje };
+    C.ativos.forEach((a) => { if (eqi(a.ticker, ticker)) a.nota = 2 * sim - n; });
+    return '';
+  }
+  const api = { ativosComQuestionario, perguntasDe, salvarRespostas, calcular, guardarPlano, pendentes, limparPlano, aportar, sincronizarGastos, registrarRemessa, ehExterior, custoRemessa, encherClasse };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Aporte = api;
 })(typeof window !== 'undefined' ? window : globalThis);
