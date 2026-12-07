@@ -713,3 +713,10 @@ console.log('cartão ritmo', JSON.stringify(res.ritmo.cartao));
       console.log('Correlação (app × planilha):', n, 'comparações,', f, 'diferenças |', c.periodo);
     }
   } }
+// Previsão dos meses fechados (modelo sem ver o próprio mês) × aba Previsão (Todos os meses: final, dia 10, dia 20)
+{ const P = require('../src/previsao.js'), ws = wb.Sheets['Previsão'], rows = ws ? XLSX.utils.sheet_to_json(ws, { header: 1, raw: true, defval: null }) : [];
+  const c0 = ws ? XLSX.utils.decode_range(ws['!ref']).s.c : 0, ih = rows.findIndex((r) => r.includes('Previsão dia 10')); let f = 0, n = 0;
+  if (ih >= 0) { const j = rows[ih].indexOf('Gasto final'); const MES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
+    for (let i = ih + 1; i < rows.length && rows[i][j - 1]; i++) { const t = String(rows[i][j - 1]).split('/'); const mes = t[1] + '-' + String(MES.indexOf(t[0]) + 1).padStart(2, '0'); const s = P.serieMes(dados, res, mes); if (!s || !s.fechado) continue;
+      [[s.final, rows[i][j]], [s.dia10, rows[i][j + 1]], [s.dia20, rows[i][j + 2]]].forEach(([a, b]) => { n++; if (typeof b !== 'number' || Math.abs(a - b) > 0.01) { f++; console.log('DIF previsão', mes, a, b); } }); } }
+  console.log('Previsão dos meses fechados:', n, 'comparações,', f, 'diferenças (erro médio difere ~0,1 ponto: dias congelados no histórico da planilha)'); }
