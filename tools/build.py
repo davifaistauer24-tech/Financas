@@ -2,13 +2,13 @@ import pathlib
 raiz = pathlib.Path(__file__).resolve().parent.parent
 src = raiz/'src'
 css = (src/'style.css').read_text()
-js = '\n'.join((src/f).read_text() for f in ['importer.js','engine.js','app.js'])
+js = '\n'.join((src/f).read_text() for f in ['importer.js','cartoes.js','engine.js','app.js'])
 html = f'''<!DOCTYPE html>
 <html lang="pt-BR">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#0f8b8d">
+<meta name="theme-color" content="#2F5D8A">
 <title>Minhas finanças</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230f8b8d'/%3E%3Cpath d='M14 44 L28 30 L36 38 L50 20' stroke='white' stroke-width='6' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
 <style>

@@ -21,6 +21,12 @@
     return '';
   }
 
+  // Serial do Excel com hora -> "aaaa-mm-ddThh:mm" (hora local da planilha, sem fuso)
+  function serialParaDataHora(v) {
+    if (typeof v !== 'number' || !isFinite(v)) return serialParaISO(v);
+    return new Date(Math.round((v - 25569) * 86400000)).toISOString().slice(0, 16);
+  }
+
   function mesTexto(v) {
     if (v === null || v === undefined || v === '') return '';
     if (typeof v === 'number') return serialParaISO(v).slice(0, 7);
@@ -108,7 +114,7 @@
       caixinhas.push({
         nome, criada: mesTexto(r[1]), ativa: txt(r[2]).trim() === 'Sim',
         saldoApp: typeof r[3] === 'number' ? r[3] : null, saldoEm: serialParaISO(r[4]),
-        meta: typeof r[5] === 'number' ? r[5] : null, tipo: txt(r[8]).trim(),
+        meta: typeof r[5] === 'number' ? r[5] : null, tipo: txt(r[8]).trim(), custoVida: txt(r[17]).trim(),
       });
     });
     const caixinhasPct = [];
@@ -155,10 +161,77 @@
     // Trocas de fase do Ritmo pela Projeção (nome oculto bd_FaseProj)
     let faseProj = '';
     const nomes = (wb.Workbook && wb.Workbook.Names) || [];
+    let mesesForaModelo = '';
+    const nomeTexto = (n) => { const m = String(n.Ref || '').match(/^"(.*)"$/); return m ? m[1] : ''; };
     nomes.forEach((n) => {
-      if (n.Name === 'bd_FaseProj') {
-        const m = String(n.Ref || '').match(/^"(.*)"$/);
-        if (m) faseProj = m[1];
+      if (n.Name === 'bd_FaseProj') faseProj = nomeTexto(n);
+      if (n.Name === 'cfg_MesesForaModelo') mesesForaModelo = nomeTexto(n);
+    });
+
+    // Modelo do Ritmo (Aux_ModeloRitmo, gravado pela Virada) e IPCA (Aux_Indices D:E)
+    let modeloRitmo = null;
+    const mr = linhas(aba('Aux_ModeloRitmo'), XLSX);
+    const rot = (t) => (mr.find((r) => txt(r[0]) === t) || [])[1];
+    const iTr = mr.findIndex((r) => txt(r[0]) === 'Trecho');
+    if (iTr >= 0 && mr.length >= iTr + 5 && num(rot('Versão')) === 1) {
+      const trechos = [];
+      for (let j = 0; j < 4; j++) {
+        const r = mr[iTr + 1 + j] || [];
+        trechos.push({ venc: Math.trunc(num(r[1])), erro: num(r[3]), q10: num(r[4]), q90: num(r[5]), lam: num(r[6]),
+          mae: r.slice(7, 14).map(num), peso: r.slice(14, 20).map(num), b: r.slice(20, 25).map(num),
+          mu: r.slice(25, 29).map(num), sd: r.slice(29, 33).map((x) => num(x) || 1) });
+      }
+      modeloRitmo = { versao: 1, calibradoEm: serialParaISO(rot('Calibrado em')), baseDe: txt(rot('Base de')), baseAte: txt(rot('Base até')),
+        meses: num(rot('Meses')), kz: num(rot('k da mistura')) || 30, trechos };
+    }
+    const ipca = [];
+    linhas(aba('Aux_Indices'), XLSX).slice(1).forEach((r) => {
+      const d = serialParaISO(r[3]);
+      if (d && typeof r[4] === 'number') ipca.push({ mes: d.slice(0, 7), pct: r[4] });
+    });
+
+    // Cartões (Aux_Cartoes): A:F pagamentos, H:L alocações, N:T conferências
+    let cartoes = null;
+    const ac = linhas(aba('Aux_Cartoes'), XLSX);
+    if (ac.length) {
+      cartoes = { pagamentos: [], alocacoes: [], conferencias: [] };
+      ac.slice(1).forEach((r) => {
+        if (txt(r[0]).trim()) cartoes.pagamentos.push({ cod: txt(r[0]).trim(), data: serialParaISO(r[1]), cartao: txt(r[2]).trim(), valor: num(r[3]), obs: txt(r[4]), gravadoEm: serialParaDataHora(r[5]) });
+        if (txt(r[7]).trim()) cartoes.alocacoes.push({ pg: txt(r[7]).trim(), id: txt(r[8]).trim(), valor: num(r[9]), snap: num(r[10]), em: serialParaDataHora(r[11]) });
+        if (typeof r[13] === 'number') cartoes.conferencias.push({ em: serialParaDataHora(r[13]), onde: txt(r[14]), banco: num(r[15]), plan: num(r[16]), dif: num(r[17]), sit: txt(r[18]), exp: txt(r[19]) });
+      });
+    }
+    // Temas (cada coluna é um tema; linhas = papéis) e o tema escolhido (Consolidado!Z1)
+    const temas = {};
+    const tm = linhas(aba('Temas'), XLSX);
+    const iCab = tm.findIndex((r) => txt(r[1]) === 'Papel');
+    if (iCab >= 0) {
+      const cab = tm[iCab];
+      for (let c = 3; c < cab.length; c++) {
+        const nome = txt(cab[c]).trim();
+        if (!nome || /^Column\d+$/.test(nome)) continue;
+        const t = {};
+        tm.slice(iCab + 1).forEach((r) => { const papel = txt(r[1]).trim(); if (papel && r[c] !== null && r[c] !== undefined) t[papel] = txt(r[c]).trim(); });
+        if (t.fundo && /^#[0-9a-f]{6}$/i.test(t.fundo)) temas[nome] = t;
+      }
+    }
+    const z1 = aba('Consolidado') && aba('Consolidado').Z1;
+    const tema = z1 && temas[txt(z1.v).trim()] ? txt(z1.v).trim() : '';
+
+    // Assinaturas (cadastro): Nome | Frequência | Ativa? | Dia | | Essencial?
+    const assinaturas = [];
+    linhas(aba('Assinaturas_Cadastro'), XLSX).slice(1).forEach((r) => {
+      const nome = txt(r[0]).trim();
+      if (nome) assinaturas.push({ nome, frequencia: txt(r[1]), ativa: txt(r[2]).trim() === 'Sim', dia: num(r[3]), essencial: txt(r[5]).trim() });
+    });
+    // Premissas do custo de vida: meses (cv_Meses) e ticket (lib_Extra)
+    let cvMeses = 6, ticket = 0;
+    nomes.forEach((n) => {
+      if (n.Name === 'cv_Meses') cvMeses = num(nomeTexto(n)) || 6;
+      if (n.Name === 'lib_Extra') {
+        const m = String(n.Ref || '').match(/^'?([^'!]+)'?!\$?([A-Z]+)\$?(\d+)$/);
+        const c = m && wb.Sheets[m[1]] && wb.Sheets[m[1]][m[2] + m[3]];
+        if (c && typeof c.v === 'number') ticket = c.v;
       }
     });
 
@@ -169,7 +242,7 @@
       versao: 1,
       importadoEm: new Date().toISOString(),
       gastos, renda, entradas: { ajuste, pago }, ganhos, caixinhas, caixinhasPct, planoCongelado,
-      percentuais, faseProj, caixinhasSaldo, acertos, avisos,
+      percentuais, faseProj, caixinhasSaldo, acertos, modeloRitmo, ipca, mesesForaModelo, cartoes, temas, tema, assinaturas, premissas: { cvMeses, ticket }, avisos,
     };
   }
 
