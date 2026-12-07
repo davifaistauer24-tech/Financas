@@ -694,3 +694,22 @@ console.log('cartão ritmo', JSON.stringify(res.ritmo.cartao));
   console.log('Aporte: invariantes (soma = aporte + rendimentos, mínimo),', f, 'falhas |', r.nAtivos, 'ativos, sobra', r.sobra); }
 // Pode gastar a mais × Projeção!Z13:Z15 (gravados 0 em 07/12: falta dinheiro no plano)
 { const Pj = require('../src/projecao.js'); const p = Pj.calcular(dados, res); const f = (p.podeP25 !== 0 ? 1 : 0) + (p.podeP50 !== 0 ? 1 : 0) + (Math.round(p.podeMes) !== 0 ? 1 : 0); console.log('Pode gastar a mais: 3 comparações,', f, 'diferenças'); }
+// Correlação calculada no app (Cotacoes.correlacao) × aba Carteira_Correlacao, usando os preços em R$ que a planilha guarda (BH:...)
+{ const Q = require('../src/cotacoes.js'), ws = wb.Sheets['Carteira_Correlacao'];
+  if (ws && dados.carteira && dados.carteira.correlacao) {
+    const rows = XLSX.utils.sheet_to_json(ws, { header: 1, raw: true, defval: null, range: XLSX.utils.decode_range(ws['!ref']).s.r });
+    const c0 = XLSX.utils.decode_range(ws['!ref']).s.c, col = (j) => 59 - c0 + j;      // BH = coluna 60 (índice 59)
+    const ih = rows.findIndex((r) => r[col(0)] === 'Mês'), hist = {};
+    if (ih >= 0) {
+      const dt = rows.slice(ih + 1).filter((r) => typeof r[col(0)] === 'number');
+      for (let j = 5; rows[ih][col(j)]; j++) { const t = String(rows[ih][col(j)]); const m = [], cc = []; dt.forEach((r) => { if (typeof r[col(j)] === 'number') { const d = new Date(Math.round((r[col(0)] - 25569) * 864e5)); m.push(d.toISOString().slice(0, 7)); cc.push(r[col(j)]); } }); hist[t] = { moeda: 'BRL', m, c: cc }; }
+      const ref = dados.carteira.correlacao, D2 = JSON.parse(JSON.stringify(dados)); D2.carteira.yahoo = {}; D2.carteira.ativos.forEach((a) => { D2.carteira.yahoo[a.ticker] = a.ticker; });
+      const c = Q.correlacao(D2, hist, hoje); let f = 0, n = 0;
+      const cmp = (a, b) => { n++; if (a === null || b === null ? a !== b : Math.abs(a - b) > 1e-6) f++; };
+      c.resumo.forEach((x, i) => cmp(x.v, ref.resumo[i].v));
+      c.ativos.forEach((a) => { const r = ref.ativos.find((x) => x.ativo === a.ativo); if (!r) { f++; return; } cmp(a.vol, r.vol); cmp(a.corr, r.corr); cmp(a.peso, r.peso); cmp(a.meses, r.meses); cmp(a.saltos, r.saltos); });
+      c.matCls.forEach((l, i) => l.forEach((v, j) => cmp(v, ref.matCls[i][j])));
+      (dados.carteira.classes || []).forEach((k) => { const i = c.classes.indexOf(k.classe); if (i >= 0 && k.risco !== null) cmp(c.parteRisco[i], k.risco); });
+      console.log('Correlação (app × planilha):', n, 'comparações,', f, 'diferenças |', c.periodo);
+    }
+  } }
