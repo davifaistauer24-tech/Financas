@@ -686,3 +686,9 @@ console.log('cartão ritmo', JSON.stringify(res.ritmo.cartao));
   esp.forEach((e, i) => { const l = x.linhas[i]; if (!l || l.item !== e[0] || l.situacao !== e[1] || l.cabe !== e[2]) { f++; console.log('DIF desejo', i, l); } });
   if (x.sobra !== 1265.03 || x.valLiberados !== 1899) { f++; console.log('DIF desejos resumo', x.sobra, x.valLiberados); }
   console.log('Desejos: 5 comparações,', f, 'diferenças'); }
+// Aporte (invariantes: sem plano gravado na planilha para comparar)
+{ const Ap = require('../src/aporte.js'); const c = dados.carteira.cfg; const r = Ap.calcular(dados, c); let f = 0;
+  const soma = r.linhas.reduce((s, l) => s + l.aporte, 0), esperado = c.aporte + c.rendBR;
+  if (r.erro || Math.abs(soma - esperado) > 0.05 + r.sobra) { f++; console.log('DIF aporte soma', soma, esperado, r.erro); }
+  if (r.linhas.some((l) => l.aporte < c.minimo)) { f++; console.log('DIF aporte abaixo do mínimo'); }
+  console.log('Aporte: invariantes (soma = aporte + rendimentos, mínimo),', f, 'falhas |', r.nAtivos, 'ativos, sobra', r.sobra); }

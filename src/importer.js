@@ -417,6 +417,12 @@
         }
         if (classes.length) out.carteira.classes = classes;
       }
+      // câmbio (tabela Moeda | Par | Manual | Taxa, à direita das classes) e parâmetros do aporte (K2:K6, N2:N3)
+      const cam = {}; const hm = ca.findIndex((r) => T(r[24]) === 'Moeda');
+      if (hm >= 0) for (let i = hm + 1; i < ca.length && !vazio(ca[i][24]); i++) { const v = typeof ca[i][26] === 'number' ? ca[i][26] : ca[i][27]; if (typeof v === 'number') cam[T(ca[i][24])] = v; }
+      const pn = (i, j) => (ca[i] && typeof ca[i][j] === 'number' ? ca[i][j] : null);
+      out.carteira.cambio = cam;
+      out.carteira.cfg = { aporte: pn(4, 10) || 0, minimo: pn(5, 10) === null ? 1 : pn(5, 10), rendBR: pn(1, 10) || 0, rendUS: pn(2, 10) || 0, minRem: pn(1, 13) === null ? 500 : pn(1, 13), minBTC: pn(2, 13) === null ? 200 : pn(2, 13) };
     }
     const cc = lin('Carteira_Compras'), hc = cc.findIndex((r) => T(r[1]) === 'Data' && T(r[2]) === 'Classe' && T(r[5]) === 'Valor R$');
     if (hc >= 0) {
