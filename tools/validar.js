@@ -720,3 +720,8 @@ console.log('cartão ritmo', JSON.stringify(res.ritmo.cartao));
     for (let i = ih + 1; i < rows.length && rows[i][j - 1]; i++) { const t = String(rows[i][j - 1]).split('/'); const mes = t[1] + '-' + String(MES.indexOf(t[0]) + 1).padStart(2, '0'); const s = P.serieMes(dados, res, mes); if (!s || !s.fechado) continue;
       [[s.final, rows[i][j]], [s.dia10, rows[i][j + 1]], [s.dia20, rows[i][j + 2]]].forEach(([a, b]) => { n++; if (typeof b !== 'number' || Math.abs(a - b) > 0.01) { f++; console.log('DIF previsão', mes, a, b); } }); } }
   console.log('Previsão dos meses fechados:', n, 'comparações,', f, 'diferenças (erro médio difere ~0,1 ponto: dias congelados no histórico da planilha)'); }
+// Gastos e receitas do semestre (ModuloGrafico3D) × Aux_Burndown!N:P
+{ const ws = wb.Sheets['Aux_Burndown'], MES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro']; let f = 0, n = 0;
+  const gs = {}, rc = {}; res.distribuicao.forEach((x) => { if (x.mes) gs[x.mes] = (gs[x.mes] || 0) + x.valor; }); res.base.r.forEach((x) => { if (x.ok) rc[x.mes] = (rc[x.mes] || 0) + x.valor; });
+  for (let r = 2; ws && ws['N' + r]; r++) { const m = hoje.slice(0, 4) + '-' + String(MES.indexOf(String(ws['N' + r].v)) + 1).padStart(2, '0'); [[gs[m] || 0, ws['O' + r].v], [rc[m] || 0, ws['P' + r].v]].forEach(([a, b]) => { n++; if (Math.abs(a - b) > 0.01) { f++; console.log('DIF semestre', m, a, b); } }); }
+  console.log('Semestre (gasto × receita):', n, 'comparações,', f, 'diferenças'); }

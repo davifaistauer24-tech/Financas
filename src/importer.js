@@ -460,6 +460,9 @@
       const compras = [];
       for (let i = hc + 1; i < cc.length; i++) { const r = cc[i]; if (typeof r[1] !== 'number') continue; compras.push({ data: serialParaISO(r[1]), classe: T(r[2]), ticker: T(r[3]), qtd: +r[4] || 0, valor: +r[5] || 0, aporte: T(r[6]) }); }
       out.carteiraCompras = compras;
+      // TabelaRendimentos (Aporte | Rend. R$ | Rend. US$): rendimentos usados em cada plano de aporte
+      const rr = []; cc.forEach((r, i) => { const j = r.findIndex((x) => T(x) === 'Aporte'); if (j >= 0 && T(r[j + 1]) === 'Rend. R$' && T(r[j + 2]) === 'Rend. US$') for (let k = i + 1; k < cc.length && T(cc[k][j]) !== ''; k++) rr.push({ aporte: T(cc[k][j]), rendBR: +cc[k][j + 1] || 0, rendUS: +cc[k][j + 2] || 0 }); });
+      out.carteiraRendimentos = rr;
     }
     // ---- Liberdade
     const li = lin('Liberdade');

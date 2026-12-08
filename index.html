@@ -819,6 +819,9 @@ window.addEventListener('DOMContentLoaded', function () {
       const compras = [];
       for (let i = hc + 1; i < cc.length; i++) { const r = cc[i]; if (typeof r[1] !== 'number') continue; compras.push({ data: serialParaISO(r[1]), classe: T(r[2]), ticker: T(r[3]), qtd: +r[4] || 0, valor: +r[5] || 0, aporte: T(r[6]) }); }
       out.carteiraCompras = compras;
+      // TabelaRendimentos (Aporte | Rend. R$ | Rend. US$): rendimentos usados em cada plano de aporte
+      const rr = []; cc.forEach((r, i) => { const j = r.findIndex((x) => T(x) === 'Aporte'); if (j >= 0 && T(r[j + 1]) === 'Rend. R$' && T(r[j + 2]) === 'Rend. US$') for (let k = i + 1; k < cc.length && T(cc[k][j]) !== ''; k++) rr.push({ aporte: T(cc[k][j]), rendBR: +cc[k][j + 1] || 0, rendUS: +cc[k][j + 2] || 0 }); });
+      out.carteiraRendimentos = rr;
     }
     // ---- Liberdade
     const li = lin('Liberdade');
@@ -6615,10 +6618,8 @@ window.addEventListener('DOMContentLoaded', function () {
   else root.TelaLiberdade = api;
 })(typeof window !== 'undefined' ? window : globalThis);
 
-// Carteira (porte do ModuloCarteira, só a parte sem cotação online): ativos por classe, alocação x meta, valor, compras e retorno.
-// O valor de cada ativo vem do xlsm (aba Carteira, coluna Valor R$) ou é digitado; o app não busca cotação.
-// Não portado: Calcular aporte (remessas ao exterior, mínimo por BTC, rendimentos parados), Correlação/risco e questionário de notas
-// (o risco % e a nota de cada ativo são os gravados na planilha, só leitura).
+// Carteira (porte do ModuloCarteira): ativos por classe, alocação x meta, valor, compras e retorno.
+// Valor de cada ativo: cotação automática (cotacoes.js), o do xlsm ou digitado. Aporte/remessas: aporte.js; Correlação: cotacoes.js.
 (function (root) {
   'use strict';
   const r2 = (x) => Math.round(x * 100) / 100;
@@ -8235,6 +8236,9 @@ window.addEventListener('DOMContentLoaded', function () {
   // grava o plano (para os botões "Aportar") e devolve o nome
   function guardarPlano(dados, res, p, hoje) {
     const nome = 'Aporte ' + hoje;
+    // GravarRendimentosPlano: rendimentos usados por este plano (substitui se já tinha)
+    dados.carteiraRendimentos = (dados.carteiraRendimentos || []).filter((r) => r.aporte !== nome);
+    if ((+p.rendBR || 0) || (+p.rendUS || 0)) dados.carteiraRendimentos.push({ aporte: nome, rendBR: +p.rendBR || 0, rendUS: +p.rendUS || 0 });
     dados.carteiraPlano = { nome, criado: hoje, linhas: res.linhas.map((l) => ({ ...l, feito: false })), rendBR: +p.rendBR || 0, rendUS: +p.rendUS || 0, extValor: res.extValor, extEnviar: res.extEnviar, sobra: res.sobra, semRemessa: res.semRemessa };
     return nome;
   }
@@ -8290,7 +8294,7 @@ window.addEventListener('DOMContentLoaded', function () {
   function ajustarExteriorAoRecebido(dados, plano, comercial) {
     const P = dados.carteiraPlano, C = dados.carteira; if (!P || P.nome !== plano) return false;
     const ext = (tk) => { const a = C.ativos.find((x) => eqi(x.ticker, tk)); return !!a && ehExterior(C, a); };
-    let chegou = (dados.carteiraRemessas || []).filter((r) => r.aporte === plano).reduce((t, r) => t + (+r.recebidoUsd || 0) * comercial, 0) + (+P.rendUS || 0) * comercial;
+    let chegou = (dados.carteiraRemessas || []).filter((r) => r.aporte === plano).reduce((t, r) => t + (+r.recebidoUsd || 0) * comercial, 0) + (dados.carteiraRendimentos || []).filter((r) => r.aporte === plano).reduce((t, r) => t + (+r.rendUS || 0), 0) * comercial;
     const ja = (dados.carteiraCompras || []).filter((c) => c.aporte === plano && ext(c.ticker)).reduce((t, c) => t + (+c.valor || 0), 0);
     const pend = P.linhas.filter((l) => !l.feito && l.aporte > 0 && ext(l.ticker));
     const tot = pend.reduce((t, l) => t + l.aporte, 0), alvo = chegou - ja;
@@ -8778,7 +8782,18 @@ window.addEventListener('DOMContentLoaded', function () {
     return null;
   }
   function salvarLocal() {
+    let antes = null; try { antes = localStorage.getItem(CHAVE_LOCAL); } catch (e) { /* */ }
+    backupDiario(antes);                                       // guarda como estava ANTES da 1ª mudança do dia
     try { localStorage.setItem(CHAVE_LOCAL, JSON.stringify(E.dados)); } catch (e) { aviso('Não deu para salvar neste navegador: ' + e.message); }
+  }
+  // Backup automático (ModuloSeguranca): 1 cópia por dia neste navegador, guarda as 5 mais recentes
+  const CHAVE_BKP = 'financas.backups';
+  function backupsLista() { try { return JSON.parse(localStorage.getItem(CHAVE_BKP) || '[]'); } catch (e) { return []; } }
+  function backupDiario(antes) {
+    const dia = hojeISO(); let L = backupsLista(); if (L.length && L[0].dia === dia) return;
+    let d = null; try { d = antes ? JSON.parse(antes) : null; } catch (e) { d = null; } if (!d || !d.gastos || !d.gastos.length) return;
+    L.unshift({ dia, n: d.gastos.length, dados: d }); L = L.slice(0, 5);
+    while (L.length) { try { localStorage.setItem(CHAVE_BKP, JSON.stringify(L)); return; } catch (e) { L.pop(); } }
   }
   function mudou() {
     E.dados.atualizadoEm = new Date().toISOString();
@@ -9548,7 +9563,9 @@ window.addEventListener('DOMContentLoaded', function () {
   function telaMensal() {
     const R = E.res, mesHoje = E.hoje.slice(0, 7);
     let h = `<div class="painel"><h2>Painel mensal (cascata)</h2><div class="det" style="margin-bottom:6px">Toque em Ajuste para editar.${R.cartoes ? ' O Pago vem do painel Cartões e conta.' : ' Toque em Pago para editar.'}</div><div class="rolar"><table><tr><th>Mês</th><th>Renda</th><th>Separado</th><th>Saldo ant.</th><th>Ajuste ✎</th><th>Disponível</th><th>Consumo</th><th>Arrasto</th><th>Sobra</th><th>Assin.</th><th>BTG</th><th>Nubank</th><th>Pago ✎</th><th>Fatura</th><th>Para consumo</th></tr>`;
-    R.painel.forEach((l) => {
+    const fpm = E.fPainel || '', iniF = fpm === 'futuro' ? mesHoje : fpm === '3m' ? Motor.somaMes(mesHoje, -3) : fpm === '6m' ? Motor.somaMes(mesHoje, -6) : fpm === 'ano' ? mesHoje.slice(0, 4) + '-01' : '';
+    h = h.replace('<h2>Painel mensal (cascata)</h2>', '<h2>Painel mensal (cascata)</h2><div class="filtros">' + [['', 'Tudo'], ['ano', 'Desde jan'], ['6m', '6m atrás'], ['3m', '3m atrás'], ['futuro', 'Daqui em diante']].map(([k, t]) => `<button class="${fpm === k ? 'ativo' : ''}" data-pmf="${k || 'tudo'}">${t}</button>`).join('') + '</div>');
+    R.painel.filter((l) => !iniF || l.mes >= iniF).forEach((l) => {
       const cls = l.mes === mesHoje ? 'atual' : l.mes > mesHoje ? 'futuro' : '';
       h += `<tr class="${cls}"><td>${mesCurto(l.mes)}</td><td>${brl(l.renda)}</td><td>${brl(l.separado)}</td><td>${brl(l.saldoAnterior)}</td>
         <td class="clicavel" data-ajuste="${l.mes}" style="cursor:pointer;text-decoration:underline dotted">${l.ajuste !== null ? brl2(l.ajuste) : '·'}</td>
@@ -9558,6 +9575,11 @@ window.addEventListener('DOMContentLoaded', function () {
         <td>${brl(l.faturaEsperada)}</td><td>${brl(l.paraConsumo)}</td></tr>`;
     });
     h += '</table></div></div>';
+    // gastos e receitas do semestre (ModuloGrafico3D: Distribuição pelo mês de impacto × Renda pela data; só meses com lançamento)
+    { const a = E.mes.slice(0, 4), s1 = +E.mes.slice(5, 7) <= 6, ms = []; for (let m = s1 ? 1 : 7; m <= (s1 ? 6 : 12); m++) ms.push(a + '-' + String(m).padStart(2, '0'));
+      const gs = {}, rc = {}; R.distribuicao.forEach((x) => { if (x.mes) gs[x.mes] = (gs[x.mes] || 0) + x.valor; }); R.base.r.forEach((x) => { if (x.ok) rc[x.mes] = (rc[x.mes] || 0) + x.valor; });
+      const lin = ms.filter((m) => gs[m] !== undefined || rc[m] !== undefined), mx = Math.max(1, ...lin.map((m) => Math.max(gs[m] || 0, rc[m] || 0)));
+      if (lin.length) h += `<div class="painel"><h2>Gastos e receitas · ${s1 ? '1º' : '2º'} semestre de ${a}</h2><div class="rolar"><table><tr><th>Mês</th><th>Gasto</th><th>Receita</th><th></th></tr>${lin.map((m) => `<tr><td>${mesCurto(m)}</td><td>${brl(gs[m] || 0)}</td><td>${brl(rc[m] || 0)}</td><td style="min-width:120px"><div style="height:6px;background:var(--gasto,var(--ruim));width:${(100 * (gs[m] || 0) / mx).toFixed(1)}%"></div><div style="height:6px;margin-top:2px;background:var(--bom);width:${(100 * (rc[m] || 0) / mx).toFixed(1)}%"></div></td></tr>`).join('')}</table></div></div>`; }
     // plano futuro
     h += '<div class="painel"><h2>Plano futuro (ainda não lançado)</h2><div class="rolar"><table><tr><th>Mês</th><th>Investir previsto</th><th>Caixinhas previstas</th><th>% caixinhas</th></tr>';
     Object.keys(R.plano).sort().forEach((k) => {
@@ -9574,6 +9596,7 @@ window.addEventListener('DOMContentLoaded', function () {
     h += `<section class="painel"><h2>Dados</h2>${E.dados && E.dados.gastos.length ? `<p>${E.dados.gastos.length} gastos e ${E.dados.renda.length} rendas${E.dados.importadoEm ? ' · importado em ' + dataBR(E.dados.importadoEm.slice(0, 10)) : ''}.</p>` : '<p>Nenhum dado ainda.</p>'}
       <div class="seg"><button class="btn pri" id="btImportar">Importar Gastos.xlsm</button><button class="btn" id="btBackup">Baixar backup (.json)</button><button class="btn" id="btRestaurar">Restaurar backup</button></div>
       <p>Importar substitui todos os dados do app pelos da planilha.</p>
+      ${(() => { const L = backupsLista(); return L.length ? `<p>Cópias automáticas neste aparelho (1 por dia): <select class="campo" id="selBkp">${L.map((b, i) => `<option value="${i}">${dataBR(b.dia)} · ${b.n} gastos</option>`).join('')}</select> <button class="btn" id="btVoltarBkp">Voltar para esta cópia</button></p>` : ''; })()}
       <input type="file" id="arqXlsm" hidden><input type="file" id="arqJson" accept=".json,application/json" hidden></section>`;
     if (E.dados && E.dados.gastos.length) h += '<section class="painel"><h2>Virada do mês</h2><p>Fechamento do mês, "foi gasto?", plano congelado e recalibração do Ritmo.</p><div class="seg"><button class="btn" data-ir="virada">Abrir a Virada do mês</button></div></section><section class="painel"><h2>Caixinhas</h2><p>Saldo do app, aportes (marcar a transferência), Planejar % e gasto pago por caixinha.</p><div class="seg"><button class="btn" data-ir="caixinhas">Abrir as Caixinhas</button></div></section>' + secaoAssinaturas() + secaoPlanejados();
     h += '<section class="painel"><h2>Nuvem (Supabase)</h2>';
@@ -9814,7 +9837,7 @@ window.addEventListener('DOMContentLoaded', function () {
   document.addEventListener('click', async (ev) => {
     const tt = ev.target.closest('[data-tmes],[data-tcard]');
     if (tt) { E.tendSel = tt.dataset.tmes || tt.dataset.tcard; render(); return; }
-    const t = ev.target.closest('[data-cx],[data-ass],[data-plan],[data-ctdif],[data-selp],[data-pacao],[data-ct],[data-ctaba],[data-ctop],[data-pg],[data-dir],[data-an],[data-es],[data-pa],[data-temaacao],[data-co],[data-cot],[data-pv],[data-ini],[data-ac],[data-ds],[data-ap],[data-pl],[data-cv],[data-irmes],[data-ano],[data-ir],[data-mes],[data-lista],[data-filtro],[data-gasto],[data-renda],[data-ajuste],[data-pago],[data-acao],#fecharAviso,#ctMsg,button');
+    const t = ev.target.closest('[data-cx],[data-ass],[data-plan],[data-ctdif],[data-selp],[data-pacao],[data-ct],[data-ctaba],[data-ctop],[data-pg],[data-dir],[data-an],[data-es],[data-pa],[data-pmf],[data-temaacao],[data-co],[data-cot],[data-pv],[data-ini],[data-ac],[data-ds],[data-ap],[data-pl],[data-cv],[data-irmes],[data-ano],[data-ir],[data-mes],[data-lista],[data-filtro],[data-gasto],[data-renda],[data-ajuste],[data-pago],[data-acao],#fecharAviso,#ctMsg,button');
     if (!t) return;
     if (t.id === 'fecharAviso') { avisoTxt = ''; render(); return; }
     if (t.id === 'ctMsg') { E.ct.msg = ''; render(); return; }
@@ -9826,6 +9849,7 @@ window.addEventListener('DOMContentLoaded', function () {
     if (t.dataset.cx) { if (TelaCaixinhas.acao(ctxVirada(), t.dataset.cx, t)) return; }
     if (t.dataset.vir) { TelaVirada.acao(ctxVirada(), t.dataset.vir); return; }
     if (t.dataset.ass !== undefined) { abrirAssinatura(+t.dataset.ass); return; }
+    if (t.dataset.pmf) { ev.preventDefault(); E.fPainel = t.dataset.pmf === 'tudo' ? '' : t.dataset.pmf; render(); return; }
     if (t.dataset.temaacao) {
       ev.preventDefault(); const tm = temaAtual(), T = E.dados.temas;
       if (t.dataset.temaacao === 'copiar') { const nome = prompt('Nome do tema novo:', tm.nome + ' (meu)'); if (nome && !T[nome]) { T[nome] = JSON.parse(JSON.stringify(tm.t || {})); try { localStorage.setItem(CHAVE_TEMA, nome); } catch (e) { /* */ } } }
@@ -9881,6 +9905,7 @@ window.addEventListener('DOMContentLoaded', function () {
       case 'btImportar': $('#arqXlsm').click(); break;
       case 'btBackup': baixarBackup(); break;
       case 'btRestaurar': $('#arqJson').click(); break;
+      case 'btVoltarBkp': { const b = backupsLista()[+$('#selBkp').value]; if (b && confirm('Voltar os dados para a cópia de ' + dataBR(b.dia) + '? O que mudou depois dela se perde (baixe um backup antes, se quiser).')) { E.dados = b.dados; Auto.log(E.dados, 'Voltou para a cópia automática de ' + b.dia); mudou(); aplicarTema(); } break; }
       case 'btSupaSalvar': {
         let url = $('#supaUrl').value.trim(), key = $('#supaKey').value.trim();
         try { url = new URL(url).origin; } catch (e) { url = ''; }

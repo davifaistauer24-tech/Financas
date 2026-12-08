@@ -118,6 +118,9 @@
   // grava o plano (para os botões "Aportar") e devolve o nome
   function guardarPlano(dados, res, p, hoje) {
     const nome = 'Aporte ' + hoje;
+    // GravarRendimentosPlano: rendimentos usados por este plano (substitui se já tinha)
+    dados.carteiraRendimentos = (dados.carteiraRendimentos || []).filter((r) => r.aporte !== nome);
+    if ((+p.rendBR || 0) || (+p.rendUS || 0)) dados.carteiraRendimentos.push({ aporte: nome, rendBR: +p.rendBR || 0, rendUS: +p.rendUS || 0 });
     dados.carteiraPlano = { nome, criado: hoje, linhas: res.linhas.map((l) => ({ ...l, feito: false })), rendBR: +p.rendBR || 0, rendUS: +p.rendUS || 0, extValor: res.extValor, extEnviar: res.extEnviar, sobra: res.sobra, semRemessa: res.semRemessa };
     return nome;
   }
@@ -173,7 +176,7 @@
   function ajustarExteriorAoRecebido(dados, plano, comercial) {
     const P = dados.carteiraPlano, C = dados.carteira; if (!P || P.nome !== plano) return false;
     const ext = (tk) => { const a = C.ativos.find((x) => eqi(x.ticker, tk)); return !!a && ehExterior(C, a); };
-    let chegou = (dados.carteiraRemessas || []).filter((r) => r.aporte === plano).reduce((t, r) => t + (+r.recebidoUsd || 0) * comercial, 0) + (+P.rendUS || 0) * comercial;
+    let chegou = (dados.carteiraRemessas || []).filter((r) => r.aporte === plano).reduce((t, r) => t + (+r.recebidoUsd || 0) * comercial, 0) + (dados.carteiraRendimentos || []).filter((r) => r.aporte === plano).reduce((t, r) => t + (+r.rendUS || 0), 0) * comercial;
     const ja = (dados.carteiraCompras || []).filter((c) => c.aporte === plano && ext(c.ticker)).reduce((t, c) => t + (+c.valor || 0), 0);
     const pend = P.linhas.filter((l) => !l.feito && l.aporte > 0 && ext(l.ticker));
     const tot = pend.reduce((t, l) => t + l.aporte, 0), alvo = chegou - ja;

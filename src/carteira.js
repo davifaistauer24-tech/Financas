@@ -1,7 +1,5 @@
-// Carteira (porte do ModuloCarteira, só a parte sem cotação online): ativos por classe, alocação x meta, valor, compras e retorno.
-// O valor de cada ativo vem do xlsm (aba Carteira, coluna Valor R$) ou é digitado; o app não busca cotação.
-// Não portado: Calcular aporte (remessas ao exterior, mínimo por BTC, rendimentos parados), Correlação/risco e questionário de notas
-// (o risco % e a nota de cada ativo são os gravados na planilha, só leitura).
+// Carteira (porte do ModuloCarteira): ativos por classe, alocação x meta, valor, compras e retorno.
+// Valor de cada ativo: cotação automática (cotacoes.js), o do xlsm ou digitado. Aporte/remessas: aporte.js; Correlação: cotacoes.js.
 (function (root) {
   'use strict';
   const r2 = (x) => Math.round(x * 100) / 100;
