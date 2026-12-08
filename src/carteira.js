@@ -59,7 +59,60 @@
   }
   const r2000 = (x) => Math.round(x * 1e6) / 1e6;
 
-  const api = { calcular, definirValor, registrarCompra };
+  // ---------- cadastro (na planilha, células da aba Carteira) ----------
+  const Cot = () => (typeof module !== 'undefined' && module.exports ? require('./cotacoes.js') : root.Cotacoes);
+  const qtdDe = (a) => (a.qtd !== undefined ? +a.qtd || 0 : +a.qtdInicial || 0);
+  function garantirClasse(C, nome) {
+    C.classes = C.classes || [];
+    let c = C.classes.find((x) => eqi(x.classe, nome));
+    if (!c) { c = { classe: String(nome).trim(), meta: 0, questionario: '', fracao: true, risco: null }; C.classes.push(c); }
+    return c;
+  }
+  // Ativo novo: valor = digitado (ou qtd × preço na próxima cotação)
+  function novoAtivo(dados, x) {
+    const C = dados.carteira; if (!C) return 'Sem carteira importada.';
+    const tk = String(x.ticker || '').trim().toUpperCase(), cl = String(x.classe || '').trim();
+    if (!tk) return 'Digite o ticker.';
+    if (!cl) return 'Escolha ou digite a classe.';
+    if (C.ativos.some((a) => eqi(a.ticker, tk))) return 'Esse ticker já está na carteira.';
+    const qtd = isFinite(x.qtd) && x.qtd >= 0 ? x.qtd : 0, valor = isFinite(x.valor) && x.valor >= 0 ? r2(x.valor) : 0;
+    garantirClasse(C, cl);
+    C.ativos.push({ classe: (C.classes.find((c) => eqi(c.classe, cl)) || {}).classe || cl, ticker: tk, qtdInicial: 0, valorManual: '', valor, qtd, nota: null, digitado: valor > 0 });
+    somarTotal(C);
+    return '';
+  }
+  // Quantidade à mão (venda, desdobramento): o valor acompanha pelo último preço conhecido
+  function definirQtd(dados, ticker, qtd) {
+    const C = dados.carteira; if (!C) return false;
+    const a = C.ativos.find((x) => eqi(x.ticker, ticker)); if (!a || !(qtd >= 0)) return false;
+    const antes = qtdDe(a), f = a.preco > 0 ? Cot().fatorMoeda(C.cambio || {}, a.moeda || 'BRL') : 0;
+    if (a.preco > 0 && f > 0) a.valor = r2(qtd * a.preco * f);
+    else if (antes > 0) a.valor = r2((+a.valor || 0) * qtd / antes);
+    a.qtd = r2000(qtd);
+    somarTotal(C);
+    return true;
+  }
+  function removerAtivo(dados, ticker) {
+    const C = dados.carteira; if (!C) return false;
+    const n = C.ativos.length; C.ativos = C.ativos.filter((a) => !eqi(a.ticker, ticker)); somarTotal(C);
+    return C.ativos.length < n;
+  }
+  function trocarClasse(dados, ticker, classe) {
+    const C = dados.carteira, a = C && C.ativos.find((x) => eqi(x.ticker, ticker)); if (!a || !String(classe || '').trim()) return false;
+    a.classe = garantirClasse(C, classe).classe; return true;
+  }
+  // Meta da classe (fração 0–1); classe nova entra com a meta dada
+  function definirMeta(dados, classe, meta) {
+    const C = dados.carteira; if (!C || !(meta >= 0 && meta <= 1) || !String(classe || '').trim()) return false;
+    garantirClasse(C, classe).meta = Math.round(meta * 1e6) / 1e6; return true;
+  }
+  function removerClasse(dados, classe) {
+    const C = dados.carteira; if (!C) return 'Sem carteira.';
+    if (C.ativos.some((a) => eqi(a.classe, classe))) return 'A classe ainda tem ativos: mova ou remova os ativos antes.';
+    C.classes = (C.classes || []).filter((c) => !eqi(c.classe, classe)); return '';
+  }
+
+  const api = { calcular, definirValor, registrarCompra, novoAtivo, definirQtd, removerAtivo, trocarClasse, definirMeta, removerClasse };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.Carteira = api;
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -170,6 +170,50 @@
     (dados.assinaturas || []).forEach((c) => { if (mesmaAss(c.nome, nome)) c.ativa = false; });
     return inativasPendentes(dados, hoje);
   }
+
+  // ConferirAssinaturas: só aponta (não muda nada)
+  function conferirAssinaturas(dados) {
+    const cad = new Map(), out = { dup: [], orf: [], conf: [], cad: [] };
+    (dados.assinaturas || []).forEach((c) => { const n = String(c.nome || '').trim(); if (!n) return; const k = chaveAss(n); if (cad.has(k)) out.cad.push(n + ' (linhas repetidas no cadastro)'); else cad.set(k, n); });
+    (dados.assinaturasConfig || []).forEach((c) => { const n = String(c.nome || '').trim(); if (n && !cad.has(chaveAss(n))) out.conf.push(n + ' (preço de ' + c.vig + ')'); });
+    const porMes = new Map(), orf = new Map();
+    dados.gastos.forEach((g) => {
+      if (!ehAss(g) || !/^\d{4}-\d{2}-\d{2}/.test(g.data || '')) return;
+      const n = String(g.desc || '').trim(), k = chaveAss(n), km = k + '|' + g.data.slice(0, 7);
+      porMes.set(km, (porMes.get(km) || 0) + 1);
+      if (porMes.get(km) === 2) out.dup.push(n + ' em ' + g.data.slice(5, 7) + '/' + g.data.slice(0, 4));
+      if (!cad.has(k)) orf.set(n, (orf.get(n) || 0) + 1);
+    });
+    orf.forEach((q, n) => out.orf.push(n + ': ' + q + ' lançamento(s)'));
+    return out;
+  }
+  const COBRANCAS_ANO = { Mensal: 12, Trimestral: 4, Semestral: 2, Anual: 1 };
+  // Visão do mês (RecarregarLista + ObterTotalAssinaturasMes do frm_GerenciarAssinaturas)
+  function visaoMes(dados, mes, hoje) {
+    const lanc = new Map(); let total = 0, cobrado = 0, qtd = 0;
+    dados.gastos.forEach((g) => {
+      if (!ehAss(g) || String(g.data || '').slice(0, 7) !== mes || !String(g.desc || '').trim()) return;
+      const v = +g.valor || 0; total += v; qtd++; if (g.data <= hoje) cobrado += v;
+      const k = chaveAss(g.desc), x = lanc.get(k);
+      if (x) { x.valor += v; x.n++; } else lanc.set(k, { dia: +g.data.slice(8, 10), valor: v, n: 1 });
+    });
+    const vistos = new Set(), linhas = []; let totalAno = 0, nAtivas = 0;
+    (dados.assinaturas || []).forEach((c, idx) => {
+      const nome = String(c.nome || '').trim(), k = chaveAss(nome); if (!nome || vistos.has(k)) return;
+      const ativa = (dados.assinaturas || []).some((x) => chaveAss(x.nome) === k && x.ativa);
+      if (!ativa && !lanc.has(k)) return;
+      vistos.add(k);
+      const atual = valorAssinatura(dados, nome, mes), l = lanc.get(k), pv = primeiraVigencia(dados, nome);
+      let quando = l ? 'dia ' + l.dia + (l.n > 1 ? ' · ' + l.n + 'x no mês' : '') : 'sem cobrança no mês';
+      if (pv > mes) quando = 'dia ' + diaCobranca(c.dia) + ' · de ' + pv.slice(5, 7) + '/' + pv.slice(2, 4);
+      if (!ativa) quando += ' · desativada';
+      const ano = atual * (COBRANCAS_ANO[c.frequencia] || 12);
+      if (ativa) { totalAno += ano; nAtivas++; }
+      linhas.push({ idx, nome, frequencia: c.frequencia, valor: l ? l.valor : atual, quando, ano, ativa });
+    });
+    linhas.sort((a, b) => b.ano - a.ano);
+    return { linhas, total: r2(total), cobrado: r2(cobrado), qtd, totalAno, nAtivas };
+  }
   // Primeira cobrança prevista pelo ciclo antigo depois do último lançamento (ProximaCobrancaPrevista)
   function proximaCobrancaPrevista(dados, nome) {
     const c = (dados.assinaturas || []).find((x) => mesmaAss(x.nome, nome)); if (!c) return '';
@@ -428,7 +472,7 @@
     atualizar, log, TIPOS, INTERVALO,
     chaveAss, mesmaAss, gerarAssinaturas, valorAssinatura, listarAssinaturas, inativasPendentes, apagarIndices, renomearAssinatura,
     novaAssinatura, editarAssinatura, desativarAssinatura, reativarAssinatura, proximaCobrancaPrevista,
-    lista, valorMes, dataNoMesItem, realizadoMeses, compromissoMes, sincronizarPlanejados, provisoesVencidas, provisaoResolver, provisaoPrazo,
+    lista, conferirAssinaturas, visaoMes, valorMes, dataNoMesItem, realizadoMeses, compromissoMes, sincronizarPlanejados, provisoesVencidas, provisaoResolver, provisaoPrazo,
     dicaSemResposta, salvarItem, removerItem, definirMes, tagReal,
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;

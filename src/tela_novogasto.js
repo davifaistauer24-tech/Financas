@@ -72,13 +72,14 @@
       q('#ngDica').textContent = s ? s.dica : '';
       pintar();
     }
-    let lista = [];
+    let lista = [], idx = 0;
+    const marcar = () => q('#ngSug').querySelectorAll('button').forEach((b, k) => b.classList.toggle('on', k === idx));
     function mostrarSugestoes() {
       const t = el('desc').value;
       lista = X.sugestoes(H, t);
       if (lista.length === 1 && lista[0].toLowerCase() === t.trim().toLowerCase()) lista = [];
       q('#ngSug').innerHTML = lista.map((x, i) => `<button type="button" data-sug="${i}">${esc(x)}</button>`).join('');
-      q('#ngSug').hidden = !lista.length;
+      q('#ngSug').hidden = !lista.length; idx = 0; marcar();
     }
     function fecharSugestoes() { lista = []; q('#ngSug').hidden = true; }
     function aplicar(desc) {
@@ -97,7 +98,8 @@
 
     el('desc').addEventListener('input', () => { grupo(); sugerir(); mostrarSugestoes(); });
     el('desc').addEventListener('keydown', (ev) => {
-      if (ev.key === 'Enter') { ev.preventDefault(); if (lista.length) aplicar(lista[0]); else el('valor').focus(); }
+      if ((ev.key === 'ArrowDown' || ev.key === 'ArrowUp') && lista.length) { ev.preventDefault(); idx = (idx + (ev.key === 'ArrowDown' ? 1 : lista.length - 1)) % lista.length; marcar(); }
+      else if (ev.key === 'Enter') { ev.preventDefault(); if (lista.length) aplicar(lista[idx] || lista[0]); else el('valor').focus(); }
       else if (ev.key === 'Escape' && lista.length) { ev.preventDefault(); fecharSugestoes(); }
     });
     el('desc').addEventListener('blur', () => setTimeout(fecharSugestoes, 200));

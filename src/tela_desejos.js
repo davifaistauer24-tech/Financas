@@ -6,7 +6,7 @@
   const rs = (v) => 'R$ ' + nf.format(v);
   const dBR = (iso) => (iso ? iso.slice(8, 10) + '/' + iso.slice(5, 7) + '/' + iso.slice(2, 4) : '');
   const st = { f: { item: '', valor: '', prio: 'Média', obs: '' }, msg: '' };
-  const ler = (s) => { s = String(s || '').trim(); return s === '' ? NaN : +s.replace(/\./g, '').replace(',', '.'); };
+  const ler = (s) => root.Motor.lerValor(s);
   function tela(C) {
     const E = C.E, esc = C.esc; if (!E.res) return '';
     const x = De().calcular(E.dados, E.res, E.hoje), f = st.f;

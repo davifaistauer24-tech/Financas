@@ -8,7 +8,7 @@
   const nf0 = new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 0 }), nf2 = new Intl.NumberFormat('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   const n0 = (v) => nf0.format(v), rs = (v) => (v < 0 ? '−R$ ' : 'R$ ') + nf2.format(Math.abs(v));
   const p0 = (x) => Math.round(x * 100) + '%', sg = (v) => (v > 0 ? '+' : v < 0 ? '−' : '') + n0(Math.abs(v));
-  const ler = (s) => { s = String(s || '').trim(); return s === '' ? NaN : +s.replace(',', '.'); };
+  const ler = (s) => root.Motor.lerValor(s);
   const mm = (k) => ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'][+k.slice(5, 7) - 1] + '/' + k.slice(2, 4);
   const ultimo = (k) => { let a = +k.slice(0, 4), m = +k.slice(5, 7) - 1; if (m < 1) { m = 12; a--; } return a + '-' + String(m).padStart(2, '0'); };
   const volta = '<a href="#" class="so-mobile" data-ir="mais">‹ Mais</a>';
@@ -90,7 +90,7 @@
     h += `<div class="msg" style="cursor:default"><b>Nova regra</b><div class="filtros"><input class="campo" data-esin="clschave" value="${esc(chave)}" placeholder="Palavra-chave">
       <label><input type="checkbox" data-esin="clsexata"${st.clsExata ? ' checked' : ''}> Exata</label>
       <input class="campo" list="gruposLista2" data-esin="clsgrupo" placeholder="Grupo" value="${esc(st.clsGrupo || '')}"><datalist id="gruposLista2">${grupos.map((g) => `<option value="${esc(g)}">`).join('')}</datalist>
-      <button class="btn pri" data-es="clssalvar">Salvar regra</button></div>
+      <button class="btn pri" data-es="clssalvar">Salvar regra</button><button class="btn" data-es="clsso" title="Grava &quot;grupo: X&quot; nas Observações só dos lançamentos desta descrição, sem criar regra">Só nestes</button><button class="btn" data-es="clspular" title="Vai para a próxima descrição sem mudar nada">Pular</button></div>
       <div class="det">${pv.itens.length ? `Pegaria ${pv.itens.length} descrição(ões), ${pv.qtd} lançamento(s), R$ ${n0(pv.total)}: ${pv.itens.slice(0, 6).map((x) => esc(x.descricao) + ' (' + esc(x.grupoAtual) + ')').join(', ')}` : 'Nenhuma descrição casa com essa palavra.'}</div>
       ${st.clsMsg ? `<div class="det ruim">${esc(st.clsMsg)}</div>` : ''}</div>`;
     return h;
@@ -110,8 +110,10 @@
       <div class="msg" style="cursor:default"><b>Nova regra</b><div class="filtros"><input class="campo" data-esin="rchave" placeholder="Palavra-chave" value="${esc(st.rChave || '')}">
       <input class="campo" list="gruposLista3" data-esin="rgrupo" placeholder="Grupo" value="${esc(st.rGrupo || '')}"><datalist id="gruposLista3">${grupos.map((g) => `<option value="${esc(g)}">`).join('')}</datalist>
       <label><input type="checkbox" data-esin="rexata"${st.rExata ? ' checked' : ''}> Exata</label><button class="btn pri" data-es="rnova">Adicionar</button></div></div>`;
-    const ord = lista.map((r, i) => ({ r, i })).sort((a, b) => a.r.grupo.localeCompare(b.r.grupo, 'pt') || a.r.chave.localeCompare(b.r.chave, 'pt'));
-    h += tabela(['Palavra-chave', 'Grupo', 'Tipo', ''], ord.map((x) => [esc(x.r.chave), esc(x.r.grupo), esc(x.r.tipo || 'Contém'), `<button class="btn peq" data-es="rdel:${x.i}">Excluir</button>`]));
+    const usos = G.usosDasRegras(D), nUso = (r) => usos.get(Es().normTxt(r.chave)) || 0;
+    h += `<div class="filtros"><button class="${st.rSemUso ? '' : 'ativo'}" data-es="rver">Todas</button><button class="${st.rSemUso ? 'ativo' : ''}" data-es="rver">Sem uso (${lista.filter((r) => !nUso(r)).length})</button></div>`;
+    const ord = lista.map((r, i) => ({ r, i })).filter((x) => !st.rSemUso || !nUso(x.r)).sort((a, b) => a.r.grupo.localeCompare(b.r.grupo, 'pt') || a.r.chave.localeCompare(b.r.chave, 'pt'));
+    h += tabela(['Palavra-chave', 'Grupo', 'Tipo', 'Decide', ''], ord.map((x) => [esc(x.r.chave), esc(x.r.grupo), esc(x.r.tipo || 'Contém'), nUso(x.r), `<button class="btn peq" data-es="rdel:${x.i}">Excluir</button>`]));
     return h;
   }
 
@@ -132,6 +134,13 @@
       const chave = st.clsChave !== undefined && st.clsChave !== null ? st.clsChave : Es().normTxt(st.clsSel), er = G.salvarRegra(D, -1, chave, st.clsGrupo, st.clsExata);
       st.clsMsg = er; if (!er) { st.clsChave = null; st.clsSel = ''; C.mudou(); } else C.render(); return true;
     }
+    if (a === 'clsso' || a === 'clspular') {
+      const fila = G.filaSemGrupo(D, C.E.res), k = Math.max(0, fila.findIndex((x) => x.descricao === st.clsSel)), sel = fila[k]; if (!sel) return true;
+      if (a === 'clspular') { st.clsSel = (fila[k + 1] || fila[0]).descricao; st.clsChave = null; st.clsMsg = ''; C.render(); return true; }
+      const g = String(st.clsGrupo || '').trim(); if (!g) { st.clsMsg = 'Escolha ou digite um grupo.'; C.render(); return true; }
+      G.moverLinhas(D, sel.linhas, g); st.clsMsg = ''; st.msg = '"' + sel.descricao + '" → ' + g + ' só nestes ' + sel.linhas.length + ' lançamento(s).'; st.clsSel = ''; st.clsChave = null; C.mudou(); return true;
+    }
+    if (a === 'rver') { st.rSemUso = !st.rSemUso; C.render(); return true; }
     if (a === 'rnova') { const er = G.salvarRegra(D, -1, st.rChave, st.rGrupo, st.rExata); st.msg = er || 'Regra salva.'; if (!er) { st.rChave = ''; C.mudou(); } else C.render(); return true; }
     if (a === 'cnova') { const pal = String(st.cPal || '').trim(), tp = String(st.cTipo || '').trim(); if (!pal || !tp) { st.msg = 'Preencha palavra e tipo.'; C.render(); return true; } (D.carroPalavras = D.carroPalavras || []).push({ palavra: pal, tipo: tp }); st.cPal = ''; st.msg = 'Palavra adicionada.'; C.mudou(); return true; }
     if (a === 'cdel') { D.carroPalavras.splice(+rest, 1); st.msg = 'Palavra excluída.'; C.mudou(); return true; }

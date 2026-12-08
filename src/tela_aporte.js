@@ -4,7 +4,7 @@
   const Ap = () => (typeof module !== 'undefined' && module.exports ? require('./aporte.js') : root.Aporte);
   const nf = new Intl.NumberFormat('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   const rs = (v) => 'R$ ' + nf.format(v);
-  const ler = (s) => { s = String(s === undefined || s === null ? '' : s).trim(); return s === '' ? NaN : +s.replace(/\./g, '').replace(',', '.'); };
+  const ler = (s) => root.Motor.lerValor(s);
   const st = { nota: '', resp: [], msg: '', f: null, q: {}, rem: { env: '', rec: '' }, ext: false };
   function cfg(D) { if (!st.f) { const c = (D.carteira && D.carteira.cfg) || {}; st.f = { aporte: c.aporte || '', minimo: c.minimo === undefined ? 1 : c.minimo, rendBR: c.rendBR || '', rendUS: c.rendUS || '', minRem: c.minRem === undefined ? 500 : c.minRem, minBTC: c.minBTC === undefined ? 200 : c.minBTC }; } return st.f; }
   function tela(C) {

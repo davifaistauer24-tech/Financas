@@ -57,9 +57,36 @@
     a.situacao = PERDOADO; a.quando = hoje;
     a.hist = (a.hist || '') + ' ' + br(hoje) + (a.tipo === RECEBER ? ' perdoado (não pagou) ' : ' ela perdoou ') + 'R$ ' + fl.toFixed(2).replace('.', ',') + ';';
   }
+  // AcEditar: muda o registro (não o gasto); valor não fica abaixo do já acertado; tipo só muda sem pagamento
+  function editar(d, id, x, hoje) {
+    const a = lista(d).find((y) => y.id === id); if (!a) return 'Registro não encontrado (foi apagado?).';
+    const desc = String(x.desc || '').trim(), pessoa = String(x.pessoa || '').trim(), valor = r2(+x.valor), tipo = x.tipo || a.tipo;
+    if (!(valor > 0)) return 'Valor precisa ser maior que zero.';
+    if (!pessoa) return 'Falta o nome da pessoa.';
+    if (!desc) return 'Falta a descrição.';
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(x.data || '')) return 'Data: dd/mm/aaaa.';
+    if (valor < (a.acertado || 0) - 0.004) return 'Já foram acertados R$ ' + (a.acertado || 0).toFixed(2).replace('.', ',') + ': o valor não pode ser menor.';
+    if (tipo !== a.tipo && (a.acertado || 0) > 0.004) return 'Já tem pagamento registrado: o tipo (Me devem / Eu devo) não pode mudar.';
+    const m = [], f = (v) => 'R$ ' + v.toFixed(2).replace('.', ',');
+    if (tipo !== a.tipo) m.push('tipo ' + a.tipo + ' > ' + tipo);
+    if (x.data !== a.data) m.push('data ' + br(a.data) + ' > ' + br(x.data));
+    if (desc !== a.desc) m.push('descrição ' + a.desc + ' > ' + desc);
+    if (pessoa !== a.pessoa) m.push('pessoa ' + a.pessoa + ' > ' + pessoa);
+    if (Math.abs(valor - a.valor) > 0.004) m.push('valor ' + f(a.valor) + ' > ' + f(valor));
+    if (!m.length) return '';
+    let sit = a.situacao;
+    if (sit === ABERTO && a.acertado > 0.004 && a.acertado >= valor - 0.004) sit = PAGO;
+    else if (sit === PAGO && valor > a.acertado + 0.004) sit = ABERTO;
+    const mudouChave = x.data !== a.data || desc !== a.desc;
+    Object.assign(a, { tipo, data: x.data, desc, pessoa, valor });
+    if (sit !== a.situacao) { a.situacao = sit; if (sit === PAGO && !a.quando) a.quando = hoje; if (sit === ABERTO) a.quando = ''; m.push('agora ' + sit); }
+    if (!String(a.prec || '').trim() && mudouChave) a.prec = precisavaDoGasto(d, a.data, a.desc);
+    a.hist = (a.hist || '') + ' ' + br(hoje) + ' editado: ' + m.join(', ') + ';';
+    return '';
+  }
   function excluir(d, id) { d.acertos = lista(d).filter((a) => a.id !== id); }
   // lançamento de gasto ligado ao acerto (pessoa/Eu devo); "temGasto" = existe compra com mesma data/desc/valor
   function semGasto(d) { return lista(d).filter((a) => !d.gastos.some((g) => g.data === a.data && +g.valor > 0 && String(g.desc || '').trim().toLowerCase() === a.desc.toLowerCase())); }
-  const api = { RECEBER, PAGAR, ABERTO, PAGO, PERDOADO, falta, aberto, perdoadoTotal, textoNaConta, pessoas, novo, quitar, perdoar, excluir, semGasto, precisavaDoGasto };
+  const api = { RECEBER, PAGAR, ABERTO, PAGO, PERDOADO, falta, aberto, perdoadoTotal, textoNaConta, pessoas, novo, editar, quitar, perdoar, excluir, semGasto, precisavaDoGasto };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Acertos = api;
 })(typeof window !== 'undefined' ? window : globalThis);

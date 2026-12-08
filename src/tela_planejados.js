@@ -5,14 +5,23 @@
   const Au = () => (typeof module !== 'undefined' && module.exports ? require('./auto.js') : root.Auto);
   const nf = new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 0 });
   const MES = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
-  const st = { ano: 0, msg: '', edit: '', val: '', rej: '0', destino: 0 };
-  const ler = (s) => { s = String(s === undefined || s === null ? '' : s).trim(); return s === '' ? NaN : +s.replace(/\./g, '').replace(',', '.'); };
+  const st = { ano: 0, msg: '', edit: '', val: '', rej: '0', destino: 0, real: false };
+  const ler = (s) => root.Motor.lerValor(s);
   function tela(C) {
     const E = C.E, esc = C.esc; if (!E.res) return '';
     if (!st.ano) { st.ano = +E.hoje.slice(0, 4); st.destino = st.ano + 1; }
     const M = PA().mapa(E.dados, st.ano);
-    let h = `<div class="sl"><a href="#" class="so-mobile" data-ir="mais">‹ Mais</a><h1 class="sl-t">Planejados de ${st.ano}</h1><div class="filtros"><button data-pa="ano:-1">‹</button><button data-pa="ano:1">›</button> <button data-pa="novo">+ Novo planejado</button></div>`;
+    let h = `<div class="sl"><a href="#" class="so-mobile" data-ir="mais">‹ Mais</a><h1 class="sl-t">Planejados de ${st.ano}</h1><div class="filtros"><button class="${st.real ? '' : 'ativo'}" data-pa="ver:plan">Planejado</button><button class="${st.real ? 'ativo' : ''}" data-pa="ver:real" title="O que foi gasto de verdade em cada mês (aba Gastos, pela palavra do item)">Realizado</button> <button data-pa="ano:-1">‹</button><button data-pa="ano:1">›</button> <button data-pa="novo">+ Novo planejado</button></div>`;
     if (st.msg) h += `<div class="det">${esc(st.msg)}</div>`;
+    if (st.real) {
+      const its = PA().itensAtivos ? PA().itensAtivos(E.dados) : Au().lista(E.dados), R = Au().realizadoMeses(E.dados, its, st.ano + '-01', st.ano + '-12');
+      const ms = Array.from({ length: 12 }, (_, k) => st.ano + '-' + String(k + 1).padStart(2, '0'));
+      const lin = its.map((it) => ({ it, v: ms.map((m) => R[m + '|' + it.id] || 0) })).filter((x) => x.v.some((v) => Math.abs(v) >= 0.5));
+      h += '<div class="rolagem"><table><tr><th>Item</th>' + MES.map((m) => `<th>${m}</th>`).join('') + '<th>Total</th></tr>' +
+        lin.map((x) => `<tr><td>${esc(x.it.nome)}</td>${x.v.map((v) => `<td>${Math.abs(v) >= 0.5 ? nf.format(v) : ''}</td>`).join('')}<td><b>${nf.format(x.v.reduce((a, b) => a + b, 0))}</b></td></tr>`).join('') +
+        `<tr><td><b>Total</b></td>${ms.map((m) => `<td>${nf.format(lin.reduce((a, x) => a + (R[m + '|' + x.it.id] || 0), 0))}</td>`).join('')}<td></td></tr></table></div><p class="peq">Gasto real de cada item, achado pela palavra do item na descrição ou nas observações (sem parcelas e sem as provisões).</p></div>`;
+      return h;
+    }
     h += '<div class="rolagem"><table><tr><th>Item</th>' + MES.map((m) => `<th>${m}</th>`).join('') + '<th>Total</th></tr>' +
       M.linhas.map((l) => `<tr><td><a href="#" data-plan="${l.id}">${esc(l.nome)}</a>${l.ativo ? '' : ' (inativo)'}</td>` + l.meses.map((x) => `<td${x.mudado ? ' style="font-weight:700"' : ''}><a href="#" data-pa="cel:${l.id}|${x.mes}|${x.valor}">${x.valor ? nf.format(x.valor) : '·'}</a></td>`).join('') + `<td>${nf.format(l.total)}</td></tr>`).join('') +
       `<tr><td><b>Total</b></td>${M.porMes.map((v) => `<td>${nf.format(v)}</td>`).join('')}<td><b>${nf.format(M.total)}</b></td></tr></table></div><p class="peq">Toque num valor para mudar só aquele mês (negrito = mudado à mão). Vazio volta à regra do item.</p>`;
@@ -25,6 +34,7 @@
   function entrada(C, el) { st[el.dataset.pain] = el.dataset.pain === 'destino' ? +el.value : el.value; }
   function acao(C, v) {
     const p = v.split(':'), a = p[0], r = p.slice(1).join(':'), E = C.E, D = E.dados;
+    if (a === 'ver') { st.real = r === 'real'; C.render(); return true; }
     if (a === 'ano') { st.ano += +r; st.destino = st.ano + 1; st.edit = ''; C.render(); return true; }
     if (a === 'novo') { C.abrirPlanejado(null); return true; }
     if (a === 'cel') { const [id, mes, val] = r.split('|'); st.edit = id + '|' + mes; st.val = +val ? String(+val).replace('.', ',') : ''; C.render(); return true; }

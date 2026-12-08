@@ -986,7 +986,25 @@
     return res;
   }
 
-  const api = { projetarFimDoMes, modeloRitmoPrever, taxaRitmo, roundXL, chancePassarDe, calcular, cascata, tipoMovimento, ehParcela, natureza, caixinhaQuePagou, tagPlanejado, somaMes, diasNoMes, r2, mesDe };
+  // LerValorTexto: "1.234" = mil e pouco; "12.5" = doze e meio; NaN se não der para ler
+  function lerValor(s) {
+    let t = String(s === undefined || s === null ? '' : s).trim().replace(/US\$|R\$|\$|%|\s| /g, '').replace(/−/g, '-');
+    let neg = false;
+    if (t.length > 2 && t[0] === '(' && t.endsWith(')')) { neg = true; t = t.slice(1, -1); }
+    if (t[0] === '-') { neg = !neg; t = t.slice(1); }
+    if (!t || /[^0-9.,]/.test(t)) return NaN;
+    const v = t.lastIndexOf(','), p = t.lastIndexOf('.');
+    if (v >= 0 && p >= 0) t = v > p ? t.replace(/\./g, '').replace(',', '.') : t.replace(/,/g, '');
+    else if (v >= 0) { if (t.split(',').length > 2) return NaN; t = t.replace(',', '.'); }
+    else if (p >= 0) {
+      if (t.length - p - 1 === 3 && +t.slice(0, t.indexOf('.')) > 0) t = t.replace(/\./g, '');
+      else if (t.split('.').length > 2) return NaN;
+    }
+    const n = Number(t);
+    return isFinite(n) ? (neg ? -n : n) : NaN;
+  }
+
+  const api = { lerValor, projetarFimDoMes, modeloRitmoPrever, taxaRitmo, roundXL, chancePassarDe, calcular, cascata, tipoMovimento, ehParcela, natureza, caixinhaQuePagou, tagPlanejado, somaMes, diasNoMes, r2, mesDe };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.Motor = api;
 })(typeof window !== 'undefined' ? window : globalThis);
