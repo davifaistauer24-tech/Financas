@@ -1411,6 +1411,21 @@ html[data-estilo=bolha] .hero { box-shadow: 0 24px 40px -22px var(--acento); }
 
 .vr-anel b { display: flex; align-items: baseline; justify-content: center; align-content: center; gap: 1px; } .vr-anel b small { font-size: 12.5px; font-weight: 700; color: var(--sub); padding: 0; align-self: auto; }
 .vr-anel { display: grid; place-items: center; } .vr-anel b { top: 50%; transform: translateY(-1px); }
+
+/* ===== v0.23 Estratificação ===== */
+.es-abas { margin: 4px 0 10px; } .es-hero { display: block; } .es-comp { height: 18px; } .es-pend { display: flex; flex-wrap: wrap; gap: 6px; }
+.es-gl { display: grid; gap: 7px; } .es-g { display: grid; grid-template-columns: minmax(100px, 170px) minmax(0, 1fr) 46px 62px; gap: 10px; align-items: center; font-size: 13px; text-decoration: none; color: var(--txt); padding: 2px 4px; border-radius: 8px; animation: exEntra .35s both; transition: background .15s; } a.es-g:hover { background: var(--campo); } .es-g:not(.top) { opacity: .62; }
+.es-n { display: flex; align-items: center; gap: 6px; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-weight: 600; } .es-n i { width: 9px; height: 9px; border-radius: 50%; flex: none; }
+.es-b { display: flex; height: 14px; border-radius: 7px; overflow: hidden; transform-origin: left; animation: shW .8s cubic-bezier(.3, 1.1, .4, 1) both; min-width: 3px; } .es-b i { display: block; } .es-b .ess { background: var(--acento); } .es-b .esc { background: var(--aviso); } .es-b .fix { background: color-mix(in srgb, var(--txt) 40%, var(--card)); }
+.es-g em { font-style: normal; font-weight: 700; text-align: right; font-variant-numeric: tabular-nums; } .es-g u { text-decoration: none; font-size: 11.5px; color: var(--sub); text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; } .es-g u.sobe { color: var(--ruim); } .es-g u.cai { color: var(--bom); }
+.es-corte { display: flex; align-items: center; gap: 8px; font-size: 11px; color: var(--aviso); font-weight: 800; } .es-corte::before, .es-corte::after { content: ''; flex: 1; border-top: 1.5px dashed var(--aviso); opacity: .6; } .es-corte span { white-space: nowrap; }
+.es-curva { width: 100%; height: 74px; display: block; background: var(--campo); border-radius: 11px; }
+.es-nat { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; } .es-nc { position: relative; display: grid; gap: 2px; padding: 12px 12px 12px 18px; border-radius: 13px; background: var(--campo); animation: exEntra .4s both; overflow: hidden; } .es-nc > i { position: absolute; left: 0; top: 0; bottom: 0; width: 6px; } .es-nc span { font-size: 12.5px; color: var(--sub); font-weight: 700; } .es-nc b { font-size: 21px; letter-spacing: -.02em; } .es-nc small { color: var(--sub); font-size: 12px; }
+.es-pc .vr-fb .pl { opacity: .9; } .es-pc { height: 140px; }
+.es-pp { display: grid; gap: 8px; } .es-pi { display: grid; grid-template-columns: 84px minmax(0, 1fr) 44px; gap: 10px; align-items: center; font-size: 13px; } .es-pi em { font-style: normal; font-weight: 700; text-align: right; } .es-pi em.ruim { color: var(--ruim); } .es-pb { height: 10px; border-radius: 5px; background: color-mix(in srgb, var(--txt) 8%, var(--card)); overflow: hidden; } .es-pb i { display: block; height: 100%; border-radius: 5px; transform-origin: left; animation: shW .7s both; }
+@media (max-width: 640px) { .es-g { grid-template-columns: minmax(84px, 112px) minmax(0, 1fr) 40px 50px; gap: 8px; } }
+@media (prefers-reduced-motion: reduce) { .es-g, .es-b, .es-nc, .es-pb i { animation: none !important; } }
+.es-abas, .sh-det > .ex-vis { overflow-x: auto; scrollbar-width: none; max-width: 100%; } .es-abas::-webkit-scrollbar, .sh-det > .ex-vis::-webkit-scrollbar { display: none; } .es-abas button, .sh-det > .ex-vis button { flex: none; }
 </style>
 <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js" defer></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js" defer></script>
@@ -1422,7 +1437,7 @@ html[data-estilo=bolha] .hero { box-shadow: 0 24px 40px -22px var(--acento); }
 <dialog id="dlg"></dialog>
 <script>
 window.addEventListener('DOMContentLoaded', function () {
-window.VERSAO_APP = 'v0.23 · 08/12 06:31';
+window.VERSAO_APP = 'v0.23 · 08/12 06:35';
 // Ferramentas comuns dos gráficos do app: curva suave, linha vertical que segue o mouse/dedo com os valores,
 // dica flutuante (data-tip) e animações de entrada. Sem dependência do resto do app.
 (function (root) {
@@ -9139,43 +9154,86 @@ window.VERSAO_APP = 'v0.23 · 08/12 06:31';
   function tabela(cab, linhas) {
     return `<div class="rolagem"><table><tr>${cab.map((c) => `<th>${c}</th>`).join('')}</tr>${linhas.map((l) => `<tr>${l.map((c) => `<td>${c}</td>`).join('')}</tr>`).join('')}</table></div>`;
   }
-  const abas = [['resumo', 'Estratificação'], ['explorar', 'Explorar grupos'], ['classificar', 'Classificar'], ['regras', 'Regras'], ['carro', 'Carro']];
+  const abas = [['resumo', 'Visão geral'], ['explorar', 'Explorar'], ['classificar', 'Classificar'], ['regras', 'Regras'], ['carro', 'Palavras']];
 
   function tela(C) {
     const E = C.E, esc = C.esc; if (!E.res) return '';
-    let h = `<div class="sl">${volta}<h1 class="sl-t">Estratificação dos gastos</h1><div class="filtros">${abas.map((a) => `<button class="${st.aba === a[0] ? 'ativo' : ''}" data-es="aba:${a[0]}">${a[1]}</button>`).join('')}</div>`;
-    if (st.msg) h += `<div class="det">${esc(st.msg)}</div>`;
+    let h = `<div class="sl"><div class="sh-top"><h1 class="sl-t">Estratificação</h1>${st.aba === 'resumo' ? `<button class="sh-gear ${st.cfg ? 'on' : ''}" data-es="cfg" aria-label="Período">${GEAR}</button>` : ''}</div><div class="ex-vis lb-abas es-abas">${abas.map((a) => `<button class="${st.aba === a[0] ? 'ativo' : ''}" data-es="aba:${a[0]}">${a[1]}</button>`).join('')}</div>`;
+    if (st.msg) h += `<div class="msg">${esc(st.msg)}</div>`;
     h += st.aba === 'resumo' ? resumo(C) : st.aba === 'explorar' ? explorar(C) : st.aba === 'classificar' ? classificar(C) : st.aba === 'carro' ? carroCfg(C) : regras(C);
     return h + '</div>';
   }
 
+  // ---------- Visão geral: gráficos interativos, texto mínimo ----------
+  const PAL = ['#2F6FD0', '#2E8B57', '#C77C12', '#6A4CB8', '#1C8C93', '#C93A64', '#4B6170', '#B8860B', '#7A5C3E', '#5C8A2E'];
+  const GEAR = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>';
+  const VIS = [['grupos', 'Grupos'], ['desc', 'Itens'], ['nat', 'Natureza'], ['plano', 'Plano'], ['carro', 'Carro']];
+  const COR_N = { Essencial: 'var(--acento)', Escolha: 'var(--aviso)', 'Fixo/Parcelas': 'color-mix(in srgb, var(--txt) 40%, var(--card))' };
+  st.vis = 'grupos'; st.cfg = false; st.sg = '';
+
   function resumo(C) {
-    const E = C.E, esc = C.esc, e = Es().calcular(E.dados, E.res, E.hoje, st.meses || 0);
-    let h = `<div class="det">Consumo e assinaturas pela data da compra, ${mm(e.mesIni)} a ${mm(ultimo(e.mesFim))}. Tendência = média mensal de ${mm(e.mesMeio)} em diante menos a dos meses anteriores.
-      Meses completos: <input class="campo" size="3" inputmode="numeric" data-esin="meses" value="${e.nMeses}"></div>`;
-    h += `<div class="kpis sl-kpis"><div class="kpi"><div class="rot">Média por mês</div><div class="val">${n0(e.kpis.mediaMes)}</div></div>
-      <div class="kpi"><div class="rot">Essencial por mês</div><div class="val">${n0(e.kpis.essencialMes)}</div></div>
-      <div class="kpi"><div class="rot">Escolha por mês</div><div class="val">${n0(e.kpis.escolhaMes)}</div></div>
-      <div class="kpi"><div class="rot">Pendências</div><div class="val">${e.pendQ} · ${e.semQ}</div><div class="det">sem "Precisava?" · sem grupo</div></div></div>`;
-    h += `<h3>Por grupo${e.nTopG ? `: ${e.nTopG} de ${e.grupos.length} grupos somam 80% (valores por mês)` : ' (valores por mês)'}</h3>` + tabela(['Grupo', 'Total', 'Essencial', 'Escolha', 'Fixo/Parcelas', '%', '% acum.', 'Vezes', 'Tendência', 'Sinal'],
-      e.grupos.map((g, i) => [(i < e.nTopG ? '<b>' + esc(g.grupo) + '</b>' : esc(g.grupo)), n0(g.total), n0(g.essencial), n0(g.escolha), n0(g.fixo), p0(g.pct), p0(g.acum), g.vezes, sg(g.tendencia), esc(g.sinal)]));
-    h += `<h3>Por descrição (Pareto)${e.nCorteD ? `: ${e.nCorteD} de ${e.nDesc} somam 80% (valores por mês)` : ''}</h3>` + tabela(['Descrição', 'Grupo', 'Natureza', 'R$/mês', 'Vezes', 'Ticket médio', '%', '% acum.'],
-      e.pareto.map((p) => [esc(p.descricao), esc(p.grupo), esc(p.natureza), n0(p.mes), p.vezes, n0(p.ticket), p0(p.pct), p0(p.acum)]));
-    h += '<h3>Por natureza</h3>' + tabela(['Natureza', 'R$/mês', '%', 'O que fazer'], e.naturezas.map((x) => [esc(x.natureza), n0(x.mes), p0(x.pct), esc(x.dica)]));
-    h += '<h3>Tamanho dos gastos</h3>' + tabela(['Faixa', 'Lançamentos', 'R$ total', '% do valor'], e.faixas.map((x) => [esc(x.faixa), x.qtd, n0(x.total), p0(x.pct)]));
-    h += '<h3>Plano do dia 1 × realizado</h3><div class="det">% = gastei ÷ plano congelado</div>' + tabela(['Mês', 'Plano', 'Gastei', 'Diferença', 'Investir', 'Caixinhas', 'Fixos', 'Essencial', 'Escolha'],
-      e.planoRealizado.map((x) => [mm(x.mes) + (x.atual ? ' (parcial)' : ''), n0(x.plano), n0(x.gastei), sg(x.dif), ...x.pcts.map((p) => (p === null ? '' : p0(p)))]));
-    const c = e.carro;
-    h += `<h3>Carro: ${mm(c.mesIni)} a ${mm(c.meses[11].mes)}</h3>`;
-    if (!c.temPalavras) h += '<div class="det">Sem palavras-chave do carro (aba Carro_Config): reimporte o Gastos.xlsm.</div>';
-    else {
-      h += `<div class="det"><b>R$ ${n0(c.mesMedio)} por mês · R$ ${n0(c.total)} em 12 meses${c.pctSalario !== null ? ' · ' + (c.pctSalario * 100).toFixed(1).replace('.', ',') + '% do salário' : ''}</b><br>Seguro anual pago à vista entra no mês do pagamento; a média de 12 meses já dilui.</div>`;
-      h += tabela(['Tipo', 'R$/mês', '12 meses', '%', 'Lançamentos'], c.tipos.map((x) => [esc(x.tipo), n0(x.mes), n0(x.total), p0(x.pct), x.qtd]));
-      h += '<h4>Carro por mês</h4>' + tabela(['Mês', 'Total', 'Combust.', 'Outros'], c.meses.map((x) => [mm(x.mes), n0(x.total), n0(x.combustivel), n0(x.outros)]));
-      h += '<h4>O que entrou como carro</h4><div class="det">Algo errado? Troque a palavra na aba Carro_Config da planilha e reimporte.</div>' + tabela(['Descrição', 'Tipo', 'Palavra', 'Vezes', 'Total'], c.auditoria.map((x) => [esc(x.descricao), esc(x.tipo), esc(x.palavra), x.vezes, n0(x.total)]));
-    }
-    if (e.pendQ > 0) h += `<div class="det">Precisava? vazio: ${e.pendQ} lançamento(s), R$ ${n0(e.pendV)}. Em Lançamentos, responda Sim ou Não.</div>`;
-    if (e.semQ > 0) h += '<h3>Sem grupo</h3>' + tabela(['Descrição', 'Vezes', 'R$ total'], e.semGrupo.map((x) => [esc(x.descricao), x.vezes, n0(x.total)]));
+    const E = C.E, esc = C.esc, e = Es().calcular(E.dados, E.res, E.hoje, st.meses || 0), media = e.kpis.mediaMes || 1;
+    const fixo = Math.max(0, media - e.kpis.essencialMes - e.kpis.escolhaMes);
+    let h = '';
+    if (st.cfg) h += `<section class="sh-cfg"><div class="sh-ct"><b>Período</b><button class="sh-x" data-es="cfg" aria-label="Fechar">×</button></div><label class="sh-c" style="max-width:220px"><span>Meses completos considerados (2 a 24)</span><input class="campo-am" inputmode="numeric" data-esin="meses" value="${e.nMeses}"></label><p class="sh-nota">Consumo e assinaturas pela data da compra, ${mm(e.mesIni)} a ${mm(ultimo(e.mesFim))}. Tendência = média mensal de ${mm(e.mesMeio)} em diante menos a dos meses anteriores.</p></section>`;
+    h += `<section class="lb-hero es-hero"><div class="lb-nums"><div class="lb-em"><small>Gasto por mês · ${mm(e.mesIni)} a ${mm(ultimo(e.mesFim))}</small><b>${rs(media)}</b></div>
+      <div class="sh-comp es-comp"><i style="flex:${e.kpis.essencialMes};background:var(--acento)" data-tip="Essencial · ${rs(e.kpis.essencialMes)}/mês"></i><i style="flex:${e.kpis.escolhaMes};background:var(--aviso);animation-delay:.1s" data-tip="Escolha · ${rs(e.kpis.escolhaMes)}/mês"></i><i style="flex:${fixo};background:color-mix(in srgb, var(--txt) 38%, var(--card));animation-delay:.2s" data-tip="Fixo e parcelas · ${rs(fixo)}/mês"></i></div>
+      <div class="sh-leg"><span><i style="background:var(--acento)"></i>essencial ${n0(e.kpis.essencialMes)}</span><span><i style="background:var(--aviso)"></i>escolha ${n0(e.kpis.escolhaMes)}</span><span><i style="background:color-mix(in srgb, var(--txt) 38%, var(--card))"></i>fixo ${n0(fixo)}</span></div>
+      ${e.pendQ + e.semQ > 0 ? `<div class="es-pend">${e.pendQ ? `<a href="#" class="vr-chip e1" data-ir="lancamentos"><b>${e.pendQ}</b> sem “Precisava?”</a>` : ''}${e.semQ ? `<a href="#" class="vr-chip e1" data-es="aba:classificar"><b>${e.semQ}</b> sem grupo</a>` : ''}</div>` : ''}</div></section>`;
+    h += `<section class="sh-det"><div class="ex-vis lb-abas">${VIS.map(([k, t]) => `<button class="${st.vis === k ? 'ativo' : ''}" data-es="vis:${k}">${t}</button>`).join('')}</div>`;
+    if (st.vis === 'grupos') h += vGrupos(C, e);
+    else if (st.vis === 'desc') h += vDesc(C, e);
+    else if (st.vis === 'nat') h += vNat(C, e);
+    else if (st.vis === 'plano') h += vPlano(C, e);
+    else h += vCarro(C, e);
+    return h + '</section>';
+  }
+
+  function vGrupos(C, e) {
+    const esc = C.esc, mx = Math.max(...e.grupos.map((g) => g.total), 1), tmx = Math.max(...e.grupos.map((g) => Math.abs(g.tendencia)), 1);
+    let h = `<div class="sh-dt"><h2>Por grupo</h2><span class="sh-chip" data-tip="Os grupos acima da linha somam 80% do gasto">${e.nTopG} de ${e.grupos.length} = 80%</span></div><div class="es-gl">`;
+    e.grupos.forEach((g, i) => {
+      if (e.nTopG && i === e.nTopG) h += '<div class="es-corte"><span>80% do gasto</span></div>';
+      const t = g.tendencia, sub = t > 0.5 ? 'sobe' : t < -0.5 ? 'cai' : '';
+      h += `<a href="#" class="es-g ${i < e.nTopG ? 'top' : ''}" style="animation-delay:${Math.min(i, 14) * 30}ms" data-es="exp:${esc(g.grupo)}" data-tip="<b>${esc(g.grupo)}</b><br>${n0(g.total)}/mês · ${p0(g.pct)} (acum. ${p0(g.acum)})<br>${g.vezes} lançamentos${g.sinal ? '<br>' + esc(g.sinal) : ''}"><span class="es-n"><i style="background:${PAL[i % PAL.length]}"></i>${esc(g.grupo)}</span><div class="es-b" style="width:${g.total / mx * 100}%"><i class="ess" style="flex:${g.essencial}"></i><i class="esc" style="flex:${g.escolha}"></i><i class="fix" style="flex:${g.fixo}"></i></div><em>${n0(g.total)}</em><u class="${sub}">${sub ? (t > 0 ? '▲' : '▼') + ' ' + n0(Math.abs(t)) : ''}</u></a>`;
+    });
+    return h + '</div><div class="sh-leg"><span><i style="background:var(--acento)"></i>essencial</span><span><i style="background:var(--aviso)"></i>escolha</span><span><i style="background:color-mix(in srgb, var(--txt) 40%, var(--card))"></i>fixo</span><span>▲ sobe · ▼ cai (R$/mês)</span><span>toque para ver os lançamentos</span></div>';
+  }
+
+  function vDesc(C, e) {
+    const esc = C.esc, L = e.pareto.slice(0, 14), mx = Math.max(...L.map((x) => x.mes), 1);
+    // curva do Pareto: quanto os maiores somam
+    const W = 300, H = 74, pts = e.pareto.map((p, i) => [i / Math.max(1, e.pareto.length - 1) * W, H - p.acum * (H - 6) - 3]);
+    const corte = e.nCorteD ? e.nCorteD / Math.max(1, e.pareto.length - 1) * W : null;
+    let h = `<div class="sh-dt"><h2>Maiores descrições</h2><span class="sh-chip" data-tip="Quantas descrições somam 80% do gasto">${e.nCorteD} de ${e.nDesc} = 80%</span></div>
+      <svg viewBox="0 0 ${W} ${H}" class="es-curva" preserveAspectRatio="none"><path d="M0,${H - 3} ${pts.map((q) => 'L' + q[0].toFixed(1) + ',' + q[1].toFixed(1)).join(' ')}" fill="none" stroke="var(--acento)" stroke-width="2.4" vector-effect="non-scaling-stroke"/>${corte !== null ? `<line x1="${corte}" x2="${corte}" y1="0" y2="${H}" stroke="var(--aviso)" stroke-dasharray="4 3" vector-effect="non-scaling-stroke"/>` : ''}</svg><div class="es-gl">`;
+    L.forEach((p, i) => { h += `<div class="es-g top" style="animation-delay:${i * 30}ms" data-tip="<b>${esc(p.descricao)}</b><br>${esc(p.grupo)} · ${esc(p.natureza)}<br>${p.vezes} vezes · ticket ${n0(p.ticket)}<br>${p0(p.pct)} (acum. ${p0(p.acum)})"><span class="es-n"><i style="background:${COR_N[p.natureza] || 'var(--sub)'}"></i>${esc(p.descricao)}</span><div class="es-b" style="width:${p.mes / mx * 100}%"><i class="ess" style="flex:1;background:${COR_N[p.natureza] || 'var(--acento)'}"></i></div><em>${n0(p.mes)}</em><u>${p0(p.acum)}</u></div>`; });
+    return h + '</div><p class="sh-nota">R$ por mês · à direita, quanto já somou do total.</p>';
+  }
+
+  function vNat(C, e) {
+    const esc = C.esc, tot = e.naturezas.reduce((a, x) => a + x.mes, 0) || 1, fmx = Math.max(...e.faixas.map((x) => x.total), 1);
+    let h = `<div class="sh-dt"><h2>Natureza</h2></div><div class="es-nat">${e.naturezas.map((x, i) => `<div class="es-nc" style="animation-delay:${i * 60}ms" data-tip="${esc(x.dica)}"><i style="background:${COR_N[x.natureza] || PAL[i % PAL.length]}"></i><span>${esc(x.natureza)}</span><b>${n0(x.mes)}</b><small>${p0(x.pct)}${x.dica ? ' · ' + esc(x.dica) : ''}</small></div>`).join('')}</div>`;
+    h += `<div class="sh-dt" style="margin-top:6px"><h2>Tamanho dos gastos</h2><span class="sh-chip">% do valor</span></div><div class="es-gl">${e.faixas.map((x, i) => `<div class="es-g top" style="animation-delay:${i * 40}ms" data-tip="<b>${esc(x.faixa)}</b><br>${x.qtd} lançamentos · R$ ${n0(x.total)}"><span class="es-n">${esc(x.faixa)}</span><div class="es-b" style="width:${x.total / fmx * 100}%"><i class="ess" style="flex:1"></i></div><em>${p0(x.pct)}</em><u>${x.qtd}×</u></div>`).join('')}</div>`;
+    return h;
+  }
+
+  function vPlano(C, e) {
+    const L = e.planoRealizado.slice().reverse().slice(-12), mx = Math.max(...L.map((x) => Math.max(x.plano, x.gastei)), 1), NM = ['Investir', 'Caixinhas', 'Fixos', 'Essencial', 'Escolha'];
+    if (!st.sg || !L.some((x) => x.mes === st.sg)) st.sg = (L.find((x) => x.atual) || L[L.length - 1] || {}).mes;
+    const sel = L.find((x) => x.mes === st.sg);
+    let h = `<div class="sh-dt"><h2>Plano do dia 1 × gasto</h2><span class="sh-chip">toque num mês</span></div><div class="vr-fc es-pc">${L.map((x, i) => `<button class="vr-fm ${x.mes === st.sg ? 'sel' : ''}" data-es="sg:${x.mes}" data-tip="<b>${mm(x.mes)}</b><br>plano ${n0(x.plano)}<br>gastei ${n0(x.gastei)}"><span class="vr-fb"><i class="pl" style="height:${x.plano / mx * 100}%;background:color-mix(in srgb, var(--txt) 22%, var(--card))"></i><i style="height:${x.gastei / mx * 100}%;background:${x.gastei > x.plano ? 'var(--ruim)' : 'var(--acento)'};animation-delay:${i * 40 + 60}ms"></i></span><small>${mm(x.mes).split('/')[0]}</small></button>`).join('')}</div><div class="sh-leg"><span><i style="background:color-mix(in srgb, var(--txt) 22%, var(--card))"></i>plano</span><span><i style="background:var(--acento)"></i>gastei</span><span><i style="background:var(--ruim)"></i>passou</span></div>`;
+    if (sel) h += `<div class="vr-det"><div class="sh-dt"><h2>${mm(sel.mes)}${sel.atual ? ' (parcial)' : ''}</h2><span class="sh-chip ${sel.dif > 0 ? 'ruim' : 'ok'}">${sg(sel.dif)}</span></div><div class="es-pp">${sel.pcts.map((p, k) => `<div class="es-pi"><span>${NM[k]}</span><div class="es-pb"><i style="width:${Math.min(1, p || 0) * 100}%;background:${p > 1.0001 && k > 1 ? 'var(--ruim)' : 'var(--acento)'}"></i></div><em class="${p > 1.0001 && k > 1 ? 'ruim' : ''}">${p === null ? '–' : p0(p)}</em></div>`).join('')}</div></div>`;
+    return h;
+  }
+
+  function vCarro(C, e) {
+    const esc = C.esc, c = e.carro;
+    if (!c.temPalavras) return '<p class="sh-vazio">Sem palavras-chave do carro. Reimporte o Gastos.xlsm ou cadastre em “Palavras do carro”.</p>';
+    const tmx = Math.max(...c.tipos.map((x) => x.mes), 1), mmx = Math.max(...c.meses.map((x) => x.total), 1);
+    let h = `<div class="sh-dt"><h2>Carro</h2><button class="btn peq" data-es="aba:carro">Palavras do carro</button></div><div class="sh-ms"><div class="sh-m"><small>Por mês</small><b>${rs(c.mesMedio)}</b></div><div class="sh-m"><small>12 meses</small><b>${rs(c.total)}</b></div>${c.pctSalario !== null ? `<div class="sh-m"><small>Do salário</small><b>${(c.pctSalario * 100).toFixed(1).replace('.', ',')}%</b></div>` : ''}</div>`;
+    h += `<div class="es-gl">${c.tipos.map((x, i) => `<div class="es-g top" style="animation-delay:${i * 40}ms" data-tip="<b>${esc(x.tipo)}</b><br>${x.qtd} lançamentos · 12 meses ${n0(x.total)}"><span class="es-n"><i style="background:${PAL[i % PAL.length]}"></i>${esc(x.tipo)}</span><div class="es-b" style="width:${x.mes / tmx * 100}%"><i class="ess" style="flex:1;background:${PAL[i % PAL.length]}"></i></div><em>${n0(x.mes)}</em><u>${p0(x.pct)}</u></div>`).join('')}</div>`;
+    h += `<div class="vr-fc es-pc">${c.meses.map((x, i) => `<div class="vr-fm" data-tip="<b>${mm(x.mes)}</b><br>total ${n0(x.total)}<br>combustível ${n0(x.combustivel)} · outros ${n0(x.outros)}"><span class="vr-fb"><i style="height:${x.combustivel / mmx * 100}%;background:var(--aviso);animation-delay:${i * 40}ms;max-width:11px"></i><i style="height:${x.outros / mmx * 100}%;background:var(--acento);animation-delay:${i * 40 + 50}ms;max-width:11px"></i></span><small>${mm(x.mes).split('/')[0]}</small></div>`).join('')}</div><div class="sh-leg"><span><i style="background:var(--aviso)"></i>combustível</span><span><i style="background:var(--acento)"></i>outros</span></div>`;
     return h;
   }
 
@@ -9243,6 +9301,10 @@ window.VERSAO_APP = 'v0.23 · 08/12 06:31';
   function acao(C, v) {
     const p = v.split(':'), a = p[0], rest = p.slice(1).join(':'), D = C.E.dados, G = Gr();
     if (a === 'aba') { st.aba = rest; st.msg = ''; C.render(); return true; }
+    if (a === 'cfg') { st.cfg = !st.cfg; C.render(); return true; }
+    if (a === 'vis') { st.vis = rest; C.render(); return true; }
+    if (a === 'sg') { st.sg = rest; C.render(); return true; }
+    if (a === 'exp') { st.explGrupo = rest; st.explSel = ''; st.aba = 'explorar'; C.render(); return true; }
     if (a === 'sel') { st.explSel = st.explSel === rest ? '' : rest; C.render(); return true; }
     if (a === 'mover' || a === 'tirar' || a === 'criar') {
       const r = G.explorar(D, C.E.res, st.explGrupo, st.explPer, C.E.hoje), it = r.itens.find((x) => x.chave === st.explSel); if (!it) return true;
