@@ -336,3 +336,28 @@ input[type=date].campo-am { width: 140px; }
 .sl svg [data-an] { cursor: pointer; }
 .sl h3.clicavel { user-select: none; }
 @media (max-width: 600px) { .cal7 .dia { min-height: 40px; padding: 2px 3px; } .cal7 .dia b { font-size: 9.5px; } }
+
+/* Novo gasto */
+.ng [hidden] { display: none !important; }
+.ng-cap { font-size: 12px; color: var(--sub); font-weight: 600; margin-bottom: 4px; }
+.ng-info { font-size: 12px; color: var(--sub); margin-top: -4px; min-height: 0; }
+.ng-info:empty, .ng-status:empty { display: none; }
+#ngDica { margin-top: 4px; }
+.ng-sug { display: grid; border: 1px solid var(--borda); border-radius: 10px; margin-top: -6px; overflow: hidden; }
+.ng-sug button { text-align: left; background: var(--card); color: var(--txt); border: 0; border-bottom: 1px solid var(--borda); padding: 8px 10px; font-size: 15px; cursor: pointer; }
+.ng-sug button:last-child { border-bottom: 0; }
+.ng-data { display: flex; gap: 6px; }
+.ng-data input { flex: 1; min-width: 0; }
+.ng .seg .btn { padding-left: 4px; padding-right: 4px; font-size: 13px; }
+.ng .seg .btn:disabled { opacity: .4; }
+.ng .ng-check { display: flex; gap: 8px; align-items: center; }
+.ng-status { font-size: 13px; }
+.ng-status.ruim { color: var(--ruim); font-weight: 700; }
+.ng-status.suave { color: var(--sub); }
+.ng-status.bom { color: var(--bom); }
+.form.ng { grid-template-columns: minmax(0, 1fr); }
+.ng .lado { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.ng input:not([type=checkbox]), .ng select { width: 100%; min-width: 0; }
+.ng label { min-width: 0; }
+.ng .seg .btn { min-width: 0; }
+.ng-data .btn { padding-left: 10px; padding-right: 10px; }

@@ -2,7 +2,7 @@ import pathlib
 raiz = pathlib.Path(__file__).resolve().parent.parent
 src = raiz/'src'
 css = (src/'style.css').read_text()
-js = '\n'.join((src/f).read_text() for f in ['importer.js','cartoes.js','engine.js','parcelas.js','projecao.js','auto.js','modelo.js','virada.js','tela_virada.js','tendencia.js','lupa_ritmo.js','caixinhas.js','planejarpct.js','icones.js','tela_caixinhas.js','liberdade.js','saude.js','tela_saude.js','tela_liberdade.js','carteira.js','mapacalor.js','fluxo.js','tela_analises.js','estratificacao.js','grupos.js','tela_estrat.js','previsao.js','tela_previsao.js','tela_projecao.js','acertos.js','tela_acertos.js','desejos.js','tela_desejos.js','cotacoes.js','aporte.js','tela_aporte.js','tela_plano.js','planejados_ano.js','tela_planejados.js','tela_correlacao.js','pendencias.js','tela_inicio.js','tela_cv.js','app.js'])
+js = '\n'.join((src/f).read_text() for f in ['importer.js','cartoes.js','engine.js','parcelas.js','projecao.js','auto.js','modelo.js','virada.js','tela_virada.js','tendencia.js','lupa_ritmo.js','caixinhas.js','planejarpct.js','icones.js','tela_caixinhas.js','liberdade.js','saude.js','tela_saude.js','tela_liberdade.js','carteira.js','mapacalor.js','fluxo.js','tela_analises.js','estratificacao.js','grupos.js','tela_estrat.js','previsao.js','tela_previsao.js','tela_projecao.js','acertos.js','tela_acertos.js','desejos.js','tela_desejos.js','cotacoes.js','aporte.js','tela_aporte.js','tela_plano.js','planejados_ano.js','tela_planejados.js','tela_correlacao.js','pendencias.js','tela_inicio.js','tela_cv.js','novogasto.js','tela_novogasto.js','app.js'])
 import datetime
 import subprocess, zoneinfo
 ramo = subprocess.run(['git', 'rev-parse', '--abbrev-ref', 'HEAD'], capture_output=True, text=True, cwd=raiz).stdout.strip()

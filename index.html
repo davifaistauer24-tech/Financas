@@ -345,6 +345,31 @@ input[type=date].campo-am { width: 140px; }
 .sl svg [data-an] { cursor: pointer; }
 .sl h3.clicavel { user-select: none; }
 @media (max-width: 600px) { .cal7 .dia { min-height: 40px; padding: 2px 3px; } .cal7 .dia b { font-size: 9.5px; } }
+
+/* Novo gasto */
+.ng [hidden] { display: none !important; }
+.ng-cap { font-size: 12px; color: var(--sub); font-weight: 600; margin-bottom: 4px; }
+.ng-info { font-size: 12px; color: var(--sub); margin-top: -4px; min-height: 0; }
+.ng-info:empty, .ng-status:empty { display: none; }
+#ngDica { margin-top: 4px; }
+.ng-sug { display: grid; border: 1px solid var(--borda); border-radius: 10px; margin-top: -6px; overflow: hidden; }
+.ng-sug button { text-align: left; background: var(--card); color: var(--txt); border: 0; border-bottom: 1px solid var(--borda); padding: 8px 10px; font-size: 15px; cursor: pointer; }
+.ng-sug button:last-child { border-bottom: 0; }
+.ng-data { display: flex; gap: 6px; }
+.ng-data input { flex: 1; min-width: 0; }
+.ng .seg .btn { padding-left: 4px; padding-right: 4px; font-size: 13px; }
+.ng .seg .btn:disabled { opacity: .4; }
+.ng .ng-check { display: flex; gap: 8px; align-items: center; }
+.ng-status { font-size: 13px; }
+.ng-status.ruim { color: var(--ruim); font-weight: 700; }
+.ng-status.suave { color: var(--sub); }
+.ng-status.bom { color: var(--bom); }
+.form.ng { grid-template-columns: minmax(0, 1fr); }
+.ng .lado { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.ng input:not([type=checkbox]), .ng select { width: 100%; min-width: 0; }
+.ng label { min-width: 0; }
+.ng .seg .btn { min-width: 0; }
+.ng-data .btn { padding-left: 10px; padding-right: 10px; }
 </style>
 <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js" defer></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js" defer></script>
@@ -357,7 +382,7 @@ input[type=date].campo-am { width: 140px; }
 <dialog id="dlg"></dialog>
 <script>
 window.addEventListener('DOMContentLoaded', function () {
-window.VERSAO_APP = 'v0.13 · 07/12 23:42';
+window.VERSAO_APP = 'v0.14 · 08/12 00:10';
 // Importa o Gastos.xlsm (SheetJS) para o formato do app.
 // Funciona no navegador (window.XLSX) e no node (require('xlsx')).
 (function (root) {
@@ -8751,6 +8776,445 @@ window.VERSAO_APP = 'v0.13 · 07/12 23:42';
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.TelaCV = api;
 })(typeof window !== 'undefined' ? window : globalThis);
 
+// Novo gasto — porte do comportamento do frm_NovoGasto (sugestões, Precisava? por voto, tipos, gravação).
+// Puro: recebe os dados e o que foi digitado; as perguntas Sim/Não vêm de opc.confirmar(msg).
+(function (root) {
+  'use strict';
+  const no = typeof module !== 'undefined' && module.exports;
+  const M = () => (no ? require('./engine.js') : root.Motor);
+  const Au = () => (no ? require('./auto.js') : root.Auto);
+  const Vi = () => (no ? require('./virada.js') : root.Virada);
+  const Ac = () => (no ? require('./acertos.js') : root.Acertos);
+  const Pa = () => (no ? require('./parcelas.js') : root.Parcelas);
+
+  const T = { VISTA: 'À vista', PARC: 'Parcelado no cartão', REEMB: 'Reembolso recebido', DIVIDIDO: 'Dividido (me devem uma parte)', DEVO: 'Alguém pagou por mim (devo)', GANHO: 'Entrada (ganhei)' };
+  const PREF_CX = 'Da caixinha: ';
+  const FORMAS = ['Cartão BTG', 'Cartão Nubank', 'PIX', 'Dinheiro'];
+  const PESO = 0.8, PESO_GRUPO = 0.9, PCT_GRUPO = 0.75, SEM_GRUPO = 'Sem grupo';
+
+  const norm = (s) => String(s || '').trim().toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
+  const base = (s) => String(s || '').replace(/\s*\(\s*\d{1,3}\s*\/\s*\d{1,3}\s*\)\s*$/, '').trim();
+  const dataOk = (s) => /^\d{4}-\d{2}-\d{2}$/.test(s || '');
+  const brl = (v) => (v < 0 ? '−' : '') + 'R$ ' + Math.abs(v).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const nf2 = (v) => v.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const ddmm = (d) => d.slice(8, 10) + '/' + d.slice(5, 7);
+
+  // LerValorTexto: "1.234" = mil e pouco; "12.5" = doze e meio; NaN se não der para ler
+  function lerValor(s) {
+    let t = String(s === undefined || s === null ? '' : s).trim().replace(/US\$|R\$|\$|%|\s| /g, '').replace(/−/g, '-');
+    let neg = false;
+    if (t.length > 2 && t[0] === '(' && t.endsWith(')')) { neg = true; t = t.slice(1, -1); }
+    if (t[0] === '-') { neg = !neg; t = t.slice(1); }
+    if (!t || /[^0-9.,]/.test(t)) return NaN;
+    const v = t.lastIndexOf(','), p = t.lastIndexOf('.');
+    if (v >= 0 && p >= 0) t = v > p ? t.replace(/\./g, '').replace(',', '.') : t.replace(/,/g, '');
+    else if (v >= 0) { if (t.split(',').length > 2) return NaN; t = t.replace(',', '.'); }
+    else if (p >= 0) {
+      if (t.length - p - 1 === 3 && +t.slice(0, t.indexOf('.')) > 0) t = t.replace(/\./g, '');
+      else if (t.split('.').length > 2) return NaN;
+    }
+    const n = Number(t);
+    return isFinite(n) ? (neg ? -n : n) : NaN;
+  }
+
+  // PrepararAutocompletar
+  function preparar(dados) {
+    const G = Vi().criarGrupos(dados), hist = new Map(), resp = new Map(), respG = new Map(), ult = new Map();
+    const junta = (m, k, v) => { if (!m.has(k)) m.set(k, []); m.get(k).push(v); };
+    (dados.gastos || []).forEach((g) => {
+      if (M().tagPlanejado(g.obs) > 0) return;
+      const valor = +g.valor || 0, forma = String(g.forma || '').trim(), d = valor < 0 ? '' : base(g.desc);
+      if (d.length < 2 || !(forma === 'Dinheiro' || forma === 'PIX' || forma.startsWith('Cartão'))) return;
+      const k = d.toLowerCase(), pv = String(g.precisava || '').trim(), ok = dataOk(g.data) && String(g.desc || '').trim() !== '';
+      if (ok && (pv === 'Sim' || pv === 'Não')) {
+        junta(resp, k, { data: g.data, r: pv });
+        const gr = G.grupoDe(g.desc, g.obs);
+        if (gr) junta(respG, gr.toLowerCase(), { data: g.data, r: pv });
+      }
+      if (valor > 0 && ok) { junta(ult, k, valor); if (ult.get(k).length > 3) ult.get(k).shift(); }
+      const h = hist.get(k);
+      if (h) { h.desc = d; h.forma = forma; h.usos++; } else hist.set(k, { desc: d, forma, usos: 1 });
+    });
+    return { G, hist, resp, respG, ult };
+  }
+
+  function sugestoes(H, texto) {
+    const t = norm(texto);
+    if (t.length < 2) return [];
+    const l = [];
+    H.hist.forEach((h) => { const n = norm(h.desc); if (n.includes(t)) l.push({ d: h.desc, p: h.usos + (n.startsWith(t) ? 100000 : 0) + (n === t ? 1000000 : 0) }); });
+    return l.sort((a, b) => b.p - a.p).slice(0, 8).map((x) => x.d);
+  }
+
+  // VotoPrecisava: mais recente pesa 1, cada anterior × peso; empate = a mais recente
+  function voto(lista, peso, minPct, minN, hoje) {
+    const l = lista.slice().sort((a, b) => b.data.localeCompare(a.data));
+    let w = 1, sim = 0, nao = 0, usados = 0, nSim = 0, r = '';
+    for (const x of l) {
+      if (x.data > hoje) continue;
+      if (!usados) r = x.r;
+      usados++;
+      if (x.r === 'Sim') { sim += w; nSim++; } else nao += w;
+      w *= peso;
+      if (w < 0.001) break;
+    }
+    if (!usados || usados < minN) return null;
+    if (sim > nao) r = 'Sim'; else if (nao > sim) r = 'Não';
+    if ((r === 'Sim' ? sim : nao) / (sim + nao) < minPct) return null;
+    return { r, texto: (r === 'Sim' ? 'Sim em ' + nSim : 'Não em ' + (usados - nSim)) + ' de ' + usados };
+  }
+
+  const grupoDe = (H, desc, obs) => H.G.manual(obs) || H.G.classificar(String(desc || '').trim());
+  // PrecisavaPeloTexto: pela descrição; descrição nova = pelo grupo (≥ 75% e 3+ respostas)
+  function sugerirPrecisava(H, desc, obs, hoje) {
+    const k = base(desc).toLowerCase();
+    if (k.length < 2) return null;
+    if (H.resp.has(k)) {
+      const v = voto(H.resp.get(k), PESO, 0, 0, hoje);
+      if (v) return { r: v.r, dica: 'Precisava? pelo histórico: ' + v.texto + ' (os recentes pesam mais).' };
+    }
+    const g = grupoDe(H, desc, obs);
+    if (g && g !== SEM_GRUPO && H.respG.has(g.toLowerCase())) {
+      const v = voto(H.respG.get(g.toLowerCase()), PESO_GRUPO, PCT_GRUPO, 3, hoje);
+      if (v) return { r: v.r, dica: 'Precisava? pelo grupo ' + g + ': ' + v.texto + '.' };
+    }
+    return null;
+  }
+
+  // MostrarValoresAnteriores: os 3 últimos; os três iguais = preenche sozinho
+  function valoresAnteriores(H, desc) {
+    const l = H.ult.get(base(desc).toLowerCase());
+    if (!l || !l.length) return null;
+    const repetido = l.length >= 3 && l.every((v) => Math.abs(v - l[l.length - 1]) < 0.005);
+    return { repetido: repetido ? l[l.length - 1] : null, texto: 'Últimos de ' + String(desc).trim() + ': R$ ' + l.slice().reverse().map(nf2).join(' · ') + (repetido ? '  ·  valor repetido: já preenchido' : '') };
+  }
+
+  function ultimoLancamento(dados, hoje) {
+    if (dados.ultimoLanc) return dados.ultimoLanc;
+    let m = null;
+    (dados.gastos || []).forEach((g) => {
+      if (M().tagPlanejado(g.obs) > 0 || !dataOk(g.data) || g.data > hoje || !(g.valor > 0) || M().tipoMovimento(g.forma) !== 'Consumo') return;
+      if (!m || g.data >= m.data) m = g;
+    });
+    return m ? m.desc + ' · ' + brl(m.valor) + ' · ' + m.forma + ' · ' + ddmm(m.data) : '';
+  }
+
+  // ConfirmarSeAssinaturaDuplicada
+  function assinaturaDuplicada(dados, desc, data) {
+    const nd = norm(base(desc));
+    if (nd.length < 4) return null;
+    for (const c of dados.assinaturas || []) {
+      const nn = norm(c.nome);
+      if (nn.length < 4 || !c.ativa || !(nd.includes(nn) || nn.includes(nd))) continue;
+      const g = (dados.gastos || []).find((x) => x.forma === 'Assinatura' && String(x.data).slice(0, 7) === data.slice(0, 7) && norm(x.desc) === nn);
+      if (g) return { nome: String(c.nome).trim(), data: g.data, valor: +g.valor };
+    }
+    return null;
+  }
+
+  const dias = (a, b) => Math.abs((Date.parse(a) - Date.parse(b)) / 86400000);
+  function provisoes(dados) {
+    const itens = new Map(Au().lista(dados).map((i) => [+i.id, i]));
+    return (dados.gastos || []).map((g) => ({ g, id: M().tagPlanejado(g.obs) })).filter((x) => x.id > 0 && dataOk(x.g.data) && +x.g.valor > 0 && itens.has(x.id)).map((x) => ({ ...x, it: itens.get(x.id) }));
+  }
+  // PlanProvisaoPelaDescricao (mesmo mês: nome igual ou palavra do item na descrição) — liga sozinho
+  function provisaoPelaDescricao(dados, desc, data) {
+    const t = norm(desc);
+    let m = null;
+    if (t.length < 2) return null;
+    provisoes(dados).forEach(({ g, id, it }) => {
+      const pal = norm(it.palavra || it.nome);
+      if (g.data.slice(0, 7) !== data.slice(0, 7) || !(t === norm(it.nome) || (pal && t.includes(pal)))) return;
+      const dif = dias(g.data, data);
+      if (!m || dif < m.dif) m = { dif, id, nome: it.nome, valor: +g.valor, data: g.data };
+    });
+    return m;
+  }
+  // PlanCandidatoParaGasto (±15 dias, valor ±30%, sem ser de outro grupo) — pergunta
+  function provisaoCandidata(dados, H, desc, data, valor, obs) {
+    const t = norm(desc), limpo = (g) => (g === SEM_GRUPO ? '' : g || '');
+    const gg = limpo(grupoDe(H, desc, obs));
+    let m = null;
+    provisoes(dados).forEach(({ g, id, it }) => {
+      const dif = Math.abs(valor - g.valor);
+      if (dias(g.data, data) > 15 || dif > 0.3 * g.valor || (m && dif >= m.dif)) return;
+      const gp = limpo(H.G.grupoDe(g.desc, g.obs)), gr = limpo(H.G.classificar(it.nome)), pal = norm(it.palavra || it.nome);
+      if (gg && (gp || gr) && gg.toLowerCase() !== gp.toLowerCase() && gg.toLowerCase() !== gr.toLowerCase()) return;
+      if (pal && t.includes(pal)) return;
+      m = { dif, id, nome: it.nome, valor: +g.valor, data: g.data };
+    });
+    return m;
+  }
+
+  // btnSalvar_Click. f = { tipo, data, desc, valor (texto), prec ('Sim'|'Não'|'Inv'|''), forma, parcelas, obs,
+  //   quem, parte (texto), pagouEm, saiuCx (texto), restoDevolvem }
+  // Devolve { erro, campo } | { cancelado } | { ok, resumo, semGrupo }. opc.confirmar(msg) -> bool
+  function gravar(dados, f, hoje, opc) {
+    const confirmar = (opc && opc.confirmar) || (() => false);
+    const erro = (msg, campo) => ({ erro: msg, campo });
+    const tipo = f.tipo || T.VISTA, cx = tipo.startsWith(PREF_CX) ? tipo.slice(PREF_CX.length) : '';
+    const acerto = tipo === T.DIVIDIDO || tipo === T.DEVO, inv = f.prec === 'Inv', desc = String(f.desc || '').trim();
+    const r2 = M().r2;
+    if (!dataOk(f.data)) return erro('Data inválida.', 'data');
+    if (!desc) return erro('Preencha a descrição.', 'desc');
+    if (!f.prec && tipo !== T.GANHO) return erro('Responda o Precisava?: Sim, Não ou Investimento.');
+    if ((tipo === T.REEMB || cx || acerto) && inv) return erro('Reembolso, compra da caixinha e acertos não são investimento: responda Sim ou Não.');
+    if (tipo === T.PARC && !String(f.forma).startsWith('Cartão')) return erro('Compra parcelada: escolha Cartão BTG ou Cartão Nubank.');
+    let valor = lerValor(f.valor);
+    if (!isFinite(valor)) return erro('Valor inválido.', 'valor');
+    valor = r2(valor);
+    if (!valor) return erro('O valor não pode ser zero.', 'valor');
+    const obsUsuario = String(f.obs || '').trim();
+
+    if (tipo === T.GANHO) {
+      if (valor < 0) return erro('Entrada: digite o valor positivo (quanto você recebeu).', 'valor');
+      (dados.ganhos = dados.ganhos || []).push({ data: f.data, desc, valor, obs: obsUsuario });
+      return { ok: true, resumo: desc + ' · ' + brl(valor) + ' · ' + ddmm(f.data) + ' · entrada (fora da renda e dos gastos)' };
+    }
+    if (tipo === T.REEMB) valor = -Math.abs(valor);
+    else if (valor < 0) {
+      if (cx || acerto) return erro('Digite o valor positivo.', 'valor');
+      if (!confirmar('Valor negativo: ' + brl(valor) + '\n\nPara reembolso, use o Tipo "Reembolso recebido". Gravar negativo mesmo assim?')) return { cancelado: true };
+    }
+    if (valor > 0 && !inv) {
+      const a = assinaturaDuplicada(dados, desc, f.data);
+      if (a && !confirmar('A assinatura "' + a.nome + '" já está lançada em ' + ddmm(a.data) + ' (' + brl(a.valor) + '), e ela é cobrada sozinha no cartão.\n\nLançar "' + desc + '" mesmo assim?')) return { cancelado: true };
+    }
+
+    // caixinha: quanto saiu dela; o resto é compra normal
+    let valorCx = 0, resto = 0, comAcerto = acerto;
+    if (cx) {
+      valorCx = String(f.saiuCx || '').trim() === '' ? valor : r2(lerValor(f.saiuCx));
+      if (!(valorCx > 0 && valorCx <= valor + 0.004)) return erro('Da caixinha: digite um valor entre R$ 0,01 e ' + brl(valor) + '.', 'saiuCx');
+      valorCx = Math.min(valorCx, valor);
+      resto = r2(valor - valorCx);
+      if (resto >= 0.01 && f.restoDevolvem) comAcerto = true;
+    }
+    let quem = '', parte = 0, pagouEm = '';
+    if (comAcerto) {
+      quem = String(f.quem || '').trim();
+      if (!quem) return erro('Diga o nome da pessoa.', 'quem');
+      const sugerida = cx ? resto : tipo === T.DIVIDIDO ? r2(valor / 2) : valor;
+      parte = String(f.parte || '').trim() === '' ? sugerida : r2(lerValor(f.parte));
+      if (!(parte > 0)) return erro('Digite o valor da parte, ex.: 42,50', 'parte');
+      if (tipo !== T.DEVO && f.pagouEm) {
+        if (!dataOk(f.pagouEm) || f.pagouEm > hoje) return erro('O pagamento não pode ser depois de hoje.', 'pagouEm');
+        pagouEm = f.pagouEm;
+      }
+    }
+
+    const forma = inv ? 'Investimento' : tipo === T.DEVO ? 'PIX' : f.forma;
+    const n = tipo === T.PARC ? Math.max(1, Math.min(48, +f.parcelas || 1)) : 1;
+    const parcelado = n > 1;
+    let obs = obsUsuario;
+    if (tipo === T.REEMB) obs = ('reembolso ' + obs).trim();
+    else if (cx) obs = 'caixinha: ' + cx + (obsUsuario ? '; ' + obsUsuario : '');
+    if (parcelado) obs = Pa().obsComCodigo(obs, Pa().proximoCodigo(dados));
+
+    let plan = null;
+    if (tipo === T.VISTA && valor > 0 && !inv) {
+      plan = provisaoPelaDescricao(dados, desc, f.data);
+      if (!plan) {
+        const c = provisaoCandidata(dados, preparar(dados), desc, f.data, valor, obs);
+        if (c && confirmar('Este gasto é o planejado "' + c.nome + '" (' + brl(c.valor) + ' em ' + ddmm(c.data) + ')?\n\nOK: a provisão sai e o gasto conta como realizado.')) plan = c;
+      }
+      if (plan) obs = (obs ? obs + '; ' : '') + 'planejado #' + plan.id;
+    }
+
+    // GravarLancamento: Assinatura, Reserva e Investimento gravam "—" no Precisava?
+    const grava = (data, d, v, prec, fm, o) => dados.gastos.push({ data, desc: String(d).trim(), valor: r2(v), precisava: ['Assinatura', 'Reserva', 'Investimento'].includes(fm) ? '—' : prec === 'Sim' || prec === 'Não' ? prec : '', forma: fm, obs: o, idCartao: '' });
+    const principal = cx ? valorCx : valor;
+    const cada = r2(principal / n);
+    for (let i = 1; i <= n; i++) {
+      const mes = M().somaMes(f.data.slice(0, 7), i - 1), dia = Math.min(+f.data.slice(8), M().diasNoMes(mes));
+      grava(mes + '-' + String(dia).padStart(2, '0'), parcelado ? desc + ' (' + i + '/' + n + ')' : desc,
+        parcelado && i === n ? principal - cada * (n - 1) : cada, f.prec, forma, obs);
+    }
+    if (cx) {
+      if (resto >= 0.01) grava(f.data, desc, resto, f.prec, forma, obsUsuario);
+      grava(f.data, 'Resgate: ' + cx, -valorCx, '', 'Reserva', 'cobre: ' + desc);
+    }
+    let msgAcerto = '';
+    if (comAcerto) msgAcerto = Ac().novo(dados, tipo === T.DEVO ? Ac().PAGAR : Ac().RECEBER, f.data, desc, quem, parte, f.prec, pagouEm, hoje);
+    dados.gastos.sort((a, b) => (a.data || '').localeCompare(b.data || ''));
+    if (plan) Au().sincronizarPlanejados(dados, hoje);
+
+    let resumo = desc + ' · ' + brl(valor) + (parcelado ? ' em ' + n + 'x' : '') + ' · ' + forma + ' · ' + ddmm(f.data) +
+      ' · ' + (inv ? 'investimento' : 'precisava: ' + f.prec) + (tipo === T.REEMB ? ' · reembolso' : '') + (cx ? ' · ' + brl(valorCx) + ' da caixinha ' + cx : '');
+    if (comAcerto) resumo += msgAcerto ? ' · acerto NÃO gravado: ' + msgAcerto : tipo === T.DEVO ? ' · a pagar ' + brl(parte) + ' a ' + quem : pagouEm ? ' · ' + quem + ' já pagou ' + brl(parte) : ' · ' + brl(parte) + ' a receber de ' + quem;
+    if (plan) resumo += ' · provisão ' + plan.nome + ' (' + ddmm(plan.data) + ') saiu';
+    if (f.data > hoje && tipo !== T.PARC) resumo += ' · agendado: entra no consumo e no Ritmo em ' + ddmm(f.data);
+    dados.ultimoLanc = resumo;
+    const G = Vi().criarGrupos(dados);
+    return { ok: true, resumo, semGrupo: !inv && tipo !== T.REEMB && !G.manual(obsUsuario) && G.classificar(desc) === SEM_GRUPO };
+  }
+
+  const api = { T, PREF_CX, FORMAS, lerValor, base, preparar, sugestoes, voto, sugerirPrecisava, grupoDe, valoresAnteriores, ultimoLancamento, assinaturaDuplicada, provisaoPelaDescricao, provisaoCandidata, gravar };
+  if (no) module.exports = api; else root.NovoGasto = api;
+})(typeof window !== 'undefined' ? window : globalThis);
+
+// Tela do Novo gasto (frm_NovoGasto): fica aberta depois de salvar, mantém data e forma. Sem design final.
+// Contexto C do app.js: { E, $, esc, brl, mudou, classificar() }.
+(function (root) {
+  'use strict';
+  const N = () => root.NovoGasto;
+
+  function abrir(C) {
+    const E = C.E, esc = C.esc, X = N(), T = X.T, d = C.$('#dlg');
+    let H = X.preparar(E.dados);
+    const st = { data: E.hoje, forma: X.FORMAS[0], prec: '', auto: false };
+    const cxs = (E.dados.caixinhas || []).filter((c) => c.ativa && String(c.nome || '').trim()).map((c) => X.PREF_CX + String(c.nome).trim());
+    const pessoas = [...new Set((E.dados.acertos || []).map((a) => String(a.pessoa || '').trim()).filter(Boolean))];
+    d.innerHTML = `<form class="form ng" id="fmNovo" autocomplete="off" novalidate><h3>Novo gasto</h3>
+      <label>Tipo<select name="tipo">${Object.values(T).concat(cxs).map((t) => `<option>${esc(t)}</option>`).join('')}</select></label>
+      <label>Descrição<input name="desc" enterkeyhint="next"></label>
+      <div class="ng-sug" id="ngSug" hidden></div><div class="ng-info" id="ngGrupo"></div>
+      <div class="lado"><label>Valor (R$)<input name="valor" inputmode="decimal"></label>
+        <label id="ngParcL" hidden>Parcelas<select name="parcelas">${Array.from({ length: 47 }, (_, i) => `<option value="${i + 2}">${i + 2}x</option>`).join('')}</select></label></div>
+      <label id="ngCxL" hidden>Quanto saiu da caixinha (vazio = tudo)<input name="saiuCx" inputmode="decimal"></label>
+      <label id="ngRestoL" class="ng-check" hidden><input type="checkbox" name="restoDevolvem">O resto é de alguém que vai devolver (ou já devolveu)</label>
+      <div id="ngAcerto" hidden><div class="lado"><label><span id="ngQuemT">Quem te deve</span><input name="quem" list="ngPessoas"></label><label><span id="ngParteT">Parte dela</span><input name="parte" inputmode="decimal"></label></div>
+        <label id="ngPagouL">Já te pagou em (vazio = ainda não)<input name="pagouEm" type="date"></label></div>
+      <datalist id="ngPessoas">${pessoas.map((p) => `<option value="${esc(p)}">`).join('')}</datalist>
+      <div><div class="ng-cap">Data</div><div class="ng-data"><button type="button" class="btn" data-dia="-1">−1</button><input name="data" type="date" value="${st.data}"><button type="button" class="btn" data-dia="1">+1</button><button type="button" class="btn" data-dia="0">Hoje</button></div></div>
+      <div id="ngPrecB"><div class="ng-cap">Precisava?</div><div class="seg">${[['Sim', 'Sim'], ['Não', 'Não'], ['Inv', 'Investimento']].map(([v, t]) => `<button type="button" class="btn" data-prec="${v}">${t}</button>`).join('')}</div><div class="ng-info" id="ngDica"></div></div>
+      <div id="ngFormaB"><div class="ng-cap">Forma de pagamento</div><div class="seg">${X.FORMAS.map((f) => `<button type="button" class="btn" data-forma="${f}">${f}</button>`).join('')}</div></div>
+      <label>Observações<input name="obs"></label>
+      <div class="ng-status" id="ngStatus" role="status"></div>
+      <div class="botoes"><button type="button" class="btn" id="ngFechar">Fechar</button><button class="btn pri">Salvar</button></div></form>`;
+    const f = C.$('#fmNovo', d), q = (s) => C.$(s, d), el = (n) => f.elements[n];
+    const status = (txt, classe) => { const s = q('#ngStatus'); s.textContent = txt; s.className = 'ng-status ' + (classe || ''); };
+
+    function pintar() {
+      const inv = st.prec === 'Inv';
+      d.querySelectorAll('[data-prec]').forEach((b) => b.classList.toggle('pri', b.dataset.prec === st.prec));
+      d.querySelectorAll('[data-forma]').forEach((b) => { b.classList.toggle('pri', !inv && b.dataset.forma === st.forma); b.disabled = inv || el('tipo').value === T.DEVO; });
+    }
+    function campos() {
+      const t = el('tipo').value, cx = t.startsWith(X.PREF_CX), v = X.lerValor(el('valor').value), s = el('saiuCx').value.trim();
+      const sobra = cx && s !== '' && v - X.lerValor(s) >= 0.01;
+      const acerto = t === T.DIVIDIDO || t === T.DEVO || (sobra && el('restoDevolvem').checked);
+      q('#ngParcL').hidden = t !== T.PARC;
+      q('#ngCxL').hidden = !cx; q('#ngRestoL').hidden = !sobra; q('#ngAcerto').hidden = !acerto;
+      q('#ngPrecB').hidden = t === T.GANHO; q('#ngFormaB').hidden = t === T.GANHO;
+      q('#ngPagouL').hidden = t === T.DEVO;
+      q('#ngQuemT').textContent = t === T.DEVO ? 'Quem pagou' : 'Quem te deve';
+      q('#ngParteT').textContent = t === T.DEVO ? 'Sua parte' : 'Parte dela';
+      const sug = cx ? v - X.lerValor(s) : t === T.DIVIDIDO ? v / 2 : v;
+      el('parte').placeholder = isFinite(sug) && sug > 0 ? sug.toFixed(2).replace('.', ',') : '';
+    }
+    function tipoMudou() {
+      const t = el('tipo').value;
+      if (t === T.PARC && !st.forma.startsWith('Cartão')) st.forma = X.FORMAS[0];
+      if (t === T.REEMB && st.forma.startsWith('Cartão')) st.forma = 'PIX';
+      if (t === T.DEVO) st.forma = 'PIX';
+      status(t === T.REEMB ? 'Reembolso: use a mesma descrição da compra e digite o valor recebido (positivo). PIX = alguém te pagou · Cartão = estorno.'
+        : t.startsWith(X.PREF_CX) ? 'Da caixinha: grava a compra + o resgate. Não pesa no orçamento do mês.'
+        : t === T.DIVIDIDO ? 'Dividido: digite o valor CHEIO da compra (o que voltar é lucro).'
+        : t === T.DEVO ? 'Alguém pagou por você: digite a SUA parte. Fica "a pagar" em Acertos.'
+        : t === T.GANHO ? 'Entrada: dinheiro que alguém te deu. Não é renda nem gasto: soma só no dinheiro livre do mês.' : '');
+      campos(); pintar();
+    }
+    function grupo() {
+      const t = el('desc').value.trim(), g = t.length < 2 ? null : X.grupoDe(H, t, el('obs').value);
+      q('#ngGrupo').textContent = g === null ? '' : !g || g === 'Sem grupo' ? 'sem grupo ainda' : 'grupo: ' + g;
+    }
+    // sugestão automática do Precisava?: só enquanto você não clicou
+    function sugerir() {
+      if (st.prec && !st.auto) { q('#ngDica').textContent = ''; return; }
+      const s = X.sugerirPrecisava(H, el('desc').value, el('obs').value, E.hoje);
+      st.prec = s ? s.r : ''; st.auto = !!s;
+      q('#ngDica').textContent = s ? s.dica : '';
+      pintar();
+    }
+    let lista = [];
+    function mostrarSugestoes() {
+      const t = el('desc').value;
+      lista = X.sugestoes(H, t);
+      if (lista.length === 1 && lista[0].toLowerCase() === t.trim().toLowerCase()) lista = [];
+      q('#ngSug').innerHTML = lista.map((x, i) => `<button type="button" data-sug="${i}">${esc(x)}</button>`).join('');
+      q('#ngSug').hidden = !lista.length;
+    }
+    function fecharSugestoes() { lista = []; q('#ngSug').hidden = true; }
+    function aplicar(desc) {
+      el('desc').value = desc;
+      const h = H.hist.get(desc.toLowerCase()), t = el('tipo').value;
+      if (h && X.FORMAS.includes(h.forma) && t !== T.DEVO && (t !== T.PARC || h.forma.startsWith('Cartão'))) st.forma = h.forma;
+      fecharSugestoes(); grupo(); sugerir(); pintar(); anteriores(); campos();
+      el('valor').focus();
+    }
+    function anteriores() {
+      const a = X.valoresAnteriores(H, el('desc').value);
+      if (!a) return;
+      if (a.repetido !== null && !el('valor').value.trim()) el('valor').value = a.repetido.toFixed(2).replace('.', ',');
+      status(a.texto, 'suave');
+    }
+
+    el('desc').addEventListener('input', () => { grupo(); sugerir(); mostrarSugestoes(); });
+    el('desc').addEventListener('keydown', (ev) => {
+      if (ev.key === 'Enter') { ev.preventDefault(); if (lista.length) aplicar(lista[0]); else el('valor').focus(); }
+      else if (ev.key === 'Escape' && lista.length) { ev.preventDefault(); fecharSugestoes(); }
+    });
+    el('desc').addEventListener('blur', () => setTimeout(fecharSugestoes, 200));
+    el('valor').addEventListener('focus', () => { fecharSugestoes(); if (H.hist.has(el('desc').value.trim().toLowerCase())) anteriores(); });
+    el('valor').addEventListener('input', campos);
+    el('saiuCx').addEventListener('input', campos);
+    el('restoDevolvem').addEventListener('change', campos);
+    el('tipo').addEventListener('change', tipoMudou);
+    el('obs').addEventListener('input', () => { grupo(); sugerir(); });
+    f.addEventListener('keydown', (ev) => {
+      if (!ev.altKey) return;
+      const v = ev.code === 'KeyS' ? 'Sim' : ev.code === 'KeyN' ? 'Não' : '';
+      if (v) { ev.preventDefault(); st.prec = v; st.auto = false; q('#ngDica').textContent = ''; pintar(); }
+    });
+    // o toque na sugestão não pode tirar o foco antes do clique
+    q('#ngSug').addEventListener('pointerdown', (ev) => ev.preventDefault());
+    f.addEventListener('click', (ev) => {
+      const b = ev.target.closest('button');
+      if (!b) return;
+      if (b.dataset.sug !== undefined) aplicar(lista[+b.dataset.sug]);
+      else if (b.dataset.prec) { st.prec = b.dataset.prec; st.auto = false; q('#ngDica').textContent = ''; pintar(); }
+      else if (b.dataset.forma) { st.forma = b.dataset.forma; pintar(); }
+      else if (b.dataset.dia !== undefined) {
+        const n = +b.dataset.dia, atual = el('data').value || E.hoje;
+        el('data').value = n === 0 ? E.hoje : new Date(Date.parse(atual) + n * 86400000).toISOString().slice(0, 10);
+      } else if (b.id === 'ngFechar') d.close();
+    });
+    f.addEventListener('submit', (ev) => {
+      ev.preventDefault();
+      fecharSugestoes();
+      const dd = {};
+      ['tipo', 'data', 'desc', 'valor', 'parcelas', 'obs', 'quem', 'parte', 'pagouEm', 'saiuCx'].forEach((n) => { dd[n] = el(n).value; });
+      dd.restoDevolvem = el('restoDevolvem').checked; dd.prec = st.prec; dd.forma = st.forma;
+      const r = X.gravar(E.dados, dd, E.hoje, { confirmar: (m) => confirm(m) });
+      if (r.erro) { status(r.erro, 'ruim'); if (r.campo) el(r.campo).focus(); return; }
+      if (r.cancelado) { status('Cancelado: nada foi gravado.', 'suave'); return; }
+      C.mudou();
+      // limpa para o próximo; data e forma ficam
+      ['desc', 'valor', 'obs', 'quem', 'parte', 'pagouEm', 'saiuCx'].forEach((n) => { el(n).value = ''; });
+      el('restoDevolvem').checked = false; el('tipo').selectedIndex = 0;
+      st.prec = ''; st.auto = false; H = X.preparar(E.dados);
+      campos(); pintar(); grupo(); q('#ngDica').textContent = '';
+      status('✓ Salvo: ' + r.resumo, 'bom');
+      if (r.semGrupo) {
+        const b = document.createElement('button');
+        b.type = 'button'; b.className = 'btn peq'; b.textContent = 'Sem grupo ainda: classificar';
+        b.onclick = () => { d.close(); C.classificar(); };
+        q('#ngStatus').append(' ', b);
+      }
+      el('desc').focus();
+    });
+
+    tipoMudou();
+    const u = X.ultimoLancamento(E.dados, E.hoje);
+    if (u) status('Último lançamento: ' + u, 'suave');
+    d.showModal();
+    el('desc').focus();
+  }
+
+  root.TelaNovoGasto = { abrir };
+})(typeof window !== 'undefined' ? window : globalThis);
+
 /* Minhas finanças — app web (porte do Gastos.xlsm). Sem framework. */
 (function () {
   'use strict';
@@ -8778,7 +9242,7 @@ window.VERSAO_APP = 'v0.13 · 07/12 23:42';
     const d = new Date();
     return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
   }
-  const lerNum = (s) => { s = String(s || '').trim().replace(/\s|R\$/g, ''); if (s.includes(',')) s = s.replace(/\./g, '').replace(',', '.'); const n = Number(s); return isFinite(n) ? n : NaN; };
+  const lerNum = (s) => (String(s || '').trim() === '' ? 0 : NovoGasto.lerValor(s));
 
   // ---------- estado ----------
   const E = {
@@ -9674,40 +10138,28 @@ window.VERSAO_APP = 'v0.13 · 07/12 23:42';
 
   // ---------- formulários ----------
   function abrirGasto(i) {
-    const novo = i === undefined || i === null;
-    const g = novo ? { data: E.hoje <= E.mes + '-31' && E.hoje.slice(0, 7) === E.mes ? E.hoje : E.mes + '-01', desc: '', valor: '', forma: 'PIX', precisava: '', obs: '' } : E.dados.gastos[i];
+    if (i === undefined || i === null) { TelaNovoGasto.abrir({ E, $, esc, brl, mudou, classificar: () => { E.aba = 'estrat'; TelaEstrat.acao(ctxVirada(), 'aba:classificar'); render(); } }); return; }
+    const g = E.dados.gastos[i];
     const descs = [...new Set(E.dados.gastos.slice(-400).map((x) => x.desc))].slice(-200);
     const d = $('#dlg');
-    d.innerHTML = `<form class="form" method="dialog" id="fmGasto"><h3>${novo ? 'Novo gasto' : 'Editar gasto'}</h3>
+    d.innerHTML = `<form class="form" method="dialog" id="fmGasto"><h3>Editar gasto</h3>
       <label>Descrição<input name="desc" list="lsDesc" required value="${esc(g.desc)}" autocomplete="off"></label><datalist id="lsDesc">${descs.map((x) => `<option value="${esc(x)}">`).join('')}</datalist>
       <div class="lado"><label>Valor (R$)<input name="valor" inputmode="decimal" required value="${g.valor === '' ? '' : String(g.valor).replace('.', ',')}"></label>
       <label>Data<input name="data" type="date" required value="${g.data}"></label></div>
       <label>Forma de pagamento<select name="forma">${FORMAS.map((f) => `<option${f === (g.forma || 'Dinheiro') ? ' selected' : ''}>${f}</option>`).join('')}</select></label>
       <label>Precisava?<select name="precisava"><option value=""${!g.precisava ? ' selected' : ''}>— (não se aplica / pendente)</option><option${g.precisava === 'Sim' ? ' selected' : ''}>Sim</option><option${g.precisava === 'Não' ? ' selected' : ''}>Não</option></select></label>
-      ${novo ? '<label>Parcelas (cartão)<input name="parcelas" type="number" min="1" max="48" value="1"></label>' : ''}
       <label>Observações<textarea name="obs" rows="2">${esc(g.obs)}</textarea></label>
-      <div class="botoes">${novo ? '' : '<button type="button" class="btn perigo" id="btApagar">Apagar</button>'}<button type="button" class="btn" id="btCancelar">Cancelar</button><button class="btn pri" value="ok">Salvar</button></div></form>`;
+      <div class="botoes"><button type="button" class="btn perigo" id="btApagar">Apagar</button><button type="button" class="btn" id="btCancelar">Cancelar</button><button class="btn pri" value="ok">Salvar</button></div></form>`;
     d.showModal();
     $('#btCancelar', d).onclick = () => d.close();
-    if (!novo) $('#btApagar', d).onclick = () => { if (confirm('Apagar "' + g.desc + '"?')) { E.dados.gastos.splice(i, 1); d.close(); mudou(); } };
+    $('#btApagar', d).onclick = () => { if (confirm('Apagar "' + g.desc + '"?')) { E.dados.gastos.splice(i, 1); d.close(); mudou(); } };
     $('#fmGasto', d).onsubmit = (ev) => {
       ev.preventDefault();
       const f = new FormData(ev.target);
       const valor = lerNum(f.get('valor'));
       if (!isFinite(valor)) { alert('Valor inválido'); return; }
-      const item = { data: f.get('data'), desc: String(f.get('desc')).trim(), valor, precisava: f.get('precisava'), forma: f.get('forma'), obs: String(f.get('obs') || ''), idCartao: novo ? '' : g.idCartao || '' };
-      if (novo) {
-        const n = Math.max(1, Math.min(48, +f.get('parcelas') || 1));
-        if (n === 1) E.dados.gastos.push(item);
-        else {
-          const cada = Math.floor(valor / n * 100) / 100, codP = Parcelas.proximoCodigo(E.dados);
-          for (let k = 1; k <= n; k++) {
-            const data = Motor.somaMes(item.data.slice(0, 7), k - 1) + item.data.slice(7);
-            const dataOk = data.slice(8) > String(Motor.diasNoMes(data.slice(0, 7))) ? data.slice(0, 8) + Motor.diasNoMes(data.slice(0, 7)) : data;
-            E.dados.gastos.push({ ...item, data: dataOk, desc: item.desc + ' (' + k + '/' + n + ')', valor: k === n ? Motor.r2(valor - cada * (n - 1)) : cada, precisava: '', obs: Parcelas.obsComCodigo(item.obs, codP) });
-          }
-        }
-      } else E.dados.gastos[i] = item;
+      const item = { data: f.get('data'), desc: String(f.get('desc')).trim(), valor, precisava: f.get('precisava'), forma: f.get('forma'), obs: String(f.get('obs') || ''), idCartao: g.idCartao || '' };
+      E.dados.gastos[i] = item;
       E.dados.gastos.sort((a, c) => (a.data || '').localeCompare(c.data || ''));
       d.close(); mudou();
     };

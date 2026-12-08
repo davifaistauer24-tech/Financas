@@ -25,7 +25,7 @@
     const d = new Date();
     return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
   }
-  const lerNum = (s) => { s = String(s || '').trim().replace(/\s|R\$/g, ''); if (s.includes(',')) s = s.replace(/\./g, '').replace(',', '.'); const n = Number(s); return isFinite(n) ? n : NaN; };
+  const lerNum = (s) => (String(s || '').trim() === '' ? 0 : NovoGasto.lerValor(s));
 
   // ---------- estado ----------
   const E = {
@@ -921,40 +921,28 @@
 
   // ---------- formulários ----------
   function abrirGasto(i) {
-    const novo = i === undefined || i === null;
-    const g = novo ? { data: E.hoje <= E.mes + '-31' && E.hoje.slice(0, 7) === E.mes ? E.hoje : E.mes + '-01', desc: '', valor: '', forma: 'PIX', precisava: '', obs: '' } : E.dados.gastos[i];
+    if (i === undefined || i === null) { TelaNovoGasto.abrir({ E, $, esc, brl, mudou, classificar: () => { E.aba = 'estrat'; TelaEstrat.acao(ctxVirada(), 'aba:classificar'); render(); } }); return; }
+    const g = E.dados.gastos[i];
     const descs = [...new Set(E.dados.gastos.slice(-400).map((x) => x.desc))].slice(-200);
     const d = $('#dlg');
-    d.innerHTML = `<form class="form" method="dialog" id="fmGasto"><h3>${novo ? 'Novo gasto' : 'Editar gasto'}</h3>
+    d.innerHTML = `<form class="form" method="dialog" id="fmGasto"><h3>Editar gasto</h3>
       <label>Descrição<input name="desc" list="lsDesc" required value="${esc(g.desc)}" autocomplete="off"></label><datalist id="lsDesc">${descs.map((x) => `<option value="${esc(x)}">`).join('')}</datalist>
       <div class="lado"><label>Valor (R$)<input name="valor" inputmode="decimal" required value="${g.valor === '' ? '' : String(g.valor).replace('.', ',')}"></label>
       <label>Data<input name="data" type="date" required value="${g.data}"></label></div>
       <label>Forma de pagamento<select name="forma">${FORMAS.map((f) => `<option${f === (g.forma || 'Dinheiro') ? ' selected' : ''}>${f}</option>`).join('')}</select></label>
       <label>Precisava?<select name="precisava"><option value=""${!g.precisava ? ' selected' : ''}>— (não se aplica / pendente)</option><option${g.precisava === 'Sim' ? ' selected' : ''}>Sim</option><option${g.precisava === 'Não' ? ' selected' : ''}>Não</option></select></label>
-      ${novo ? '<label>Parcelas (cartão)<input name="parcelas" type="number" min="1" max="48" value="1"></label>' : ''}
       <label>Observações<textarea name="obs" rows="2">${esc(g.obs)}</textarea></label>
-      <div class="botoes">${novo ? '' : '<button type="button" class="btn perigo" id="btApagar">Apagar</button>'}<button type="button" class="btn" id="btCancelar">Cancelar</button><button class="btn pri" value="ok">Salvar</button></div></form>`;
+      <div class="botoes"><button type="button" class="btn perigo" id="btApagar">Apagar</button><button type="button" class="btn" id="btCancelar">Cancelar</button><button class="btn pri" value="ok">Salvar</button></div></form>`;
     d.showModal();
     $('#btCancelar', d).onclick = () => d.close();
-    if (!novo) $('#btApagar', d).onclick = () => { if (confirm('Apagar "' + g.desc + '"?')) { E.dados.gastos.splice(i, 1); d.close(); mudou(); } };
+    $('#btApagar', d).onclick = () => { if (confirm('Apagar "' + g.desc + '"?')) { E.dados.gastos.splice(i, 1); d.close(); mudou(); } };
     $('#fmGasto', d).onsubmit = (ev) => {
       ev.preventDefault();
       const f = new FormData(ev.target);
       const valor = lerNum(f.get('valor'));
       if (!isFinite(valor)) { alert('Valor inválido'); return; }
-      const item = { data: f.get('data'), desc: String(f.get('desc')).trim(), valor, precisava: f.get('precisava'), forma: f.get('forma'), obs: String(f.get('obs') || ''), idCartao: novo ? '' : g.idCartao || '' };
-      if (novo) {
-        const n = Math.max(1, Math.min(48, +f.get('parcelas') || 1));
-        if (n === 1) E.dados.gastos.push(item);
-        else {
-          const cada = Math.floor(valor / n * 100) / 100, codP = Parcelas.proximoCodigo(E.dados);
-          for (let k = 1; k <= n; k++) {
-            const data = Motor.somaMes(item.data.slice(0, 7), k - 1) + item.data.slice(7);
-            const dataOk = data.slice(8) > String(Motor.diasNoMes(data.slice(0, 7))) ? data.slice(0, 8) + Motor.diasNoMes(data.slice(0, 7)) : data;
-            E.dados.gastos.push({ ...item, data: dataOk, desc: item.desc + ' (' + k + '/' + n + ')', valor: k === n ? Motor.r2(valor - cada * (n - 1)) : cada, precisava: '', obs: Parcelas.obsComCodigo(item.obs, codP) });
-          }
-        }
-      } else E.dados.gastos[i] = item;
+      const item = { data: f.get('data'), desc: String(f.get('desc')).trim(), valor, precisava: f.get('precisava'), forma: f.get('forma'), obs: String(f.get('obs') || ''), idCartao: g.idCartao || '' };
+      E.dados.gastos[i] = item;
       E.dados.gastos.sort((a, c) => (a.data || '').localeCompare(c.data || ''));
       d.close(); mudou();
     };
