@@ -48,6 +48,8 @@ Validação de tudo contra o Gastos.xlsm: tools/validar.js. Cotações: supabase
 | pendencias.js | Pendencias | Pendências e conferência (porte de ModuloResumo.DadosGastos/ResolverPendencias e ModuloVerificar.Conferir, só o que vale fora do Excel) + números do Início (ModuloInicio/ModuloResumo). | conferir, resumo |  |
 | tela_inicio.js | TelaInicio | Tela Início: pendências (com atalho para resolver) e o número-chave de cada área (porte de ModuloInicio/ModuloResumo/ModuloVerificar). | tela, acao | inicio |
 | tela_cv.js | TelaCV | Tela Custo de vida (porte de frm_CustoVida): meses, classificar assinaturas e caixinhas. Sem design final. | tela, acao | cv |
+| novogasto.js | NovoGasto | Novo gasto — porte do comportamento do frm_NovoGasto (sugestões, Precisava? por voto, tipos, gravação). Puro: recebe os dados e o que foi digitado; as perguntas Sim/Não vêm de opc.confirmar(msg). | T, PREF_CX, FORMAS, lerValor, base, preparar, sugestoes, voto, sugerirPrecisava, grupoDe, valoresAnteriores, ultimoLancamento, assinaturaDuplicada, provisaoPelaDescricao, provisaoCandidata, gravar |  |
+| tela_novogasto.js | — | Tela do Novo gasto (frm_NovoGasto): fica aberta depois de salvar, mantém data e forma. Sem design final. Contexto C do app.js: { E, $, esc, brl, mudou, classificar() }. |  |  |
 | app.js | app |  |  |  |
 
 Telas desenhadas dentro do app.js: telaPainel → painel; telaCartoes → cartoes; telaLancamentos → lancamentos; telaMensal → mensal; telaConfig → config; telaMais → mais.

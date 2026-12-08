@@ -1,0 +1,161 @@
+// Tela do Novo gasto (frm_NovoGasto): fica aberta depois de salvar, mantém data e forma. Sem design final.
+// Contexto C do app.js: { E, $, esc, brl, mudou, classificar() }.
+(function (root) {
+  'use strict';
+  const N = () => root.NovoGasto;
+
+  function abrir(C) {
+    const E = C.E, esc = C.esc, X = N(), T = X.T, d = C.$('#dlg');
+    let H = X.preparar(E.dados);
+    const st = { data: E.hoje, forma: X.FORMAS[0], prec: '', auto: false };
+    const cxs = (E.dados.caixinhas || []).filter((c) => c.ativa && String(c.nome || '').trim()).map((c) => X.PREF_CX + String(c.nome).trim());
+    const pessoas = [...new Set((E.dados.acertos || []).map((a) => String(a.pessoa || '').trim()).filter(Boolean))];
+    d.innerHTML = `<form class="form ng" id="fmNovo" autocomplete="off" novalidate><h3>Novo gasto</h3>
+      <label>Tipo<select name="tipo">${Object.values(T).concat(cxs).map((t) => `<option>${esc(t)}</option>`).join('')}</select></label>
+      <label>Descrição<input name="desc" enterkeyhint="next"></label>
+      <div class="ng-sug" id="ngSug" hidden></div><div class="ng-info" id="ngGrupo"></div>
+      <div class="lado"><label>Valor (R$)<input name="valor" inputmode="decimal"></label>
+        <label id="ngParcL" hidden>Parcelas<select name="parcelas">${Array.from({ length: 47 }, (_, i) => `<option value="${i + 2}">${i + 2}x</option>`).join('')}</select></label></div>
+      <label id="ngCxL" hidden>Quanto saiu da caixinha (vazio = tudo)<input name="saiuCx" inputmode="decimal"></label>
+      <label id="ngRestoL" class="ng-check" hidden><input type="checkbox" name="restoDevolvem">O resto é de alguém que vai devolver (ou já devolveu)</label>
+      <div id="ngAcerto" hidden><div class="lado"><label><span id="ngQuemT">Quem te deve</span><input name="quem" list="ngPessoas"></label><label><span id="ngParteT">Parte dela</span><input name="parte" inputmode="decimal"></label></div>
+        <label id="ngPagouL">Já te pagou em (vazio = ainda não)<input name="pagouEm" type="date"></label></div>
+      <datalist id="ngPessoas">${pessoas.map((p) => `<option value="${esc(p)}">`).join('')}</datalist>
+      <div><div class="ng-cap">Data</div><div class="ng-data"><button type="button" class="btn" data-dia="-1">−1</button><input name="data" type="date" value="${st.data}"><button type="button" class="btn" data-dia="1">+1</button><button type="button" class="btn" data-dia="0">Hoje</button></div></div>
+      <div id="ngPrecB"><div class="ng-cap">Precisava?</div><div class="seg">${[['Sim', 'Sim'], ['Não', 'Não'], ['Inv', 'Investimento']].map(([v, t]) => `<button type="button" class="btn" data-prec="${v}">${t}</button>`).join('')}</div><div class="ng-info" id="ngDica"></div></div>
+      <div id="ngFormaB"><div class="ng-cap">Forma de pagamento</div><div class="seg">${X.FORMAS.map((f) => `<button type="button" class="btn" data-forma="${f}">${f}</button>`).join('')}</div></div>
+      <label>Observações<input name="obs"></label>
+      <div class="ng-status" id="ngStatus" role="status"></div>
+      <div class="botoes"><button type="button" class="btn" id="ngFechar">Fechar</button><button class="btn pri">Salvar</button></div></form>`;
+    const f = C.$('#fmNovo', d), q = (s) => C.$(s, d), el = (n) => f.elements[n];
+    const status = (txt, classe) => { const s = q('#ngStatus'); s.textContent = txt; s.className = 'ng-status ' + (classe || ''); };
+
+    function pintar() {
+      const inv = st.prec === 'Inv';
+      d.querySelectorAll('[data-prec]').forEach((b) => b.classList.toggle('pri', b.dataset.prec === st.prec));
+      d.querySelectorAll('[data-forma]').forEach((b) => { b.classList.toggle('pri', !inv && b.dataset.forma === st.forma); b.disabled = inv || el('tipo').value === T.DEVO; });
+    }
+    function campos() {
+      const t = el('tipo').value, cx = t.startsWith(X.PREF_CX), v = X.lerValor(el('valor').value), s = el('saiuCx').value.trim();
+      const sobra = cx && s !== '' && v - X.lerValor(s) >= 0.01;
+      const acerto = t === T.DIVIDIDO || t === T.DEVO || (sobra && el('restoDevolvem').checked);
+      q('#ngParcL').hidden = t !== T.PARC;
+      q('#ngCxL').hidden = !cx; q('#ngRestoL').hidden = !sobra; q('#ngAcerto').hidden = !acerto;
+      q('#ngPrecB').hidden = t === T.GANHO; q('#ngFormaB').hidden = t === T.GANHO;
+      q('#ngPagouL').hidden = t === T.DEVO;
+      q('#ngQuemT').textContent = t === T.DEVO ? 'Quem pagou' : 'Quem te deve';
+      q('#ngParteT').textContent = t === T.DEVO ? 'Sua parte' : 'Parte dela';
+      const sug = cx ? v - X.lerValor(s) : t === T.DIVIDIDO ? v / 2 : v;
+      el('parte').placeholder = isFinite(sug) && sug > 0 ? sug.toFixed(2).replace('.', ',') : '';
+    }
+    function tipoMudou() {
+      const t = el('tipo').value;
+      if (t === T.PARC && !st.forma.startsWith('Cartão')) st.forma = X.FORMAS[0];
+      if (t === T.REEMB && st.forma.startsWith('Cartão')) st.forma = 'PIX';
+      if (t === T.DEVO) st.forma = 'PIX';
+      status(t === T.REEMB ? 'Reembolso: use a mesma descrição da compra e digite o valor recebido (positivo). PIX = alguém te pagou · Cartão = estorno.'
+        : t.startsWith(X.PREF_CX) ? 'Da caixinha: grava a compra + o resgate. Não pesa no orçamento do mês.'
+        : t === T.DIVIDIDO ? 'Dividido: digite o valor CHEIO da compra (o que voltar é lucro).'
+        : t === T.DEVO ? 'Alguém pagou por você: digite a SUA parte. Fica "a pagar" em Acertos.'
+        : t === T.GANHO ? 'Entrada: dinheiro que alguém te deu. Não é renda nem gasto: soma só no dinheiro livre do mês.' : '');
+      campos(); pintar();
+    }
+    function grupo() {
+      const t = el('desc').value.trim(), g = t.length < 2 ? null : X.grupoDe(H, t, el('obs').value);
+      q('#ngGrupo').textContent = g === null ? '' : !g || g === 'Sem grupo' ? 'sem grupo ainda' : 'grupo: ' + g;
+    }
+    // sugestão automática do Precisava?: só enquanto você não clicou
+    function sugerir() {
+      if (st.prec && !st.auto) { q('#ngDica').textContent = ''; return; }
+      const s = X.sugerirPrecisava(H, el('desc').value, el('obs').value, E.hoje);
+      st.prec = s ? s.r : ''; st.auto = !!s;
+      q('#ngDica').textContent = s ? s.dica : '';
+      pintar();
+    }
+    let lista = [];
+    function mostrarSugestoes() {
+      const t = el('desc').value;
+      lista = X.sugestoes(H, t);
+      if (lista.length === 1 && lista[0].toLowerCase() === t.trim().toLowerCase()) lista = [];
+      q('#ngSug').innerHTML = lista.map((x, i) => `<button type="button" data-sug="${i}">${esc(x)}</button>`).join('');
+      q('#ngSug').hidden = !lista.length;
+    }
+    function fecharSugestoes() { lista = []; q('#ngSug').hidden = true; }
+    function aplicar(desc) {
+      el('desc').value = desc;
+      const h = H.hist.get(desc.toLowerCase()), t = el('tipo').value;
+      if (h && X.FORMAS.includes(h.forma) && t !== T.DEVO && (t !== T.PARC || h.forma.startsWith('Cartão'))) st.forma = h.forma;
+      fecharSugestoes(); grupo(); sugerir(); pintar(); anteriores(); campos();
+      el('valor').focus();
+    }
+    function anteriores() {
+      const a = X.valoresAnteriores(H, el('desc').value);
+      if (!a) return;
+      if (a.repetido !== null && !el('valor').value.trim()) el('valor').value = a.repetido.toFixed(2).replace('.', ',');
+      status(a.texto, 'suave');
+    }
+
+    el('desc').addEventListener('input', () => { grupo(); sugerir(); mostrarSugestoes(); });
+    el('desc').addEventListener('keydown', (ev) => {
+      if (ev.key === 'Enter') { ev.preventDefault(); if (lista.length) aplicar(lista[0]); else el('valor').focus(); }
+      else if (ev.key === 'Escape' && lista.length) { ev.preventDefault(); fecharSugestoes(); }
+    });
+    el('desc').addEventListener('blur', () => setTimeout(fecharSugestoes, 200));
+    el('valor').addEventListener('focus', () => { fecharSugestoes(); if (H.hist.has(el('desc').value.trim().toLowerCase())) anteriores(); });
+    el('valor').addEventListener('input', campos);
+    el('saiuCx').addEventListener('input', campos);
+    el('restoDevolvem').addEventListener('change', campos);
+    el('tipo').addEventListener('change', tipoMudou);
+    el('obs').addEventListener('input', () => { grupo(); sugerir(); });
+    f.addEventListener('keydown', (ev) => {
+      if (!ev.altKey) return;
+      const v = ev.code === 'KeyS' ? 'Sim' : ev.code === 'KeyN' ? 'Não' : '';
+      if (v) { ev.preventDefault(); st.prec = v; st.auto = false; q('#ngDica').textContent = ''; pintar(); }
+    });
+    // o toque na sugestão não pode tirar o foco antes do clique
+    q('#ngSug').addEventListener('pointerdown', (ev) => ev.preventDefault());
+    f.addEventListener('click', (ev) => {
+      const b = ev.target.closest('button');
+      if (!b) return;
+      if (b.dataset.sug !== undefined) aplicar(lista[+b.dataset.sug]);
+      else if (b.dataset.prec) { st.prec = b.dataset.prec; st.auto = false; q('#ngDica').textContent = ''; pintar(); }
+      else if (b.dataset.forma) { st.forma = b.dataset.forma; pintar(); }
+      else if (b.dataset.dia !== undefined) {
+        const n = +b.dataset.dia, atual = el('data').value || E.hoje;
+        el('data').value = n === 0 ? E.hoje : new Date(Date.parse(atual) + n * 86400000).toISOString().slice(0, 10);
+      } else if (b.id === 'ngFechar') d.close();
+    });
+    f.addEventListener('submit', (ev) => {
+      ev.preventDefault();
+      fecharSugestoes();
+      const dd = {};
+      ['tipo', 'data', 'desc', 'valor', 'parcelas', 'obs', 'quem', 'parte', 'pagouEm', 'saiuCx'].forEach((n) => { dd[n] = el(n).value; });
+      dd.restoDevolvem = el('restoDevolvem').checked; dd.prec = st.prec; dd.forma = st.forma;
+      const r = X.gravar(E.dados, dd, E.hoje, { confirmar: (m) => confirm(m) });
+      if (r.erro) { status(r.erro, 'ruim'); if (r.campo) el(r.campo).focus(); return; }
+      if (r.cancelado) { status('Cancelado: nada foi gravado.', 'suave'); return; }
+      C.mudou();
+      // limpa para o próximo; data e forma ficam
+      ['desc', 'valor', 'obs', 'quem', 'parte', 'pagouEm', 'saiuCx'].forEach((n) => { el(n).value = ''; });
+      el('restoDevolvem').checked = false; el('tipo').selectedIndex = 0;
+      st.prec = ''; st.auto = false; H = X.preparar(E.dados);
+      campos(); pintar(); grupo(); q('#ngDica').textContent = '';
+      status('✓ Salvo: ' + r.resumo, 'bom');
+      if (r.semGrupo) {
+        const b = document.createElement('button');
+        b.type = 'button'; b.className = 'btn peq'; b.textContent = 'Sem grupo ainda: classificar';
+        b.onclick = () => { d.close(); C.classificar(); };
+        q('#ngStatus').append(' ', b);
+      }
+      el('desc').focus();
+    });
+
+    tipoMudou();
+    const u = X.ultimoLancamento(E.dados, E.hoje);
+    if (u) status('Último lançamento: ' + u, 'suave');
+    d.showModal();
+    el('desc').focus();
+  }
+
+  root.TelaNovoGasto = { abrir };
+})(typeof window !== 'undefined' ? window : globalThis);
