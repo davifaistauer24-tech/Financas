@@ -14,7 +14,7 @@
     if (manual(a)) { if (!paraCorrelacao) return ''; if (u.includes('IPCA')) return 'IMAB11.SA'; if (u.includes('PREFIX') || u.includes('PRÉ')) return 'IRFM11.SA'; return ''; }
     if (/\.L$/.test(u)) return u;
     if (/^[A-Z]{4}\d{1,2}$/.test(u)) return u + '.SA';
-    if (u === 'BTC' || u === 'ETH') return u + '-BRL';
+    if (u === 'BTC' || u === 'ETH') return u + '-USD';           // BTC-BRL dá 404 no Yahoo a partir do Supabase; em US$ × câmbio
     return u;
   }
   const somaMes = (k, n) => { const t = +k.slice(0, 4) * 12 + (+k.slice(5, 7) - 1) + n; return Math.floor(t / 12) + '-' + String((t % 12) + 1).padStart(2, '0'); };

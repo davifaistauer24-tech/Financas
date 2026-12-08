@@ -357,7 +357,7 @@ input[type=date].campo-am { width: 140px; }
 <dialog id="dlg"></dialog>
 <script>
 window.addEventListener('DOMContentLoaded', function () {
-window.VERSAO_APP = 'v0.9 · 08/12 02:08 UTC';
+window.VERSAO_APP = 'v0.9 · 08/12 02:13 UTC';
 // Importa o Gastos.xlsm (SheetJS) para o formato do app.
 // Funciona no navegador (window.XLSX) e no node (require('xlsx')).
 (function (root) {
@@ -8024,7 +8024,7 @@ window.VERSAO_APP = 'v0.9 · 08/12 02:08 UTC';
     if (manual(a)) { if (!paraCorrelacao) return ''; if (u.includes('IPCA')) return 'IMAB11.SA'; if (u.includes('PREFIX') || u.includes('PRÉ')) return 'IRFM11.SA'; return ''; }
     if (/\.L$/.test(u)) return u;
     if (/^[A-Z]{4}\d{1,2}$/.test(u)) return u + '.SA';
-    if (u === 'BTC' || u === 'ETH') return u + '-BRL';
+    if (u === 'BTC' || u === 'ETH') return u + '-USD';           // BTC-BRL dá 404 no Yahoo a partir do Supabase; em US$ × câmbio
     return u;
   }
   const somaMes = (k, n) => { const t = +k.slice(0, 4) * 12 + (+k.slice(5, 7) - 1) + n; return Math.floor(t / 12) + '-' + String((t % 12) + 1).padStart(2, '0'); };
@@ -8137,7 +8137,7 @@ window.VERSAO_APP = 'v0.9 · 08/12 02:08 UTC';
   const r2 = (x) => Math.round((x + Number.EPSILON) * 100) / 100;
   const eqi = (a, b) => String(a || '').trim().toLowerCase() === String(b || '').trim().toLowerCase();
 
-  function ehExterior(C, a) { const m = C.exterior || {}; if (m[a.ticker] !== undefined) return !!m[a.ticker]; if (a.moeda) return a.moeda !== 'BRL'; if (/btc|eth|cripto/i.test(a.ticker + ' ' + a.classe)) return false; if (/internacion|reit/i.test(a.classe)) return true; return /^[A-Z]{2,5}(\.L)?$/.test(String(a.ticker).trim()) && (a.valorManual === '' || a.valorManual === undefined); }
+  function ehExterior(C, a) { const m = C.exterior || {}; if (m[a.ticker] !== undefined) return !!m[a.ticker]; if (/btc|eth|cripto/i.test(a.ticker + ' ' + a.classe)) return false; if (a.moeda) return a.moeda !== 'BRL'; if (/internacion|reit/i.test(a.classe)) return true; return /^[A-Z]{2,5}(\.L)?$/.test(String(a.ticker).trim()) && (a.valorManual === '' || a.valorManual === undefined); }
   function custoRemessa(dados) {
     const R = dados.carteiraRemessas || [];
     for (let k = R.length - 1; k >= 0; k--) if (isFinite(R[k].custoPct) && R[k].custoPct !== null && R[k].custoPct !== '') return Math.max(0, Math.min(0.2, +R[k].custoPct));
