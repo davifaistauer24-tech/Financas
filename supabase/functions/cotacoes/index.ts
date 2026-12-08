@@ -2,7 +2,7 @@
 // para o app (o navegador não pode chamar o Yahoo direto). Exige login (JWT do Supabase).
 // Corpo (POST JSON): { q: ["WEGE3.SA","VXUS","USDBRL=X",...], h: ["..."], bcb: { cdiDesde: "2024-10-01", ipcaDesde: "2024-10" } }
 // Resposta: { cot: { SYM: { preco, moeda, em } }, hist: { SYM: { moeda, m: ["aaaa-mm"], c: [fech. ajustado] } }, cdi: [[iso, %dia]], ipca: [{mes, pct}], erros: [] }
-const CORS = {
+const CORS: Record<string, string> = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
   "Access-Control-Allow-Methods": "POST, OPTIONS",
@@ -40,6 +40,9 @@ async function sgs(serie: number, desde: string) {
 }
 
 Deno.serve(async (req) => {
+  // CORS: devolve os cabeçalhos que o navegador pedir (versões novas do supabase-js mandam cabeçalhos extras)
+  const pedidos = req.headers.get("access-control-request-headers");
+  if (pedidos) CORS["Access-Control-Allow-Headers"] = pedidos;
   if (req.method === "OPTIONS") return new Response("ok", { headers: CORS });
   try {
     const body = await req.json().catch(() => ({}));

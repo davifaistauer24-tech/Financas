@@ -117,8 +117,15 @@
     E.cot = { rodando: true }; render();
     try {
       const body = Cotacoes.pedido(E.dados, E.hoje, { hist });
-      const { data, error } = await E.supa.functions.invoke('cotacoes', { body });
-      if (error) throw new Error(error.message || String(error));
+      // fetch direto (não o functions.invoke): mostra o status e o texto do Supabase quando falha
+      const c = configSupa(), ses = (await E.supa.auth.getSession()).data.session;
+      let resp;
+      try {
+        resp = await fetch(c.url.replace(/\/$/, '') + '/functions/v1/cotacoes', { method: 'POST', headers: { 'Content-Type': 'application/json', apikey: c.key, Authorization: 'Bearer ' + (ses ? ses.access_token : c.key) }, body: JSON.stringify(body) });
+      } catch (e) { throw new Error('o navegador não conseguiu falar com a função (rede ou CORS: ' + e.message + ')'); }
+      const txt = await resp.text();
+      if (!resp.ok) throw new Error('HTTP ' + resp.status + ': ' + txt.slice(0, 200));
+      let data = null; try { data = JSON.parse(txt); } catch (e) { throw new Error('resposta não é JSON: ' + txt.slice(0, 120)); }
       if (!data || data.erro) throw new Error((data && data.erro) || 'resposta vazia');
       const r = Cotacoes.aplicar(E.dados, data, E.hoje);
       Auto.log(E.dados, 'Cotações: ' + r.n + ' ativo(s)' + (r.corr ? ', correlação recalculada' : '') + (r.sem.length ? ', sem cotação: ' + r.sem.join(', ') : '') + (r.erros.length ? ', avisos: ' + r.erros.slice(0, 3).join('; ') : ''));
@@ -127,7 +134,7 @@
     } catch (e) {
       console.error(e);
       Auto.log(E.dados, 'Cotações falharam: ' + e.message);
-      E.cot = { msg: 'Não consegui buscar cotações: ' + e.message + (/not found|404|Failed to send/i.test(e.message) ? ' (a função "cotacoes" já foi criada no Supabase? veja o README)' : '') };
+      E.cot = { msg: 'Não consegui buscar cotações: ' + e.message + (/HTTP 401|JWT|authorization/i.test(e.message) ? ' → desligue "Verify JWT" nas Settings da função cotacoes.' : /HTTP 404|not found/i.test(e.message) ? ' → a função "cotacoes" não existe com esse nome.' : '') };
     }
     render();
   }
