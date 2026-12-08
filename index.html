@@ -1138,6 +1138,28 @@ html[style*="color-scheme: dark"] { --fundo: color-mix(in srgb, var(--bg) 88%, #
 @media (prefers-reduced-motion: reduce) { .pv-draw, .pv-area, .pv-cone, .pv-pop, .pv-bar { animation: none; stroke-dashoffset: 0; } }
 
 .pj12-kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; margin-bottom: 10px; } .pj12-kpis .pv-k { box-shadow: none; background: var(--campo); border-color: var(--borda-campo); } .pj12-kpis .pv-k b { font-size: 19px; }
+
+/* ===== v0.22 seletor de temas ===== */
+.tm-grade { display: grid; grid-template-columns: repeat(auto-fill, minmax(132px, 1fr)); gap: 10px; margin-top: 6px; }
+.tm-card { border: 2px solid transparent; background: var(--campo); border-radius: 14px; padding: 6px; cursor: pointer; display: grid; gap: 6px; text-align: center; font: inherit; color: var(--txt); transition: transform .15s, border-color .2s, box-shadow .2s; }
+.tm-card:hover { transform: translateY(-2px); box-shadow: var(--sombra); } .tm-card.sel { border-color: var(--acento); }
+.tm-pv { display: grid; gap: 5px; padding: 0 0 6px; border-radius: 9px; overflow: hidden; height: 92px; align-content: start; border: 1px solid rgba(0, 0, 0, .12); }
+.tm-cab { display: block; height: 14px; } .tm-q { display: grid; gap: 4px; margin: 0 7px; padding: 6px; border-radius: 6px; } .tm-q b { display: block; height: 4px; border-radius: 2px; width: 85%; }
+.tm-bt { display: block; height: 9px; width: 42%; border-radius: 4px; margin-top: 1px; } .tm-pts { display: flex; gap: 4px; margin: 0 7px; } .tm-pts em { width: 12px; height: 12px; border-radius: 50%; }
+.tm-n { font-size: 12.5px; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* ===== v0.22 bloqueio por PIN ===== */
+html.travado, html.travado body { overflow: hidden; } html.travado #app { visibility: hidden; }
+#bloqueio { position: fixed; inset: 0; z-index: 9999; display: grid; place-items: center; background: var(--fundo, var(--bg)); padding: 20px; }
+.bl-c { width: min(320px, 100%); display: grid; justify-items: center; gap: 12px; text-align: center; }
+.bl-logo { width: 52px; height: 52px; border-radius: 16px; display: grid; place-items: center; background: var(--acento); color: #fff; } .bl-c > b { font-size: 18px; }
+.bl-pts { display: flex; gap: 12px; height: 16px; margin: 6px 0 0; } .bl-pts i { width: 14px; height: 14px; border-radius: 50%; border: 2px solid var(--sub); transition: background .15s, transform .15s, border-color .15s; } .bl-pts i.on { background: var(--acento); border-color: var(--acento); transform: scale(1.1); }
+.bl-pts.treme { animation: blTreme .4s; } .bl-pts.erro i { border-color: var(--ruim); } @keyframes blTreme { 20%, 60% { transform: translateX(-9px); } 40%, 80% { transform: translateX(9px); } }
+.bl-av { min-height: 20px; color: var(--sub); font-size: 14px; } .bl-pts.erro + .bl-av { color: var(--ruim); font-weight: 700; }
+.bl-teclas { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; width: 100%; margin-top: 6px; }
+.bl-teclas button { height: 64px; border-radius: 50%; width: 64px; justify-self: center; border: 0; background: var(--campo); color: var(--txt); font: inherit; font-size: 24px; font-weight: 600; cursor: pointer; display: grid; place-items: center; transition: transform .1s, background .2s; } .bl-teclas button:active { transform: scale(.9); background: color-mix(in srgb, var(--acento) 25%, var(--campo)); }
+.bl-esq { border: 0; background: none; color: var(--sub); font: inherit; font-size: 13.5px; cursor: pointer; padding: 8px; }
+.bl-form { display: grid; gap: 10px; max-width: 320px; } .bl-form label { display: grid; gap: 4px; font-weight: 600; font-size: 13.5px; } .bl-lin { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 8px 0; border-bottom: 1px solid var(--fio); }
 </style>
 <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js" defer></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js" defer></script>
@@ -1149,7 +1171,7 @@ html[style*="color-scheme: dark"] { --fundo: color-mix(in srgb, var(--bg) 88%, #
 <dialog id="dlg"></dialog>
 <script>
 window.addEventListener('DOMContentLoaded', function () {
-window.VERSAO_APP = 'v0.22 · 08/12 05:47';
+window.VERSAO_APP = 'v0.22 · 08/12 05:50';
 // Ferramentas comuns dos gráficos do app: curva suave, linha vertical que segue o mouse/dedo com os valores,
 // dica flutuante (data-tip) e animações de entrada. Sem dependência do resto do app.
 (function (root) {
@@ -10975,6 +10997,107 @@ window.VERSAO_APP = 'v0.22 · 08/12 05:47';
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else { root.Moeda = api; if (typeof document !== 'undefined') { if (document.body) iniciar(); else document.addEventListener('DOMContentLoaded', iniciar); } }
 })(typeof window !== 'undefined' ? window : globalThis);
 
+// Bloqueio do app neste aparelho: PIN (guardado só como hash PBKDF2) e, se o aparelho tiver, digital/rosto (WebAuthn local).
+// É uma trava de tela: o PIN não vai para a nuvem e não substitui o e-mail e a senha do Supabase (a sessão continua salva no aparelho).
+(function (root) {
+  'use strict';
+  const K = 'financas.bloqueio', CHAVE_LOCAL = 'financas.local';
+  const enc = new TextEncoder();
+  const b64 = (u) => btoa(String.fromCharCode(...new Uint8Array(u))), deb64 = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
+  const rnd = (n) => crypto.getRandomValues(new Uint8Array(n));
+  let bioDisp = false, ctx = { render() {}, esc: (s) => s, sair: async () => {} }, trancado = false, digitos = '', escondidoEm = 0, aviso = '', espera = 0;
+  const ler = () => { try { return JSON.parse(localStorage.getItem(K) || 'null'); } catch (e) { return null; } };
+  const gravar = (o) => { try { if (o) localStorage.setItem(K, JSON.stringify(o)); else localStorage.removeItem(K); } catch (e) { /* */ } };
+  const ativo = () => { const o = ler(); return !!(o && o.hash); };
+  async function hash(pin, salt) {
+    const k = await crypto.subtle.importKey('raw', enc.encode(pin), 'PBKDF2', false, ['deriveBits']);
+    return b64(await crypto.subtle.deriveBits({ name: 'PBKDF2', hash: 'SHA-256', salt, iterations: 120000 }, k, 256));
+  }
+  async function definir(pin) { const salt = rnd(16), o = ler() || {}; gravar({ salt: b64(salt), hash: await hash(pin, salt), tamanho: pin.length, bio: o.bio || '', apos: o.apos === undefined ? 60 : o.apos, tent: 0 }); }
+  async function confere(pin) { const o = ler(); return !!(o && o.hash && (await hash(pin, deb64(o.salt))) === o.hash); }
+  const bioOk = async () => { try { return !!(window.PublicKeyCredential && (await PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable())); } catch (e) { return false; } };
+  async function bioRegistrar() {
+    const c = await navigator.credentials.create({ publicKey: { challenge: rnd(32), rp: { name: 'Minhas finanças' }, user: { id: rnd(16), name: 'financas', displayName: 'Minhas finanças' },
+      pubKeyCredParams: [{ type: 'public-key', alg: -7 }, { type: 'public-key', alg: -257 }], authenticatorSelection: { authenticatorAttachment: 'platform', userVerification: 'required', residentKey: 'discouraged' }, timeout: 60000 } });
+    const o = ler(); o.bio = b64(c.rawId); gravar(o);
+  }
+  async function bioVerificar() {
+    const o = ler(); if (!o || !o.bio) return false;
+    try { await navigator.credentials.get({ publicKey: { challenge: rnd(32), allowCredentials: [{ type: 'public-key', id: deb64(o.bio) }], userVerification: 'required', timeout: 60000 } }); return true; } catch (e) { return false; }
+  }
+
+  // ---------- tela de bloqueio ----------
+  function pintar() {
+    let el = document.getElementById('bloqueio');
+    if (!trancado) { if (el) el.remove(); document.documentElement.classList.remove('travado'); return; }
+    document.documentElement.classList.add('travado');
+    if (!el) { el = document.createElement('div'); el.id = 'bloqueio'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-label', 'App bloqueado'); document.body.appendChild(el); }
+    const o = ler() || {}, n = o.tamanho || 4;
+    el.innerHTML = `<div class="bl-c"><div class="bl-logo"><svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true"><path d="M4 16l5-5 4 4 7-8" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></div><b>Minhas finanças</b>
+      <div class="bl-pts${aviso ? ' erro' : ''}" id="blPts">${Array.from({ length: Math.max(n, digitos.length) }, (_, i) => `<i class="${i < digitos.length ? 'on' : ''}"></i>`).join('')}</div>
+      <div class="bl-av" id="blAv">${aviso ? ctx.esc(aviso) : 'Digite o PIN'}</div>
+      <div class="bl-teclas">${[1, 2, 3, 4, 5, 6, 7, 8, 9].map((d) => `<button data-bl="d:${d}">${d}</button>`).join('')}${o.bio ? '<button data-bl="bio" aria-label="Usar digital ou rosto"><svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true"><path d="M12 11v3a8 8 0 0 1-1.5 4.6M8 15a4 4 0 0 0 .7 2.4M16 13a4 4 0 0 0-8 0M5 12a7 7 0 0 1 14 0c0 2.3-.4 4.2-1.2 5.8M3 18c.7-1.5 1-3.5 1-6" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg></button>' : '<span></span>'}<button data-bl="d:0">0</button><button data-bl="ap" aria-label="Apagar">⌫</button></div>
+      <button class="bl-esq" data-bl="esq">Esqueci o PIN</button></div>`;
+  }
+  const trancar = () => { if (!ativo()) return; trancado = true; digitos = ''; aviso = ''; pintar(); const o = ler(); if (o && o.bio) setTimeout(tentarBio, 250); };
+  const abrir = () => { trancado = false; digitos = ''; aviso = ''; pintar(); };
+  async function tentarBio() { if (!trancado) return; if (await bioVerificar()) abrir(); }
+  async function digitar(d) {
+    if (Date.now() < espera) { aviso = 'Aguarde ' + Math.ceil((espera - Date.now()) / 1000) + ' s'; pintar(); return; }
+    const o = ler(), n = (o && o.tamanho) || 4; if (digitos.length >= n) return;
+    digitos += d; aviso = ''; pintar();
+    if (digitos.length < n) return;
+    if (await confere(digitos)) { o.tent = 0; gravar(o); abrir(); return; }
+    o.tent = (o.tent || 0) + 1; gravar(o); digitos = ''; aviso = 'PIN errado'; if (o.tent >= 5) { espera = Date.now() + Math.min(300, 15 * (o.tent - 4)) * 1000; aviso = 'PIN errado · aguarde ' + Math.min(300, 15 * (o.tent - 4)) + ' s'; }
+    pintar(); const p = document.getElementById('blPts'); if (p) { p.classList.add('treme'); }
+  }
+  async function esqueci() {
+    if (!confirm('Esqueci o PIN: isto apaga os dados deste aparelho (eles continuam na nuvem) e pede e-mail e senha de novo. Continuar?')) return;
+    try { await ctx.sair(); } catch (e) { /* */ }
+    try { localStorage.removeItem(CHAVE_LOCAL); } catch (e) { /* */ } gravar(null); location.reload();
+  }
+  // ---------- cartão da Configuração ----------
+  function cartao(C) {
+    const o = ler(), bio = bioDisp, esc = C.esc;
+    if (!o || !o.hash) return `<section class="painel"><h2>Bloqueio do app</h2><p class="det">Peça um PIN para abrir o app neste aparelho${bio ? ' (e use digital ou rosto)' : ''}.</p>
+      <div class="bl-form"><label>PIN (4 a 6 números)<input id="blPin1" type="password" inputmode="numeric" maxlength="6" autocomplete="off"></label><label>Repita o PIN<input id="blPin2" type="password" inputmode="numeric" maxlength="6" autocomplete="off"></label><button class="btn pri" data-bl="criar">Ativar PIN</button></div><p class="det" id="blMsg"></p></section>`;
+    return `<section class="painel"><h2>Bloqueio do app</h2><div class="bl-lin"><span>PIN</span><b class="ok">ativo (${o.tamanho} números)</b></div>
+      <div class="bl-lin"><span>Digital ou rosto</span>${bio ? `<button class="btn peq${o.bio ? ' pri' : ''}" data-bl="${o.bio ? 'biooff' : 'bioon'}">${o.bio ? 'Ligado' : 'Ligar'}</button>` : '<small>não disponível neste aparelho</small>'}</div>
+      <div class="bl-lin"><span>Pedir de novo</span><select class="campo" data-bl-apos>${[[0, 'sempre ao voltar'], [60, 'após 1 min'], [300, 'após 5 min'], [900, 'após 15 min'], [3600, 'após 1 hora']].map(([v, t]) => `<option value="${v}"${(o.apos === undefined ? 60 : o.apos) === v ? ' selected' : ''}>${t}</option>`).join('')}</select></div>
+      <div class="seg"><button class="btn" data-bl="trancar">Bloquear agora</button><button class="btn perigo" data-bl="remover">Remover PIN</button></div><p class="det" id="blMsg"></p></section>`;
+  }
+  async function acao(a) {
+    const msg = (t) => { const m = document.getElementById('blMsg'); if (m) m.textContent = t; };
+    if (a === 'criar') {
+      const p1 = document.getElementById('blPin1').value, p2 = document.getElementById('blPin2').value;
+      if (!/^\d{4,6}$/.test(p1)) return msg('Use de 4 a 6 números.'); if (p1 !== p2) return msg('Os dois PINs são diferentes.');
+      if (!(window.crypto && crypto.subtle)) return msg('O PIN só funciona em página segura (https).');
+      await definir(p1); ctx.render();
+    } else if (a === 'bioon') { try { await bioRegistrar(); ctx.render(); } catch (e) { msg('Não consegui ligar (' + (e.name || 'erro') + ').'); } }
+    else if (a === 'biooff') { const o = ler(); o.bio = ''; gravar(o); ctx.render(); }
+    else if (a === 'trancar') trancar();
+    else if (a === 'remover') { const p = prompt('Digite o PIN atual para remover o bloqueio:'); if (p && (await confere(p))) { gravar(null); ctx.render(); } else if (p) msg('PIN errado.'); }
+  }
+  function iniciar(c) {
+    ctx = Object.assign(ctx, c);
+    document.addEventListener('click', (ev) => {
+      const t = ev.target.closest && ev.target.closest('[data-bl]'); if (!t) return; ev.preventDefault(); const a = t.dataset.bl;
+      if (a.startsWith('d:')) digitar(a.slice(2)); else if (a === 'ap') { digitos = digitos.slice(0, -1); pintar(); } else if (a === 'bio') tentarBio(); else if (a === 'esq') esqueci(); else acao(a);
+    });
+    document.addEventListener('keydown', (ev) => { if (!trancado) return; if (/^\d$/.test(ev.key)) digitar(ev.key); else if (ev.key === 'Backspace') { digitos = digitos.slice(0, -1); pintar(); } });
+    document.addEventListener('change', (ev) => { if (ev.target.dataset && ev.target.dataset.blApos !== undefined) { const o = ler(); if (o) { o.apos = +ev.target.value; gravar(o); } } });
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden) { escondidoEm = Date.now(); return; }
+      const o = ler(); if (o && o.hash && !trancado && escondidoEm && (Date.now() - escondidoEm) / 1000 >= (o.apos === undefined ? 60 : o.apos)) trancar();
+    });
+    try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist(); } catch (e) { /* */ }   // pede ao navegador para não apagar os dados do app
+    bioOk().then((v) => { bioDisp = v; if (v) ctx.render(); });
+    trancar();
+  }
+  const api = { iniciar, ativo, cartao, trancar };
+  if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Bloqueio = api;
+})(typeof window !== 'undefined' ? window : globalThis);
+
 // Painéis do "Explorar" do Consolidado (a área da direita): Parcelas, Plano futuro, Carteira, Saúde, Pareto,
 // Marcos, Monte Carlo e Risco. Cada painel devolve HTML; os que precisam da largura real do painel (SVG) deixam
 // um <div class="ex-graf" data-ex="..."> e são desenhados por depois(C), que o app chama depois de montar a página.
@@ -11570,8 +11693,8 @@ window.VERSAO_APP = 'v0.22 · 08/12 05:47';
     if (!temas[nome]) nome = E.dados && temas[E.dados.tema] ? E.dados.tema : '';
     return { nome, t: temas[nome] || null };
   }
-  function aplicarTema() {
-    const { t } = temaAtual(), st = document.documentElement.style;
+  function aplicarTema(previa) {
+    const t = previa && E.dados.temas && E.dados.temas[previa] ? E.dados.temas[previa] : temaAtual().t, st = document.documentElement.style;
     Object.keys(PAPEIS).forEach((p) => { if (t && /^#[0-9a-f]{6}$/i.test(t[p] || '')) st.setProperty(PAPEIS[p], t[p]); else st.removeProperty(PAPEIS[p]); });
     const m = document.querySelector('meta[name="theme-color"]'); if (m) m.content = (t && t.destaque) || '#2F5D8A';
     document.documentElement.style.colorScheme = t && t.modo === 'escuro' ? 'dark' : 'light';
@@ -12494,12 +12617,13 @@ window.VERSAO_APP = 'v0.22 · 08/12 05:47';
     }
     h += '</section>';
     const tm = temaAtual(), nomesT = Object.keys((E.dados && E.dados.temas) || {});
-    if (nomesT.length) h += `<section class="painel"><h2>Tema</h2><p>As cores vêm da aba Temas da planilha. Na planilha: ${esc(E.dados.tema || '—')}.</p>
-      <select class="campo" id="selTema">${nomesT.map((n) => `<option${n === tm.nome ? ' selected' : ''}>${esc(n)}</option>`).join('')}</select>
+    if (nomesT.length) h += `<section class="painel"><h2>Tema</h2><p class="det">Passe o mouse para ver; toque para escolher.</p>
+      <div class="tm-grade">${nomesT.map((n) => { const x = E.dados.temas[n] || {}, c = (k, d) => (/^#[0-9a-f]{6}$/i.test(x[k] || '') ? x[k] : d); return `<button class="tm-card${n === tm.nome ? ' sel' : ''}" data-temapick="${esc(n)}" aria-label="Tema ${esc(n)}"><span class="tm-pv" style="background:${c('fundo', '#eee')}"><i class="tm-cab" style="background:${c('cab_fundo', c('destaque', '#2F5D8A'))}"></i><span class="tm-q" style="background:${c('campo', '#fff')}"><b style="background:${c('texto', '#222')}"></b><b style="background:${c('suave', '#888')};width:60%"></b><span class="tm-bt" style="background:${c('destaque', '#2F5D8A')}"></span></span><span class="tm-pts"><em style="background:${c('receita', '#2a8')}"></em><em style="background:${c('negativo', '#c33')}"></em><em style="background:${c('caixinha', '#96a')}"></em><em style="background:${c('assinatura', '#d83')}"></em></span></span><span class="tm-n">${esc(n)}${n === tm.nome ? ' ✓' : ''}</span></button>`; }).join('')}</div>
       <details style="margin-top:8px"><summary>Editar cores de "${esc(tm.nome)}"</summary><div class="lado" style="flex-wrap:wrap">${Object.keys(PAPEIS).map((p) => `<label style="min-width:130px">${p.replace('_', ' ')}<input type="color" data-tema="${p}" value="${/^#[0-9a-f]{6}$/i.test((tm.t || {})[p] || '') ? tm.t[p] : '#888888'}"></label>`).join('')}</div>
       <label>Modo <select data-tema="modo"><option value="claro"${(tm.t || {}).modo !== 'escuro' ? ' selected' : ''}>claro</option><option value="escuro"${(tm.t || {}).modo === 'escuro' ? ' selected' : ''}>escuro</option></select></label>
       <div class="seg"><button class="btn" data-temaacao="copiar">Copiar como tema novo</button>${nomesT.length > 1 ? '<button class="btn" data-temaacao="apagar">Apagar este tema</button>' : ''}</div></details></section>`;
     const mr = E.dados && E.dados.modeloRitmo;
+    h += Bloqueio.cartao(ctxVirada());
     h += `<section class="painel"><h2>Sobre o app</h2><p>Porte completo da lógica da planilha, conferido contra o Gastos.xlsm de 07/12/2026 (tools/validar.js): Painel mensal, Distribuição, Ritmo, Projeção, Previsão, Modelo do Ritmo, Pago dos cartões, Fechamentos, Correlação, semestre e o resto, com 0 diferenças.</p>
       <p>Modelo do Ritmo: ${mr ? 'calibrado em ' + dataBR(mr.calibradoEm) + ' (base ' + esc(mr.baseDe) + ' a ' + esc(mr.baseAte) + '). Recalibra sozinho quando entra mês novo.' : 'sem calibração (importe o xlsm).'}</p>
       <p>Cotações automáticas: função "cotacoes" do Supabase (README, seção 3). O visual ainda é provisório.</p></section>`;
@@ -12752,6 +12876,7 @@ window.VERSAO_APP = 'v0.22 · 08/12 05:47';
     if (t.dataset.ass !== undefined) { abrirAssinatura(+t.dataset.ass); return; }
     if (t.dataset.atualizarapp) { ev.preventDefault(); atualizarApp(); return; }
     if (t.dataset.pmf) { ev.preventDefault(); E.fPainel = t.dataset.pmf === 'tudo' ? '' : t.dataset.pmf; render(); return; }
+    if (t.dataset.temapick) { ev.preventDefault(); try { localStorage.setItem(CHAVE_TEMA, t.dataset.temapick); } catch (e) { /* */ } aplicarTema(); render(); return; }
     if (t.dataset.temaacao) {
       ev.preventDefault(); const tm = temaAtual(), T = E.dados.temas;
       if (t.dataset.temaacao === 'copiar') { const nome = prompt('Nome do tema novo:', tm.nome + ' (meu)'); if (nome && !T[nome]) { T[nome] = JSON.parse(JSON.stringify(tm.t || {})); try { localStorage.setItem(CHAVE_TEMA, nome); } catch (e) { /* */ } } }
@@ -12855,6 +12980,9 @@ window.VERSAO_APP = 'v0.22 · 08/12 05:47';
       const b = $('#busca'); if (b) { b.focus(); b.setSelectionRange(pos, pos); }
     }
   });
+  // passar o mouse num tema mostra o app com aquelas cores; sair volta ao escolhido
+  document.addEventListener('pointerover', (ev) => { const c = ev.target.closest && ev.target.closest('[data-temapick]'); if (c && ev.pointerType === 'mouse') aplicarTema(c.dataset.temapick); });
+  document.addEventListener('pointerout', (ev) => { const c = ev.target.closest && ev.target.closest('[data-temapick]'); if (c && ev.pointerType === 'mouse' && !(ev.relatedTarget && c.contains(ev.relatedTarget))) aplicarTema(); });
   document.addEventListener('change', (ev) => {
     if (ev.target.dataset && ev.target.dataset.cxin) { TelaCaixinhas.entrada(ctxVirada(), ev.target); return; }
     if (ev.target.dataset && ev.target.dataset.plin) { TelaPlano.entrada(ctxVirada(), ev.target); return; }
@@ -12905,6 +13033,7 @@ window.VERSAO_APP = 'v0.22 · 08/12 05:47';
   // com o seletor aberto e, na volta, um render (ex.: evento do login do Supabase) apagava o campo antes do "change".
   if (!document.getElementById('arqXlsm')) document.body.insertAdjacentHTML('beforeend', '<input type="file" id="arqXlsm" hidden><input type="file" id="arqJson" accept=".json,application/json" hidden>');
   E.dados = carregarLocal() || dadosVazios();
+  Bloqueio.iniciar({ render, esc, sair: async () => { if (E.supa) await E.supa.auth.signOut(); } });
   { const a = (location.hash.match(/^#\/(\w+)/) || [])[1]; if (a && (TITULOS[a] || a === 'painel')) E.aba = a; }
   aplicarTema();
   recalcular();

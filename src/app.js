@@ -222,8 +222,8 @@
     if (!temas[nome]) nome = E.dados && temas[E.dados.tema] ? E.dados.tema : '';
     return { nome, t: temas[nome] || null };
   }
-  function aplicarTema() {
-    const { t } = temaAtual(), st = document.documentElement.style;
+  function aplicarTema(previa) {
+    const t = previa && E.dados.temas && E.dados.temas[previa] ? E.dados.temas[previa] : temaAtual().t, st = document.documentElement.style;
     Object.keys(PAPEIS).forEach((p) => { if (t && /^#[0-9a-f]{6}$/i.test(t[p] || '')) st.setProperty(PAPEIS[p], t[p]); else st.removeProperty(PAPEIS[p]); });
     const m = document.querySelector('meta[name="theme-color"]'); if (m) m.content = (t && t.destaque) || '#2F5D8A';
     document.documentElement.style.colorScheme = t && t.modo === 'escuro' ? 'dark' : 'light';
@@ -1146,12 +1146,13 @@
     }
     h += '</section>';
     const tm = temaAtual(), nomesT = Object.keys((E.dados && E.dados.temas) || {});
-    if (nomesT.length) h += `<section class="painel"><h2>Tema</h2><p>As cores vêm da aba Temas da planilha. Na planilha: ${esc(E.dados.tema || '—')}.</p>
-      <select class="campo" id="selTema">${nomesT.map((n) => `<option${n === tm.nome ? ' selected' : ''}>${esc(n)}</option>`).join('')}</select>
+    if (nomesT.length) h += `<section class="painel"><h2>Tema</h2><p class="det">Passe o mouse para ver; toque para escolher.</p>
+      <div class="tm-grade">${nomesT.map((n) => { const x = E.dados.temas[n] || {}, c = (k, d) => (/^#[0-9a-f]{6}$/i.test(x[k] || '') ? x[k] : d); return `<button class="tm-card${n === tm.nome ? ' sel' : ''}" data-temapick="${esc(n)}" aria-label="Tema ${esc(n)}"><span class="tm-pv" style="background:${c('fundo', '#eee')}"><i class="tm-cab" style="background:${c('cab_fundo', c('destaque', '#2F5D8A'))}"></i><span class="tm-q" style="background:${c('campo', '#fff')}"><b style="background:${c('texto', '#222')}"></b><b style="background:${c('suave', '#888')};width:60%"></b><span class="tm-bt" style="background:${c('destaque', '#2F5D8A')}"></span></span><span class="tm-pts"><em style="background:${c('receita', '#2a8')}"></em><em style="background:${c('negativo', '#c33')}"></em><em style="background:${c('caixinha', '#96a')}"></em><em style="background:${c('assinatura', '#d83')}"></em></span></span><span class="tm-n">${esc(n)}${n === tm.nome ? ' ✓' : ''}</span></button>`; }).join('')}</div>
       <details style="margin-top:8px"><summary>Editar cores de "${esc(tm.nome)}"</summary><div class="lado" style="flex-wrap:wrap">${Object.keys(PAPEIS).map((p) => `<label style="min-width:130px">${p.replace('_', ' ')}<input type="color" data-tema="${p}" value="${/^#[0-9a-f]{6}$/i.test((tm.t || {})[p] || '') ? tm.t[p] : '#888888'}"></label>`).join('')}</div>
       <label>Modo <select data-tema="modo"><option value="claro"${(tm.t || {}).modo !== 'escuro' ? ' selected' : ''}>claro</option><option value="escuro"${(tm.t || {}).modo === 'escuro' ? ' selected' : ''}>escuro</option></select></label>
       <div class="seg"><button class="btn" data-temaacao="copiar">Copiar como tema novo</button>${nomesT.length > 1 ? '<button class="btn" data-temaacao="apagar">Apagar este tema</button>' : ''}</div></details></section>`;
     const mr = E.dados && E.dados.modeloRitmo;
+    h += Bloqueio.cartao(ctxVirada());
     h += `<section class="painel"><h2>Sobre o app</h2><p>Porte completo da lógica da planilha, conferido contra o Gastos.xlsm de 07/12/2026 (tools/validar.js): Painel mensal, Distribuição, Ritmo, Projeção, Previsão, Modelo do Ritmo, Pago dos cartões, Fechamentos, Correlação, semestre e o resto, com 0 diferenças.</p>
       <p>Modelo do Ritmo: ${mr ? 'calibrado em ' + dataBR(mr.calibradoEm) + ' (base ' + esc(mr.baseDe) + ' a ' + esc(mr.baseAte) + '). Recalibra sozinho quando entra mês novo.' : 'sem calibração (importe o xlsm).'}</p>
       <p>Cotações automáticas: função "cotacoes" do Supabase (README, seção 3). O visual ainda é provisório.</p></section>`;
@@ -1404,6 +1405,7 @@
     if (t.dataset.ass !== undefined) { abrirAssinatura(+t.dataset.ass); return; }
     if (t.dataset.atualizarapp) { ev.preventDefault(); atualizarApp(); return; }
     if (t.dataset.pmf) { ev.preventDefault(); E.fPainel = t.dataset.pmf === 'tudo' ? '' : t.dataset.pmf; render(); return; }
+    if (t.dataset.temapick) { ev.preventDefault(); try { localStorage.setItem(CHAVE_TEMA, t.dataset.temapick); } catch (e) { /* */ } aplicarTema(); render(); return; }
     if (t.dataset.temaacao) {
       ev.preventDefault(); const tm = temaAtual(), T = E.dados.temas;
       if (t.dataset.temaacao === 'copiar') { const nome = prompt('Nome do tema novo:', tm.nome + ' (meu)'); if (nome && !T[nome]) { T[nome] = JSON.parse(JSON.stringify(tm.t || {})); try { localStorage.setItem(CHAVE_TEMA, nome); } catch (e) { /* */ } } }
@@ -1507,6 +1509,9 @@
       const b = $('#busca'); if (b) { b.focus(); b.setSelectionRange(pos, pos); }
     }
   });
+  // passar o mouse num tema mostra o app com aquelas cores; sair volta ao escolhido
+  document.addEventListener('pointerover', (ev) => { const c = ev.target.closest && ev.target.closest('[data-temapick]'); if (c && ev.pointerType === 'mouse') aplicarTema(c.dataset.temapick); });
+  document.addEventListener('pointerout', (ev) => { const c = ev.target.closest && ev.target.closest('[data-temapick]'); if (c && ev.pointerType === 'mouse' && !(ev.relatedTarget && c.contains(ev.relatedTarget))) aplicarTema(); });
   document.addEventListener('change', (ev) => {
     if (ev.target.dataset && ev.target.dataset.cxin) { TelaCaixinhas.entrada(ctxVirada(), ev.target); return; }
     if (ev.target.dataset && ev.target.dataset.plin) { TelaPlano.entrada(ctxVirada(), ev.target); return; }
@@ -1557,6 +1562,7 @@
   // com o seletor aberto e, na volta, um render (ex.: evento do login do Supabase) apagava o campo antes do "change".
   if (!document.getElementById('arqXlsm')) document.body.insertAdjacentHTML('beforeend', '<input type="file" id="arqXlsm" hidden><input type="file" id="arqJson" accept=".json,application/json" hidden>');
   E.dados = carregarLocal() || dadosVazios();
+  Bloqueio.iniciar({ render, esc, sair: async () => { if (E.supa) await E.supa.auth.signOut(); } });
   { const a = (location.hash.match(/^#\/(\w+)/) || [])[1]; if (a && (TITULOS[a] || a === 'painel')) E.aba = a; }
   aplicarTema();
   recalcular();

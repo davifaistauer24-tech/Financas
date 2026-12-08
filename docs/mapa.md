@@ -54,6 +54,7 @@ Validação de tudo contra o Gastos.xlsm: tools/validar.js. Cotações: supabase
 | exportar.js | Exportar | Exportar para a planilha: um CSV por aba (ou bloco de aba) que o app pode mudar, num .zip, para uma macro VBA gravar de volta no Gastos.xlsm. Formato descrito em docs/exportar.md (e no LEIA-ME.txt do zip). Cada CSV tem a… | VERSAO, tabelas, gerar, zip, csv, crc32 |  |
 | tela_extrato.js | TelaExtrato | Extrato (lista de lançamentos): cada lançamento ganha tipo, ícone e cor (consumo, assinatura, parcela, pago por caixinha, caixinha, investimento); faixa de composição do mês que também filtra; visão "Por dia" ou "Por tip… | html, tipoDe, obsLimpa, parcelaDe, TIPOS |  |
 | moeda.js | Moeda | Campo de valor em reais: já abre em "R$ 0,00" e só se digitam números (os centavos entram pela direita, como no banco e na planilha). Liga sozinho nos campos de valor (rótulo "(R$…)", ids de saldo de cartão) que não acei… | formatar, ligar, iniciar |  |
+| bloqueio.js | Bloqueio | Bloqueio do app neste aparelho: PIN (guardado só como hash PBKDF2) e, se o aparelho tiver, digital/rosto (WebAuthn local). É uma trava de tela: o PIN não vai para a nuvem e não substitui o e-mail e a senha do Supabase (a… | iniciar, ativo, cartao, trancar |  |
 | explorar.js | Explorar | Painéis do "Explorar" do Consolidado (a área da direita): Parcelas, Plano futuro, Carteira, Saúde, Pareto, Marcos, Monte Carlo e Risco. Cada painel devolve HTML; os que precisam da largura real do painel (SVG) deixam um … | html, depois, PAL, cor |  |
 | app.js | app |  |  |  |
 
