@@ -250,6 +250,7 @@
     if (!E.mes) E.mes = E.hoje.slice(0, 7);
     let corpo = '';
     if (E.dados && E.dados.gastos.length && !E.dados.temas && E.aba !== 'config') corpo += '<div class="msg" data-ir="config">Dados importados por uma versão anterior: importe o Gastos.xlsm de novo (Config) para trazer cartões, modelo do Ritmo, custo de vida e tema.</div>';
+    if (E.versaoNova) corpo += `<div class="msg" data-atualizarapp="1" style="cursor:pointer">Versão nova do app disponível (${esc(E.versaoNova)}). <b>Toque para atualizar.</b></div>`;
     if (avisoTxt) corpo += `<div class="msg" id="fecharAviso">${esc(avisoTxt)} <small>(toque para fechar)</small></div>`;
     if (!E.res && E.aba !== 'config') {
       corpo += `<div class="vazio painel"><p>Sem dados ainda.</p><p>Importe o Gastos.xlsm em Configurações${E.supa ? ' ou entre na sua conta para baixar da nuvem' : ''}.</p>
@@ -887,6 +888,7 @@
       <p>Importar substitui todos os dados do app pelos da planilha.</p>
       <p class="det" id="impStatus" style="font-weight:600">${esc(E.impStatus || '')}</p>
 
+      <p class="det"><button class="btn" data-atualizarapp="1">Atualizar o app</button> ${E.versaoMsg ? esc(E.versaoMsg) : ''}</p>
       <p class="det">Versão do app: ${esc(window.VERSAO_APP || '?')} · leitor do Excel: ${window.XLSX ? 'carregado' : '<b class="ruim">não carregou</b>'}</p>
       ${(() => { const L = backupsLista(); return L.length ? `<p>Cópias automáticas neste aparelho (1 por dia): <select class="campo" id="selBkp">${L.map((b, i) => `<option value="${i}">${dataBR(b.dia)} · ${b.n} gastos</option>`).join('')}</select> <button class="btn" id="btVoltarBkp">Voltar para esta cópia</button></p>` : ''; })()}
       </section>`;
@@ -911,7 +913,7 @@
       <label>Modo <select data-tema="modo"><option value="claro"${(tm.t || {}).modo !== 'escuro' ? ' selected' : ''}>claro</option><option value="escuro"${(tm.t || {}).modo === 'escuro' ? ' selected' : ''}>escuro</option></select></label>
       <div class="seg"><button class="btn" data-temaacao="copiar">Copiar como tema novo</button>${nomesT.length > 1 ? '<button class="btn" data-temaacao="apagar">Apagar este tema</button>' : ''}</div></details></section>`;
     const mr = E.dados && E.dados.modeloRitmo;
-    h += `<section class="painel"><h2>Sobre esta versão (v0.7)</h2><p>Porte completo da lógica da planilha, conferido contra o Gastos.xlsm de 07/12/2026 (tools/validar.js): Painel mensal, Distribuição, Ritmo, Projeção, Previsão, Modelo do Ritmo, Pago dos cartões, Fechamentos, Correlação, semestre e o resto, com 0 diferenças.</p>
+    h += `<section class="painel"><h2>Sobre o app</h2><p>Porte completo da lógica da planilha, conferido contra o Gastos.xlsm de 07/12/2026 (tools/validar.js): Painel mensal, Distribuição, Ritmo, Projeção, Previsão, Modelo do Ritmo, Pago dos cartões, Fechamentos, Correlação, semestre e o resto, com 0 diferenças.</p>
       <p>Modelo do Ritmo: ${mr ? 'calibrado em ' + dataBR(mr.calibradoEm) + ' (base ' + esc(mr.baseDe) + ' a ' + esc(mr.baseAte) + '). Recalibra sozinho quando entra mês novo.' : 'sem calibração (importe o xlsm).'}</p>
       <p>Cotações automáticas: função "cotacoes" do Supabase (README, seção 3). O visual ainda é provisório.</p></section>`;
     return h + '</div>';
@@ -1138,7 +1140,7 @@
   document.addEventListener('click', async (ev) => {
     const tt = ev.target.closest('[data-tmes],[data-tcard]');
     if (tt) { E.tendSel = tt.dataset.tmes || tt.dataset.tcard; render(); return; }
-    const t = ev.target.closest('[data-cx],[data-ass],[data-plan],[data-ctdif],[data-selp],[data-pacao],[data-ct],[data-ctaba],[data-ctop],[data-pg],[data-dir],[data-an],[data-es],[data-pa],[data-pmf],[data-temaacao],[data-co],[data-cot],[data-pv],[data-ini],[data-ac],[data-ds],[data-ap],[data-pl],[data-cv],[data-irmes],[data-ano],[data-ir],[data-mes],[data-lista],[data-filtro],[data-gasto],[data-renda],[data-ajuste],[data-pago],[data-acao],#fecharAviso,#ctMsg,button');
+    const t = ev.target.closest('[data-cx],[data-ass],[data-plan],[data-ctdif],[data-selp],[data-pacao],[data-ct],[data-ctaba],[data-ctop],[data-pg],[data-dir],[data-an],[data-es],[data-pa],[data-atualizarapp],[data-pmf],[data-temaacao],[data-co],[data-cot],[data-pv],[data-ini],[data-ac],[data-ds],[data-ap],[data-pl],[data-cv],[data-irmes],[data-ano],[data-ir],[data-mes],[data-lista],[data-filtro],[data-gasto],[data-renda],[data-ajuste],[data-pago],[data-acao],#fecharAviso,#ctMsg,button');
     if (!t) return;
     if (t.id === 'fecharAviso') { avisoTxt = ''; render(); return; }
     if (t.id === 'ctMsg') { E.ct.msg = ''; render(); return; }
@@ -1150,6 +1152,7 @@
     if (t.dataset.cx) { if (TelaCaixinhas.acao(ctxVirada(), t.dataset.cx, t)) return; }
     if (t.dataset.vir) { TelaVirada.acao(ctxVirada(), t.dataset.vir); return; }
     if (t.dataset.ass !== undefined) { abrirAssinatura(+t.dataset.ass); return; }
+    if (t.dataset.atualizarapp) { ev.preventDefault(); atualizarApp(); return; }
     if (t.dataset.pmf) { ev.preventDefault(); E.fPainel = t.dataset.pmf === 'tudo' ? '' : t.dataset.pmf; render(); return; }
     if (t.dataset.temaacao) {
       ev.preventDefault(); const tm = temaAtual(), T = E.dados.temas;
@@ -1265,7 +1268,24 @@
     if (document.visibilityState !== 'visible') return;
     if (hojeISO() !== E.hoje) { recalcular(); render(); }
     if (E.usuario && !E.pendente) sincronizar(false);
+    checarVersao();
   });
+
+  // ---------- versão do app (GitHub Pages guarda a página em cache: busca a publicada sem cache e recarrega por um endereço novo) ----------
+  async function versaoPublicada() {
+    const r = await fetch(location.pathname + '?checar=' + Date.now(), { cache: 'no-store' });
+    const m = (await r.text()).match(/window\.VERSAO_APP = '([^']*)'/); return m ? m[1] : '';
+  }
+  async function checarVersao() {
+    try { const v = await versaoPublicada(); E.versaoNova = v && v !== window.VERSAO_APP ? v : ''; if (E.versaoNova) render(); } catch (e) { /* sem rede */ }
+  }
+  async function atualizarApp() {
+    E.versaoMsg = 'Procurando versão nova…'; render();
+    let v = ''; try { v = await versaoPublicada(); } catch (e) { E.versaoMsg = 'Sem conexão para checar.'; render(); return; }
+    if (v && v === window.VERSAO_APP) { E.versaoMsg = 'Já está na versão mais nova (' + v + ').'; E.versaoNova = ''; render(); return; }
+    location.replace(location.pathname + '?v=' + Date.now());
+  }
+  if (/[?&]v=\d/.test(location.search)) history.replaceState(null, '', location.pathname + location.hash);
 
   // ---------- início ----------
   // Campos de arquivo fixos no <body>, fora do que o render() refaz: no celular a página vai para segundo plano
@@ -1275,6 +1295,7 @@
   aplicarTema();
   recalcular();
   render();
+  setTimeout(checarVersao, 3000);
   let tRes = null;
   window.addEventListener('resize', () => { clearTimeout(tRes); tRes = setTimeout(() => { if (E.aba === 'painel' && E.res) desenharRitmo(); }, 150); });
   iniciarSupa().then(render).catch((e) => console.error(e));
