@@ -6,7 +6,11 @@
   const CHAVE_SUPA = 'financas.supabase';
   const CHAVE_TEMA = 'financas.tema';
   const CHAVE_CT = 'financas.cartoes.opcoes';
-  const CHAVE_DIR = 'financas.direita';
+  const CHAVE_DIR = 'financas.direita', CHAVE_DIR2 = 'financas.baixo';
+  // gráficos do Hoje em dois grupos: ao lado do Ritmo e embaixo (cada grupo com o seu seletor)
+  const LADO = [['naconta', 'Na conta'], ['grupos', 'Grupos'], ['calor', 'Calor'], ['carteira', 'Carteira'], ['notas', 'Notas']];
+  const BAIXO = ['parcelas', 'plano', 'fluxo', 'proj', 'saude', 'pareto', 'marcos', 'mc', 'risco'];
+  const OPS_BAIXO = [['parcelas', 'Parcelas'], ['plano', 'Plano futuro'], ['fluxo', 'Fluxo'], ['proj', '12 meses'], ['saude', 'Saúde'], ['pareto', 'Pareto'], ['marcos', 'Marcos'], ['mc', 'Monte Carlo'], ['risco', 'Risco']];
   const MESES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
   const FORMAS = ['PIX', 'Cartão BTG', 'Cartão Nubank', 'Dinheiro', 'Assinatura', 'Reserva', 'Investimento'];
 
@@ -31,7 +35,7 @@
   const E = {
     dados: null, res: null, hoje: hojeISO(), mes: null, aba: 'painel', lista: 'gastos', filtro: 'tudo', busca: '',
     supa: null, usuario: null, baseRemota: null, pendente: false, statusSync: 'só neste aparelho',
-    ct: { aba: 'BTG', sel: {}, app: {}, conta: '', msg: '' }, dir: (() => { try { const d = localStorage.getItem(CHAVE_DIR); return !d || d === 'fluxo' ? 'grupos' : d; } catch (e) { return 'grupos'; } })(),
+    ct: { aba: 'BTG', sel: {}, app: {}, conta: '', msg: '' }, dir: (() => { try { const d = localStorage.getItem(CHAVE_DIR); return !d || BAIXO.includes(d) ? 'grupos' : d; } catch (e) { return 'grupos'; } })(), dir2: (() => { try { const d2 = localStorage.getItem(CHAVE_DIR2), d = localStorage.getItem(CHAVE_DIR); return d2 && BAIXO.includes(d2) ? d2 : BAIXO.includes(d) ? d : 'parcelas'; } catch (e) { return 'parcelas'; } })(),
   };
 
   function dadosVazios() {
@@ -420,7 +424,7 @@
     let anim = '';
     if (trocou) { anim = voltando ? ' entra-tras' : RAIZES.includes(E.aba) ? (RAIZES.includes(ultimaAba) ? ' entra-lado' : ' entra-tras') : ' entra'; window.scrollTo(0, 0); }
     if (trocou || ultimaAba === null) E.animarHero = E.aba === 'painel';
-    const fluir = trocou || ultimaAba === null || E.mes !== E.mesAnt || E.dir !== E.dirAnt; E.mesAnt = E.mes; E.dirAnt = E.dir;   // barras e gráficos entram "fluindo" só quando a tela muda de assunto
+    const fluir = trocou || ultimaAba === null || E.mes !== E.mesAnt || E.dir !== E.dirAnt || E.dir2 !== E.dir2Ant; E.mesAnt = E.mes; E.dirAnt = E.dir; E.dir2Ant = E.dir2;   // barras e gráficos entram "fluindo" só quando a tela muda de assunto
     ultimaAba = E.aba; voltando = false;
     const sec = secaoDe(E.aba), raiz = RAIZES.includes(E.aba), mh = E.hoje.slice(0, 7);
     let corpo = '';
@@ -567,7 +571,7 @@
         ${rt.corrente ? `<div class="progs"><div class="prog"><span>mês ${pct(pm)}</span><div class="tr"><div style="width:${Math.min(100, pm * 100)}%"></div></div></div>
         <div class="prog${pg - pm > 0.05 ? ' ruim' : ''}"><span>linha ${pct(pg)} · ${brl(real)} de ${brl(marco)}</span><div class="tr"><div style="width:${Math.min(100, pg * 100)}%"></div></div></div></div>` : ''}</div>`;
     } else if (lp) h += painelCascata(lp, nomeM);
-    h += '</div><div class="g-dir">' + areaDireita(mes, lp, rm, orc) + '</div></div>';
+    h += '</div><div class="g-dir">' + areaDireita(mes, lp, rm, orc, 'lado') + '</div></div><div class="g-baixo">' + areaDireita(mes, lp, rm, orc, 'baixo') + '</div>';
     h += orcamentoPainel(mes);
     if (R.avisos.length) h += `<div class="msg">${R.avisos.map(esc).join('<br>')}</div>`;
     return h;
@@ -726,12 +730,12 @@
       <div class="cs-ms"><div><small>Para consumo</small><b>${brl(Math.max(0, lp.paraConsumo))}</b></div><div><small>Por dia</small><b>${brl(pd)}</b></div><div><small>Sobra da renda</small><b>${lp.renda > 0 ? pct(lp.sobra / lp.renda) : '—'}</b></div></div></div>`;
   }
   // Área da direita com seletor (Na conta | Grupos | Renda | Parcelas | Plano)
-  function areaDireita(mes, lp, rm, orc) {
+  function areaDireita(mes, lp, rm, orc, grupo) {
     const R = E.res, mesHoje = E.hoje.slice(0, 7);
-    const ops = [['naconta', 'Na conta'], ['grupos', 'Grupos'], ['parcelas', 'Parcelas'], ['plano', 'Plano futuro'], ['calor', 'Calor'], ['proj', '12 meses'], ['carteira', 'Carteira'], ['saude', 'Saúde'], ['pareto', 'Pareto'], ['marcos', 'Marcos'], ['mc', 'Monte Carlo'], ['risco', 'Risco'], ['notas', 'Notas']];
-    if (!ops.some((o) => o[0] === E.dir)) E.dir = 'grupos';
-    let h = `<div class="painel"><div class="seg-dir">${ops.map(([k, t]) => `<button data-dir="${k}" class="${E.dir === k ? 'ativo' : ''}">${t}</button>`).join('')}</div>`;
-    if (E.dir === 'naconta') {
+    const ops = grupo === 'lado' ? LADO : OPS_BAIXO, dir = grupo === 'lado' ? E.dir : E.dir2;
+    if (!ops.some((o) => o[0] === dir)) return '';
+    let h = `<div class="painel"><div class="seg-dir">${ops.map(([k, t]) => `<button data-dir="${k}" class="${dir === k ? 'ativo' : ''}">${t}</button>`).join('')}</div>`;
+    if (dir === 'naconta') {
       const nc = mes === mesHoje ? R.naConta() : null;
       if (!nc) h += '<p class="det">Só do mês atual.</p>';
       else {
@@ -740,25 +744,25 @@
         nc.partes.forEach(([n, v]) => { if (Math.abs(v) < 0.5) return; acc += v; h += `<div><span>${v > 0 ? '+' : '−'} ${esc(n)} ${brl(Math.abs(v))}</span><span>${brl(acc)}</span></div>`; });
         h += `<div class="total"><span>= na conta</span><span>${brl(nc.conta)}</span></div></div><p class="det">Confira com o banco em <a href="#" data-ir="cartoes">Cartões e conta</a>.</p>`;
       }
-    } else if (E.dir === 'notas') {
+    } else if (dir === 'notas') {
       const t = (E.dados.notasMes || {})[mes] || '';
       h += `<h2>Notas de ${MESES[+mes.slice(5) - 1]}</h2><textarea class="campo" data-nota="${mes}" rows="8" style="width:100%" placeholder="O que aconteceu ou o que planejou neste mês…">${esc(t)}</textarea><p class="det">Salva ao sair do campo.</p>`;
-    } else if (E.dir === 'pareto' || E.dir === 'grupos') {
+    } else if (dir === 'pareto' || dir === 'grupos') {
       // Consumo do mês por grupo (Distribuição pelo mês de impacto), sem parcelas e sem pago por caixinha. Pareto: 9 + Outros; Grupos: 10 + Outros (como na planilha)
       const GR = Virada.criarGrupos(E.dados), pg = {}, it = {};
       R.distribuicao.forEach((x) => { if (x.mes !== mes || x.tipo !== 'Consumo' || Motor.ehParcela(x.desc)) return; const b = R.base.g[x.origem] || {}; if (b.pagoCx) return; const g = String(GR.grupoDe(b.desc || x.desc, b.obs) || '').trim() || 'Sem grupo'; pg[g] = (pg[g] || 0) + x.valor; (it[g] = it[g] || []).push({ desc: b.desc || x.desc, valor: x.valor, data: b.data || x.data }); });
-      const maxG = E.dir === 'pareto' ? 9 : 10;
+      const maxG = dir === 'pareto' ? 9 : 10;
       let L = Object.keys(pg).filter((k) => pg[k] > 0.005).map((k) => ({ nome: k, valor: pg[k], itens: it[k], n: 1 })).sort((a, b) => b.valor - a.valor);
       if (L.length > maxG + 1) { const resto = L.slice(maxG); L = L.slice(0, maxG).concat([{ nome: 'Outros', valor: resto.reduce((s, x) => s + x.valor, 0), itens: [].concat(...resto.map((x) => x.itens)), n: resto.length }]); }
-      E.paretoL = L; h += Explorar.html(ctxVirada(), E.dir, { L, mes, renda: lp && lp.renda });
-    } else if (E.dir === 'proj') {
+      if (dir === 'pareto') E.paretoL = L; h += Explorar.html(ctxVirada(), dir, { L, mes, renda: lp && lp.renda });
+    } else if (dir === 'proj') {
       h += TelaProjecao.resumo(ctxVirada());
-    } else if (E.dir === 'calor') {
+    } else if (dir === 'calor') {
       h += TelaAnalises.resumoCalor(ctxVirada());
-    } else if (E.dir === 'fluxo') {
+    } else if (dir === 'fluxo') {
       h += TelaAnalises.resumoFluxo(ctxVirada());
     } else {
-      h += Explorar.html(ctxVirada(), E.dir);
+      h += Explorar.html(ctxVirada(), dir);
     }
     return h + '</div>';
   }
@@ -1478,15 +1482,13 @@
     if (t.dataset.ac) { ev.preventDefault(); if (TelaAcertos.acao(ctxVirada(), t.dataset.ac)) return; }
     if (t.dataset.es) { ev.preventDefault(); if (TelaEstrat.acao(ctxVirada(), t.dataset.es)) return; }
     if (t.dataset.dir) {
-      E.dir = t.dataset.dir; try { localStorage.setItem(CHAVE_DIR, E.dir); } catch (e) { /* */ } render();
-      // o painel pode ter mudado de lugar (abas largas vão para baixo do Ritmo): leva a tela até ele para não "sumir"
-      requestAnimationFrame(() => { const el = $('.g-dir'); if (!el) return; const r = el.getBoundingClientRect(); if (r.top < 0 || r.top > window.innerHeight * 0.4) el.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' }); });
+      if (BAIXO.includes(t.dataset.dir)) { E.dir2 = t.dataset.dir; try { localStorage.setItem(CHAVE_DIR2, E.dir2); } catch (e) { /* */ } } else { E.dir = t.dataset.dir; try { localStorage.setItem(CHAVE_DIR, E.dir); } catch (e) { /* */ } } render();
       return;
     }
     if (t.dataset.irmes) { E.mes = t.dataset.irmes; if (E.aba !== 'painel' && E.aba !== 'lancamentos') E.aba = 'painel'; render(); return; }
     if (t.dataset.ano) { E.mes = (+E.mes.slice(0, 4) + +t.dataset.ano) + E.mes.slice(4); render(); return; }
     if (t.dataset.voltar) { voltar(); return; }
-    if (t.dataset.ir) { ev.preventDefault(); E.aba = t.dataset.ir; if (E.aba === 'proj') { E.aba = 'painel'; E.dir = 'proj'; } render(); window.scrollTo(0, 0); return; }
+    if (t.dataset.ir) { ev.preventDefault(); E.aba = t.dataset.ir; if (E.aba === 'proj') { E.aba = 'painel'; E.dir2 = 'proj'; } render(); window.scrollTo(0, 0); return; }
     if (t.dataset.mes !== undefined) { const n = +t.dataset.mes; E.mes = n === 0 ? E.hoje.slice(0, 7) : Motor.somaMes(E.mes, n); render(); return; }
     if (t.dataset.lista) { E.lista = t.dataset.lista; render(); return; }
     if (t.dataset.filtro) { E.filtro = t.dataset.filtro; render(); return; }
