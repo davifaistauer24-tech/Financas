@@ -168,37 +168,43 @@
   function marcosSvg(C, alvo) {
     const L = calcLib(C); if (!L) return; const Mc = L.marcos, esc = C.esc;
     if (!Mc.curva.length) { alvo.innerHTML = '<p class="det">Sem aporte nem retorno para desenhar a curva.</p>'; return; }
-    const W = Math.max(300, alvo.clientWidth || 600), H = Math.round(Math.min(380, Math.max(250, W * 0.46))), l = 46, r = 16, t = 22, b = 36;
+    const W = Math.max(300, alvo.clientWidth || 600), H = Math.round(Math.min(380, Math.max(250, W * 0.46))), l = 46, r = 16, t = 22, b = 52;
     const px = (a) => l + a / Mc.anosTopo * (W - l - r), py = (v) => t + (H - t - b) * (1 - Math.min(v, Mc.topo) / Mc.topo), Gf_ = Gf();
     let g = '';
     for (let k = 0; k <= 4; k++) { const v = Mc.topo * k / 4; g += `<path d="M${l} ${py(v).toFixed(1)}H${W - r}" stroke="var(--grade)" opacity=".5" stroke-dasharray="1 5" stroke-linecap="round"/><text x="${l - 6}" y="${(py(v) + 3.5).toFixed(1)}" text-anchor="end" font-size="10.5">${kmil(v)}</text>`; }
     const passo = Math.max(1, Math.ceil(Mc.anosTopo / 8));
     for (let a = 0; a <= Mc.anosTopo + 1e-9; a += passo) g += `<text x="${px(a).toFixed(1)}" y="${H - b + 16}" text-anchor="middle" font-size="10.5">${a === 0 ? '0' : a + (a === passo ? ' anos' : '')}</text>`;
+    const v0 = Mc.voce !== null && Mc.voceNoGrafico ? Mc.voce : 0, cel0 = W < 520;
+    const durC = (x) => { const m = Math.max(0, Math.round(x * 12)), an = Math.floor(m / 12), me = m - an * 12; return an ? an + 'a' + (me ? ' ' + me + 'm' : '') : me + 'm'; };
     const pts = Mc.curva.map((p) => [px(p.anos), py(p.y * Mc.topo)]), d = Gf_.suave(pts);
     g += `<defs><linearGradient id="mcA" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="var(--acento)" stop-opacity=".28"/><stop offset="1" stop-color="var(--acento)" stop-opacity=".02"/></linearGradient><clipPath id="mcRev"><rect class="gx-rev" x="0" y="0" width="${W}" height="${H}"/></clipPath></defs><g clip-path="url(#mcRev)">`;
     g += `<path d="${d} L${pts[pts.length - 1][0].toFixed(1)},${py(0)} L${px(0)},${py(0)}Z" fill="url(#mcA)"/><path d="${d}" fill="none" stroke="var(--acento)" stroke-width="3.8" stroke-linecap="round" stroke-linejoin="round"/></g>`;
+    { let ult = -99; Mc.pontos.forEach((p) => { p._skip = false; if (p.anos === null || p.anos <= v0 + 0.02) return; const xx = px(p.anos); if (xx - ult < (cel0 ? 50 : 54) || (Mc.voce !== null && Mc.voceNoGrafico && Math.abs(xx - px(v0)) < 40)) p._skip = true; else ult = xx; }); }
+    if (Mc.voce !== null && Mc.voceNoGrafico) g += `<path d="M${px(v0).toFixed(1)} ${py(Mc.vocePat).toFixed(1)} V${H - b}" stroke="var(--bom)" stroke-width="1.6" stroke-dasharray="2 3"/><text x="${px(v0).toFixed(1)}" y="${H - b + 36}" text-anchor="middle" font-size="10" style="fill:var(--bom);font-weight:800">hoje</text>`;
     Mc.pontos.forEach((p, i) => {
       if (p.anos === null) return;
       const x = px(p.anos), y = py(p.valor);
       g += `<g class="mc-pt" style="animation-delay:${400 + i * 90}ms"><path d="M${x.toFixed(1)} ${y.toFixed(1)} V${H - b}" stroke="var(--acento)" stroke-dasharray="3 4" opacity=".4"/><circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="5" fill="var(--card)" stroke="var(--acento)" stroke-width="3"/>`;
       const cel = W < 520, mostra = !cel || p.k % 2 === 0 || p.k === Mc.n;
       if (mostra) g += `<text x="${(x - 6).toFixed(1)}" y="${(y - 11).toFixed(1)}" text-anchor="${p.k === Mc.n ? 'end' : 'middle'}" font-size="10.5" style="fill:var(--txt);font-weight:700">${esc(p.rotulo)}</text>`;
-      if (p.trechoTxt && !cel) g += `<text x="${px((p.anos + p.antes) / 2).toFixed(1)}" y="${H - b - 7}" text-anchor="middle" font-size="10">${esc(p.trechoTxt)}</text>`;
+      if (p.anos > v0 + 0.02 && (!p._skip)) g += `<text x="${x.toFixed(1)}" y="${H - b + 36}" text-anchor="middle" font-size="10" style="fill:var(--acento);font-weight:700">+${durC(p.anos - v0)}</text>`;
       g += '</g>';
     });
     if (Mc.voceNoGrafico && Mc.voce !== null) {
       const x = px(Mc.voce), y = py(Mc.vocePat), tl = Mc.voceTxt.split('\n');
       g += `<g class="mc-pt" style="animation-delay:900ms"><circle class="rt-hoje" cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="7" fill="var(--bom)" stroke="var(--card)" stroke-width="3"/>`;
-      const xt = Math.max(l + 2, x - 150); tl.forEach((s, i) => { g += `<text x="${xt.toFixed(1)}" y="${(y - 30 + i * 13).toFixed(1)}" text-anchor="start" font-size="11" style="fill:var(--bom);font-weight:${i ? 600 : 800}">${esc(s)}</text>`; });
+      if (!cel0) { const dir = x < 170; tl.forEach((s2, i) => { g += `<text x="${(dir ? x + 4 : x - 10).toFixed(1)}" y="${(y - 34 + i * 13).toFixed(1)}" text-anchor="${dir ? 'start' : 'end'}" font-size="11" style="fill:var(--bom);font-weight:${i ? 600 : 800}">${esc(s2)}</text>`; }); }
       g += '</g>';
     }
-    alvo.innerHTML = `<svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="Tempo até cada marco" style="display:block;overflow:visible;cursor:crosshair">${g}</svg>`;
+    const vTxt = cel0 && Mc.voce !== null && Mc.voceNoGrafico ? `<div class="mc-voce">${Mc.voceTxt.split('\n').map((s2, i) => `<span class="${i ? 'f' : ''}">${esc(s2)}</span>`).join('')}</div>` : '';
+    alvo.innerHTML = vTxt + `<svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="Tempo até cada marco" style="display:block;overflow:visible;cursor:crosshair">${g}</svg>`;
     const interp = (a) => { const c = Mc.curva; for (let i = 1; i < c.length; i++) if (c[i].anos >= a) { const f = (a - c[i - 1].anos) / ((c[i].anos - c[i - 1].anos) || 1); return (c[i - 1].y + f * (c[i].y - c[i - 1].y)) * Mc.topo; } return c[c.length - 1].y * Mc.topo; };
     Gf_.cursor({ alvo, W, H, x0: l, x1: W - r, T: t, B: b, idx: (xs) => Math.max(0, Math.min(Mc.anosTopo, (xs - l) / (W - l - r) * Mc.anosTopo)),
       info: (a) => {
         const v = interp(a), dur = (x) => { let m = Math.round(x * 12); const an = Math.floor(m / 12); m -= an * 12; return (an ? an + (an === 1 ? ' ano' : ' anos') : '') + (an && m ? ' e ' : '') + (m || !an ? m + (m === 1 ? ' mês' : ' meses') : ''); };
         const prox = Mc.pontos.find((p) => p.anos !== null && p.valor > v + 1), ant = Mc.pontos.filter((p) => p.anos !== null && p.valor <= v + 1).pop();
-        return { x: px(a), pts: [{ y: py(v), cor: 'var(--acento)' }], html: `<strong>${C.brl(v)}</strong>` + (prox ? `<div>próximo marco · ${esc(prox.rotulo)}<b>+${dur(prox.anos - a)}</b></div>` : `<div>acima do último marco${ant ? ' · ' + esc(ant.rotulo) : ''}</div>`) };
+        const dd = a - v0, daqui = Math.abs(dd) < 0.04 ? '<div>você está aqui</div>' : `<div>${dd > 0 ? 'daqui a' : 'há'} <b>${dur(Math.abs(dd))}</b></div>`;
+        return { x: px(a), pts: [{ y: py(v), cor: 'var(--acento)' }], html: `<strong>${C.brl(v)}</strong>${daqui}` + (prox && prox.anos > v0 ? `<div>marco ${esc(prox.rotulo)} · <b>${dd >= 0 || prox.anos - v0 >= 0 ? 'em ' + dur(Math.max(0, prox.anos - v0)) : ''}</b></div>` : '') };
       } });
   }
 
