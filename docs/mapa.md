@@ -44,7 +44,7 @@ Validação de tudo contra o Gastos.xlsm: tools/validar.js. Cotações: supabase
 | tela_aporte.js | TelaAporte | Tela Aporte da Carteira (Calcular aporte, Aportar, remessa) — funcional, sem design final. | tela, acao, entrada | aporte |
 | tela_plano.js | TelaPlano | Tela Plano do mês (porte de frm_Orcamento): % de Essencial / Escolha / Sobra planejada, congelar e dias de prazo. | tela, acao, entrada | plano |
 | planejados_ano.js | PlanejadosAno | Planejados: mapa do ano e copiar ano (porte de PlanCopiarAno / PlanRealizadoAno, só a parte de dados). | mapa, copiarAno, sugestoes, aceitarSugestao |  |
-| tela_planejados.js | TelaPlanejados | Tela Planejados: mapa do ano, valor por mês, copiar ano. Sem design final. | tela, acao, entrada | planej |
+| tela_planejados.js | TelaPlanejados | Tela Planejados (porte da página "Gastos planejados" do gerenciador de Caixinhas): grade de calor itens × 12 meses, filtro por tipo, ano, Planejado / Realizado, total do item e do mês; clicar no nome edita o item, clicar… | tela, acao, entrada | planej |
 | tela_correlacao.js | TelaCorrelacao | Correlação da carteira: retrato gravado pela planilha (cotações vêm do STOCKHISTORY do Excel; o app não baixa). | tela, acao, entrada | corr |
 | pendencias.js | Pendencias | Pendências e conferência (porte de ModuloResumo.DadosGastos/ResolverPendencias e ModuloVerificar.Conferir, só o que vale fora do Excel) + números do Início (ModuloInicio/ModuloResumo). | conferir, resumo |  |
 | tela_inicio.js | TelaInicio | Tela Início: pendências (com atalho para resolver) e o número-chave de cada área (porte de ModuloInicio/ModuloResumo/ModuloVerificar). | tela, acao | inicio |
