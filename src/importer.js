@@ -46,9 +46,17 @@
     return v === null || v === undefined ? '' : String(v);
   }
 
+  // Intervalo realmente usado: o !ref da aba pode ir até XFC (16 mil colunas, ex.: Renda), o que no celular
+  // estoura a memória. Mantém o início do !ref (os índices de coluna dependem dele) e corta o fim no último valor.
+  function refUtil(ws, XLSX) {
+    if (!ws || !ws['!ref']) return undefined;
+    const R = XLSX.utils.decode_range(ws['!ref']); let mr = R.s.r, mc = R.s.c;
+    for (const k in ws) { if (k[0] === '!') continue; const c = ws[k]; if (!c || c.v === undefined || c.v === null || c.v === '') continue; const a = XLSX.utils.decode_cell(k); if (a.r > mr) mr = a.r; if (a.c > mc) mc = a.c; }
+    return XLSX.utils.encode_range({ s: R.s, e: { r: Math.min(mr, R.e.r), c: Math.min(mc, R.e.c) } });
+  }
   function linhas(ws, XLSX) {
     if (!ws) return [];
-    return XLSX.utils.sheet_to_json(ws, { header: 1, raw: true, defval: null, blankrows: false });
+    return XLSX.utils.sheet_to_json(ws, { header: 1, raw: true, defval: null, blankrows: false, range: refUtil(ws, XLSX) });
   }
 
   function importarWorkbook(wb, XLSX) {
@@ -370,7 +378,7 @@
   // Saúde (ModuloSaude) e Liberdade (ModuloLiberdade): o que a planilha guarda e o app não calcula sozinho.
   // Tudo por rótulo (célula de texto e o valor logo à direita), não por posição fixa.
   function lerSaudeLiberdade(wb, XLSX, aba, avisos) {
-    const lin = (n) => { const w = aba(n); if (!w) return []; const c0 = w['!ref'] ? XLSX.utils.decode_range(w['!ref']).s.c : 0; const rows = XLSX.utils.sheet_to_json(w, { header: 1, raw: true, defval: null }); return c0 ? rows.map((r) => Array(c0).fill(null).concat(r)) : rows; };
+    const lin = (n) => { const w = aba(n); if (!w) return []; const c0 = w['!ref'] ? XLSX.utils.decode_range(w['!ref']).s.c : 0; const rows = XLSX.utils.sheet_to_json(w, { header: 1, raw: true, defval: null, range: refUtil(w, XLSX) }); return c0 ? rows.map((r) => Array(c0).fill(null).concat(r)) : rows; };
     const T = (v) => (v === null || v === undefined ? '' : String(v));
     const vazio = (v) => v === null || v === undefined || v === '';
     // valor à direita do rótulo (até 3 colunas: células mescladas)
