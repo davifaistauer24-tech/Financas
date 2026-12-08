@@ -563,6 +563,19 @@ h2 .info { vertical-align: 2px; }
 .kpis-topo .kpi.clicavel:hover { transform: translateY(-2px); }
 .kpis-topo .kpi .rot { display: flex; align-items: center; white-space: nowrap; }
 .kpis-topo .kpi .det { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-top: auto; }
+.kpi .kl { display: flex; flex-direction: column; gap: 3px; margin-top: auto; padding-top: 4px; }
+.kpi .kl > div { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; font-size: 12.5px; line-height: 1.35; min-width: 0; }
+.kpi .kl span { color: var(--sub); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.kpi .kl b { font-weight: 700; white-space: nowrap; flex: none; }
+.kpi .kl .ruim b { color: var(--ruim); }
+.kpi .kl .bom b { color: var(--bom); }
+.kpi-dia .kl span { color: color-mix(in srgb, var(--acento-txt) 78%, transparent); }
+.kpi .kb { margin: 2px 0 6px; }
+.kb-tr { position: relative; height: 5px; border-radius: 999px; background: var(--campo); overflow: visible; }
+.kb-tr i { position: absolute; inset: 0 auto 0 0; border-radius: 999px; background: var(--acento); }
+.kb.ruim .kb-tr i { background: var(--ruim); }
+.kb-tr b { position: absolute; top: -3px; bottom: -3px; width: 2px; margin-left: -1px; border-radius: 1px; background: var(--txt); opacity: .55; }
+.kb span { display: block; font-size: 11.5px; color: var(--sub); margin-top: 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .kpi-dia { background: var(--acento); color: var(--acento-txt); box-shadow: 0 14px 34px -18px color-mix(in srgb, var(--acento) 80%, transparent); }
 .kpi-dia .rot, .kpi-dia .det { color: color-mix(in srgb, var(--acento-txt) 82%, transparent); }
 .kpi-dia .val { font-size: 30px; letter-spacing: -.035em; }
@@ -641,7 +654,9 @@ h2 .info { vertical-align: 2px; }
 }
 @media (min-width: 1300px) {
   .hoje-graf { grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr); }
-  .kpis-topo { grid-template-columns: minmax(0, 1.5fr) repeat(6, minmax(0, 1fr)); }
+}
+@media (min-width: 1650px) {
+  .kpis-topo { grid-template-columns: minmax(0, 1.35fr) repeat(6, minmax(0, 1fr)); }
   .kpis-topo .kpi-dia { grid-column: auto; }
 }
 @media (min-width: 1800px) {
