@@ -4,7 +4,9 @@ src = raiz/'src'
 css = (src/'style.css').read_text()
 js = '\n'.join((src/f).read_text() for f in ['importer.js','cartoes.js','engine.js','parcelas.js','projecao.js','auto.js','modelo.js','virada.js','tela_virada.js','tendencia.js','lupa_ritmo.js','caixinhas.js','planejarpct.js','icones.js','tela_caixinhas.js','liberdade.js','saude.js','tela_saude.js','tela_liberdade.js','carteira.js','mapacalor.js','fluxo.js','tela_analises.js','estratificacao.js','grupos.js','tela_estrat.js','previsao.js','tela_previsao.js','tela_projecao.js','acertos.js','tela_acertos.js','desejos.js','tela_desejos.js','cotacoes.js','aporte.js','tela_aporte.js','tela_plano.js','planejados_ano.js','tela_planejados.js','tela_correlacao.js','pendencias.js','tela_inicio.js','tela_cv.js','app.js'])
 import datetime
-VERSAO = 'v0.9 · ' + datetime.datetime.now(datetime.timezone.utc).strftime('%d/%m %H:%M') + ' UTC'
+import subprocess, zoneinfo
+ramo = subprocess.run(['git', 'rev-parse', '--abbrev-ref', 'HEAD'], capture_output=True, text=True, cwd=raiz).stdout.strip()
+VERSAO = (ramo if ramo.startswith('v') else 'dev') + ' · ' + datetime.datetime.now(zoneinfo.ZoneInfo('America/Sao_Paulo')).strftime('%d/%m %H:%M')
 js = "window.VERSAO_APP = '" + VERSAO + "';\n" + js
 html = f'''<!DOCTYPE html>
 <html lang="pt-BR">
