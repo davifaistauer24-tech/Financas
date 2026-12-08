@@ -119,11 +119,16 @@
       const body = Cotacoes.pedido(E.dados, E.hoje, { hist });
       // fetch direto (não o functions.invoke): mostra o status e o texto do Supabase quando falha
       const c = configSupa(), ses = (await E.supa.auth.getSession()).data.session;
-      let resp;
-      try {
-        resp = await fetch(c.url.replace(/\/$/, '') + '/functions/v1/cotacoes', { method: 'POST', headers: { 'Content-Type': 'application/json', apikey: c.key, Authorization: 'Bearer ' + (ses ? ses.access_token : c.key) }, body: JSON.stringify(body) });
-      } catch (e) { throw new Error('o navegador não conseguiu falar com a função (rede ou CORS: ' + e.message + ')'); }
-      const txt = await resp.text();
+      // endereço da função: "cotacoes"; se não existir (404), tenta "quick-endpoint" (função renomeada no painel mantém o endereço antigo)
+      let resp, txt = '';
+      const nomes = [...new Set([E.dados.funcCotacoes || 'cotacoes', 'cotacoes', 'quick-endpoint'])];
+      for (const nome of nomes) {
+        try {
+          resp = await fetch(c.url.replace(/\/$/, '') + '/functions/v1/' + nome, { method: 'POST', headers: { 'Content-Type': 'application/json', apikey: c.key, Authorization: 'Bearer ' + (ses ? ses.access_token : c.key) }, body: JSON.stringify(body) });
+        } catch (e) { throw new Error('o navegador não conseguiu falar com a função ' + nome + ' (rede ou CORS: ' + e.message + ')'); }
+        txt = await resp.text();
+        if (resp.status !== 404) { if (resp.ok) E.dados.funcCotacoes = nome; break; }
+      }
       if (!resp.ok) throw new Error('HTTP ' + resp.status + ': ' + txt.slice(0, 200));
       let data = null; try { data = JSON.parse(txt); } catch (e) { throw new Error('resposta não é JSON: ' + txt.slice(0, 120)); }
       if (!data || data.erro) throw new Error((data && data.erro) || 'resposta vazia');
