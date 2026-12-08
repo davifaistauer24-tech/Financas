@@ -453,7 +453,7 @@
     else if (E.aba === 'plano') corpo += TelaPlano.tela(ctxVirada());
     else if (E.aba === 'inicio') corpo += TelaInicio.tela(ctxVirada());
     else if (E.aba === 'corr') corpo += TelaCorrelacao.tela(ctxVirada());
-    else if (E.aba === 'planej') corpo += TelaPlanejados.tela(ctxVirada()) + secaoPlanejados();
+    else if (E.aba === 'planej') corpo += TelaPlanejados.tela(ctxVirada());
     else if (E.aba === 'cv') corpo += TelaCV.tela(ctxVirada());
     else { E.aba = 'painel'; corpo += E.res ? telaPainel() : ''; }
     const comMes = E.aba === 'painel' || E.aba === 'lancamentos' || E.aba === 'fluxo';
