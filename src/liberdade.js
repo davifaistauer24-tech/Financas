@@ -214,17 +214,19 @@
     let a = 2026 >>> 0; const rnd = () => { a = (a + 0x6D2B79F5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
     const gauss = () => { let u = 0; while (u === 0) u = rnd(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * rnd()); };
     const mU = Math.pow(1 + ret, 1 / 12) - 1, sg = vol / Math.sqrt(12), meta = L.meta, sims = [];
-    let chega = 0;
+    let chega = 0; const bateu_ = [];
     for (let k = 0; k < nSim; k++) {
       let v = L.pat; const tr = [v]; let bateu = false;
       for (let t = 1; t <= m; t++) { let r = mU + sg * sg / 2 + sg * gauss(); if (r < -0.5) r = -0.5; v = v * (1 + r) + L.aporte; if (v < 0) v = 0; tr.push(v); if (meta > 0 && (t % 3 === 0 || t === m) && v >= meta) bateu = true; }
-      if (bateu) chega++; sims.push(Float64Array.from(tr));
+      if (bateu) chega++; bateu_.push(bateu); sims.push(Float64Array.from(tr));
     }
     const q = [0.05, 0.1, 0.25, 0.5, 0.75, 0.9, 0.95], bandas = [];
     for (let t = 0; t <= m; t += 3) { const col = sims.map((x) => x[t]).sort((x, y) => x - y); bandas.push({ t, p: q.map((f) => col[Math.max(1, Math.floor(nSim * f)) - 1]) }); }
     const ano0 = +hoje.slice(0, 4); let anoMed = 0;
     if (meta > 0) { const b = bandas.find((x) => x.p[3] >= meta); if (b) anoMed = ano0 + Math.floor(((+hoje.slice(5, 7) - 1) + b.t) / 12); }
-    return { bandas, meta, vol, nSim, anos, chega: chega / nSim, anoMed, ano0 };
+    const passoC = Math.max(1, Math.floor(nSim / 100)), caminhos = [];            // 100 dos cenários, 1 ponto a cada 3 meses (como o gráfico da planilha)
+    for (let k = 0; k < nSim && caminhos.length < 100; k += passoC) { const v = []; for (let t = 0; t <= m; t += 3) v.push(sims[k][t]); caminhos.push({ v, bateu: bateu_[k] }); }
+    return { bandas, caminhos, meta, vol, nSim, anos, chega: chega / nSim, anoMed, ano0 };
   }
   const api = { monteCarlo, calcular, premissas, medias, marcos, taxas, registrarMes, historico, definir, nper, fv, anosAte, anoDaLiberdade, mil, dec, pc, PADRAO, SEM, APORTE_EXTRA };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
