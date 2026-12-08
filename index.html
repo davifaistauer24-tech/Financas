@@ -1378,6 +1378,39 @@ html[data-estilo=bolha] .hero { box-shadow: 0 24px 40px -22px var(--acento); }
 .tm2-e { font-size: 10.5px; font-weight: 700; color: var(--sub); padding: 0 3px; margin-top: -3px; }
 @media (max-width: 640px) { .tm2-grade { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; } .tm2-pv { height: 80px; } }
 @media (prefers-reduced-motion: reduce) { .tm2-card { animation: none; transition: none; } }
+
+/* ===== v0.23 Virada do mês ===== */
+.virada { display: grid; gap: 12px; } .virada .sl-t { margin: 0; }
+.vr-res { background: var(--card); border-radius: var(--r-l); padding: 12px 14px; box-shadow: var(--sombra); display: grid; gap: 4px; font-size: 13.5px; }
+.vr-hero { display: flex; align-items: center; gap: 18px; background: var(--card); border-radius: var(--r-xl); padding: 16px 18px; box-shadow: var(--sombra); animation: gpEntra .4s both; }
+.vr-anel { position: relative; flex: none; width: 96px; height: 96px; } .vr-anel b { position: absolute; inset: 0; display: grid; place-items: center; font-size: 24px; font-weight: 800; letter-spacing: -.03em; } .vr-anel b { display: flex; align-items: baseline; justify-content: center; align-content: center; } .vr-anel b small { font-size: 13px; font-weight: 700; color: var(--sub); margin-left: 1px; }
+.vr-arco { animation: vrArco 1.1s cubic-bezier(.3, 1, .4, 1) both; } @keyframes vrArco { from { stroke-dashoffset: var(--c); } to { stroke-dashoffset: var(--f); } } .vr-arco { stroke-dashoffset: var(--f); }
+.vr-ht { min-width: 0; display: grid; gap: 8px; } .vr-mm { display: flex; align-items: center; gap: 8px; font-size: 19px; font-weight: 800; letter-spacing: -.02em; text-transform: capitalize; } .vr-mm i { font-style: normal; color: var(--acento); font-size: 22px; line-height: 1; }
+.vr-sub { color: var(--sub); font-size: 13px; }
+.vr-chips { display: flex; flex-wrap: wrap; gap: 6px; } .vr-chip { display: inline-flex; align-items: center; gap: 5px; padding: 4px 11px 4px 8px; border-radius: 99px; font-size: 12.5px; font-weight: 700; text-decoration: none; color: var(--txt); background: color-mix(in srgb, var(--aviso) 18%, var(--card)); transition: transform .15s; } .vr-chip svg { width: 15px; height: 15px; } .vr-chip.e0 { background: var(--campo); color: var(--sub); } .vr-chip:hover { transform: translateY(-2px); }
+.vr-gr { display: grid; gap: 8px; } .vr-gt { display: flex; align-items: center; gap: 8px; margin-top: 4px; } .vr-gt b { font-size: 15px; } .vr-gt i { flex: 1; height: 1.5px; background: linear-gradient(90deg, var(--fio-forte), transparent); }
+.vr-tl { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 8px; }
+.vr-t { display: grid; grid-template-columns: 44px minmax(0, 1fr) 20px; gap: 12px; align-items: center; background: var(--card); border-radius: var(--r-l); padding: 11px 12px; box-shadow: var(--sombra); text-decoration: none; color: var(--txt); animation: exEntra .4s both; transition: transform .18s var(--ease), box-shadow .2s; }
+.vr-t:hover { transform: translateY(-2px); } .vr-t:active { transform: scale(.985); }
+.vr-ic { position: relative; width: 44px; height: 44px; border-radius: 14px; display: grid; place-items: center; background: color-mix(in srgb, var(--aviso) 20%, var(--card)); color: var(--aviso); }
+.vr-ic em { position: absolute; right: -4px; top: -4px; width: 18px; height: 18px; border-radius: 50%; display: grid; place-items: center; font-style: normal; font-size: 11px; font-weight: 800; border: 2px solid var(--card); background: var(--aviso); color: #fff; } .vr-ic em:empty { display: none; }
+.vr-t.e2 .vr-ic { background: color-mix(in srgb, var(--bom) 16%, var(--card)); color: var(--bom); } .vr-t.e2 .vr-ic em { background: var(--bom); } .vr-t.e0 .vr-ic { background: var(--campo); color: var(--sub); }
+.vr-tx { display: grid; gap: 1px; min-width: 0; } .vr-tx b { font-size: 14px; line-height: 1.25; } .vr-tx small { color: var(--sub); font-size: 12.5px; line-height: 1.3; } .vr-t.e2 .vr-tx b { color: color-mix(in srgb, var(--txt) 80%, var(--card)); }
+.vr-go { color: var(--sub); display: grid; place-items: center; transition: transform .2s; } .vr-t:hover .vr-go { transform: translateX(3px); color: var(--acento); }
+.vr-pl { display: grid; gap: 9px; } .vr-p { display: grid; grid-template-columns: minmax(70px, 110px) minmax(0, 1fr) minmax(112px, auto); gap: 10px; align-items: center; font-size: 13px; } .vr-p em { font-style: normal; font-weight: 700; text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; } .vr-p em small { color: var(--sub); font-weight: 600; font-size: 11.5px; } .vr-p em.ruim { color: var(--ruim); }
+.vr-pb { position: relative; height: 14px; border-radius: 7px; background: color-mix(in srgb, var(--txt) 7%, var(--card)); overflow: hidden; } .vr-pb i { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 7px; } .vr-pb .pl { background: color-mix(in srgb, var(--txt) 18%, var(--card)); } .vr-pb .ga { background: var(--acento); transform-origin: left; animation: shW .8s cubic-bezier(.3, 1.1, .4, 1) both; mix-blend-mode: normal; height: 60%; top: 20%; } .vr-pb .ga.ruim { background: var(--ruim); }
+.vr-sobra { display: flex; justify-content: space-between; padding: 9px 12px; border-radius: 11px; background: var(--campo); font-size: 13.5px; } .vr-sobra b { font-variant-numeric: tabular-nums; }
+.vr-fc { display: flex; gap: 4px; align-items: stretch; height: 150px; } .vr-fm { flex: 1; min-width: 0; border: 0; background: none; padding: 4px 0 0; border-radius: 10px; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; gap: 4px; cursor: pointer; font: inherit; color: var(--sub); transition: background .2s; } .vr-fm:hover, .vr-fm.sel { background: var(--campo); } .vr-fm.sel { color: var(--acento); font-weight: 800; }
+.vr-fb { flex: 1; width: 100%; display: flex; gap: 2px; align-items: flex-end; justify-content: center; padding: 0 3px; } .vr-fb i { width: 40%; max-width: 14px; border-radius: 4px 4px 1px 1px; transform-origin: bottom; animation: shH .7s cubic-bezier(.3, 1.2, .4, 1) both; } .vr-fb .r { background: var(--bom); } .vr-fb .g { background: var(--gasto); } .vr-fm small { font-size: 10.5px; white-space: nowrap; text-transform: capitalize; }
+.vr-det { display: grid; gap: 10px; padding-top: 10px; border-top: 1px solid var(--fio); } .vr-det .sh-ms { grid-template-columns: repeat(auto-fill, minmax(116px, 1fr)); } .sh-m.ruimm { background: color-mix(in srgb, var(--ruim) 10%, var(--card)); }
+.vr-conf summary { cursor: pointer; font-weight: 700; display: flex; align-items: center; gap: 8px; padding: 4px 0; }
+.vr-rt { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 10px; } .vr-r { display: grid; gap: 6px; padding: 12px; border-radius: 13px; background: var(--campo); animation: exEntra .4s both; } .vr-r b { font-size: 14px; } .vr-r .sh-chip { justify-self: start; background: color-mix(in srgb, var(--acento) 16%, var(--card)); color: var(--acento); } .vr-r small { color: var(--sub); font-size: 12px; }
+.vr-eb { height: 8px; border-radius: 4px; background: color-mix(in srgb, var(--txt) 8%, var(--card)); overflow: hidden; } .vr-eb i { display: block; height: 100%; border-radius: 4px; background: var(--gasto); transform-origin: left; animation: shW .8s both; }
+@media (max-width: 640px) { .vr-hero { gap: 14px; padding: 14px; } .vr-anel, .vr-anel svg { width: 82px; height: 82px; } .vr-anel b { font-size: 21px; } .vr-mm { font-size: 17px; } .vr-tl { grid-template-columns: minmax(0, 1fr); } .vr-p { grid-template-columns: 70px minmax(0, 1fr) 104px; gap: 8px; } }
+@media (prefers-reduced-motion: reduce) { .vr-arco, .vr-t, .vr-r, .vr-fb i, .vr-pb .ga, .vr-eb i { animation: none !important; } }
+
+.vr-anel b { display: flex; align-items: baseline; justify-content: center; align-content: center; gap: 1px; } .vr-anel b small { font-size: 12.5px; font-weight: 700; color: var(--sub); padding: 0; align-self: auto; }
+.vr-anel { display: grid; place-items: center; } .vr-anel b { top: 50%; transform: translateY(-1px); }
 </style>
 <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js" defer></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js" defer></script>
@@ -1389,7 +1422,7 @@ html[data-estilo=bolha] .hero { box-shadow: 0 24px 40px -22px var(--acento); }
 <dialog id="dlg"></dialog>
 <script>
 window.addEventListener('DOMContentLoaded', function () {
-window.VERSAO_APP = 'v0.23 · 08/12 06:27';
+window.VERSAO_APP = 'v0.23 · 08/12 06:31';
 // Ferramentas comuns dos gráficos do app: curva suave, linha vertical que segue o mouse/dedo com os valores,
 // dica flutuante (data-tip) e animações de entrada. Sem dependência do resto do app.
 (function (root) {
@@ -5140,40 +5173,70 @@ window.VERSAO_APP = 'v0.23 · 08/12 06:27';
     return `<div class="msg" data-ir="virada">Virada do mês (${C.esc(V().mesExtenso(chk.fim))} → ${C.esc(V().mesExtenso(chk.ini))}): ${chk.feitos} de ${chk.itens.length} feitos · ${C.esc(V().faltaTexto(chk))}. <small>Toque para abrir.</small></div>`;
   }
 
-  function secaoLista(C, chk) {
-    const { esc } = C, E = C.E;
-    const grupos = [[1, 'Fechar ' + V().mesExtenso(chk.fim)], [2, 'Abrir ' + V().mesExtenso(chk.ini)], [3, 'Modelo do Ritmo']];
-    let h = `<section class="painel"><h2>Virada do mês</h2><div class="sub">${esc(V().mesExtenso(chk.fim))} fecha, ${esc(V().mesExtenso(chk.ini))} abre · ${chk.feitos} de ${chk.itens.length} feitos · ${esc(V().faltaTexto(chk))}</div>`;
-    grupos.forEach(([g, tit]) => {
-      const its = chk.itens.filter((x) => x.grupo === g); if (!its.length) return;
-      h += `<div class="vi-grupo">${esc(tit)}</div>`;
-      its.forEach((x) => {
-        let bt = '';
-        if (x.chave === 'provis' && x.estado === 1) bt = '<button class="btn peq pri" data-vir="provis">Responder</button>';
-        else if (x.chave === 'ritmo') bt = '<button class="btn peq" data-vir="ritmo">' + (x.estado === 2 ? 'Recalibrar de novo' : 'Recalibrar') + '</button>';
-        else if (BOTAO_IR[x.chave] && x.estado !== 2) bt = `<button class="btn peq" data-ir="${BOTAO_IR[x.chave]}">${esc(x.botao)}</button>`;
-        else if (x.chave === 'salario' && x.estado !== 2) bt = '<button class="btn peq" data-vir="renda">Renda</button>';
-        else if (x.chave === 'assin' && x.estado !== 2) bt = '<button class="btn peq" data-ir="config">Assinaturas</button>';
-        h += `<div class="vi e${x.estado}"><span class="vi-ic">${ICONE[x.estado]}</span><div class="d"><div>${esc(x.titulo)}</div><div>${esc(x.detalhe)}</div></div>${bt}</div>`;
-      });
-    });
-    if (E.viradaMsg) h += `<div class="det" style="margin-top:8px">${esc(E.viradaMsg)}</div>`;
-    return h + '</section>';
+  // ---------- tela nova: resumo em anel, tópicos clicáveis com ícone, abas Plano | Fechamentos | Ritmo ----------
+  const st = { aba: 'plano', fech: '' };
+  const sv = (d) => `<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
+  const IC = {
+    conta: sv('<path d="M3 9.5 12 4l9 5.5"/><path d="M5 10v8M9.5 10v8M14.5 10v8M19 10v8M3 20.5h18"/>'),
+    provis: sv('<rect x="3.5" y="5" width="17" height="15" rx="2"/><path d="M8 3v4M16 3v4M3.5 10h17M9 15l2 2 4-4"/>'),
+    fatura: sv('<rect x="2.5" y="5.5" width="19" height="13" rx="2.5"/><path d="M2.5 10h19M6 15h4"/>'),
+    saldos: sv('<ellipse cx="12" cy="6.5" rx="7" ry="3"/><path d="M5 6.5v5c0 1.7 3.1 3 7 3s7-1.3 7-3v-5M5 11.5v5c0 1.7 3.1 3 7 3s7-1.3 7-3v-5"/>'),
+    aportes: sv('<path d="M12 3v11M7.5 9.5 12 14l4.5-4.5"/><path d="M4 15v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3"/>'),
+    invest: sv('<path d="M4 18 9.5 12l3.5 3 7-8"/><path d="M15 7h5v5"/>'),
+    salario: sv('<rect x="3" y="7" width="18" height="13" rx="2.5"/><path d="M3 11h18M16 15.5h2"/><path d="M6 7l9-3.5L16 7"/>'),
+    fech: sv('<rect x="4" y="10" width="16" height="10" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/>'),
+    assin: sv('<path d="M4 11V9a3 3 0 0 1 3-3h11l-3-3M20 13v2a3 3 0 0 1-3 3H6l3 3"/>'),
+    plano: sv('<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="4"/><circle cx="12" cy="12" r=".7" fill="currentColor"/>'),
+    sobra: sv('<path d="M12 3v18M16.5 7.5c0-1.7-2-3-4.5-3s-4.5 1.3-4.5 3.2c0 4.3 9 2.2 9 6.6 0 1.900-2 3.200-4.500 3.200s-4.500-1.300-4.500-3"/>'),
+    ritmo: sv('<path d="M4 17a8 8 0 1 1 16 0"/><path d="M12 17l4-5"/><circle cx="12" cy="17" r="1" fill="currentColor"/>'),
+  };
+  const CURTO = { conta: 'Conta', provis: 'Planejados', fatura: 'Fatura', saldos: 'Caixinhas', aportes: 'Aportes', invest: 'Investimento', salario: 'Salário', fech: 'Fechamento', assin: 'Assinaturas', sobra: 'Caixinhas %', plano: 'Plano', ritmo: 'Ritmo' };
+  // cada tópico leva para onde se resolve: ir = tela do app, vir = ação desta tela
+  const LINK = { conta: ['ir', 'cartoes'], fatura: ['ir', 'cartoes'], saldos: ['ir', 'caixinhas'], aportes: ['ir', 'aporte'], invest: ['ir', 'carteira'], assin: ['ir', 'assin'], sobra: ['ir', 'plano'], plano: ['ir', 'plano'], provis: ['vir', 'provis'], salario: ['vir', 'renda'], ritmo: ['vir', 'ritmo'], fech: ['vir', 'aba:fech'] };
+  const lk = (x) => { const l = LINK[x.chave]; return l ? `data-${l[0]}="${l[1]}"` : ''; };
+  const ESTADO = { 2: 'feito', 1: 'falta', 0: 'aguarda' };
+
+  function secaoHero(C, chk) {
+    const { esc } = C, tot = chk.itens.length, ok = chk.feitos, pend = chk.itens.filter((x) => x.estado !== 2), R = 36, circ = 2 * Math.PI * R;
+    const pronto = pend.length === 0;
+    let h = `<section class="vr-hero ${pronto ? 'ok' : ''}"><div class="vr-anel"><svg viewBox="0 0 88 88" width="96" height="96"><circle cx="44" cy="44" r="${R}" fill="none" stroke="color-mix(in srgb, var(--txt) 9%, var(--card))" stroke-width="9"/><circle class="vr-arco" cx="44" cy="44" r="${R}" fill="none" stroke="${pronto ? 'var(--bom)' : 'var(--acento)'}" stroke-width="9" stroke-linecap="round" transform="rotate(-90 44 44)" style="--c:${circ.toFixed(1)};--f:${(circ * (1 - ok / Math.max(1, tot))).toFixed(1)}" stroke-dasharray="${circ.toFixed(1)}"/></svg><b>${ok}<small>/${tot}</small></b></div>
+      <div class="vr-ht"><div class="vr-mm"><span>${esc(V().mesExtenso(chk.fim))}</span><i>›</i><span>${esc(V().mesExtenso(chk.ini))}</span></div><div class="vr-sub">${pronto ? 'Tudo pronto para a virada.' : esc(V().faltaTexto(chk))}</div>`;
+    if (!pronto) h += `<div class="vr-chips">${pend.map((x) => `<a href="#" class="vr-chip e${x.estado}" ${lk(x)}>${IC[x.chave] || ''}<span>${CURTO[x.chave] || esc(x.titulo)}</span></a>`).join('')}</div>`;
+    return h + '</div></section>';
   }
 
-  function secaoPlano(C) {
-    const { E, esc, brl } = C, Vi = V(), mes = E.hoje.slice(0, 7), est = Vi.planoEstado(E.dados, mes, E.hoje), dd = Vi.dias(E.dados);
-    const orc = E.res.orcamento(mes), info = Vi.planoInfo(E.dados, mes);
-    const txtEst = { rascunho: 'Rascunho: congela sozinho no dia ' + dd.congela + '.', ajustavel: 'Congelado ' + (info ? C.dataBR((info.primeiro || '').slice(0, 10)) : '') + ' (' + (info ? info.como : '') + '). Acompanha o que você salvar até o dia ' + dd.limite + '; depois trava.', travado: 'Travado: passou do dia ' + dd.limite + '.', semplano: 'Mês sem plano.' }[est];
-    let h = `<section class="painel"><h2>Plano de ${esc(C.MESES[+mes.slice(5) - 1])} (congelado)</h2><div class="sub">${esc(txtEst)}</div>`;
+  function secaoLista(C, chk) {
+    const { esc, E } = C, grupos = [[1, 'Fechar ' + V().mesExtenso(chk.fim), 'fech'], [2, 'Abrir ' + V().mesExtenso(chk.ini), 'salario'], [3, 'Modelo do Ritmo', 'ritmo']];
+    let h = '';
+    grupos.forEach(([g, tit], gi) => {
+      const its = chk.itens.filter((x) => x.grupo === g); if (!its.length) return;
+      const f = its.filter((x) => x.estado === 2).length;
+      h += `<section class="vr-gr"><div class="vr-gt"><b>${esc(tit)}</b><span class="sh-chip ${f === its.length ? 'ok' : ''}">${f}/${its.length}</span><i></i></div><div class="vr-tl">`;
+      its.forEach((x, k) => {
+        const rot = x.chave === 'ritmo' && x.estado === 2 ? 'Recalibrar de novo' : '';
+        h += `<a href="#" class="vr-t e${x.estado}" ${lk(x)} style="animation-delay:${(gi * 3 + k) * 45}ms"><span class="vr-ic">${IC[x.chave] || ''}<em>${x.estado === 2 ? '<svg viewBox="0 0 12 12" width="10" height="10" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M2 6.5 5 9.5 10 3"/></svg>' : x.estado === 1 ? '!' : ''}</em></span><span class="vr-tx"><b>${esc(x.titulo)}</b><small>${esc(x.detalhe)}</small></span><span class="vr-go" data-tip="${esc(rot || x.botao || '')}"><svg viewBox="0 0 14 14" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 2.5 9.5 7 5 11.5"/></svg></span></a>`;
+      });
+      h += '</div></section>';
+    });
+    if (E.viradaMsg) h += `<div class="msg">${esc(E.viradaMsg)}</div>`;
+    return h;
+  }
+
+  function abaPlano(C) {
+    const { E, esc, brl } = C, Vi = V(), mes = E.hoje.slice(0, 7), est = Vi.planoEstado(E.dados, mes, E.hoje), dd = Vi.dias(E.dados), orc = E.res.orcamento(mes), info = Vi.planoInfo(E.dados, mes);
+    const txt = { rascunho: 'Rascunho · congela sozinho no dia ' + dd.congela, ajustavel: 'Congelado ' + (info ? C.dataBR((info.primeiro || '').slice(0, 10)) : '') + ' · ajusta até o dia ' + dd.limite, travado: 'Plano travado' }[est] || '';
+    let h = `<div class="sh-dt"><h2>Plano de ${esc(C.MESES[+mes.slice(5) - 1])}</h2><span class="sh-chip ${est === 'travado' ? 'ok' : ''}">${esc(est === 'rascunho' ? 'rascunho' : est === 'travado' ? 'travado' : 'congelado')}</span></div><p class="sh-nota">${esc(txt)}</p>`;
     if (orc.congelado) {
-      h += '<div class="rolar"><table><tr><th>Linha</th><th>%</th><th>Plano</th><th>Gastei</th></tr>';
-      orc.linhas.forEach((l) => { h += `<tr><td>${esc(l.linha)}</td><td>${l.pct === null ? '·' : String(l.pct).replace('.', ',') + '%'}</td><td>${l.plano === null ? '·' : brl(l.plano)}</td><td class="${l.plano !== null && l.linha !== 'Investir' && l.gastei > l.plano + 0.5 ? 'ruim' : ''}">${brl(l.gastei)}</td></tr>`; });
-      if (orc.sobraPlanejada !== null) h += `<tr><td>Sobra planejada</td><td></td><td>${brl(orc.sobraPlanejada)}</td><td></td></tr>`;
-      h += '</table></div>';
-    }
-    if (est === 'rascunho' || est === 'ajustavel') h += `<div class="seg" style="margin-top:8px"><button class="btn pri" data-vir="congelar">${est === 'rascunho' ? 'Congelar agora' : 'Atualizar o congelado com os valores de agora'}</button></div>`;
-    return h + '</section>';
+      const mx = Math.max(...orc.linhas.map((l) => Math.max(l.plano || 0, l.gastei || 0)), 1);
+      h += '<div class="vr-pl">' + orc.linhas.map((l, i) => {
+        const pl = l.plano || 0, ga = l.gastei || 0, estoura = l.linha !== 'Investir' && pl > 0 && ga > pl + 0.5;
+        return `<div class="vr-p" data-tip="<b>${esc(l.linha)}</b><br>plano ${l.plano === null ? '·' : brl(l.plano)}${l.pct === null ? '' : ' (' + String(l.pct).replace('.', ',') + '%)'}<br>gastei ${brl(ga)}"><span>${esc(l.linha)}</span><div class="vr-pb"><i class="pl" style="width:${pl / mx * 100}%"></i><i class="ga ${estoura ? 'ruim' : ''}" style="width:${ga / mx * 100}%;animation-delay:${i * 60}ms"></i></div><em class="${estoura ? 'ruim' : ''}">${brl(ga)} <small>de ${l.plano === null ? '·' : brl(l.plano)}</small></em></div>`;
+      }).join('') + '</div>';
+      if (orc.sobraPlanejada !== null) h += `<div class="vr-sobra"><span>Sobra planejada</span><b>${brl(orc.sobraPlanejada)}</b></div>`;
+      h += '<div class="sh-leg"><span><i style="background:color-mix(in srgb, var(--txt) 20%, var(--card))"></i>plano</span><span><i style="background:var(--acento)"></i>gastei</span><span><i style="background:var(--ruim)"></i>passou do plano</span></div>';
+    } else h += '<p class="sh-vazio">O plano deste mês ainda não foi congelado.</p>';
+    if (est === 'rascunho' || est === 'ajustavel') h += `<div class="seg"><button class="btn pri" data-vir="congelar">${est === 'rascunho' ? 'Congelar agora' : 'Atualizar com os valores de agora'}</button></div>`;
+    return h;
   }
 
   const fmtCel = (c, v) => {
@@ -5182,49 +5245,45 @@ window.VERSAO_APP = 'v0.23 · 08/12 06:27';
     if (typeof v === 'number') return (c === 'xMedia' && v > 0 ? '+' : '') + Math.round(v * 100) + '%';
     return String(v);
   };
-  function secaoFechamentos(C) {
-    const { E, esc } = C, Vi = V(), L = E.dados.fechamentos || [];
-    let h = `<section class="painel" id="secFech"><h2>Fechamentos</h2><div class="sub">Um mês por linha, pelo mês de impacto. Fica aberto até o dia 5 do mês seguinte; depois congela.</div>`;
-    if (!L.length) return h + '<p class="det">Nenhum mês fechado ainda.</p></section>';
-    h += '<div class="rolar"><table><tr><th>Mês</th>' + Vi.COLS.map((c) => `<th>${esc(NOME_COL[c])}</th>`).join('') + '</tr>';
-    L.forEach((l) => {
-      h += `<tr><td>${C.mesCurto(l.mes)}</td>` + Vi.COLS.map((c) => {
-        const ruim = (c === 'essPlano' || c === 'escPlano') && l[c] > 1 || (c === 'xMedia' && l[c] > 0.15) || (c === 'acima' && l[c] !== '') || (c === 'pend' && l[c] !== '✓');
-        return `<td class="${ruim ? 'ruim' : ''}" style="${c === 'acima' || c === 'pend' ? 'white-space:normal;min-width:150px' : ''}">${esc(fmtCel(c, l[c]))}</td>`;
-      }).join('') + '</tr>';
-    });
-    h += '</table></div>';
-    // conferência com a aba gravada na planilha
+  function abaFech(C) {
+    const { E, esc } = C, Vi = V(), L = (E.dados.fechamentos || []).slice().sort((a, b) => (a.mes < b.mes ? -1 : 1));
+    if (!L.length) return '<p class="sh-vazio">Nenhum mês fechado ainda.</p>';
+    if (!L.some((l) => l.mes === st.fech)) st.fech = L[L.length - 1].mes;
+    const mx = Math.max(...L.map((l) => Math.max(l.renda || 0, l.gasto || 0)), 1), sel = L.find((l) => l.mes === st.fech);
+    let h = `<div class="sh-dt"><h2>Mês a mês</h2><span class="sh-chip">toque num mês</span></div><div class="vr-fc">${L.map((l, i) => `<button class="vr-fm ${l.mes === st.fech ? 'sel' : ''}" data-vir="fech:${l.mes}" data-tip="<b>${esc(C.mesCurto(l.mes))}</b><br>renda ${Math.round(l.renda || 0).toLocaleString('pt-BR')}<br>gasto ${Math.round(l.gasto || 0).toLocaleString('pt-BR')}"><span class="vr-fb"><i class="r" style="height:${(l.renda || 0) / mx * 100}%;animation-delay:${i * 40}ms"></i><i class="g" style="height:${(l.gasto || 0) / mx * 100}%;animation-delay:${i * 40 + 60}ms"></i></span><small>${esc(C.mesCurto(l.mes).split('/')[0])}</small></button>`).join('')}</div><div class="sh-leg"><span><i style="background:var(--bom)"></i>renda</span><span><i style="background:var(--gasto)"></i>gasto (assinaturas + consumo)</span></div>`;
+    const ruim = (c, v) => ((c === 'essPlano' || c === 'escPlano') && v > 1) || (c === 'xMedia' && v > 0.15) || (c === 'acima' && v !== '') || (c === 'pend' && v !== '✓');
+    h += `<div class="vr-det"><div class="sh-dt"><h2>${esc(C.mesCurto(sel.mes))}</h2>${sel.situacao ? `<span class="sh-chip">${esc(sel.situacao)}</span>` : ''}</div><div class="sh-ms">${Vi.COLS.filter((c) => c !== 'situacao' && sel[c] !== '' && sel[c] !== null && sel[c] !== undefined).map((c) => `<div class="sh-m ${ruim(c, sel[c]) ? 'ruimm' : ''}"><small>${esc(NOME_COL[c])}</small><b class="${ruim(c, sel[c]) ? 'ruim' : ''}" style="${c === 'acima' || c === 'pend' ? 'font-size:12.5px;white-space:normal' : ''}">${esc(fmtCel(c, sel[c]))}</b></div>`).join('')}</div></div>`;
     const ref = E.dados.fechamentosPlanilha || [];
     if (ref.length) {
       const cmp = Vi.compararFechamentos(E.dados, E.res, E.hoje);
-      h += `<h2 style="margin-top:14px">Conferência com a aba Fechamentos da planilha</h2><div class="sub">${cmp.meses} meses, ${cmp.comparacoes} células: ${cmp.difs.length === 0 ? 'o app recalcula tudo igual' : cmp.difs.length + ' diferentes'}. Mês "fechado" não muda mais; a diferença mostra o que mudou nos dados depois do fechamento.</div>`;
+      h += `<details class="vr-conf"><summary>Conferência com a planilha <span class="sh-chip ${cmp.difs.length ? 'ruim' : 'ok'}">${cmp.difs.length ? cmp.difs.length + ' diferentes' : 'tudo igual'}</span></summary><p class="sh-nota">${cmp.meses} meses, ${cmp.comparacoes} células. Mês fechado não muda mais; a diferença mostra o que mudou nos dados depois.</p>`;
       if (cmp.difs.length) {
-        h += '<div class="rolar"><table><tr><th>Mês</th><th>Coluna</th><th>Planilha</th><th>App agora</th></tr>';
+        h += '<div class="rolar"><table><tr><th>Mês</th><th>Coluna</th><th>Planilha</th><th>App</th></tr>';
         cmp.difs.forEach((d) => { h += `<tr><td>${C.mesCurto(d.mes)}${d.situacao ? ' <span class="etq">' + esc(d.situacao) + '</span>' : ''}</td><td>${esc(NOME_COL[d.col] || d.col)}</td><td style="white-space:normal">${esc(fmtCel(d.col, d.planilha))}</td><td style="white-space:normal">${esc(fmtCel(d.col, d.app))}</td></tr>`; });
         h += '</table></div>';
       }
+      h += '</details>';
     }
-    return h + '</section>';
+    return h;
   }
 
-  function secaoRitmo(C) {
+  function abaRitmo(C) {
     const { E, esc } = C, mr = E.dados.modeloRitmo, M = MD();
-    let h = '<section class="painel"><h2>Modelo do Ritmo</h2>';
-    if (!mr) return h + '<p class="det">Sem calibração. Recalibre na lista acima.</p></section>';
-    h += `<div class="sub">Calibrado em ${esc(C.dataBR(String(mr.calibradoEm).slice(0, 10)))} com ${mr.meses} ${mr.meses === 1 ? 'mês' : 'meses'} (${esc(mr.baseDe)} a ${esc(mr.baseAte)}). Recalibra sozinho quando entra mês novo.</div>`;
-    h += '<div class="rolar"><table><tr><th>Dias</th><th>Vencedor</th><th>Erro</th><th>Faixa 90%</th></tr>';
-    const T = ['1 a 7', '8 a 14', '15 a 21', '22 em diante'];
-    mr.trechos.forEach((t, j) => { h += `<tr><td>${T[j]}</td><td>${esc(M.NOMES[t.venc])}</td><td>${(t.erro * 100).toFixed(1).replace('.', ',')}%</td><td>${(t.q10 * 100).toFixed(0)}% a +${(t.q90 * 100).toFixed(0)}%</td></tr>`; });
-    return h + '</table></div></section>';
+    let h = `<div class="sh-dt"><h2>Modelo do Ritmo</h2><button class="btn peq" data-vir="ritmo">Recalibrar</button></div>`;
+    if (!mr) return h + '<p class="sh-vazio">Sem calibração ainda.</p>';
+    h += `<p class="sh-nota">Calibrado em ${esc(C.dataBR(String(mr.calibradoEm).slice(0, 10)))} com ${mr.meses} ${mr.meses === 1 ? 'mês' : 'meses'} (${esc(mr.baseDe)} a ${esc(mr.baseAte)}). Recalibra sozinho quando entra mês novo.</p>`;
+    const T = ['Dias 1 a 7', 'Dias 8 a 14', 'Dias 15 a 21', 'Dia 22 em diante'], emax = Math.max(...mr.trechos.map((t) => t.erro), 0.01);
+    h += '<div class="vr-rt">' + mr.trechos.map((t, j) => `<div class="vr-r" style="animation-delay:${j * 60}ms" data-tip="erro médio ${(t.erro * 100).toFixed(1).replace('.', ',')}% · faixa de 90%: ${(t.q10 * 100).toFixed(0)}% a +${(t.q90 * 100).toFixed(0)}%"><b>${T[j]}</b><span class="sh-chip">${esc(M.NOMES[t.venc])}</span><div class="vr-eb"><i style="width:${t.erro / emax * 100}%"></i></div><small>erro ${(t.erro * 100).toFixed(1).replace('.', ',')}% · ${(t.q10 * 100).toFixed(0)}% a +${(t.q90 * 100).toFixed(0)}%</small></div>`).join('') + '</div>';
+    return h;
   }
 
   function tela(C) {
     const E = C.E; if (!E.res) return '';
     const chk = V().checklist(E.dados, E.res, E.hoje);
     let resumo = '';
-    if (E.viradaResumo) { resumo = `<section class="painel"><h2>Fechamento de ${C.esc(V().mesExtenso(E.viradaResumo.ultimaNova))}</h2><div style="white-space:pre-line;margin-top:6px">${C.esc(E.viradaResumo.resumo)}</div></section>`; E.viradaResumoVisto = true; }
-    return '<div class="virada">' + resumo + secaoLista(C, chk) + secaoPlano(C) + secaoFechamentos(C) + secaoRitmo(C) + '</div>';
+    if (E.viradaResumo) { resumo = `<section class="vr-res"><b>Fechamento de ${C.esc(V().mesExtenso(E.viradaResumo.ultimaNova))}</b><div style="white-space:pre-line">${C.esc(E.viradaResumo.resumo)}</div></section>`; E.viradaResumoVisto = true; }
+    const ABAS = [['plano', 'Plano do mês'], ['fech', 'Fechamentos'], ['ritmo', 'Ritmo']];
+    return `<div class="virada">${resumo}${secaoHero(C, chk)}${secaoLista(C, chk)}<section class="sh-det" id="viTabs"><div class="ex-vis lb-abas">${ABAS.map(([k, t]) => `<button class="${st.aba === k ? 'ativo' : ''}" data-vir="aba:${k}">${t}</button>`).join('')}</div>${st.aba === 'fech' ? abaFech(C) : st.aba === 'ritmo' ? abaRitmo(C) : abaPlano(C)}</section></div>`;
   }
 
   // ---- pergunta Sim/Não das provisões vencidas ----
@@ -5252,6 +5311,11 @@ window.VERSAO_APP = 'v0.23 · 08/12 06:27';
   function acao(C, a) {
     const E = C.E, Vi = V();
     if (a === 'provis') { perguntar(C); return true; }
+    if (a.startsWith('aba:') || a.startsWith('fech:')) {
+      if (a.startsWith('aba:')) st.aba = a.slice(4); else { st.aba = 'fech'; st.fech = a.slice(5); }
+      C.render(); if (a === 'aba:fech') setTimeout(() => { const el = document.getElementById('viTabs'); if (el && el.scrollIntoView) el.scrollIntoView({ behavior: 'smooth', block: 'start' }); }, 60);
+      return true;
+    }
     if (a === 'renda') { E.aba = 'lancamentos'; E.lista = 'renda'; E.mes = Vi.mesesDaVirada(E.hoje).ini; C.render(); return true; }
     if (a === 'congelar') {
       const ok = Vi.planoCongelar(E.dados, E.res, E.hoje.slice(0, 7), 'manual', E.hoje, agoraISO());
@@ -13444,7 +13508,7 @@ window.VERSAO_APP = 'v0.23 · 08/12 06:27';
     fecharPop();
     const tt = ev.target.closest('[data-tmes],[data-tcard]');
     if (tt) { E.tendSel = tt.dataset.tmes || tt.dataset.tcard; render(); return; }
-    const t = ev.target.closest('[data-voltar],[data-pj],[data-cx],[data-assmes],[data-assord],[data-ass],[data-plan],[data-ctdif],[data-selp],[data-pacao],[data-ct],[data-ctaba],[data-ctop],[data-pg],[data-dir],[data-an],[data-es],[data-pa],[data-atualizarapp],[data-pmf],[data-temaacao],[data-co],[data-cot],[data-pv],[data-ini],[data-ac],[data-sa],[data-lb],[data-ds],[data-ap],[data-pl],[data-cv],[data-irmes],[data-ano],[data-ir],[data-mes],[data-lista],[data-filtro],[data-visao],[data-gasto],[data-renda],[data-ajuste],[data-pago],[data-acao],#fecharAviso,#ctMsg,button');
+    const t = ev.target.closest('[data-voltar],[data-pj],[data-cx],[data-assmes],[data-assord],[data-ass],[data-plan],[data-ctdif],[data-selp],[data-pacao],[data-ct],[data-ctaba],[data-ctop],[data-pg],[data-dir],[data-an],[data-es],[data-pa],[data-atualizarapp],[data-pmf],[data-temaacao],[data-co],[data-cot],[data-pv],[data-ini],[data-ac],[data-sa],[data-lb],[data-ds],[data-ap],[data-pl],[data-cv],[data-irmes],[data-ano],[data-ir],[data-vir],[data-mes],[data-lista],[data-filtro],[data-visao],[data-gasto],[data-renda],[data-ajuste],[data-pago],[data-acao],#fecharAviso,#ctMsg,button');
     if (!t) return;
     if (t.id === 'fecharAviso') { avisoTxt = ''; render(); return; }
     if (t.id === 'ctMsg') { E.ct.msg = ''; render(); return; }
@@ -13454,7 +13518,7 @@ window.VERSAO_APP = 'v0.23 · 08/12 06:27';
       E.ct.msg = t.dataset.ctdif === '+' ? 'Valor atualizado.' : 'Valor voltou ao que foi pago.'; E.ct.chave = null; mudou(); return;
     }
     if (t.dataset.cx) { if (TelaCaixinhas.acao(ctxVirada(), t.dataset.cx, t)) return; }
-    if (t.dataset.vir) { TelaVirada.acao(ctxVirada(), t.dataset.vir); return; }
+    if (t.dataset.vir) { ev.preventDefault(); TelaVirada.acao(ctxVirada(), t.dataset.vir); return; }
     if (t.dataset.assord) { E.assOrd = t.dataset.assord; render(); return; }
     if (t.dataset.assmes !== undefined) { const n = +t.dataset.assmes; E.assMes = n === 0 ? '' : Motor.somaMes(E.assMes || E.hoje.slice(0, 7), n); render(); return; }
     if (t.dataset.ass !== undefined) { abrirAssinatura(+t.dataset.ass); return; }
