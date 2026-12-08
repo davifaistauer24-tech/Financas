@@ -241,7 +241,7 @@
     if (PA.pctPico >= 0) { resumo += ' · parc. ' + pc(PA.pctProx); if (PA.pctPico > LIMITE_PARCELAS) alerta = true; }
     S.resumo = resumo; S.alerta = alerta;
     S.indicesTxt = (I.cdi.length ? 'CDI de ' + dataBR(I.cdi[I.cdi.length - 1].d) : 'sem CDI guardado') + (I.ip.length ? ', IPCA de ' + I.ip[I.ip.length - 1].d.slice(5, 7) + '/' + I.ip[I.ip.length - 1].d.slice(0, 4) : '');
-    S.cards = [['RESERVA DE EMERGÊNCIA', R], ['PARCELAS x RENDA', PA], ['ESTILO DE VIDA (12 MESES)', EV], ['CARTEIRA x CDI', CA]].map(([t, o]) => ({ rot: t, txt: o.txt, det: o.det, alerta: !!o.alerta }));
+    S.cards = [['Reserva de emergência', R], ['Parcelas × renda', PA], ['Estilo de vida (12 meses)', EV], ['Carteira × CDI', CA]].map(([t, o]) => ({ rot: t, txt: o.txt, det: o.det, alerta: !!o.alerta }));
     return S;
   }
 

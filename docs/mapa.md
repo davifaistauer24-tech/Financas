@@ -53,6 +53,6 @@ Validação de tudo contra o Gastos.xlsm: tools/validar.js. Cotações: supabase
 | exportar.js | Exportar | Exportar para a planilha: um CSV por aba (ou bloco de aba) que o app pode mudar, num .zip, para uma macro VBA gravar de volta no Gastos.xlsm. Formato descrito em docs/exportar.md (e no LEIA-ME.txt do zip). Cada CSV tem a… | VERSAO, tabelas, gerar, zip, csv, crc32 |  |
 | app.js | app |  |  |  |
 
-Telas desenhadas dentro do app.js: telaPainel → painel; telaCartoes → cartoes; telaLancamentos → lancamentos; telaMensal → mensal; telaConfig → config; telaMais → mais.
+Telas desenhadas dentro do app.js: telaPainel → painel; telaCartoes → cartoes; telaLancamentos → lancamentos; telaMensal → mensal; telaConfig → config; secaoAssinaturas → assin; telaHub → mais.
 
 Convenções de app.js: botões `bt(key, ícone, título)` (lateral) e `it(...)` (menu Mais); clique por `data-xx` no closest() do listener de click; entrada por `data-xxin` no listener de change; contexto das telas = ctxVirada().
