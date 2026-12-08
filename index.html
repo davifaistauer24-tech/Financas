@@ -1268,6 +1268,33 @@ html.travado, html.travado body { overflow: hidden; } html.travado #app { visibi
 .sh-cfg { background: var(--card); border: 1px solid var(--borda-quadro); border-radius: 14px; padding: 14px 16px; box-shadow: var(--sombra); animation: abre .25s both; } .sh-ct { display: flex; justify-content: space-between; align-items: center; } .sh-x { border: 0; background: none; font-size: 22px; color: var(--sub); cursor: pointer; }
 .sh-cg { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 10px; margin: 8px 0; } .sh-c { display: grid; gap: 3px; font-size: 12px; color: var(--sub); font-weight: 600; } .sh-ch { color: var(--sub); font-size: 12px; }
 @media (max-width: 640px) { .sh-tiles { display: flex; overflow-x: auto; scroll-snap-type: x mandatory; margin: 0 -14px; padding: 2px 14px 6px; scrollbar-width: none; } .sh-tiles::-webkit-scrollbar { display: none; } .sh-t { flex: 0 0 168px; scroll-snap-align: center; } .sh-bh { grid-template-columns: 84px minmax(0, 1fr) 54px; gap: 8px; } .sh-pars { gap: 14px; } }
+
+/* ===== v0.22 Liberdade financeira ===== */
+.lb-hero { display: flex; gap: 22px; align-items: center; background: var(--card); border: 1px solid var(--borda-quadro); border-radius: 14px; padding: 16px 18px; box-shadow: var(--sombra); animation: gpEntra .4s both; }
+.lb-anel { position: relative; width: 132px; height: 132px; flex: 0 0 auto; } .lb-anel svg { width: 100%; height: 100%; transform: rotate(-90deg); } .lb-anel circle { fill: none; stroke-width: 11; } .lb-anel circle.b { stroke-width: 7; }
+.lb-anel .bg { stroke: color-mix(in srgb, var(--txt) 9%, var(--card)); } .lb-anel .fg { stroke: var(--acento); stroke-linecap: round; animation: lbAnel 1.3s cubic-bezier(.3, 1, .4, 1) both; } .lb-anel .fg.b { stroke: var(--aviso); animation-delay: .2s; }
+@keyframes lbAnel { from { stroke-dasharray: 0 999; } }
+.lb-anel > div { position: absolute; inset: 0; display: grid; place-content: center; text-align: center; } .lb-anel b { font-size: 30px; letter-spacing: -.02em; line-height: 1; } .lb-anel small { color: var(--sub); font-size: 11.5px; margin-top: 2px; }
+.lb-nums { flex: 1; min-width: 0; display: grid; gap: 12px; } .lb-em small { color: var(--sub); font-size: 12.5px; display: block; } .lb-em b { font-size: 24px; letter-spacing: -.02em; display: block; line-height: 1.15; } .lb-em span { color: var(--sub); font-size: 12.5px; }
+.lb-ms { display: grid; grid-template-columns: repeat(auto-fit, minmax(118px, 1fr)); gap: 8px; }
+.lb-abas { margin: 0; } .lb-abas button { white-space: nowrap; } .lb-mc { padding: 0; } .lb-mc b { font-size: 18px; color: var(--txt); }
+.lb2-g { min-height: 120px; }
+.lb-duo { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; align-items: start; }
+.lb-rows { display: grid; } .lb-r { display: grid; grid-template-columns: minmax(0, 1fr) 96px 40px; gap: 10px; align-items: center; padding: 8px 0; border-top: 1px solid var(--fio); font-size: 13.5px; } .lb-r.g { grid-template-columns: minmax(0, 1fr) minmax(40px, 90px) 68px 40px; } .lb-r b { text-align: right; font-variant-numeric: tabular-nums; } .lb-r input { width: 100%; text-align: right; }
+.lb-r.off { opacity: .5; } .lb-n { display: flex; align-items: center; gap: 7px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .lb-n i { width: 9px; height: 9px; border-radius: 50%; flex: 0 0 auto; } .lb-n i.vz { background: var(--campo); }
+.lb2-bt { height: 8px; border-radius: 4px; background: color-mix(in srgb, var(--txt) 8%, var(--card)); overflow: hidden; } .lb2-bt i { display: block; height: 100%; border-radius: 4px; background: var(--acento); transform-origin: left; animation: shW .8s cubic-bezier(.3, 1.1, .4, 1) both; }
+.lb-tg { width: 38px; height: 22px; border-radius: 99px; border: 0; background: color-mix(in srgb, var(--txt) 16%, var(--card)); position: relative; cursor: pointer; transition: background .2s; padding: 0; } .lb-tg i { position: absolute; top: 3px; left: 3px; width: 16px; height: 16px; border-radius: 50%; background: #fff; transition: transform .2s; box-shadow: 0 1px 3px rgba(0, 0, 0, .25); } .lb-tg.on { background: var(--acento); } .lb-tg.on i { transform: translateX(16px); }
+@media (max-width: 760px) { .lb-duo { grid-template-columns: minmax(0, 1fr); } .lb-hero { flex-direction: column; align-items: stretch; gap: 14px; } .lb-anel { margin: 0 auto; } .lb-em { text-align: center; } }
+
+/* ===== v0.22 Cascata (meses futuros) ===== */
+.cs-rows { display: grid; margin-top: 10px; } .cs-r { display: grid; grid-template-columns: 124px minmax(0, 1fr) 92px; gap: 10px; align-items: center; height: 36px; border-radius: 8px; cursor: default; transition: background .15s; } .cs-r:hover { background: var(--campo); }
+.cs-r.tot { background: color-mix(in srgb, var(--acento) 7%, var(--card)); margin: 3px 0; } .cs-r.tot .cs-n { font-weight: 800; } .cs-n { font-size: 13px; color: var(--sub); padding-left: 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .cs-r.tot .cs-n { color: var(--txt); }
+.cs-t { position: relative; height: 100%; } .cs-t i { position: absolute; top: 8px; bottom: 8px; border-radius: 6px; transform-origin: left; animation: shW .7s cubic-bezier(.3, 1.1, .4, 1) both; animation-delay: calc(var(--i) * 85ms); } .cs-t i.e { transform-origin: right; }
+.cs-t u { position: absolute; top: 50%; height: 100%; border-left: 1.5px dashed color-mix(in srgb, var(--txt) 28%, transparent); animation: gpEntra .4s both; animation-delay: calc(var(--i) * 85ms + 250ms); } .cs-z { position: absolute; top: 4px; bottom: 4px; width: 1.5px; background: color-mix(in srgb, var(--txt) 22%, transparent); }
+.cs-v { text-align: right; font-weight: 700; font-size: 13.5px; font-variant-numeric: tabular-nums; padding-right: 6px; white-space: nowrap; } .cs-r.tot .cs-v { font-size: 14px; } .cs-v.ruim { color: var(--ruim); }
+.cs-ms { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-top: 12px; } .cs-ms > div { background: var(--campo); border-radius: 11px; padding: 8px 11px; display: grid; gap: 1px; } .cs-ms small { color: var(--sub); font-size: 11.5px; font-weight: 600; } .cs-ms b { font-size: 15px; font-variant-numeric: tabular-nums; }
+@media (max-width: 640px) { .cs-r { grid-template-columns: 88px minmax(0, 1fr) 74px; gap: 6px; } .cs-v { font-size: 12.5px; } }
+.sh-det { grid-template-columns: minmax(0, 1fr); } .sh-det > * { min-width: 0; } .lb-abas { overflow-x: auto; scrollbar-width: none; } .lb-abas::-webkit-scrollbar { display: none; }
 </style>
 <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js" defer></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js" defer></script>
@@ -1279,7 +1306,7 @@ html.travado, html.travado body { overflow: hidden; } html.travado #app { visibi
 <dialog id="dlg"></dialog>
 <script>
 window.addEventListener('DOMContentLoaded', function () {
-window.VERSAO_APP = 'v0.22 · 08/12 06:03';
+window.VERSAO_APP = 'v0.23 · 08/12 06:08';
 // Ferramentas comuns dos gráficos do app: curva suave, linha vertical que segue o mouse/dedo com os valores,
 // dica flutuante (data-tip) e animações de entrada. Sem dependência do resto do app.
 (function (root) {
@@ -7692,126 +7719,140 @@ window.VERSAO_APP = 'v0.22 · 08/12 06:03';
   const campo = (nome, valor, ph) => `<input class="campo-am" inputmode="decimal" data-lbin="${nome}" value="${valor}" placeholder="${ph || ''}">`;
   const lin = (rot, val, nota, extra) => `<div class="sl-lin${extra || ''}"><span>${rot}</span><span class="v">${val}</span>${nota ? `<small>${nota}</small>` : ''}</div>`;
 
-  // ---------- gráficos (SVG) ----------
-  const W = 640, H = 250, ML = 46, MR = 14, MT = 14, MB = 34;
-  function eixos(xmax, ymax, fx, fy, xr) {
-    const px = (x) => ML + x / xmax * (W - ML - MR), py = (y) => H - MB - y / ymax * (H - MT - MB);
-    let g = `<line x1="${ML}" x2="${W - MR}" y1="${H - MB}" y2="${H - MB}" stroke="var(--linha)"/><line x1="${ML}" x2="${ML}" y1="${MT}" y2="${H - MB}" stroke="var(--linha)"/>`;
-    for (let i = 0; i <= 4; i++) { const y = ymax * i / 4; g += `<line x1="${ML}" x2="${W - MR}" y1="${py(y).toFixed(1)}" y2="${py(y).toFixed(1)}" stroke="var(--linha)" stroke-dasharray="2 4" opacity=".6"/><text x="${ML - 5}" y="${(py(y) + 3).toFixed(1)}" text-anchor="end" font-size="10" fill="var(--sub)">${fy(y)}</text>`; }
-    const passo = xr || Math.max(1, Math.ceil(xmax / 8));
-    for (let x = 0; x <= xmax + 1e-9; x += passo) g += `<text x="${px(x).toFixed(1)}" y="${H - MB + 14}" text-anchor="middle" font-size="10" fill="var(--sub)">${fx(x)}</text>`;
-    return { g, px, py };
+  // ---------- estado e utilidades ----------
+  const st = { aba: 'proj', cfg: false, todos: false };
+  const GIF = 'data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==';
+  const r0 = (v) => (v < 0 ? '−R$ ' : 'R$ ') + new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 0 }).format(Math.abs(v));
+  const pc1 = (x) => (x * 100).toFixed(1).replace('.', ',') + '%';
+  let CT = null;
+  const draw = (d) => `pathLength="1" class="pv-draw" style="animation-delay:${d || 0}ms"`;
+  const esqd = (W, H) => ({ l: 52, r: 14, t: 12, b: 26, W, H, w: W - 66, h: H - 38 });
+  function grade(g, mx, Y, W) {
+    const bruto = mx / 4, pot = Math.pow(10, Math.floor(Math.log10(bruto))), passo = [1, 2, 2.5, 5, 10].map((k) => k * pot).find((x) => x >= bruto); let sv = '';
+    for (let v = 0; v <= mx + 1e-6; v += passo) sv += `<line x1="${g.l}" x2="${W - g.r}" y1="${Y(v).toFixed(1)}" y2="${Y(v).toFixed(1)}" stroke="var(--fio)"/><text x="${g.l - 6}" y="${(Y(v) + 3).toFixed(1)}" text-anchor="end" font-size="10.5" fill="var(--sub)">${kmil(v)}</text>`;
+    return sv;
   }
-  function graficoMC(C, M) {
-    const W = 640, H = 260, l = 46, r = 10, tp = 10, b = 24, n = M.bandas.length - 1, mx = Math.max(M.meta * 1.6, 1) || 1;
-    const px = (i) => l + (W - l - r) * i / n, py = (v) => tp + (H - tp - b) * (1 - Math.min(v, mx) / mx);
-    const area = (a, c) => 'M' + M.bandas.map((x, i) => px(i).toFixed(1) + ',' + py(x.p[a]).toFixed(1)).join('L') + 'L' + M.bandas.slice().reverse().map((x, i) => px(n - i).toFixed(1) + ',' + py(x.p[c]).toFixed(1)).join('L') + 'Z';
-    let g = `<path d="${area(1, 5)}" fill="var(--acento)" opacity=".15"/><path d="${area(2, 4)}" fill="var(--acento)" opacity=".25"/>`;
-    g += `<polyline fill="none" stroke="var(--txt)" stroke-width="1.6" points="${M.bandas.map((x, i) => px(i).toFixed(1) + ',' + py(x.p[3]).toFixed(1)).join(' ')}"/>`;
-    if (M.meta > 0) g += `<line x1="${l}" x2="${W - r}" y1="${py(M.meta)}" y2="${py(M.meta)}" stroke="var(--sub)" stroke-dasharray="5 4"/>`;
-    for (let a = 0; a <= M.anos; a += 5) g += `<text x="${px(a * 4)}" y="${H - 6}" font-size="11" fill="var(--sub)" text-anchor="middle">${M.ano0 + a}</text>`;
-    for (let k = 0; k <= 4; k++) { const v = mx * k / 4; g += `<text x="${l - 4}" y="${py(v) + 4}" font-size="11" fill="var(--sub)" text-anchor="end">${kmil(v)}</text>`; }
-    return `<svg class="lb-graf" viewBox="0 0 ${W} ${H}" role="img" aria-label="Monte Carlo da meta">${g}</svg>`;
-  }
-  function graficoMarcos(C, Mc) {
-    if (!Mc.curva.length) return '<p class="det">Sem aporte nem retorno para desenhar a curva.</p>';
-    const E = eixos(Mc.anosTopo, Mc.topo, (x) => String(Math.round(x)), (y) => kmil(y), Math.max(1, Math.ceil(Mc.anosTopo / 8)));
-    let g = E.g;
-    g += `<polyline fill="none" stroke="var(--acento)" stroke-width="2.2" points="${Mc.curva.map((p) => E.px(p.anos).toFixed(1) + ',' + E.py(p.y * Mc.topo).toFixed(1)).join(' ')}"/>`;
-    Mc.pontos.forEach((p) => {
-      if (p.anos === null) return;
-      const x = E.px(p.anos), y = E.py(p.valor);
-      g += `<line x1="${x.toFixed(1)}" x2="${x.toFixed(1)}" y1="${y.toFixed(1)}" y2="${H - MB}" stroke="var(--acento)" stroke-dasharray="3 3" opacity=".55"/><circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="3.6" fill="var(--acento)"/>`;
-      g += `<text x="${(x - 5).toFixed(1)}" y="${(y - 7).toFixed(1)}" text-anchor="${p.k === Mc.n ? 'end' : 'middle'}" font-size="10" fill="var(--txt)">${p.rotulo}</text>`;
-      if (p.trechoTxt) g += `<text x="${E.px((p.anos + p.antes) / 2).toFixed(1)}" y="${H - MB - 5}" text-anchor="middle" font-size="9.5" fill="var(--sub)">${p.trechoTxt}</text>`;
-    });
-    if (Mc.voceNoGrafico && Mc.voce !== null) {
-      const x = E.px(Mc.voce), y = E.py(Mc.vocePat), t = Mc.voceTxt.split('\n');
-      g += `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="6" fill="var(--bom)" stroke="var(--card)" stroke-width="2"/>`;
-      t.forEach((s, i) => { g += `<text x="${(x + 10).toFixed(1)}" y="${(y - 34 + i * 12).toFixed(1)}" font-size="10.5" font-weight="${i ? 400 : 700}" fill="var(--bom)">${C.esc(s)}</text>`; });
-    }
-    return `<svg class="lb-graf" viewBox="0 0 ${W} ${H}" role="img" aria-label="Tempo até cada marco">${g}</svg>`;
-  }
-  function graficoProjecao(C, L) {
-    const P = L.proj; if (!(L.meta > 0)) return '';
+  const svgBase = (W, H, sv, aria) => `<svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="${aria}" style="display:block;overflow:visible;cursor:crosshair">${sv}</svg>`;
+
+  // ---------- gráficos (SVG medido na largura real, com leitura ao passar o mouse) ----------
+  function gProj(C, L, alvo) {
+    const P = L.proj; if (!(L.meta > 0) || !P.length) { alvo.innerHTML = '<p class="sh-vazio">Preencha as premissas para ver a projeção.</p>'; return; }
+    const W = Math.max(300, alvo.clientWidth || 600), H = W < 480 ? 250 : 320, g = esqd(W, H), G = root.Graf;
     let xmax = P.findIndex((x) => x.base >= L.meta); xmax = xmax < 0 ? P.length - 1 : Math.min(P.length - 1, Math.max(8, xmax + 3));
-    const ymax = Math.max(L.meta, P[xmax].otim) * 1.05, ymaxN = Math.max(L.meta * 1.05, Math.min(ymax, L.meta * 1.6));
-    const E = eixos(xmax, ymaxN, (x) => String(P[Math.round(x)] ? P[Math.round(x)].ano : ''), (y) => kmil(y));
-    const pts = (k) => P.slice(0, xmax + 1).map((p) => E.px(p.anos).toFixed(1) + ',' + E.py(Math.min(p[k], ymaxN)).toFixed(1)).join(' ');
-    let g = E.g;
-    g += `<line x1="${ML}" x2="${W - MR}" y1="${E.py(L.meta).toFixed(1)}" y2="${E.py(L.meta).toFixed(1)}" stroke="var(--ruim)" stroke-dasharray="6 4"/><text x="${W - MR}" y="${(E.py(L.meta) - 4).toFixed(1)}" text-anchor="end" font-size="10" fill="var(--ruim)">meta ${kmil(L.meta)}</text>`;
-    if (L.metaBas > 0 && L.metaBas < ymaxN) g += `<line x1="${ML}" x2="${W - MR}" y1="${E.py(L.metaBas).toFixed(1)}" y2="${E.py(L.metaBas).toFixed(1)}" stroke="var(--aviso)" stroke-dasharray="6 4"/><text x="${W - MR}" y="${(E.py(L.metaBas) - 4).toFixed(1)}" text-anchor="end" font-size="10" fill="var(--aviso)">meta básica ${kmil(L.metaBas)}</text>`;
-    g += `<polyline fill="none" stroke="var(--sub)" stroke-width="1.6" stroke-dasharray="2 3" points="${pts('pess')}"/><polyline fill="none" stroke="var(--sub)" stroke-width="1.6" stroke-dasharray="2 3" points="${pts('otim')}"/><polyline fill="none" stroke="var(--acento)" stroke-width="2.4" points="${pts('base')}"/>`;
-    return `<svg class="lb-graf" viewBox="0 0 ${W} ${H}" role="img" aria-label="Projeção do patrimônio">${g}</svg><div class="det">Base ${Math.round(L.p.ret * 100)}% · pontilhadas: retorno −2 e +2 p.p. · em reais de hoje</div>`;
+    const mx = Math.max(L.meta * 1.15, Math.min(P[xmax].otim, L.meta * 1.8)), X = (i) => g.l + i / xmax * g.w, Y = (v) => g.t + (1 - Math.min(v, mx) / mx) * g.h;
+    const S = P.slice(0, xmax + 1);
+    let sv = grade(g, mx, Y, W);
+    S.forEach((x, i) => { if (i % Math.max(1, Math.ceil(xmax / 7)) === 0) sv += `<text x="${X(i).toFixed(1)}" y="${H - 6}" text-anchor="middle" font-size="10.5" fill="var(--sub)">${x.ano}</text>`; });
+    sv += `<path d="${G.faixa(S.map((x, i) => [X(i), Y(x.otim)]), S.map((x, i) => [X(i), Y(x.pess)]))}" fill="var(--acento)" opacity=".14"/>`;
+    sv += `<line x1="${g.l}" x2="${W - g.r}" y1="${Y(L.meta).toFixed(1)}" y2="${Y(L.meta).toFixed(1)}" stroke="var(--ruim)" stroke-width="1.6" stroke-dasharray="6 4"/><text x="${g.l + 6}" y="${(Y(L.meta) - 5).toFixed(1)}" font-size="11" font-weight="700" fill="var(--ruim)">meta ${kmil(L.meta)}</text>`;
+    if (L.metaBas > 0 && L.metaBas < mx * 0.97 && Math.abs(Y(L.metaBas) - Y(L.meta)) > 16) sv += `<line x1="${g.l}" x2="${W - g.r}" y1="${Y(L.metaBas).toFixed(1)}" y2="${Y(L.metaBas).toFixed(1)}" stroke="var(--aviso)" stroke-width="1.4" stroke-dasharray="3 4"/><text x="${g.l + 6}" y="${(Y(L.metaBas) - 5).toFixed(1)}" font-size="10.5" font-weight="700" fill="var(--aviso)">básica ${kmil(L.metaBas)}</text>`;
+    sv += `<path ${draw(0)} d="${G.suave(S.map((x, i) => [X(i), Y(x.base)]))}" fill="none" stroke="var(--acento)" stroke-width="2.8" stroke-linecap="round"/>`;
+    const ic = S.findIndex((x) => x.base >= L.meta);
+    if (ic > 0) sv += `<circle class="pv-pop" cx="${X(ic).toFixed(1)}" cy="${Y(L.meta).toFixed(1)}" r="6" fill="var(--card)" stroke="var(--bom)" stroke-width="3"/><text class="pv-pop" x="${(X(ic) - 9).toFixed(1)}" y="${(Y(L.meta) + 18).toFixed(1)}" text-anchor="end" font-size="12" font-weight="800" fill="var(--bom)">${S[ic].ano}</text>`;
+    sv += `<circle class="pv-pop" cx="${X(0).toFixed(1)}" cy="${Y(S[0].base).toFixed(1)}" r="5" fill="var(--acento)"/>`;
+    alvo.innerHTML = svgBase(W, H, sv, 'Projeção do patrimônio');
+    G.cursor({ alvo, W, H, x0: g.l, x1: W - g.r, T: g.t, B: g.b, idx: (xs) => Math.max(0, Math.min(xmax, Math.round((xs - g.l) / g.w * xmax))),
+      info: (i) => { const x = S[i]; return { x: X(i), pts: [{ y: Y(x.base), cor: 'var(--acento)' }], html: `<strong>${x.ano}</strong><div>base ${Math.round(L.p.ret * 100)}%<b>${r0(x.base)}</b></div><div>faixa ±2 p.p.<b>${r0(x.pess)} a ${r0(x.otim)}</b></div><div>${x.base >= L.meta ? 'meta atingida' : 'falta'}<b>${x.base >= L.meta ? '✓' : r0(L.meta - x.base)}</b></div>`, }; } });
+  }
+  function gMarcos(C, L, alvo) {
+    const Mc = L.marcos; if (!Mc.curva.length) { alvo.innerHTML = '<p class="sh-vazio">Sem aporte nem retorno para desenhar a curva.</p>'; return; }
+    const W = Math.max(300, alvo.clientWidth || 600), H = W < 480 ? 250 : 320, g = esqd(W, H), G = root.Graf, xm = Mc.anosTopo || 1, mx = Mc.topo;
+    const X = (a) => g.l + a / xm * g.w, Y = (v) => g.t + (1 - Math.min(v, mx) / mx) * g.h, cv = Mc.curva;
+    let sv = grade(g, mx, Y, W);
+    for (let a = 0; a <= xm + 1e-9; a += Math.max(1, Math.ceil(xm / 8))) sv += `<text x="${X(a).toFixed(1)}" y="${H - 6}" text-anchor="middle" font-size="10.5" fill="var(--sub)">${Math.round(a)}a</text>`;
+    const pts = cv.map((q) => [X(q.anos), Y(q.y * mx)]);
+    sv += `<defs><linearGradient id="lbg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="var(--acento)" stop-opacity=".3"/><stop offset="1" stop-color="var(--acento)" stop-opacity="0"/></linearGradient></defs><path class="pv-fade" d="M${pts.map((q) => q[0].toFixed(1) + ',' + q[1].toFixed(1)).join('L')}L${X(xm).toFixed(1)},${Y(0).toFixed(1)}L${X(0).toFixed(1)},${Y(0).toFixed(1)}Z" fill="url(#lbg)"/>`;
+    sv += `<path ${draw(0)} d="${G.suave(pts)}" fill="none" stroke="var(--acento)" stroke-width="2.8" stroke-linecap="round"/>`;
+    Mc.pontos.forEach((q, i) => {
+      if (q.anos === null) return;
+      const x = X(q.anos), y = Y(q.valor);
+      sv += `<g class="pv-pop" style="animation-delay:${300 + i * 70}ms" data-tip="${C.esc(q.rotulo)} · ${n1(q.anos)} anos${q.trecho ? ' · +' + n1(q.trecho) + ' desde o anterior' : ''}"><line x1="${x.toFixed(1)}" x2="${x.toFixed(1)}" y1="${y.toFixed(1)}" y2="${Y(0).toFixed(1)}" stroke="var(--acento)" stroke-dasharray="3 3" opacity=".5"/><circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="5" fill="var(--card)" stroke="var(--acento)" stroke-width="2.6"/></g>`;
+      if (i % (Mc.pontos.length > 7 ? 2 : 1) === 0) sv += `<text x="${(x - 8).toFixed(1)}" y="${(y - 9).toFixed(1)}" text-anchor="${q.k === Mc.n ? 'end' : 'middle'}" font-size="10.5" font-weight="700" fill="var(--txt)">${C.esc(q.rotulo)}</text>`;
+    });
+    if (Mc.voceNoGrafico && Mc.voce !== null) sv += `<g class="pv-pop" data-tip="${C.esc(Mc.voceTxt.replace(/\n/g, ' · '))}"><circle cx="${X(Mc.voce).toFixed(1)}" cy="${Y(Mc.vocePat).toFixed(1)}" r="7" fill="var(--bom)" stroke="var(--card)" stroke-width="2.5"/><text x="${(X(Mc.voce) + 11).toFixed(1)}" y="${(Y(Mc.vocePat) + 4).toFixed(1)}" font-size="11.5" font-weight="800" fill="var(--bom)">você</text></g>`;
+    alvo.innerHTML = svgBase(W, H, sv, 'Tempo até cada marco');
+    G.cursor({ alvo, W, H, x0: g.l, x1: W - g.r, T: g.t, B: g.b, idx: (xs) => Math.max(0, Math.min(cv.length - 1, Math.round((xs - g.l) / g.w * (cv.length - 1)))),
+      info: (i) => { const q = cv[i]; return { x: X(q.anos), pts: [{ y: Y(q.y * mx), cor: 'var(--acento)' }], html: `<strong>${n1(q.anos)} anos</strong><div>acumulado<b>${r0(q.y * mx)}</b></div>` }; } });
+  }
+  function gMC(C, L, alvo) {
+    const D = C.E.dados, cr = D.carteira && D.carteira.correlacao, vr = cr && cr.resumo.find((x) => /^Volatilidade da carteira/.test(x.k));
+    const M = L.meta > 0 ? L_().monteCarlo(L, L.p.ret, vr ? vr.v : 0, C.E.hoje) : null;
+    if (!M) { alvo.innerHTML = '<p class="sh-vazio">Preencha as premissas para simular.</p>'; return; }
+    const W = Math.max(300, alvo.clientWidth || 600), H = W < 480 ? 250 : 320, g = esqd(W, H), n = M.bandas.length - 1, mx = Math.max(M.meta * 1.6, 1), G = root.Graf;
+    const X = (i) => g.l + i / n * g.w, Y = (v) => g.t + (1 - Math.min(v, mx) / mx) * g.h, B = M.bandas;
+    let sv = grade(g, mx, Y, W);
+    for (let a = 0; a <= M.anos; a += Math.max(1, Math.ceil(M.anos / 7))) sv += `<text x="${X(a * 4).toFixed(1)}" y="${H - 6}" text-anchor="middle" font-size="10.5" fill="var(--sub)">${M.ano0 + a}</text>`;
+    sv += `<path class="pv-fade" d="${G.faixa(B.map((x, i) => [X(i), Y(x.p[5])]), B.map((x, i) => [X(i), Y(x.p[1])]))}" fill="var(--acento)" opacity=".14"/><path class="pv-fade" d="${G.faixa(B.map((x, i) => [X(i), Y(x.p[4])]), B.map((x, i) => [X(i), Y(x.p[2])]))}" fill="var(--acento)" opacity=".24"/>`;
+    sv += `<line x1="${g.l}" x2="${W - g.r}" y1="${Y(M.meta).toFixed(1)}" y2="${Y(M.meta).toFixed(1)}" stroke="var(--ruim)" stroke-width="1.6" stroke-dasharray="6 4"/><text x="${g.l + 6}" y="${(Y(M.meta) - 5).toFixed(1)}" font-size="11" font-weight="700" fill="var(--ruim)">meta ${kmil(M.meta)}</text>`;
+    sv += `<path ${draw(0)} d="${G.suave(B.map((x, i) => [X(i), Y(x.p[3])]))}" fill="none" stroke="var(--txt)" stroke-width="2.4" stroke-linecap="round"/>`;
+    alvo.innerHTML = svgBase(W, H, sv, 'Monte Carlo da meta');
+    G.cursor({ alvo, W, H, x0: g.l, x1: W - g.r, T: g.t, B: g.b, idx: (xs) => Math.max(0, Math.min(n, Math.round((xs - g.l) / g.w * n))),
+      info: (i) => { const x = B[i]; return { x: X(i), pts: [{ y: Y(x.p[3]), cor: 'var(--txt)' }], html: `<strong>${M.ano0 + Math.floor(i / 4)}</strong><div>mediana<b>${r0(x.p[3])}</b></div><div>10% a 90%<b>${r0(x.p[1])} a ${r0(x.p[5])}</b></div>` }; } });
+    const ch = document.querySelector('.lb-mc'); if (ch) ch.innerHTML = `<b>${Math.round(M.chega * 100)}%</b> dos ${M.nSim} cenários chegam à meta até ${M.ano0 + M.anos}${M.anoMed ? ' · mediana em ' + M.anoMed : ''}`;
+  }
+  function gHist(C, L, alvo) {
+    const His = L_().historico(C.E.dados).filter((x) => x.lib !== null && x.lib !== undefined);
+    if (His.length < 2) { alvo.innerHTML = '<p class="sh-vazio">O histórico guarda 1 foto por mês: o gráfico aparece com 2 meses ou mais.</p>'; return; }
+    const W = Math.max(300, alvo.clientWidth || 600), H = W < 480 ? 230 : 280, g = esqd(W, H), G = root.Graf, mx = Math.max(...His.map((x) => x.lib), 0.05) * 1.15, n = His.length - 1;
+    const X = (i) => g.l + i / n * g.w, Y = (v) => g.t + (1 - v / mx) * g.h;
+    let sv = ''; const passo = mx > 0.5 ? 0.1 : mx > 0.2 ? 0.05 : 0.02;
+    for (let v = 0; v <= mx; v += passo) sv += `<line x1="${g.l}" x2="${W - g.r}" y1="${Y(v).toFixed(1)}" y2="${Y(v).toFixed(1)}" stroke="var(--fio)"/><text x="${g.l - 6}" y="${(Y(v) + 3).toFixed(1)}" text-anchor="end" font-size="10.5" fill="var(--sub)">${Math.round(v * 100)}%</text>`;
+    His.forEach((x, i) => { if (i % Math.max(1, Math.ceil(n / 6)) === 0 || i === n) sv += `<text x="${X(i).toFixed(1)}" y="${H - 6}" text-anchor="middle" font-size="10.5" fill="var(--sub)">${C.mesCurto(x.mes)}</text>`; });
+    const pts = His.map((x, i) => [X(i), Y(x.lib)]);
+    sv += `<defs><linearGradient id="lbh" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="var(--bom)" stop-opacity=".3"/><stop offset="1" stop-color="var(--bom)" stop-opacity="0"/></linearGradient></defs><path class="pv-fade" d="M${pts.map((q) => q[0].toFixed(1) + ',' + q[1].toFixed(1)).join('L')}L${X(n).toFixed(1)},${Y(0).toFixed(1)}L${X(0).toFixed(1)},${Y(0).toFixed(1)}Z" fill="url(#lbh)"/><path ${draw(0)} d="${G.suave(pts)}" fill="none" stroke="var(--bom)" stroke-width="2.8" stroke-linecap="round"/>`;
+    alvo.innerHTML = svgBase(W, H, sv, 'Evolução do % do caminho');
+    G.cursor({ alvo, W, H, x0: g.l, x1: W - g.r, T: g.t, B: g.b, idx: (xs) => Math.max(0, Math.min(n, Math.round((xs - g.l) / g.w * n))),
+      info: (i) => { const x = His[i]; return { x: X(i), pts: [{ y: Y(x.lib), cor: 'var(--bom)' }], html: `<strong>${C.mesCurto(x.mes)}</strong><div>do caminho<b>${pc1(x.lib)}</b></div><div>patrimônio<b>${r0(x.pat)}</b></div>${x.anos != null ? `<div>anos até a meta<b>${n1(x.anos)}</b></div>` : ''}` }; } });
   }
 
   // ---------- tela ----------
+  const ABAS = [['proj', 'Projeção'], ['marcos', 'Marcos'], ['mc', 'Monte Carlo'], ['hist', 'Histórico']];
+  function cfgBox(C, L) {
+    const p = L.p, D = C.E.dados, m = p.marcos || {}, c = (rot, h) => `<label class="sh-c"><span>${rot}</span>${h}</label>`;
+    return `<section class="sh-cfg"><div class="sh-ct"><b>Premissas</b><button class="sh-x" data-lb="cfg" aria-label="Fechar">×</button></div><div class="sh-cg">
+      ${c('Taxa de retirada (% ao ano)', campo('taxa', pctIn(p.taxa), '4'))}${c('Retorno real (% ao ano)', campo('ret', pctIn(p.ret), '5'))}
+      ${c('Aporte mensal (R$; vazio = média ' + Math.round(L.aporteAuto) + ')', campo('aporteMan', ev(p.aporteMan) ? txtNum(p.aporteMan) : '', ''))}${c('Gastos fora da planilha (R$/mês)', campo('extra', p.extra ? txtNum(p.extra) : '', '0'))}
+      ${c('Meses na média', campo('meses', String(p.meses), '12'))}${c('Ano de nascimento', campo('nasc', p.nasc ? String(p.nasc) : '', '2000'))}
+      ${c('Marcos: retorno (%)', campo('mRet', ev(m.ret) ? pctIn(m.ret) : '', pctIn(p.ret)))}${c('Marcos: aporte (R$/mês)', campo('mAporte', ev(m.aporte) ? txtNum(m.aporte) : '', txtNum(L.aporte)))}
+      ${c('Marcos: mostrar até', `<select class="campo-am" data-lbin="mAte"><option${m.ate !== '5 milhões' ? ' selected' : ''}>1 milhão</option><option${m.ate === '5 milhões' ? ' selected' : ''}>5 milhões</option></select>`)}
+    </div><small class="sh-ch">Meta = custo de 1 ano ÷ taxa de retirada (4% é a regra clássica). Retorno é acima da inflação.</small></section>`;
+  }
   function tela(C) {
-    const E = C.E, esc = C.esc, brl = C.brl, Lb = L_();
+    const E = C.E, esc = C.esc, brl = C.brl;
     if (!E.res) return '';
-    const D = E.dados;
-    let h = '<div class="sl lb"><a href="#" class="so-mobile" data-ir="mais">‹ Mais</a><h1 class="sl-t">Liberdade financeira</h1>';
+    const D = E.dados; CT = C;
+    let h = '<div class="sl sh lb2"><a href="#" class="so-mobile" data-ir="mais">‹ Mais</a>';
+    const L = calc(C), T = L.txt, p = L.p, Mc = L.marcos;
+    h += `<div class="sh-top"><h1 class="sl-t">Liberdade financeira</h1><button class="sh-gear ${st.cfg ? 'on' : ''}" data-lb="cfg" aria-label="Premissas"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button></div>`;
     if (!D.liberdade) h += '<div class="msg" data-ir="config">Dados importados antes da Liberdade: importe o Gastos.xlsm de novo (Config) para trazer as premissas e o histórico. Enquanto isso valem os padrões.</div>';
-    const L = calc(C), T = L.txt, p = L.p;
-    h += `<div class="det">Liberdade = os investimentos pagam o custo de vida para sempre. Meta = custo de 1 ano ÷ taxa de retirada. Campos amarelos são seus.</div>`;
-    const cartao = (rot, val, det, cls) => `<div class="kpi"><div class="rot">${rot}</div><div class="val ${cls || ''}">${val}</div><div class="det">${esc(det)}</div></div>`;
-    h += `<div class="kpis lb-kpis" style="margin-top:8px">${cartao('% do caminho', T.pct, T.pctDet)}${cartao('Liberdade em', T.em, T.emDet)}${cartao('Liberdade básica', T.bas, T.basDet)}${cartao('Meta', brl(L.meta), T.metaDet)}${cartao('Aporte mensal', brl(L.aporte), T.aporteDet)}</div>`;
-    const barra = (v, rot, frase) => `<div class="lb-bar"><div class="prog"><div class="tr"><div style="width:${Math.min(100, Math.max(0, v * 100)).toFixed(1)}%"></div></div></div><div class="lb-bt"><b>${Math.round(v * 100)}%</b> ${rot}</div><p class="det">${esc(frase)}</p></div>`;
-    h += `<div class="lb-barras">${barra(L.pct, 'do caminho até a liberdade (estilo atual)', T.frase1)}${L.metaBas > 0 ? barra(L.pctBas, 'do caminho até a liberdade básica', T.frase2) : ''}</div>`;
-
-    // marcos
-    const Mc = L.marcos, m = p.marcos || {};
-    h += `<section class="painel"><h2>Tempo até cada marco</h2><div class="sub">${esc(Mc.nota)}</div>${graficoMarcos(C, Mc)}
-      <div class="lb-ctl"><label>retorno real (ao ano) ${campo('mRet', ev(m.ret) ? pctIn(m.ret) : '', pctIn(p.ret))}<small>%</small></label>
-      <label>aporte (R$/mês; vazio = o das premissas) ${campo('mAporte', ev(m.aporte) ? txtNum(m.aporte) : '', txtNum(L.aporte))}</label>
-      <label>mostrar até <select class="campo-am" data-lbin="mAte"><option${m.ate !== '5 milhões' ? ' selected' : ''}>1 milhão</option><option${m.ate === '5 milhões' ? ' selected' : ''}>5 milhões</option></select></label></div>
-      <div class="rolar"><table><thead><tr><th>Marco</th><th>Anos desde o zero</th><th>Trecho</th></tr></thead><tbody>${Mc.pontos.map((x) => `<tr><td>${x.rotulo}</td><td>${n1(x.anos)}</td><td>${x.anos === null ? '—' : n1(x.trecho)}</td></tr>`).join('')}</tbody></table></div></section>`;
-
-    // Monte Carlo da meta
-    { const cr = D.carteira && D.carteira.correlacao, vr = cr && cr.resumo.find((x) => /^Volatilidade da carteira/.test(x.k)), M = L.meta > 0 ? Lb.monteCarlo(L, p.ret, vr ? vr.v : 0, E.hoje) : null;
-      if (M) h += `<section class="painel"><h2>Monte Carlo da meta</h2><div class="sub">${Math.round(M.chega * 100)}% dos ${M.nSim} cenários chegam a ${brl(M.meta)} até ${M.ano0 + M.anos}${M.anoMed ? ' · mediana chega em ' + M.anoMed : ''} · volatilidade ${(M.vol * 100).toFixed(0)}%${vr ? '' : ' (padrão; importe a Correlação)'}</div>${graficoMC(C, M)}<div class="det">faixas: 10–90% e 25–75% dos cenários; linha = mediana; tracejado = meta.</div></section>`; }
-
-    h += '<div class="sl-grade"><div class="sl-col">';
-    // premissas
-    h += '<section class="painel"><h2>Premissas</h2><div class="sub">o que muda a conta</div><div class="sl-lins">';
-    h += lin('Taxa de retirada (ao ano)', campo('taxa', pctIn(p.taxa), '4') + '<small class="un">%</small>', '4% = regra clássica');
-    h += lin('Retorno real (ao ano)', campo('ret', pctIn(p.ret), '5') + '<small class="un">%</small>', 'acima da inflação');
-    h += lin('Aporte mensal', campo('aporteMan', ev(p.aporteMan) ? txtNum(p.aporteMan) : '', ''), 'vazio = média: ' + brl(L.aporteAuto));
-    h += lin('Gastos fora da planilha (R$/mês)', campo('extra', p.extra ? txtNum(p.extra) : '', '0'), 'ticket e afins (vale também para o custo de vida)');
-    h += lin('Meses na média', campo('meses', String(p.meses), '12'), 'meses fechados (aporte médio e custo por grupo)');
-    h += lin('Ano de nascimento', campo('nasc', p.nasc ? String(p.nasc) : '', '2000'), 'para a idade');
-    h += '</div></section>';
-    // patrimônio
-    h += '<section class="painel"><h2>Patrimônio</h2><div class="sub">o que já está guardado para a liberdade</div><div class="rolar"><table><thead><tr><th>Item</th><th>Valor R$</th><th>Conta?</th><th>Observação</th></tr></thead><tbody>';
-    L.patLinhas.forEach((x, i) => {
-      h += `<tr><td>${esc(x.item)}</td><td>${x.auto ? brl(x.valor) : campo('pat:' + i, ev(x.valor) ? txtNum(x.valor) : '', '')}</td><td><select class="campo-am" data-lbin="conta:${i}"><option${x.conta === 'Sim' ? ' selected' : ''}>Sim</option><option${x.conta === 'Sim' ? '' : ' selected'}>Não</option></select></td><td>${esc(x.obs)}${x.auto ? ' <small>(valor da carteira: ' + (D.carteira ? 'importado em ' + C.dataBR(D.carteira.em || '') + (D.carteira.manual ? ', digitado' : '') : 'sem carteira') + '; edite em Saúde)</small>' : ''}</td></tr>`;
-    });
-    h += `<tr style="font-weight:700"><td>Total que conta</td><td>${brl(L.pat)}</td><td></td><td></td></tr></tbody></table></div></section>`;
-    // custo de vida
-    h += `<section class="painel"><h2>Custo de vida</h2><div class="sub">para onde vai o dinheiro, média por mês (só para ver: o custo vem de Config > Custo de vida)</div><div class="rolar"><table><thead><tr><th>Grupo</th><th>Conta?</th><th>R$/mês</th><th>% do custo</th></tr></thead><tbody>`;
-    let totC = 0;
-    L.medias.linhas.forEach((x, i) => { if (x.conta === 'Sim') totC += x.valor; h += `<tr><td>${esc(x.grupo)}</td><td><select class="campo-am" data-lbin="gconta:${i}"><option${x.conta === 'Sim' ? ' selected' : ''}>Sim</option><option${x.conta === 'Sim' ? '' : ' selected'}>Não</option></select></td><td>${brl(x.valor)}</td><td>${x.conta === 'Sim' && L.custoMes > 0 ? (x.valor / L.custoMes * 100).toFixed(1).replace('.', ',') + '%' : ''}</td></tr>`; });
-    h += `<tr style="font-weight:700"><td>Total que conta</td><td></td><td>${brl(totC)}</td><td></td></tr></tbody></table></div></section>`;
-    h += '</div><div class="sl-col">';
-    // cálculo
-    h += '<section class="painel"><h2>Cálculo</h2><div class="sl-lins">';
-    [['Patrimônio que conta', brl(L.pat)], ['Custo de vida sem o ticket (R$/mês)', brl(L.custoPlan)], ['+ Gastos fora da planilha (R$/mês)', brl(L.extra)], ['Custo de vida (R$/mês)', brl(L.custoMes)],
-      ['Meta (custo de 1 ano ÷ taxa)', brl(L.meta)], ['% do caminho', (L.pct * 100).toFixed(1).replace('.', ',') + '%'], ['Aporte médio lançado (R$/mês)', brl(L.aporteAuto)], ['Aporte usado (R$/mês)', brl(L.aporte)],
-      ['Juro real ao mês', (L.txMes * 100).toFixed(3).replace('.', ',') + '%'], ['Anos até a meta', n1(L.anos)], ['Anos (retorno −2 p.p.)', n1(L.anosPess)], ['Anos (retorno +2 p.p.)', n1(L.anosOtim)], ['Anos com +R$ 500/mês', n1(L.anosMais)],
-      ['Ano da liberdade', L.anoFI], ['Idade na liberdade', L.idadeFI], ['Renda passiva hoje (R$/mês)', brl(L.rendaHoje)], ['Custo básico (R$/mês)', brl(L.custoBas)], ['Meta básica (custo básico ÷ taxa)', brl(L.metaBas)],
-      ['% do caminho (básica)', (L.pctBas * 100).toFixed(1).replace('.', ',') + '%'], ['Anos até a básica', n1(L.anosBas)], ['Ano da liberdade básica', L.anoBas], ['Período do custo de vida', esc(L.janela)]]
-      .forEach(([r, v]) => { h += lin(r, v); });
-    h += '</div></section>';
-    // projeção
-    h += `<section class="painel"><h2>Projeção do patrimônio</h2>${graficoProjecao(C, L)}`;
-    const ate = (() => { const i = L.proj.findIndex((x) => x.base >= L.meta * 1.15); return i < 0 ? L.proj.length : Math.min(L.proj.length, i + 2); })();
-    h += `<div class="rolar"><table><thead><tr><th>Ano</th><th>${Math.round((p.ret - 0.02) * 100)}%</th><th>Base ${Math.round(p.ret * 100)}%</th><th>${Math.round((p.ret + 0.02) * 100)}%</th></tr></thead><tbody>${L.proj.slice(0, ate).map((x) => `<tr class="${x.base >= L.meta ? 'ok' : ''}"><td>${x.ano}</td><td>${brl(x.pess)}</td><td>${brl(x.base)}</td><td>${brl(x.otim)}</td></tr>`).join('')}</tbody></table></div></section>`;
-    // histórico
-    const His = Lb.historico(D);
-    h += `<section class="painel"><h2>Histórico (1 foto por mês)</h2><div class="rolar"><table><thead><tr><th>Mês</th><th>Patrimônio</th><th>Custo/mês</th><th>Meta</th><th>% do caminho</th><th>Aporte/mês</th><th>Anos</th></tr></thead><tbody>`;
-    h += His.map((x) => `<tr><td>${C.mesCurto(x.mes)}</td><td>${brl(x.pat)}</td><td>${x.custo === null || x.custo === undefined ? '—' : brl(x.custo)}</td><td>${x.meta === null || x.meta === undefined ? '—' : brl(x.meta)}</td><td>${x.lib === null || x.lib === undefined ? '—' : (x.lib * 100).toFixed(1).replace('.', ',') + '%'}</td><td>${x.aporte === null || x.aporte === undefined ? '—' : brl(x.aporte)}</td><td>${x.anos === null || x.anos === undefined ? '—' : n1(x.anos)}</td></tr>`).join('') || '<tr><td colspan="7">Sem fotos ainda.</td></tr>';
-    h += '</tbody></table></div></section></div></div></div>';
-    return h;
+    if (st.cfg) h += cfgBox(C, L);
+    // cartão principal: anel do caminho + números
+    const R = 52, circ = 2 * Math.PI * R, f = Math.max(0, Math.min(1, L.pct)), fb = Math.max(0, Math.min(1, L.pctBas));
+    h += `<section class="lb-hero"><div class="lb-anel"><svg viewBox="0 0 128 128"><circle cx="64" cy="64" r="${R}" class="bg"/>${L.metaBas > 0 ? `<circle cx="64" cy="64" r="${R - 10}" class="bg b"/><circle cx="64" cy="64" r="${R - 10}" class="fg b" style="stroke-dasharray:${(fb * 2 * Math.PI * (R - 10)).toFixed(1)} 999;--c:${(2 * Math.PI * (R - 10)).toFixed(1)}"/>` : ''}<circle cx="64" cy="64" r="${R}" class="fg" style="stroke-dasharray:${(f * circ).toFixed(1)} 999;--c:${circ.toFixed(1)}"/></svg><div><b>${Math.round(L.pct * 100)}%</b><small>do caminho</small></div></div>
+      <div class="lb-nums"><div class="lb-em"><small>Liberdade em</small><b>${esc(T.em)}</b><span>${esc(T.emDet)}</span></div>
+      <div class="lb-ms"><div class="sh-m" data-tip="${esc(T.metaDet)}"><small>Meta</small><b>${brl(L.meta).replace(/,\d+$/, '')}</b></div><div class="sh-m"><small>Patrimônio</small><b>${r0(L.pat)}</b></div><div class="sh-m" data-tip="${esc(T.aporteDet)}"><small>Aporte/mês</small><b>${r0(L.aporte)}</b></div>${L.metaBas > 0 ? `<div class="sh-m" data-tip="${esc(T.basDet)}"><small>Básica (anel interno)</small><b>${Math.round(L.pctBas * 100)}% · ${esc(T.bas)}</b></div>` : `<div class="sh-m"><small>Renda passiva hoje</small><b>${r0(L.rendaHoje)}/mês</b></div>`}</div></div></section>`;
+    // gráfico com abas
+    h += `<section class="sh-det"><div class="ex-vis lb-abas">${ABAS.map(([k, t]) => `<button class="${st.aba === k ? 'ativo' : ''}" data-lb="aba:${k}">${t}</button>`).join('')}</div>${st.aba === 'mc' ? '<div class="lb-mc sh-nota"></div>' : ''}${st.aba === 'proj' ? `<div class="sh-leg"><span><i style="background:var(--acento)"></i>base ${Math.round(p.ret * 100)}%</span><span><i style="background:color-mix(in srgb, var(--acento) 25%, var(--card))"></i>retorno ±2 p.p.</span><span>em reais de hoje</span></div>` : ''}<div class="lb2-g" data-lbg="${st.aba}"></div></section>`;
+    // patrimônio e custo de vida
+    const tg = (on, acao, tip) => `<button class="lb-tg ${on ? 'on' : ''}" data-lb="${acao}" data-tip="${tip}" aria-label="${tip}"><i></i></button>`;
+    const PAL = ['#2F6FD0', '#2E8B57', '#C77C12', '#6A4CB8', '#1C8C93', '#C93A64', '#4B6170', '#B8860B'], cont = L.patLinhas.filter((x) => x.conta === 'Sim' && x.valor > 0), tp = cont.reduce((q, x) => q + x.valor, 0) || 1;
+    h += `<div class="lb-duo"><section class="sh-det"><div class="sh-dt"><h2>Patrimônio</h2><b>${r0(L.pat)}</b></div>${cont.length ? `<div class="sh-comp">${cont.map((x, i) => `<i style="flex:${x.valor};background:${PAL[i % 8]};animation-delay:${i * 80}ms" data-tip="${esc(x.item)} · ${brl(x.valor)}"></i>`).join('')}</div>` : ''}
+      <div class="lb-rows">${L.patLinhas.map((x, i) => `<div class="lb-r ${x.conta === 'Sim' ? '' : 'off'}"><span class="lb-n" data-tip="${esc(x.obs || '')}">${x.conta === 'Sim' && x.valor > 0 ? `<i style="background:${PAL[cont.indexOf(x) % 8]}"></i>` : '<i class="vz"></i>'}${esc(x.item)}</span>${x.auto ? `<b>${r0(x.valor)}</b>` : campo('pat:' + i, ev(x.valor) ? txtNum(x.valor) : '', '0')}${tg(x.conta === 'Sim', 'tg:conta:' + i, x.conta === 'Sim' ? 'Conta para a meta' : 'Fora da conta')}</div>`).join('')}</div><small class="sh-ch">Interruptor = conta ou não para a meta. A carteira vem da Saúde${D.carteira && D.carteira.manual ? ' (valor digitado)' : ''}.</small></section>`;
+    const mxg = Math.max(...L.medias.linhas.map((x) => x.valor), 1), totC = L.medias.linhas.reduce((q, x) => q + (x.conta === 'Sim' ? x.valor : 0), 0);
+    h += `<section class="sh-det"><div class="sh-dt"><h2>Custo de vida</h2><b>${r0(totC)}/mês</b></div><div class="lb-rows">${L.medias.linhas.map((x, i) => [x, i]).filter(([x, i]) => st.todos || i < 8 || x.conta !== 'Sim' && x.valor > mxg * 0.3).map(([x, i]) => `<div class="lb-r g ${x.conta === 'Sim' ? '' : 'off'}"><span class="lb-n">${esc(x.grupo)}</span><div class="lb2-bt"><i style="width:${(x.valor / mxg * 100).toFixed(1)}%;animation-delay:${i * 50}ms" data-tip="${esc(x.grupo)} · ${brl(x.valor)}/mês${x.conta === 'Sim' && L.custoMes > 0 ? ' · ' + (x.valor / L.custoMes * 100).toFixed(1).replace('.', ',') + '% do custo' : ''}"></i></div><b>${r0(x.valor)}</b>${tg(x.conta === 'Sim', 'tg:gconta:' + i, x.conta === 'Sim' ? 'Conta no custo' : 'Fora do custo')}</div>`).join('')}</div>${L.medias.linhas.length > 8 ? `<button class="btn peq" data-lb="todos">${st.todos ? 'Mostrar menos' : 'Ver todos (' + L.medias.linhas.length + ')'}</button>` : ''}<small class="sh-ch">Média dos últimos ${p.meses} meses${L.extra ? ' + ' + r0(L.extra) + ' fora da planilha' : ''}. O custo vem de Config &gt; Custo de vida.</small></section></div>`;
+    return h + `<img class="pp-gancho" alt="" src="${GIF}" onload="TelaLiberdade.depois()"></div>`;
+  }
+  function depois() {
+    if (!CT) return; const L = calc(CT), alvo = document.querySelector('[data-lbg]'); if (!alvo) return;
+    ({ proj: gProj, marcos: gMarcos, mc: gMC, hist: gHist })[st.aba](CT, L, alvo);
+  }
+  function acao(C, a) {
+    if (a === 'cfg') st.cfg = !st.cfg;
+    else if (a === 'todos') st.todos = !st.todos;
+    else if (a.startsWith('aba:')) st.aba = a.slice(4);
+    else if (a.startsWith('tg:')) { const [, k, i] = a.split(':'), L = calc(C), on = k === 'conta' ? L.patLinhas[+i].conta === 'Sim' : L.medias.linhas[+i].conta === 'Sim'; return entrada(C, { dataset: { lbin: k + ':' + i }, value: on ? 'Não' : 'Sim' }); }
+    else return false;
+    C.render(); return true;
   }
 
   // campos amarelos (change)
@@ -7837,7 +7878,7 @@ window.VERSAO_APP = 'v0.22 · 08/12 06:03';
     return true;
   }
 
-  const api = { tela, entrada, calc };
+  const api = { tela, entrada, calc, acao, depois };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.TelaLiberdade = api;
 })(typeof window !== 'undefined' ? window : globalThis);
@@ -12336,13 +12377,37 @@ window.VERSAO_APP = 'v0.22 · 08/12 06:03';
     h += `<div class="det" style="margin-top:6px">Renda: ${brl(o.rendaPainel)}${o.sobraPlanejada ? ' · sobra planejada ' + brl(o.sobraPlanejada) : ''}${o.pagoPorCaixinha >= 0.5 ? ' · pago pelas caixinhas: ' + brl(o.pagoPorCaixinha) : ''}</div>`;
     return h;
   }
-  // Mês futuro: a cascata no lugar do Ritmo
+  // Mês futuro: a cascata (waterfall horizontal) no lugar do Ritmo: cada degrau flutua do saldo corrente até o novo saldo
   function painelCascata(lp, nomeM) {
-    const itens = [['Renda', lp.renda, 1], ['Separado (fixos, investir, caixinhas)', -lp.separado, 0], ['Saldo anterior', lp.saldoAnterior, 0], ['Ajuste', lp.ajuste || 0, 0],
-      ['= Disponível', lp.disponivel, 2], ['Consumo', -lp.consumo, 0], ['Arrasto', -(lp.arrasto || 0), 0], ['= Sobra', lp.sobra, 2]].filter((x) => x[2] || Math.abs(x[1]) >= 0.5);
-    const max = Math.max(...itens.map((x) => Math.abs(x[1])), 1);
-    return `<div class="painel"><h2>Cascata de ${nomeM}</h2><div class="sub">mês futuro: o que já está lançado e previsto</div><div class="barras" style="margin-top:8px">${itens.map(([n, v, t]) =>
-      `<div class="b"><span${t ? ' style="font-weight:700"' : ''}>${n}</span><div class="tr"><div style="width:${Math.abs(v) / max * 100}%;background:${v < 0 ? 'var(--gasto)' : t === 2 ? 'var(--acento)' : 'var(--bom)'}"></div></div><span class="${v < 0 && t === 2 ? 'ruim' : ''}">${brl(v)}</span></div>`).join('')}</div></div>`;
+    const o = seguro(() => E.res.orcamento(lp.mes), null), lin = (n) => { const l = o && o.linhas.find((q) => q.linha === n); return l ? (l.gastei > 0.5 ? l.gastei : (l.plano || 0)) : 0; };
+    const passos = [{ n: 'Renda', v: lp.renda, k: 'in' }];
+    const sep = [['Fixos', lin('Fixos')], ['Investir', lin('Investir')], ['Caixinhas', lin('Caixinhas')]].filter((x) => x[1] > 0.5), soma = sep.reduce((q, x) => q + x[1], 0);
+    if (lp.separado > 0.5) {
+      if (sep.length && soma <= lp.separado + 1) { sep.forEach(([n, v]) => passos.push({ n, v: -v, k: 'out' })); if (lp.separado - soma >= 1) passos.push({ n: 'Plano e outros', v: -(lp.separado - soma), k: 'out' }); }
+      else passos.push({ n: 'Separado', v: -lp.separado, k: 'out' });
+    }
+    if (Math.abs(lp.saldoAnterior) >= 0.5) passos.push({ n: 'Saldo anterior', v: lp.saldoAnterior, k: lp.saldoAnterior >= 0 ? 'in' : 'out' });
+    if (lp.ajuste && Math.abs(lp.ajuste) >= 0.5) passos.push({ n: 'Ajuste', v: lp.ajuste, k: lp.ajuste >= 0 ? 'in' : 'out' });
+    const acum0 = passos.reduce((q, x) => q + x.v, 0), dif = lp.disponivel - acum0;
+    if (Math.abs(dif) >= 0.5) passos.push({ n: 'Ganhos e outros', v: dif, k: dif >= 0 ? 'in' : 'out' });
+    passos.push({ n: 'Disponível', v: lp.disponivel, k: 'tot' });
+    const parc = Math.max(0, lp.disponivel - (lp.arrasto || 0) - lp.paraConsumo), cons = lp.consumo - parc;
+    if (cons >= 0.5) passos.push({ n: 'Consumo', v: -cons, k: 'out' });
+    if (parc >= 0.5) passos.push({ n: 'Parcelas', v: -parc, k: 'out' });
+    if ((lp.arrasto || 0) >= 0.5) passos.push({ n: 'Arrasto', v: -lp.arrasto, k: 'out' });
+    passos.push({ n: 'Sobra', v: lp.sobra, k: 'tot' });
+    // posições
+    let run = 0; const pos = passos.map((x) => { if (x.k === 'tot') { run = x.v; return { a: 0, b: x.v, fim: x.v }; } const a = run; run += x.v; return { a, b: run, fim: run }; });
+    const lo = Math.min(0, ...pos.map((q) => Math.min(q.a, q.b))), hi = Math.max(1, ...pos.map((q) => Math.max(q.a, q.b))), amp = hi - lo, P = (v) => ((v - lo) / amp * 100).toFixed(2);
+    const rows = passos.map((x, i) => {
+      const q = pos[i], l = Math.min(q.a, q.b), w = Math.abs(q.b - q.a), cor = x.k === 'tot' ? (x.v < 0 ? 'var(--ruim)' : 'var(--acento)') : x.k === 'in' ? 'var(--bom)' : 'color-mix(in srgb, var(--ruim) 62%, var(--card))';
+      const tip = `<strong>${esc(x.n)}</strong> ${x.k === 'tot' ? '' : x.v >= 0 ? '+' : '−'}${brl(Math.abs(x.v)).replace('−', '')}${lp.renda > 0 ? ' · ' + Math.round(Math.abs(x.v) / lp.renda * 100) + '% da renda' : ''}${x.k === 'tot' ? '' : '<br>saldo depois: ' + brl(q.fim)}`;
+      return `<div class="cs-r ${x.k}" style="--i:${i}" data-tip="${esc(tip)}"><span class="cs-n">${esc(x.n)}</span><div class="cs-t"><b class="cs-z" style="left:${P(0)}%"></b>${i < passos.length - 1 ? `<u style="left:${P(q.fim)}%"></u>` : ''}<i class="${x.k === 'out' ? 'e' : ''}" style="left:${P(l)}%;width:${Math.max(0.6, w / amp * 100).toFixed(2)}%;background:${cor}"></i></div><span class="cs-v ${x.v < 0 && x.k === 'tot' ? 'ruim' : ''}">${x.k === 'tot' ? '' : x.v >= 0 ? '+' : '−'}${brl(Math.abs(x.v)).replace('−', '')}</span></div>`;
+    }).join('');
+    const dias = new Date(+lp.mes.slice(0, 4), +lp.mes.slice(5), 0).getDate(), pd = lp.paraConsumo > 0 ? lp.paraConsumo / dias : 0;
+    return `<div class="painel cs"><div class="cab"><div><h2>Cascata de ${nomeM}</h2><div class="sub">de onde vem e para onde vai o dinheiro do mês</div></div><span class="pil ${lp.sobra < 0 ? 'ruim' : 'bom'}"><b>${brl(lp.sobra)}</b>${lp.sobra < 0 ? 'faltando' : 'sobrando'}</span></div>
+      <div class="cs-rows">${rows}</div>
+      <div class="cs-ms"><div><small>Para consumo</small><b>${brl(Math.max(0, lp.paraConsumo))}</b></div><div><small>Por dia</small><b>${brl(pd)}</b></div><div><small>Sobra da renda</small><b>${lp.renda > 0 ? pct(lp.sobra / lp.renda) : '—'}</b></div></div></div>`;
   }
   // Área da direita com seletor (Na conta | Grupos | Renda | Parcelas | Plano)
   function areaDireita(mes, lp, rm, orc) {
@@ -13046,7 +13111,7 @@ window.VERSAO_APP = 'v0.22 · 08/12 06:03';
     fecharPop();
     const tt = ev.target.closest('[data-tmes],[data-tcard]');
     if (tt) { E.tendSel = tt.dataset.tmes || tt.dataset.tcard; render(); return; }
-    const t = ev.target.closest('[data-voltar],[data-pj],[data-cx],[data-assmes],[data-assord],[data-ass],[data-plan],[data-ctdif],[data-selp],[data-pacao],[data-ct],[data-ctaba],[data-ctop],[data-pg],[data-dir],[data-an],[data-es],[data-pa],[data-atualizarapp],[data-pmf],[data-temaacao],[data-co],[data-cot],[data-pv],[data-ini],[data-ac],[data-sa],[data-ds],[data-ap],[data-pl],[data-cv],[data-irmes],[data-ano],[data-ir],[data-mes],[data-lista],[data-filtro],[data-visao],[data-gasto],[data-renda],[data-ajuste],[data-pago],[data-acao],#fecharAviso,#ctMsg,button');
+    const t = ev.target.closest('[data-voltar],[data-pj],[data-cx],[data-assmes],[data-assord],[data-ass],[data-plan],[data-ctdif],[data-selp],[data-pacao],[data-ct],[data-ctaba],[data-ctop],[data-pg],[data-dir],[data-an],[data-es],[data-pa],[data-atualizarapp],[data-pmf],[data-temaacao],[data-co],[data-cot],[data-pv],[data-ini],[data-ac],[data-sa],[data-lb],[data-ds],[data-ap],[data-pl],[data-cv],[data-irmes],[data-ano],[data-ir],[data-mes],[data-lista],[data-filtro],[data-visao],[data-gasto],[data-renda],[data-ajuste],[data-pago],[data-acao],#fecharAviso,#ctMsg,button');
     if (!t) return;
     if (t.id === 'fecharAviso') { avisoTxt = ''; render(); return; }
     if (t.id === 'ctMsg') { E.ct.msg = ''; render(); return; }
@@ -13092,6 +13157,7 @@ window.VERSAO_APP = 'v0.22 · 08/12 06:03';
     if (t.dataset.pl) { ev.preventDefault(); if (TelaPlano.acao(ctxVirada(), t.dataset.pl)) return; }
     if (t.dataset.ap) { ev.preventDefault(); if (TelaAporte.acao(ctxVirada(), t.dataset.ap)) return; }
     if (t.dataset.ds) { ev.preventDefault(); if (TelaDesejos.acao(ctxVirada(), t.dataset.ds)) return; }
+    if (t.dataset.lb) { ev.preventDefault(); if (TelaLiberdade.acao(ctxVirada(), t.dataset.lb)) return; }
     if (t.dataset.sa) { ev.preventDefault(); if (TelaSaude.acao(ctxVirada(), t.dataset.sa)) return; }
     if (t.dataset.ac) { ev.preventDefault(); if (TelaAcertos.acao(ctxVirada(), t.dataset.ac)) return; }
     if (t.dataset.es) { ev.preventDefault(); if (TelaEstrat.acao(ctxVirada(), t.dataset.es)) return; }

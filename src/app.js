@@ -693,13 +693,37 @@
     h += `<div class="det" style="margin-top:6px">Renda: ${brl(o.rendaPainel)}${o.sobraPlanejada ? ' · sobra planejada ' + brl(o.sobraPlanejada) : ''}${o.pagoPorCaixinha >= 0.5 ? ' · pago pelas caixinhas: ' + brl(o.pagoPorCaixinha) : ''}</div>`;
     return h;
   }
-  // Mês futuro: a cascata no lugar do Ritmo
+  // Mês futuro: a cascata (waterfall horizontal) no lugar do Ritmo: cada degrau flutua do saldo corrente até o novo saldo
   function painelCascata(lp, nomeM) {
-    const itens = [['Renda', lp.renda, 1], ['Separado (fixos, investir, caixinhas)', -lp.separado, 0], ['Saldo anterior', lp.saldoAnterior, 0], ['Ajuste', lp.ajuste || 0, 0],
-      ['= Disponível', lp.disponivel, 2], ['Consumo', -lp.consumo, 0], ['Arrasto', -(lp.arrasto || 0), 0], ['= Sobra', lp.sobra, 2]].filter((x) => x[2] || Math.abs(x[1]) >= 0.5);
-    const max = Math.max(...itens.map((x) => Math.abs(x[1])), 1);
-    return `<div class="painel"><h2>Cascata de ${nomeM}</h2><div class="sub">mês futuro: o que já está lançado e previsto</div><div class="barras" style="margin-top:8px">${itens.map(([n, v, t]) =>
-      `<div class="b"><span${t ? ' style="font-weight:700"' : ''}>${n}</span><div class="tr"><div style="width:${Math.abs(v) / max * 100}%;background:${v < 0 ? 'var(--gasto)' : t === 2 ? 'var(--acento)' : 'var(--bom)'}"></div></div><span class="${v < 0 && t === 2 ? 'ruim' : ''}">${brl(v)}</span></div>`).join('')}</div></div>`;
+    const o = seguro(() => E.res.orcamento(lp.mes), null), lin = (n) => { const l = o && o.linhas.find((q) => q.linha === n); return l ? (l.gastei > 0.5 ? l.gastei : (l.plano || 0)) : 0; };
+    const passos = [{ n: 'Renda', v: lp.renda, k: 'in' }];
+    const sep = [['Fixos', lin('Fixos')], ['Investir', lin('Investir')], ['Caixinhas', lin('Caixinhas')]].filter((x) => x[1] > 0.5), soma = sep.reduce((q, x) => q + x[1], 0);
+    if (lp.separado > 0.5) {
+      if (sep.length && soma <= lp.separado + 1) { sep.forEach(([n, v]) => passos.push({ n, v: -v, k: 'out' })); if (lp.separado - soma >= 1) passos.push({ n: 'Plano e outros', v: -(lp.separado - soma), k: 'out' }); }
+      else passos.push({ n: 'Separado', v: -lp.separado, k: 'out' });
+    }
+    if (Math.abs(lp.saldoAnterior) >= 0.5) passos.push({ n: 'Saldo anterior', v: lp.saldoAnterior, k: lp.saldoAnterior >= 0 ? 'in' : 'out' });
+    if (lp.ajuste && Math.abs(lp.ajuste) >= 0.5) passos.push({ n: 'Ajuste', v: lp.ajuste, k: lp.ajuste >= 0 ? 'in' : 'out' });
+    const acum0 = passos.reduce((q, x) => q + x.v, 0), dif = lp.disponivel - acum0;
+    if (Math.abs(dif) >= 0.5) passos.push({ n: 'Ganhos e outros', v: dif, k: dif >= 0 ? 'in' : 'out' });
+    passos.push({ n: 'Disponível', v: lp.disponivel, k: 'tot' });
+    const parc = Math.max(0, lp.disponivel - (lp.arrasto || 0) - lp.paraConsumo), cons = lp.consumo - parc;
+    if (cons >= 0.5) passos.push({ n: 'Consumo', v: -cons, k: 'out' });
+    if (parc >= 0.5) passos.push({ n: 'Parcelas', v: -parc, k: 'out' });
+    if ((lp.arrasto || 0) >= 0.5) passos.push({ n: 'Arrasto', v: -lp.arrasto, k: 'out' });
+    passos.push({ n: 'Sobra', v: lp.sobra, k: 'tot' });
+    // posições
+    let run = 0; const pos = passos.map((x) => { if (x.k === 'tot') { run = x.v; return { a: 0, b: x.v, fim: x.v }; } const a = run; run += x.v; return { a, b: run, fim: run }; });
+    const lo = Math.min(0, ...pos.map((q) => Math.min(q.a, q.b))), hi = Math.max(1, ...pos.map((q) => Math.max(q.a, q.b))), amp = hi - lo, P = (v) => ((v - lo) / amp * 100).toFixed(2);
+    const rows = passos.map((x, i) => {
+      const q = pos[i], l = Math.min(q.a, q.b), w = Math.abs(q.b - q.a), cor = x.k === 'tot' ? (x.v < 0 ? 'var(--ruim)' : 'var(--acento)') : x.k === 'in' ? 'var(--bom)' : 'color-mix(in srgb, var(--ruim) 62%, var(--card))';
+      const tip = `<strong>${esc(x.n)}</strong> ${x.k === 'tot' ? '' : x.v >= 0 ? '+' : '−'}${brl(Math.abs(x.v)).replace('−', '')}${lp.renda > 0 ? ' · ' + Math.round(Math.abs(x.v) / lp.renda * 100) + '% da renda' : ''}${x.k === 'tot' ? '' : '<br>saldo depois: ' + brl(q.fim)}`;
+      return `<div class="cs-r ${x.k}" style="--i:${i}" data-tip="${esc(tip)}"><span class="cs-n">${esc(x.n)}</span><div class="cs-t"><b class="cs-z" style="left:${P(0)}%"></b>${i < passos.length - 1 ? `<u style="left:${P(q.fim)}%"></u>` : ''}<i class="${x.k === 'out' ? 'e' : ''}" style="left:${P(l)}%;width:${Math.max(0.6, w / amp * 100).toFixed(2)}%;background:${cor}"></i></div><span class="cs-v ${x.v < 0 && x.k === 'tot' ? 'ruim' : ''}">${x.k === 'tot' ? '' : x.v >= 0 ? '+' : '−'}${brl(Math.abs(x.v)).replace('−', '')}</span></div>`;
+    }).join('');
+    const dias = new Date(+lp.mes.slice(0, 4), +lp.mes.slice(5), 0).getDate(), pd = lp.paraConsumo > 0 ? lp.paraConsumo / dias : 0;
+    return `<div class="painel cs"><div class="cab"><div><h2>Cascata de ${nomeM}</h2><div class="sub">de onde vem e para onde vai o dinheiro do mês</div></div><span class="pil ${lp.sobra < 0 ? 'ruim' : 'bom'}"><b>${brl(lp.sobra)}</b>${lp.sobra < 0 ? 'faltando' : 'sobrando'}</span></div>
+      <div class="cs-rows">${rows}</div>
+      <div class="cs-ms"><div><small>Para consumo</small><b>${brl(Math.max(0, lp.paraConsumo))}</b></div><div><small>Por dia</small><b>${brl(pd)}</b></div><div><small>Sobra da renda</small><b>${lp.renda > 0 ? pct(lp.sobra / lp.renda) : '—'}</b></div></div></div>`;
   }
   // Área da direita com seletor (Na conta | Grupos | Renda | Parcelas | Plano)
   function areaDireita(mes, lp, rm, orc) {
@@ -1403,7 +1427,7 @@
     fecharPop();
     const tt = ev.target.closest('[data-tmes],[data-tcard]');
     if (tt) { E.tendSel = tt.dataset.tmes || tt.dataset.tcard; render(); return; }
-    const t = ev.target.closest('[data-voltar],[data-pj],[data-cx],[data-assmes],[data-assord],[data-ass],[data-plan],[data-ctdif],[data-selp],[data-pacao],[data-ct],[data-ctaba],[data-ctop],[data-pg],[data-dir],[data-an],[data-es],[data-pa],[data-atualizarapp],[data-pmf],[data-temaacao],[data-co],[data-cot],[data-pv],[data-ini],[data-ac],[data-sa],[data-ds],[data-ap],[data-pl],[data-cv],[data-irmes],[data-ano],[data-ir],[data-mes],[data-lista],[data-filtro],[data-visao],[data-gasto],[data-renda],[data-ajuste],[data-pago],[data-acao],#fecharAviso,#ctMsg,button');
+    const t = ev.target.closest('[data-voltar],[data-pj],[data-cx],[data-assmes],[data-assord],[data-ass],[data-plan],[data-ctdif],[data-selp],[data-pacao],[data-ct],[data-ctaba],[data-ctop],[data-pg],[data-dir],[data-an],[data-es],[data-pa],[data-atualizarapp],[data-pmf],[data-temaacao],[data-co],[data-cot],[data-pv],[data-ini],[data-ac],[data-sa],[data-lb],[data-ds],[data-ap],[data-pl],[data-cv],[data-irmes],[data-ano],[data-ir],[data-mes],[data-lista],[data-filtro],[data-visao],[data-gasto],[data-renda],[data-ajuste],[data-pago],[data-acao],#fecharAviso,#ctMsg,button');
     if (!t) return;
     if (t.id === 'fecharAviso') { avisoTxt = ''; render(); return; }
     if (t.id === 'ctMsg') { E.ct.msg = ''; render(); return; }
@@ -1449,6 +1473,7 @@
     if (t.dataset.pl) { ev.preventDefault(); if (TelaPlano.acao(ctxVirada(), t.dataset.pl)) return; }
     if (t.dataset.ap) { ev.preventDefault(); if (TelaAporte.acao(ctxVirada(), t.dataset.ap)) return; }
     if (t.dataset.ds) { ev.preventDefault(); if (TelaDesejos.acao(ctxVirada(), t.dataset.ds)) return; }
+    if (t.dataset.lb) { ev.preventDefault(); if (TelaLiberdade.acao(ctxVirada(), t.dataset.lb)) return; }
     if (t.dataset.sa) { ev.preventDefault(); if (TelaSaude.acao(ctxVirada(), t.dataset.sa)) return; }
     if (t.dataset.ac) { ev.preventDefault(); if (TelaAcertos.acao(ctxVirada(), t.dataset.ac)) return; }
     if (t.dataset.es) { ev.preventDefault(); if (TelaEstrat.acao(ctxVirada(), t.dataset.es)) return; }
