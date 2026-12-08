@@ -12,12 +12,7 @@
   const somaMes = (k, n) => { let a = +k.slice(0, 4), m = +k.slice(5, 7) - 1 + n; a += Math.floor(m / 12); m = ((m % 12) + 12) % 12; return a + '-' + String(m + 1).padStart(2, '0'); };
 
   // "1.234,56", "1234,56", "1234.56", "R$ 1.234", "4,5%"  (LerValorTexto)
-  function ler(s) {
-    s = String(s === undefined || s === null ? '' : s).trim().replace(/\s|R\$|%/g, '');
-    if (s === '') return NaN;
-    if (s.includes(',')) s = s.replace(/\./g, '').replace(',', '.'); else if (/^\d{1,3}(\.\d{3})+$/.test(s)) s = s.replace(/\./g, '');
-    const n = Number(s); return isFinite(n) ? n : NaN;
-  }
+  const ler = (s) => root.Motor.lerValor(s);
   const txtNum = (x) => String(Math.round(x * 100) / 100).replace('.', ',');
   const T = (C) => (C.E.cxTela = C.E.cxTela || { sub: 'caixinhas', sel: '', msg: '', ap: null, pp: null });
   const carregar = (C) => X().carregar(C.E.dados, C.E.res.renda, C.E.hoje);
@@ -52,6 +47,27 @@
     const d = pts.map((p, k) => (k ? 'L' : 'M') + (k * sx).toFixed(1) + ' ' + y(p).toFixed(1)).join(' ');
     const meta = i.meta > 0 ? `<line x1="0" x2="${W}" y1="${y(i.meta).toFixed(1)}" y2="${y(i.meta).toFixed(1)}" stroke="var(--aviso)" stroke-dasharray="4 3" stroke-width="1"/>` : '';
     return `<svg class="cx-graf" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-hidden="true">${meta}<path d="${d}" fill="none" stroke="var(--acento)" stroke-width="2"/><circle cx="${((nH - 1) * sx).toFixed(1)}" cy="${y(pts[nH - 1]).toFixed(1)}" r="3" fill="var(--acento)"/></svg>`;
+  }
+  // frm_GerenciarCaixinhas: pílula "Entrou x saiu" (aportes e resgates de cada mês)
+  function entrouSaiu(C, S, i) {
+    const n = Math.max(1, S.op.hist), cols = [];
+    for (let j = n; j >= 0; j--) cols.push({ m: Mo().somaMes(S.cur, -j), e: i.entrou[j] || 0, s: i.saiu[j] || 0 });
+    if (!cols.some((c) => c.e > 0.5 || c.s > 0.5)) return '';
+    const mx = Math.max(...cols.map((c) => Math.max(c.e, c.s)), 1), W = 300, H = 70, bw = W / cols.length;
+    let g = '';
+    cols.forEach((c, k) => {
+      const x = k * bw, he = c.e / mx * (H / 2 - 6), hs = c.s / mx * (H / 2 - 6);
+      g += `<rect x="${(x + bw * 0.2).toFixed(1)}" y="${(H / 2 - he).toFixed(1)}" width="${(bw * 0.6).toFixed(1)}" height="${he.toFixed(1)}" fill="var(--bom)"><title>${C.mesCurto(c.m)}: entrou ${C.esc(brl2(C, c.e))}</title></rect>`;
+      g += `<rect x="${(x + bw * 0.2).toFixed(1)}" y="${(H / 2).toFixed(1)}" width="${(bw * 0.6).toFixed(1)}" height="${hs.toFixed(1)}" fill="var(--ruim)"><title>${C.mesCurto(c.m)}: saiu ${C.esc(brl2(C, c.s))}</title></rect>`;
+    });
+    return `<h2 style="margin-top:10px">Entrou × saiu</h2><svg viewBox="0 0 ${W} ${H}" style="width:100%;max-width:520px;height:90px">${g}<line x1="0" x2="${W}" y1="${H / 2}" y2="${H / 2}" stroke="var(--borda)"/></svg>
+      <div class="rolar"><table><tr><th>Mês</th>${cols.map((c) => `<th>${C.mesCurto(c.m)}</th>`).join('')}</tr><tr><td>Entrou</td>${cols.map((c) => `<td>${c.e > 0.5 ? C.brl(c.e) : '—'}</td>`).join('')}</tr><tr><td>Saiu</td>${cols.map((c) => `<td>${c.s > 0.5 ? C.brl(c.s) : '—'}</td>`).join('')}</tr></table></div>`;
+  }
+  // pílula "Cada compra paga com esta caixinha"
+  function comprasDa(C, i) {
+    const l = (C.E.dados.gastos || []).filter((g) => +g.valor > 0 && String(Mo().caixinhaQuePagou(g.obs) || '').toLowerCase() === String(i.nome).toLowerCase()).sort((a, b) => b.data.localeCompare(a.data));
+    if (!l.length) return '';
+    return `<details style="margin-top:8px"><summary>Compras pagas com ${C.esc(i.nome)} (${l.length}) · ${C.brl(l.reduce((a, g) => a + +g.valor, 0))}</summary><div class="rolar"><table><tr><th>Data</th><th>Descrição</th><th>Valor</th></tr>${l.slice(0, 60).map((g) => `<tr><td>${C.dataBR(g.data)}</td><td>${C.esc(g.desc)}</td><td>${brl2(C, +g.valor)}</td></tr>`).join('')}</table></div></details>`;
   }
   function abaCaixinhas(C, S, Cx) {
     const { esc, brl, E } = C, t = T(C), op = S.op, mes0 = S.cur;
@@ -100,6 +116,7 @@
       const sd = S.saidasDe(i);
       if (sd.length) h += `<p class="det">Saídas planejadas: ${sd.map((x) => C.mesCurto(x.mes) + ' ' + brl(x.v) + (x.desc ? ' (' + esc(x.desc) + ')' : '')).join(' · ')}</p>`;
     }
+    h += entrouSaiu(C, S, i) + comprasDa(C, i);
     h += `<div class="seg" style="margin-top:8px"><button class="btn pri" data-cx="saldo">Atualizar saldo</button>${saldoT ? '<button class="btn" data-cx="moversaldo">Guardar / tirar</button>' : '<button class="btn" data-cx="avulso">Guardar mais</button>'}${saldoT ? '' : '<button class="btn" data-cx="pct">% do salário</button><button class="btn" data-cx="meta">Meta</button>'}<button class="btn" data-cx="ajustes">Ajustes</button>${saldoT ? '' : '<button class="btn" data-cx="saidas">Saídas planejadas</button>'}</div>
       <div class="seg" style="margin-top:6px"><button class="btn peq" data-cx="sobe">↑</button><button class="btn peq" data-cx="desce">↓</button><button class="btn peq" data-cx="renomear">Renomear</button><button class="btn peq perigo" data-cx="desativar">Desativar</button></div></section>`;
     return h;
@@ -248,6 +265,13 @@
     d.innerHTML = html; d.showModal();
     const f = d.querySelector('form'), bc = d.querySelector('[data-fecha]');
     if (bc) bc.onclick = () => d.close();
+    d.querySelectorAll('[data-cdi]').forEach((b) => { b.onclick = () => {
+      const t = prompt('Rende quantos % do CDI?\n(ex.: 100, 102, 110)', '100'); if (t === null || !t.trim()) return;
+      const pc = ler(t); if (!(pc > 0 && pc <= 300)) { alert('% do CDI inválido (ex.: 100).'); return; }
+      const Sa = root.Saude || (typeof require === 'function' ? require('./saude.js') : null), r = Sa.taxaLiquidaCaixinha(C.E.dados, C.E.hoje, pc), nota = d.querySelector('[data-cdinota]');
+      if (nota) nota.textContent = r.nota;
+      if (r.taxa > 0) { const inp = d.querySelector('input[name="taxa"]'); if (inp) inp.value = txtNum(r.taxa); }
+    }; });
     if (f) f.onsubmit = (ev) => { ev.preventDefault(); if (onSubmit(new FormData(f), d) !== false) { if (d.open) d.close(); } };
     return d;
   }
@@ -290,7 +314,7 @@
       <label>Tipo<select name="tipo">${opt('', 'Não definido (vale Reserva)', !i.tipo)}${TIPOS.map(([v, t]) => opt(v, t, i.tipo === v)).join('')}</select></label>
       <label>Custo de vida<select name="cv">${opt('', 'Patrimônio (pendente, se vazio)', !i.custoVida)}${Cx.CLASSES_CV.map((c) => opt(c, c, i.custoVida === c)).join('')}</select></label>
       <label style="display:flex;gap:8px;align-items:center"><input type="checkbox" name="em"${i.emerg ? ' checked' : ''} style="width:auto"> Reserva de emergência (conta na Saúde)</label>
-      <label>Rende % ao ano (líquido, vazio = o geral)<input name="taxa" inputmode="decimal" value="${i.temTaxa ? txtNum(i.taxaCx) : ''}"></label>
+      <label>Rende % ao ano (líquido, vazio = o geral)<input name="taxa" inputmode="decimal" value="${i.temTaxa ? txtNum(i.taxaCx) : ''}"> <button type="button" class="btn peq" data-cdi>Pelo % do CDI</button></label><div class="det" data-cdinota></div>
       <h2 style="margin-top:4px">Parte da Alice</h2>
       <div class="lado"><label>Como ela aporta<select name="dm">${opt(0, 'Não tem', i.delaModo === 0)}${opt(1, 'Mesmo % que o meu', i.delaModo === 1)}${opt(2, '% próprio da renda dela', i.delaModo === 2)}${opt(3, 'R$ fixo por mês', i.delaModo === 3)}</select></label>
       <label>Valor (% ou R$)<input name="dv" inputmode="decimal" value="${i.delaModo === 2 ? txtNum(i.delaValor * 100) : i.delaModo === 3 ? txtNum(i.delaValor) : ''}"></label></div>
@@ -312,7 +336,7 @@
   function dlgGeral(C, S) {
     const Cx = X(), o = S.op, dd = C.E.dados, opt = (v, t, sel) => `<option value="${v}"${sel ? ' selected' : ''}>${t}</option>`;
     dialogo(C, `<form class="form" method="dialog"><h3>Opções gerais das caixinhas</h3>
-      <div class="lado"><label>Rendimento geral (% ao ano líquido, vazio = não rende)<input name="taxa" inputmode="decimal" value="${o.rendimento && o.taxa ? txtNum(o.taxa) : ''}"></label><label>Aviso: soma dos % do salário acima de (0 = sem aviso)<input name="lim" inputmode="decimal" value="${o.limite}"></label></div>
+      <div class="lado"><label>Rendimento geral (% ao ano líquido, vazio = não rende)<input name="taxa" inputmode="decimal" value="${o.rendimento && o.taxa ? txtNum(o.taxa) : ''}"> <button type="button" class="btn peq" data-cdi>Pelo % do CDI</button><span class="det" data-cdinota></span></label><label>Aviso: soma dos % do salário acima de (0 = sem aviso)<input name="lim" inputmode="decimal" value="${o.limite}"></label></div>
       <div class="lado"><label>Renda dela (R$/mês, só para projetar)<input name="renda" inputmode="decimal" value="${o.rendaDela ? txtNum(o.rendaDela) : ''}"></label><label>Dia em que ela deposita (1 a 31)<input name="dia" inputmode="numeric" value="${o.diaDela}"></label></div>
       <div class="lado"><label>Valores<select name="parte">${opt('Total', 'Total (o que o app do banco mostra)', !o.soMinha)}${opt('Minha', 'Só a minha parte', o.soMinha)}</select></label><label>Consumo no Total<select name="cons">${opt('Não', 'Não', !o.consNoTotal)}${opt('Sim', 'Sim', o.consNoTotal)}</select></label></div>
       <div class="lado"><label>Meses de histórico<select name="hist">${[0, 3, 6, 12].map((x) => opt(x, x + (x === 1 ? ' mês' : ' meses'), o.hist === x)).join('')}</select></label><label>Projetar até (geral)<input name="alvo" type="month" value="${o.alvo || ''}"></label></div>${botoes()}</form>`, (f) => {

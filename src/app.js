@@ -25,7 +25,7 @@
     const d = new Date();
     return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
   }
-  const lerNum = (s) => (String(s || '').trim() === '' ? 0 : NovoGasto.lerValor(s));
+  const lerNum = (s) => (String(s || '').trim() === '' ? 0 : Motor.lerValor(s));
 
   // ---------- estado ----------
   const E = {
@@ -572,14 +572,30 @@
     h += `<div class="ct-conf"><label class="det">Saldo da conta no app do banco <input class="campo" id="ctConta" inputmode="decimal" placeholder="0,00" value="${esc(E.ct.conta || '')}"></label>
       <button class="btn peq" id="btAjustar" style="display:none"></button></div>
       <div class="ct-res" id="ctContaRes">${nc ? '' : 'O mês atual ainda não está no Painel mensal.'}</div></div>`;
-    h += `<div class="ct-abas">${S.cartoes.map((c) => `<button data-ctaba="${esc(c)}" class="${E.ct.aba === c ? 'ativo' : ''}">${esc(c)}</button>`).join('')}<button data-ctaba="#Parcelas" class="${E.ct.aba === '#Parcelas' ? 'ativo' : ''}">Parcelas</button><button data-ctaba="#Pagos" class="${E.ct.aba === '#Pagos' ? 'ativo' : ''}">Pagos</button></div><div class="ct-corpo">`;
+    h += `<div class="ct-abas">${S.cartoes.map((c) => `<button data-ctaba="${esc(c)}" class="${E.ct.aba === c ? 'ativo' : ''}">${esc(c)}</button>`).join('')}<button data-ctaba="#Parcelas" class="${E.ct.aba === '#Parcelas' ? 'ativo' : ''}">Parcelas</button><button data-ctaba="#Pagos" class="${E.ct.aba === '#Pagos' ? 'ativo' : ''}">Pagos</button><button data-ctaba="#Hist" class="${E.ct.aba === '#Hist' ? 'ativo' : ''}">Conferências</button></div><div class="ct-corpo">`;
     if (card) h += corpoCartao(S, card, L);
     else if (E.ct.aba === '#Parcelas') h += corpoParcelas(S);
+    else if (E.ct.aba === '#Hist') h += corpoConferencias();
     else h += corpoPagos(S);
     h += '</div>';
     if (E.ct.msg) h += `<div class="msg" id="ctMsg" style="margin-top:8px">${esc(E.ct.msg)}</div>`;
     setTimeout(() => { conferirConta(false); if (card) conferirApp(false); }, 0);
     return h;
+  }
+  // frm_Cartoes > Conferências: histórico das conferências com o banco e com os apps dos cartões
+  function corpoConferencias() {
+    const l = ((E.dados.cartoes || {}).conferencias || []).slice().reverse();
+    if (!l.length) return '<div class="det">Nenhuma conferência ainda. Elas são gravadas quando você digita o saldo do banco ou o valor do app do cartão.</div>';
+    const nomeSit = { Bate: 'bateu', Centavos: 'bateu (centavos)', Explicada: 'explicada', Ajustada: 'ajustada' };
+    let h = '<div class="rolar"><table><tr><th>Quando</th><th>Onde</th><th>Banco</th><th>Planilha</th><th>Diferença</th><th>Resultado</th></tr>', ult = '';
+    l.forEach((c) => {
+      const em = String(c.em || ''), m = em.slice(0, 7), ok = c.sit === 'Bate' || c.sit === 'Centavos';
+      if (m !== ult) { ult = m; h += `<tr><td colspan="6"><b>${esc(nomeMes(m))}</b></td></tr>`; }
+      const d = new Date(em), q = isNaN(d) ? esc(em) : d.toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
+      h += `<tr><td>${q}</td><td>${c.onde === 'Conta' ? 'Conta' : 'Cartão ' + esc(c.onde)}</td><td>${brl2(+c.banco)}</td><td>${brl2(+c.plan)}</td><td class="${ok ? '' : c.sit === 'Sem explicação' ? 'ruim' : ''}">${Math.abs(+c.dif) < 0.005 ? '—' : brl2(+c.dif)}</td><td>${esc((nomeSit[c.sit] || 'sem explicação') + (c.exp ? ': ' + c.exp : ''))}</td></tr>`;
+    });
+    const nOk = l.filter((c) => c.sit === 'Bate' || c.sit === 'Centavos').length, aj = l.filter((c) => c.sit === 'Ajustada').reduce((a, c) => a + +c.dif, 0);
+    return h + `</table></div><p class="det">${l.length} conferências · ${nOk} bateram${Math.abs(aj) >= 0.005 ? ' · ajustes somados ' + brl2(aj) : ''}.</p>`;
   }
   function corpoCartao(S, card, L) {
     const r = Cartoes.resumo(S, card), op = prefsCt(), mh = E.hoje.slice(0, 7);
@@ -809,7 +825,7 @@
     const formas = [...new Set(E.dados.gastos.map((g) => g.forma).filter(Boolean))].sort();
     const sel = (k, rot, ops) => `<select data-fl="${k}"><option value="">${rot}</option>${ops.map(([v, t]) => `<option value="${esc(v)}"${E['f' + k] === v ? ' selected' : ''}>${esc(t)}</option>`).join('')}</select>`;
     h += `<div class="filtros">${sel('Grupo', 'Todos os grupos', grs.map((x) => [x, x]))}${sel('Forma', 'Todas as formas', formas.map((x) => [x, x]))}${sel('Prec', 'Precisava?', [['sim', 'Sim'], ['nao', 'Não'], ['vazio', 'Sem resposta']])}<input class="busca" style="max-width:110px" inputmode="decimal" placeholder="valor ≥" data-fl="Min" value="${esc(E.fMin || '')}"></div>`;
-    const b = E.busca.trim().toLowerCase(), fMin = parseFloat(String(E.fMin || '').replace(',', '.')) || 0;
+    const b = E.busca.trim().toLowerCase(), fMin = Math.abs(Motor.lerValor(E.fMin)) || 0;
     let itens = E.dados.gastos.map((g, i) => ({ g, i, base: E.res.base.g[i] })).filter(({ g }) => (b ? (g.desc + ' ' + g.obs).toLowerCase().includes(b) : (g.data || '').slice(0, 7) === E.mes));
     itens = itens.filter(({ g, base }) => {
       if (E.fGrupo && GR.grupoDe(g.desc, g.obs) !== E.fGrupo) return false;
@@ -884,7 +900,7 @@
     const c = configSupa();
     let h = '<div class="config">';
     h += `<section class="painel"><h2>Dados</h2>${E.dados && E.dados.gastos.length ? `<p>${E.dados.gastos.length} gastos e ${E.dados.renda.length} rendas${E.dados.importadoEm ? ' · importado em ' + dataBR(E.dados.importadoEm.slice(0, 10)) : ''}.</p>` : '<p>Nenhum dado ainda.</p>'}
-      <div class="seg"><button class="btn pri" id="btImportar">Importar Gastos.xlsm</button><button class="btn" id="btBackup">Baixar backup (.json)</button><button class="btn" id="btRestaurar">Restaurar backup</button></div>
+      <div class="seg"><button class="btn pri" id="btImportar">Importar Gastos.xlsm</button><button class="btn" id="btBackup">Baixar backup (.json)</button><button class="btn" id="btExportarCsv" title="CSV de cada aba, num .zip, para gravar de volta no Gastos.xlsm">Exportar para a planilha (.zip de CSV)</button><button class="btn" id="btRestaurar">Restaurar backup</button></div>
       <p>Importar substitui todos os dados do app pelos da planilha.</p>
       <p class="det" id="impStatus" style="font-weight:600">${esc(E.impStatus || '')}</p>
 
@@ -1033,13 +1049,22 @@
   const mesBR = (k) => (k ? k.slice(5, 7) + '/' + k.slice(0, 4) : '—');
   const FREQS = ['Mensal', 'Trimestral', 'Semestral', 'Anual'];
   function secaoAssinaturas() {
-    const l = Auto.listarAssinaturas(E.dados, E.hoje);
     if (!Array.isArray(E.dados.assinaturasConfig)) return '<section class="painel"><h2>Assinaturas</h2><p>Importe o Gastos.xlsm de novo para trazer os preços das assinaturas.</p></section>';
-    const ativas = l.filter((x) => x.ativa), tot = ativas.reduce((s, x) => s + x.valor / Auto.INTERVALO[x.frequencia] * 1, 0);
-    const linha = (x) => `<div class="item" data-ass="${x.idx}"><div class="d"><div>${(() => { const v = Icones.assinatura(x.nome, E.dados.assinaturas[x.idx]); return `<span style="color:${v.cor}">${v.icone}</span> `; })()}${esc(x.nome)}${x.ativa ? '' : '<span class="etq">desativada</span>'}</div><div>${esc(x.frequencia)} · dia ${x.dia}${x.ativa && x.proxima ? ' · próxima ' + dataBR(x.proxima) : ''}</div></div><div class="v">${brl2(x.valor)}</div></div>`;
-    return `<section class="painel"><h2>Assinaturas</h2><p>O app lança sozinho as assinaturas ativas do mês atual até 12 meses à frente (como o Atualizar da planilha). ${ativas.length} ativas · ${brl2(tot)} por mês em média.</p>
-      <div class="lista" style="padding:0 4px">${ativas.map(linha).join('')}${l.filter((x) => !x.ativa).map(linha).join('')}</div>
-      <div class="seg" style="margin-top:8px"><button class="btn pri" id="btAssNova">+ Nova assinatura</button></div></section>`;
+    const mes = E.assMes || E.hoje.slice(0, 7), V = Auto.visaoMes(E.dados, mes, E.hoje), sal = E.res ? E.res.renda.ultimoSalarioAte(E.hoje.slice(0, 7)) : 0;
+    const peso = (ano) => (sal > 0 ? ' = ' + String(Math.round(ano / (sal * 12) * 1000) / 10).replace('.', ',') + '%' + ' da renda, ' + String(Math.round(ano / (sal / 30) * 10) / 10).replace('.', ',') + ' dias de salário' : '');
+    const linha = (x) => `<div class="item" data-ass="${x.idx}"><div class="d"><div>${(() => { const v = Icones.assinatura(x.nome, E.dados.assinaturas[x.idx]); return `<span style="color:${v.cor}">${v.icone}</span> `; })()}${esc(x.nome)}${x.ativa ? '' : '<span class="etq">desativada</span>'}</div><div>${esc(x.frequencia)} · ${esc(x.quando)}</div><div class="peq">${brl2(x.ano)} por ano${peso(x.ano)}</div></div><div class="v">${brl2(x.valor)}</div></div>`;
+    const inat = Auto.listarAssinaturas(E.dados, E.hoje).filter((x) => !x.ativa && !V.linhas.some((l) => l.idx === x.idx));
+    let h = `<section class="painel"><h2>Assinaturas</h2><p>O app lança sozinho as assinaturas ativas do mês atual até 12 meses à frente (como o Atualizar da planilha).</p>
+      <div class="seg" style="margin:6px 0"><button class="btn peq" data-assmes="-1">‹</button><button class="btn peq" data-assmes="0">${esc(nomeMes(mes))}</button><button class="btn peq" data-assmes="1">›</button></div>
+      <div class="decomp"><div><span>cobranças no mês (${V.qtd})</span><span>${brl2(V.total)}</span></div><div><span>já cobrado até hoje</span><span>${brl2(V.cobrado)}</span></div><div><span>por ano · ${V.nAtivas} ativas</span><span>${brl2(V.totalAno)}</span></div></div>
+      ${sal > 0 ? `<p class="peq">Por ano${peso(V.totalAno)}.</p>` : ''}
+      <div class="lista" style="padding:0 4px">${V.linhas.map(linha).join('')}</div>`;
+    if (inat.length) h += `<details><summary>${inat.length} desativada(s)</summary><div class="lista" style="padding:0 4px">${inat.map((x) => `<div class="item" data-ass="${x.idx}"><div class="d"><div>${esc(x.nome)} <span class="etq">desativada</span></div><div>${esc(x.frequencia)} · dia ${x.dia}</div></div><div class="v">${brl2(x.valor)}</div></div>`).join('')}</div></details>`;
+    if (E.assConf) {
+      const c = E.assConf, bl = (t, l) => (l.length ? `<b>${t}</b><br>${l.map((x) => '• ' + esc(x)).join('<br>')}<br>` : '');
+      h += `<div class="det">${c.dup.length + c.orf.length + c.conf.length + c.cad.length ? bl('Mesmo mês lançado mais de uma vez:', c.dup) + bl('Lançamentos sem assinatura no cadastro (nome diferente?):', c.orf) + bl('Preços de assinatura que não está no cadastro:', c.conf) + bl('Cadastro:', c.cad) + 'Nada foi alterado.' : 'Assinaturas conferidas: nada fora do lugar.'}</div>`;
+    }
+    return h + '<div class="seg" style="margin-top:8px"><button class="btn pri" id="btAssNova">+ Nova assinatura</button><button class="btn" id="btAssConf">Conferir</button></div></section>';
   }
   function abrirAssinatura(idx) {
     const novo = idx === null, d = $('#dlg'); d.className = '';
@@ -1128,7 +1153,7 @@
   document.addEventListener('click', async (ev) => {
     const tt = ev.target.closest('[data-tmes],[data-tcard]');
     if (tt) { E.tendSel = tt.dataset.tmes || tt.dataset.tcard; render(); return; }
-    const t = ev.target.closest('[data-cx],[data-ass],[data-plan],[data-ctdif],[data-selp],[data-pacao],[data-ct],[data-ctaba],[data-ctop],[data-pg],[data-dir],[data-an],[data-es],[data-pa],[data-atualizarapp],[data-pmf],[data-temaacao],[data-co],[data-cot],[data-pv],[data-ini],[data-ac],[data-ds],[data-ap],[data-pl],[data-cv],[data-irmes],[data-ano],[data-ir],[data-mes],[data-lista],[data-filtro],[data-gasto],[data-renda],[data-ajuste],[data-pago],[data-acao],#fecharAviso,#ctMsg,button');
+    const t = ev.target.closest('[data-pj],[data-cx],[data-assmes],[data-ass],[data-plan],[data-ctdif],[data-selp],[data-pacao],[data-ct],[data-ctaba],[data-ctop],[data-pg],[data-dir],[data-an],[data-es],[data-pa],[data-atualizarapp],[data-pmf],[data-temaacao],[data-co],[data-cot],[data-pv],[data-ini],[data-ac],[data-ds],[data-ap],[data-pl],[data-cv],[data-irmes],[data-ano],[data-ir],[data-mes],[data-lista],[data-filtro],[data-gasto],[data-renda],[data-ajuste],[data-pago],[data-acao],#fecharAviso,#ctMsg,button');
     if (!t) return;
     if (t.id === 'fecharAviso') { avisoTxt = ''; render(); return; }
     if (t.id === 'ctMsg') { E.ct.msg = ''; render(); return; }
@@ -1139,6 +1164,7 @@
     }
     if (t.dataset.cx) { if (TelaCaixinhas.acao(ctxVirada(), t.dataset.cx, t)) return; }
     if (t.dataset.vir) { TelaVirada.acao(ctxVirada(), t.dataset.vir); return; }
+    if (t.dataset.assmes !== undefined) { const n = +t.dataset.assmes; E.assMes = n === 0 ? '' : Motor.somaMes(E.assMes || E.hoje.slice(0, 7), n); render(); return; }
     if (t.dataset.ass !== undefined) { abrirAssinatura(+t.dataset.ass); return; }
     if (t.dataset.atualizarapp) { ev.preventDefault(); atualizarApp(); return; }
     if (t.dataset.pmf) { ev.preventDefault(); E.fPainel = t.dataset.pmf === 'tudo' ? '' : t.dataset.pmf; render(); return; }
@@ -1149,6 +1175,7 @@
       salvarLocal(); agendarEnvio(); aplicarTema(); render(); return;
     }
     if (t.dataset.ini) { ev.preventDefault(); TelaInicio.acao(ctxVirada(), t.dataset.ini); return; }
+    if (t.dataset.pj) { ev.preventDefault(); if (TelaProjecao.acao(ctxVirada(), t.dataset.pj)) return; }
     if (t.dataset.pv) { ev.preventDefault(); if (TelaPrevisao.acao(ctxVirada(), t.dataset.pv)) return; }
     if (t.dataset.cot) { ev.preventDefault(); if (t.dataset.cot === 'hist') E.cot = { hist: true }; atualizarCotacoes(false); return; }
     if (t.dataset.co) { ev.preventDefault(); if (TelaCorrelacao.acao(ctxVirada(), t.dataset.co)) return; }
@@ -1191,10 +1218,17 @@
     switch (t.id) {
       case 'fab': case 'btNovoGasto': if (!E.dados) E.dados = dadosVazios(); if (E.aba === 'lancamentos' && E.lista === 'renda') abrirRenda(); else abrirGasto(); break;
       case 'btAssNova': abrirAssinatura(null); break;
+      case 'btAssConf': E.assConf = E.assConf ? null : Auto.conferirAssinaturas(E.dados); render(); break;
       case 'btPlanNovo': abrirPlanejado(null); break;
       case 'btAjustar': ajustarConta(); break;
       case 'btCtSalvar': salvarCartao(); break;
       case 'btImportar': try { sessionStorage.setItem('financas.imp', String(Date.now())); } catch (e) { /* */ } impSt('Abrindo o seletor de arquivos…'); $('#arqXlsm').click(); break;
+      case 'btExportarCsv': {
+        if (!E.dados) break;
+        const z = Exportar.zip(Exportar.gerar(E.dados, E.hoje)), u = URL.createObjectURL(new Blob([z], { type: 'application/zip' })), a = document.createElement('a');
+        a.href = u; a.download = 'financas-para-planilha-' + E.hoje + '.zip'; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 5000);
+        break;
+      }
       case 'btBackup': baixarBackup(); break;
       case 'btRestaurar': $('#arqJson').click(); break;
       case 'btVoltarBkp': { const b = backupsLista()[+$('#selBkp').value]; if (b && confirm('Voltar os dados para a cópia de ' + dataBR(b.dia) + '? O que mudou depois dela se perde (baixe um backup antes, se quiser).')) { E.dados = b.dados; Auto.log(E.dados, 'Voltou para a cópia automática de ' + b.dia); mudou(); aplicarTema(); } break; }

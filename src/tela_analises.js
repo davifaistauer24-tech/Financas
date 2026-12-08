@@ -4,12 +4,12 @@
   'use strict';
   const mod = (nome, arq) => (typeof module !== 'undefined' && module.exports ? require('./' + arq) : root[nome]);
   const Ca = () => mod('Carteira', 'carteira.js'), Mc = () => mod('MapaCalor', 'mapacalor.js'), Fx = () => mod('Fluxo', 'fluxo.js'), Sa = () => mod('Saude', 'saude.js');
-  const est = { calorSel: '', calorEsc: 'hist', fluxoSel: '', cartAberta: {} };
+  const est = { calorSel: '', calorEsc: 'hist', fluxoSel: '', cartAberta: {}, semZerados: false, cartMsg: '' };
   try { if (typeof localStorage !== 'undefined') est.calorEsc = localStorage.getItem('calorEscala') === 'mes' ? 'mes' : 'hist'; } catch (e) { /* */ }
   const nf2 = new Intl.NumberFormat('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   const rs2 = (v) => (v < 0 ? '−R$ ' : 'R$ ') + nf2.format(Math.abs(v));
   const p1 = (x) => (x * 100).toFixed(1).replace('.', ',') + '%';
-  const ler = (s) => { s = String(s === undefined || s === null ? '' : s).trim().replace(/\s|R\$|%/g, ''); if (s === '') return NaN; if (s.includes(',')) s = s.replace(/\./g, '').replace(',', '.'); const n = Number(s); return isFinite(n) ? n : NaN; };
+  const ler = (s) => root.Motor.lerValor(s);
   const tinta = (t) => `background:color-mix(in srgb,var(--acento) ${Math.round(t * 100)}%,var(--card));${t > 0.6 ? 'color:var(--acento-txt)' : ''}`;
   const volta = '<a href="#" class="so-mobile" data-ir="mais">‹ Mais</a>';
   const DOW3 = ['seg', 'ter', 'qua', 'qui', 'sex', 'sáb', 'dom'];
@@ -32,20 +32,29 @@
     h += '<section class="painel"><h2>Alocação por classe</h2><div class="sub">atual x meta; "falta" = quanto comprar (+) ou passar da meta (−) com o patrimônio de hoje</div><div class="rolar"><table><thead><tr><th>Classe</th><th>Meta</th><th>Atual R$</th><th>Atual</th><th>Dif.</th><th>Falta p/ meta</th><th>Risco</th></tr></thead><tbody>';
     const maxP = Math.max(...K.classes.map((c) => Math.max(c.pct, c.meta)), 0.01);
     K.classes.forEach((c) => {
-      h += `<tr><td>${esc(c.classe)}</td><td>${p1(c.meta)}</td><td>${brl(c.atual)}</td><td><div style="display:flex;gap:6px;align-items:center"><div class="barra" style="flex:1;min-width:46px"><div style="width:${c.pct / maxP * 100}%"></div></div>${p1(c.pct)}</div></td>
+      h += `<tr><td>${esc(c.classe)}${c.ativos.length ? '' : ` <a href="#" data-an="cart:rmcl:${esc(c.classe)}" title="Remover classe">×</a>`}</td><td><input class="campo-am" inputmode="decimal" data-anin="meta:${esc(c.classe)}" value="${String(Math.round(c.meta * 1000) / 10).replace('.', ',')}" style="width:52px;text-align:right">%</td><td>${brl(c.atual)}</td><td><div style="display:flex;gap:6px;align-items:center"><div class="barra" style="flex:1;min-width:46px"><div style="width:${c.pct / maxP * 100}%"></div></div>${p1(c.pct)}</div></td>
         <td class="${Math.abs(c.dif) > 0.03 ? 'ruim' : ''}">${(c.dif >= 0 ? '+' : '−') + p1(Math.abs(c.dif))}</td><td>${brl(c.falta)}</td><td>${c.risco === null ? '—' : p1(c.risco)}</td></tr>`;
     });
     h += `<tr class="total"><td>Total</td><td>${p1(K.metaTotal)}</td><td>${brl(K.total)}</td><td>${p1(K.totalAtivos > 0 ? K.total / K.totalAtivos : 0)}</td><td></td><td></td><td></td></tr></tbody></table></div>
       <p class="det">Risco % = quanto cada classe pesa no risco da carteira (da Correlação: calculada no app com as cotações, ou a última gravada na planilha).</p></section>`;
     // ativos por classe
-    h += '<section class="painel"><h2>Ativos</h2><div class="sub">valor em R$ editável (campo amarelo): o que você digitar vira o valor do ativo e o total da carteira</div>';
+    h += `<section class="painel"><h2>Ativos</h2><div class="sub">quantidade, valor e meta editáveis (campos amarelos); com cotação, mudar a quantidade recalcula o valor pelo último preço</div>
+      <div class="seg" style="margin:6px 0"><button class="btn peq${est.semZerados ? ' pri' : ''}" data-an="cart:zerados">Esconder zerados</button></div>
+      ${est.cartMsg ? `<div class="det">${esc(est.cartMsg)}</div>` : ''}
+      <details style="margin:6px 0"><summary>+ Novo ativo ou classe</summary><div class="sl-lins">
+        <div class="sl-lin"><span>Classe</span><span class="v"><input id="naCl" class="campo-am" list="naCls" placeholder="existente ou nova"><datalist id="naCls">${K.classes.map((c) => `<option value="${esc(c.classe)}">`).join('')}</datalist></span></div>
+        <div class="sl-lin"><span>Ticker (vazio = só a classe)</span><span class="v"><input id="naTk" class="campo-am" placeholder="ex.: BOVA11"></span></div>
+        <div class="sl-lin"><span>Quantidade</span><span class="v"><input id="naQt" class="campo-am" inputmode="decimal"></span></div>
+        <div class="sl-lin"><span>Valor R$ (vazio = pela cotação)</span><span class="v"><input id="naVl" class="campo-am" inputmode="decimal"></span></div>
+        <div class="sl-lin"><span>Meta da classe nova %</span><span class="v"><input id="naMt" class="campo-am" inputmode="decimal" placeholder="0"></span></div>
+        <div class="seg"><button class="btn pri" data-an="cart:novo">Adicionar</button></div></div></details>`;
     K.classes.forEach((c) => {
       if (!c.ativos.length) return;
       const ab = est.cartAberta[c.classe] !== false;
       h += `<h3 class="clicavel" data-an="cart:cl:${esc(c.classe)}" style="margin:10px 0 4px;font-size:13px;cursor:pointer">${ab ? '▾' : '▸'} ${esc(c.classe)} <small style="font-weight:400;color:var(--sub)">${c.ativos.length} ativos · ${brl(c.atual)}</small></h3>`;
       if (ab) {
         h += '<div class="rolar"><table><thead><tr><th>Ticker</th><th>Qtd</th><th>Valor R$</th><th>% na classe</th><th>Nota</th></tr></thead><tbody>';
-        c.ativos.forEach((a) => { h += `<tr><td>${esc(a.ticker)}</td><td>${String(Math.round(a.qtd * 1e4) / 1e4).replace('.', ',')}</td><td><input class="campo-am" inputmode="decimal" data-anin="valor:${esc(a.ticker)}" value="${String(Math.round(a.valor * 100) / 100).replace('.', ',')}" style="width:90px;text-align:right"></td><td>${a.pctClasse === null ? '—' : p1(a.pctClasse)}</td><td>${a.nota === null ? '—' : a.nota}</td></tr>`; });
+        c.ativos.forEach((a) => { if (est.semZerados && !(a.qtd > 0) && !(a.valor > 0)) return; h += `<tr><td>${esc(a.ticker)} <a href="#" data-an="cart:rm:${esc(a.ticker)}" title="Remover da carteira">×</a></td><td><input class="campo-am" inputmode="decimal" data-anin="qtd:${esc(a.ticker)}" value="${String(Math.round(a.qtd * 1e4) / 1e4).replace('.', ',')}" style="width:70px;text-align:right"></td><td><input class="campo-am" inputmode="decimal" data-anin="valor:${esc(a.ticker)}" value="${String(Math.round(a.valor * 100) / 100).replace('.', ',')}" style="width:90px;text-align:right"></td><td>${a.pctClasse === null ? '—' : p1(a.pctClasse)}</td><td>${a.nota === null ? '—' : a.nota}</td></tr>`; });
         h += '</tbody></table></div>';
       }
     });
@@ -183,6 +192,19 @@
   // data-an="cart:cl:Classe" | "cart:comprar" | "calor:dia:AAAA-MM-DD" | "calor:esc:hist|mes" | "fluxo:f|d|g|m:Nome"
   function acao(C, v) {
     const p = v.split(':'), a = p[0], b = p[1], rest = p.slice(2).join(':');
+    if (a === 'cart' && b === 'zerados') { est.semZerados = !est.semZerados; C.render(); return true; }
+    if (a === 'cart' && b === 'rm') { if (confirm('Tirar ' + rest + ' da carteira? (as compras registradas ficam)')) { Ca().removerAtivo(C.E.dados, rest); est.cartMsg = rest + ' removido.'; C.mudou(); } return true; }
+    if (a === 'cart' && b === 'rmcl') { const m = Ca().removerClasse(C.E.dados, rest); est.cartMsg = m || 'Classe ' + rest + ' removida.'; m ? C.render() : C.mudou(); return true; }
+    if (a === 'cart' && b === 'novo') {
+      const D = C.E.dados, cl = C.$('#naCl').value.trim(), tk = C.$('#naTk').value.trim(), mt = ler(C.$('#naMt').value);
+      const existe = (D.carteira.classes || []).some((c) => c.classe.toLowerCase() === cl.toLowerCase());
+      if (!cl) { est.cartMsg = 'Escolha ou digite a classe.'; C.render(); return true; }
+      if (!existe && !Ca().definirMeta(D, cl, isFinite(mt) ? mt / 100 : 0)) { est.cartMsg = 'Meta inválida (0 a 100).'; C.render(); return true; }
+      let m = '';
+      if (tk) m = Ca().novoAtivo(D, { classe: cl, ticker: tk, qtd: ler(C.$('#naQt').value), valor: ler(C.$('#naVl').value) });
+      est.cartMsg = m || (tk ? tk.toUpperCase() + ' adicionado em ' + cl + '. A cotação entra na próxima atualização (botão da Carteira).' : 'Classe ' + cl + ' criada.');
+      C.mudou(); return true;
+    }
     if (a === 'cart' && b === 'cl') { est.cartAberta[rest] = est.cartAberta[rest] === false; C.render(); return true; }
     if (a === 'cart' && b === 'comprar') {
       const tk = C.$('#anTk').value, dt = C.$('#anDt').value, qt = ler(C.$('#anQt').value), vl = ler(C.$('#anVl').value), msg = C.$('#anMsg');
@@ -198,6 +220,8 @@
   }
   function entrada(C, el) {
     const k = el.dataset.anin || '';
+    if (k.indexOf('qtd:') === 0) { const x = ler(el.value); if (!isFinite(x) || x < 0 || !Ca().definirQtd(C.E.dados, k.slice(4), x)) { C.render(); return true; } C.mudou(); return true; }
+    if (k.indexOf('meta:') === 0) { const x = ler(el.value); if (!isFinite(x) || x < 0 || x > 100 || !Ca().definirMeta(C.E.dados, k.slice(5), x / 100)) { C.render(); return true; } C.mudou(); return true; }
     if (k.indexOf('valor:') === 0) {
       const x = ler(el.value);
       if (!isFinite(x) || x < 0 || !Ca().definirValor(C.E.dados, k.slice(6), x, C.E.hoje)) { C.render(); return true; }

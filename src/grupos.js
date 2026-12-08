@@ -70,11 +70,11 @@
   // Fila do Classificar: descrições sem grupo (consumo e assinatura), maiores primeiro
   function filaSemGrupo(dados, res) {
     const G = mod('Virada', 'virada.js').criarGrupos(dados), m = new Map();
-    res.base.g.forEach((b) => {
+    res.base.g.forEach((b, i) => {
       if (!b.ok || b.status === 2 || (b.tipo !== 'Consumo' && b.tipo !== 'Assinatura')) return;
       if (G.grupoDe(b.desc, b.obs) !== G0) return;
-      const k = norm(semParcela(b.desc)), x = m.get(k) || { descricao: semParcela(b.desc), vezes: 0, total: 0 };
-      x.vezes++; x.total += b.valor; m.set(k, x);
+      const k = norm(semParcela(b.desc)), x = m.get(k) || { descricao: semParcela(b.desc), vezes: 0, total: 0, linhas: [] };
+      x.vezes++; x.total += b.valor; x.linhas.push(i); m.set(k, x);
     });
     return [...m.values()].sort((a, b) => b.total - a.total);
   }
@@ -108,11 +108,17 @@
 
   // Mover só estes: grava "grupo: Destino" nas Observações (troca o anterior)
   const tirarGrupoManual = (obs) => { let o = String(obs || '').replace(/\s*;?\s*grupo\s*:\s*[^;]*/gi, '').trim(); if (o.startsWith(';')) o = o.slice(1).trim(); return o; };
+  // frm_RegrasGrupos "Sem uso": quantos lançamentos cada regra decide hoje (pela chave)
+  function usosDasRegras(dados) {
+    const n = new Map();
+    (dados.gastos || []).forEach((g) => { const k = chaveQueCasa(dados, g.desc); if (k) n.set(k, (n.get(k) || 0) + 1); });
+    return n;
+  }
   function moverLinhas(dados, linhas, grupo) {
     linhas.forEach((i) => { const g = dados.gastos[i]; if (!g) return; const o = tirarGrupoManual(g.obs); g.obs = (o === '' ? '' : o + '; ') + 'grupo: ' + grupo; });
   }
   function voltarARegra(dados, linhas) { linhas.forEach((i) => { const g = dados.gastos[i]; if (g) g.obs = tirarGrupoManual(g.obs); }); }
 
-  const api = { listaDeGrupos, minimoLetras, chaveQueCasa, salvarRegra, adicionarRegra, excluirRegra, previa, filaSemGrupo, explorar, moverLinhas, voltarARegra, tirarGrupoManual };
+  const api = { listaDeGrupos, minimoLetras, chaveQueCasa, salvarRegra, adicionarRegra, excluirRegra, previa, filaSemGrupo, explorar, usosDasRegras, moverLinhas, voltarARegra, tirarGrupoManual };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Grupos = api;
 })(typeof window !== 'undefined' ? window : globalThis);

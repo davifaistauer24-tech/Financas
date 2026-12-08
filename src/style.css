@@ -361,3 +361,4 @@ input[type=date].campo-am { width: 140px; }
 .ng label { min-width: 0; }
 .ng .seg .btn { min-width: 0; }
 .ng-data .btn { padding-left: 10px; padding-right: 10px; }
+.ng-sug button.on { background: color-mix(in srgb, var(--acento) 14%, var(--card)); }

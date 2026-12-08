@@ -4,7 +4,7 @@
   'use strict';
   const L_ = () => (typeof module !== 'undefined' && module.exports ? require('./liberdade.js') : root.Liberdade);
 
-  const ler = (s) => { s = String(s === undefined || s === null ? '' : s).trim().replace(/\s|R\$|%/g, ''); if (s === '') return NaN; if (s.includes(',')) s = s.replace(/\./g, '').replace(',', '.'); else if (/^\d{1,3}(\.\d{3})+$/.test(s)) s = s.replace(/\./g, ''); const n = Number(s); return isFinite(n) ? n : NaN; };
+  const ler = (s) => root.Motor.lerValor(s);
   const ev = (x) => typeof x === 'number' && isFinite(x);
   const n1 = (x) => (ev(x) ? x.toFixed(1).replace('.', ',') : '—');
   const txtNum = (x) => String(Math.round(x * 10000) / 10000).replace('.', ',');
