@@ -1127,3 +1127,5 @@ html[style*="color-scheme: dark"] { --fundo: color-mix(in srgb, var(--bg) 88%, #
 .pv-det { background: var(--card); border: 1px solid var(--borda-quadro); border-radius: 14px; padding: 12px 16px; } .pv-det summary { cursor: pointer; font-weight: 700; }
 @media (max-width: 640px) { .pv-hero { grid-template-columns: 1fr 1fr; } .pv-k.main { grid-column: 1 / -1; } .pv-k.main .pv-n { font-size: 32px; } }
 @media (prefers-reduced-motion: reduce) { .pv-draw, .pv-area, .pv-cone, .pv-pop, .pv-bar { animation: none; stroke-dashoffset: 0; } }
+
+.pj12-kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; margin-bottom: 10px; } .pj12-kpis .pv-k { box-shadow: none; background: var(--campo); border-color: var(--borda-campo); } .pj12-kpis .pv-k b { font-size: 19px; }

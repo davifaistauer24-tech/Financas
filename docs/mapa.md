@@ -34,7 +34,7 @@ Validação de tudo contra o Gastos.xlsm: tools/validar.js. Cotações: supabase
 | tela_estrat.js | TelaEstrat | Tela Estratificação (+ Explorar grupos, Regras de grupos e Classificar) — funcional, sem design final. Contexto C do app.js: { E, $, esc, brl, pct, MESES, nomeMes, mesCurto, dataBR, mudou, render }. | tela, acao, entrada, st | estrat |
 | previsao.js | Previsao | Previsão do fim do mês, dia a dia (porte de ModuloPrevisao.CalcularMeses, mês corrente) | serieMes, meses, fechados |  |
 | tela_previsao.js | TelaPrevisao | Tela Previsão (fim do mês dia a dia, meses fechados, Modelo do Ritmo) — porte de ModuloPrevisao, sem design final. | tela, entrada, acao, depois | prev |
-| tela_projecao.js | TelaProjecao | Tela Projeção (12 meses à frente) — funcional, sem design final. | tela, acao | proj |
+| tela_projecao.js | TelaProjecao | Tela Projeção (12 meses à frente) — funcional, sem design final. | tela, acao, resumo, depois | proj |
 | acertos.js | Acertos | Acertos: quem me deve / eu devo (porte de ModuloAcertos). Lógica pura sobre dados.acertos, dados.gastos e dados.ganhos. | RECEBER, PAGAR, ABERTO, PAGO, PERDOADO, falta, aberto, perdoadoTotal, textoNaConta, pessoas, novo, editar, quitar, perdoar, excluir, semGasto, precisavaDoGasto |  |
 | tela_acertos.js | TelaAcertos | Tela Acertos (Me devem / Eu devo / Pessoas) e Outras entradas — funcional, sem design final. | tela, acao, entrada, st | acertos |
 | desejos.js | Desejos | Lista de desejos (porte da aba Desejos): espera por faixa de preço, situação, "cabe?" e horas de trabalho. | calcular, esperaDias, PRI |  |
