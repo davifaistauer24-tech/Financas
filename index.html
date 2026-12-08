@@ -662,9 +662,10 @@ window.addEventListener('DOMContentLoaded', function () {
 
     // Assinaturas (cadastro): Nome | Frequência | Ativa? | Dia | | Essencial?
     const assinaturas = [];
-    linhas(aba('Assinaturas_Cadastro'), XLSX).slice(1).forEach((r) => {
+    const assL = linhas(aba('Assinaturas_Cadastro'), XLSX), assH = (assL[0] || []).map((x) => txt(x).trim().toLowerCase()), cIc = assH.indexOf('ícone (grade)'), cCo = assH.indexOf('cor (grade)');
+    assL.slice(1).forEach((r) => {
       const nome = txt(r[0]).trim();
-      if (nome) assinaturas.push({ nome, frequencia: txt(r[1]), ativa: txt(r[2]).trim() === 'Sim', dia: num(r[3]), inicio: mesTexto(r[4]), essencial: txt(r[5]).trim() });
+      if (nome) assinaturas.push({ nome, frequencia: txt(r[1]), ativa: txt(r[2]).trim() === 'Sim', dia: num(r[3]), inicio: mesTexto(r[4]), essencial: txt(r[5]).trim(), categoria: cIc >= 0 ? txt(r[cIc]).trim() : '', cor: cCo >= 0 ? +r[cCo] || 0 : 0 });
     });
     // Preços por vigência (Assinaturas_Config): Nome | Valor | Vigência (aaaa-mm)
     const assinaturasConfig = [];
@@ -5255,6 +5256,59 @@ window.addEventListener('DOMContentLoaded', function () {
   else root.PlanejarPct = api;
 })(typeof window !== 'undefined' ? window : globalThis);
 
+// Ícone e cor de caixinhas e assinaturas (porte de ModuloIconesCx e ModuloIconesAss): mesma escolha automática por
+// palavras do nome, paleta fixa de 8 cores e escolha manual (caixinha.icone/cor; assinatura.categoria/cor).
+// O desenho dos ícones (hoje emoji) muda no redesenho; as chaves e cores são as da planilha.
+(function (root) {
+  'use strict';
+  const PALETA = [['Azul', '#2F6FD0'], ['Rosa', '#C93A64'], ['Roxo', '#6A4CB8'], ['Verde', '#2E8B57'], ['Laranja', '#C77C12'], ['Vermelho', '#C0392B'], ['Turquesa', '#1C8C93'], ['Ardósia', '#4B6170']];
+  const ICONES = { casa: ['🏠', 'Casa'], carro: ['🚗', 'Carro'], aviao: ['✈️', 'Viagem'], sol: ['☀️', 'Praia / verão'], globo: ['🌎', 'Mundo'], escudo: ['🛡️', 'Proteção / emergência'], coracao: ['❤️', 'Coração / casal'], familia: ['👨‍👩‍👧', 'Família'],
+    pessoas: ['👥', 'Pessoas / amigos'], saude: ['🩺', 'Saúde'], estudo: ['📚', 'Estudo'], trabalho: ['💼', 'Trabalho'], celular: ['📱', 'Celular / eletrônicos'], jogo: ['🎮', 'Jogos / lazer'], camera: ['📷', 'Fotos'], musica: ['🎵', 'Música / shows'],
+    cafe: ['☕', 'Café / saídas'], carrinho: ['🛒', 'Compras'], loja: ['🏬', 'Loja'], etiqueta: ['🏷️', 'Presentes'], banco: ['🏦', 'Banco / guardar'], cartao: ['💳', 'Cartão'], raio: ['⚡', 'Turbo'], bandeira: ['🚩', 'Meta'] };
+  const semAc = (s) => String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
+  const cor = (n) => PALETA[(n >= 1 && n <= 8 ? n : 8) - 1][1];
+  function corDoNome(nome) { let s = 0; for (let k = 1; k <= nome.length; k++) s = (s + nome.charCodeAt(k - 1) * k) % 9973; return (s % 8) + 1; }
+  const REGRAS = [['emerg', 'escudo', 6], ['turbo', 'raio', 5], ['viag|ferias|intercamb|passage|mochil', 'aviao', 1], ['praia|verao|litoral', 'sol', 7], ['carro|moto|veicul|ipva|combust|gasolina|auto ', 'carro', 3],
+    ['casa|apto|apart|imovel|reforma|mudanca|aluguel|lar ', 'casa', 4], ['+|&|casal|namor|casament|alice', 'coracao', 2], ['familia|filho|bebe', 'familia', 4], ['saude|medic|dentist|academia|terapia|remedio', 'saude', 7],
+    ['estud|curso|facul|livro|conhec|educ|concurso|idioma|ingles|frances', 'estudo', 3], ['celular|computador|notebook| pc |eletron|tecnolog|setup', 'celular', 8], ['jogo|game|steam|console|lazer|diversao', 'jogo', 1],
+    ['presente|natal|aniver', 'etiqueta', 2], ['mercado|compra|feira', 'carrinho', 5], ['pet|gato|cachorro|veterin', 'coracao', 5], ['music|show|festival|instrument', 'musica', 3], ['foto|camera', 'camera', 8],
+    ['trabalho|empresa|negocio|empreend', 'trabalho', 8], ['cafe|restaurante|saida|role', 'cafe', 5]];
+  // CxVisualAuto + escolha manual
+  function caixinha(cx) {
+    const s = ' ' + semAc(cx.nome) + ' '; let chave = '', n = 0;
+    for (const [p, c, k] of REGRAS) if (p.split('|').some((w) => w && s.includes(w))) { chave = c; n = k; break; }
+    if (!chave) {
+      if (/^sim/i.test(cx.emerg || '')) { chave = 'escudo'; n = 6; }
+      else { const t = semAc(cx.tipo); chave = t === 'consumo' ? 'carrinho' : t === 'saldo' ? 'banco' : (+cx.meta > 0 ? 'bandeira' : 'banco'); n = corDoNome(cx.nome || ''); }
+    }
+    if (cx.icone && ICONES[cx.icone]) chave = cx.icone;
+    if (cx.cor >= 1 && cx.cor <= 8) n = cx.cor;
+    return { chave, icone: ICONES[chave][0], nomeIcone: ICONES[chave][1], nCor: n, cor: cor(n) };
+  }
+  const CAT = { 'Vídeo': ['🎬', 2], 'Música': ['🎵', 7], Academia: ['🏋️', 5], Nuvem: ['☁️', 1], Trabalho: ['💼', 8], IA: ['🤖', 3], Jogos: ['🎮', 4], Leitura: ['📖', 6], 'Internet e celular': ['📶', 1], Seguro: ['🛡️', 8], Comida: ['🍔', 5], Compras: ['🛍️', 1], Transporte: ['🚌', 8], Estudo: ['🎓', 4], 'Saúde': ['🩺', 6] };
+  const BASE = ('netflix=Vídeo;prime video=Vídeo;disney=Vídeo;hbo=Vídeo; max =Vídeo;globoplay=Vídeo;paramount=Vídeo;apple tv=Vídeo;star+=Vídeo;crunchyroll=Vídeo;youtube=Vídeo;mubi=Vídeo;telecine=Vídeo;pluto=Vídeo;claro tv=Vídeo;sky=Vídeo;dazn=Vídeo;premiere=Vídeo;' +
+    'spotify=Música;deezer=Música;apple music=Música;youtube music=Música;amazon music=Música;tidal=Música;soundcloud=Música;gympass=Academia;wellhub=Academia;totalpass=Academia;smart fit=Academia;smartfit=Academia;academia=Academia;bluefit=Academia;bodytech=Academia;crossfit=Academia;' +
+    'icloud=Nuvem;google one=Nuvem;dropbox=Nuvem;onedrive=Nuvem;google drive=Nuvem;mega =Nuvem;microsoft 365=Trabalho;office=Trabalho;notion=Trabalho;canva=Trabalho;adobe=Trabalho;linkedin=Trabalho;zoom=Trabalho;' +
+    'chatgpt=IA;openai=IA;claude=IA;anthropic=IA;copilot=IA;gemini=IA;midjourney=IA;perplexity=IA;game pass=Jogos;xbox=Jogos;playstation=Jogos;ps plus=Jogos;psn=Jogos;nintendo=Jogos;steam=Jogos;ea play=Jogos;ubisoft=Jogos;geforce=Jogos;' +
+    'kindle=Leitura;audible=Leitura;skeelo=Leitura;ubook=Leitura;scribd=Leitura;leiturinha=Leitura;jornal=Leitura;revista=Leitura;internet=Internet e celular;fibra=Internet e celular;vivo=Internet e celular;claro=Internet e celular; tim =Internet e celular;oi fibra=Internet e celular;celular=Internet e celular;plano de dados=Internet e celular;' +
+    'seguro=Seguro;porto=Seguro;ifood=Comida;rappi=Comida;ze delivery=Comida;amazon prime=Compras;prime=Compras;mercado livre=Compras;meli=Compras;shopee=Compras;uber=Transporte;99 =Transporte;sem parar=Transporte;veloe=Transporte;conectcar=Transporte;' +
+    'duolingo=Estudo;alura=Estudo;udemy=Estudo;coursera=Estudo;babbel=Estudo;curso=Estudo;plano de saude=Saúde;unimed=Saúde;odonto=Saúde;dentista=Saúde;terapia=Saúde').split(';').map((x) => x.split('='));
+  function corDoNomeAss(s) { let h = 0; for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) % 9973; return Math.abs(h); }
+  // AssVisualFinal: categoria pela palavra mais longa do nome; escolha manual (categoria/cor) por cima
+  function assinatura(nome, a) {
+    const t = ' ' + semAc(nome) + ' '; let cat = '', melhor = 0;
+    BASE.forEach(([k, c]) => { if (t.includes(k) && k.length > melhor) { melhor = k.length; cat = c; } });
+    let ic = '🏷️', n = 1 + (corDoNomeAss(nome) % 8);
+    if (cat) { ic = CAT[cat][0]; n = CAT[cat][1]; } else cat = 'Assinatura';
+    if (a && a.categoria) { cat = a.categoria; const c = CAT[cat]; ic = c ? c[0] : '🏷️'; n = c ? c[1] : 8; }
+    if (a && a.cor >= 1 && a.cor <= 8) n = a.cor;
+    return { categoria: cat, icone: ic, nCor: n, cor: cor(n) };
+  }
+  const CATEGORIAS = Object.keys(CAT).concat(['Assinatura']);
+  const api = { caixinha, assinatura, PALETA, ICONES, CATEGORIAS, cor };
+  if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Icones = api;
+})(typeof window !== 'undefined' ? window : globalThis);
+
 // Tela de Caixinhas: abas Caixinhas (cadastro, saldo, meta, ajustes), Aportes (marcar a transferência dela e a sua), Planejar % e o gasto pago por caixinha.
 // Porte da parte de operação do frm_GerenciarCaixinhas (clsPaginaCaixinhas, clsAjustesCaixinhas, clsQuadroAportes, clsPlanejarPct).
 // Recebe o contexto C do app.js: { E, $, esc, brl, pct, MESES, nomeMes, mesCurto, dataBR, mudou, render }.
@@ -5322,7 +5376,8 @@ window.addEventListener('DOMContentLoaded', function () {
     h += '<div class="cx-grade">' + S.itens.map((i) => {
       const consumo = i.tipo === 'Consumo', saldo = i.tipo === 'Saldo', st = S.statusMeta(i), dias = S.diasDoSaldo(i);
       const sel = t.sel === i.nome ? ' sel' : '', hojeV = S.parte(i.hoje, i.hojeDela);
-      return `<div class="cx-card${sel}" data-cx="sel:${esc(i.nome)}"><div class="cx-n">${esc(i.nome)}<span class="etq">${esc(i.tipo || 'Reserva?')}</span>${i.emerg ? '<span class="etq">emergência</span>' : ''}</div>
+      const vi = Icones.caixinha((C.E.dados.caixinhas || []).find((x) => x.nome === i.nome) || { nome: i.nome, tipo: i.tipo, meta: i.meta });
+      return `<div class="cx-card${sel}" data-cx="sel:${esc(i.nome)}" style="border-left:4px solid ${vi.cor}"><div class="cx-n"><span title="${esc(vi.nomeIcone)}">${vi.icone}</span> ${esc(i.nome)}<span class="etq">${esc(i.tipo || 'Reserva?')}</span>${i.emerg ? '<span class="etq">emergência</span>' : ''}</div>
         <div class="cx-v">${i.temSaldo ? brl(hojeV) : '<span class="ruim">sem saldo</span>'}</div>
         <div class="det">${i.temSaldo ? (i.soGuardado ? 'só o guardado' : 'app ' + C.dataBR(i.saldoEm).slice(0, 5)) + ' · ' + (dias <= 0 ? 'hoje' : dias + ' d') + (dias > Cx.DIAS_VELHO ? ' ⚠' : '') : 'digite o saldo do app'}${i.hojeDela > 0.5 ? ' · dela ' + brl(i.hojeDela) : ''}</div>
         <div class="det">${saldo ? 'livre guardado' : brl(i.aporte[0]) + ' em ' + C.mesCurto(mes0) + (i.aporteProj[0] ? ' (previsto)' : ' ✓') + ' · ' + Cx.pctTexto(S.pct(i, mes0))}${st ? ' · ' + ['', 'meta batida', 'no ritmo', 'atrasada'][st] : ''}</div>${barra(C, S, i)}</div>`;
@@ -5550,7 +5605,8 @@ window.addEventListener('DOMContentLoaded', function () {
       <h2 style="margin-top:4px">Parte da Alice</h2>
       <div class="lado"><label>Como ela aporta<select name="dm">${opt(0, 'Não tem', i.delaModo === 0)}${opt(1, 'Mesmo % que o meu', i.delaModo === 1)}${opt(2, '% próprio da renda dela', i.delaModo === 2)}${opt(3, 'R$ fixo por mês', i.delaModo === 3)}</select></label>
       <label>Valor (% ou R$)<input name="dv" inputmode="decimal" value="${i.delaModo === 2 ? txtNum(i.delaValor * 100) : i.delaModo === 3 ? txtNum(i.delaValor) : ''}"></label></div>
-      <label>Desde (mês)<input name="dd" type="month" value="${i.delaDesde || ''}"></label>${botoes()}</form>`, (f) => {
+      <label>Desde (mês)<input name="dd" type="month" value="${i.delaDesde || ''}"></label>
+      ${(() => { const r = (C.E.dados.caixinhas || []).find((x) => x.nome === i.nome) || {}, v = Icones.caixinha(r); return `<h2 style="margin-top:4px">Ícone e cor</h2><div class="lado"><label>Ícone<select name="ic">${opt('', 'automático (' + v.icone + ' ' + v.nomeIcone + ')', !r.icone)}${Object.keys(Icones.ICONES).map((k) => opt(k, Icones.ICONES[k][0] + ' ' + Icones.ICONES[k][1], r.icone === k)).join('')}</select></label><label>Cor<select name="co">${opt(0, 'automática', !(r.cor >= 1))}${Icones.PALETA.map((p, n) => opt(n + 1, p[0], r.cor === n + 1)).join('')}</select></label></div>`; })()}${botoes()}</form>`, (f) => {
       let tx = f.get('taxa').trim() === '' ? NaN : ler(f.get('taxa')), tem = f.get('taxa').trim() !== '';
       if (tem && (!isFinite(tx) || tx < 0 || tx >= 50)) { alert('Rende ao ano: digite em % já sem IR, ex.: 11,5 (vazio = o geral).'); return false; }
       const modo = +f.get('dm'); let dv = 0;
@@ -5560,6 +5616,7 @@ window.addEventListener('DOMContentLoaded', function () {
       Cx.salvarTipo(S, i, f.get('tipo')); Cx.salvarCustoVida(S, i, f.get('cv')); Cx.salvarEmergencia(S, i, f.get('em') === 'on'); Cx.salvarTaxa(S, i, tem, tx);
       if (tem && !o.rendimento) { Cx.definirTaxa(C.E.dados, 0); Cx.definirRendimento(C.E.dados, true); }        // taxa própria só vale com o rendimento ligado
       Cx.salvarDela(S, i, modo, dv, f.get('dd') || '');
+      { const r = (C.E.dados.caixinhas || []).find((x) => x.nome === i.nome); if (r) { r.icone = String(f.get('ic') || ''); r.cor = +f.get('co') || null; } }
       msg(C, 'Ajustes de ' + i.nome + ' salvos.'); C.mudou();
     });
   }
@@ -9534,7 +9591,10 @@ window.addEventListener('DOMContentLoaded', function () {
     h += '</section>';
     const tm = temaAtual(), nomesT = Object.keys((E.dados && E.dados.temas) || {});
     if (nomesT.length) h += `<section class="painel"><h2>Tema</h2><p>As cores vêm da aba Temas da planilha. Na planilha: ${esc(E.dados.tema || '—')}.</p>
-      <select class="campo" id="selTema">${nomesT.map((n) => `<option${n === tm.nome ? ' selected' : ''}>${esc(n)}</option>`).join('')}</select></section>`;
+      <select class="campo" id="selTema">${nomesT.map((n) => `<option${n === tm.nome ? ' selected' : ''}>${esc(n)}</option>`).join('')}</select>
+      <details style="margin-top:8px"><summary>Editar cores de "${esc(tm.nome)}"</summary><div class="lado" style="flex-wrap:wrap">${Object.keys(PAPEIS).map((p) => `<label style="min-width:130px">${p.replace('_', ' ')}<input type="color" data-tema="${p}" value="${/^#[0-9a-f]{6}$/i.test((tm.t || {})[p] || '') ? tm.t[p] : '#888888'}"></label>`).join('')}</div>
+      <label>Modo <select data-tema="modo"><option value="claro"${(tm.t || {}).modo !== 'escuro' ? ' selected' : ''}>claro</option><option value="escuro"${(tm.t || {}).modo === 'escuro' ? ' selected' : ''}>escuro</option></select></label>
+      <div class="seg"><button class="btn" data-temaacao="copiar">Copiar como tema novo</button>${nomesT.length > 1 ? '<button class="btn" data-temaacao="apagar">Apagar este tema</button>' : ''}</div></details></section>`;
     const mr = E.dados && E.dados.modeloRitmo;
     h += `<section class="painel"><h2>Sobre esta versão (v0.2)</h2><p>Calcula como a planilha: cascata (Painel mensal), plano futuro, orçamento congelado, Ritmo completo (fases, Projeção, Modelo do Ritmo com a faixa P10–P90 e as trocas de fase pela previsão), custo de vida, "na conta" e o painel Cartões e conta (pagar por compra, crédito, conferência com o banco e com o app do cartão, Pago automático).</p>
       <p>Conferido contra o Gastos.xlsm de 07/12/2026: 0 diferenças no Painel_Mensal, na Distribuição, no Ritmo, na Projeção e no Pago dos cartões; mesma faixa do fim do mês e mesmos cartões do Consolidado.</p>
@@ -9662,7 +9722,7 @@ window.addEventListener('DOMContentLoaded', function () {
     const l = Auto.listarAssinaturas(E.dados, E.hoje);
     if (!Array.isArray(E.dados.assinaturasConfig)) return '<section class="painel"><h2>Assinaturas</h2><p>Importe o Gastos.xlsm de novo para trazer os preços das assinaturas.</p></section>';
     const ativas = l.filter((x) => x.ativa), tot = ativas.reduce((s, x) => s + x.valor / Auto.INTERVALO[x.frequencia] * 1, 0);
-    const linha = (x) => `<div class="item" data-ass="${x.idx}"><div class="d"><div>${esc(x.nome)}${x.ativa ? '' : '<span class="etq">desativada</span>'}</div><div>${esc(x.frequencia)} · dia ${x.dia}${x.ativa && x.proxima ? ' · próxima ' + dataBR(x.proxima) : ''}</div></div><div class="v">${brl2(x.valor)}</div></div>`;
+    const linha = (x) => `<div class="item" data-ass="${x.idx}"><div class="d"><div>${(() => { const v = Icones.assinatura(x.nome, E.dados.assinaturas[x.idx]); return `<span style="color:${v.cor}">${v.icone}</span> `; })()}${esc(x.nome)}${x.ativa ? '' : '<span class="etq">desativada</span>'}</div><div>${esc(x.frequencia)} · dia ${x.dia}${x.ativa && x.proxima ? ' · próxima ' + dataBR(x.proxima) : ''}</div></div><div class="v">${brl2(x.valor)}</div></div>`;
     return `<section class="painel"><h2>Assinaturas</h2><p>O app lança sozinho as assinaturas ativas do mês atual até 12 meses à frente (como o Atualizar da planilha). ${ativas.length} ativas · ${brl2(tot)} por mês em média.</p>
       <div class="lista" style="padding:0 4px">${ativas.map(linha).join('')}${l.filter((x) => !x.ativa).map(linha).join('')}</div>
       <div class="seg" style="margin-top:8px"><button class="btn pri" id="btAssNova">+ Nova assinatura</button></div></section>`;
@@ -9680,6 +9740,7 @@ window.addEventListener('DOMContentLoaded', function () {
       ${novo ? `<label>Frequência<select name="freq">${FREQS.map((f) => `<option>${f}</option>`).join('')}</select></label>` : `<div class="det">${esc(c.frequencia)}</div>`}
       <div class="lado"><label>Valor (R$)<input name="valor" inputmode="decimal" ${novo ? 'required' : ''} value="${valor === '' ? '' : String(valor).replace('.', ',')}"></label>
       ${novo || reativar ? `<label>${reativar ? 'Próxima cobrança' : '1ª cobrança'}<input name="primeira" type="date" required value="${sug}"></label>` : `<label>Dia da cobrança<input name="dia" type="number" min="1" max="31" value="${c.dia || 1}"></label>`}</div>
+      ${novo ? '' : (() => { const v = Icones.assinatura(c.nome, c); return `<div class="lado"><label>Ícone (categoria)<select name="categoria"><option value="">automático (${esc(v.categoria)})</option>${Icones.CATEGORIAS.map((k) => `<option${c.categoria === k ? ' selected' : ''}>${k}</option>`).join('')}</select></label><label>Cor<select name="cor"><option value="0">automática</option>${Icones.PALETA.map((p, i) => `<option value="${i + 1}"${c.cor === i + 1 ? ' selected' : ''}>${p[0]}</option>`).join('')}</select></label></div>`; })()}
       ${novo ? '' : '<div class="det">Valor novo vale a partir do mês atual; o dia muda os lançamentos do mês atual em diante.</div>'}
       ${reativar && prev >= E.hoje ? `<div class="det">Pelo ciclo antigo, a próxima cobrança seria em ${dataBR(prev)}.</div>` : ''}
       <div class="botoes">${novo || reativar ? '' : '<button type="button" class="btn perigo" id="btDesativar">Desativar</button>'}<button type="button" class="btn" id="btCancelar">Cancelar</button><button class="btn pri">${reativar ? 'Reativar' : 'Salvar'}</button></div></form>`;
@@ -9702,6 +9763,7 @@ window.addEventListener('DOMContentLoaded', function () {
         const nome = String(f.get('nome')).trim();
         if (nome !== c.nome && !confirm('Renomear "' + c.nome + '" para "' + nome + '"? O nome muda no cadastro, nos preços e em todos os lançamentos (histórico inclusive).')) return;
         r = Auto.editarAssinatura(E.dados, c.nome, { nome, valor: isFinite(v) ? v : undefined, dia: f.get('dia') }, E.hoje);
+        if (r.ok) { const a = E.dados.assinaturas.find((x) => x.nome === nome); if (a) { a.categoria = String(f.get('categoria') || ''); a.cor = +f.get('cor') || 0; } }
       }
       if (!r.ok) { alert(r.erro); return; }
       d.close(); mudou();
@@ -9752,7 +9814,7 @@ window.addEventListener('DOMContentLoaded', function () {
   document.addEventListener('click', async (ev) => {
     const tt = ev.target.closest('[data-tmes],[data-tcard]');
     if (tt) { E.tendSel = tt.dataset.tmes || tt.dataset.tcard; render(); return; }
-    const t = ev.target.closest('[data-cx],[data-ass],[data-plan],[data-ctdif],[data-selp],[data-pacao],[data-ct],[data-ctaba],[data-ctop],[data-pg],[data-dir],[data-an],[data-es],[data-pa],[data-co],[data-cot],[data-pv],[data-ini],[data-ac],[data-ds],[data-ap],[data-pl],[data-cv],[data-irmes],[data-ano],[data-ir],[data-mes],[data-lista],[data-filtro],[data-gasto],[data-renda],[data-ajuste],[data-pago],[data-acao],#fecharAviso,#ctMsg,button');
+    const t = ev.target.closest('[data-cx],[data-ass],[data-plan],[data-ctdif],[data-selp],[data-pacao],[data-ct],[data-ctaba],[data-ctop],[data-pg],[data-dir],[data-an],[data-es],[data-pa],[data-temaacao],[data-co],[data-cot],[data-pv],[data-ini],[data-ac],[data-ds],[data-ap],[data-pl],[data-cv],[data-irmes],[data-ano],[data-ir],[data-mes],[data-lista],[data-filtro],[data-gasto],[data-renda],[data-ajuste],[data-pago],[data-acao],#fecharAviso,#ctMsg,button');
     if (!t) return;
     if (t.id === 'fecharAviso') { avisoTxt = ''; render(); return; }
     if (t.id === 'ctMsg') { E.ct.msg = ''; render(); return; }
@@ -9764,6 +9826,12 @@ window.addEventListener('DOMContentLoaded', function () {
     if (t.dataset.cx) { if (TelaCaixinhas.acao(ctxVirada(), t.dataset.cx, t)) return; }
     if (t.dataset.vir) { TelaVirada.acao(ctxVirada(), t.dataset.vir); return; }
     if (t.dataset.ass !== undefined) { abrirAssinatura(+t.dataset.ass); return; }
+    if (t.dataset.temaacao) {
+      ev.preventDefault(); const tm = temaAtual(), T = E.dados.temas;
+      if (t.dataset.temaacao === 'copiar') { const nome = prompt('Nome do tema novo:', tm.nome + ' (meu)'); if (nome && !T[nome]) { T[nome] = JSON.parse(JSON.stringify(tm.t || {})); try { localStorage.setItem(CHAVE_TEMA, nome); } catch (e) { /* */ } } }
+      else if (t.dataset.temaacao === 'apagar' && Object.keys(T).length > 1 && confirm('Apagar o tema "' + tm.nome + '"?')) { delete T[tm.nome]; try { localStorage.removeItem(CHAVE_TEMA); } catch (e) { /* */ } if (E.dados.tema === tm.nome) E.dados.tema = Object.keys(T)[0]; }
+      salvarLocal(); agendarEnvio(); aplicarTema(); render(); return;
+    }
     if (t.dataset.ini) { ev.preventDefault(); TelaInicio.acao(ctxVirada(), t.dataset.ini); return; }
     if (t.dataset.pv) { ev.preventDefault(); if (TelaPrevisao.acao(ctxVirada(), t.dataset.pv)) return; }
     if (t.dataset.cot) { ev.preventDefault(); if (t.dataset.cot === 'hist') E.cot = { hist: true }; atualizarCotacoes(false); return; }
@@ -9861,6 +9929,7 @@ window.addEventListener('DOMContentLoaded', function () {
     if (ev.target.dataset && ev.target.dataset.lbin) { TelaLiberdade.entrada(ctxVirada(), ev.target); return; }
     if (ev.target.id === 'ctConta' && ev.target.value.trim()) conferirConta(true);
     if (ev.target.id === 'ctApp' && ev.target.value.trim()) conferirApp(true);
+    if (ev.target.dataset && ev.target.dataset.tema) { const tm = temaAtual(); if (tm.t) { tm.t[ev.target.dataset.tema] = ev.target.value; salvarLocal(); agendarEnvio(); aplicarTema(); render(); } return; }
     if (ev.target.id === 'selTema') { try { localStorage.setItem(CHAVE_TEMA, ev.target.value); } catch (e) { /* */ } aplicarTema(); render(); }
     if (ev.target.id === 'arqXlsm' && ev.target.files[0]) { const f = ev.target.files[0]; ev.target.value = ''; importarXlsm(f); }
     if (ev.target.id === 'arqJson' && ev.target.files[0]) restaurarBackup(ev.target.files[0]);

@@ -855,7 +855,10 @@
     h += '</section>';
     const tm = temaAtual(), nomesT = Object.keys((E.dados && E.dados.temas) || {});
     if (nomesT.length) h += `<section class="painel"><h2>Tema</h2><p>As cores vêm da aba Temas da planilha. Na planilha: ${esc(E.dados.tema || '—')}.</p>
-      <select class="campo" id="selTema">${nomesT.map((n) => `<option${n === tm.nome ? ' selected' : ''}>${esc(n)}</option>`).join('')}</select></section>`;
+      <select class="campo" id="selTema">${nomesT.map((n) => `<option${n === tm.nome ? ' selected' : ''}>${esc(n)}</option>`).join('')}</select>
+      <details style="margin-top:8px"><summary>Editar cores de "${esc(tm.nome)}"</summary><div class="lado" style="flex-wrap:wrap">${Object.keys(PAPEIS).map((p) => `<label style="min-width:130px">${p.replace('_', ' ')}<input type="color" data-tema="${p}" value="${/^#[0-9a-f]{6}$/i.test((tm.t || {})[p] || '') ? tm.t[p] : '#888888'}"></label>`).join('')}</div>
+      <label>Modo <select data-tema="modo"><option value="claro"${(tm.t || {}).modo !== 'escuro' ? ' selected' : ''}>claro</option><option value="escuro"${(tm.t || {}).modo === 'escuro' ? ' selected' : ''}>escuro</option></select></label>
+      <div class="seg"><button class="btn" data-temaacao="copiar">Copiar como tema novo</button>${nomesT.length > 1 ? '<button class="btn" data-temaacao="apagar">Apagar este tema</button>' : ''}</div></details></section>`;
     const mr = E.dados && E.dados.modeloRitmo;
     h += `<section class="painel"><h2>Sobre esta versão (v0.2)</h2><p>Calcula como a planilha: cascata (Painel mensal), plano futuro, orçamento congelado, Ritmo completo (fases, Projeção, Modelo do Ritmo com a faixa P10–P90 e as trocas de fase pela previsão), custo de vida, "na conta" e o painel Cartões e conta (pagar por compra, crédito, conferência com o banco e com o app do cartão, Pago automático).</p>
       <p>Conferido contra o Gastos.xlsm de 07/12/2026: 0 diferenças no Painel_Mensal, na Distribuição, no Ritmo, na Projeção e no Pago dos cartões; mesma faixa do fim do mês e mesmos cartões do Consolidado.</p>
@@ -983,7 +986,7 @@
     const l = Auto.listarAssinaturas(E.dados, E.hoje);
     if (!Array.isArray(E.dados.assinaturasConfig)) return '<section class="painel"><h2>Assinaturas</h2><p>Importe o Gastos.xlsm de novo para trazer os preços das assinaturas.</p></section>';
     const ativas = l.filter((x) => x.ativa), tot = ativas.reduce((s, x) => s + x.valor / Auto.INTERVALO[x.frequencia] * 1, 0);
-    const linha = (x) => `<div class="item" data-ass="${x.idx}"><div class="d"><div>${esc(x.nome)}${x.ativa ? '' : '<span class="etq">desativada</span>'}</div><div>${esc(x.frequencia)} · dia ${x.dia}${x.ativa && x.proxima ? ' · próxima ' + dataBR(x.proxima) : ''}</div></div><div class="v">${brl2(x.valor)}</div></div>`;
+    const linha = (x) => `<div class="item" data-ass="${x.idx}"><div class="d"><div>${(() => { const v = Icones.assinatura(x.nome, E.dados.assinaturas[x.idx]); return `<span style="color:${v.cor}">${v.icone}</span> `; })()}${esc(x.nome)}${x.ativa ? '' : '<span class="etq">desativada</span>'}</div><div>${esc(x.frequencia)} · dia ${x.dia}${x.ativa && x.proxima ? ' · próxima ' + dataBR(x.proxima) : ''}</div></div><div class="v">${brl2(x.valor)}</div></div>`;
     return `<section class="painel"><h2>Assinaturas</h2><p>O app lança sozinho as assinaturas ativas do mês atual até 12 meses à frente (como o Atualizar da planilha). ${ativas.length} ativas · ${brl2(tot)} por mês em média.</p>
       <div class="lista" style="padding:0 4px">${ativas.map(linha).join('')}${l.filter((x) => !x.ativa).map(linha).join('')}</div>
       <div class="seg" style="margin-top:8px"><button class="btn pri" id="btAssNova">+ Nova assinatura</button></div></section>`;
@@ -1001,6 +1004,7 @@
       ${novo ? `<label>Frequência<select name="freq">${FREQS.map((f) => `<option>${f}</option>`).join('')}</select></label>` : `<div class="det">${esc(c.frequencia)}</div>`}
       <div class="lado"><label>Valor (R$)<input name="valor" inputmode="decimal" ${novo ? 'required' : ''} value="${valor === '' ? '' : String(valor).replace('.', ',')}"></label>
       ${novo || reativar ? `<label>${reativar ? 'Próxima cobrança' : '1ª cobrança'}<input name="primeira" type="date" required value="${sug}"></label>` : `<label>Dia da cobrança<input name="dia" type="number" min="1" max="31" value="${c.dia || 1}"></label>`}</div>
+      ${novo ? '' : (() => { const v = Icones.assinatura(c.nome, c); return `<div class="lado"><label>Ícone (categoria)<select name="categoria"><option value="">automático (${esc(v.categoria)})</option>${Icones.CATEGORIAS.map((k) => `<option${c.categoria === k ? ' selected' : ''}>${k}</option>`).join('')}</select></label><label>Cor<select name="cor"><option value="0">automática</option>${Icones.PALETA.map((p, i) => `<option value="${i + 1}"${c.cor === i + 1 ? ' selected' : ''}>${p[0]}</option>`).join('')}</select></label></div>`; })()}
       ${novo ? '' : '<div class="det">Valor novo vale a partir do mês atual; o dia muda os lançamentos do mês atual em diante.</div>'}
       ${reativar && prev >= E.hoje ? `<div class="det">Pelo ciclo antigo, a próxima cobrança seria em ${dataBR(prev)}.</div>` : ''}
       <div class="botoes">${novo || reativar ? '' : '<button type="button" class="btn perigo" id="btDesativar">Desativar</button>'}<button type="button" class="btn" id="btCancelar">Cancelar</button><button class="btn pri">${reativar ? 'Reativar' : 'Salvar'}</button></div></form>`;
@@ -1023,6 +1027,7 @@
         const nome = String(f.get('nome')).trim();
         if (nome !== c.nome && !confirm('Renomear "' + c.nome + '" para "' + nome + '"? O nome muda no cadastro, nos preços e em todos os lançamentos (histórico inclusive).')) return;
         r = Auto.editarAssinatura(E.dados, c.nome, { nome, valor: isFinite(v) ? v : undefined, dia: f.get('dia') }, E.hoje);
+        if (r.ok) { const a = E.dados.assinaturas.find((x) => x.nome === nome); if (a) { a.categoria = String(f.get('categoria') || ''); a.cor = +f.get('cor') || 0; } }
       }
       if (!r.ok) { alert(r.erro); return; }
       d.close(); mudou();
@@ -1073,7 +1078,7 @@
   document.addEventListener('click', async (ev) => {
     const tt = ev.target.closest('[data-tmes],[data-tcard]');
     if (tt) { E.tendSel = tt.dataset.tmes || tt.dataset.tcard; render(); return; }
-    const t = ev.target.closest('[data-cx],[data-ass],[data-plan],[data-ctdif],[data-selp],[data-pacao],[data-ct],[data-ctaba],[data-ctop],[data-pg],[data-dir],[data-an],[data-es],[data-pa],[data-co],[data-cot],[data-pv],[data-ini],[data-ac],[data-ds],[data-ap],[data-pl],[data-cv],[data-irmes],[data-ano],[data-ir],[data-mes],[data-lista],[data-filtro],[data-gasto],[data-renda],[data-ajuste],[data-pago],[data-acao],#fecharAviso,#ctMsg,button');
+    const t = ev.target.closest('[data-cx],[data-ass],[data-plan],[data-ctdif],[data-selp],[data-pacao],[data-ct],[data-ctaba],[data-ctop],[data-pg],[data-dir],[data-an],[data-es],[data-pa],[data-temaacao],[data-co],[data-cot],[data-pv],[data-ini],[data-ac],[data-ds],[data-ap],[data-pl],[data-cv],[data-irmes],[data-ano],[data-ir],[data-mes],[data-lista],[data-filtro],[data-gasto],[data-renda],[data-ajuste],[data-pago],[data-acao],#fecharAviso,#ctMsg,button');
     if (!t) return;
     if (t.id === 'fecharAviso') { avisoTxt = ''; render(); return; }
     if (t.id === 'ctMsg') { E.ct.msg = ''; render(); return; }
@@ -1085,6 +1090,12 @@
     if (t.dataset.cx) { if (TelaCaixinhas.acao(ctxVirada(), t.dataset.cx, t)) return; }
     if (t.dataset.vir) { TelaVirada.acao(ctxVirada(), t.dataset.vir); return; }
     if (t.dataset.ass !== undefined) { abrirAssinatura(+t.dataset.ass); return; }
+    if (t.dataset.temaacao) {
+      ev.preventDefault(); const tm = temaAtual(), T = E.dados.temas;
+      if (t.dataset.temaacao === 'copiar') { const nome = prompt('Nome do tema novo:', tm.nome + ' (meu)'); if (nome && !T[nome]) { T[nome] = JSON.parse(JSON.stringify(tm.t || {})); try { localStorage.setItem(CHAVE_TEMA, nome); } catch (e) { /* */ } } }
+      else if (t.dataset.temaacao === 'apagar' && Object.keys(T).length > 1 && confirm('Apagar o tema "' + tm.nome + '"?')) { delete T[tm.nome]; try { localStorage.removeItem(CHAVE_TEMA); } catch (e) { /* */ } if (E.dados.tema === tm.nome) E.dados.tema = Object.keys(T)[0]; }
+      salvarLocal(); agendarEnvio(); aplicarTema(); render(); return;
+    }
     if (t.dataset.ini) { ev.preventDefault(); TelaInicio.acao(ctxVirada(), t.dataset.ini); return; }
     if (t.dataset.pv) { ev.preventDefault(); if (TelaPrevisao.acao(ctxVirada(), t.dataset.pv)) return; }
     if (t.dataset.cot) { ev.preventDefault(); if (t.dataset.cot === 'hist') E.cot = { hist: true }; atualizarCotacoes(false); return; }
@@ -1182,6 +1193,7 @@
     if (ev.target.dataset && ev.target.dataset.lbin) { TelaLiberdade.entrada(ctxVirada(), ev.target); return; }
     if (ev.target.id === 'ctConta' && ev.target.value.trim()) conferirConta(true);
     if (ev.target.id === 'ctApp' && ev.target.value.trim()) conferirApp(true);
+    if (ev.target.dataset && ev.target.dataset.tema) { const tm = temaAtual(); if (tm.t) { tm.t[ev.target.dataset.tema] = ev.target.value; salvarLocal(); agendarEnvio(); aplicarTema(); render(); } return; }
     if (ev.target.id === 'selTema') { try { localStorage.setItem(CHAVE_TEMA, ev.target.value); } catch (e) { /* */ } aplicarTema(); render(); }
     if (ev.target.id === 'arqXlsm' && ev.target.files[0]) { const f = ev.target.files[0]; ev.target.value = ''; importarXlsm(f); }
     if (ev.target.id === 'arqJson' && ev.target.files[0]) restaurarBackup(ev.target.files[0]);

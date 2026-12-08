@@ -65,7 +65,8 @@
     h += '<div class="cx-grade">' + S.itens.map((i) => {
       const consumo = i.tipo === 'Consumo', saldo = i.tipo === 'Saldo', st = S.statusMeta(i), dias = S.diasDoSaldo(i);
       const sel = t.sel === i.nome ? ' sel' : '', hojeV = S.parte(i.hoje, i.hojeDela);
-      return `<div class="cx-card${sel}" data-cx="sel:${esc(i.nome)}"><div class="cx-n">${esc(i.nome)}<span class="etq">${esc(i.tipo || 'Reserva?')}</span>${i.emerg ? '<span class="etq">emergência</span>' : ''}</div>
+      const vi = Icones.caixinha((C.E.dados.caixinhas || []).find((x) => x.nome === i.nome) || { nome: i.nome, tipo: i.tipo, meta: i.meta });
+      return `<div class="cx-card${sel}" data-cx="sel:${esc(i.nome)}" style="border-left:4px solid ${vi.cor}"><div class="cx-n"><span title="${esc(vi.nomeIcone)}">${vi.icone}</span> ${esc(i.nome)}<span class="etq">${esc(i.tipo || 'Reserva?')}</span>${i.emerg ? '<span class="etq">emergência</span>' : ''}</div>
         <div class="cx-v">${i.temSaldo ? brl(hojeV) : '<span class="ruim">sem saldo</span>'}</div>
         <div class="det">${i.temSaldo ? (i.soGuardado ? 'só o guardado' : 'app ' + C.dataBR(i.saldoEm).slice(0, 5)) + ' · ' + (dias <= 0 ? 'hoje' : dias + ' d') + (dias > Cx.DIAS_VELHO ? ' ⚠' : '') : 'digite o saldo do app'}${i.hojeDela > 0.5 ? ' · dela ' + brl(i.hojeDela) : ''}</div>
         <div class="det">${saldo ? 'livre guardado' : brl(i.aporte[0]) + ' em ' + C.mesCurto(mes0) + (i.aporteProj[0] ? ' (previsto)' : ' ✓') + ' · ' + Cx.pctTexto(S.pct(i, mes0))}${st ? ' · ' + ['', 'meta batida', 'no ritmo', 'atrasada'][st] : ''}</div>${barra(C, S, i)}</div>`;
@@ -293,7 +294,8 @@
       <h2 style="margin-top:4px">Parte da Alice</h2>
       <div class="lado"><label>Como ela aporta<select name="dm">${opt(0, 'Não tem', i.delaModo === 0)}${opt(1, 'Mesmo % que o meu', i.delaModo === 1)}${opt(2, '% próprio da renda dela', i.delaModo === 2)}${opt(3, 'R$ fixo por mês', i.delaModo === 3)}</select></label>
       <label>Valor (% ou R$)<input name="dv" inputmode="decimal" value="${i.delaModo === 2 ? txtNum(i.delaValor * 100) : i.delaModo === 3 ? txtNum(i.delaValor) : ''}"></label></div>
-      <label>Desde (mês)<input name="dd" type="month" value="${i.delaDesde || ''}"></label>${botoes()}</form>`, (f) => {
+      <label>Desde (mês)<input name="dd" type="month" value="${i.delaDesde || ''}"></label>
+      ${(() => { const r = (C.E.dados.caixinhas || []).find((x) => x.nome === i.nome) || {}, v = Icones.caixinha(r); return `<h2 style="margin-top:4px">Ícone e cor</h2><div class="lado"><label>Ícone<select name="ic">${opt('', 'automático (' + v.icone + ' ' + v.nomeIcone + ')', !r.icone)}${Object.keys(Icones.ICONES).map((k) => opt(k, Icones.ICONES[k][0] + ' ' + Icones.ICONES[k][1], r.icone === k)).join('')}</select></label><label>Cor<select name="co">${opt(0, 'automática', !(r.cor >= 1))}${Icones.PALETA.map((p, n) => opt(n + 1, p[0], r.cor === n + 1)).join('')}</select></label></div>`; })()}${botoes()}</form>`, (f) => {
       let tx = f.get('taxa').trim() === '' ? NaN : ler(f.get('taxa')), tem = f.get('taxa').trim() !== '';
       if (tem && (!isFinite(tx) || tx < 0 || tx >= 50)) { alert('Rende ao ano: digite em % já sem IR, ex.: 11,5 (vazio = o geral).'); return false; }
       const modo = +f.get('dm'); let dv = 0;
@@ -303,6 +305,7 @@
       Cx.salvarTipo(S, i, f.get('tipo')); Cx.salvarCustoVida(S, i, f.get('cv')); Cx.salvarEmergencia(S, i, f.get('em') === 'on'); Cx.salvarTaxa(S, i, tem, tx);
       if (tem && !o.rendimento) { Cx.definirTaxa(C.E.dados, 0); Cx.definirRendimento(C.E.dados, true); }        // taxa própria só vale com o rendimento ligado
       Cx.salvarDela(S, i, modo, dv, f.get('dd') || '');
+      { const r = (C.E.dados.caixinhas || []).find((x) => x.nome === i.nome); if (r) { r.icone = String(f.get('ic') || ''); r.cor = +f.get('co') || null; } }
       msg(C, 'Ajustes de ' + i.nome + ' salvos.'); C.mudou();
     });
   }

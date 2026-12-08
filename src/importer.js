@@ -303,9 +303,10 @@
 
     // Assinaturas (cadastro): Nome | Frequência | Ativa? | Dia | | Essencial?
     const assinaturas = [];
-    linhas(aba('Assinaturas_Cadastro'), XLSX).slice(1).forEach((r) => {
+    const assL = linhas(aba('Assinaturas_Cadastro'), XLSX), assH = (assL[0] || []).map((x) => txt(x).trim().toLowerCase()), cIc = assH.indexOf('ícone (grade)'), cCo = assH.indexOf('cor (grade)');
+    assL.slice(1).forEach((r) => {
       const nome = txt(r[0]).trim();
-      if (nome) assinaturas.push({ nome, frequencia: txt(r[1]), ativa: txt(r[2]).trim() === 'Sim', dia: num(r[3]), inicio: mesTexto(r[4]), essencial: txt(r[5]).trim() });
+      if (nome) assinaturas.push({ nome, frequencia: txt(r[1]), ativa: txt(r[2]).trim() === 'Sim', dia: num(r[3]), inicio: mesTexto(r[4]), essencial: txt(r[5]).trim(), categoria: cIc >= 0 ? txt(r[cIc]).trim() : '', cor: cCo >= 0 ? +r[cCo] || 0 : 0 });
     });
     // Preços por vigência (Assinaturas_Config): Nome | Valor | Vigência (aaaa-mm)
     const assinaturasConfig = [];
