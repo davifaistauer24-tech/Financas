@@ -31,7 +31,7 @@
   const E = {
     dados: null, res: null, hoje: hojeISO(), mes: null, aba: 'painel', lista: 'gastos', filtro: 'tudo', busca: '',
     supa: null, usuario: null, baseRemota: null, pendente: false, statusSync: 'só neste aparelho',
-    ct: { aba: 'BTG', sel: {}, app: {}, conta: '', msg: '' }, dir: (() => { try { return localStorage.getItem(CHAVE_DIR) || 'grupos'; } catch (e) { return 'grupos'; } })(),
+    ct: { aba: 'BTG', sel: {}, app: {}, conta: '', msg: '' }, dir: (() => { try { const d = localStorage.getItem(CHAVE_DIR); return !d || d === 'fluxo' ? 'grupos' : d; } catch (e) { return 'grupos'; } })(),
   };
 
   function dadosVazios() {
@@ -287,7 +287,7 @@
     { k: 'extrato', t: 'Extrato', raiz: 'lancamentos', telas: ['lancamentos'] },
     { k: 'planejar', t: 'Planejar', raiz: 'planejar', telas: ['planejar', 'plano', 'cartoes', 'caixinhas', 'virada', 'assin', 'planej', 'acertos', 'desejos'] },
     { k: 'patrimonio', t: 'Patrimônio', raiz: 'patrimonio', telas: ['patrimonio', 'carteira', 'aporte', 'corr', 'saude', 'liberdade'] },
-    { k: 'analises', t: 'Análises', raiz: 'analises', telas: ['analises', 'mensal', 'fluxo', 'calor', 'estrat', 'prev', 'proj', 'cv'] },
+    { k: 'analises', t: 'Análises', raiz: 'analises', telas: ['analises', 'mensal', 'calor', 'estrat', 'prev', 'proj', 'cv'] },
   ];
   const RAIZES = ['painel', 'lancamentos', 'planejar', 'patrimonio', 'analises', 'mais', 'config'];
   const TITULOS = { painel: 'Hoje', lancamentos: 'Extrato', planejar: 'Planejar', patrimonio: 'Patrimônio', analises: 'Análises', mais: 'Mais', config: 'Configurações',
@@ -329,7 +329,7 @@
         ['Compromissos', [['assin', 'repetir', ass], ['planej', 'cal', pla], ['acertos', 'pessoas', ac], ['desejos', 'estrela', des]]]],
       patrimonio: [['Investimentos', [['carteira', 'pizza', car], ['aporte', 'moeda', () => ({ v: '', s: 'quanto comprar de cada ativo' })], ['corr', 'rede', () => ({ v: '', s: 'risco e diversificação' })]]],
         ['Metas', [['saude', 'coracao', sau], ['liberdade', 'voo', lib]]]],
-      analises: [['Mês a mês', [['mensal', 'tabela', () => ({ v: '', s: 'renda, gastos e sobra de cada mês' })], ['fluxo', 'fluxo', () => ({ v: '', s: 'de onde veio e para onde foi' })], ['calor', 'calor', () => ({ v: '', s: 'em que dias o dinheiro sai' })]]],
+      analises: [['Mês a mês', [['mensal', 'tabela', () => ({ v: '', s: 'renda, gastos e sobra de cada mês' })], ['calor', 'calor', () => ({ v: '', s: 'em que dias o dinheiro sai' })]]],
         ['Hábitos', [['estrat', 'camadas', () => ({ v: '', s: 'grupos, Pareto, carro e regras' })], ['cv', 'casa', cv]]],
         ['Futuro', [['prev', 'lupa', prev], ['proj', 'futuro', proj]]]],
     };
@@ -443,7 +443,6 @@
     else if (E.aba === 'liberdade') corpo += TelaLiberdade.tela(ctxVirada());
     else if (E.aba === 'carteira') corpo += TelaAnalises.carteira(ctxVirada());
     else if (E.aba === 'calor') corpo += TelaAnalises.calor(ctxVirada());
-    else if (E.aba === 'fluxo') corpo += TelaAnalises.fluxo(ctxVirada());
     else if (E.aba === 'estrat') corpo += TelaEstrat.tela(ctxVirada());
     else if (E.aba === 'prev') corpo += TelaPrevisao.tela(ctxVirada());
     else if (E.aba === 'proj') corpo += TelaProjecao.tela(ctxVirada());
@@ -456,7 +455,7 @@
     else if (E.aba === 'planej') corpo += TelaPlanejados.tela(ctxVirada());
     else if (E.aba === 'cv') corpo += TelaCV.tela(ctxVirada());
     else { E.aba = 'painel'; corpo += E.res ? telaPainel() : ''; }
-    const comMes = E.aba === 'painel' || E.aba === 'lancamentos' || E.aba === 'fluxo';
+    const comMes = E.aba === 'painel' || E.aba === 'lancamentos';
     const titulo = E.aba === 'painel' ? (E.mes === mh ? 'Hoje' : nomeMes(E.mes)) : TITULOS[E.aba] || '';
     const esq = E.aba === 'painel' && E.mes !== mh ? `<button class="voltar" data-mes="0">${ICN.voltar}Hoje</button>` : raiz ? `<h1>${esc(titulo)}</h1>` : `<button class="voltar" data-voltar="1">${ICN.voltar}${esc(nomeVoltar())}</button>`;
     const dir = (comMes ? seletorMes() : '') + (raiz && E.aba !== 'config' ? `<button class="ic-bt so-cel" data-ir="config" aria-label="Configurações">${ICN.config}</button>` : '');
@@ -553,7 +552,7 @@
     h += cartaoProjecao();
     h += '</div>';
     // gráficos lado a lado
-    h += `<div class="hoje-graf${rt || lp ? '' : ' so-dir'}${['parcelas', 'plano', 'fluxo', 'saude', 'pareto', 'marcos', 'mc', 'risco'].includes(E.dir) ? ' larga' : ''}"><div class="g-ritmo">`;
+    h += `<div class="hoje-graf${rt || lp ? '' : ' so-dir'}${['parcelas', 'plano', 'saude', 'pareto', 'marcos', 'mc', 'risco'].includes(E.dir) ? ' larga' : ''}"><div class="g-ritmo">`;
     if (rt) {
       const diaFim = rt.corrente ? +E.hoje.slice(8, 10) : rt.dias, real = rt.real[diaFim], marco = rt.linhaFase[rt.dias];
       let pil = '';
@@ -705,7 +704,7 @@
   // Área da direita com seletor (Na conta | Grupos | Renda | Parcelas | Plano)
   function areaDireita(mes, lp, rm, orc) {
     const R = E.res, mesHoje = E.hoje.slice(0, 7);
-    const ops = [['naconta', 'Na conta'], ['grupos', 'Grupos'], ['parcelas', 'Parcelas'], ['plano', 'Plano futuro'], ['calor', 'Calor'], ['fluxo', 'Fluxo'], ['carteira', 'Carteira'], ['saude', 'Saúde'], ['pareto', 'Pareto'], ['marcos', 'Marcos'], ['mc', 'Monte Carlo'], ['risco', 'Risco'], ['notas', 'Notas']];
+    const ops = [['naconta', 'Na conta'], ['grupos', 'Grupos'], ['parcelas', 'Parcelas'], ['plano', 'Plano futuro'], ['calor', 'Calor'], ['carteira', 'Carteira'], ['saude', 'Saúde'], ['pareto', 'Pareto'], ['marcos', 'Marcos'], ['mc', 'Monte Carlo'], ['risco', 'Risco'], ['notas', 'Notas']];
     if (!ops.some((o) => o[0] === E.dir)) E.dir = 'grupos';
     let h = `<div class="painel"><div class="seg-dir">${ops.map(([k, t]) => `<button data-dir="${k}" class="${E.dir === k ? 'ativo' : ''}">${t}</button>`).join('')}</div>`;
     if (E.dir === 'naconta') {
@@ -1440,7 +1439,7 @@
       requestAnimationFrame(() => { const el = $('.g-dir'); if (!el) return; const r = el.getBoundingClientRect(); if (r.top < 0 || r.top > window.innerHeight * 0.4) el.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' }); });
       return;
     }
-    if (t.dataset.irmes) { E.mes = t.dataset.irmes; if (E.aba !== 'painel' && E.aba !== 'lancamentos' && E.aba !== 'fluxo') E.aba = 'painel'; render(); return; }
+    if (t.dataset.irmes) { E.mes = t.dataset.irmes; if (E.aba !== 'painel' && E.aba !== 'lancamentos') E.aba = 'painel'; render(); return; }
     if (t.dataset.ano) { E.mes = (+E.mes.slice(0, 4) + +t.dataset.ano) + E.mes.slice(4); render(); return; }
     if (t.dataset.voltar) { voltar(); return; }
     if (t.dataset.ir) { ev.preventDefault(); E.aba = t.dataset.ir; render(); window.scrollTo(0, 0); return; }

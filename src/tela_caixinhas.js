@@ -158,22 +158,40 @@
       if (p) { const x = ler(p.value); if (isFinite(x) && Math.abs(x - Math.round(r.pct * 1000) / 10) > 0.0001) { r.pct = x / 100; r.pctEd = true; } }
     });
   }
+  function apCard(C, S, Cx, r, n) {
+    const { esc } = C, mudou = r.feito !== r.feito0, eu = r.tipo === 'eu', atras = r.mes < S.cur && !r.feito;
+    const it = S.itens.find((x) => x.nome === r.nome), vi = Icones.caixinha((C.E.dados.caixinhas || []).find((x) => x.nome === r.nome) || { nome: r.nome, tipo: it && it.tipo, meta: it && it.meta });
+    const pct = eu ? (r.mes >= S.cur ? `<label class="ap-pct"><input class="campo" size="3" inputmode="decimal" data-cxin="app:${n}" value="${String(Math.round(r.pct * 1000) / 10).replace('.', ',')}">%</label>` : `<span class="ap-pct">${Cx.pctTexto(r.pct)}</span>`) : '';
+    return `<div class="ap-c${r.feito ? ' feito' : ''}${atras ? ' atras' : ''}${mudou ? ' mud' : ''}" style="--cor:${vi.cor}">
+      <div class="ap-t"><span class="ap-ic">${vi.icone}</span><div class="ap-nm"><b>${esc(r.nome)}</b><small>${eu ? 'Sua parte' : 'Parte da Alice'} · ${C.mesCurto(r.mes)}</small></div>${pct}</div>
+      <div class="ap-m"><label>Valor<input class="campo" size="8" inputmode="decimal" data-cxin="apv:${n}" value="${txtNum(r.valor)}"></label><label>Data<input class="campo" type="date" data-cxin="apd:${n}" value="${r.data || ''}"></label>
+        <button class="ap-ok${r.feito ? ' on' : ''}" data-cx="marca:${n}">${r.feito ? '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8.5l3.2 3.2L13 4.8" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>' + (mudou ? 'Marcado' : 'Feito') : eu ? 'Transferi' : 'Ela depositou'}</button></div>
+      ${r.prev > 0 && Math.abs(r.valor - r.prev) > 0.004 ? `<small class="ap-pv">previsto ${brl2(C, r.prev)}</small>` : ''}</div>`;
+  }
   function abaAportes(C, S) {
-    const { esc } = C, t = T(C), Cx = X();
+    const { esc, brl } = C, t = T(C), Cx = X(); ppBrl = brl;
     if (!t.ap) t.ap = linhasAportes(C, S);
-    const hoje = S.cur, feitos = t.ap.filter((r) => r.mes === hoje && r.feito).length, doMes = t.ap.filter((r) => r.mes === hoje).length, atras = t.ap.filter((r) => r.mes < hoje && !r.feito).length;
-    let h = `<div class="sub">Este mês: ${feitos} de ${doMes} ${doMes === 1 ? 'feito' : 'feitos'}${atras ? ' · ' + atras + (atras === 1 ? ' mês passado sem marcar' : ' meses passados sem marcar') : ''}. Marque quando transferir (o aporte só vira lançamento aí), ajuste % (vale do mês em diante), valor e data, e Grave.</div>`;
-    if (!t.ap.length) return h + '<p class="det">Nenhum aporte previsto nem lançado nestes meses.</p>';
-    h += '<div class="rolar"><table class="cx-ap"><tr><th>Mês</th><th>Caixinha</th><th>Quem</th><th>%</th><th>Previsto</th><th>Feito</th><th>Valor</th><th>Data</th><th>Situação</th></tr>';
-    t.ap.forEach((r, n) => {
-      const mudou = r.feito !== r.feito0, sit = mudou ? (r.feito ? 'marcar ao gravar' : 'desmarcar ao gravar') : r.sit;
-      const cls = mudou ? 'dest' : r.feito ? 'ok' : r.sit === 'não marcado' ? 'ruim' : '';
-      const pctCel = r.tipo === 'eu' ? (r.mes >= S.cur ? `<input class="campo" size="4" data-cxin="app:${n}" value="${String(Math.round(r.pct * 1000) / 10).replace('.', ',')}">` : Cx.pctTexto(r.pct)) : '–';
-      h += `<tr class="${r.mes < S.cur ? 'passado' : ''}"><td>${C.mesCurto(r.mes)}</td><td>${esc(r.nome)}</td><td>${r.tipo === 'eu' ? 'Eu' : 'Alice'}</td><td>${pctCel}</td><td>${r.prev > 0 ? brl2(C, r.prev) : '–'}</td>
-        <td><button class="cx-marca${r.feito ? ' on' : ''}" data-cx="marca:${n}" aria-label="${r.tipo === 'eu' ? 'Transferi' : 'Ela depositou'}">${r.feito ? '☑' : '☐'}</button></td>
-        <td><input class="campo" size="8" inputmode="decimal" data-cxin="apv:${n}" value="${txtNum(r.valor)}"></td><td><input class="campo" type="date" data-cxin="apd:${n}" value="${r.data || ''}"></td><td class="${cls}">${esc(sit)}</td></tr>`;
-    });
-    return h + '</table></div><div class="seg" style="margin-top:8px"><button class="btn pri" data-cx="ap:gravar">Gravar</button><button class="btn" data-cx="ap:desfazer">Desfazer</button></div>';
+    const vis = t.apVis || 'atual', cur = S.cur;
+    const doMes = t.ap.filter((r) => r.mes === cur), feitos = doMes.filter((r) => r.feito).length, atras = t.ap.filter((r) => r.mes < cur && !r.feito).length, prox = t.ap.filter((r) => r.mes > cur).length;
+    const totP = doMes.reduce((a, r) => a + (r.prev || r.valor), 0), totF = doMes.filter((r) => r.feito).reduce((a, r) => a + r.valor, 0);
+    const pctF = totP > 0 ? Math.min(100, totF / totP * 100) : (doMes.length && feitos === doMes.length ? 100 : 0);
+    const pill = (k, tx, extra) => `<button class="${vis === k ? 'sel' : ''}" data-cx="ap:vis:${k}">${tx}${extra || ''}</button>`;
+    let h = `<div class="ap"><div class="ap-hero"><div><span class="rot">Aportes de ${C.mesCurto(cur)}</span><b class="ap-big"><span data-ppid="apf" data-ppn="${Math.round(totF * 100) / 100}">${brl(totF)}</span><small> de ${brl(totP)}</small></b></div>
+      <div class="ap-cont ${doMes.length && feitos === doMes.length ? 'ok' : ''}">${feitos}/${doMes.length}<small>${feitos === doMes.length && doMes.length ? 'tudo feito' : 'feitos'}</small></div>
+      <div class="ap-prog"><i ${'style="width:' + ppAnt('apb') + '%" data-ppid="apb" data-ppv="width:' + Math.round(pctF * 10) / 10 + '"'}></i></div></div>
+      <div class="ap-pills">${pill('atual', 'Mês atual')}${pill('prox', 'Próximos', prox ? ` <em>${prox}</em>` : '')}${pill('hist', 'Histórico', atras ? ` <em class="ruim">${atras}</em>` : '')}</div>`;
+    const sel = t.ap.map((r, n) => ({ r, n })).filter(({ r }) => (vis === 'atual' ? r.mes === cur : vis === 'prox' ? r.mes > cur : r.mes < cur));
+    if (!sel.length) h += `<p class="ap-vazio">${vis === 'atual' ? 'Nenhum aporte previsto neste mês.' : vis === 'prox' ? 'Nada previsto adiante.' : 'Sem aportes anteriores.'}</p>`;
+    else {
+      const meses = [...new Set(sel.map(({ r }) => r.mes))].sort((a, b) => (vis === 'hist' ? b.localeCompare(a) : a.localeCompare(b)));
+      meses.forEach((m) => {
+        const L = sel.filter(({ r }) => r.mes === m), nf = L.filter(({ r }) => r.feito).length;
+        if (vis !== 'atual') h += `<div class="ap-mes"><b>${C.mesCurto(m)}</b><span class="${nf === L.length ? 'ok' : 'ruim'}">${nf}/${L.length}</span></div>`;
+        h += `<div class="ap-lista">${L.map(({ r, n }) => apCard(C, S, Cx, r, n)).join('')}</div>`;
+      });
+    }
+    const nMud = t.ap.filter((r) => r.feito !== r.feito0).length;
+    return h + `<div class="pp-rod"><span>${nMud ? nMud + (nMud === 1 ? ' marcação nova' : ' marcações novas') : 'ajuste, marque e grave'}</span><button class="btn" data-cx="ap:desfazer">Desfazer</button><button class="btn pri" data-cx="ap:gravar">Gravar</button></div><img class="pp-gancho" alt="" src="${PP_GIF}" onload="TelaCaixinhas.ppFim()"></div>`;
   }
   function gravarAportes(C) {
     const t = T(C), Cx = X(); lerAportesDoDom(C);
@@ -495,6 +513,7 @@
     if (a.startsWith('sel:')) { const n = a.slice(4); t.sel = t.sel === n ? '' : n; C.render(); return true; }
     if (a.startsWith('pp:')) { ppAcao(C, a.slice(3)); return true; }
     if (a.startsWith('marca:')) { lerAportesDoDom(C); const r = t.ap[+a.slice(6)]; r.feito = !r.feito; if (r.feito && !r.data) r.data = C.E.hoje; C.render(); return true; }
+    if (a.startsWith('ap:vis:')) { lerAportesDoDom(C); t.apVis = a.slice(7); C.render(); return true; }
     if (a === 'ap:gravar') { gravarAportes(C); return true; }
     if (a === 'ap:desfazer') { t.ap = null; msg(C, 'Voltou ao que está gravado.'); C.render(); return true; }
     S = carregar(C);

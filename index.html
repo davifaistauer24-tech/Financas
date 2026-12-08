@@ -1098,6 +1098,28 @@ html[style*="color-scheme: dark"] { --fundo: color-mix(in srgb, var(--bg) 88%, #
 @media (max-width: 640px) { .pp-rod { bottom: calc(76px + env(safe-area-inset-bottom, 0px)); } .pp-row { padding: 8px 10px; gap: 4px 8px; } .pp-hero, .pp-card { padding: 12px; } .pp { padding-bottom: 90px; } }
 .pp-ren b { white-space: nowrap; }
 @media (max-width: 640px) { .pp-cp { grid-template-columns: minmax(0, 1fr) auto 40px; gap: 2px 10px; padding: 5px 0; } .pp-cp span { grid-area: 1 / 1; font-weight: 600; } .pp-cp b { grid-area: 1 / 2; } .pp-cp small { grid-area: 1 / 3; } .pp-cp .pp-tr { grid-area: 2 / 1 / 3 / 4; } }
+
+/* ===== v0.22 Aportes ===== */
+.ap { display: grid; gap: 12px; grid-template-columns: minmax(0, 1fr); padding-bottom: 70px; }
+.ap-hero { display: grid; grid-template-columns: 1fr auto; gap: 10px 14px; align-items: end; background: var(--card); border: 1px solid var(--borda-quadro); border-radius: 14px; padding: 14px 16px; box-shadow: var(--sombra); }
+.ap-big { display: block; font-size: 30px; line-height: 1.1; font-weight: 800; letter-spacing: -.02em; font-variant-numeric: tabular-nums; } .ap-big small { font-size: 14px; font-weight: 600; color: var(--sub); letter-spacing: 0; }
+.ap-cont { text-align: center; font-size: 26px; font-weight: 800; line-height: 1; } .ap-cont small { display: block; font-size: 12px; font-weight: 600; color: var(--sub); margin-top: 3px; } .ap-cont.ok { color: var(--bom); }
+.ap-prog { grid-column: 1 / -1; height: 10px; border-radius: 6px; background: color-mix(in srgb, var(--txt) 9%, var(--card)); overflow: hidden; } .ap-prog i { display: block; height: 100%; border-radius: 6px; background: var(--bom); transition: width .8s cubic-bezier(.3, 1.2, .4, 1); }
+.ap-pills { display: inline-flex; justify-self: start; padding: 3px; gap: 2px; border-radius: 99px; background: var(--campo); border: 1px solid var(--borda-campo); }
+.ap-pills button { border: 0; background: transparent; color: var(--sub); font: inherit; font-size: 13px; font-weight: 700; padding: 5px 14px; border-radius: 99px; cursor: pointer; transition: background .2s, color .2s; } .ap-pills button.sel { background: var(--acento); color: #fff; }
+.ap-pills em { font-style: normal; font-size: 11px; padding: 0 6px; border-radius: 99px; background: color-mix(in srgb, var(--txt) 12%, transparent); margin-left: 3px; } .ap-pills em.ruim { background: var(--ruim); color: #fff; }
+.ap-mes { display: flex; justify-content: space-between; align-items: baseline; font-size: 14px; margin: 4px 2px -4px; } .ap-mes span { font-size: 12.5px; font-weight: 700; } .ap-mes .ok { color: var(--bom); } .ap-mes .ruim { color: var(--ruim); }
+.ap-lista { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 10px; }
+.ap-c { background: var(--card); border: 1px solid var(--borda-quadro); border-left: 4px solid var(--cor, var(--acento)); border-radius: 12px; padding: 10px 12px; display: grid; gap: 8px; transition: border-color .25s, box-shadow .25s, background .25s; }
+.ap-c.feito { background: color-mix(in srgb, var(--bom) 8%, var(--card)); } .ap-c.atras { border-color: var(--ruim); border-left-color: var(--ruim); } .ap-c.mud { box-shadow: 0 0 0 2px color-mix(in srgb, var(--acento) 25%, transparent); }
+.ap-t { display: flex; align-items: center; gap: 9px; } .ap-ic { font-size: 22px; width: 34px; height: 34px; display: grid; place-items: center; border-radius: 10px; background: color-mix(in srgb, var(--cor, var(--acento)) 16%, var(--card)); flex: 0 0 auto; }
+.ap-nm { min-width: 0; flex: 1; } .ap-nm b { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .ap-nm small { color: var(--sub); font-size: 12.5px; }
+.ap-pct { font-weight: 800; font-size: 14px; display: inline-flex; align-items: center; gap: 2px; } .ap-pct .campo { width: 48px; padding: 4px 6px; text-align: center; min-height: 30px; }
+.ap-m { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr) auto; gap: 8px; align-items: end; } .ap-m label { display: grid; gap: 2px; font-size: 11.5px; color: var(--sub); font-weight: 600; } .ap-m .campo { width: 100%; min-width: 0; padding: 6px 8px; font-size: 13.5px; min-height: 36px; }
+.ap-ok { display: inline-flex; align-items: center; gap: 5px; height: 36px; padding: 0 14px; border-radius: 10px; border: 1.5px solid var(--acento); background: transparent; color: var(--acento); font: inherit; font-weight: 800; font-size: 13.5px; cursor: pointer; white-space: nowrap; transition: background .2s, color .2s, transform .12s; }
+.ap-ok:active { transform: scale(.94); } .ap-ok.on { background: var(--bom); border-color: var(--bom); color: #fff; } .ap-ok svg { width: 15px; height: 15px; animation: gpEntra .3s both; }
+.ap-pv { color: var(--sub); font-size: 12px; margin-top: -4px; } .ap-vazio { color: var(--sub); text-align: center; padding: 26px 0; }
+@media (max-width: 640px) { .ap-m { grid-template-columns: 1fr 1fr; } .ap-ok { grid-column: 1 / -1; justify-content: center; } .ap-lista { grid-template-columns: 1fr; } .ap-big { font-size: 26px; } .ap .pp-rod { bottom: calc(76px + env(safe-area-inset-bottom, 0px)); } }
 </style>
 <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js" defer></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js" defer></script>
@@ -1109,7 +1131,7 @@ html[style*="color-scheme: dark"] { --fundo: color-mix(in srgb, var(--bg) 88%, #
 <dialog id="dlg"></dialog>
 <script>
 window.addEventListener('DOMContentLoaded', function () {
-window.VERSAO_APP = 'v0.21 · 08/12 05:42';
+window.VERSAO_APP = 'v0.22 · 08/12 05:44';
 // Ferramentas comuns dos gráficos do app: curva suave, linha vertical que segue o mouse/dedo com os valores,
 // dica flutuante (data-tip) e animações de entrada. Sem dependência do resto do app.
 (function (root) {
@@ -6394,22 +6416,40 @@ window.VERSAO_APP = 'v0.21 · 08/12 05:42';
       if (p) { const x = ler(p.value); if (isFinite(x) && Math.abs(x - Math.round(r.pct * 1000) / 10) > 0.0001) { r.pct = x / 100; r.pctEd = true; } }
     });
   }
+  function apCard(C, S, Cx, r, n) {
+    const { esc } = C, mudou = r.feito !== r.feito0, eu = r.tipo === 'eu', atras = r.mes < S.cur && !r.feito;
+    const it = S.itens.find((x) => x.nome === r.nome), vi = Icones.caixinha((C.E.dados.caixinhas || []).find((x) => x.nome === r.nome) || { nome: r.nome, tipo: it && it.tipo, meta: it && it.meta });
+    const pct = eu ? (r.mes >= S.cur ? `<label class="ap-pct"><input class="campo" size="3" inputmode="decimal" data-cxin="app:${n}" value="${String(Math.round(r.pct * 1000) / 10).replace('.', ',')}">%</label>` : `<span class="ap-pct">${Cx.pctTexto(r.pct)}</span>`) : '';
+    return `<div class="ap-c${r.feito ? ' feito' : ''}${atras ? ' atras' : ''}${mudou ? ' mud' : ''}" style="--cor:${vi.cor}">
+      <div class="ap-t"><span class="ap-ic">${vi.icone}</span><div class="ap-nm"><b>${esc(r.nome)}</b><small>${eu ? 'Sua parte' : 'Parte da Alice'} · ${C.mesCurto(r.mes)}</small></div>${pct}</div>
+      <div class="ap-m"><label>Valor<input class="campo" size="8" inputmode="decimal" data-cxin="apv:${n}" value="${txtNum(r.valor)}"></label><label>Data<input class="campo" type="date" data-cxin="apd:${n}" value="${r.data || ''}"></label>
+        <button class="ap-ok${r.feito ? ' on' : ''}" data-cx="marca:${n}">${r.feito ? '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8.5l3.2 3.2L13 4.8" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>' + (mudou ? 'Marcado' : 'Feito') : eu ? 'Transferi' : 'Ela depositou'}</button></div>
+      ${r.prev > 0 && Math.abs(r.valor - r.prev) > 0.004 ? `<small class="ap-pv">previsto ${brl2(C, r.prev)}</small>` : ''}</div>`;
+  }
   function abaAportes(C, S) {
-    const { esc } = C, t = T(C), Cx = X();
+    const { esc, brl } = C, t = T(C), Cx = X(); ppBrl = brl;
     if (!t.ap) t.ap = linhasAportes(C, S);
-    const hoje = S.cur, feitos = t.ap.filter((r) => r.mes === hoje && r.feito).length, doMes = t.ap.filter((r) => r.mes === hoje).length, atras = t.ap.filter((r) => r.mes < hoje && !r.feito).length;
-    let h = `<div class="sub">Este mês: ${feitos} de ${doMes} ${doMes === 1 ? 'feito' : 'feitos'}${atras ? ' · ' + atras + (atras === 1 ? ' mês passado sem marcar' : ' meses passados sem marcar') : ''}. Marque quando transferir (o aporte só vira lançamento aí), ajuste % (vale do mês em diante), valor e data, e Grave.</div>`;
-    if (!t.ap.length) return h + '<p class="det">Nenhum aporte previsto nem lançado nestes meses.</p>';
-    h += '<div class="rolar"><table class="cx-ap"><tr><th>Mês</th><th>Caixinha</th><th>Quem</th><th>%</th><th>Previsto</th><th>Feito</th><th>Valor</th><th>Data</th><th>Situação</th></tr>';
-    t.ap.forEach((r, n) => {
-      const mudou = r.feito !== r.feito0, sit = mudou ? (r.feito ? 'marcar ao gravar' : 'desmarcar ao gravar') : r.sit;
-      const cls = mudou ? 'dest' : r.feito ? 'ok' : r.sit === 'não marcado' ? 'ruim' : '';
-      const pctCel = r.tipo === 'eu' ? (r.mes >= S.cur ? `<input class="campo" size="4" data-cxin="app:${n}" value="${String(Math.round(r.pct * 1000) / 10).replace('.', ',')}">` : Cx.pctTexto(r.pct)) : '–';
-      h += `<tr class="${r.mes < S.cur ? 'passado' : ''}"><td>${C.mesCurto(r.mes)}</td><td>${esc(r.nome)}</td><td>${r.tipo === 'eu' ? 'Eu' : 'Alice'}</td><td>${pctCel}</td><td>${r.prev > 0 ? brl2(C, r.prev) : '–'}</td>
-        <td><button class="cx-marca${r.feito ? ' on' : ''}" data-cx="marca:${n}" aria-label="${r.tipo === 'eu' ? 'Transferi' : 'Ela depositou'}">${r.feito ? '☑' : '☐'}</button></td>
-        <td><input class="campo" size="8" inputmode="decimal" data-cxin="apv:${n}" value="${txtNum(r.valor)}"></td><td><input class="campo" type="date" data-cxin="apd:${n}" value="${r.data || ''}"></td><td class="${cls}">${esc(sit)}</td></tr>`;
-    });
-    return h + '</table></div><div class="seg" style="margin-top:8px"><button class="btn pri" data-cx="ap:gravar">Gravar</button><button class="btn" data-cx="ap:desfazer">Desfazer</button></div>';
+    const vis = t.apVis || 'atual', cur = S.cur;
+    const doMes = t.ap.filter((r) => r.mes === cur), feitos = doMes.filter((r) => r.feito).length, atras = t.ap.filter((r) => r.mes < cur && !r.feito).length, prox = t.ap.filter((r) => r.mes > cur).length;
+    const totP = doMes.reduce((a, r) => a + (r.prev || r.valor), 0), totF = doMes.filter((r) => r.feito).reduce((a, r) => a + r.valor, 0);
+    const pctF = totP > 0 ? Math.min(100, totF / totP * 100) : (doMes.length && feitos === doMes.length ? 100 : 0);
+    const pill = (k, tx, extra) => `<button class="${vis === k ? 'sel' : ''}" data-cx="ap:vis:${k}">${tx}${extra || ''}</button>`;
+    let h = `<div class="ap"><div class="ap-hero"><div><span class="rot">Aportes de ${C.mesCurto(cur)}</span><b class="ap-big"><span data-ppid="apf" data-ppn="${Math.round(totF * 100) / 100}">${brl(totF)}</span><small> de ${brl(totP)}</small></b></div>
+      <div class="ap-cont ${doMes.length && feitos === doMes.length ? 'ok' : ''}">${feitos}/${doMes.length}<small>${feitos === doMes.length && doMes.length ? 'tudo feito' : 'feitos'}</small></div>
+      <div class="ap-prog"><i ${'style="width:' + ppAnt('apb') + '%" data-ppid="apb" data-ppv="width:' + Math.round(pctF * 10) / 10 + '"'}></i></div></div>
+      <div class="ap-pills">${pill('atual', 'Mês atual')}${pill('prox', 'Próximos', prox ? ` <em>${prox}</em>` : '')}${pill('hist', 'Histórico', atras ? ` <em class="ruim">${atras}</em>` : '')}</div>`;
+    const sel = t.ap.map((r, n) => ({ r, n })).filter(({ r }) => (vis === 'atual' ? r.mes === cur : vis === 'prox' ? r.mes > cur : r.mes < cur));
+    if (!sel.length) h += `<p class="ap-vazio">${vis === 'atual' ? 'Nenhum aporte previsto neste mês.' : vis === 'prox' ? 'Nada previsto adiante.' : 'Sem aportes anteriores.'}</p>`;
+    else {
+      const meses = [...new Set(sel.map(({ r }) => r.mes))].sort((a, b) => (vis === 'hist' ? b.localeCompare(a) : a.localeCompare(b)));
+      meses.forEach((m) => {
+        const L = sel.filter(({ r }) => r.mes === m), nf = L.filter(({ r }) => r.feito).length;
+        if (vis !== 'atual') h += `<div class="ap-mes"><b>${C.mesCurto(m)}</b><span class="${nf === L.length ? 'ok' : 'ruim'}">${nf}/${L.length}</span></div>`;
+        h += `<div class="ap-lista">${L.map(({ r, n }) => apCard(C, S, Cx, r, n)).join('')}</div>`;
+      });
+    }
+    const nMud = t.ap.filter((r) => r.feito !== r.feito0).length;
+    return h + `<div class="pp-rod"><span>${nMud ? nMud + (nMud === 1 ? ' marcação nova' : ' marcações novas') : 'ajuste, marque e grave'}</span><button class="btn" data-cx="ap:desfazer">Desfazer</button><button class="btn pri" data-cx="ap:gravar">Gravar</button></div><img class="pp-gancho" alt="" src="${PP_GIF}" onload="TelaCaixinhas.ppFim()"></div>`;
   }
   function gravarAportes(C) {
     const t = T(C), Cx = X(); lerAportesDoDom(C);
@@ -6731,6 +6771,7 @@ window.VERSAO_APP = 'v0.21 · 08/12 05:42';
     if (a.startsWith('sel:')) { const n = a.slice(4); t.sel = t.sel === n ? '' : n; C.render(); return true; }
     if (a.startsWith('pp:')) { ppAcao(C, a.slice(3)); return true; }
     if (a.startsWith('marca:')) { lerAportesDoDom(C); const r = t.ap[+a.slice(6)]; r.feito = !r.feito; if (r.feito && !r.data) r.data = C.E.hoje; C.render(); return true; }
+    if (a.startsWith('ap:vis:')) { lerAportesDoDom(C); t.apVis = a.slice(7); C.render(); return true; }
     if (a === 'ap:gravar') { gravarAportes(C); return true; }
     if (a === 'ap:desfazer') { t.ap = null; msg(C, 'Voltou ao que está gravado.'); C.render(); return true; }
     S = carregar(C);
@@ -11228,7 +11269,7 @@ window.VERSAO_APP = 'v0.21 · 08/12 05:42';
   const E = {
     dados: null, res: null, hoje: hojeISO(), mes: null, aba: 'painel', lista: 'gastos', filtro: 'tudo', busca: '',
     supa: null, usuario: null, baseRemota: null, pendente: false, statusSync: 'só neste aparelho',
-    ct: { aba: 'BTG', sel: {}, app: {}, conta: '', msg: '' }, dir: (() => { try { return localStorage.getItem(CHAVE_DIR) || 'grupos'; } catch (e) { return 'grupos'; } })(),
+    ct: { aba: 'BTG', sel: {}, app: {}, conta: '', msg: '' }, dir: (() => { try { const d = localStorage.getItem(CHAVE_DIR); return !d || d === 'fluxo' ? 'grupos' : d; } catch (e) { return 'grupos'; } })(),
   };
 
   function dadosVazios() {
@@ -11484,7 +11525,7 @@ window.VERSAO_APP = 'v0.21 · 08/12 05:42';
     { k: 'extrato', t: 'Extrato', raiz: 'lancamentos', telas: ['lancamentos'] },
     { k: 'planejar', t: 'Planejar', raiz: 'planejar', telas: ['planejar', 'plano', 'cartoes', 'caixinhas', 'virada', 'assin', 'planej', 'acertos', 'desejos'] },
     { k: 'patrimonio', t: 'Patrimônio', raiz: 'patrimonio', telas: ['patrimonio', 'carteira', 'aporte', 'corr', 'saude', 'liberdade'] },
-    { k: 'analises', t: 'Análises', raiz: 'analises', telas: ['analises', 'mensal', 'fluxo', 'calor', 'estrat', 'prev', 'proj', 'cv'] },
+    { k: 'analises', t: 'Análises', raiz: 'analises', telas: ['analises', 'mensal', 'calor', 'estrat', 'prev', 'proj', 'cv'] },
   ];
   const RAIZES = ['painel', 'lancamentos', 'planejar', 'patrimonio', 'analises', 'mais', 'config'];
   const TITULOS = { painel: 'Hoje', lancamentos: 'Extrato', planejar: 'Planejar', patrimonio: 'Patrimônio', analises: 'Análises', mais: 'Mais', config: 'Configurações',
@@ -11526,7 +11567,7 @@ window.VERSAO_APP = 'v0.21 · 08/12 05:42';
         ['Compromissos', [['assin', 'repetir', ass], ['planej', 'cal', pla], ['acertos', 'pessoas', ac], ['desejos', 'estrela', des]]]],
       patrimonio: [['Investimentos', [['carteira', 'pizza', car], ['aporte', 'moeda', () => ({ v: '', s: 'quanto comprar de cada ativo' })], ['corr', 'rede', () => ({ v: '', s: 'risco e diversificação' })]]],
         ['Metas', [['saude', 'coracao', sau], ['liberdade', 'voo', lib]]]],
-      analises: [['Mês a mês', [['mensal', 'tabela', () => ({ v: '', s: 'renda, gastos e sobra de cada mês' })], ['fluxo', 'fluxo', () => ({ v: '', s: 'de onde veio e para onde foi' })], ['calor', 'calor', () => ({ v: '', s: 'em que dias o dinheiro sai' })]]],
+      analises: [['Mês a mês', [['mensal', 'tabela', () => ({ v: '', s: 'renda, gastos e sobra de cada mês' })], ['calor', 'calor', () => ({ v: '', s: 'em que dias o dinheiro sai' })]]],
         ['Hábitos', [['estrat', 'camadas', () => ({ v: '', s: 'grupos, Pareto, carro e regras' })], ['cv', 'casa', cv]]],
         ['Futuro', [['prev', 'lupa', prev], ['proj', 'futuro', proj]]]],
     };
@@ -11640,7 +11681,6 @@ window.VERSAO_APP = 'v0.21 · 08/12 05:42';
     else if (E.aba === 'liberdade') corpo += TelaLiberdade.tela(ctxVirada());
     else if (E.aba === 'carteira') corpo += TelaAnalises.carteira(ctxVirada());
     else if (E.aba === 'calor') corpo += TelaAnalises.calor(ctxVirada());
-    else if (E.aba === 'fluxo') corpo += TelaAnalises.fluxo(ctxVirada());
     else if (E.aba === 'estrat') corpo += TelaEstrat.tela(ctxVirada());
     else if (E.aba === 'prev') corpo += TelaPrevisao.tela(ctxVirada());
     else if (E.aba === 'proj') corpo += TelaProjecao.tela(ctxVirada());
@@ -11653,7 +11693,7 @@ window.VERSAO_APP = 'v0.21 · 08/12 05:42';
     else if (E.aba === 'planej') corpo += TelaPlanejados.tela(ctxVirada());
     else if (E.aba === 'cv') corpo += TelaCV.tela(ctxVirada());
     else { E.aba = 'painel'; corpo += E.res ? telaPainel() : ''; }
-    const comMes = E.aba === 'painel' || E.aba === 'lancamentos' || E.aba === 'fluxo';
+    const comMes = E.aba === 'painel' || E.aba === 'lancamentos';
     const titulo = E.aba === 'painel' ? (E.mes === mh ? 'Hoje' : nomeMes(E.mes)) : TITULOS[E.aba] || '';
     const esq = E.aba === 'painel' && E.mes !== mh ? `<button class="voltar" data-mes="0">${ICN.voltar}Hoje</button>` : raiz ? `<h1>${esc(titulo)}</h1>` : `<button class="voltar" data-voltar="1">${ICN.voltar}${esc(nomeVoltar())}</button>`;
     const dir = (comMes ? seletorMes() : '') + (raiz && E.aba !== 'config' ? `<button class="ic-bt so-cel" data-ir="config" aria-label="Configurações">${ICN.config}</button>` : '');
@@ -11750,7 +11790,7 @@ window.VERSAO_APP = 'v0.21 · 08/12 05:42';
     h += cartaoProjecao();
     h += '</div>';
     // gráficos lado a lado
-    h += `<div class="hoje-graf${rt || lp ? '' : ' so-dir'}${['parcelas', 'plano', 'fluxo', 'saude', 'pareto', 'marcos', 'mc', 'risco'].includes(E.dir) ? ' larga' : ''}"><div class="g-ritmo">`;
+    h += `<div class="hoje-graf${rt || lp ? '' : ' so-dir'}${['parcelas', 'plano', 'saude', 'pareto', 'marcos', 'mc', 'risco'].includes(E.dir) ? ' larga' : ''}"><div class="g-ritmo">`;
     if (rt) {
       const diaFim = rt.corrente ? +E.hoje.slice(8, 10) : rt.dias, real = rt.real[diaFim], marco = rt.linhaFase[rt.dias];
       let pil = '';
@@ -11902,7 +11942,7 @@ window.VERSAO_APP = 'v0.21 · 08/12 05:42';
   // Área da direita com seletor (Na conta | Grupos | Renda | Parcelas | Plano)
   function areaDireita(mes, lp, rm, orc) {
     const R = E.res, mesHoje = E.hoje.slice(0, 7);
-    const ops = [['naconta', 'Na conta'], ['grupos', 'Grupos'], ['parcelas', 'Parcelas'], ['plano', 'Plano futuro'], ['calor', 'Calor'], ['fluxo', 'Fluxo'], ['carteira', 'Carteira'], ['saude', 'Saúde'], ['pareto', 'Pareto'], ['marcos', 'Marcos'], ['mc', 'Monte Carlo'], ['risco', 'Risco'], ['notas', 'Notas']];
+    const ops = [['naconta', 'Na conta'], ['grupos', 'Grupos'], ['parcelas', 'Parcelas'], ['plano', 'Plano futuro'], ['calor', 'Calor'], ['carteira', 'Carteira'], ['saude', 'Saúde'], ['pareto', 'Pareto'], ['marcos', 'Marcos'], ['mc', 'Monte Carlo'], ['risco', 'Risco'], ['notas', 'Notas']];
     if (!ops.some((o) => o[0] === E.dir)) E.dir = 'grupos';
     let h = `<div class="painel"><div class="seg-dir">${ops.map(([k, t]) => `<button data-dir="${k}" class="${E.dir === k ? 'ativo' : ''}">${t}</button>`).join('')}</div>`;
     if (E.dir === 'naconta') {
@@ -12637,7 +12677,7 @@ window.VERSAO_APP = 'v0.21 · 08/12 05:42';
       requestAnimationFrame(() => { const el = $('.g-dir'); if (!el) return; const r = el.getBoundingClientRect(); if (r.top < 0 || r.top > window.innerHeight * 0.4) el.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' }); });
       return;
     }
-    if (t.dataset.irmes) { E.mes = t.dataset.irmes; if (E.aba !== 'painel' && E.aba !== 'lancamentos' && E.aba !== 'fluxo') E.aba = 'painel'; render(); return; }
+    if (t.dataset.irmes) { E.mes = t.dataset.irmes; if (E.aba !== 'painel' && E.aba !== 'lancamentos') E.aba = 'painel'; render(); return; }
     if (t.dataset.ano) { E.mes = (+E.mes.slice(0, 4) + +t.dataset.ano) + E.mes.slice(4); render(); return; }
     if (t.dataset.voltar) { voltar(); return; }
     if (t.dataset.ir) { ev.preventDefault(); E.aba = t.dataset.ir; render(); window.scrollTo(0, 0); return; }
