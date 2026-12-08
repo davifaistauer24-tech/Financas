@@ -1275,20 +1275,33 @@
   function secaoAssinaturas() {
     if (!Array.isArray(E.dados.assinaturasConfig)) return '<section class="painel"><h2>Assinaturas</h2><p>Importe o Gastos.xlsm de novo para trazer os preços das assinaturas.</p></section>';
     const mes = E.assMes || E.hoje.slice(0, 7), V = Auto.visaoMes(E.dados, mes, E.hoje), sal = E.res ? E.res.renda.ultimoSalarioAte(E.hoje.slice(0, 7)) : 0;
-    const peso = (ano) => (sal > 0 ? ' = ' + String(Math.round(ano / (sal * 12) * 1000) / 10).replace('.', ',') + '%' + ' da renda, ' + String(Math.round(ano / (sal / 30) * 10) / 10).replace('.', ',') + ' dias de salário' : '');
-    const linha = (x) => `<div class="item" data-ass="${x.idx}"><div class="d"><div>${(() => { const v = Icones.assinatura(x.nome, E.dados.assinaturas[x.idx]); return `<span style="color:${v.cor}">${v.icone}</span> `; })()}${esc(x.nome)}${x.ativa ? '' : '<span class="etq">desativada</span>'}</div><div>${esc(x.frequencia)} · ${esc(x.quando)}</div><div class="peq">${brl2(x.ano)} por ano${peso(x.ano)}</div></div><div class="v">${brl2(x.valor)}</div></div>`;
     const inat = Auto.listarAssinaturas(E.dados, E.hoje).filter((x) => !x.ativa && !V.linhas.some((l) => l.idx === x.idx));
-    let h = `<section class="painel"><h2>Assinaturas</h2><p>O app lança sozinho as assinaturas ativas do mês atual até 12 meses à frente (como o Atualizar da planilha).</p>
-      <div class="seg" style="margin:6px 0"><button class="btn peq" data-assmes="-1">‹</button><button class="btn peq" data-assmes="0">${esc(nomeMes(mes))}</button><button class="btn peq" data-assmes="1">›</button></div>
-      <div class="decomp"><div><span>cobranças no mês (${V.qtd})</span><span>${brl2(V.total)}</span></div><div><span>já cobrado até hoje</span><span>${brl2(V.cobrado)}</span></div><div><span>por ano · ${V.nAtivas} ativas</span><span>${brl2(V.totalAno)}</span></div></div>
-      ${sal > 0 ? `<p class="peq">Por ano${peso(V.totalAno)}.</p>` : ''}
-      <div class="lista" style="padding:0 4px">${V.linhas.map(linha).join('')}</div>`;
-    if (inat.length) h += `<details><summary>${inat.length} desativada(s)</summary><div class="lista" style="padding:0 4px">${inat.map((x) => `<div class="item" data-ass="${x.idx}"><div class="d"><div>${esc(x.nome)} <span class="etq">desativada</span></div><div>${esc(x.frequencia)} · dia ${x.dia}</div></div><div class="v">${brl2(x.valor)}</div></div>`).join('')}</div></details>`;
+    const ord = E.assOrd || 'valor', diaDe = (x) => { const m = /dia (\d+)/.exec(x.quando); return m ? +m[1] : 99; };
+    const linhas = V.linhas.filter((x) => x.ativa || /dia \d/.test(x.quando)).map((x) => Object.assign({ dia: diaDe(x), vi: Icones.assinatura(x.nome, E.dados.assinaturas[x.idx]) }, x));
+    const lista = linhas.slice().sort(ord === 'dia' ? (a, b) => a.dia - b.dia : ord === 'nome' ? (a, b) => a.nome.localeCompare(b.nome) : (a, b) => b.ano - a.ano);
+    const diaHoje = mes === E.hoje.slice(0, 7) ? +E.hoje.slice(8, 10) : mes < E.hoje.slice(0, 7) ? 99 : 0;
+    const ativas = linhas.filter((x) => x.ativa), somaAno = ativas.reduce((a, x) => a + x.ano, 0) || 1;
+    const pctSal = sal > 0 ? Math.round(V.totalAno / (sal * 12) * 100) : null, diasSal = sal > 0 ? Math.round(V.totalAno / (sal / 30)) : null;
+    const dias = Motor.diasNoMes ? Motor.diasNoMes(mes) : new Date(+mes.slice(0, 4), +mes.slice(5, 7), 0).getDate();
+    const porDia = {}; linhas.forEach((x) => { if (x.dia <= 31) (porDia[x.dia] = porDia[x.dia] || []).push(x); });
+    // composição do ano por assinatura (as 7 maiores + outras)
+    const top = ativas.slice().sort((a, b) => b.ano - a.ano), maiores = top.slice(0, 7), resto = top.slice(7).reduce((a, x) => a + x.ano, 0);
+    let h = `<div class="as"><section class="as-hero"><div class="as-topo"><div><span class="rot">Assinaturas em ${esc(nomeMes(mes))}</span><b class="as-n">${brl2(V.total)}</b></div>
+      <div class="as-mes"><button data-assmes="-1" aria-label="mês anterior">‹</button><button data-assmes="0" data-tip="voltar ao mês atual">${esc(mesCurto(mes))}</button><button data-assmes="1" aria-label="próximo mês">›</button></div></div>
+      <div class="as-chips"><span><b>${brl2(V.totalAno)}</b> por ano</span>${pctSal !== null ? `<span><b>${pctSal}%</b> da renda</span><span><b>${diasSal}</b> dias de salário</span>` : ''}<span><b>${V.nAtivas}</b> ativas</span></div>
+      <div class="as-prog" data-tip="Cobrado até hoje: ${brl2(V.cobrado)} de ${brl2(V.total)}"><i style="width:${V.total > 0 ? Math.min(100, V.cobrado / V.total * 100) : 0}%"></i></div><div class="as-leg"><span>já cobrado ${brl2(V.cobrado)}</span><span>a cobrar ${brl2(Math.max(0, V.total - V.cobrado))}</span></div></section>
+      <section class="as-card"><div class="as-tt"><h2>Peso no ano</h2></div><div class="as-comp">${maiores.map((x, i) => `<i style="flex:${x.ano};background:${x.vi.cor};animation-delay:${i * 60}ms" data-tip="${esc(x.nome)}: ${brl2(x.ano)}/ano · ${Math.round(x.ano / somaAno * 100)}%"></i>`).join('')}${resto > 0 ? `<i style="flex:${resto};background:var(--naousado, #999);animation-delay:420ms" data-tip="Outras: ${brl2(resto)}/ano"></i>` : ''}</div>
+      <div class="as-dias" aria-label="Dias de cobrança">${Array.from({ length: dias }, (_, i) => { const d = i + 1, L = porDia[d] || [], tot = L.reduce((a, x) => a + x.valor, 0); return `<span class="${L.length ? 'tem' : ''}${d <= diaHoje && L.length ? ' feito' : ''}${d === diaHoje ? ' hoje' : ''}"${L.length ? ` data-tip="Dia ${d}: ${esc(L.map((x) => x.nome).join(', '))} · ${brl2(tot)}"` : ''}><em>${d}</em>${L.length ? `<b style="height:${Math.min(100, 28 + L.length * 22)}%;background:${L[0].vi.cor}"></b>` : ''}</span>`; }).join('')}</div></section>
+      <div class="as-ord"><div class="ex-vis">${[['valor', 'Maiores'], ['dia', 'Por dia'], ['nome', 'A–Z']].map(([k, t]) => `<button class="${ord === k ? 'ativo' : ''}" data-assord="${k}">${t}</button>`).join('')}</div></div>
+      <div class="as-grade">${lista.map((x, i) => { const cobrada = /dia \d/.test(x.quando) && !/de \d\d\/\d\d/.test(x.quando) && x.dia <= diaHoje, sem = /sem cobrança/.test(x.quando);
+        return `<button class="as-c${x.ativa ? '' : ' off'}" data-ass="${x.idx}" style="--cor:${x.vi.cor};animation-delay:${Math.min(i, 12) * 40}ms"><span class="as-ic">${x.vi.icone}</span><span class="as-nm"><b>${esc(x.nome)}</b><small>${esc(x.frequencia)}${x.dia < 99 ? ' · dia ' + x.dia : ''}</small></span><span class="as-v">${brl2(x.valor)}</span>
+          <span class="as-bar"><i style="width:${x.ativa ? Math.max(3, x.ano / (top[0] ? top[0].ano : 1) * 100) : 0}%"></i></span><span class="as-st ${cobrada ? 'ok' : sem ? 'sem' : ''}">${x.ativa ? (cobrada ? '✓ cobrada' : sem ? 'sem cobrança' : 'a cobrar') : 'desativada'}</span></button>`; }).join('')}</div>`;
+    if (inat.length) h += `<details class="as-inat"><summary>${inat.length} desativada${inat.length > 1 ? 's' : ''}</summary><div class="as-grade">${inat.map((x) => `<button class="as-c off" data-ass="${x.idx}"><span class="as-nm"><b>${esc(x.nome)}</b><small>${esc(x.frequencia)} · dia ${x.dia}</small></span><span class="as-v">${brl2(x.valor || 0)}</span></button>`).join('')}</div></details>`;
     if (E.assConf) {
       const c = E.assConf, bl = (t, l) => (l.length ? `<b>${t}</b><br>${l.map((x) => '• ' + esc(x)).join('<br>')}<br>` : '');
-      h += `<div class="det">${c.dup.length + c.orf.length + c.conf.length + c.cad.length ? bl('Mesmo mês lançado mais de uma vez:', c.dup) + bl('Lançamentos sem assinatura no cadastro (nome diferente?):', c.orf) + bl('Preços de assinatura que não está no cadastro:', c.conf) + bl('Cadastro:', c.cad) + 'Nada foi alterado.' : 'Assinaturas conferidas: nada fora do lugar.'}</div>`;
+      h += `<div class="det">${c.dup.length + c.orf.length + c.conf.length + c.cad.length ? bl('Mesmo mês lançado mais de uma vez:', c.dup) + bl('Lançamentos sem assinatura no cadastro (nome diferente?):', c.orf) + bl('Preços de assinatura que não está no cadastro:', c.conf) + bl('Cadastro:', c.cad) + 'Nada foi alterado.' : 'Tudo certo: sem repetidas nem soltas.'}</div>`;
     }
-    return h + '<div class="seg" style="margin-top:8px"><button class="btn pri" id="btAssNova">+ Nova assinatura</button><button class="btn" id="btAssConf">Conferir</button></div></section>';
+    return h + '<div class="seg"><button class="btn pri" id="btAssNova">+ Nova assinatura</button><button class="btn" id="btAssConf">Conferir</button></div></div>';
   }
   function abrirAssinatura(idx) {
     const novo = idx === null, d = $('#dlg'); d.className = '';
@@ -1390,7 +1403,7 @@
     fecharPop();
     const tt = ev.target.closest('[data-tmes],[data-tcard]');
     if (tt) { E.tendSel = tt.dataset.tmes || tt.dataset.tcard; render(); return; }
-    const t = ev.target.closest('[data-voltar],[data-pj],[data-cx],[data-assmes],[data-ass],[data-plan],[data-ctdif],[data-selp],[data-pacao],[data-ct],[data-ctaba],[data-ctop],[data-pg],[data-dir],[data-an],[data-es],[data-pa],[data-atualizarapp],[data-pmf],[data-temaacao],[data-co],[data-cot],[data-pv],[data-ini],[data-ac],[data-ds],[data-ap],[data-pl],[data-cv],[data-irmes],[data-ano],[data-ir],[data-mes],[data-lista],[data-filtro],[data-visao],[data-gasto],[data-renda],[data-ajuste],[data-pago],[data-acao],#fecharAviso,#ctMsg,button');
+    const t = ev.target.closest('[data-voltar],[data-pj],[data-cx],[data-assmes],[data-assord],[data-ass],[data-plan],[data-ctdif],[data-selp],[data-pacao],[data-ct],[data-ctaba],[data-ctop],[data-pg],[data-dir],[data-an],[data-es],[data-pa],[data-atualizarapp],[data-pmf],[data-temaacao],[data-co],[data-cot],[data-pv],[data-ini],[data-ac],[data-ds],[data-ap],[data-pl],[data-cv],[data-irmes],[data-ano],[data-ir],[data-mes],[data-lista],[data-filtro],[data-visao],[data-gasto],[data-renda],[data-ajuste],[data-pago],[data-acao],#fecharAviso,#ctMsg,button');
     if (!t) return;
     if (t.id === 'fecharAviso') { avisoTxt = ''; render(); return; }
     if (t.id === 'ctMsg') { E.ct.msg = ''; render(); return; }
@@ -1401,6 +1414,7 @@
     }
     if (t.dataset.cx) { if (TelaCaixinhas.acao(ctxVirada(), t.dataset.cx, t)) return; }
     if (t.dataset.vir) { TelaVirada.acao(ctxVirada(), t.dataset.vir); return; }
+    if (t.dataset.assord) { E.assOrd = t.dataset.assord; render(); return; }
     if (t.dataset.assmes !== undefined) { const n = +t.dataset.assmes; E.assMes = n === 0 ? '' : Motor.somaMes(E.assMes || E.hoje.slice(0, 7), n); render(); return; }
     if (t.dataset.ass !== undefined) { abrirAssinatura(+t.dataset.ass); return; }
     if (t.dataset.atualizarapp) { ev.preventDefault(); atualizarApp(); return; }
