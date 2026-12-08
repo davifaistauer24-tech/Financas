@@ -4,7 +4,7 @@
   'use strict';
   const mod = (nome, arq) => (typeof module !== 'undefined' && module.exports ? require('./' + arq) : root[nome]);
   const Ca = () => mod('Carteira', 'carteira.js'), Mc = () => mod('MapaCalor', 'mapacalor.js'), Fx = () => mod('Fluxo', 'fluxo.js'), Sa = () => mod('Saude', 'saude.js');
-  const est = { calorSel: '', calorEsc: 'hist', fluxoSel: '', cartAberta: {}, semZerados: false, cartMsg: '', cartSel: '', cartCfg: false, cartCompra: false };
+  const est = { calorSel: '', calorEsc: 'hist', fluxoSel: '', cartAberta: {}, semZerados: false, cartMsg: '', cartSel: '', cartCfg: false, cartCompra: false, calorAba: 'cal', calorMes: '', calorCfg: false };
   try { if (typeof localStorage !== 'undefined') est.calorEsc = localStorage.getItem('calorEscala') === 'mes' ? 'mes' : 'hist'; } catch (e) { /* */ }
   const nf2 = new Intl.NumberFormat('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   const rs2 = (v) => (v < 0 ? '−R$ ' : 'R$ ') + nf2.format(Math.abs(v));
@@ -75,29 +75,50 @@
   function calor(C) {
     const E = C.E, esc = C.esc, brl = C.brl;
     if (!E.res) return '';
-    const G = Mc().grade(E.res, E.hoje), nm = (k) => C.mesCurto(k);
-    const pos = []; G.meses.forEach((l) => l.dias.forEach((v) => { if (v > 0) pos.push(v); }));
-    const ref = Mc().percentilPositivo(Object.fromEntries(pos.map((v, i) => [i, v])), 0.95, '') || 1;
-    let h = `<div class="sl">${volta}<h1 class="sl-t">Mapa de calor do consumo</h1><div class="det">Em que dias do mês o dinheiro sai: consumo do dia a dia pela data da compra, sem parcelas, assinaturas e o pago por caixinha, desde ${nm(G.meses[0].mes)}. Cor mais forte = mais gasto no dia. Agendado e previsto ficam fora (só aparecem na dica). Toque num dia para ver as compras.</div>
-      <section class="painel"><div class="rolar"><table class="calor"><thead><tr><th>Mês</th>${Array.from({ length: 31 }, (_, i) => `<th>${i + 1}</th>`).join('')}<th>Total</th></tr></thead><tbody>`;
-    G.meses.forEach((l, ri) => {
-      h += `<tr style="--r:${ri}"><td>${nm(l.mes)}${l.andamento ? ' *' : ''}</td>`;
-      for (let d = 1; d <= 31; d++) {
-        const v = l.dias[d];
-        if (v === null) { h += '<td class="nd"></td>'; continue; }
-        const k = l.mes + '-' + String(d).padStart(2, '0'), t = v > 0 ? 0.15 + 0.85 * Math.min(1, v / ref) : 0;
-        h += `<td data-an="calor:dia:${k}" class="${est.calorSel === k ? 'sel' : ''}" style="--c:${d};${v > 0 ? tinta(t) : ''}">${v !== 0 ? Math.round(v) : ''}</td>`;
-      }
-      h += `<td><b>${Math.round(l.total).toLocaleString('pt-BR')}</b></td></tr>`;
-    });
-    h += '<tr class="med"><td>Média</td>';
-    for (let d = 1; d <= 31; d++) h += `<td>${G.media[d] ? G.media[d] : ''}</td>`;
-    h += `<td><b>${G.mediaTotal === null ? '' : G.mediaTotal.toLocaleString('pt-BR')}</b></td></tr></tbody></table></div><p class="det">* mês em andamento (fora da média e dos resumos).</p>`;
-    if (est.calorSel) h += detalheDia(C, est.calorSel);
-    h += '</section><div class="sl-grade"><div class="sl-col">';
-    const tab = (tit, l) => `<section class="painel"><h2>${tit}</h2><div class="barras">${l.map((x) => `<div class="b"><span>${x.rot}</span><div class="tr"><div style="width:${(x.pct || 0) * 100 / Math.max(...l.map((y) => y.pct || 0), 0.01)}%"></div></div><span>${x.rs === null ? '—' : brl(x.rs)} <small>${pct0(x.pct)}</small></span></div>`).join('')}</div><p class="det">R$/mês = média dos meses fechados${G.nFechados ? ' (' + G.nFechados + ')' : ''}</p></section>`;
-    h += tab('Por semana do mês', G.semana) + '</div><div class="sl-col">' + tab('Por dia da semana', G.dow) + '</div></div></div>';
-    return h;
+    const G = Mc().grade(E.res, E.hoje), nm = (k) => C.mesCurto(k), ks = G.meses.map((l) => l.mes);
+    if (!ks.includes(est.calorMes)) est.calorMes = ks[ks.length - 1];
+    const gear = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>';
+    const mx = (l) => l.reduce((m, x, i) => ((x.rs || 0) > (l[m].rs || 0) ? i : m), 0), id = mx(G.dow), is = mx(G.semana), SEM = ['1 a 7', '8 a 14', '15 a 21', '22+'];
+    let h = `<div class="sl"><div class="sh-top"><h1 class="sl-t">Mapa de calor</h1><button class="sh-gear ${est.calorCfg ? 'on' : ''}" data-an="calor:cfg" aria-label="Configurar">${gear}</button></div>`;
+    if (est.calorCfg) h += `<section class="sh-cfg"><div class="sh-ct"><b>Escala de cor</b><button class="sh-x" data-an="calor:cfg" aria-label="Fechar">×</button></div><div class="ex-vis" style="margin-top:8px"><button data-an="calor:esc:hist" class="${est.calorEsc === 'hist' ? 'ativo' : ''}">Histórico</button><button data-an="calor:esc:mes" class="${est.calorEsc === 'mes' ? 'ativo' : ''}">Mês</button></div><p class="sh-nota" style="margin-top:8px">Histórico: o mesmo padrão de cor em todos os meses (dia caro = P95 dos 12 meses). Mês: o maior dia do mês vira a cor mais forte. Vale no Calendário.</p></section>`;
+    h += `<section class="lb-hero mh-top"><div class="mh-k"><small>Média por mês</small><b>${G.mediaTotal === null ? '–' : brl(G.mediaTotal)}</b><span>${G.nFechados} ${G.nFechados === 1 ? 'mês fechado' : 'meses fechados'}</span></div>
+      <div class="mh-k" data-tip="Dia da semana que mais pesa no consumo"><small>Dia mais caro</small><b>${esc(G.dow[id].rot)}</b><span>${pct0(G.dow[id].pct)} do gasto</span></div>
+      <div class="mh-k" data-tip="Parte do mês em que o consumo se concentra"><small>Fase mais cara</small><b>Dias ${SEM[is]}</b><span>${pct0(G.semana[is].pct)} do gasto</span></div></section>`;
+    const ABAS = [['cal', 'Calendário'], ['meses', 'Meses'], ['pad', 'Padrões']];
+    h += `<section class="sh-det"><div class="ex-vis lb-abas">${ABAS.map(([k, t]) => `<button class="${est.calorAba === k ? 'ativo' : ''}" data-an="calor:aba:${k}">${t}</button>`).join('')}</div>`;
+    if (est.calorAba === 'cal') {
+      const mes = est.calorMes, cal = Mc().calendario(E.res, E.hoje, mes, est.calorEsc);
+      h += `<div class="ex-vis lb-abas mh-ms">${ks.map((k) => `<button class="${k === mes ? 'ativo' : ''}" data-an="calor:mes:${k}">${nm(k)}</button>`).join('')}</div>`;
+      h += `<div class="mh-res"><b>${rs2(cal.total)}</b><span class="sh-chip">${cal.diasCom} dias com gasto</span>${cal.maiorDia ? `<span class="sh-chip">maior dia ${cal.maiorDia} · ${brl(cal.maiorV)}</span>` : ''}${cal.totVir > 0 ? `<span class="sh-chip aviso" data-tip="Agendado ou previsto, fora do total">por vir ${brl(cal.totVir)}</span>` : ''}</div><div class="cal7 mh-cal" key="${mes}">${DOW3.map((d) => `<div class="cab">${d.toUpperCase()}</div>`).join('')}${'<div></div>'.repeat(cal.desloc)}`;
+      cal.dias.forEach((x) => {
+        const cls = (x.hoje ? ' hoje' : '') + (x.vir > 0 && x.v === 0 ? (x.venc ? ' venc' : ' vir') : '') + (est.calorSel === x.k ? ' sel' : '');
+        h += `<div class="dia${cls}" data-an="calor:dia:${x.k}" data-tip="${esc(DOW3[x.dow - 1] + ' ' + C.dataBR(x.k) + ' · ' + (x.v > 0 ? rs2(x.v) : x.v < 0 ? rs2(x.v) : x.vir > 0 ? 'previsto ' + rs2(x.vir) : 'sem gasto'))}" style="--i:${x.d - 1 + cal.desloc};${x.v > 0 ? tinta(x.t) : ''}"><span>${x.d}</span><b>${x.v > 0 ? Math.round(x.v) : x.v < 0 ? '−' + Math.round(-x.v) : x.vir > 0 ? Math.round(x.vir) : ''}</b></div>`;
+      });
+      h += `</div><div class="mh-esc"><span>menos</span><i></i><span>mais · ${est.calorEsc === 'mes' ? 'até o maior dia do mês' : 'até R$ ' + Math.round(cal.ref)}</span></div>`;
+      if (est.calorSel && est.calorSel.slice(0, 7) === mes) h += detalheDia(C, est.calorSel);
+    } else if (est.calorAba === 'meses') {
+      const pos = []; G.meses.forEach((l) => l.dias.forEach((v) => { if (v > 0) pos.push(v); }));
+      const ref = Mc().percentilPositivo(Object.fromEntries(pos.map((v, i) => [i, v])), 0.95, '') || 1;
+      h += '<div class="mh-g"><span></span>' + Array.from({ length: 31 }, (_, i) => `<em>${i === 0 || (i + 1) % 5 === 0 ? i + 1 : ''}</em>`).join('') + '<em class="mh-tot">Total</em>';
+      G.meses.forEach((l, ri) => {
+        h += `<button class="mh-m" data-an="calor:mes:${l.mes}:cal">${nm(l.mes)}${l.andamento ? ' *' : ''}</button>`;
+        for (let d = 1; d <= 31; d++) {
+          const v = l.dias[d];
+          if (v === null) { h += '<span class="mh-nd"></span>'; continue; }
+          const k = l.mes + '-' + String(d).padStart(2, '0'), t = v > 0 ? 0.15 + 0.85 * Math.min(1, v / ref) : 0;
+          h += `<span class="mh-c ${est.calorSel === k ? 'sel' : ''}" data-an="calor:dia:${k}" data-tip="${esc(C.dataBR(k) + ' · ' + (v !== 0 ? rs2(v) : 'sem gasto'))}" style="--i:${ri * 3 + d};${v > 0 ? tinta(t) : ''}">${v !== 0 ? Math.round(v) : ''}</span>`;
+        }
+        h += `<b class="mh-tot">${Math.round(l.total).toLocaleString('pt-BR')}</b>`;
+      });
+      h += '<span class="mh-med">Média</span>';
+      for (let d = 1; d <= 31; d++) h += `<span class="mh-md" data-tip="${esc('média do dia ' + d + (G.media[d] ? ': R$ ' + G.media[d] : ': sem dado'))}">${G.media[d] ? G.media[d] : ''}</span>`;
+      h += `<b class="mh-tot mh-med">${G.mediaTotal === null ? '' : G.mediaTotal.toLocaleString('pt-BR')}</b></div><p class="sh-nota">* mês em andamento (fora da média). Toque num dia para ver as compras, ou no mês para abrir o calendário.</p>`;
+      if (est.calorSel) h += detalheDia(C, est.calorSel);
+    } else {
+      const col = (tit, l, rot, hl) => { const m = Math.max(...l.map((x) => x.rs || 0), 1); return `<div><div class="sh-dt"><h2>${tit}</h2></div><div class="mh-bars">${l.map((x, i) => `<div class="mh-b ${i === hl ? 'max' : ''}" data-tip="<b>${esc(x.rot)}</b><br>${x.rs === null ? 'sem dado' : brl(x.rs) + ' por mês · ' + pct0(x.pct)}">${'<em>' + (x.rs === null ? '–' : Math.round(x.rs)) + '</em>'}<div class="mh-bt"><i style="height:${(x.rs || 0) / m * 100}%;animation-delay:${i * 60}ms"></i></div><span>${rot[i]}</span></div>`).join('')}</div></div>`; };
+      h += `<div class="lb-duo">${col('Dia da semana', G.dow, G.dow.map((x) => x.rot.slice(0, 3)), id)}${col('Semana do mês', G.semana, ['1–7', '8–14', '15–21', '22+'], is)}</div><p class="sh-nota">R$ por mês, média dos meses fechados (${G.nFechados}).</p>`;
+    }
+    return h + '</section></div>';
   }
   const pct0 = (x) => (x === null || x === undefined ? '' : Math.round(x * 100) + '%');
   function detalheDia(C, k) {
@@ -218,6 +239,9 @@
       if (er) { msg.textContent = er; msg.className = 'det ruim'; return true; }
       C.mudou(); return true;
     }
+    if (a === 'calor' && b === 'cfg') { est.calorCfg = !est.calorCfg; C.render(); return true; }
+    if (a === 'calor' && b === 'aba') { est.calorAba = rest; C.render(); return true; }
+    if (a === 'calor' && b === 'mes') { const q = rest.split(':'); est.calorMes = q[0]; if (q[1]) est.calorAba = q[1]; est.calorSel = ''; C.render(); return true; }
     if (a === 'calor' && b === 'dia') { est.calorSel = est.calorSel === rest ? '' : rest; C.render(); return true; }
     if (a === 'calor' && b === 'esc') { est.calorEsc = rest === 'mes' ? 'mes' : 'hist'; try { localStorage.setItem('calorEscala', est.calorEsc); } catch (e) { /* */ } C.render(); return true; }
     if (a === 'fluxo' && b === 'per') { est.fluxoPer = rest; est.fluxoSel = ''; C.render(); return true; }
