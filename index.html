@@ -1352,6 +1352,32 @@ html.travado, html.travado body { overflow: hidden; } html.travado #app { visibi
 .mh-bt { flex: 1; width: 100%; display: flex; align-items: flex-end; } .mh-bt i { width: 100%; border-radius: 7px 7px 2px 2px; background: color-mix(in srgb, var(--acento) 38%, var(--card)); transform-origin: bottom; animation: shH .7s cubic-bezier(.3, 1.2, .4, 1) both; } .mh-b.max .mh-bt i { background: var(--acento); } .mh-b.max { color: var(--acento); font-weight: 800; }
 @media (max-width: 640px) { .mh-top { grid-template-columns: minmax(0, 1fr); gap: 10px; } .mh-top .mh-k { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; } .mh-g { grid-template-columns: 38px repeat(31, minmax(0, 1fr)); gap: 1px; } .mh-g .mh-tot { display: none; } .mh-c, .mh-md, .mh-nd { height: 24px; border-radius: 3px; } .mh-m { font-size: 10.5px; } }
 @media (prefers-reduced-motion: reduce) { .mh-c, .mh-bt i, .mh-cal { animation: none !important; } }
+
+/* ===== v0.23 Temas: grupos, degradês e estilos (variáveis vêm de temas.js) ===== */
+html { background-image: var(--bg-img, none); background-attachment: fixed; background-repeat: no-repeat; } body { background: transparent; }
+.kpi, .painel, .lista, .ex-card, .ex-comp, .pm-card, .pp-hero, .pp-card, .pp-rod, .ap-hero, .ap-c, .pv-k, .pv-det, .as-hero, .as-card, .as-c, .cx-det, .ac-hero, .ac-card, .ac-p, .sh-hero, .sh-t, .sh-det, .sh-cfg, .lb-hero, .pj-rol, .pj-res > div {
+  background-color: var(--card-bg, var(--card)); background-image: var(--card-img, none); -webkit-backdrop-filter: var(--blur, none); backdrop-filter: var(--blur, none); }
+.sl-mini .kpi { background-image: none; }
+.hero, .kpi.kpi-dia { background-color: var(--acento); background-image: var(--hero-img, none); -webkit-backdrop-filter: none; backdrop-filter: none; }
+html[data-estilo=contorno] .kpi-dia { box-shadow: 4px 4px 0 color-mix(in srgb, var(--txt) 70%, var(--card)); }
+.btn.pri { background-image: var(--btn-img, none); }
+@media (min-width: 1000px) { .lateral-app { background-image: var(--lat-img, none); } }
+html[data-estilo=vidro] .lateral-app { -webkit-backdrop-filter: blur(18px); backdrop-filter: blur(18px); }
+html[data-estilo=contorno] .hero { box-shadow: 5px 5px 0 color-mix(in srgb, var(--txt) 70%, var(--card)); border: 1.5px solid color-mix(in srgb, var(--txt) 70%, var(--card)); }
+html[data-estilo=neon] .hero { box-shadow: 0 0 34px -8px color-mix(in srgb, var(--acento) 70%, transparent); }
+html[data-estilo=bolha] .hero { box-shadow: 0 24px 40px -22px var(--acento); }
+.tm2 h2 { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; } .tm2 h2 small { font-weight: 600; font-size: 12px; }
+.tm2-gr { margin-top: 14px; } .tm2-gt { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; } .tm2-gt b { font-size: 14px; } .tm2-gt span { font-size: 11px; font-weight: 800; color: var(--sub); background: var(--campo); border-radius: 99px; padding: 1px 8px; } .tm2-gt i { flex: 1; height: 1.5px; background: linear-gradient(90deg, var(--fio-forte), transparent); }
+.tm2-grade { display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 10px; }
+.tm2-card { position: relative; border: 2px solid transparent; background: var(--campo); border-radius: 16px; padding: 5px 5px 7px; cursor: pointer; display: grid; gap: 4px; text-align: left; font: inherit; color: var(--txt); transition: transform .18s var(--ease), border-color .2s, box-shadow .2s; animation: exEntra .4s both; }
+.tm2-card:hover { transform: translateY(-3px) scale(1.02); box-shadow: 0 10px 22px -12px rgba(0, 0, 0, .45); } .tm2-card.sel { border-color: var(--acento); box-shadow: 0 0 0 3px color-mix(in srgb, var(--acento) 25%, transparent); }
+.tm2-pv { display: grid; gap: 6px; padding: 6px; border-radius: 11px; height: 88px; align-content: start; overflow: hidden; border: 1px solid rgba(128, 128, 128, .18); }
+.tm2-h { display: flex; align-items: center; justify-content: flex-end; height: 22px; padding: 0 6px; } .tm2-h u { width: 16px; height: 5px; border-radius: 3px; opacity: .9; }
+.tm2-q { display: grid; gap: 4px; padding: 6px 7px; } .tm2-q b { display: block; height: 4px; border-radius: 2px; width: 86%; opacity: .85; } .tm2-pts { display: flex; gap: 4px; margin-top: 2px; } .tm2-pts em { width: 11px; height: 11px; border-radius: 50%; }
+.tm2-n { display: flex; align-items: center; gap: 4px; font-size: 12.5px; font-weight: 800; padding: 0 3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--txt); } .tm2-card.sel .tm2-n { color: var(--acento); }
+.tm2-e { font-size: 10.5px; font-weight: 700; color: var(--sub); padding: 0 3px; margin-top: -3px; }
+@media (max-width: 640px) { .tm2-grade { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; } .tm2-pv { height: 80px; } }
+@media (prefers-reduced-motion: reduce) { .tm2-card { animation: none; transition: none; } }
 </style>
 <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js" defer></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js" defer></script>
@@ -1363,7 +1389,7 @@ html.travado, html.travado body { overflow: hidden; } html.travado #app { visibi
 <dialog id="dlg"></dialog>
 <script>
 window.addEventListener('DOMContentLoaded', function () {
-window.VERSAO_APP = 'v0.23 · 08/12 06:21';
+window.VERSAO_APP = 'v0.23 · 08/12 06:27';
 // Ferramentas comuns dos gráficos do app: curva suave, linha vertical que segue o mouse/dedo com os valores,
 // dica flutuante (data-tip) e animações de entrada. Sem dependência do resto do app.
 (function (root) {
@@ -1457,6 +1483,110 @@ window.VERSAO_APP = 'v0.23 · 08/12 06:21';
   const api = { suave, faixa, cursor, dicaGlobal };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.Graf = api;
+})(typeof window !== 'undefined' ? window : globalThis);
+
+// Temas do app: a paleta vem da aba Temas da planilha (papéis de cor); aqui entram o que a planilha não tem:
+// 3 grupos (claros, escuros, pastéis), ordem por gradiente (matiz do destaque) e 5 estilos visuais
+// (suave, contorno, vidro, neon, bolha) com degradês próprios de fundo, cartões, destaque e barra lateral.
+(function (root) {
+  'use strict';
+  const HEX = /^#[0-9a-f]{6}$/i;
+  const rgb = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
+  const hex = (r, g, b) => '#' + [r, g, b].map((v) => Math.round(Math.max(0, Math.min(255, v))).toString(16).padStart(2, '0')).join('');
+  function hsl(h) {
+    const [r, g, b] = rgb(h).map((v) => v / 255), mx = Math.max(r, g, b), mn = Math.min(r, g, b), l = (mx + mn) / 2, d = mx - mn;
+    if (!d) return [0, 0, l];
+    const s = d / (1 - Math.abs(2 * l - 1)); let H = mx === r ? ((g - b) / d) % 6 : mx === g ? (b - r) / d + 2 : (r - g) / d + 4;
+    return [((H * 60) + 360) % 360, s, l];
+  }
+  function fromHsl(H, S, L) {
+    const c = (1 - Math.abs(2 * L - 1)) * S, x = c * (1 - Math.abs(((H / 60) % 2) - 1)), m = L - c / 2;
+    const [r, g, b] = H < 60 ? [c, x, 0] : H < 120 ? [x, c, 0] : H < 180 ? [0, c, x] : H < 240 ? [0, x, c] : H < 300 ? [x, 0, c] : [c, 0, x];
+    return hex((r + m) * 255, (g + m) * 255, (b + m) * 255);
+  }
+  const mix = (a, b, p) => { const A = rgb(a), B = rgb(b); return hex(A[0] + (B[0] - A[0]) * p, A[1] + (B[1] - A[1]) * p, A[2] + (B[2] - A[2]) * p); };
+  const rgba = (h, a) => { const [r, g, b] = rgb(h); return `rgba(${r},${g},${b},${a})`; };
+  const lum = (h) => { const [r, g, b] = rgb(h).map((v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); }); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
+
+  // estilo de cada tema da planilha (os temas novos caem no padrão do grupo)
+  const ESTILO = {
+    Oliva: 'contorno', 'Ardósia': 'contorno', Areia: 'contorno', Terracota: 'contorno',
+    Menta: 'suave', 'Pêssego': 'suave', Sakura: 'suave', Oceano: 'vidro', 'Céu': 'vidro', Jade: 'vidro',
+    Brasa: 'neon', Grafite: 'neon', 'Meia-noite': 'neon', 'Nórdico': 'neon',
+    Malva: 'vidro', Lavanda: 'vidro', Ametista: 'vidro', Aurora: 'vidro', Floresta: 'suave', Vinho: 'suave',
+    'Algodão-doce': 'bolha', 'Lilás': 'bolha', 'Hortênsia': 'bolha', Brisa: 'bolha', Pistache: 'bolha', Baunilha: 'bolha',
+    Damasco: 'vidro', Sorbet: 'bolha', Macaron: 'vidro', Nuvem: 'vidro',
+  };
+  const ESTILOS = ['suave', 'contorno', 'vidro', 'neon', 'bolha'];
+  const GRUPOS = [['claro', 'Claros'], ['escuro', 'Escuros'], ['pastel', 'Pastéis']];
+  const grupo = (t) => (t && (t.modo === 'escuro' || t.modo === 'pastel' || t.modo === 'claro') ? t.modo : t && HEX.test(t.fundo || '') && lum(t.fundo) < 0.2 ? 'escuro' : 'claro');
+  const estiloDe = (nome, t) => (t && ESTILOS.includes(t.estilo) ? t.estilo : ESTILO[nome] || (grupo(t) === 'escuro' ? 'neon' : grupo(t) === 'pastel' ? 'bolha' : 'suave'));
+
+  // chaves que derivar() grava no :root (para limpar ao trocar de tema)
+  const CHAVES = ['--bg-img', '--card-bg', '--card-img', '--blur', '--hero-img', '--btn-img', '--lat-img', '--sombra', '--r-l', '--r-xl', '--r-m'];
+
+  // devolve { estilo, grupo, vars } a partir dos papéis de cor do tema
+  function derivar(nome, t) {
+    const g = grupo(t), est = estiloDe(nome, t), esc = g === 'escuro';
+    const col = (k, d) => (HEX.test(t[k] || '') ? t[k] : d);
+    const fundo = col('fundo', esc ? '#16181c' : '#f0f1f3'), campo = col('campo', esc ? '#20232a' : '#ffffff'), txt = col('texto', esc ? '#eee' : '#222'), acc = col('destaque', '#2F5D8A');
+    const [h, s, l] = hsl(acc), seg = fromHsl((h + (esc ? 330 : 35)) % 360, s, l), ang = Math.round(120 + h / 360 * 100);
+    const v = {};
+    if (est === 'suave') {
+      v['--bg-img'] = `linear-gradient(${ang}deg, ${fundo} 0%, ${mix(fundo, acc, esc ? 0.1 : 0.13)} 55%, ${mix(fundo, seg, esc ? 0.1 : 0.13)} 100%)`;
+      v['--card-img'] = `linear-gradient(180deg, ${campo}, ${mix(campo, acc, esc ? 0.07 : 0.05)})`;
+      v['--hero-img'] = `linear-gradient(${ang}deg, ${acc}, ${seg})`;
+      v['--btn-img'] = `linear-gradient(135deg, ${acc}, ${seg})`;
+      v['--lat-img'] = `linear-gradient(180deg, ${mix(campo, acc, 0.08)}, ${mix(campo, seg, 0.1)})`;
+    } else if (est === 'contorno') {
+      const linha = mix(txt, campo, 0.72);
+      v['--sombra'] = `0 0 0 1.5px ${mix(txt, campo, 0.6)}, 4px 4px 0 ${mix(acc, campo, 0.55)}`;
+      v['--r-l'] = '8px'; v['--r-xl'] = '12px'; v['--r-m'] = '6px';
+      v['--hero-img'] = `linear-gradient(115deg, ${acc} 0 64%, ${seg} 64% 100%)`;
+      v['--btn-img'] = `linear-gradient(115deg, ${acc} 0 70%, ${seg} 70% 100%)`;
+      v['--lat-img'] = `linear-gradient(180deg, ${mix(campo, acc, 0.06)}, ${mix(campo, acc, 0.06)}), repeating-linear-gradient(135deg, transparent 0 9px, ${linha} 9px 10px)`;
+    } else if (est === 'vidro') {
+      const a1 = esc ? 0.55 : 0.3, a2 = esc ? 0.42 : 0.24, a3 = esc ? 0.32 : 0.18;
+      v['--bg-img'] = `radial-gradient(60% 45% at 8% 0%, ${rgba(acc, a1)}, transparent 70%), radial-gradient(50% 40% at 100% 18%, ${rgba(seg, a2)}, transparent 70%), radial-gradient(70% 55% at 45% 108%, ${rgba(acc, a3)}, transparent 70%)`;
+      v['--card-bg'] = rgba(campo, esc ? 0.58 : 0.62);
+      v['--blur'] = 'blur(16px) saturate(1.3)';
+      v['--sombra'] = `0 0 0 1px ${esc ? 'rgba(255,255,255,.12)' : rgba(txt, 0.09)}, 0 22px 44px -26px ${esc ? 'rgba(0,0,0,.7)' : rgba(acc, 0.5)}`;
+      v['--r-l'] = '20px'; v['--r-xl'] = '28px'; v['--r-m'] = '14px';
+      v['--hero-img'] = `linear-gradient(135deg, ${acc}, ${seg})`;
+      v['--btn-img'] = `linear-gradient(135deg, ${acc}, ${seg})`;
+      v['--lat-img'] = `linear-gradient(180deg, ${rgba(campo, 0.5)}, ${rgba(campo, 0.3)})`;
+    } else if (est === 'neon') {
+      v['--bg-img'] = `radial-gradient(85% 45% at 50% -8%, ${rgba(acc, 0.24)}, transparent 70%), radial-gradient(50% 35% at 100% 100%, ${rgba(seg, 0.14)}, transparent 70%)`;
+      v['--card-img'] = `linear-gradient(180deg, ${mix(campo, acc, 0.08)}, ${campo} 70%)`;
+      v['--sombra'] = `0 0 0 1px ${rgba(acc, 0.42)}, 0 0 24px -8px ${rgba(acc, 0.45)}`;
+      v['--r-l'] = '12px'; v['--r-xl'] = '18px'; v['--r-m'] = '9px';
+      v['--hero-img'] = `linear-gradient(135deg, ${acc}, ${mix(acc, '#000000', 0.32)})`;
+      v['--btn-img'] = `linear-gradient(135deg, ${acc}, ${mix(acc, '#000000', 0.28)})`;
+      v['--lat-img'] = `linear-gradient(180deg, ${mix(campo, acc, 0.1)}, ${campo})`;
+    } else { // bolha
+      v['--bg-img'] = `linear-gradient(165deg, ${mix(fundo, acc, 0.2)} 0%, ${mix(fundo, seg, 0.18)} 100%)`;
+      v['--card-img'] = `linear-gradient(180deg, ${campo}, ${mix(campo, seg, 0.1)})`;
+      v['--sombra'] = `0 0 0 1px ${mix(acc, campo, 0.78)}, 0 16px 30px -16px ${rgba(acc, 0.5)}`;
+      v['--r-l'] = '26px'; v['--r-xl'] = '34px'; v['--r-m'] = '18px';
+      v['--hero-img'] = `linear-gradient(150deg, ${acc}, ${seg})`;
+      v['--btn-img'] = `linear-gradient(150deg, ${acc}, ${seg})`;
+      v['--lat-img'] = `linear-gradient(180deg, ${mix(campo, acc, 0.14)}, ${mix(campo, seg, 0.14)})`;
+    }
+    return { estilo: est, grupo: g, vars: v, seg };
+  }
+
+  // ordem por gradiente: neutros primeiro (do mais claro ao mais escuro), depois pelo matiz do destaque (rosa → laranja → verde → azul → roxo)
+  function ordenar(nomes, temas) {
+    const chave = (n) => { const t = temas[n] || {}, a = HEX.test(t.destaque || '') ? hsl(t.destaque) : [0, 0, 0.5]; return a[1] < 0.28 ? [0, -a[2]] : [1, (a[0] + 25) % 360]; };
+    return nomes.slice().sort((x, y) => { const a = chave(x), b = chave(y); return a[0] - b[0] || a[1] - b[1] || (x < y ? -1 : 1); });
+  }
+  function porGrupo(temas) {
+    const nomes = Object.keys(temas || {});
+    return GRUPOS.map(([k, tit]) => ({ k, tit, nomes: ordenar(nomes.filter((n) => grupo(temas[n]) === k), temas) })).filter((x) => x.nomes.length);
+  }
+
+  const api = { derivar, grupo, estiloDe, ordenar, porGrupo, CHAVES, ESTILOS, GRUPOS };
+  if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Temas = api;
 })(typeof window !== 'undefined' ? window : globalThis);
 
 // Importa o Gastos.xlsm (SheetJS) para o formato do app.
@@ -12097,11 +12227,22 @@ window.VERSAO_APP = 'v0.23 · 08/12 06:21';
     if (!temas[nome]) nome = E.dados && temas[E.dados.tema] ? E.dados.tema : '';
     return { nome, t: temas[nome] || null };
   }
+  // cartão de prévia de um tema: fundo, destaque e cartão no estilo dele
+  function temaCartao(n, atual) {
+    const x = E.dados.temas[n] || {}, c = (k, d) => (/^#[0-9a-f]{6}$/i.test(x[k] || '') ? x[k] : d), dv = Temas.derivar(n, x), v = dv.vars, fundo = c('fundo', '#eee'), campo = c('campo', '#fff'), acc = c('destaque', '#2F5D8A');
+    const bg = (v['--bg-img'] ? v['--bg-img'] + ', ' : '') + fundo, rad = (v['--r-m'] || '12px').replace('px', '') * 0.6 + 'px';
+    const q = `background-color:${v['--card-bg'] || campo};${v['--card-img'] ? 'background-image:' + v['--card-img'] + ';' : ''}border-radius:${rad};box-shadow:${v['--sombra'] ? v['--sombra'].replace(/(\d+)px/g, (m, a) => Math.max(1, Math.round(a * 0.4)) + 'px') : '0 0 0 1px rgba(0,0,0,.1)'}`;
+    return `<button class="tm2-card${n === atual ? ' sel' : ''}" data-temapick="${esc(n)}" aria-label="Tema ${esc(n)}"><span class="tm2-pv" style="background:${bg}"><i class="tm2-h" style="background:${v['--hero-img'] || acc};border-radius:${rad}"><u style="background:${c('texto_botao', '#fff')}"></u></i><span class="tm2-q" style="${q}"><b style="background:${c('texto', '#222')}"></b><b style="background:${c('suave', '#888')};width:58%"></b><span class="tm2-pts"><em style="background:${c('receita', '#2a8')}"></em><em style="background:${c('negativo', '#c33')}"></em><em style="background:${c('caixinha', '#96a')}"></em><em style="background:${c('assinatura', '#d83')}"></em></span></span></span><span class="tm2-n">${esc(n)}${n === atual ? '<svg viewBox="0 0 14 14" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 7.5 5.5 10.5 11.5 3.5"/></svg>' : ''}</span><span class="tm2-e">${dv.estilo}</span></button>`;
+  }
   function aplicarTema(previa) {
-    const t = previa && E.dados.temas && E.dados.temas[previa] ? E.dados.temas[previa] : temaAtual().t, st = document.documentElement.style;
+    const nome = previa && E.dados.temas && E.dados.temas[previa] ? previa : temaAtual().nome, t = E.dados && E.dados.temas && E.dados.temas[nome] ? E.dados.temas[nome] : null, st = document.documentElement.style;
     Object.keys(PAPEIS).forEach((p) => { if (t && /^#[0-9a-f]{6}$/i.test(t[p] || '')) st.setProperty(PAPEIS[p], t[p]); else st.removeProperty(PAPEIS[p]); });
+    Temas.CHAVES.forEach((k) => st.removeProperty(k));
+    const dv = t && /^#[0-9a-f]{6}$/i.test(t.destaque || '') ? Temas.derivar(nome, t) : null;
+    if (dv) Object.keys(dv.vars).forEach((k) => st.setProperty(k, dv.vars[k]));
+    document.documentElement.dataset.estilo = dv ? dv.estilo : ''; document.documentElement.dataset.grupo = dv ? dv.grupo : '';
     const m = document.querySelector('meta[name="theme-color"]'); if (m) m.content = (t && t.destaque) || '#2F5D8A';
-    document.documentElement.style.colorScheme = t && t.modo === 'escuro' ? 'dark' : 'light';
+    document.documentElement.style.colorScheme = dv && dv.grupo === 'escuro' ? 'dark' : 'light';
   }
 
   // ---------- ícones ----------
@@ -13045,10 +13186,11 @@ window.VERSAO_APP = 'v0.23 · 08/12 06:21';
     }
     h += '</section>';
     const tm = temaAtual(), nomesT = Object.keys((E.dados && E.dados.temas) || {});
-    if (nomesT.length) h += `<section class="painel"><h2>Tema</h2><p class="det">Passe o mouse para ver; toque para escolher.</p>
-      <div class="tm-grade">${nomesT.map((n) => { const x = E.dados.temas[n] || {}, c = (k, d) => (/^#[0-9a-f]{6}$/i.test(x[k] || '') ? x[k] : d); return `<button class="tm-card${n === tm.nome ? ' sel' : ''}" data-temapick="${esc(n)}" aria-label="Tema ${esc(n)}"><span class="tm-pv" style="background:${c('fundo', '#eee')}"><i class="tm-cab" style="background:${c('cab_fundo', c('destaque', '#2F5D8A'))}"></i><span class="tm-q" style="background:${c('campo', '#fff')}"><b style="background:${c('texto', '#222')}"></b><b style="background:${c('suave', '#888')};width:60%"></b><span class="tm-bt" style="background:${c('destaque', '#2F5D8A')}"></span></span><span class="tm-pts"><em style="background:${c('receita', '#2a8')}"></em><em style="background:${c('negativo', '#c33')}"></em><em style="background:${c('caixinha', '#96a')}"></em><em style="background:${c('assinatura', '#d83')}"></em></span></span><span class="tm-n">${esc(n)}${n === tm.nome ? ' ✓' : ''}</span></button>`; }).join('')}</div>
+    if (nomesT.length) h += `<section class="painel tm2"><h2>Tema <small class="det">${esc(tm.nome)} · ${Temas.estiloDe(tm.nome, tm.t || {})}</small></h2>
+      ${Temas.porGrupo(E.dados.temas).map((gr) => `<div class="tm2-gr"><div class="tm2-gt"><b>${gr.tit}</b><span>${gr.nomes.length}</span><i></i></div><div class="tm2-grade">${gr.nomes.map((n) => temaCartao(n, tm.nome)).join('')}</div></div>`).join('')}
       <details style="margin-top:8px"><summary>Editar cores de "${esc(tm.nome)}"</summary><div class="lado" style="flex-wrap:wrap">${Object.keys(PAPEIS).map((p) => `<label style="min-width:130px">${p.replace('_', ' ')}<input type="color" data-tema="${p}" value="${/^#[0-9a-f]{6}$/i.test((tm.t || {})[p] || '') ? tm.t[p] : '#888888'}"></label>`).join('')}</div>
-      <label>Modo <select data-tema="modo"><option value="claro"${(tm.t || {}).modo !== 'escuro' ? ' selected' : ''}>claro</option><option value="escuro"${(tm.t || {}).modo === 'escuro' ? ' selected' : ''}>escuro</option></select></label>
+      <label>Modo <select data-tema="modo"><option value="claro"${(tm.t || {}).modo !== 'escuro' ? ' selected' : ''}>claro</option><option value="escuro"${(tm.t || {}).modo === 'escuro' ? ' selected' : ''}>escuro</option><option value="pastel"${(tm.t || {}).modo === 'pastel' ? ' selected' : ''}>pastel</option></select></label>
+      <label>Estilo <select data-tema="estilo"><option value="">automático (${Temas.estiloDe(tm.nome, tm.t || {})})</option>${Temas.ESTILOS.map((x) => `<option value="${x}"${(tm.t || {}).estilo === x ? ' selected' : ''}>${x}</option>`).join('')}</select></label>
       <div class="seg"><button class="btn" data-temaacao="copiar">Copiar como tema novo</button>${nomesT.length > 1 ? '<button class="btn" data-temaacao="apagar">Apagar este tema</button>' : ''}</div></details></section>`;
     const mr = E.dados && E.dados.modeloRitmo;
     h += Bloqueio.cartao(ctxVirada());

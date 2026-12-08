@@ -226,11 +226,22 @@
     if (!temas[nome]) nome = E.dados && temas[E.dados.tema] ? E.dados.tema : '';
     return { nome, t: temas[nome] || null };
   }
+  // cartão de prévia de um tema: fundo, destaque e cartão no estilo dele
+  function temaCartao(n, atual) {
+    const x = E.dados.temas[n] || {}, c = (k, d) => (/^#[0-9a-f]{6}$/i.test(x[k] || '') ? x[k] : d), dv = Temas.derivar(n, x), v = dv.vars, fundo = c('fundo', '#eee'), campo = c('campo', '#fff'), acc = c('destaque', '#2F5D8A');
+    const bg = (v['--bg-img'] ? v['--bg-img'] + ', ' : '') + fundo, rad = (v['--r-m'] || '12px').replace('px', '') * 0.6 + 'px';
+    const q = `background-color:${v['--card-bg'] || campo};${v['--card-img'] ? 'background-image:' + v['--card-img'] + ';' : ''}border-radius:${rad};box-shadow:${v['--sombra'] ? v['--sombra'].replace(/(\d+)px/g, (m, a) => Math.max(1, Math.round(a * 0.4)) + 'px') : '0 0 0 1px rgba(0,0,0,.1)'}`;
+    return `<button class="tm2-card${n === atual ? ' sel' : ''}" data-temapick="${esc(n)}" aria-label="Tema ${esc(n)}"><span class="tm2-pv" style="background:${bg}"><i class="tm2-h" style="background:${v['--hero-img'] || acc};border-radius:${rad}"><u style="background:${c('texto_botao', '#fff')}"></u></i><span class="tm2-q" style="${q}"><b style="background:${c('texto', '#222')}"></b><b style="background:${c('suave', '#888')};width:58%"></b><span class="tm2-pts"><em style="background:${c('receita', '#2a8')}"></em><em style="background:${c('negativo', '#c33')}"></em><em style="background:${c('caixinha', '#96a')}"></em><em style="background:${c('assinatura', '#d83')}"></em></span></span></span><span class="tm2-n">${esc(n)}${n === atual ? '<svg viewBox="0 0 14 14" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 7.5 5.5 10.5 11.5 3.5"/></svg>' : ''}</span><span class="tm2-e">${dv.estilo}</span></button>`;
+  }
   function aplicarTema(previa) {
-    const t = previa && E.dados.temas && E.dados.temas[previa] ? E.dados.temas[previa] : temaAtual().t, st = document.documentElement.style;
+    const nome = previa && E.dados.temas && E.dados.temas[previa] ? previa : temaAtual().nome, t = E.dados && E.dados.temas && E.dados.temas[nome] ? E.dados.temas[nome] : null, st = document.documentElement.style;
     Object.keys(PAPEIS).forEach((p) => { if (t && /^#[0-9a-f]{6}$/i.test(t[p] || '')) st.setProperty(PAPEIS[p], t[p]); else st.removeProperty(PAPEIS[p]); });
+    Temas.CHAVES.forEach((k) => st.removeProperty(k));
+    const dv = t && /^#[0-9a-f]{6}$/i.test(t.destaque || '') ? Temas.derivar(nome, t) : null;
+    if (dv) Object.keys(dv.vars).forEach((k) => st.setProperty(k, dv.vars[k]));
+    document.documentElement.dataset.estilo = dv ? dv.estilo : ''; document.documentElement.dataset.grupo = dv ? dv.grupo : '';
     const m = document.querySelector('meta[name="theme-color"]'); if (m) m.content = (t && t.destaque) || '#2F5D8A';
-    document.documentElement.style.colorScheme = t && t.modo === 'escuro' ? 'dark' : 'light';
+    document.documentElement.style.colorScheme = dv && dv.grupo === 'escuro' ? 'dark' : 'light';
   }
 
   // ---------- ícones ----------
@@ -1174,10 +1185,11 @@
     }
     h += '</section>';
     const tm = temaAtual(), nomesT = Object.keys((E.dados && E.dados.temas) || {});
-    if (nomesT.length) h += `<section class="painel"><h2>Tema</h2><p class="det">Passe o mouse para ver; toque para escolher.</p>
-      <div class="tm-grade">${nomesT.map((n) => { const x = E.dados.temas[n] || {}, c = (k, d) => (/^#[0-9a-f]{6}$/i.test(x[k] || '') ? x[k] : d); return `<button class="tm-card${n === tm.nome ? ' sel' : ''}" data-temapick="${esc(n)}" aria-label="Tema ${esc(n)}"><span class="tm-pv" style="background:${c('fundo', '#eee')}"><i class="tm-cab" style="background:${c('cab_fundo', c('destaque', '#2F5D8A'))}"></i><span class="tm-q" style="background:${c('campo', '#fff')}"><b style="background:${c('texto', '#222')}"></b><b style="background:${c('suave', '#888')};width:60%"></b><span class="tm-bt" style="background:${c('destaque', '#2F5D8A')}"></span></span><span class="tm-pts"><em style="background:${c('receita', '#2a8')}"></em><em style="background:${c('negativo', '#c33')}"></em><em style="background:${c('caixinha', '#96a')}"></em><em style="background:${c('assinatura', '#d83')}"></em></span></span><span class="tm-n">${esc(n)}${n === tm.nome ? ' ✓' : ''}</span></button>`; }).join('')}</div>
+    if (nomesT.length) h += `<section class="painel tm2"><h2>Tema <small class="det">${esc(tm.nome)} · ${Temas.estiloDe(tm.nome, tm.t || {})}</small></h2>
+      ${Temas.porGrupo(E.dados.temas).map((gr) => `<div class="tm2-gr"><div class="tm2-gt"><b>${gr.tit}</b><span>${gr.nomes.length}</span><i></i></div><div class="tm2-grade">${gr.nomes.map((n) => temaCartao(n, tm.nome)).join('')}</div></div>`).join('')}
       <details style="margin-top:8px"><summary>Editar cores de "${esc(tm.nome)}"</summary><div class="lado" style="flex-wrap:wrap">${Object.keys(PAPEIS).map((p) => `<label style="min-width:130px">${p.replace('_', ' ')}<input type="color" data-tema="${p}" value="${/^#[0-9a-f]{6}$/i.test((tm.t || {})[p] || '') ? tm.t[p] : '#888888'}"></label>`).join('')}</div>
-      <label>Modo <select data-tema="modo"><option value="claro"${(tm.t || {}).modo !== 'escuro' ? ' selected' : ''}>claro</option><option value="escuro"${(tm.t || {}).modo === 'escuro' ? ' selected' : ''}>escuro</option></select></label>
+      <label>Modo <select data-tema="modo"><option value="claro"${(tm.t || {}).modo !== 'escuro' ? ' selected' : ''}>claro</option><option value="escuro"${(tm.t || {}).modo === 'escuro' ? ' selected' : ''}>escuro</option><option value="pastel"${(tm.t || {}).modo === 'pastel' ? ' selected' : ''}>pastel</option></select></label>
+      <label>Estilo <select data-tema="estilo"><option value="">automático (${Temas.estiloDe(tm.nome, tm.t || {})})</option>${Temas.ESTILOS.map((x) => `<option value="${x}"${(tm.t || {}).estilo === x ? ' selected' : ''}>${x}</option>`).join('')}</select></label>
       <div class="seg"><button class="btn" data-temaacao="copiar">Copiar como tema novo</button>${nomesT.length > 1 ? '<button class="btn" data-temaacao="apagar">Apagar este tema</button>' : ''}</div></details></section>`;
     const mr = E.dados && E.dados.modeloRitmo;
     h += Bloqueio.cartao(ctxVirada());
