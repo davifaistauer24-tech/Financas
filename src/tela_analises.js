@@ -124,7 +124,7 @@
       <div class="cal7">${DOW3.map((d) => `<div class="cab">${d.toUpperCase()}</div>`).join('')}${'<div></div>'.repeat(cal.desloc)}`;
     cal.dias.forEach((x) => {
       const cls = (x.hoje ? ' hoje' : '') + (x.vir > 0 && x.v === 0 ? (x.venc ? ' venc' : ' vir') : '') + (est.calorSel === x.k ? ' sel' : '');
-      h += `<div class="dia${cls}" data-an="calor:dia:${x.k}" style="${x.v > 0 ? tinta(x.t) : ''}"><span>${x.d}</span><b>${x.v > 0 ? 'R$ ' + Math.round(x.v) : x.v < 0 ? '−R$ ' + Math.round(-x.v) : x.vir > 0 ? 'R$ ' + Math.round(x.vir) : '–'}</b></div>`;
+      h += `<div class="dia${cls}" data-an="calor:dia:${x.k}" data-tip="${esc(DOW3[x.dow - 1] + ' ' + C.dataBR(x.k) + ' · ' + (x.v > 0 ? rs2(x.v) : x.v < 0 ? rs2(x.v) : x.vir > 0 ? 'previsto ' + rs2(x.vir) : 'sem gasto'))}" style="--i:${x.d - 1 + cal.desloc};${x.v > 0 ? tinta(x.t) : ''}"><span>${x.d}</span><b>${x.v > 0 ? 'R$ ' + Math.round(x.v) : x.v < 0 ? '−R$ ' + Math.round(-x.v) : x.vir > 0 ? 'R$ ' + Math.round(x.vir) : '–'}</b></div>`;
     });
     h += `</div><div class="det" style="margin-top:6px">média por dia com gasto ${C.brl(cal.media)} · maior dia ${cal.maiorDia ? cal.maiorDia + ' (' + C.brl(cal.maiorV) + ')' : '—'} · ${cal.diasSem} de ${cal.diasConta} dias sem gasto · escala ${est.calorEsc === 'mes' ? 'maior dia do mês' : 'P95 dos 12 meses (R$ ' + Math.round(cal.ref) + ')'}</div>`;
     if (est.calorSel && est.calorSel.slice(0, 7) === mes) h += detalheDia(C, est.calorSel);
@@ -139,12 +139,16 @@
     const L = Fx().layout(F, W, H - 26), nW = L.nW, tot = F.total, miolo = L.meio;
     const cor = (c) => COR[c] || c || 'var(--acento)';
     const trunc = (s, n) => (s.length > n ? s.slice(0, n - 1) + '…' : s);
-    const est_ = W < 520, ncol = (f) => Math.max(8, Math.floor(f / 5.6));
+    const pequeno = false, est_ = W < 520, ncol = (f) => Math.max(8, Math.floor(f / 5.6));
     const ABREV = { 'Investir previsto': 'Investir prev.', 'Caixinhas previstas': 'Caixinhas prev.', 'Arrasto previsto': 'Arrasto prev.', 'Livre para o mês': 'Livre p/ o mês' };
-    let s = `<svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="Fluxo do dinheiro" style="display:block;max-width:${W}px;font-size:10.5px">`;
-    const faixa = (f) => { if (f.h <= 0.01) return ''; const xm = (f.x1 + f.x2) / 2; return `<path data-an="fluxo:${f.de}:${esc(f.nome)}" d="M${f.x1},${f.y1} C${xm},${f.y1} ${xm},${f.y2} ${f.x2},${f.y2} L${f.x2},${f.y2 + f.h} C${xm},${f.y2 + f.h} ${xm},${f.y1 + f.h} ${f.x1},${f.y1 + f.h} Z" fill="${cor(f.cor)}" opacity=".38"><title>${esc(f.nome)}</title></path>`; };
+    let s = `<svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="Fluxo do dinheiro" style="display:block;font-size:10.5px">`;
+    let k_ = 0;
+    const faixa = (f) => { if (f.h <= 0.01) return ''; const xm = (f.x1 + f.x2) / 2, i = k_++, yc = f.h / 2;
+      let r = `<path class="fx-f" style="animation-delay:${i * 45}ms" data-an="fluxo:${f.de}:${esc(f.nome)}" d="M${f.x1},${f.y1} C${xm},${f.y1} ${xm},${f.y2} ${f.x2},${f.y2} L${f.x2},${f.y2 + f.h} C${xm},${f.y2 + f.h} ${xm},${f.y1 + f.h} ${f.x1},${f.y1 + f.h} Z" fill="${cor(f.cor)}" opacity=".38"><title>${esc(f.nome)}</title></path>`;
+      if (f.h >= 3 && !pequeno) r += `<path class="fx-corre" style="animation-delay:${(i * 37) % 700}ms;stroke-width:${Math.min(3.4, Math.max(1.4, f.h * 0.28)).toFixed(1)}" pointer-events="none" d="M${f.x1},${f.y1 + yc} C${xm},${f.y1 + yc} ${xm},${f.y2 + yc} ${f.x2},${f.y2 + yc}" fill="none" stroke="#fff" stroke-linecap="round" stroke-dasharray="0.1 20"/>`;
+      return r; };
     L.faixas.forEach((f) => { s += faixa(f); });
-    const bloco = (x, y, h, c, chave, nome) => `<rect data-an="fluxo:${chave}:${esc(nome)}" x="${x}" y="${y}" width="${nW}" height="${h}" fill="${cor(c)}" stroke="var(--txt)" stroke-width="1"/>`;
+    const bloco = (x, y, h, c, chave, nome) => `<rect class="fx-b" style="animation-delay:${Math.round((x / W) * 420)}ms" rx="3" data-an="fluxo:${chave}:${esc(nome)}" x="${x}" y="${y}" width="${nW}" height="${h}" fill="${cor(c)}" stroke="var(--txt)" stroke-width="1"/>`;
     const rot = (x, y, nome, v, base, fim, nch) => `<text x="${fim ? x + nW : x}" y="${y - 14}" text-anchor="${fim ? 'end' : 'start'}" font-weight="700" fill="var(--txt)">${esc(trunc(est_ && nch < 16 ? (ABREV[nome] || nome) : nome, nch))}<title>${esc(nome)}</title></text><text x="${fim ? x + nW : x}" y="${y - 3}" text-anchor="${fim ? 'end' : 'start'}" fill="var(--sub)">${brl(v)}${base > 0 ? ' · ' + Math.round(v / base * 100) + '%' : ''}</text>`;
     if (!L.unica) L.fontes.forEach((f) => { s += bloco(L.xc[0], f.y, f.h, f.cor, 'f', f.nome) + rot(L.xc[0], f.y, f.nome, f.v, tot, false, ncol(W * (est_ ? 0.27 : 0.3) - 6)); });
     const nomeMeio = (F.mFaltou > 0.005 ? 'Gasto do ' : 'Dinheiro do ') + 'mês';
@@ -162,7 +166,7 @@
     let F; try { F = Fx().calcular(E.dados, E.res, E.hoje, ini, fim); } catch (e) { return '<p class="det">Não foi possível montar o fluxo deste mês.</p>'; }
     if (!(F.total > 0.005) || !F.fontes.length) return `<h2>Fluxo do dinheiro</h2>${segP}<p class="det">Sem entradas em ${nomeP}.</p>`;
     let h = `<h2>Fluxo do dinheiro</h2>${segP}<div class="sub">${nomeP} · de onde veio e para onde foi${F.mFaltou > 0.005 ? ` · <b class="ruim">gastou ${brl(F.mFaltou)} a mais do que tinha</b>` : ''}${F.aviso ? ` · <b class="ruim">${esc(F.aviso)}</b>` : ''}</div>
-      <div style="margin:4px 0"><b style="font-size:22px">${rs2(F.entrou)}</b> <small>entrou no período</small></div>${fluxoSvg(C, F, W)}`;
+      <div style="margin:4px 0"><b style="font-size:22px">${rs2(F.entrou)}</b> <small>entrou no período</small></div>${W ? fluxoSvg(C, F, W) : '<div class="ex-graf ex-fluxo" data-ex="fluxo"></div>'}`;
     if (est.fluxoSel) h += fluxoDica(C, F, est.fluxoSel);
     else h += '<p class="det">Toque num bloco ou faixa para ver o que o compõe.</p>';
     return h;
@@ -186,7 +190,14 @@
     if (!C.E.res) return '';
     return `<div class="sl">${volta}<h1 class="sl-t">Fluxo do dinheiro</h1><div class="det">Mês escolhido em cima. Mesmas regras da cascata: pago por caixinha fica fora, "(transbordo)" de compra de antes do mês = Arrasto, "(n/m)" = Parcelas.</div><section class="painel">${fluxoCorpo(C, larguraFluxo(true))}</section></div>`;
   }
-  const resumoFluxo = (C) => fluxoCorpo(C, larguraFluxo(false)) + '<p class="det" style="margin-top:8px"><a href="#" data-ir="fluxo">Abrir o Fluxo em tela cheia</a></p>';
+  // desenho do fluxo na largura real do painel (o Consolidado chama depois de montar a página)
+  function fluxoDesenho(C, W) {
+    const E = C.E, ano = E.mes.slice(0, 4), per = est.fluxoPer || 'mes', ini = per === 's1' ? ano + '-01' : per === 's2' ? ano + '-07' : E.mes, fim = per === 's1' ? ano + '-06' : per === 's2' ? ano + '-12' : E.mes;
+    let F; try { F = Fx().calcular(E.dados, E.res, E.hoje, ini, fim); } catch (e) { return ''; }
+    if (!(F.total > 0.005) || !F.fontes.length) return '';
+    return fluxoSvg(C, F, W);
+  }
+  const resumoFluxo = (C) => fluxoCorpo(C, 0) + '<p class="det" style="margin-top:8px"><a href="#" data-ir="fluxo">Abrir o Fluxo em tela cheia</a></p>';
 
   // ====================== ações ======================
   // data-an="cart:cl:Classe" | "cart:comprar" | "calor:dia:AAAA-MM-DD" | "calor:esc:hist|mes" | "fluxo:f|d|g|m:Nome"
@@ -230,7 +241,7 @@
     return false;
   }
 
-  const api = { carteira, calor, fluxo, resumoCarteira, resumoCalor, resumoFluxo, acao, entrada, est };
+  const api = { carteira, calor, fluxo, fluxoDesenho, resumoCarteira, resumoCalor, resumoFluxo, acao, entrada, est };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.TelaAnalises = api;
 })(typeof window !== 'undefined' ? window : globalThis);
