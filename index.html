@@ -1320,7 +1320,7 @@ html.travado, html.travado body { overflow: hidden; } html.travado #app { visibi
 <dialog id="dlg"></dialog>
 <script>
 window.addEventListener('DOMContentLoaded', function () {
-window.VERSAO_APP = 'v0.23 · 08/12 06:12';
+window.VERSAO_APP = 'v0.23 · 08/12 06:13';
 // Ferramentas comuns dos gráficos do app: curva suave, linha vertical que segue o mouse/dedo com os valores,
 // dica flutuante (data-tip) e animações de entrada. Sem dependência do resto do app.
 (function (root) {
@@ -9198,8 +9198,8 @@ window.VERSAO_APP = 'v0.23 · 08/12 06:12';
   function gEvol(C, s, alvo) {
     const L = s.linhas.slice(0, s.ate).filter((l) => l.modelo !== false); if (L.length < 2) { alvo.innerHTML = ''; return; }
     const W = Math.max(300, alvo.clientWidth || 600), H = W < 480 ? 190 : 230, g = esq(C, W, H), n = s.dias;
-    const vals = [s.meta, s.final || 0, ...L.map((l) => l.p90 || l.modelo)], mn0 = Math.min(...L.map((l) => l.p10 != null ? l.p10 : l.modelo), s.meta, s.fechado ? s.final : Infinity);
-    const mxv = Math.max(...vals) * 1.05, mnv = Math.max(0, mn0 * 0.9), X = (d) => g.l + (d - L[0].d) / Math.max(1, s.ate - L[0].d) * g.w, Y = (v) => g.t + (1 - (v - mnv) / (mxv - mnv || 1)) * g.h;
+    const vals = [s.meta, s.final || 0, ...L.map((l) => l.p90 || l.modelo)];
+    const mxv = Math.max(...vals) * 1.05, mnv = 0, X = (d) => g.l + (d - L[0].d) / Math.max(1, s.ate - L[0].d) * g.w, Y = (v) => g.t + (1 - (v - mnv) / (mxv - mnv || 1)) * g.h;
     let sv = ''; const passo = (mxv - mnv) > 2500 ? 500 : (mxv - mnv) > 1000 ? 250 : 100;
     for (let v = Math.ceil(mnv / passo) * passo; v <= mxv; v += passo) sv += `<line x1="${g.l}" x2="${W - g.r}" y1="${Y(v).toFixed(1)}" y2="${Y(v).toFixed(1)}" stroke="var(--fio)"/><text x="${g.l - 6}" y="${(Y(v) + 3).toFixed(1)}" text-anchor="end" font-size="10.5" fill="var(--sub)">${n0.format(v)}</text>`;
     const G = root.Graf, fx = L.filter((l) => typeof l.p10 === 'number');
