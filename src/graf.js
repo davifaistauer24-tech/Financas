@@ -41,29 +41,28 @@
     const g = document.createElementNS(NS, 'g'); g.setAttribute('class', 'gx-cur'); g.setAttribute('pointer-events', 'none'); g.style.display = 'none';
     const lin = document.createElementNS(NS, 'line'); lin.setAttribute('y1', cfg.T); lin.setAttribute('y2', cfg.H - cfg.B); g.appendChild(lin);
     svg.appendChild(g);
-    let tip = alvo.querySelector('.gx-tip'); if (tip) tip.remove();
-    tip = document.createElement('div'); tip.className = 'gx-tip'; tip.hidden = true; alvo.appendChild(tip);
+    // faixa de leitura FIXA acima do gráfico: os valores aparecem ali, nunca por cima das linhas ou dos rótulos
+    let lei = alvo.querySelector('.gx-leitura'); if (lei) lei.remove();
+    lei = document.createElement('div'); lei.className = 'gx-leitura'; alvo.insertBefore(lei, svg);
+    const toque = typeof matchMedia !== 'undefined' && matchMedia('(hover: none)').matches;
+    const ocioso = () => { lei.classList.add('ocioso'); lei.innerHTML = cfg.ocioso || `<span>${toque ? 'Toque' : 'Passe o mouse'} no gráfico para ler os valores</span>`; };
+    ocioso();
     svg.style.touchAction = 'pan-y';
-    const esconde = () => { g.style.display = 'none'; tip.hidden = true; };
+    const esconde = () => { g.style.display = 'none'; ocioso(); };
     const move = (ev) => {
       const r = svg.getBoundingClientRect(); if (!r.width) return;
       const k = r.width / cfg.W, xs = (ev.clientX - r.left) / k, ys = (ev.clientY - r.top) / k;
       if (xs < cfg.x0 - 6 || xs > cfg.x1 + 6 || ys < 0 || ys > cfg.H) { esconde(); return; }
       const i = cfg.idx(xs); if (i === null || i === undefined) { esconde(); return; }
-      const inf = cfg.info(i); if (!inf) { esconde(); return; }
+      const inf = cfg.info(i, ev); if (!inf) { esconde(); return; }
       g.style.display = '';
       lin.setAttribute('x1', inf.x); lin.setAttribute('x2', inf.x);
       while (g.children.length > 1) g.removeChild(g.lastChild);
       (inf.pts || []).forEach((p) => {
-        const c = document.createElementNS(NS, 'circle'); c.setAttribute('cx', inf.x); c.setAttribute('cy', p.y); c.setAttribute('r', p.r || 4.5);
+        const c = document.createElementNS(NS, 'circle'); c.setAttribute('cx', p.x !== undefined ? p.x : inf.x); c.setAttribute('cy', p.y); c.setAttribute('r', p.r || 4.5);
         c.setAttribute('fill', 'var(--card)'); c.setAttribute('stroke', p.cor || 'var(--acento)'); c.setAttribute('stroke-width', 2.5); g.appendChild(c);
       });
-      tip.innerHTML = inf.html; tip.hidden = false;
-      const aw = alvo.clientWidth, tw = tip.offsetWidth, px = inf.x * k;
-      let left = px + 14; if (left + tw > aw - 4) left = px - tw - 14; if (left < 4) left = 4;
-      tip.style.left = left + 'px';
-      const ymin = Math.min.apply(null, (inf.pts || [{ y: cfg.T }]).map((p) => p.y)) * k;
-      tip.style.top = Math.max(2, Math.min(alvo.clientHeight - tip.offsetHeight - 2, ymin - tip.offsetHeight / 2)) + 'px';
+      lei.classList.remove('ocioso'); lei.innerHTML = inf.html;
     };
     alvo.onpointermove = move; alvo.onpointerdown = move; alvo.onpointerleave = esconde; alvo.onpointercancel = esconde;
   }
@@ -75,8 +74,8 @@
     tipEl = document.createElement('div'); tipEl.className = 'gx-tip gx-tip-fixo'; tipEl.hidden = true; document.body.appendChild(tipEl);
     const pos = (ev) => {
       const w = tipEl.offsetWidth, h = tipEl.offsetHeight, vw = document.documentElement.clientWidth;
-      let x = ev.clientX + 14, y = ev.clientY + 14;
-      if (x + w > vw - 6) x = ev.clientX - w - 14; if (y + h > window.innerHeight - 6) y = ev.clientY - h - 14;
+      let x = ev.clientX + 14, y = ev.clientY - h - 16;
+      if (x + w > vw - 6) x = ev.clientX - w - 14; if (y < 6) y = ev.clientY + 20;
       tipEl.style.left = Math.max(4, x) + 'px'; tipEl.style.top = Math.max(4, y) + 'px';
     };
     document.addEventListener('pointermove', (ev) => {
