@@ -137,7 +137,7 @@
   const estado = { aberta: false, mes: '', d0: 0, yOff: 0 };
   // ctx: { alvo (div do gráfico), m, mes, diaFim, W, H, L, Rr, T, B, max, x, y (funções de escala do SVG) }
   function montar(ctx) {
-    const alvo = ctx.alvo, svgEl = alvo.querySelector('svg'); if (!svgEl || !ctx.m.corrente) { estado.aberta = false; return; }
+    const alvo = ctx.alvo, svgEl = alvo.querySelector('svg'); if (!svgEl || !ctx.m.corrente) { estado.aberta = false; alvo.classList.remove('lupa-on'); return; }
     const esc = alvo.clientWidth / ctx.W || 1, hoje = ctx.diaFim, ax = ctx.x(hoje) * esc, ay = ctx.y(ctx.m.real[hoje]) * esc;
     const hit = svgEl.querySelector('.lp-alvo'); if (!hit) return;
     alvo.style.position = 'relative';
@@ -166,9 +166,9 @@
       const ang = Math.atan2(cy - ay, cx - ax);
       liga.setAttribute('width', Wt); liga.setAttribute('height', Ht);
       liga.innerHTML = `<path d="M${(ax + 14 * Math.cos(ang)).toFixed(1)} ${(ay + 14 * Math.sin(ang)).toFixed(1)}L${(cx - R * Math.cos(ang)).toFixed(1)} ${(cy - R * Math.sin(ang)).toFixed(1)}" stroke="var(--acento)" stroke-width="1.25" stroke-dasharray="1 4" stroke-linecap="round"/>`;
-      caixa.hidden = false; liga.hidden = false; estado.aberta = true; estado.mes = ctx.mes; pintar();
+      caixa.hidden = false; liga.hidden = false; alvo.classList.add('lupa-on'); estado.aberta = true; estado.mes = ctx.mes; pintar();
     }
-    function fechar() { caixa.hidden = true; liga.hidden = true; tip.hidden = true; estado.aberta = false; }
+    function fechar() { alvo.classList.remove('lupa-on'); caixa.hidden = true; liga.hidden = true; tip.hidden = true; estado.aberta = false; }
     function passo(dias) { if (!S) return; const novo = limitar(S, S.d0 + dias); if (Math.abs(novo - S.d0) < 0.001) return; S.d0 = novo; pintar(); }
     hit.addEventListener('click', (ev) => { ev.stopPropagation(); if (estado.aberta) fechar(); else { estado.d0 = 0; estado.mes = ''; abrir(false); } });
     // arrastar nos dois eixos (mouse e toque): só os eixos mudam; um quadro por vez
@@ -205,7 +205,7 @@
       else if (b.classList.contains('lp-a')) passo(1);
       else if (b.classList.contains('lp-c')) { S.d0 = limitar(S, S.d0Ini); S.yOff = S.yOffIni; pintar(); }
     });
-    if (estado.aberta && estado.mes === ctx.mes) abrir(true); else estado.aberta = false;
+    if (estado.aberta && estado.mes === ctx.mes) abrir(true); else { estado.aberta = false; alvo.classList.remove('lupa-on'); }
     ult = { abrir, fechar };
     return ult;
   }

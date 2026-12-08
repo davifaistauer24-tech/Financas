@@ -1278,13 +1278,7 @@ html.travado, html.travado body { overflow: hidden; } html.travado #app { visibi
 @media (max-width: 760px) { .lb-duo { grid-template-columns: minmax(0, 1fr); } .lb-hero { flex-direction: column; align-items: stretch; gap: 14px; } .lb-anel { margin: 0 auto; } .lb-em { text-align: center; } }
 
 /* ===== v0.22 Cascata (meses futuros) ===== */
-.cs-rows { display: grid; margin-top: 10px; } .cs-r { display: grid; grid-template-columns: 124px minmax(0, 1fr) 92px; gap: 10px; align-items: center; height: 36px; border-radius: 8px; cursor: default; transition: background .15s; } .cs-r:hover { background: var(--campo); }
-.cs-r.tot { background: color-mix(in srgb, var(--acento) 7%, var(--card)); margin: 3px 0; } .cs-r.tot .cs-n { font-weight: 800; } .cs-n { font-size: 13px; color: var(--sub); padding-left: 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .cs-r.tot .cs-n { color: var(--txt); }
-.cs-t { position: relative; height: 100%; } .cs-t i { position: absolute; top: 8px; bottom: 8px; border-radius: 6px; transform-origin: left; animation: shW .7s cubic-bezier(.3, 1.1, .4, 1) both; animation-delay: calc(var(--i) * 85ms); } .cs-t i.e { transform-origin: right; }
-.cs-t u { position: absolute; top: 50%; height: 100%; border-left: 1.5px dashed color-mix(in srgb, var(--txt) 28%, transparent); animation: gpEntra .4s both; animation-delay: calc(var(--i) * 85ms + 250ms); } .cs-z { position: absolute; top: 4px; bottom: 4px; width: 1.5px; background: color-mix(in srgb, var(--txt) 22%, transparent); }
-.cs-v { text-align: right; font-weight: 700; font-size: 13.5px; font-variant-numeric: tabular-nums; padding-right: 6px; white-space: nowrap; } .cs-r.tot .cs-v { font-size: 14px; } .cs-v.ruim { color: var(--ruim); }
 .cs-ms { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-top: 12px; } .cs-ms > div { background: var(--campo); border-radius: 11px; padding: 8px 11px; display: grid; gap: 1px; } .cs-ms small { color: var(--sub); font-size: 11.5px; font-weight: 600; } .cs-ms b { font-size: 15px; font-variant-numeric: tabular-nums; }
-@media (max-width: 640px) { .cs-r { grid-template-columns: 88px minmax(0, 1fr) 74px; gap: 6px; } .cs-v { font-size: 12.5px; } }
 .sh-det { grid-template-columns: minmax(0, 1fr); } .sh-det > * { min-width: 0; } .lb-abas { overflow-x: auto; scrollbar-width: none; } .lb-abas::-webkit-scrollbar { display: none; }
 
 /* ===== v0.22 Carteira ===== */
@@ -1424,3 +1418,23 @@ html[data-estilo=bolha] .hero { box-shadow: 0 24px 40px -22px var(--acento); }
 .cv-l { display: grid; gap: 8px; } .cv-r { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; padding: 8px 10px; border-radius: 12px; background: var(--campo); animation: exEntra .35s both; } .cv-r.pen { box-shadow: inset 3px 0 0 var(--aviso); } .cv-n { font-weight: 600; font-size: 14px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 1 1 120px; }
 .cv-seg { display: inline-flex; gap: 4px; padding: 3px; border-radius: 999px; background: color-mix(in srgb, var(--txt) 7%, var(--card)); } .cv-seg button { border: 0; background: transparent; color: var(--sub); border-radius: 999px; padding: 6px 12px; font-size: 12.5px; font-weight: 700; cursor: pointer; transition: background .2s, color .2s, transform .15s; } .cv-seg button:active { transform: scale(.94); } .cv-seg button.lig { background: var(--c, var(--acento)); color: #fff; }
 @media (prefers-reduced-motion: reduce) { .cv-r { animation: none !important; } }
+
+/* ===== v0.25 Cascata vertical ===== */
+.cs-cols { display: flex; gap: 6px; margin: 14px 0 4px; align-items: stretch; }
+.cs-c { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; border-radius: 10px; transition: background .15s; cursor: default; }
+.cs-c:hover { background: var(--campo); } .cs-c.ini { margin-left: 8px; box-shadow: -8px 0 0 -7px color-mix(in srgb, var(--txt) 30%, transparent); }
+.cs-t { position: relative; height: 230px; } .cs-t i { position: absolute; left: 14%; right: 14%; border-radius: 7px; transform-origin: bottom; animation: shH .7s cubic-bezier(.3, 1.1, .4, 1) both; animation-delay: calc(var(--i) * 70ms); }
+.cs-t u { position: absolute; left: 50%; width: 100%; border-top: 1.5px dashed color-mix(in srgb, var(--txt) 28%, transparent); animation: gpEntra .4s both; animation-delay: calc(var(--i) * 70ms + 250ms); pointer-events: none; }
+.cs-z { position: absolute; left: 0; right: 0; height: 1.5px; background: color-mix(in srgb, var(--txt) 22%, transparent); }
+.cs-t em { position: absolute; left: 50%; transform: translateX(-50%); font-style: normal; font-weight: 700; font-size: 11.5px; white-space: nowrap; font-variant-numeric: tabular-nums; animation: gpEntra .4s both; animation-delay: calc(var(--i) * 70ms + 300ms); } .cs-c.in em { color: var(--bom); } .cs-t em.ruim { color: var(--ruim); }
+.cs-n { text-align: center; font-size: 12px; color: var(--sub); padding: 6px 0 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .cs-c.tot .cs-n { font-weight: 800; color: var(--txt); }
+@media (max-width: 640px) { .cs-cols { gap: 2px; } .cs-t { height: 190px; } .cs-t em { font-size: 10px; } .cs-n { font-size: 10px; } .cs-t i { left: 8%; right: 8%; } }
+@media (prefers-reduced-motion: reduce) { .cs-t i, .cs-t u, .cs-t em { animation: none !important; } }
+
+/* ===== v0.25 Ritmo: zoom, rótulos, celular ===== */
+.rt-zoom { display: inline-flex; gap: 4px; margin-left: auto; order: 9; } .rt-zoom button { width: 28px; height: 28px; border-radius: 50%; padding: 0; border: 1px solid var(--borda-quadro); background: var(--card); color: var(--txt); font-size: 16px; line-height: 1; font-weight: 700; cursor: pointer; display: grid; place-items: center; } .rt-zoom button:disabled { opacity: .35; cursor: default; }
+.rt-rots { transition: opacity .2s; } #grafRitmo.lendo .rt-rots, #grafRitmo.lupa-on .rt-rots { opacity: 0; }
+#grafRitmo svg { touch-action: pan-y; user-select: none; -webkit-user-select: none; }
+@media (max-width: 640px) { .g-ritmo > .painel { padding-left: 8px; padding-right: 8px; } .g-ritmo > .painel > .cab, .g-ritmo > .painel > .legenda, .g-ritmo > .painel > .progs { padding-left: 6px; padding-right: 6px; } }
+@media (prefers-reduced-motion: reduce) { .rt-rots { transition: none; } }
+.mc-voce { display: flex; flex-wrap: wrap; gap: 2px 10px; font-size: 12px; font-weight: 800; color: var(--bom); margin: 2px 0 4px; } .mc-voce .f { font-weight: 600; }
