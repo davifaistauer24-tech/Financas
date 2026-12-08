@@ -147,9 +147,12 @@
   }
   function fluxoCorpo(C, W) {
     const E = C.E, esc = C.esc, brl = C.brl;
-    let F; try { F = Fx().calcular(E.dados, E.res, E.hoje, E.mes); } catch (e) { return '<p class="det">Não foi possível montar o fluxo deste mês.</p>'; }
-    if (!(F.total > 0.005) || !F.fontes.length) return `<h2>Fluxo do dinheiro</h2><p class="det">Sem entradas em ${C.nomeMes(E.mes)}.</p>`;
-    let h = `<h2>Fluxo do dinheiro</h2><div class="sub">${C.nomeMes(E.mes)} · de onde veio e para onde foi${F.mFaltou > 0.005 ? ` · <b class="ruim">gastou ${brl(F.mFaltou)} a mais do que tinha</b>` : ''}${F.aviso ? ` · <b class="ruim">${esc(F.aviso)}</b>` : ''}</div>
+    const ano = E.mes.slice(0, 4), per = est.fluxoPer || 'mes', ini = per === 's1' ? ano + '-01' : per === 's2' ? ano + '-07' : E.mes, fim = per === 's1' ? ano + '-06' : per === 's2' ? ano + '-12' : E.mes;
+    const nomeP = per === 'mes' ? C.nomeMes(E.mes) : (per === 's1' ? '1º' : '2º') + ' semestre de ' + ano;
+    const segP = `<div class="filtros">${[['mes', 'Mês'], ['s1', '1º semestre'], ['s2', '2º semestre']].map(([k, t]) => `<button class="${per === k ? 'ativo' : ''}" data-an="fluxo:per:${k}">${t}</button>`).join('')}</div>`;
+    let F; try { F = Fx().calcular(E.dados, E.res, E.hoje, ini, fim); } catch (e) { return '<p class="det">Não foi possível montar o fluxo deste mês.</p>'; }
+    if (!(F.total > 0.005) || !F.fontes.length) return `<h2>Fluxo do dinheiro</h2>${segP}<p class="det">Sem entradas em ${nomeP}.</p>`;
+    let h = `<h2>Fluxo do dinheiro</h2>${segP}<div class="sub">${nomeP} · de onde veio e para onde foi${F.mFaltou > 0.005 ? ` · <b class="ruim">gastou ${brl(F.mFaltou)} a mais do que tinha</b>` : ''}${F.aviso ? ` · <b class="ruim">${esc(F.aviso)}</b>` : ''}</div>
       <div style="margin:4px 0"><b style="font-size:22px">${rs2(F.entrou)}</b> <small>entrou no período</small></div>${fluxoSvg(C, F, W)}`;
     if (est.fluxoSel) h += fluxoDica(C, F, est.fluxoSel);
     else h += '<p class="det">Toque num bloco ou faixa para ver o que o compõe.</p>';
@@ -189,6 +192,7 @@
     }
     if (a === 'calor' && b === 'dia') { est.calorSel = est.calorSel === rest ? '' : rest; C.render(); return true; }
     if (a === 'calor' && b === 'esc') { est.calorEsc = rest === 'mes' ? 'mes' : 'hist'; try { localStorage.setItem('calorEscala', est.calorEsc); } catch (e) { /* */ } C.render(); return true; }
+    if (a === 'fluxo' && b === 'per') { est.fluxoPer = rest; est.fluxoSel = ''; C.render(); return true; }
     if (a === 'fluxo') { const k = b + ':' + rest; est.fluxoSel = est.fluxoSel === k ? '' : k; C.render(); return true; }
     return false;
   }

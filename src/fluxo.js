@@ -25,19 +25,21 @@
     return out;
   }
 
-  function calcular(dados, res, hoje, mes) {
+  // mesFim: período de vários meses (semestre), como o PeriodoDoPainel da planilha; vazio = só o mês
+  function calcular(dados, res, hoje, mes, mesFim) {
     const Mo = M_(), mesHoje = hoje.slice(0, 7), mesSeg = Mo.somaMes(mesHoje, 1);
-    const iniPer = mes + '-01', fimPer = mes + '-' + String(Mo.diasNoMes(mes)).padStart(2, '0');
+    mesFim = mesFim && mesFim > mes ? mesFim : mes; const noPer = (k) => k >= mes && k <= mesFim, meses = []; for (let k = mes; k <= mesFim; k = Mo.somaMes(k, 1)) meses.push(k);
+    const iniPer = mes + '-01', fimPer = mesFim + '-' + String(Mo.diasNoMes(mesFim)).padStart(2, '0');
     const base = res.base, painelDe = (k) => res.painel.find((l) => l.mes === k);
     const grp = V_().criarGrupos(dados);
     const itens = {}, add = (o, k, v) => { o[k] = (o[k] || 0) + v; };
     const item = (cat, desc, v) => { desc = String(desc || '').replace(' (transbordo)', '').replace(' (parte)', '').trim() || '(sem descrição)'; itens[cat] = itens[cat] || {}; add(itens[cat], desc, v); };
 
     // 1. entradas da aba Renda por descrição
-    const fontes = {}; let rendaMes = 0;
-    base.r.forEach((x) => { if (x.ok && x.desc.trim() !== '' && x.mes === mes && x.valor > 0) { add(fontes, x.desc.trim(), x.valor); rendaMes += x.valor; } });
+    const fontes = {}, rendaMes = {};
+    base.r.forEach((x) => { if (x.ok && x.desc.trim() !== '' && noPer(x.mes) && x.valor > 0) { add(fontes, x.desc.trim(), x.valor); add(rendaMes, x.mes, x.valor); } });
     const lp = painelDe(mes);
-    if (lp) { const v = (lp.renda || 0) - rendaMes; if (v > 0.005) add(fontes, 'Renda estimada', v); }
+    meses.forEach((k) => { const l = painelDe(k); if (l) { const v = (l.renda || 0) - (rendaMes[k] || 0); if (v > 0.005) add(fontes, 'Renda estimada', v); } });
 
     // 2. saídas (Distribuição) com as regras da cascata
     const grupos = {}; let inv = 0, cx = 0, ass = 0, parc = 0, arr = 0, resgCx = 0, faltou = 0;
@@ -48,13 +50,13 @@
       let pcx = false, ehTr = false;
       if (tipo === 'Consumo') { pcx = !!b.pagoCx && !Mo.ehParcela(desc); ehTr = desc.toLowerCase().includes('(transbordo)'); }
       const dOrig = x.data || '';
-      if (x.mes > mes && tipo === 'Consumo' && ehTr && !pcx) {
+      if (x.mes > mesFim && tipo === 'Consumo' && ehTr && !pcx) {
         if (dOrig >= iniPer && dOrig <= fimPer) {
           faltou += v; item('Faltou', desc, v);
           if (Mo.ehParcela(desc)) { parc += v; item('Parcelas', desc, v); } else { add(grupos, g, v); item('g:' + g, desc, v); }
         }
       }
-      if (x.mes === mes) {
+      if (noPer(x.mes)) {
         if (tipo === 'Aporte' || tipo === 'Resgate') { inv += v; item('Investimentos', desc, v); }
         else if (tipo === 'Caixinha') { cx += v; item('Caixinhas', desc, v); }
         else if (tipo === 'Assinatura') { ass += v; item('Assinaturas', desc, v); }
@@ -69,8 +71,7 @@
     });
 
     // 3. plano futuro (Investir e Caixinhas previstos: mês atual até 12 meses à frente)
-    const pl = res.plano[mes] || { inv: 0, cx: 0 };
-    const prevInv = pl.inv || 0, prevCx = pl.cx || 0;
+    let prevInv = 0, prevCx = 0; meses.forEach((k) => { const pl = res.plano[k] || {}; prevInv += pl.inv || 0; prevCx += pl.cx || 0; });
 
     // 4. sobra que chega, ajuste, outras entradas, resgates
     let saldoAnt = 0, arrPrev = 0, projetado = false, nomeSaldo = '', ajuste = 0, ajuste1 = 0;
@@ -86,12 +87,13 @@
           }
         }
         nomeSaldo = (projetado ? 'Sobra prevista de ' : 'Sobra de ') + nomeMes(Mo.somaMes(mes, -1));
-        ajuste = aj; ajuste1 = aj;
+        ajuste1 = aj;
       }
     }
+    meses.forEach((k) => { const l = painelDe(k); if (k <= mesSeg && l) ajuste += l.ajuste || 0; });
     saldoAnt -= ajuste1;
-    let ganhos = 0; (dados.ganhos || []).forEach((x) => { if (/^\d{4}-\d{2}/.test(x.data || '') && x.data.slice(0, 7) === mes) ganhos += +x.valor || 0; });
-    resgCx -= (res.mapas.neutro[mes] || 0);
+    let ganhos = 0; (dados.ganhos || []).forEach((x) => { if (/^\d{4}-\d{2}/.test(x.data || '') && noPer(x.data.slice(0, 7))) ganhos += +x.valor || 0; });
+    meses.forEach((k) => { resgCx -= (res.mapas.neutro[k] || 0); });
     if (resgCx < 0) resgCx = 0; if (saldoAnt < 0) saldoAnt = 0; if (arrPrev < 0) arrPrev = 0; if (faltou < 0) faltou = 0;
     let resgInv = 0, reemb = 0;
     if (inv < 0) { resgInv = -inv; inv = 0; }
@@ -117,11 +119,11 @@
 
     // conferência com a Sobra do Painel (mês atual ou passado)
     let aviso = '', esperado = null;
-    if (mes <= mesHoje && lp) {
+    if (mes === mesFim && mes <= mesHoje && lp) {
       esperado = lp.sobra || 0;
       if (Math.abs((nu - alem) - esperado) > 0.5) aviso = 'Não bate com o Painel (' + Math.abs((nu - alem) - esperado).toFixed(0) + '): recalcule';
     }
-    const atual = mes >= mesHoje;
+    const atual = mesFim >= mesHoje;
     const nomeLivre = atual ? 'Ainda livre' : 'Não usado', nomeAlem = atual ? 'Falta no planejado' : 'Gastou além do disponível';
 
     const dest = [
@@ -135,7 +137,7 @@
     const addF = (nome, v, cor) => { if (v > 0.005 && nome !== '') fList.push({ nome, v, cor }); };
     addF(nomeSaldo, saldoAnt, 'naousado'); addF('Outras entradas', ganhos, 'dest'); addF('Ajuste manual', ajuste > 0 ? ajuste : 0, 'dest');
     addF('Resgate de caixinha', resgCx, 'cx'); addF('Resgate de investimento', resgInv, 'inv'); addF('Reembolsos', reemb, 'reemb');
-    if (faltou > 0.005) addF('Cartão empurrado p/ ' + nomeMes(Mo.somaMes(mes, 1)), faltou, 'neg');
+    if (faltou > 0.005) addF('Cartão empurrado p/ ' + nomeMes(Mo.somaMes(mesFim, 1)), faltou, 'neg');
     addF(nomeAlem, alem, 'neg');
     const mFaltou = faltou + alem;
     const gl = gList.map((x) => ({ ...x }));
@@ -143,7 +145,7 @@
 
     const total = s + alem;
     return {
-      ok: true, mes, total, entrou: total - mFaltou, mFaltou, fontes: fList, destinos: dest, grupos: gl, rendaFluxo, nu, alem, aviso, esperado, itens,
+      ok: true, mes, mesFim, total, entrou: total - mFaltou, mFaltou, fontes: fList, destinos: dest, grupos: gl, rendaFluxo, nu, alem, aviso, esperado, itens,
       projetado, nomeLivre, nomeAlem, atual, soma: { s, d }, grupoLista: grupos,
     };
   }
