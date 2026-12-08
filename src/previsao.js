@@ -21,7 +21,7 @@
     const ate = fechado ? c.dias : +hoje.slice(8, 10);
     const regua = (typeof c.sustentavel === 'number' && c.sustentavel < c.meta) ? c.sustentavel : c.meta;
     const consumo = R.varRitmo, linhas = [];
-    let ac = 0;
+    let ac = 0, traj = null;
     for (let d = 1; d <= c.dias; d++) {
       const k = mes + '-' + String(d).padStart(2, '0');
       ac += consumo[k] > 0 || consumo[k] < 0 ? consumo[k] : 0;
@@ -30,7 +30,7 @@
         const taxa = Mo.taxaRitmo(dados, res, k);
         const pr = Mo.projetarFimDoMes(consumo, taxa, R.mesMin, regua, k, -1, true);
         if (pr) {
-          l.proj = Mo.r2(pr.proj[pr.proj.length - 1]); l.freio = !!pr.freio;
+          l.proj = Mo.r2(pr.proj[pr.proj.length - 1]); l.freio = !!pr.freio; if (!fechado && d === ate) traj = pr.proj.slice();
           if (fechado) { const x = fm && fm.dias[d]; if (x) { l.modelo = Mo.r2(x.p); l.p10 = Mo.r2(x.p10); l.p90 = Mo.r2(x.p90); l.venc = x.venc; } }
           else if (ac > 0) {
             const m = Mo.modeloRitmoPrever(dados, consumo, k, d, pr.proj[pr.proj.length - 1]);
@@ -43,7 +43,7 @@
     const final = ac, temM = linhas.some((l) => l.modelo !== false), principal = (l) => (temM ? (l.modelo !== false ? l.modelo : null) : l.proj);
     let erro = null;
     if (fechado && final > 0) { let sm = 0, k = 0; linhas.forEach((l) => { const p = principal(l); if (p !== null && p !== false) { sm += Math.abs(p / final - 1); k++; } }); erro = k ? sm / k : null; }
-    return { mes, dias: c.dias, ate, meta: c.meta, regua, linhas, fechado, final, erro, dia10: ate >= 10 ? principal(linhas[9]) : null, dia20: ate >= 20 ? principal(linhas[19]) : null };
+    return { traj, mes, dias: c.dias, ate, meta: c.meta, regua, linhas, fechado, final, erro, dia10: ate >= 10 ? principal(linhas[9]) : null, dia20: ate >= 20 ? principal(linhas[19]) : null };
   }
   // meses com previsão (desde o 1º mês com datas reais), do mais novo ao mais velho
   function meses(dados, res) {

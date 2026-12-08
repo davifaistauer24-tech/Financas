@@ -1098,6 +1098,68 @@ html[style*="color-scheme: dark"] { --fundo: color-mix(in srgb, var(--bg) 88%, #
 @media (max-width: 640px) { .pp-rod { bottom: calc(76px + env(safe-area-inset-bottom, 0px)); } .pp-row { padding: 8px 10px; gap: 4px 8px; } .pp-hero, .pp-card { padding: 12px; } .pp { padding-bottom: 90px; } }
 .pp-ren b { white-space: nowrap; }
 @media (max-width: 640px) { .pp-cp { grid-template-columns: minmax(0, 1fr) auto 40px; gap: 2px 10px; padding: 5px 0; } .pp-cp span { grid-area: 1 / 1; font-weight: 600; } .pp-cp b { grid-area: 1 / 2; } .pp-cp small { grid-area: 1 / 3; } .pp-cp .pp-tr { grid-area: 2 / 1 / 3 / 4; } }
+
+/* ===== v0.22 Aportes ===== */
+.ap { display: grid; gap: 12px; grid-template-columns: minmax(0, 1fr); padding-bottom: 70px; }
+.ap-hero { display: grid; grid-template-columns: 1fr auto; gap: 10px 14px; align-items: end; background: var(--card); border: 1px solid var(--borda-quadro); border-radius: 14px; padding: 14px 16px; box-shadow: var(--sombra); }
+.ap-big { display: block; font-size: 30px; line-height: 1.1; font-weight: 800; letter-spacing: -.02em; font-variant-numeric: tabular-nums; } .ap-big small { font-size: 14px; font-weight: 600; color: var(--sub); letter-spacing: 0; }
+.ap-cont { text-align: center; font-size: 26px; font-weight: 800; line-height: 1; } .ap-cont small { display: block; font-size: 12px; font-weight: 600; color: var(--sub); margin-top: 3px; } .ap-cont.ok { color: var(--bom); }
+.ap-prog { grid-column: 1 / -1; height: 10px; border-radius: 6px; background: color-mix(in srgb, var(--txt) 9%, var(--card)); overflow: hidden; } .ap-prog i { display: block; height: 100%; border-radius: 6px; background: var(--bom); transition: width .8s cubic-bezier(.3, 1.2, .4, 1); }
+.ap-pills { display: inline-flex; justify-self: start; padding: 3px; gap: 2px; border-radius: 99px; background: var(--campo); border: 1px solid var(--borda-campo); }
+.ap-pills button { border: 0; background: transparent; color: var(--sub); font: inherit; font-size: 13px; font-weight: 700; padding: 5px 14px; border-radius: 99px; cursor: pointer; transition: background .2s, color .2s; } .ap-pills button.sel { background: var(--acento); color: #fff; }
+.ap-pills em { font-style: normal; font-size: 11px; padding: 0 6px; border-radius: 99px; background: color-mix(in srgb, var(--txt) 12%, transparent); margin-left: 3px; } .ap-pills em.ruim { background: var(--ruim); color: #fff; }
+.ap-mes { display: flex; justify-content: space-between; align-items: baseline; font-size: 14px; margin: 4px 2px -4px; } .ap-mes span { font-size: 12.5px; font-weight: 700; } .ap-mes .ok { color: var(--bom); } .ap-mes .ruim { color: var(--ruim); }
+.ap-lista { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 10px; }
+.ap-c { background: var(--card); border: 1px solid var(--borda-quadro); border-left: 4px solid var(--cor, var(--acento)); border-radius: 12px; padding: 10px 12px; display: grid; gap: 8px; transition: border-color .25s, box-shadow .25s, background .25s; }
+.ap-c.feito { background: color-mix(in srgb, var(--bom) 8%, var(--card)); } .ap-c.atras { border-color: var(--ruim); border-left-color: var(--ruim); } .ap-c.mud { box-shadow: 0 0 0 2px color-mix(in srgb, var(--acento) 25%, transparent); }
+.ap-t { display: flex; align-items: center; gap: 9px; } .ap-ic { font-size: 22px; width: 34px; height: 34px; display: grid; place-items: center; border-radius: 10px; background: color-mix(in srgb, var(--cor, var(--acento)) 16%, var(--card)); flex: 0 0 auto; }
+.ap-nm { min-width: 0; flex: 1; } .ap-nm b { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .ap-nm small { color: var(--sub); font-size: 12.5px; }
+.ap-pct { font-weight: 800; font-size: 14px; display: inline-flex; align-items: center; gap: 2px; } .ap-pct .campo { width: 48px; padding: 4px 6px; text-align: center; min-height: 30px; }
+.ap-m { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr) auto; gap: 8px; align-items: end; } .ap-m label { display: grid; gap: 2px; font-size: 11.5px; color: var(--sub); font-weight: 600; } .ap-m .campo { width: 100%; min-width: 0; padding: 6px 8px; font-size: 13.5px; min-height: 36px; }
+.ap-ok { display: inline-flex; align-items: center; gap: 5px; height: 36px; padding: 0 14px; border-radius: 10px; border: 1.5px solid var(--acento); background: transparent; color: var(--acento); font: inherit; font-weight: 800; font-size: 13.5px; cursor: pointer; white-space: nowrap; transition: background .2s, color .2s, transform .12s; }
+.ap-ok:active { transform: scale(.94); } .ap-ok.on { background: var(--bom); border-color: var(--bom); color: #fff; } .ap-ok svg { width: 15px; height: 15px; animation: gpEntra .3s both; }
+.ap-pv { color: var(--sub); font-size: 12px; margin-top: -4px; } .ap-vazio { color: var(--sub); text-align: center; padding: 26px 0; }
+@media (max-width: 640px) { .ap-m { grid-template-columns: 1fr 1fr; } .ap-ok { grid-column: 1 / -1; justify-content: center; } .ap-lista { grid-template-columns: 1fr; } .ap-big { font-size: 26px; } .ap .pp-rod { bottom: calc(76px + env(safe-area-inset-bottom, 0px)); } }
+
+/* ===== v0.22 Previsão do mês ===== */
+.pv { display: grid; gap: 12px; grid-template-columns: minmax(0, 1fr); } .pv > * { min-width: 0; } .pv .sl-t { margin: 0; }
+.pv-meses { margin: 0; }
+.pv-hero { display: grid; grid-template-columns: 1.4fr 1fr 1fr; gap: 10px; }
+.pv-k { background: var(--card); border: 1px solid var(--borda-quadro); border-radius: 14px; padding: 12px 14px; box-shadow: var(--sombra); display: grid; gap: 5px; align-content: start; }
+.pv-k b { font-size: 22px; font-weight: 800; font-variant-numeric: tabular-nums; line-height: 1.1; } .pv-k b.ok { color: var(--bom); } .pv-k b.ruim { color: var(--ruim); } .pv-k small { color: var(--sub); font-size: 12.5px; }
+.pv-k.main .pv-n { font-size: 36px; letter-spacing: -.02em; } .pv-k.main .pp-chip { justify-self: start; }
+.pv-g { position: relative; min-height: 160px; } .pv-leg { margin-top: 8px; }
+.pv-draw { stroke-dasharray: 1; stroke-dashoffset: 1; animation: pvDraw 1.1s cubic-bezier(.4, 0, .2, 1) forwards; } @keyframes pvDraw { to { stroke-dashoffset: 0; } }
+.pv-fade { animation: pvFade .8s .5s both; } @keyframes pvFade { from { opacity: 0; } }
+.pv-area, .pv-cone { animation: pvFade 1s .3s both; } .pv-pop { animation: pvPop .5s 1.1s both; transform-box: fill-box; transform-origin: center; } @keyframes pvPop { from { transform: scale(0); } }
+.pv-bar { transform-box: view-box; animation: pvBar .7s cubic-bezier(.3, 1.2, .4, 1) both; } @keyframes pvBar { from { transform: scaleY(0); } }
+.pv-det { background: var(--card); border: 1px solid var(--borda-quadro); border-radius: 14px; padding: 12px 16px; } .pv-det summary { cursor: pointer; font-weight: 700; }
+@media (max-width: 640px) { .pv-hero { grid-template-columns: 1fr 1fr; } .pv-k.main { grid-column: 1 / -1; } .pv-k.main .pv-n { font-size: 32px; } }
+@media (prefers-reduced-motion: reduce) { .pv-draw, .pv-area, .pv-cone, .pv-pop, .pv-bar { animation: none; stroke-dashoffset: 0; } }
+
+.pj12-kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; margin-bottom: 10px; } .pj12-kpis .pv-k { box-shadow: none; background: var(--campo); border-color: var(--borda-campo); } .pj12-kpis .pv-k b { font-size: 19px; }
+
+/* ===== v0.22 seletor de temas ===== */
+.tm-grade { display: grid; grid-template-columns: repeat(auto-fill, minmax(132px, 1fr)); gap: 10px; margin-top: 6px; }
+.tm-card { border: 2px solid transparent; background: var(--campo); border-radius: 14px; padding: 6px; cursor: pointer; display: grid; gap: 6px; text-align: center; font: inherit; color: var(--txt); transition: transform .15s, border-color .2s, box-shadow .2s; }
+.tm-card:hover { transform: translateY(-2px); box-shadow: var(--sombra); } .tm-card.sel { border-color: var(--acento); }
+.tm-pv { display: grid; gap: 5px; padding: 0 0 6px; border-radius: 9px; overflow: hidden; height: 92px; align-content: start; border: 1px solid rgba(0, 0, 0, .12); }
+.tm-cab { display: block; height: 14px; } .tm-q { display: grid; gap: 4px; margin: 0 7px; padding: 6px; border-radius: 6px; } .tm-q b { display: block; height: 4px; border-radius: 2px; width: 85%; }
+.tm-bt { display: block; height: 9px; width: 42%; border-radius: 4px; margin-top: 1px; } .tm-pts { display: flex; gap: 4px; margin: 0 7px; } .tm-pts em { width: 12px; height: 12px; border-radius: 50%; }
+.tm-n { font-size: 12.5px; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* ===== v0.22 bloqueio por PIN ===== */
+html.travado, html.travado body { overflow: hidden; } html.travado #app { visibility: hidden; }
+#bloqueio { position: fixed; inset: 0; z-index: 9999; display: grid; place-items: center; background: var(--fundo, var(--bg)); padding: 20px; }
+.bl-c { width: min(320px, 100%); display: grid; justify-items: center; gap: 12px; text-align: center; }
+.bl-logo { width: 52px; height: 52px; border-radius: 16px; display: grid; place-items: center; background: var(--acento); color: #fff; } .bl-c > b { font-size: 18px; }
+.bl-pts { display: flex; gap: 12px; height: 16px; margin: 6px 0 0; } .bl-pts i { width: 14px; height: 14px; border-radius: 50%; border: 2px solid var(--sub); transition: background .15s, transform .15s, border-color .15s; } .bl-pts i.on { background: var(--acento); border-color: var(--acento); transform: scale(1.1); }
+.bl-pts.treme { animation: blTreme .4s; } .bl-pts.erro i { border-color: var(--ruim); } @keyframes blTreme { 20%, 60% { transform: translateX(-9px); } 40%, 80% { transform: translateX(9px); } }
+.bl-av { min-height: 20px; color: var(--sub); font-size: 14px; } .bl-pts.erro + .bl-av { color: var(--ruim); font-weight: 700; }
+.bl-teclas { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; width: 100%; margin-top: 6px; }
+.bl-teclas button { height: 64px; border-radius: 50%; width: 64px; justify-self: center; border: 0; background: var(--campo); color: var(--txt); font: inherit; font-size: 24px; font-weight: 600; cursor: pointer; display: grid; place-items: center; transition: transform .1s, background .2s; } .bl-teclas button:active { transform: scale(.9); background: color-mix(in srgb, var(--acento) 25%, var(--campo)); }
+.bl-esq { border: 0; background: none; color: var(--sub); font: inherit; font-size: 13.5px; cursor: pointer; padding: 8px; }
+.bl-form { display: grid; gap: 10px; max-width: 320px; } .bl-form label { display: grid; gap: 4px; font-weight: 600; font-size: 13.5px; } .bl-lin { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 8px 0; border-bottom: 1px solid var(--fio); }
 </style>
 <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js" defer></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js" defer></script>
@@ -1109,7 +1171,7 @@ html[style*="color-scheme: dark"] { --fundo: color-mix(in srgb, var(--bg) 88%, #
 <dialog id="dlg"></dialog>
 <script>
 window.addEventListener('DOMContentLoaded', function () {
-window.VERSAO_APP = 'v0.21 · 08/12 05:42';
+window.VERSAO_APP = 'v0.22 · 08/12 05:50';
 // Ferramentas comuns dos gráficos do app: curva suave, linha vertical que segue o mouse/dedo com os valores,
 // dica flutuante (data-tip) e animações de entrada. Sem dependência do resto do app.
 (function (root) {
@@ -6394,22 +6456,40 @@ window.VERSAO_APP = 'v0.21 · 08/12 05:42';
       if (p) { const x = ler(p.value); if (isFinite(x) && Math.abs(x - Math.round(r.pct * 1000) / 10) > 0.0001) { r.pct = x / 100; r.pctEd = true; } }
     });
   }
+  function apCard(C, S, Cx, r, n) {
+    const { esc } = C, mudou = r.feito !== r.feito0, eu = r.tipo === 'eu', atras = r.mes < S.cur && !r.feito;
+    const it = S.itens.find((x) => x.nome === r.nome), vi = Icones.caixinha((C.E.dados.caixinhas || []).find((x) => x.nome === r.nome) || { nome: r.nome, tipo: it && it.tipo, meta: it && it.meta });
+    const pct = eu ? (r.mes >= S.cur ? `<label class="ap-pct"><input class="campo" size="3" inputmode="decimal" data-cxin="app:${n}" value="${String(Math.round(r.pct * 1000) / 10).replace('.', ',')}">%</label>` : `<span class="ap-pct">${Cx.pctTexto(r.pct)}</span>`) : '';
+    return `<div class="ap-c${r.feito ? ' feito' : ''}${atras ? ' atras' : ''}${mudou ? ' mud' : ''}" style="--cor:${vi.cor}">
+      <div class="ap-t"><span class="ap-ic">${vi.icone}</span><div class="ap-nm"><b>${esc(r.nome)}</b><small>${eu ? 'Sua parte' : 'Parte da Alice'} · ${C.mesCurto(r.mes)}</small></div>${pct}</div>
+      <div class="ap-m"><label>Valor<input class="campo" size="8" inputmode="decimal" data-cxin="apv:${n}" value="${txtNum(r.valor)}"></label><label>Data<input class="campo" type="date" data-cxin="apd:${n}" value="${r.data || ''}"></label>
+        <button class="ap-ok${r.feito ? ' on' : ''}" data-cx="marca:${n}">${r.feito ? '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8.5l3.2 3.2L13 4.8" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>' + (mudou ? 'Marcado' : 'Feito') : eu ? 'Transferi' : 'Ela depositou'}</button></div>
+      ${r.prev > 0 && Math.abs(r.valor - r.prev) > 0.004 ? `<small class="ap-pv">previsto ${brl2(C, r.prev)}</small>` : ''}</div>`;
+  }
   function abaAportes(C, S) {
-    const { esc } = C, t = T(C), Cx = X();
+    const { esc, brl } = C, t = T(C), Cx = X(); ppBrl = brl;
     if (!t.ap) t.ap = linhasAportes(C, S);
-    const hoje = S.cur, feitos = t.ap.filter((r) => r.mes === hoje && r.feito).length, doMes = t.ap.filter((r) => r.mes === hoje).length, atras = t.ap.filter((r) => r.mes < hoje && !r.feito).length;
-    let h = `<div class="sub">Este mês: ${feitos} de ${doMes} ${doMes === 1 ? 'feito' : 'feitos'}${atras ? ' · ' + atras + (atras === 1 ? ' mês passado sem marcar' : ' meses passados sem marcar') : ''}. Marque quando transferir (o aporte só vira lançamento aí), ajuste % (vale do mês em diante), valor e data, e Grave.</div>`;
-    if (!t.ap.length) return h + '<p class="det">Nenhum aporte previsto nem lançado nestes meses.</p>';
-    h += '<div class="rolar"><table class="cx-ap"><tr><th>Mês</th><th>Caixinha</th><th>Quem</th><th>%</th><th>Previsto</th><th>Feito</th><th>Valor</th><th>Data</th><th>Situação</th></tr>';
-    t.ap.forEach((r, n) => {
-      const mudou = r.feito !== r.feito0, sit = mudou ? (r.feito ? 'marcar ao gravar' : 'desmarcar ao gravar') : r.sit;
-      const cls = mudou ? 'dest' : r.feito ? 'ok' : r.sit === 'não marcado' ? 'ruim' : '';
-      const pctCel = r.tipo === 'eu' ? (r.mes >= S.cur ? `<input class="campo" size="4" data-cxin="app:${n}" value="${String(Math.round(r.pct * 1000) / 10).replace('.', ',')}">` : Cx.pctTexto(r.pct)) : '–';
-      h += `<tr class="${r.mes < S.cur ? 'passado' : ''}"><td>${C.mesCurto(r.mes)}</td><td>${esc(r.nome)}</td><td>${r.tipo === 'eu' ? 'Eu' : 'Alice'}</td><td>${pctCel}</td><td>${r.prev > 0 ? brl2(C, r.prev) : '–'}</td>
-        <td><button class="cx-marca${r.feito ? ' on' : ''}" data-cx="marca:${n}" aria-label="${r.tipo === 'eu' ? 'Transferi' : 'Ela depositou'}">${r.feito ? '☑' : '☐'}</button></td>
-        <td><input class="campo" size="8" inputmode="decimal" data-cxin="apv:${n}" value="${txtNum(r.valor)}"></td><td><input class="campo" type="date" data-cxin="apd:${n}" value="${r.data || ''}"></td><td class="${cls}">${esc(sit)}</td></tr>`;
-    });
-    return h + '</table></div><div class="seg" style="margin-top:8px"><button class="btn pri" data-cx="ap:gravar">Gravar</button><button class="btn" data-cx="ap:desfazer">Desfazer</button></div>';
+    const vis = t.apVis || 'atual', cur = S.cur;
+    const doMes = t.ap.filter((r) => r.mes === cur), feitos = doMes.filter((r) => r.feito).length, atras = t.ap.filter((r) => r.mes < cur && !r.feito).length, prox = t.ap.filter((r) => r.mes > cur).length;
+    const totP = doMes.reduce((a, r) => a + (r.prev || r.valor), 0), totF = doMes.filter((r) => r.feito).reduce((a, r) => a + r.valor, 0);
+    const pctF = totP > 0 ? Math.min(100, totF / totP * 100) : (doMes.length && feitos === doMes.length ? 100 : 0);
+    const pill = (k, tx, extra) => `<button class="${vis === k ? 'sel' : ''}" data-cx="ap:vis:${k}">${tx}${extra || ''}</button>`;
+    let h = `<div class="ap"><div class="ap-hero"><div><span class="rot">Aportes de ${C.mesCurto(cur)}</span><b class="ap-big"><span data-ppid="apf" data-ppn="${Math.round(totF * 100) / 100}">${brl(totF)}</span><small> de ${brl(totP)}</small></b></div>
+      <div class="ap-cont ${doMes.length && feitos === doMes.length ? 'ok' : ''}">${feitos}/${doMes.length}<small>${feitos === doMes.length && doMes.length ? 'tudo feito' : 'feitos'}</small></div>
+      <div class="ap-prog"><i ${'style="width:' + ppAnt('apb') + '%" data-ppid="apb" data-ppv="width:' + Math.round(pctF * 10) / 10 + '"'}></i></div></div>
+      <div class="ap-pills">${pill('atual', 'Mês atual')}${pill('prox', 'Próximos', prox ? ` <em>${prox}</em>` : '')}${pill('hist', 'Histórico', atras ? ` <em class="ruim">${atras}</em>` : '')}</div>`;
+    const sel = t.ap.map((r, n) => ({ r, n })).filter(({ r }) => (vis === 'atual' ? r.mes === cur : vis === 'prox' ? r.mes > cur : r.mes < cur));
+    if (!sel.length) h += `<p class="ap-vazio">${vis === 'atual' ? 'Nenhum aporte previsto neste mês.' : vis === 'prox' ? 'Nada previsto adiante.' : 'Sem aportes anteriores.'}</p>`;
+    else {
+      const meses = [...new Set(sel.map(({ r }) => r.mes))].sort((a, b) => (vis === 'hist' ? b.localeCompare(a) : a.localeCompare(b)));
+      meses.forEach((m) => {
+        const L = sel.filter(({ r }) => r.mes === m), nf = L.filter(({ r }) => r.feito).length;
+        if (vis !== 'atual') h += `<div class="ap-mes"><b>${C.mesCurto(m)}</b><span class="${nf === L.length ? 'ok' : 'ruim'}">${nf}/${L.length}</span></div>`;
+        h += `<div class="ap-lista">${L.map(({ r, n }) => apCard(C, S, Cx, r, n)).join('')}</div>`;
+      });
+    }
+    const nMud = t.ap.filter((r) => r.feito !== r.feito0).length;
+    return h + `<div class="pp-rod"><span>${nMud ? nMud + (nMud === 1 ? ' marcação nova' : ' marcações novas') : 'ajuste, marque e grave'}</span><button class="btn" data-cx="ap:desfazer">Desfazer</button><button class="btn pri" data-cx="ap:gravar">Gravar</button></div><img class="pp-gancho" alt="" src="${PP_GIF}" onload="TelaCaixinhas.ppFim()"></div>`;
   }
   function gravarAportes(C) {
     const t = T(C), Cx = X(); lerAportesDoDom(C);
@@ -6731,6 +6811,7 @@ window.VERSAO_APP = 'v0.21 · 08/12 05:42';
     if (a.startsWith('sel:')) { const n = a.slice(4); t.sel = t.sel === n ? '' : n; C.render(); return true; }
     if (a.startsWith('pp:')) { ppAcao(C, a.slice(3)); return true; }
     if (a.startsWith('marca:')) { lerAportesDoDom(C); const r = t.ap[+a.slice(6)]; r.feito = !r.feito; if (r.feito && !r.data) r.data = C.E.hoje; C.render(); return true; }
+    if (a.startsWith('ap:vis:')) { lerAportesDoDom(C); t.apVis = a.slice(7); C.render(); return true; }
     if (a === 'ap:gravar') { gravarAportes(C); return true; }
     if (a === 'ap:desfazer') { t.ap = null; msg(C, 'Voltou ao que está gravado.'); C.render(); return true; }
     S = carregar(C);
@@ -8767,7 +8848,7 @@ window.VERSAO_APP = 'v0.21 · 08/12 05:42';
     const ate = fechado ? c.dias : +hoje.slice(8, 10);
     const regua = (typeof c.sustentavel === 'number' && c.sustentavel < c.meta) ? c.sustentavel : c.meta;
     const consumo = R.varRitmo, linhas = [];
-    let ac = 0;
+    let ac = 0, traj = null;
     for (let d = 1; d <= c.dias; d++) {
       const k = mes + '-' + String(d).padStart(2, '0');
       ac += consumo[k] > 0 || consumo[k] < 0 ? consumo[k] : 0;
@@ -8776,7 +8857,7 @@ window.VERSAO_APP = 'v0.21 · 08/12 05:42';
         const taxa = Mo.taxaRitmo(dados, res, k);
         const pr = Mo.projetarFimDoMes(consumo, taxa, R.mesMin, regua, k, -1, true);
         if (pr) {
-          l.proj = Mo.r2(pr.proj[pr.proj.length - 1]); l.freio = !!pr.freio;
+          l.proj = Mo.r2(pr.proj[pr.proj.length - 1]); l.freio = !!pr.freio; if (!fechado && d === ate) traj = pr.proj.slice();
           if (fechado) { const x = fm && fm.dias[d]; if (x) { l.modelo = Mo.r2(x.p); l.p10 = Mo.r2(x.p10); l.p90 = Mo.r2(x.p90); l.venc = x.venc; } }
           else if (ac > 0) {
             const m = Mo.modeloRitmoPrever(dados, consumo, k, d, pr.proj[pr.proj.length - 1]);
@@ -8789,7 +8870,7 @@ window.VERSAO_APP = 'v0.21 · 08/12 05:42';
     const final = ac, temM = linhas.some((l) => l.modelo !== false), principal = (l) => (temM ? (l.modelo !== false ? l.modelo : null) : l.proj);
     let erro = null;
     if (fechado && final > 0) { let sm = 0, k = 0; linhas.forEach((l) => { const p = principal(l); if (p !== null && p !== false) { sm += Math.abs(p / final - 1); k++; } }); erro = k ? sm / k : null; }
-    return { mes, dias: c.dias, ate, meta: c.meta, regua, linhas, fechado, final, erro, dia10: ate >= 10 ? principal(linhas[9]) : null, dia20: ate >= 20 ? principal(linhas[19]) : null };
+    return { traj, mes, dias: c.dias, ate, meta: c.meta, regua, linhas, fechado, final, erro, dia10: ate >= 10 ? principal(linhas[9]) : null, dia20: ate >= 20 ? principal(linhas[19]) : null };
   }
   // meses com previsão (desde o 1º mês com datas reais), do mais novo ao mais velho
   function meses(dados, res) {
@@ -8812,25 +8893,12 @@ window.VERSAO_APP = 'v0.21 · 08/12 05:42';
   const pc = (v) => (v == null ? '–' : Math.round(v * 100) + '%');
   const MESES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
   const nm = (k) => MESES[+k.slice(5, 7) - 1] + '/' + k.slice(0, 4);
-  const st = { mes: '', msg: '' };
-  function tela(C) {
-    const E = C.E, esc = C.esc; if (!E.res) return '';
-    const P = mod('Previsao', 'previsao.js'), lista = P.meses(E.dados, E.res);
-    if (!st.mes || !lista.includes(st.mes)) st.mes = lista[0];
-    const s = st.mes ? P.serieMes(E.dados, E.res, st.mes) : null;
-    let h = '<div class="sl"><a href="#" class="so-mobile" data-ir="mais">‹ Mais</a><h1 class="sl-t">Previsão do fim do mês</h1>';
-    if (!s) return h + '<p>Sem dados do mês.</p></div>';
-    h += `<div class="filtros"><select data-pvin="mes">${lista.map((m) => `<option value="${m}"${m === st.mes ? ' selected' : ''}>${nm(m)}</option>`).join('')}</select> <span class="peq">${s.fechado ? 'fechado · gasto final ' + r0(s.final) + ' · modelo testado sem ver o próprio mês' : 'em andamento · meta ' + r0(s.meta)}</span></div>`;
-    const pr = (l) => (l && l.modelo !== false ? l.modelo : l && l.proj);
-    if (!s.fechado) {
-      const u = s.linhas[s.ate - 1], d7 = Math.max(1, s.ate - 5), a7 = s.linhas[d7 - 1];
-      let pulo = 0, dp = 0; for (let d = 2; d <= s.ate; d++) { const a = pr(s.linhas[d - 2]), b = pr(s.linhas[d - 1]); if (a != null && b != null && Math.abs(b - a) > Math.abs(pulo)) { pulo = b - a; dp = d; } }
-      h += `<div class="det"><b>Previsão hoje: ${r0(pr(u))}</b>${u.modelo !== false ? ` · faixa ${r0(u.p10)}–${n0.format(u.p90)}` : ''} · meta ${r0(s.meta)} · gasto até hoje ${r0(u.gasto)}<br>`;
-      h += s.ate > 1 ? `Mudou em ${s.ate - d7} dia(s): ${pr(u) != null && pr(a7) != null ? sg(pr(u) - pr(a7)) + ' (de ' + r0(pr(a7)) + ' no dia ' + d7 + ')' : '—'}` : 'Primeiro dia do mês';
-      h += dp ? ` · maior pulo no mês: ${sg(pulo)} no dia ${dp} (gasto do dia ${r0(s.linhas[dp - 1].gasto - s.linhas[dp - 2].gasto)})` : '';
-      h += '</div>';
-    }
-    h += grafico(s, pr);
+  const st = { mes: '', msg: '' }; let CT = null;
+  const GIF = 'data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==';
+  const pr = (l) => (l && l.modelo !== false ? l.modelo : l && l.proj);
+  const curto = (k) => MESES[+k.slice(5, 7) - 1].slice(0, 3) + '/' + k.slice(2, 4);
+  function detalhes(C, s, lista, P) {
+    const E = C.E, esc = C.esc; let h = '';
     h += '<div class="rolagem"><table><tr><th>Dia</th><th>Gasto até o dia</th><th>Modelo</th><th>Faixa 80%</th><th>Projeção atual</th><th>x meta</th></tr>' +
       s.linhas.slice(0, s.ate).reverse().map((l) => `<tr><td>${l.d}</td><td>${rs(l.gasto)}</td><td>${rs(l.modelo)}</td><td>${l.p10 != null ? n0.format(l.p10) + '–' + n0.format(l.p90) : '–'}</td><td>${rs(l.proj)}${l.freio ? ' ⏸' : ''}</td><td>${s.meta > 0 && pr(l) != null ? pc(pr(l) / s.meta - 1) : '–'}</td></tr>`).join('') + '</table></div>';
     // todos os meses
@@ -8852,20 +8920,114 @@ window.VERSAO_APP = 'v0.21 · 08/12 05:42';
     h += `<p>Meses fora do modelo <input size="20" placeholder="ex.: 2026-10;2026-11" data-pvin="fora" value="${esc(E.dados.mesesForaModelo || '')}"> <button data-pv="recal">Recalibrar agora</button>${st.msg ? ' <span class="peq">' + esc(st.msg) + '</span>' : ''}</p><p class="peq">Mês fora continua nas contas; só o modelo deixa de aprender com ele.</p></div>`;
     return h;
   }
-  // gráfico da aba Previsão: gasto até o dia, previsão do modelo com a faixa de 80%, Projeção atual e meta
-  function grafico(s, pr) {
-    const L = s.linhas.slice(0, s.ate), n = s.linhas.length; if (L.length < 2) return '';
-    const vals = []; L.forEach((l) => { [l.gasto, l.p90, pr(l), l.proj].forEach((v) => { if (typeof v === 'number') vals.push(v); }); });
-    if (s.meta > 0) vals.push(s.meta); if (s.fechado && s.final) vals.push(s.final);
-    const W = 340, H = 150, ml = 4, mt = 8, mb = 16, mx = Math.max(...vals, 1) * 1.05;
-    const X = (d) => ml + (d - 1) / Math.max(1, n - 1) * (W - ml - 4), Y = (v) => mt + (1 - v / mx) * (H - mt - mb);
-    const linha = (f, cor, tr) => { let d = ''; L.forEach((l) => { const v = f(l); if (typeof v !== 'number') return; d += (d ? 'L' : 'M') + X(l.d).toFixed(1) + ' ' + Y(v).toFixed(1); }); return d ? `<path d="${d}" fill="none" stroke="${cor}" stroke-width="2"${tr ? ' stroke-dasharray="4 3"' : ''}/>` : ''; };
-    const fx = L.filter((l) => typeof l.p10 === 'number' && typeof l.p90 === 'number');
-    const banda = fx.length > 1 ? `<path d="${fx.map((l, k) => (k ? 'L' : 'M') + X(l.d).toFixed(1) + ' ' + Y(l.p90).toFixed(1)).join('')}${fx.slice().reverse().map((l) => 'L' + X(l.d).toFixed(1) + ' ' + Y(l.p10).toFixed(1)).join('')}Z" fill="var(--acento)" opacity=".12"/>` : '';
-    const hl = (v, cor, t) => (v > 0 ? `<line x1="${ml}" x2="${W - 4}" y1="${Y(v).toFixed(1)}" y2="${Y(v).toFixed(1)}" stroke="${cor}" stroke-dasharray="2 3"/><text x="${W - 6}" y="${(Y(v) - 3).toFixed(1)}" text-anchor="end" font-size="9" fill="${cor}">${t}</text>` : '');
-    const eixo = [1, 10, 20, n].map((d) => `<text x="${X(d).toFixed(1)}" y="${H - 3}" text-anchor="middle" font-size="9" fill="var(--sub)">${d}</text>`).join('');
-    return `<svg viewBox="0 0 ${W} ${H}" style="width:100%;max-width:640px;margin:6px 0" role="img" aria-label="Previsão do fim do mês">${banda}${hl(s.meta, 'var(--aviso)', 'meta ' + r0(s.meta))}${s.fechado ? hl(s.final, 'var(--sub)', 'final ' + r0(s.final)) : ''}${linha((l) => l.proj, 'var(--sub)', true)}${linha(pr, 'var(--acento)')}${linha((l) => l.gasto, 'var(--ruim)')}<text x="${ml + 2}" y="${mt + 8}" font-size="9" fill="var(--sub)">${r0(mx)}</text>${eixo}</svg>
-      <p class="peq">— gasto até o dia · — previsão (faixa de 80% sombreada) · - - Projeção atual</p>`;
+  function tela(C) {
+    const E = C.E; if (!E.res) return ''; CT = C;
+    const P = mod('Previsao', 'previsao.js'), lista = P.meses(E.dados, E.res);
+    if (!st.mes || !lista.includes(st.mes)) st.mes = lista[0];
+    const s = st.mes ? P.serieMes(E.dados, E.res, st.mes) : null;
+    let h = '<div class="sl pv"><a href="#" class="so-mobile" data-ir="mais">‹ Mais</a><h1 class="sl-t">Previsão do mês</h1>';
+    if (!s) return h + '<p>Sem dados do mês.</p></div>';
+    h += `<div class="pp-meses pv-meses">${lista.slice().reverse().map((m) => `<button class="${m === st.mes ? 'sel' : ''}" data-pv="mes:${m}">${curto(m)}</button>`).join('')}</div>`;
+    const u = s.linhas[s.ate - 1], prev = s.fechado ? s.final : pr(u), dm = prev - s.meta;
+    const dentro = dm <= 0.5;
+    if (!s.fechado) {
+      const d7 = Math.max(1, s.ate - 5), a7 = s.linhas[d7 - 1], mud = pr(u) != null && pr(a7) != null && s.ate > 1 ? pr(u) - pr(a7) : null;
+      h += `<div class="pv-hero"><div class="pv-k main"><span class="rot">Previsão para o fim do mês</span><b class="pv-n ${dentro ? 'ok' : 'ruim'}">${r0(prev)}</b><span class="pp-chip ${dentro ? 'ok' : 'ruim'}">${dentro ? r0(-dm) + ' abaixo da meta' : r0(dm) + ' acima da meta'}</span>${u.modelo !== false ? `<small>faixa provável ${r0(u.p10)} a ${r0(u.p90)}</small>` : ''}</div>
+        <div class="pv-k"><span class="rot">Gasto até hoje</span><b>${r0(u.gasto)}</b><div class="pp-tr"><i style="width:${Math.min(100, u.gasto / (s.meta || 1) * 100)}%;background:var(--acento)"></i></div><small>${Math.round(u.gasto / (s.meta || 1) * 100)}% da meta de ${r0(s.meta)}</small></div>
+        <div class="pv-k"><span class="rot">Mudou em ${s.ate - d7} ${s.ate - d7 === 1 ? 'dia' : 'dias'}</span><b class="${mud == null ? '' : mud > 0 ? 'ruim' : 'ok'}">${mud == null ? '—' : sg(mud)}</b><small>${mud == null ? 'primeiros dias' : 'a previsão era ' + r0(pr(a7)) + ' no dia ' + d7}</small></div></div>`;
+    } else {
+      h += `<div class="pv-hero"><div class="pv-k main"><span class="rot">Gasto final de ${nm(s.mes)}</span><b class="pv-n ${dentro ? 'ok' : 'ruim'}">${r0(s.final)}</b><span class="pp-chip ${dentro ? 'ok' : 'ruim'}">${dentro ? r0(-dm) + ' abaixo da meta' : r0(dm) + ' acima da meta'}</span></div>
+        <div class="pv-k"><span class="rot">Previsão no dia 10</span><b>${r0(s.dia10)}</b><small>${s.dia10 ? 'errou ' + Math.round(Math.abs(s.dia10 / s.final - 1) * 100) + '%' : ''}</small></div>
+        <div class="pv-k"><span class="rot">Previsão no dia 20</span><b>${r0(s.dia20)}</b><small>${s.dia20 ? 'errou ' + Math.round(Math.abs(s.dia20 / s.final - 1) * 100) + '%' : ''}</small></div></div>`;
+    }
+    h += `<section class="pp-card"><div class="pp-tt"><h2>${s.fechado ? 'Gasto acumulado no mês' : 'Gasto e caminho até o fim do mês'}</h2></div><div class="pv-g" data-pvg="traj"></div><div class="legenda pv-leg"><span><i class="lg-l" style="background:var(--ruim)"></i>gasto</span>${s.fechado ? '' : '<span><i class="lg-l tr" style="border-color:var(--acento)"></i>caminho previsto</span><span><i class="lg-l" style="background:var(--acento);opacity:.3;height:8px"></i>faixa provável</span>'}<span><i class="lg-l tr" style="border-color:var(--aviso)"></i>meta</span></div></section>`;
+    if (s.linhas.some((l) => l.modelo !== false)) h += `<section class="pp-card"><div class="pp-tt"><h2>Como a previsão foi mudando</h2></div><div class="pv-g" data-pvg="evol"></div></section>`;
+    h += `<section class="pp-card"><div class="pp-tt"><h2>Todos os meses</h2><span class="det">toque para abrir</span></div><div class="pv-g" data-pvg="meses"></div><div class="legenda pv-leg"><span><i class="lg-l" style="background:var(--acento);height:8px"></i>gasto final</span><span><i class="lg-l" style="background:var(--aviso)"></i>previsão no dia 10</span><span><i class="lg-l" style="background:var(--ruim)"></i>previsão no dia 20</span></div></section>`;
+    h += `<details class="pv-det"><summary>Tabela dia a dia, modelo e calibração</summary>${detalhes(C, s, lista, P)}</details>`;
+    return h + `<img class="pp-gancho" alt="" src="${GIF}" onload="TelaPrevisao.depois()"></div>`;
+  }
+  // ---------- gráficos (SVG medido na largura real) ----------
+  const draw = (d) => `pathLength="1" class="pv-draw" style="animation-delay:${d || 0}ms"`;
+  function esq(C, W, H) {
+    const l = 46, r = 12, t = 10, b = 24; return { l, r, t, b, W, H, w: W - l - r, h: H - t - b };
+  }
+  function grades(g, mx, Y, W, r, l) {
+    const passo = mx > 4000 ? 1000 : mx > 1500 ? 500 : mx > 600 ? 200 : 100; let s = '';
+    for (let v = 0; v <= mx; v += passo) s += `<line x1="${l}" x2="${W - r}" y1="${Y(v).toFixed(1)}" y2="${Y(v).toFixed(1)}" stroke="var(--fio)"/><text x="${l - 6}" y="${(Y(v) + 3).toFixed(1)}" text-anchor="end" font-size="10.5" fill="var(--sub)">${n0.format(v)}</text>`;
+    return s;
+  }
+  function gTraj(C, s, alvo) {
+    const W = Math.max(300, alvo.clientWidth || 600), H = W < 480 ? 230 : 290, g = esq(C, W, H), n = s.dias, L = s.linhas;
+    const u = L[s.ate - 1], fim = pr(u), tem = !s.fechado && typeof fim === 'number';
+    const vals = [s.meta, s.final || 0, ...L.slice(0, s.ate).map((l) => l.gasto)]; if (tem) vals.push(fim, u.p90 || 0);
+    const mx = Math.max(...vals, 1) * 1.08, X = (d) => g.l + (d - 1) / (n - 1) * g.w, Y = (v) => g.t + (1 - v / mx) * g.h;
+    let sv = grades(null, mx, Y, W, g.r, g.l);
+    [1, 5, 10, 15, 20, 25, n].filter((d, i, a) => a.indexOf(d) === i && (W > 420 || [1, 10, 20, n].includes(d))).forEach((d) => { sv += `<text x="${X(d).toFixed(1)}" y="${H - 6}" text-anchor="middle" font-size="10.5" fill="var(--sub)">${d}</text>`; });
+    sv += `<line x1="${g.l}" x2="${W - g.r}" y1="${Y(s.meta).toFixed(1)}" y2="${Y(s.meta).toFixed(1)}" stroke="var(--aviso)" stroke-width="1.6" stroke-dasharray="5 4"/><text x="${g.l + 6}" y="${(Y(s.meta) - 5).toFixed(1)}" text-anchor="start" font-size="11" font-weight="700" fill="var(--aviso)">meta ${r0(s.meta)}</text>`;
+    if (s.regua && s.regua < s.meta - 1) sv += `<line x1="${g.l}" x2="${W - g.r}" y1="${Y(s.regua).toFixed(1)}" y2="${Y(s.regua).toFixed(1)}" stroke="var(--sub)" stroke-width="1" stroke-dasharray="2 4"/><text x="${g.l + 6}" y="${(Y(s.regua) - 5).toFixed(1)}" text-anchor="start" font-size="10.5" fill="var(--sub)">sustentável ${r0(s.regua)}</text>`;
+    const A = L.slice(0, s.ate).map((l) => [X(l.d), Y(l.gasto)]);
+    const pts = A.map((p) => p[0].toFixed(1) + ' ' + p[1].toFixed(1));
+    sv += `<defs><linearGradient id="pvg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="var(--ruim)" stop-opacity=".28"/><stop offset="1" stop-color="var(--ruim)" stop-opacity="0"/></linearGradient></defs>`;
+    sv += `<path class="pv-area" d="M${pts.join('L')}L${A[A.length - 1][0].toFixed(1)} ${Y(0).toFixed(1)}L${A[0][0].toFixed(1)} ${Y(0).toFixed(1)}Z" fill="url(#pvg)"/>`;
+    if (tem) {
+      const x0 = X(s.ate), y0 = Y(u.gasto);
+      if (typeof u.p10 === 'number') sv += `<path class="pv-cone" d="M${x0.toFixed(1)} ${y0.toFixed(1)}L${X(n).toFixed(1)} ${Y(u.p90).toFixed(1)}L${X(n).toFixed(1)} ${Y(u.p10).toFixed(1)}Z" fill="var(--acento)" opacity=".16"/>`;
+      const T0 = s.traj && s.traj[n] > u.gasto + 0.5 ? (fim - u.gasto) / (s.traj[n] - u.gasto) : 1;
+      s.cam = (d) => (s.traj && typeof s.traj[d] === 'number' ? u.gasto + (s.traj[d] - u.gasto) * T0 : null);          // o caminho diário, esticado para terminar na previsão do modelo
+      let tr = `M${x0.toFixed(1)} ${y0.toFixed(1)}`; for (let d = s.ate + 1; d <= n; d++) { const v = s.cam(d); if (typeof v === 'number') tr += `L${X(d).toFixed(1)} ${Y(v).toFixed(1)}`; }
+      sv += `<path class="pv-fade" d="${tr}" fill="none" stroke="var(--acento)" stroke-width="2.4" stroke-dasharray="6 5"/>`;
+      sv += `<circle class="pv-pop" cx="${X(n).toFixed(1)}" cy="${Y(fim).toFixed(1)}" r="5.5" fill="var(--card)" stroke="var(--acento)" stroke-width="3"/><text x="${(X(n) - 10).toFixed(1)}" y="${(Y(fim) + 4).toFixed(1)}" text-anchor="end" font-size="12.5" font-weight="800" fill="var(--acento)">${r0(fim)}</text>`;
+      sv += `<line x1="${x0.toFixed(1)}" x2="${x0.toFixed(1)}" y1="${g.t}" y2="${H - g.b}" stroke="var(--sub)" stroke-dasharray="2 3" opacity=".6"/><text x="${x0.toFixed(1)}" y="${H - g.b + 12 + 0}" text-anchor="middle" font-size="10.5" font-weight="800" fill="var(--txt)" dy="12">hoje</text>`;
+    }
+    sv += `<path ${draw(0)} d="M${pts.join('L')}" fill="none" stroke="var(--ruim)" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"/>`;
+    if (s.fechado) sv += `<circle class="pv-pop" cx="${X(n).toFixed(1)}" cy="${Y(s.final).toFixed(1)}" r="5" fill="var(--ruim)"/>`;
+    alvo.innerHTML = `<svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="Gasto acumulado e previsão" style="display:block;overflow:visible;cursor:crosshair">${sv}</svg>`;
+    root.Graf.cursor({ alvo, W, H, x0: g.l, x1: W - g.r, T: g.t, B: g.b, idx: (xs) => Math.max(1, Math.min(n, Math.round(1 + (xs - g.l) / g.w * (n - 1)))),
+      info: (d) => {
+        const l = L[d - 1], fut = d > s.ate, v = fut ? (s.traj && s.traj[d]) : l.gasto;
+        const pts2 = typeof v === 'number' ? [{ y: Y(v), cor: fut ? 'var(--acento)' : 'var(--ruim)' }] : [];
+        return { x: X(d), pts: pts2, html: `<strong>dia ${d}</strong>${fut ? `<div>caminho previsto<b>${r0(v)}</b></div>` : `<div>gasto até o dia<b>${r0(l.gasto)}</b></div>`}<div>meta<b>${r0(s.meta)}</b></div>${!fut && pr(l) != null && l.modelo !== false ? `<div>previsão do dia<b>${r0(pr(l))}</b></div>` : ''}` };
+      } });
+  }
+  function gEvol(C, s, alvo) {
+    const L = s.linhas.slice(0, s.ate).filter((l) => l.modelo !== false); if (L.length < 2) { alvo.innerHTML = ''; return; }
+    const W = Math.max(300, alvo.clientWidth || 600), H = W < 480 ? 190 : 230, g = esq(C, W, H), n = s.dias;
+    const vals = [s.meta, s.final || 0, ...L.map((l) => l.p90 || l.modelo)], mn0 = Math.min(...L.map((l) => l.p10 != null ? l.p10 : l.modelo), s.meta, s.fechado ? s.final : Infinity);
+    const mxv = Math.max(...vals) * 1.05, mnv = Math.max(0, mn0 * 0.9), X = (d) => g.l + (d - L[0].d) / Math.max(1, s.ate - L[0].d) * g.w, Y = (v) => g.t + (1 - (v - mnv) / (mxv - mnv || 1)) * g.h;
+    let sv = ''; const passo = (mxv - mnv) > 2500 ? 500 : (mxv - mnv) > 1000 ? 250 : 100;
+    for (let v = Math.ceil(mnv / passo) * passo; v <= mxv; v += passo) sv += `<line x1="${g.l}" x2="${W - g.r}" y1="${Y(v).toFixed(1)}" y2="${Y(v).toFixed(1)}" stroke="var(--fio)"/><text x="${g.l - 6}" y="${(Y(v) + 3).toFixed(1)}" text-anchor="end" font-size="10.5" fill="var(--sub)">${n0.format(v)}</text>`;
+    const G = root.Graf, fx = L.filter((l) => typeof l.p10 === 'number');
+    if (fx.length > 1) sv += `<path d="${G.faixa(fx.map((l) => [X(l.d), Y(l.p90)]), fx.map((l) => [X(l.d), Y(l.p10)]))}" fill="var(--acento)" opacity=".15"/>`;
+    sv += `<line x1="${g.l}" x2="${W - g.r}" y1="${Y(s.meta).toFixed(1)}" y2="${Y(s.meta).toFixed(1)}" stroke="var(--aviso)" stroke-width="1.6" stroke-dasharray="5 4"/>`;
+    if (s.fechado) sv += `<line x1="${g.l}" x2="${W - g.r}" y1="${Y(s.final).toFixed(1)}" y2="${Y(s.final).toFixed(1)}" stroke="var(--ruim)" stroke-width="1.6"/><text x="${W - g.r}" y="${(Y(s.final) - 5).toFixed(1)}" text-anchor="end" font-size="11" font-weight="700" fill="var(--ruim)">final ${r0(s.final)}</text>`;
+    sv += `<path ${draw(0)} d="${G.suave(L.map((l) => [X(l.d), Y(l.modelo)]))}" fill="none" stroke="var(--acento)" stroke-width="2.6" stroke-linecap="round"/>`;
+    [L[0].d, 10, 20, s.ate].filter((d, i, a) => d >= L[0].d && d <= s.ate && a.indexOf(d) === i).forEach((d) => { sv += `<text x="${X(d).toFixed(1)}" y="${H - 6}" text-anchor="middle" font-size="10.5" fill="var(--sub)">dia ${d}</text>`; });
+    alvo.innerHTML = `<svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="Evolução da previsão" style="display:block;overflow:visible;cursor:crosshair">${sv}</svg>`;
+    G.cursor({ alvo, W, H, x0: g.l, x1: W - g.r, T: g.t, B: g.b, idx: (xs) => { const d = Math.round(L[0].d + (xs - g.l) / g.w * (s.ate - L[0].d)); return Math.max(L[0].d, Math.min(s.ate, d)); },
+      info: (d) => { const l = L.find((x) => x.d === d) || L[0]; return { x: X(l.d), pts: [{ y: Y(l.modelo), cor: 'var(--acento)' }], html: `<strong>dia ${l.d}</strong><div>previsão<b>${r0(l.modelo)}</b></div>${l.p10 != null ? `<div>faixa<b>${r0(l.p10)} a ${r0(l.p90)}</b></div>` : ''}<div>gasto até o dia<b>${r0(l.gasto)}</b></div>`, }; } });
+  }
+  function gMeses(C, alvo) {
+    const P = mod('Previsao', 'previsao.js'), E = C.E, lista = P.meses(E.dados, E.res).slice().reverse(), S = lista.map((m) => P.serieMes(E.dados, E.res, m)).filter(Boolean);
+    if (!S.length) { alvo.innerHTML = ''; return; }
+    const W = Math.max(300, alvo.clientWidth || 600), H = W < 480 ? 200 : 240, g = esq(C, W, H);
+    const mx = Math.max(...S.map((x) => Math.max(x.fechado ? x.final : x.linhas[x.ate - 1].gasto, x.dia10 || 0, x.dia20 || 0, x.meta))) * 1.1, Y = (v) => g.t + (1 - v / mx) * g.h;
+    const bw = g.w / S.length; let sv = grades(null, mx, Y, W, g.r, g.l);
+    S.forEach((x, i) => {
+      const cx = g.l + bw * (i + .5), v = x.fechado ? x.final : x.linhas[x.ate - 1].gasto, sel = x.mes === st.mes, w = Math.min(46, bw * .6);
+      const tip = `${nm(x.mes)}: ${x.fechado ? 'gasto final ' + r0(x.final) : 'em andamento, gasto ' + r0(v)} · meta ${r0(x.meta)}${x.dia10 ? ' · dia 10: ' + r0(x.dia10) : ''}${x.dia20 ? ' · dia 20: ' + r0(x.dia20) : ''}${x.erro != null ? ' · erro médio ' + Math.round(x.erro * 100) + '%' : ''}`;
+      sv += `<g data-pv="mes:${x.mes}" data-tip="${C.esc(tip)}" style="cursor:pointer"><rect x="${(cx - bw / 2).toFixed(1)}" y="${g.t}" width="${bw.toFixed(1)}" height="${g.h}" fill="${sel ? 'var(--acento)' : 'transparent'}" opacity="${sel ? .1 : 0}"/>
+        <rect class="pv-bar" x="${(cx - w / 2).toFixed(1)}" y="${Y(v).toFixed(1)}" width="${w.toFixed(1)}" height="${(Y(0) - Y(v)).toFixed(1)}" rx="4" fill="var(--acento)" opacity="${x.fechado ? (sel ? 1 : .55) : .3}" style="transform-origin:${cx.toFixed(1)}px ${Y(0).toFixed(1)}px;animation-delay:${i * 40}ms"/>
+        <line x1="${(cx - w / 2 - 3).toFixed(1)}" x2="${(cx + w / 2 + 3).toFixed(1)}" y1="${Y(x.meta).toFixed(1)}" y2="${Y(x.meta).toFixed(1)}" stroke="var(--txt)" stroke-width="1.6" opacity=".7"/>
+        ${x.dia10 ? `<circle cx="${(cx - w / 4).toFixed(1)}" cy="${Y(x.dia10).toFixed(1)}" r="3.6" fill="var(--aviso)" stroke="var(--card)" stroke-width="1.2"/>` : ''}${x.dia20 ? `<circle cx="${(cx + w / 4).toFixed(1)}" cy="${Y(x.dia20).toFixed(1)}" r="3.6" fill="var(--ruim)" stroke="var(--card)" stroke-width="1.2"/>` : ''}
+        <text x="${cx.toFixed(1)}" y="${H - 6}" text-anchor="middle" font-size="10.5" ${sel ? 'font-weight="800" fill="var(--txt)"' : 'fill="var(--sub)"'}>${curto(x.mes).slice(0, W < 480 ? 3 : 6)}</text></g>`;
+    });
+    alvo.innerHTML = `<svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="Todos os meses" style="display:block;overflow:visible">${sv}</svg>`;
+  }
+  function depois() {
+    if (!CT) return; const E = CT.E, P = mod('Previsao', 'previsao.js'), s = P.serieMes(E.dados, E.res, st.mes);
+    const q = (k) => document.querySelector(`[data-pvg="${k}"]`); if (!s) return;
+    if (q('traj')) gTraj(CT, s, q('traj')); if (q('evol')) gEvol(CT, s, q('evol')); if (q('meses')) gMeses(CT, q('meses'));
+    const sel = document.querySelector('.pv-meses .sel'); if (sel && sel.parentNode) sel.parentNode.scrollLeft = sel.offsetLeft - sel.parentNode.clientWidth / 2 + sel.offsetWidth / 2;
   }
   function entrada(C, el) {
     if (el.dataset.pvin === 'mes') { st.mes = el.value; C.render(); }
@@ -8876,7 +9038,7 @@ window.VERSAO_APP = 'v0.21 · 08/12 05:42';
     if (v === 'recal') { const r = mod('Modelo', 'modelo.js').recalibrar(C.E.dados, C.E.hoje); if (r.ok) { C.E.dados.modeloRitmo = r.modelo; st.msg = 'Recalibrado: vencedores ' + r.vencedores.map((m) => mod('Modelo', 'modelo.js').NOMES[m]).join(' · ') + '.'; } else st.msg = 'Não deu: ' + r.motivo; C.mudou(); return true; }
     return false;
   }
-  const api = { tela, entrada, acao };
+  const api = { tela, entrada, acao, depois };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.TelaPrevisao = api;
 })(typeof window !== 'undefined' ? window : globalThis);
 
@@ -8887,47 +9049,58 @@ window.VERSAO_APP = 'v0.21 · 08/12 05:42';
   const rs = (v) => (v < 0 ? '−R$ ' : 'R$ ') + nf.format(Math.abs(Math.round(v)));
   const st = { vis: 'acum' };
   const C0 = (m) => String(m || '').replace(/^(\d{4})-(\d{2})$/, (x, a, b) => b + '/' + a.slice(2));
-  // gráfico da aba Projeção: Acumulado (faixa P10–P90), Sobra mensal ou Compromissos
-  function grafico(P) {
-    const T = P.tabela, n = T.length; if (n < 2) return '';
-    const W = 340, H = 160, ml = 4, mt = 8, mb = 16;
-    let vals = [];
-    if (st.vis === 'acum') T.forEach((l) => vals.push(l.acuP10, l.acuP90));
-    else if (st.vis === 'mensal') T.forEach((l) => vals.push(l.sobraP10, l.sobraP90));
-    else T.forEach((l) => vals.push(l.renda, l.inv + l.cx + l.assin + l.parc + l.consumo));
-    vals.push(0);
-    const mx = Math.max(...vals), mn = Math.min(...vals), sp = (mx - mn) || 1;
-    const X = (i) => ml + (i + 0.5) / n * (W - ml - 4), Y = (v) => mt + (mx - v) / sp * (H - mt - mb);
-    const pth = (f) => T.map((l, i) => (i ? 'L' : 'M') + X(i).toFixed(1) + ' ' + Y(f(l)).toFixed(1)).join('');
-    let g = `<line x1="${ml}" x2="${W - 4}" y1="${Y(0).toFixed(1)}" y2="${Y(0).toFixed(1)}" stroke="var(--borda)"/>`;
+  // ---------- painel "Projeção" do Hoje: 3 visões, gráfico interativo na largura real ----------
+  const GIF = 'data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==';
+  let CT = null;
+  const MES3 = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
+  const m3 = (m) => String(m);                                            // a tabela já traz 'jan/27'
+  const COR = [['inv', 'Investir', 'var(--c-guard)'], ['cx', 'Caixinhas', 'var(--c-cx)'], ['assin', 'Assinaturas', 'var(--assin)'], ['parc', 'Parcelas', 'var(--c-fixos)'], ['consumo', 'Consumo', 'var(--c-esc)']];
+  function resumo(C) {
+    CT = C; const P = C.E.proj;
+    if (!P || !P.tabela) return `<h2>Projeção de 12 meses</h2><p class="det">${C.esc((P && P.erro) || 'Sem projeção ainda.')}</p>`;
+    const T = P.tabela, u = T[T.length - 1], neg = T.filter((l) => l.sobraP50 < 0).length;
+    const kp = (r, v, d, cls) => `<div class="pv-k"><span class="rot">${r}</span><b class="${cls || ''}">${v}</b><small>${d}</small></div>`;
+    const info = P.bt ? ` data-tip="${C.esc('Teste no passado: erro médio ' + rs(P.bt.mae) + ' (o ingênuo erraria ' + rs(P.bt.maeIngenuo) + '); ' + Math.round(P.bt.dentro * 100) + '% dos pontos caíram dentro da faixa.')}"` : '';
+    return `<div class="ex-cab"><div><h2>Próximos 12 meses</h2></div><div class="ex-vis">${[['acum', 'Acumulado'], ['mensal', 'Sobra por mês'], ['compr', 'Compromissos']].map(([k, t]) => `<button class="${st.vis === k ? 'ativo' : ''}" data-pj="${k}">${t}</button>`).join('')}</div></div>
+      <div class="pj12-kpis">${kp('Em ' + m3(u.mes), rs(u.acuP50), 'faixa ' + rs(u.acuP10) + ' a ' + rs(u.acuP90), u.acuP50 < 0 ? 'ruim' : 'ok')}${kp('Sobra mediana', rs(T.reduce((a, l) => a + l.sobraP50, 0) / T.length) + '/mês', neg ? neg + (neg === 1 ? ' mês no vermelho' : ' meses no vermelho') : 'nenhum mês no vermelho', neg ? 'ruim' : '')}${P.podeP25 > 0 ? kp('Pode gastar a mais', rs(P.podeP25), 'ou ' + rs(P.podeMes) + ' por mês') : ''}</div>
+      <div class="pv-g pj12-g" data-pjg${info}></div><div class="legenda pv-leg">${st.vis === 'compr' ? COR.map((c) => `<span><i class="lg-l" style="background:${c[2]};height:8px"></i>${c[1]}</span>`).join('') + '<span><i class="lg-l" style="background:var(--txt)"></i>renda</span>' : '<span><i class="lg-l" style="background:var(--acento)"></i>mediana</span><span><i class="lg-l" style="background:var(--acento);opacity:.3;height:8px"></i>faixa provável (P10 a P90)</span>'}</div>
+      <img class="pp-gancho" alt="" src="${GIF}" onload="TelaProjecao.depois()">`;
+  }
+  function depois() {
+    const C = CT, alvo = document.querySelector('[data-pjg]'); if (!C || !alvo || !C.E.proj || !C.E.proj.tabela) return;
+    const T = C.E.proj.tabela, n = T.length, G = root.Graf, W = Math.max(300, alvo.clientWidth || 600), H = W < 480 ? 230 : 300, l0 = 50, r0 = 12, t0 = 12, b0 = 26;
+    const draw = 'pathLength="1" class="pv-draw"';
+    let vals = [0];
+    if (st.vis === 'acum') T.forEach((l) => vals.push(l.acuP10, l.acuP90)); else if (st.vis === 'mensal') T.forEach((l) => vals.push(l.sobraP10, l.sobraP90)); else T.forEach((l) => vals.push(l.renda, l.inv + l.cx + l.assin + l.parc + l.consumo));
+    let mx = Math.max(...vals), mn = Math.min(...vals); const pad = (mx - mn) * 0.06 || 1; mx += pad; if (mn < 0) mn -= pad;
+    const X = (i) => l0 + (i + 0.5) / n * (W - l0 - r0), Y = (v) => t0 + (mx - v) / (mx - mn) * (H - t0 - b0), bw = (W - l0 - r0) / n;
+    const nice = (mx - mn) > 40000 ? 10000 : (mx - mn) > 16000 ? 5000 : (mx - mn) > 6000 ? 2000 : (mx - mn) > 2500 ? 1000 : 500;
+    let sv = ''; for (let v = Math.ceil(mn / nice) * nice; v <= mx; v += nice) sv += `<line x1="${l0}" x2="${W - r0}" y1="${Y(v).toFixed(1)}" y2="${Y(v).toFixed(1)}" stroke="${v === 0 ? 'var(--fio-forte)' : 'var(--fio)'}"/><text x="${l0 - 6}" y="${(Y(v) + 3.5).toFixed(1)}" text-anchor="end" font-size="10.5" fill="var(--sub)">${v === 0 ? '0' : (Math.abs(v) >= 1000 ? (v / 1000).toString().replace('.', ',') + ' mil' : v)}</text>`;
+    T.forEach((l, i) => { if (W > 520 || i % 2 === 0) sv += `<text x="${X(i).toFixed(1)}" y="${H - 7}" text-anchor="middle" font-size="10.5" fill="var(--sub)">${m3(l.mes)}</text>`; });
+    let info;
     if (st.vis === 'compr') {
-      const bw = (W - ml - 4) / n * 0.6, cores = [['inv', 'var(--acento)'], ['cx', 'var(--caixinha, #8e6bbf)'], ['assin', 'var(--assin, #d68a2e)'], ['parc', 'var(--aviso)'], ['consumo', 'var(--gasto, #c0392b)']];
-      T.forEach((l, i) => { let acc = 0; cores.forEach(([k, c]) => { const v = Math.max(0, l[k] || 0); g += `<rect x="${(X(i) - bw / 2).toFixed(1)}" y="${Y(acc + v).toFixed(1)}" width="${bw.toFixed(1)}" height="${(Y(acc) - Y(acc + v)).toFixed(1)}" fill="${c}" opacity=".85"><title>${l.mes} ${k}: ${rs(v)}</title></rect>`; acc += v; }); });
-      g += `<path d="${pth((l) => l.renda)}" fill="none" stroke="var(--txt)" stroke-width="2"/>`;
+      const bwid = Math.min(40, bw * 0.62);
+      T.forEach((l, i) => { let acc = 0; COR.forEach(([k, , c], j) => { const v = Math.max(0, l[k] || 0); if (v > 0) sv += `<rect class="pv-bar" x="${(X(i) - bwid / 2).toFixed(1)}" y="${Y(acc + v).toFixed(1)}" width="${bwid.toFixed(1)}" height="${(Y(acc) - Y(acc + v)).toFixed(1)}" fill="${c}" style="transform-origin:${X(i).toFixed(1)}px ${Y(0).toFixed(1)}px;animation-delay:${i * 35}ms"/>`; acc += v; }); });
+      sv += `<path ${draw} d="${G.suave(T.map((l, i) => [X(i), Y(l.renda)]))}" fill="none" stroke="var(--txt)" stroke-width="2.4" stroke-linecap="round"/>`;
+      info = (i) => { const l = T[i]; return { x: X(i), pts: [{ y: Y(l.renda), cor: 'var(--txt)' }], html: `<strong>${m3(l.mes)}</strong><div>renda<b>${rs(l.renda)}</b></div>` + COR.map((c) => `<div>${c[1]}<b>${rs(l[c[0]] || 0)}</b></div>`).join('') + `<div>sobra<b>${rs(l.renda - COR.reduce((a, c) => a + (l[c[0]] || 0), 0))}</b></div>` }; };
     } else {
       const a = st.vis === 'acum' ? ['acuP10', 'acuP50', 'acuP90'] : ['sobraP10', 'sobraP50', 'sobraP90'];
-      g += `<path d="${pth((l) => l[a[2]])}${T.slice().reverse().map((l, k) => 'L' + X(n - 1 - k).toFixed(1) + ' ' + Y(l[a[0]]).toFixed(1)).join('')}Z" fill="var(--acento)" opacity=".15"/><path d="${pth((l) => l[a[1]])}" fill="none" stroke="var(--acento)" stroke-width="2"/>`;
+      if (st.vis === 'mensal') {
+        const bwid = Math.min(34, bw * 0.55);
+        T.forEach((l, i) => { const v = l[a[1]], neg = v < 0; sv += `<line x1="${X(i).toFixed(1)}" x2="${X(i).toFixed(1)}" y1="${Y(l[a[2]]).toFixed(1)}" y2="${Y(l[a[0]]).toFixed(1)}" stroke="var(--sub)" stroke-width="1.6" opacity=".55"/><rect class="pv-bar" x="${(X(i) - bwid / 2).toFixed(1)}" y="${Math.min(Y(v), Y(0)).toFixed(1)}" width="${bwid.toFixed(1)}" height="${Math.max(2, Math.abs(Y(v) - Y(0))).toFixed(1)}" rx="4" fill="${neg ? 'var(--ruim)' : 'var(--bom)'}" opacity=".82" style="transform-origin:${X(i).toFixed(1)}px ${Y(0).toFixed(1)}px;animation-delay:${i * 35}ms"/>`; });
+      } else {
+        sv += `<path class="pv-area" d="${G.faixa(T.map((l, i) => [X(i), Y(l[a[2]])]), T.map((l, i) => [X(i), Y(l[a[0]])]))}" fill="var(--acento)" opacity=".16"/><path ${draw} d="${G.suave(T.map((l, i) => [X(i), Y(l[a[1]])]))}" fill="none" stroke="var(--acento)" stroke-width="2.8" stroke-linecap="round"/><circle class="pv-pop" cx="${X(n - 1).toFixed(1)}" cy="${Y(T[n - 1][a[1]]).toFixed(1)}" r="5" fill="var(--acento)"/>`;
+      }
+      info = (i) => { const l = T[i]; return { x: X(i), pts: [{ y: Y(l[a[1]]), cor: 'var(--acento)' }], html: `<strong>${m3(l.mes)}</strong><div>mediana<b>${rs(l[a[1]])}</b></div><div>faixa<b>${rs(l[a[0]])} a ${rs(l[a[2]])}</b></div>` + (st.vis === 'acum' ? `<div>sobra do mês<b>${rs(l.sobraP50)}</b></div>` : `<div>renda<b>${rs(l.renda)}</b></div>`) }; };
     }
-    g += T.map((l, i) => (i % 2 ? '' : `<text x="${X(i).toFixed(1)}" y="${H - 3}" text-anchor="middle" font-size="9" fill="var(--sub)">${C0(l.mes)}</text>`)).join('');
-    g += `<text x="${ml + 2}" y="${mt + 8}" font-size="9" fill="var(--sub)">${rs(mx)}</text>` + (mn < 0 ? `<text x="${ml + 2}" y="${H - mb - 2}" font-size="9" fill="var(--sub)">${rs(mn)}</text>` : '');
-    const leg = st.vis === 'compr' ? 'barras: investir, caixinhas, assinaturas, parcelas, consumo · linha: renda' : 'linha: mediana (P50) · faixa: P10 a P90';
-    return `<div class="filtros">${[['acum', 'Acumulado'], ['mensal', 'Sobra mensal'], ['compr', 'Compromissos']].map(([k, t]) => `<button class="${st.vis === k ? 'ativo' : ''}" data-pj="${k}">${t}</button>`).join('')}</div>
-      <svg viewBox="0 0 ${W} ${H}" style="width:100%;max-width:640px" role="img" aria-label="Projeção">${g}</svg><p class="peq">${leg}</p>`;
+    alvo.innerHTML = `<svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="Projeção de 12 meses" style="display:block;overflow:visible;cursor:crosshair">${sv}</svg>`;
+    G.cursor({ alvo, W, H, x0: l0, x1: W - r0, T: t0, B: b0, idx: (xs) => Math.max(0, Math.min(n - 1, Math.floor((xs - l0) / bw))), info });
   }
   function acao(C, v) { if (['acum', 'mensal', 'compr'].includes(v)) { st.vis = v; C.render(); return true; } return false; }
   function tela(C) {
-    const E = C.E, P = E.proj; if (!E.res) return '';
-    let h = '<div class="sl"><a href="#" class="so-mobile" data-ir="mais">‹ Mais</a><h1 class="sl-t">Projeção dos próximos 12 meses</h1>';
-    if (!P || !P.tabela) return h + `<p>${C.esc((P && P.erro) || 'Sem projeção.')}</p></div>`;
-    h += `<div class="det"><b>${C.esc(P.texto1)}</b><br>${C.esc(P.texto2)}</div>`;
-    if (P.podeP25 > 0) h += `<p class="peq">Pode gastar a mais hoje: ${rs(P.podeP25)} (mediana ${rs(P.podeP50)}) ou ${rs(P.podeMes)}/mês.</p>`;
-    if (P.bt) h += `<p class="peq">Backtest: erro médio ${rs(P.bt.mae)} (ingênuo ${rs(P.bt.maeIngenuo)}), ${Math.round(P.bt.dentro * 100)}% dentro da faixa, ${P.bt.n} pontos.</p>`;
-    h += grafico(P);
-    h += '<div class="rolagem"><table><tr><th>Mês</th><th>Renda</th><th>Invest.</th><th>Caixinhas</th><th>Assin.</th><th>Parcelas</th><th>Consumo</th><th>Sobra P10</th><th>Sobra P50</th><th>Sobra P90</th><th>Acum. P10</th><th>Acum. P50</th><th>Acum. P90</th></tr>' +
-      P.tabela.map((l) => `<tr><td>${l.mes}</td>${['renda', 'inv', 'cx', 'assin', 'parc', 'consumo', 'sobraP10', 'sobraP50', 'sobraP90', 'acuP10', 'acuP50', 'acuP90'].map((k) => `<td${l[k] < 0 ? ' class="neg"' : ''}>${rs(l[k])}</td>`).join('')}</tr>`).join('') + '</table></div></div>';
-    return h;
+    return `<div class="sl"><a href="#" class="so-mobile" data-ir="mais">‹ Mais</a><h1 class="sl-t">Projeção de 12 meses</h1><div class="painel">${resumo(C)}</div></div>`;
   }
-  const api = { tela, acao };
+  const api = { tela, acao, resumo, depois };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.TelaProjecao = api;
 })(typeof window !== 'undefined' ? window : globalThis);
 
@@ -10824,6 +10997,107 @@ window.VERSAO_APP = 'v0.21 · 08/12 05:42';
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else { root.Moeda = api; if (typeof document !== 'undefined') { if (document.body) iniciar(); else document.addEventListener('DOMContentLoaded', iniciar); } }
 })(typeof window !== 'undefined' ? window : globalThis);
 
+// Bloqueio do app neste aparelho: PIN (guardado só como hash PBKDF2) e, se o aparelho tiver, digital/rosto (WebAuthn local).
+// É uma trava de tela: o PIN não vai para a nuvem e não substitui o e-mail e a senha do Supabase (a sessão continua salva no aparelho).
+(function (root) {
+  'use strict';
+  const K = 'financas.bloqueio', CHAVE_LOCAL = 'financas.local';
+  const enc = new TextEncoder();
+  const b64 = (u) => btoa(String.fromCharCode(...new Uint8Array(u))), deb64 = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
+  const rnd = (n) => crypto.getRandomValues(new Uint8Array(n));
+  let bioDisp = false, ctx = { render() {}, esc: (s) => s, sair: async () => {} }, trancado = false, digitos = '', escondidoEm = 0, aviso = '', espera = 0;
+  const ler = () => { try { return JSON.parse(localStorage.getItem(K) || 'null'); } catch (e) { return null; } };
+  const gravar = (o) => { try { if (o) localStorage.setItem(K, JSON.stringify(o)); else localStorage.removeItem(K); } catch (e) { /* */ } };
+  const ativo = () => { const o = ler(); return !!(o && o.hash); };
+  async function hash(pin, salt) {
+    const k = await crypto.subtle.importKey('raw', enc.encode(pin), 'PBKDF2', false, ['deriveBits']);
+    return b64(await crypto.subtle.deriveBits({ name: 'PBKDF2', hash: 'SHA-256', salt, iterations: 120000 }, k, 256));
+  }
+  async function definir(pin) { const salt = rnd(16), o = ler() || {}; gravar({ salt: b64(salt), hash: await hash(pin, salt), tamanho: pin.length, bio: o.bio || '', apos: o.apos === undefined ? 60 : o.apos, tent: 0 }); }
+  async function confere(pin) { const o = ler(); return !!(o && o.hash && (await hash(pin, deb64(o.salt))) === o.hash); }
+  const bioOk = async () => { try { return !!(window.PublicKeyCredential && (await PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable())); } catch (e) { return false; } };
+  async function bioRegistrar() {
+    const c = await navigator.credentials.create({ publicKey: { challenge: rnd(32), rp: { name: 'Minhas finanças' }, user: { id: rnd(16), name: 'financas', displayName: 'Minhas finanças' },
+      pubKeyCredParams: [{ type: 'public-key', alg: -7 }, { type: 'public-key', alg: -257 }], authenticatorSelection: { authenticatorAttachment: 'platform', userVerification: 'required', residentKey: 'discouraged' }, timeout: 60000 } });
+    const o = ler(); o.bio = b64(c.rawId); gravar(o);
+  }
+  async function bioVerificar() {
+    const o = ler(); if (!o || !o.bio) return false;
+    try { await navigator.credentials.get({ publicKey: { challenge: rnd(32), allowCredentials: [{ type: 'public-key', id: deb64(o.bio) }], userVerification: 'required', timeout: 60000 } }); return true; } catch (e) { return false; }
+  }
+
+  // ---------- tela de bloqueio ----------
+  function pintar() {
+    let el = document.getElementById('bloqueio');
+    if (!trancado) { if (el) el.remove(); document.documentElement.classList.remove('travado'); return; }
+    document.documentElement.classList.add('travado');
+    if (!el) { el = document.createElement('div'); el.id = 'bloqueio'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-label', 'App bloqueado'); document.body.appendChild(el); }
+    const o = ler() || {}, n = o.tamanho || 4;
+    el.innerHTML = `<div class="bl-c"><div class="bl-logo"><svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true"><path d="M4 16l5-5 4 4 7-8" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></div><b>Minhas finanças</b>
+      <div class="bl-pts${aviso ? ' erro' : ''}" id="blPts">${Array.from({ length: Math.max(n, digitos.length) }, (_, i) => `<i class="${i < digitos.length ? 'on' : ''}"></i>`).join('')}</div>
+      <div class="bl-av" id="blAv">${aviso ? ctx.esc(aviso) : 'Digite o PIN'}</div>
+      <div class="bl-teclas">${[1, 2, 3, 4, 5, 6, 7, 8, 9].map((d) => `<button data-bl="d:${d}">${d}</button>`).join('')}${o.bio ? '<button data-bl="bio" aria-label="Usar digital ou rosto"><svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true"><path d="M12 11v3a8 8 0 0 1-1.5 4.6M8 15a4 4 0 0 0 .7 2.4M16 13a4 4 0 0 0-8 0M5 12a7 7 0 0 1 14 0c0 2.3-.4 4.2-1.2 5.8M3 18c.7-1.5 1-3.5 1-6" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg></button>' : '<span></span>'}<button data-bl="d:0">0</button><button data-bl="ap" aria-label="Apagar">⌫</button></div>
+      <button class="bl-esq" data-bl="esq">Esqueci o PIN</button></div>`;
+  }
+  const trancar = () => { if (!ativo()) return; trancado = true; digitos = ''; aviso = ''; pintar(); const o = ler(); if (o && o.bio) setTimeout(tentarBio, 250); };
+  const abrir = () => { trancado = false; digitos = ''; aviso = ''; pintar(); };
+  async function tentarBio() { if (!trancado) return; if (await bioVerificar()) abrir(); }
+  async function digitar(d) {
+    if (Date.now() < espera) { aviso = 'Aguarde ' + Math.ceil((espera - Date.now()) / 1000) + ' s'; pintar(); return; }
+    const o = ler(), n = (o && o.tamanho) || 4; if (digitos.length >= n) return;
+    digitos += d; aviso = ''; pintar();
+    if (digitos.length < n) return;
+    if (await confere(digitos)) { o.tent = 0; gravar(o); abrir(); return; }
+    o.tent = (o.tent || 0) + 1; gravar(o); digitos = ''; aviso = 'PIN errado'; if (o.tent >= 5) { espera = Date.now() + Math.min(300, 15 * (o.tent - 4)) * 1000; aviso = 'PIN errado · aguarde ' + Math.min(300, 15 * (o.tent - 4)) + ' s'; }
+    pintar(); const p = document.getElementById('blPts'); if (p) { p.classList.add('treme'); }
+  }
+  async function esqueci() {
+    if (!confirm('Esqueci o PIN: isto apaga os dados deste aparelho (eles continuam na nuvem) e pede e-mail e senha de novo. Continuar?')) return;
+    try { await ctx.sair(); } catch (e) { /* */ }
+    try { localStorage.removeItem(CHAVE_LOCAL); } catch (e) { /* */ } gravar(null); location.reload();
+  }
+  // ---------- cartão da Configuração ----------
+  function cartao(C) {
+    const o = ler(), bio = bioDisp, esc = C.esc;
+    if (!o || !o.hash) return `<section class="painel"><h2>Bloqueio do app</h2><p class="det">Peça um PIN para abrir o app neste aparelho${bio ? ' (e use digital ou rosto)' : ''}.</p>
+      <div class="bl-form"><label>PIN (4 a 6 números)<input id="blPin1" type="password" inputmode="numeric" maxlength="6" autocomplete="off"></label><label>Repita o PIN<input id="blPin2" type="password" inputmode="numeric" maxlength="6" autocomplete="off"></label><button class="btn pri" data-bl="criar">Ativar PIN</button></div><p class="det" id="blMsg"></p></section>`;
+    return `<section class="painel"><h2>Bloqueio do app</h2><div class="bl-lin"><span>PIN</span><b class="ok">ativo (${o.tamanho} números)</b></div>
+      <div class="bl-lin"><span>Digital ou rosto</span>${bio ? `<button class="btn peq${o.bio ? ' pri' : ''}" data-bl="${o.bio ? 'biooff' : 'bioon'}">${o.bio ? 'Ligado' : 'Ligar'}</button>` : '<small>não disponível neste aparelho</small>'}</div>
+      <div class="bl-lin"><span>Pedir de novo</span><select class="campo" data-bl-apos>${[[0, 'sempre ao voltar'], [60, 'após 1 min'], [300, 'após 5 min'], [900, 'após 15 min'], [3600, 'após 1 hora']].map(([v, t]) => `<option value="${v}"${(o.apos === undefined ? 60 : o.apos) === v ? ' selected' : ''}>${t}</option>`).join('')}</select></div>
+      <div class="seg"><button class="btn" data-bl="trancar">Bloquear agora</button><button class="btn perigo" data-bl="remover">Remover PIN</button></div><p class="det" id="blMsg"></p></section>`;
+  }
+  async function acao(a) {
+    const msg = (t) => { const m = document.getElementById('blMsg'); if (m) m.textContent = t; };
+    if (a === 'criar') {
+      const p1 = document.getElementById('blPin1').value, p2 = document.getElementById('blPin2').value;
+      if (!/^\d{4,6}$/.test(p1)) return msg('Use de 4 a 6 números.'); if (p1 !== p2) return msg('Os dois PINs são diferentes.');
+      if (!(window.crypto && crypto.subtle)) return msg('O PIN só funciona em página segura (https).');
+      await definir(p1); ctx.render();
+    } else if (a === 'bioon') { try { await bioRegistrar(); ctx.render(); } catch (e) { msg('Não consegui ligar (' + (e.name || 'erro') + ').'); } }
+    else if (a === 'biooff') { const o = ler(); o.bio = ''; gravar(o); ctx.render(); }
+    else if (a === 'trancar') trancar();
+    else if (a === 'remover') { const p = prompt('Digite o PIN atual para remover o bloqueio:'); if (p && (await confere(p))) { gravar(null); ctx.render(); } else if (p) msg('PIN errado.'); }
+  }
+  function iniciar(c) {
+    ctx = Object.assign(ctx, c);
+    document.addEventListener('click', (ev) => {
+      const t = ev.target.closest && ev.target.closest('[data-bl]'); if (!t) return; ev.preventDefault(); const a = t.dataset.bl;
+      if (a.startsWith('d:')) digitar(a.slice(2)); else if (a === 'ap') { digitos = digitos.slice(0, -1); pintar(); } else if (a === 'bio') tentarBio(); else if (a === 'esq') esqueci(); else acao(a);
+    });
+    document.addEventListener('keydown', (ev) => { if (!trancado) return; if (/^\d$/.test(ev.key)) digitar(ev.key); else if (ev.key === 'Backspace') { digitos = digitos.slice(0, -1); pintar(); } });
+    document.addEventListener('change', (ev) => { if (ev.target.dataset && ev.target.dataset.blApos !== undefined) { const o = ler(); if (o) { o.apos = +ev.target.value; gravar(o); } } });
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden) { escondidoEm = Date.now(); return; }
+      const o = ler(); if (o && o.hash && !trancado && escondidoEm && (Date.now() - escondidoEm) / 1000 >= (o.apos === undefined ? 60 : o.apos)) trancar();
+    });
+    try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist(); } catch (e) { /* */ }   // pede ao navegador para não apagar os dados do app
+    bioOk().then((v) => { bioDisp = v; if (v) ctx.render(); });
+    trancar();
+  }
+  const api = { iniciar, ativo, cartao, trancar };
+  if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Bloqueio = api;
+})(typeof window !== 'undefined' ? window : globalThis);
+
 // Painéis do "Explorar" do Consolidado (a área da direita): Parcelas, Plano futuro, Carteira, Saúde, Pareto,
 // Marcos, Monte Carlo e Risco. Cada painel devolve HTML; os que precisam da largura real do painel (SVG) deixam
 // um <div class="ex-graf" data-ex="..."> e são desenhados por depois(C), que o app chama depois de montar a página.
@@ -11228,7 +11502,7 @@ window.VERSAO_APP = 'v0.21 · 08/12 05:42';
   const E = {
     dados: null, res: null, hoje: hojeISO(), mes: null, aba: 'painel', lista: 'gastos', filtro: 'tudo', busca: '',
     supa: null, usuario: null, baseRemota: null, pendente: false, statusSync: 'só neste aparelho',
-    ct: { aba: 'BTG', sel: {}, app: {}, conta: '', msg: '' }, dir: (() => { try { return localStorage.getItem(CHAVE_DIR) || 'grupos'; } catch (e) { return 'grupos'; } })(),
+    ct: { aba: 'BTG', sel: {}, app: {}, conta: '', msg: '' }, dir: (() => { try { const d = localStorage.getItem(CHAVE_DIR); return !d || d === 'fluxo' ? 'grupos' : d; } catch (e) { return 'grupos'; } })(),
   };
 
   function dadosVazios() {
@@ -11419,8 +11693,8 @@ window.VERSAO_APP = 'v0.21 · 08/12 05:42';
     if (!temas[nome]) nome = E.dados && temas[E.dados.tema] ? E.dados.tema : '';
     return { nome, t: temas[nome] || null };
   }
-  function aplicarTema() {
-    const { t } = temaAtual(), st = document.documentElement.style;
+  function aplicarTema(previa) {
+    const t = previa && E.dados.temas && E.dados.temas[previa] ? E.dados.temas[previa] : temaAtual().t, st = document.documentElement.style;
     Object.keys(PAPEIS).forEach((p) => { if (t && /^#[0-9a-f]{6}$/i.test(t[p] || '')) st.setProperty(PAPEIS[p], t[p]); else st.removeProperty(PAPEIS[p]); });
     const m = document.querySelector('meta[name="theme-color"]'); if (m) m.content = (t && t.destaque) || '#2F5D8A';
     document.documentElement.style.colorScheme = t && t.modo === 'escuro' ? 'dark' : 'light';
@@ -11484,7 +11758,7 @@ window.VERSAO_APP = 'v0.21 · 08/12 05:42';
     { k: 'extrato', t: 'Extrato', raiz: 'lancamentos', telas: ['lancamentos'] },
     { k: 'planejar', t: 'Planejar', raiz: 'planejar', telas: ['planejar', 'plano', 'cartoes', 'caixinhas', 'virada', 'assin', 'planej', 'acertos', 'desejos'] },
     { k: 'patrimonio', t: 'Patrimônio', raiz: 'patrimonio', telas: ['patrimonio', 'carteira', 'aporte', 'corr', 'saude', 'liberdade'] },
-    { k: 'analises', t: 'Análises', raiz: 'analises', telas: ['analises', 'mensal', 'fluxo', 'calor', 'estrat', 'prev', 'proj', 'cv'] },
+    { k: 'analises', t: 'Análises', raiz: 'analises', telas: ['analises', 'mensal', 'calor', 'estrat', 'prev', 'cv'] },
   ];
   const RAIZES = ['painel', 'lancamentos', 'planejar', 'patrimonio', 'analises', 'mais', 'config'];
   const TITULOS = { painel: 'Hoje', lancamentos: 'Extrato', planejar: 'Planejar', patrimonio: 'Patrimônio', analises: 'Análises', mais: 'Mais', config: 'Configurações',
@@ -11526,9 +11800,9 @@ window.VERSAO_APP = 'v0.21 · 08/12 05:42';
         ['Compromissos', [['assin', 'repetir', ass], ['planej', 'cal', pla], ['acertos', 'pessoas', ac], ['desejos', 'estrela', des]]]],
       patrimonio: [['Investimentos', [['carteira', 'pizza', car], ['aporte', 'moeda', () => ({ v: '', s: 'quanto comprar de cada ativo' })], ['corr', 'rede', () => ({ v: '', s: 'risco e diversificação' })]]],
         ['Metas', [['saude', 'coracao', sau], ['liberdade', 'voo', lib]]]],
-      analises: [['Mês a mês', [['mensal', 'tabela', () => ({ v: '', s: 'renda, gastos e sobra de cada mês' })], ['fluxo', 'fluxo', () => ({ v: '', s: 'de onde veio e para onde foi' })], ['calor', 'calor', () => ({ v: '', s: 'em que dias o dinheiro sai' })]]],
+      analises: [['Mês a mês', [['mensal', 'tabela', () => ({ v: '', s: 'renda, gastos e sobra de cada mês' })], ['calor', 'calor', () => ({ v: '', s: 'em que dias o dinheiro sai' })]]],
         ['Hábitos', [['estrat', 'camadas', () => ({ v: '', s: 'grupos, Pareto, carro e regras' })], ['cv', 'casa', cv]]],
-        ['Futuro', [['prev', 'lupa', prev], ['proj', 'futuro', proj]]]],
+        ['Futuro', [['prev', 'lupa', prev]]]],
     };
     if (k === 'mais') return [['Patrimônio', G.patrimonio], ['Análises', G.analises], ['App', [['', [['inicio', 'sino', () => ({ v: '', s: 'o que pede sua ação' })], ['config', 'config', () => ({ v: '', s: 'dados, nuvem, tema e versão' })]]]]]];
     return G[k] || [];
@@ -11640,7 +11914,6 @@ window.VERSAO_APP = 'v0.21 · 08/12 05:42';
     else if (E.aba === 'liberdade') corpo += TelaLiberdade.tela(ctxVirada());
     else if (E.aba === 'carteira') corpo += TelaAnalises.carteira(ctxVirada());
     else if (E.aba === 'calor') corpo += TelaAnalises.calor(ctxVirada());
-    else if (E.aba === 'fluxo') corpo += TelaAnalises.fluxo(ctxVirada());
     else if (E.aba === 'estrat') corpo += TelaEstrat.tela(ctxVirada());
     else if (E.aba === 'prev') corpo += TelaPrevisao.tela(ctxVirada());
     else if (E.aba === 'proj') corpo += TelaProjecao.tela(ctxVirada());
@@ -11653,7 +11926,7 @@ window.VERSAO_APP = 'v0.21 · 08/12 05:42';
     else if (E.aba === 'planej') corpo += TelaPlanejados.tela(ctxVirada());
     else if (E.aba === 'cv') corpo += TelaCV.tela(ctxVirada());
     else { E.aba = 'painel'; corpo += E.res ? telaPainel() : ''; }
-    const comMes = E.aba === 'painel' || E.aba === 'lancamentos' || E.aba === 'fluxo';
+    const comMes = E.aba === 'painel' || E.aba === 'lancamentos';
     const titulo = E.aba === 'painel' ? (E.mes === mh ? 'Hoje' : nomeMes(E.mes)) : TITULOS[E.aba] || '';
     const esq = E.aba === 'painel' && E.mes !== mh ? `<button class="voltar" data-mes="0">${ICN.voltar}Hoje</button>` : raiz ? `<h1>${esc(titulo)}</h1>` : `<button class="voltar" data-voltar="1">${ICN.voltar}${esc(nomeVoltar())}</button>`;
     const dir = (comMes ? seletorMes() : '') + (raiz && E.aba !== 'config' ? `<button class="ic-bt so-cel" data-ir="config" aria-label="Configurações">${ICN.config}</button>` : '');
@@ -11750,7 +12023,7 @@ window.VERSAO_APP = 'v0.21 · 08/12 05:42';
     h += cartaoProjecao();
     h += '</div>';
     // gráficos lado a lado
-    h += `<div class="hoje-graf${rt || lp ? '' : ' so-dir'}${['parcelas', 'plano', 'fluxo', 'saude', 'pareto', 'marcos', 'mc', 'risco'].includes(E.dir) ? ' larga' : ''}"><div class="g-ritmo">`;
+    h += `<div class="hoje-graf${rt || lp ? '' : ' so-dir'}${['parcelas', 'plano', 'proj', 'saude', 'pareto', 'marcos', 'mc', 'risco'].includes(E.dir) ? ' larga' : ''}"><div class="g-ritmo">`;
     if (rt) {
       const diaFim = rt.corrente ? +E.hoje.slice(8, 10) : rt.dias, real = rt.real[diaFim], marco = rt.linhaFase[rt.dias];
       let pil = '';
@@ -11902,7 +12175,7 @@ window.VERSAO_APP = 'v0.21 · 08/12 05:42';
   // Área da direita com seletor (Na conta | Grupos | Renda | Parcelas | Plano)
   function areaDireita(mes, lp, rm, orc) {
     const R = E.res, mesHoje = E.hoje.slice(0, 7);
-    const ops = [['naconta', 'Na conta'], ['grupos', 'Grupos'], ['parcelas', 'Parcelas'], ['plano', 'Plano futuro'], ['calor', 'Calor'], ['fluxo', 'Fluxo'], ['carteira', 'Carteira'], ['saude', 'Saúde'], ['pareto', 'Pareto'], ['marcos', 'Marcos'], ['mc', 'Monte Carlo'], ['risco', 'Risco'], ['notas', 'Notas']];
+    const ops = [['naconta', 'Na conta'], ['grupos', 'Grupos'], ['parcelas', 'Parcelas'], ['plano', 'Plano futuro'], ['calor', 'Calor'], ['proj', '12 meses'], ['carteira', 'Carteira'], ['saude', 'Saúde'], ['pareto', 'Pareto'], ['marcos', 'Marcos'], ['mc', 'Monte Carlo'], ['risco', 'Risco'], ['notas', 'Notas']];
     if (!ops.some((o) => o[0] === E.dir)) E.dir = 'grupos';
     let h = `<div class="painel"><div class="seg-dir">${ops.map(([k, t]) => `<button data-dir="${k}" class="${E.dir === k ? 'ativo' : ''}">${t}</button>`).join('')}</div>`;
     if (E.dir === 'naconta') {
@@ -11925,6 +12198,8 @@ window.VERSAO_APP = 'v0.21 · 08/12 05:42';
       let L = Object.keys(pg).filter((k) => pg[k] > 0.005).map((k) => ({ nome: k, valor: pg[k], itens: it[k], n: 1 })).sort((a, b) => b.valor - a.valor);
       if (L.length > maxG + 1) { const resto = L.slice(maxG); L = L.slice(0, maxG).concat([{ nome: 'Outros', valor: resto.reduce((s, x) => s + x.valor, 0), itens: [].concat(...resto.map((x) => x.itens)), n: resto.length }]); }
       E.paretoL = L; h += Explorar.html(ctxVirada(), E.dir, { L, mes, renda: lp && lp.renda });
+    } else if (E.dir === 'proj') {
+      h += TelaProjecao.resumo(ctxVirada());
     } else if (E.dir === 'calor') {
       h += TelaAnalises.resumoCalor(ctxVirada());
     } else if (E.dir === 'fluxo') {
@@ -12342,12 +12617,13 @@ window.VERSAO_APP = 'v0.21 · 08/12 05:42';
     }
     h += '</section>';
     const tm = temaAtual(), nomesT = Object.keys((E.dados && E.dados.temas) || {});
-    if (nomesT.length) h += `<section class="painel"><h2>Tema</h2><p>As cores vêm da aba Temas da planilha. Na planilha: ${esc(E.dados.tema || '—')}.</p>
-      <select class="campo" id="selTema">${nomesT.map((n) => `<option${n === tm.nome ? ' selected' : ''}>${esc(n)}</option>`).join('')}</select>
+    if (nomesT.length) h += `<section class="painel"><h2>Tema</h2><p class="det">Passe o mouse para ver; toque para escolher.</p>
+      <div class="tm-grade">${nomesT.map((n) => { const x = E.dados.temas[n] || {}, c = (k, d) => (/^#[0-9a-f]{6}$/i.test(x[k] || '') ? x[k] : d); return `<button class="tm-card${n === tm.nome ? ' sel' : ''}" data-temapick="${esc(n)}" aria-label="Tema ${esc(n)}"><span class="tm-pv" style="background:${c('fundo', '#eee')}"><i class="tm-cab" style="background:${c('cab_fundo', c('destaque', '#2F5D8A'))}"></i><span class="tm-q" style="background:${c('campo', '#fff')}"><b style="background:${c('texto', '#222')}"></b><b style="background:${c('suave', '#888')};width:60%"></b><span class="tm-bt" style="background:${c('destaque', '#2F5D8A')}"></span></span><span class="tm-pts"><em style="background:${c('receita', '#2a8')}"></em><em style="background:${c('negativo', '#c33')}"></em><em style="background:${c('caixinha', '#96a')}"></em><em style="background:${c('assinatura', '#d83')}"></em></span></span><span class="tm-n">${esc(n)}${n === tm.nome ? ' ✓' : ''}</span></button>`; }).join('')}</div>
       <details style="margin-top:8px"><summary>Editar cores de "${esc(tm.nome)}"</summary><div class="lado" style="flex-wrap:wrap">${Object.keys(PAPEIS).map((p) => `<label style="min-width:130px">${p.replace('_', ' ')}<input type="color" data-tema="${p}" value="${/^#[0-9a-f]{6}$/i.test((tm.t || {})[p] || '') ? tm.t[p] : '#888888'}"></label>`).join('')}</div>
       <label>Modo <select data-tema="modo"><option value="claro"${(tm.t || {}).modo !== 'escuro' ? ' selected' : ''}>claro</option><option value="escuro"${(tm.t || {}).modo === 'escuro' ? ' selected' : ''}>escuro</option></select></label>
       <div class="seg"><button class="btn" data-temaacao="copiar">Copiar como tema novo</button>${nomesT.length > 1 ? '<button class="btn" data-temaacao="apagar">Apagar este tema</button>' : ''}</div></details></section>`;
     const mr = E.dados && E.dados.modeloRitmo;
+    h += Bloqueio.cartao(ctxVirada());
     h += `<section class="painel"><h2>Sobre o app</h2><p>Porte completo da lógica da planilha, conferido contra o Gastos.xlsm de 07/12/2026 (tools/validar.js): Painel mensal, Distribuição, Ritmo, Projeção, Previsão, Modelo do Ritmo, Pago dos cartões, Fechamentos, Correlação, semestre e o resto, com 0 diferenças.</p>
       <p>Modelo do Ritmo: ${mr ? 'calibrado em ' + dataBR(mr.calibradoEm) + ' (base ' + esc(mr.baseDe) + ' a ' + esc(mr.baseAte) + '). Recalibra sozinho quando entra mês novo.' : 'sem calibração (importe o xlsm).'}</p>
       <p>Cotações automáticas: função "cotacoes" do Supabase (README, seção 3). O visual ainda é provisório.</p></section>`;
@@ -12600,6 +12876,7 @@ window.VERSAO_APP = 'v0.21 · 08/12 05:42';
     if (t.dataset.ass !== undefined) { abrirAssinatura(+t.dataset.ass); return; }
     if (t.dataset.atualizarapp) { ev.preventDefault(); atualizarApp(); return; }
     if (t.dataset.pmf) { ev.preventDefault(); E.fPainel = t.dataset.pmf === 'tudo' ? '' : t.dataset.pmf; render(); return; }
+    if (t.dataset.temapick) { ev.preventDefault(); try { localStorage.setItem(CHAVE_TEMA, t.dataset.temapick); } catch (e) { /* */ } aplicarTema(); render(); return; }
     if (t.dataset.temaacao) {
       ev.preventDefault(); const tm = temaAtual(), T = E.dados.temas;
       if (t.dataset.temaacao === 'copiar') { const nome = prompt('Nome do tema novo:', tm.nome + ' (meu)'); if (nome && !T[nome]) { T[nome] = JSON.parse(JSON.stringify(tm.t || {})); try { localStorage.setItem(CHAVE_TEMA, nome); } catch (e) { /* */ } } }
@@ -12637,10 +12914,10 @@ window.VERSAO_APP = 'v0.21 · 08/12 05:42';
       requestAnimationFrame(() => { const el = $('.g-dir'); if (!el) return; const r = el.getBoundingClientRect(); if (r.top < 0 || r.top > window.innerHeight * 0.4) el.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' }); });
       return;
     }
-    if (t.dataset.irmes) { E.mes = t.dataset.irmes; if (E.aba !== 'painel' && E.aba !== 'lancamentos' && E.aba !== 'fluxo') E.aba = 'painel'; render(); return; }
+    if (t.dataset.irmes) { E.mes = t.dataset.irmes; if (E.aba !== 'painel' && E.aba !== 'lancamentos') E.aba = 'painel'; render(); return; }
     if (t.dataset.ano) { E.mes = (+E.mes.slice(0, 4) + +t.dataset.ano) + E.mes.slice(4); render(); return; }
     if (t.dataset.voltar) { voltar(); return; }
-    if (t.dataset.ir) { ev.preventDefault(); E.aba = t.dataset.ir; render(); window.scrollTo(0, 0); return; }
+    if (t.dataset.ir) { ev.preventDefault(); E.aba = t.dataset.ir; if (E.aba === 'proj') { E.aba = 'painel'; E.dir = 'proj'; } render(); window.scrollTo(0, 0); return; }
     if (t.dataset.mes !== undefined) { const n = +t.dataset.mes; E.mes = n === 0 ? E.hoje.slice(0, 7) : Motor.somaMes(E.mes, n); render(); return; }
     if (t.dataset.lista) { E.lista = t.dataset.lista; render(); return; }
     if (t.dataset.filtro) { E.filtro = t.dataset.filtro; render(); return; }
@@ -12703,6 +12980,9 @@ window.VERSAO_APP = 'v0.21 · 08/12 05:42';
       const b = $('#busca'); if (b) { b.focus(); b.setSelectionRange(pos, pos); }
     }
   });
+  // passar o mouse num tema mostra o app com aquelas cores; sair volta ao escolhido
+  document.addEventListener('pointerover', (ev) => { const c = ev.target.closest && ev.target.closest('[data-temapick]'); if (c && ev.pointerType === 'mouse') aplicarTema(c.dataset.temapick); });
+  document.addEventListener('pointerout', (ev) => { const c = ev.target.closest && ev.target.closest('[data-temapick]'); if (c && ev.pointerType === 'mouse' && !(ev.relatedTarget && c.contains(ev.relatedTarget))) aplicarTema(); });
   document.addEventListener('change', (ev) => {
     if (ev.target.dataset && ev.target.dataset.cxin) { TelaCaixinhas.entrada(ctxVirada(), ev.target); return; }
     if (ev.target.dataset && ev.target.dataset.plin) { TelaPlano.entrada(ctxVirada(), ev.target); return; }
@@ -12753,6 +13033,7 @@ window.VERSAO_APP = 'v0.21 · 08/12 05:42';
   // com o seletor aberto e, na volta, um render (ex.: evento do login do Supabase) apagava o campo antes do "change".
   if (!document.getElementById('arqXlsm')) document.body.insertAdjacentHTML('beforeend', '<input type="file" id="arqXlsm" hidden><input type="file" id="arqJson" accept=".json,application/json" hidden>');
   E.dados = carregarLocal() || dadosVazios();
+  Bloqueio.iniciar({ render, esc, sair: async () => { if (E.supa) await E.supa.auth.signOut(); } });
   { const a = (location.hash.match(/^#\/(\w+)/) || [])[1]; if (a && (TITULOS[a] || a === 'painel')) E.aba = a; }
   aplicarTema();
   recalcular();
