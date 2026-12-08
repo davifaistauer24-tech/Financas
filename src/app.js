@@ -742,7 +742,7 @@
     const alvo = $('#grafRitmo'); if (!alvo) return;
     const m = E.res.ritmo.meses[E.mes]; if (!m) return;
     const W = Math.max(300, Math.min(1500, alvo.clientWidth || 640)), H = Math.round(Math.min(360, Math.max(220, W * 0.4)));
-    const L = 40, Rr = W < 480 ? 86 : 124, T = 14, B = 24;
+    const cel = W < 480, L = 40, Rr = cel ? 14 : 124, T = 14, B = 24;
     const n = m.dias, diaFim = m.corrente ? +E.hoje.slice(8, 10) : n;
     const proj = m.corrente && m.projecao ? m.projecao : null, fx = m.corrente ? m.faixa : null;
     const marco = m.linhaFase[n];
@@ -776,7 +776,7 @@
     if (proj) g += `<path d="${Graf.suave(serie((d) => proj[d], diaFim, n))}" fill="none" stroke="var(--burn)" stroke-width="3.6" stroke-dasharray="0.1 7.5" stroke-linecap="round" stroke-linejoin="round"/>`;
     g += `<path d="${dReal}" fill="none" stroke="var(--burn)" stroke-width="3.8" stroke-linejoin="round" stroke-linecap="round"/>`;
     g += '</g>';
-    if (fx) g += `<path d="M${x(n) + 8} ${y(fx.p90).toFixed(1)} h5 V${y(fx.p10).toFixed(1)} h-5" stroke="var(--burn)" stroke-width="2" fill="none" opacity=".7" stroke-linecap="round" stroke-linejoin="round"/>`;
+    if (fx && !cel) g += `<path d="M${x(n) + 8} ${y(fx.p90).toFixed(1)} h5 V${y(fx.p10).toFixed(1)} h-5" stroke="var(--burn)" stroke-width="2" fill="none" opacity=".7" stroke-linecap="round" stroke-linejoin="round"/>`;
     // pontos e rótulos
     g += `<circle cx="${x(n)}" cy="${y(marco)}" r="4.5" fill="var(--ref)"/>`;
     const lado = W - Rr + 10, rotsDir = [];
@@ -789,7 +789,7 @@
     }
     rotsDir.sort((a, b) => b.v - a.v);
     let yAnt = -99;
-    rotsDir.forEach((r) => { let yy = y(r.v) + 4; if (yy < yAnt + 14) yy = yAnt + 14; yAnt = yy; g += `<text x="${lado + 8}" y="${yy.toFixed(1)}" style="fill:${r.cor}${r.b ? ';font-weight:800' : ''}" font-size="${r.fino ? 10 : 11.5}">${esc(r.t)}</text>`; });
+    if (!cel) rotsDir.forEach((r) => { let yy = y(r.v) + 4; if (yy < yAnt + 14) yy = yAnt + 14; yAnt = yy; g += `<text x="${lado + 8}" y="${yy.toFixed(1)}" style="fill:${r.cor}${r.b ? ';font-weight:800' : ''}" font-size="${r.fino ? 10 : 11.5}">${esc(r.t)}</text>`; });
     g += `<path d="M${x(diaFim)} ${y(m.real[diaFim])} V${y(m.linhaFase[diaFim])}" stroke="var(--borda)" stroke-width="1.4" stroke-dasharray="2 3"/>`;
     g += `<circle class="${m.corrente ? 'rt-hoje' : ''}" cx="${x(diaFim)}" cy="${y(m.real[diaFim])}" r="5.5" fill="var(--card)" stroke="var(--burn)" stroke-width="3"/>`;
     if (m.corrente) g += `<circle class="lp-alvo" cx="${x(diaFim)}" cy="${y(m.real[diaFim])}" r="16" fill="transparent" stroke="none"><title>Toque para ampliar os últimos e os próximos dias</title></circle>`;
@@ -1086,55 +1086,7 @@
   }
 
   // ---------- Lançamentos ----------
-  function telaLancamentos() {
-    let h = `<div class="filtros"><button class="${E.lista === 'gastos' ? 'ativo' : ''}" data-lista="gastos">Gastos</button><button class="${E.lista === 'renda' ? 'ativo' : ''}" data-lista="renda">Renda</button></div>`;
-    h += `<input class="busca" id="busca" placeholder="Buscar em todos os meses…" value="${esc(E.busca)}">`;
-    if (E.lista === 'renda') return h + listaRenda();
-    const filtros = [['tudo', 'Tudo'], ['consumo', 'Consumo'], ['cartao', 'Cartão'], ['fixos', 'Fixos'], ['guardar', 'Caixinhas e invest.']];
-    h += `<div class="filtros">${filtros.map(([k, t]) => `<button class="${E.filtro === k ? 'ativo' : ''}" data-filtro="${k}">${t}</button>`).join('')}</div>`;
-    const GR = Virada.criarGrupos(E.dados), grs = [...new Set(E.dados.gastos.map((g) => GR.grupoDe(g.desc, g.obs)))].sort((a, c) => a.localeCompare(c, 'pt'));
-    const formas = [...new Set(E.dados.gastos.map((g) => g.forma).filter(Boolean))].sort();
-    const sel = (k, rot, ops) => `<select data-fl="${k}"><option value="">${rot}</option>${ops.map(([v, t]) => `<option value="${esc(v)}"${E['f' + k] === v ? ' selected' : ''}>${esc(t)}</option>`).join('')}</select>`;
-    h += `<div class="filtros">${sel('Grupo', 'Todos os grupos', grs.map((x) => [x, x]))}${sel('Forma', 'Todas as formas', formas.map((x) => [x, x]))}${sel('Prec', 'Precisava?', [['sim', 'Sim'], ['nao', 'Não'], ['vazio', 'Sem resposta']])}<input class="busca" style="max-width:110px" inputmode="decimal" placeholder="valor ≥" data-fl="Min" value="${esc(E.fMin || '')}"></div>`;
-    const b = E.busca.trim().toLowerCase(), fMin = Math.abs(Motor.lerValor(E.fMin)) || 0;
-    let itens = E.dados.gastos.map((g, i) => ({ g, i, base: E.res.base.g[i] })).filter(({ g }) => (b ? (g.desc + ' ' + g.obs).toLowerCase().includes(b) : (g.data || '').slice(0, 7) === E.mes));
-    itens = itens.filter(({ g, base }) => {
-      if (E.fGrupo && GR.grupoDe(g.desc, g.obs) !== E.fGrupo) return false;
-      if (E.fForma && g.forma !== E.fForma) return false;
-      if (E.fPrec) { const q = String(g.precisava || '').trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, ''), k = q === '' ? 'vazio' : q.startsWith('s') ? 'sim' : 'nao'; if (k !== E.fPrec) return false; }
-      if (fMin && Math.abs(g.valor) < fMin) return false;
-      if (E.filtro === 'consumo') return base.tipo === 'Consumo' && !base.parcela;
-      if (E.filtro === 'cartao') return base.forma.toLowerCase().startsWith('cartão');
-      if (E.filtro === 'fixos') return base.natureza === 'Fixos';
-      if (E.filtro === 'guardar') return base.natureza === 'Investir' || base.natureza === 'Caixinhas';
-      return true;
-    });
-    itens.sort((a, c) => (c.g.data || '').localeCompare(a.g.data || '') || c.i - a.i);
-    if (b && itens.length > 300) itens = itens.slice(0, 300);
-    const total = itens.reduce((s, x) => s + x.g.valor, 0);
-    h += `<div class="det">${itens.length} lançamento(s) · ${brl2(total)}</div><div class="lista painel" style="padding:4px 12px">`;
-    let dia = '';
-    itens.forEach(({ g, i, base }) => {
-      if (g.data !== dia) { dia = g.data; h += `<div class="dia">${dataBR(dia)}${dia > E.hoje ? ' · agendado' : ''}</div>`; }
-      const etq = [];
-      if (base.status === 2) etq.push('previsto');
-      if (base.pagoCx) etq.push('caixinha');
-      if (base.natureza === 'Pendente') etq.push('Precisava?');
-      h += `<div class="item" data-gasto="${i}"><div class="d"><div>${esc(g.desc)}${etq.map((t) => `<span class="etq">${t}</span>`).join('')}</div><div>${esc(g.forma || 'Dinheiro')} · ${esc(base.natureza)}${g.obs ? ' · ' + esc(g.obs.slice(0, 40)) : ''}</div></div><div class="v${g.valor < 0 ? ' bom' : ''}">${brl2(g.valor)}</div></div>`;
-    });
-    if (!itens.length) h += '<div class="vazio">Nada aqui.</div>';
-    return h + '</div>';
-  }
-  function listaRenda() {
-    const b = E.busca.trim().toLowerCase();
-    let itens = E.dados.renda.map((r, i) => ({ r, i })).filter(({ r }) => (b ? r.desc.toLowerCase().includes(b) : true));
-    itens.sort((a, c) => (c.r.data || '').localeCompare(a.r.data || ''));
-    let h = '<div class="lista painel" style="padding:4px 12px">';
-    itens.forEach(({ r, i }) => {
-      h += `<div class="item" data-renda="${i}"><div class="d"><div>${esc(r.desc)}${r.data > E.hoje ? '<span class="etq">futura</span>' : ''}</div><div>${dataBR(r.data)}${r.pctInvestir !== null && r.pctInvestir !== undefined ? ' · investir ' + pct(r.pctInvestir > 1 ? r.pctInvestir / 100 : r.pctInvestir) : ''}</div></div><div class="v">${brl2(r.valor)}</div></div>`;
-    });
-    return h + '</div>';
-  }
+  function telaLancamentos() { return TelaExtrato.html(ctxVirada()); }
 
   // ---------- Mensal ----------
   function telaMensal() {
@@ -1436,7 +1388,7 @@
     fecharPop();
     const tt = ev.target.closest('[data-tmes],[data-tcard]');
     if (tt) { E.tendSel = tt.dataset.tmes || tt.dataset.tcard; render(); return; }
-    const t = ev.target.closest('[data-voltar],[data-pj],[data-cx],[data-assmes],[data-ass],[data-plan],[data-ctdif],[data-selp],[data-pacao],[data-ct],[data-ctaba],[data-ctop],[data-pg],[data-dir],[data-an],[data-es],[data-pa],[data-atualizarapp],[data-pmf],[data-temaacao],[data-co],[data-cot],[data-pv],[data-ini],[data-ac],[data-ds],[data-ap],[data-pl],[data-cv],[data-irmes],[data-ano],[data-ir],[data-mes],[data-lista],[data-filtro],[data-gasto],[data-renda],[data-ajuste],[data-pago],[data-acao],#fecharAviso,#ctMsg,button');
+    const t = ev.target.closest('[data-voltar],[data-pj],[data-cx],[data-assmes],[data-ass],[data-plan],[data-ctdif],[data-selp],[data-pacao],[data-ct],[data-ctaba],[data-ctop],[data-pg],[data-dir],[data-an],[data-es],[data-pa],[data-atualizarapp],[data-pmf],[data-temaacao],[data-co],[data-cot],[data-pv],[data-ini],[data-ac],[data-ds],[data-ap],[data-pl],[data-cv],[data-irmes],[data-ano],[data-ir],[data-mes],[data-lista],[data-filtro],[data-visao],[data-gasto],[data-renda],[data-ajuste],[data-pago],[data-acao],#fecharAviso,#ctMsg,button');
     if (!t) return;
     if (t.id === 'fecharAviso') { avisoTxt = ''; render(); return; }
     if (t.id === 'ctMsg') { E.ct.msg = ''; render(); return; }
@@ -1495,6 +1447,7 @@
     if (t.dataset.mes !== undefined) { const n = +t.dataset.mes; E.mes = n === 0 ? E.hoje.slice(0, 7) : Motor.somaMes(E.mes, n); render(); return; }
     if (t.dataset.lista) { E.lista = t.dataset.lista; render(); return; }
     if (t.dataset.filtro) { E.filtro = t.dataset.filtro; render(); return; }
+    if (t.dataset.visao) { E.visao = t.dataset.visao; render(); return; }
     if (t.dataset.gasto !== undefined) { abrirGasto(+t.dataset.gasto); return; }
     if (t.dataset.renda !== undefined) { abrirRenda(+t.dataset.renda); return; }
     if (t.dataset.ajuste) { editarEntrada('ajuste', t.dataset.ajuste); return; }

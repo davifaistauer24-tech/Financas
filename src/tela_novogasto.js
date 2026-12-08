@@ -92,7 +92,7 @@
     function anteriores() {
       const a = X.valoresAnteriores(H, el('desc').value);
       if (!a) return;
-      if (a.repetido !== null && !el('valor').value.trim()) el('valor').value = a.repetido.toFixed(2).replace('.', ',');
+      if (a.repetido !== null && !(X.lerValor(el('valor').value) > 0)) el('valor').value = a.repetido.toFixed(2).replace('.', ',');
       status(a.texto, 'suave');
     }
 

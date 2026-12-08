@@ -23,22 +23,34 @@
     if (quem !== 'ess') st.ess = p.pct[4]; if (quem !== 'esc') st.esc = p.pct[5]; if (quem !== 'sob') st.sob = p.pct[6];
     return p;
   }
+  const COR = ['', 'var(--c-guard)', 'var(--c-cx)', 'var(--c-fixos)', 'var(--c-ess)', 'var(--c-esc)', 'var(--ref)'];
   function tela(C) {
     const E = C.E, esc = C.esc; if (!E.res) return '';
     inicia(C);
     const V = Vi(), p = V.planoDoMes(E.dados, E.res, st.mes, { ess: ler(st.ess), esc: ler(st.esc), sob: ler(st.sob), editouEsc: false });
     const est = V.planoEstado(E.dados, st.mes, E.hoje), chip = { rascunho: 'rascunho', ajustavel: 'congelado', travado: 'travado', semplano: 'sem plano' }[est];
-    let h = `<div class="sl"><a href="#" class="so-mobile" data-ir="mais">‹ Mais</a><h1 class="sl-t">Plano de ${esc(C.nomeMes ? C.nomeMes(st.mes) : st.mes)} · ${chip}</h1><div class="filtros"><button data-pl="mes:-1">‹ mês anterior</button><button data-pl="mes:0">mês atual</button><button data-pl="mes:1">próximo mês ›</button></div>`;
-    if (st.msg) h += `<div class="det">${esc(st.msg)}</div>`;
+    const ehHoje = st.mes === E.hoje.slice(0, 7);
+    let h = `<div class="sl pm"><a href="#" class="so-mobile" data-ir="mais">‹ Mais</a>
+      <div class="pq-cab"><h1 class="sl-t">Plano do mês<span class="pq-chip ${est}">${chip}</span></h1>
+      <div class="pq-mes"><button data-pl="mes:-1" aria-label="Mês anterior">‹</button><button data-pl="mes:0" class="pq-nome" title="Voltar ao mês atual">${esc(C.nomeMes ? C.nomeMes(st.mes) : st.mes)}</button><button data-pl="mes:1" aria-label="Próximo mês">›</button></div></div>`;
+    if (st.msg) h += `<div class="pq-msg">${esc(st.msg)}</div>`;
     if (!p) return h + '<p>Sem renda neste mês: lance o salário para montar o plano.</p></div>';
-    const ed = est === 'rascunho' || est === 'ajustavel', inp = (k) => `<input size="5" inputmode="decimal" data-plin="${k}" value="${esc(nf1.format(+st[k] || 0).replace('.', ''))}"${ed ? '' : ' disabled'}> %`;
-    h += `<div class="rolagem"><table><tr><th>Linha</th><th>%</th><th>R$</th><th>Já lançado</th></tr>` + [1, 2, 3, 4, 5, 6].map((i) => {
-      const edit = i === 4 ? inp('ess') : i === 5 ? inp('esc') : i === 6 ? inp('sob') : nf1.format(p.pct[i]) + '%';
-      return `<tr><td>${NOMES[i]}</td><td>${edit}</td><td>${rs(p.rs[i])}</td><td>${i <= 5 ? rs(p.lancado[i]) : '—'}</td></tr>`;
-    }).join('') + `<tr><td><b>Total</b></td><td>${nf1.format(p.pct.slice(1).reduce((a, b) => a + b, 0))}%</td><td>${rs(p.rs.slice(1).reduce((a, b) => a + b, 0))}</td><td></td></tr></table></div><p class="peq">Base ${rs(p.base)} (renda ${rs(p.renda)}). Essencial + Escolha + Sobra = ${nf1.format(p.pct[4] + p.pct[5] + p.pct[6])}% (o que Investir, Caixinhas e Fixos deixam).</p>`;
-    if (ed) h += `<div class="det"><button data-pl="salvar">${est === 'rascunho' ? 'Salvar rascunho' : 'Salvar no congelado'}</button>${est === 'rascunho' && st.mes === E.hoje.slice(0, 7) ? ' <button data-pl="congelar">Congelar agora</button>' : ''}</div>`;
-    h += `<div class="det">Congela sozinho no dia <input size="2" data-plin="d1" value="${esc(st.d1)}"> e aceita ajuste até o dia <input size="2" data-plin="d2" value="${esc(st.d2)}"> <button data-pl="dias">Salvar dias</button></div>`;
-    h += indicadores(C);
+    const ed = est === 'rascunho' || est === 'ajustavel';
+    const inp = (k) => `<span class="pq-in"><input inputmode="decimal" data-moeda="nao" data-plin="${k}" value="${esc(nf1.format(+st[k] || 0).replace('.', ''))}"${ed ? '' : ' disabled'} aria-label="Percentual"><i>%</i></span>`;
+    const totPct = p.pct.slice(1).reduce((a, b) => a + b, 0), totRs = p.rs.slice(1).reduce((a, b) => a + b, 0);
+    const barra = [1, 2, 3, 4, 5, 6].map((i) => (p.pct[i] > 0.05 ? `<i style="flex:${p.pct[i]};background:${COR[i]}" title="${NOMES[i]} ${nf1.format(p.pct[i])}%"></i>` : '')).join('');
+    const linhas = [1, 2, 3, 4, 5, 6].map((i) => {
+      const edit = i === 4 ? inp('ess') : i === 5 ? inp('esc') : i === 6 ? inp('sob') : `<span class="pq-fx">${nf1.format(p.pct[i])}%</span>`;
+      const lan = i <= 5 ? p.lancado[i] : null, feito = lan !== null && p.rs[i] > 0 ? Math.min(100, Math.max(0, lan / p.rs[i] * 100)) : 0, passou = lan !== null && lan > p.rs[i] + 0.5;
+      return `<div class="pq-l" style="--c:${COR[i]}"><span class="pq-n"><i></i>${NOMES[i]}</span><span class="pq-p">${edit}</span><b class="pq-r">${rs(p.rs[i])}</b>
+        <span class="pq-lan">${lan === null ? '<small>sem lançamento</small>' : `<span class="pq-tr"><i class="${passou ? 'passou' : ''}" style="width:${feito.toFixed(1)}%"></i></span><small>${rs(lan)} lançado</small>`}</span></div>`;
+    }).join('');
+    h += `<div class="pq-grade"><section class="pq-card pq-plano"><div class="pq-barra">${barra}</div><div class="pq-lin">${linhas}</div>
+      <div class="pq-tot"><span>Total</span><span>${nf1.format(totPct)}%</span><b>${rs(totRs)}</b></div>
+      <p class="pq-nota">Base ${rs(p.base)} (renda ${rs(p.renda)}). Essencial + Escolha + Sobra = ${nf1.format(p.pct[4] + p.pct[5] + p.pct[6])}%: o que Investir, Caixinhas e Fixos deixam.</p>
+      ${ed ? `<div class="pq-acoes"><button class="btn pri" data-pl="salvar">${est === 'rascunho' ? 'Salvar rascunho' : 'Salvar no congelado'}</button>${est === 'rascunho' && ehHoje ? '<button class="btn" data-pl="congelar">Congelar agora</button>' : ''}</div>` : '<p class="pq-nota">Plano travado: não dá mais para ajustar este mês.</p>'}</section>
+      <div class="pq-lado"><section class="pq-card"><h3>Congelamento</h3><div class="pq-dias"><label>Congela no dia<input inputmode="numeric" data-moeda="nao" data-plin="d1" value="${esc(st.d1)}"></label><label>Ajusta até o dia<input inputmode="numeric" data-moeda="nao" data-plin="d2" value="${esc(st.d2)}"></label><button class="btn" data-pl="dias">Salvar</button></div></section>
+      ${indicadores(C)}</div></div>`;
     return h + '</div>';
   }
   // aba Indicadores do frm_Orcamento: dias à frente (só consumo × consumo + assinaturas) e a meta
@@ -47,13 +59,13 @@
     const op = T.opcoes(E.dados); if (st.opc === '') { st.opc = op.comAssin ? '2' : '1'; st.meta = String(op.meta); }
     const atual = st.mes === E.hoje.slice(0, 7), mn = (k) => (C.nomeMes ? C.nomeMes(k) : k);
     const calc = (assin) => { try { return T.calcular({ ...E.dados, orcCfg: { ...(E.dados.orcCfg || {}), assin: assin ? '1' : '0' } }, E.res, E.hoje, st.mes); } catch (e) { return null; } };
-    let h = '<h3>Indicadores · dias à frente</h3><div class="det">';
-    [[1, 'Só consumo', 'O dia a dia que o dinheiro livre paga (coluna Consumo do Painel).'], [2, 'Consumo + assinaturas', 'Também as assinaturas, que hoje saem do salário no dia 1.']].forEach(([n, rot, txt]) => {
+    let h = '<section class="pq-card"><h3>Dias à frente</h3><div class="pq-ops">';
+    [[1, 'Só consumo', 'O dia a dia que o dinheiro livre paga.'], [2, 'Consumo + assinaturas', 'Inclui as assinaturas, que saem do salário no dia 1.']].forEach(([n, rot, txt]) => {
       const r = calc(n === 2), ok = r && r.temDias;
-      h += `<div style="margin:4px 0"><button class="btn${st.opc === String(n) ? ' pri' : ''}" data-pl="opc:${n}">${rot}${ok ? ' · R$ ' + nf0.format(r.diario) + '/dia' : ''}</button> <span class="peq">${txt} ${ok ? (atual ? 'Próximo mês ≈ ' + nf0.format(r.proxD) + ' dias à frente.' : nf0.format(r.dias) + ' dias à frente em ' + esc(mn(st.mes)) + '.') : 'Precisa de pelo menos 1 mês completo e fechado.'}</span></div>`;
+      const dias = ok ? (atual ? 'Próximo mês ≈ ' + nf0.format(r.proxD) + ' dias à frente.' : nf0.format(r.dias) + ' dias à frente em ' + esc(mn(st.mes)) + '.') : 'Precisa de pelo menos 1 mês completo e fechado.';
+      h += `<button class="pq-op${st.opc === String(n) ? ' sel' : ''}" data-pl="opc:${n}"><span class="pq-ot">${rot}</span><b>${ok ? 'R$ ' + nf0.format(r.diario) + '/dia' : '—'}</b><small>${txt} ${dias}</small></button>`;
     });
-    h += `Meta de dias à frente <input size="3" data-plin="meta" value="${esc(st.meta)}"> <button data-pl="ind">Salvar</button></div>`;
-    return h;
+    return h + `</div><div class="pq-dias"><label>Meta de dias à frente<input inputmode="numeric" data-moeda="nao" data-plin="meta" value="${esc(st.meta)}"></label><button class="btn" data-pl="ind">Salvar</button></div></section>`;
   }
   function entrada(C, el) {
     const k = el.dataset.plin; st[k] = el.value;

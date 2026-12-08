@@ -195,7 +195,11 @@
     alvo.innerHTML = `<svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="Tempo até cada marco" style="display:block;overflow:visible;cursor:crosshair">${g}</svg>`;
     const interp = (a) => { const c = Mc.curva; for (let i = 1; i < c.length; i++) if (c[i].anos >= a) { const f = (a - c[i - 1].anos) / ((c[i].anos - c[i - 1].anos) || 1); return (c[i - 1].y + f * (c[i].y - c[i - 1].y)) * Mc.topo; } return c[c.length - 1].y * Mc.topo; };
     Gf_.cursor({ alvo, W, H, x0: l, x1: W - r, T: t, B: b, idx: (xs) => Math.max(0, Math.min(Mc.anosTopo, (xs - l) / (W - l - r) * Mc.anosTopo)),
-      info: (a) => { const v = interp(a), ano = Math.floor(a), meses = Math.round((a - ano) * 12); return { x: px(a), pts: [{ y: py(v), cor: 'var(--acento)' }], html: `<strong>${ano ? ano + (ano === 1 ? ' ano' : ' anos') : ''}${ano && meses ? ' e ' : ''}${meses || !ano ? meses + (meses === 1 ? ' mês' : ' meses') : ''} de curva</strong><div>patrimônio<b>${C.brl(v)}</b></div>` }; } });
+      info: (a) => {
+        const v = interp(a), dur = (x) => { let m = Math.round(x * 12); const an = Math.floor(m / 12); m -= an * 12; return (an ? an + (an === 1 ? ' ano' : ' anos') : '') + (an && m ? ' e ' : '') + (m || !an ? m + (m === 1 ? ' mês' : ' meses') : ''); };
+        const prox = Mc.pontos.find((p) => p.anos !== null && p.valor > v + 1), ant = Mc.pontos.filter((p) => p.anos !== null && p.valor <= v + 1).pop();
+        return { x: px(a), pts: [{ y: py(v), cor: 'var(--acento)' }], html: `<strong>${C.brl(v)}</strong>` + (prox ? `<div>próximo marco · ${esc(prox.rotulo)}<b>+${dur(prox.anos - a)}</b></div>` : `<div>acima do último marco${ant ? ' · ' + esc(ant.rotulo) : ''}</div>`) };
+      } });
   }
 
   // ====================================================================== MONTE CARLO (SVG medido)
