@@ -6,7 +6,11 @@
   const CHAVE_SUPA = 'financas.supabase';
   const CHAVE_TEMA = 'financas.tema';
   const CHAVE_CT = 'financas.cartoes.opcoes';
-  const CHAVE_DIR = 'financas.direita';
+  const CHAVE_DIR = 'financas.direita', CHAVE_DIR2 = 'financas.baixo';
+  // gráficos do Hoje em dois grupos: ao lado do Ritmo e embaixo (cada grupo com o seu seletor)
+  const LADO = [['naconta', 'Na conta'], ['grupos', 'Grupos'], ['calor', 'Calor'], ['carteira', 'Carteira'], ['notas', 'Notas']];
+  const BAIXO = ['parcelas', 'plano', 'fluxo', 'proj', 'saude', 'pareto', 'marcos', 'mc', 'risco'];
+  const OPS_BAIXO = [['parcelas', 'Parcelas'], ['plano', 'Plano futuro'], ['fluxo', 'Fluxo'], ['proj', '12 meses'], ['saude', 'Saúde'], ['pareto', 'Pareto'], ['marcos', 'Marcos'], ['mc', 'Monte Carlo'], ['risco', 'Risco']];
   const MESES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
   const FORMAS = ['PIX', 'Cartão BTG', 'Cartão Nubank', 'Dinheiro', 'Assinatura', 'Reserva', 'Investimento'];
 
@@ -31,7 +35,7 @@
   const E = {
     dados: null, res: null, hoje: hojeISO(), mes: null, aba: 'painel', lista: 'gastos', filtro: 'tudo', busca: '',
     supa: null, usuario: null, baseRemota: null, pendente: false, statusSync: 'só neste aparelho',
-    ct: { aba: 'BTG', sel: {}, app: {}, conta: '', msg: '' }, dir: (() => { try { const d = localStorage.getItem(CHAVE_DIR); return !d || d === 'fluxo' ? 'grupos' : d; } catch (e) { return 'grupos'; } })(),
+    ct: { aba: 'BTG', sel: {}, app: {}, conta: '', msg: '' }, dir: (() => { try { const d = localStorage.getItem(CHAVE_DIR); return !d || BAIXO.includes(d) ? 'grupos' : d; } catch (e) { return 'grupos'; } })(), dir2: (() => { try { const d2 = localStorage.getItem(CHAVE_DIR2), d = localStorage.getItem(CHAVE_DIR); return d2 && BAIXO.includes(d2) ? d2 : BAIXO.includes(d) ? d : 'parcelas'; } catch (e) { return 'parcelas'; } })(),
   };
 
   function dadosVazios() {
@@ -222,11 +226,22 @@
     if (!temas[nome]) nome = E.dados && temas[E.dados.tema] ? E.dados.tema : '';
     return { nome, t: temas[nome] || null };
   }
+  // cartão de prévia de um tema: fundo, destaque e cartão no estilo dele
+  function temaCartao(n, atual) {
+    const x = E.dados.temas[n] || {}, c = (k, d) => (/^#[0-9a-f]{6}$/i.test(x[k] || '') ? x[k] : d), dv = Temas.derivar(n, x), v = dv.vars, fundo = c('fundo', '#eee'), campo = c('campo', '#fff'), acc = c('destaque', '#2F5D8A');
+    const bg = (v['--bg-img'] ? v['--bg-img'] + ', ' : '') + fundo, rad = (v['--r-m'] || '12px').replace('px', '') * 0.6 + 'px';
+    const q = `background-color:${v['--card-bg'] || campo};${v['--card-img'] ? 'background-image:' + v['--card-img'] + ';' : ''}border-radius:${rad};box-shadow:${v['--sombra'] ? v['--sombra'].replace(/(\d+)px/g, (m, a) => Math.max(1, Math.round(a * 0.4)) + 'px') : '0 0 0 1px rgba(0,0,0,.1)'}`;
+    return `<button class="tm2-card${n === atual ? ' sel' : ''}" data-temapick="${esc(n)}" aria-label="Tema ${esc(n)}"><span class="tm2-pv" style="background:${bg}"><i class="tm2-h" style="background:${v['--hero-img'] || acc};border-radius:${rad}"><u style="background:${c('texto_botao', '#fff')}"></u></i><span class="tm2-q" style="${q}"><b style="background:${c('texto', '#222')}"></b><b style="background:${c('suave', '#888')};width:58%"></b><span class="tm2-pts"><em style="background:${c('receita', '#2a8')}"></em><em style="background:${c('negativo', '#c33')}"></em><em style="background:${c('caixinha', '#96a')}"></em><em style="background:${c('assinatura', '#d83')}"></em></span></span></span><span class="tm2-n">${esc(n)}${n === atual ? '<svg viewBox="0 0 14 14" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 7.5 5.5 10.5 11.5 3.5"/></svg>' : ''}</span><span class="tm2-e">${dv.estilo}</span></button>`;
+  }
   function aplicarTema(previa) {
-    const t = previa && E.dados.temas && E.dados.temas[previa] ? E.dados.temas[previa] : temaAtual().t, st = document.documentElement.style;
+    const nome = previa && E.dados.temas && E.dados.temas[previa] ? previa : temaAtual().nome, t = E.dados && E.dados.temas && E.dados.temas[nome] ? E.dados.temas[nome] : null, st = document.documentElement.style;
     Object.keys(PAPEIS).forEach((p) => { if (t && /^#[0-9a-f]{6}$/i.test(t[p] || '')) st.setProperty(PAPEIS[p], t[p]); else st.removeProperty(PAPEIS[p]); });
+    Temas.CHAVES.forEach((k) => st.removeProperty(k));
+    const dv = t && /^#[0-9a-f]{6}$/i.test(t.destaque || '') ? Temas.derivar(nome, t) : null;
+    if (dv) Object.keys(dv.vars).forEach((k) => st.setProperty(k, dv.vars[k]));
+    document.documentElement.dataset.estilo = dv ? dv.estilo : ''; document.documentElement.dataset.grupo = dv ? dv.grupo : '';
     const m = document.querySelector('meta[name="theme-color"]'); if (m) m.content = (t && t.destaque) || '#2F5D8A';
-    document.documentElement.style.colorScheme = t && t.modo === 'escuro' ? 'dark' : 'light';
+    document.documentElement.style.colorScheme = dv && dv.grupo === 'escuro' ? 'dark' : 'light';
   }
 
   // ---------- ícones ----------
@@ -420,7 +435,7 @@
     let anim = '';
     if (trocou) { anim = voltando ? ' entra-tras' : RAIZES.includes(E.aba) ? (RAIZES.includes(ultimaAba) ? ' entra-lado' : ' entra-tras') : ' entra'; window.scrollTo(0, 0); }
     if (trocou || ultimaAba === null) E.animarHero = E.aba === 'painel';
-    const fluir = trocou || ultimaAba === null || E.mes !== E.mesAnt || E.dir !== E.dirAnt; E.mesAnt = E.mes; E.dirAnt = E.dir;   // barras e gráficos entram "fluindo" só quando a tela muda de assunto
+    const fluir = trocou || ultimaAba === null || E.mes !== E.mesAnt || E.dir !== E.dirAnt || E.dir2 !== E.dir2Ant; E.mesAnt = E.mes; E.dirAnt = E.dir; E.dir2Ant = E.dir2;   // barras e gráficos entram "fluindo" só quando a tela muda de assunto
     ultimaAba = E.aba; voltando = false;
     const sec = secaoDe(E.aba), raiz = RAIZES.includes(E.aba), mh = E.hoje.slice(0, 7);
     let corpo = '';
@@ -567,7 +582,7 @@
         ${rt.corrente ? `<div class="progs"><div class="prog"><span>mês ${pct(pm)}</span><div class="tr"><div style="width:${Math.min(100, pm * 100)}%"></div></div></div>
         <div class="prog${pg - pm > 0.05 ? ' ruim' : ''}"><span>linha ${pct(pg)} · ${brl(real)} de ${brl(marco)}</span><div class="tr"><div style="width:${Math.min(100, pg * 100)}%"></div></div></div></div>` : ''}</div>`;
     } else if (lp) h += painelCascata(lp, nomeM);
-    h += '</div><div class="g-dir">' + areaDireita(mes, lp, rm, orc) + '</div></div>';
+    h += '</div><div class="g-dir">' + areaDireita(mes, lp, rm, orc, 'lado') + '</div></div><div class="g-baixo">' + areaDireita(mes, lp, rm, orc, 'baixo') + '</div>';
     h += orcamentoPainel(mes);
     if (R.avisos.length) h += `<div class="msg">${R.avisos.map(esc).join('<br>')}</div>`;
     return h;
@@ -693,21 +708,45 @@
     h += `<div class="det" style="margin-top:6px">Renda: ${brl(o.rendaPainel)}${o.sobraPlanejada ? ' · sobra planejada ' + brl(o.sobraPlanejada) : ''}${o.pagoPorCaixinha >= 0.5 ? ' · pago pelas caixinhas: ' + brl(o.pagoPorCaixinha) : ''}</div>`;
     return h;
   }
-  // Mês futuro: a cascata no lugar do Ritmo
+  // Mês futuro: a cascata (waterfall horizontal) no lugar do Ritmo: cada degrau flutua do saldo corrente até o novo saldo
   function painelCascata(lp, nomeM) {
-    const itens = [['Renda', lp.renda, 1], ['Separado (fixos, investir, caixinhas)', -lp.separado, 0], ['Saldo anterior', lp.saldoAnterior, 0], ['Ajuste', lp.ajuste || 0, 0],
-      ['= Disponível', lp.disponivel, 2], ['Consumo', -lp.consumo, 0], ['Arrasto', -(lp.arrasto || 0), 0], ['= Sobra', lp.sobra, 2]].filter((x) => x[2] || Math.abs(x[1]) >= 0.5);
-    const max = Math.max(...itens.map((x) => Math.abs(x[1])), 1);
-    return `<div class="painel"><h2>Cascata de ${nomeM}</h2><div class="sub">mês futuro: o que já está lançado e previsto</div><div class="barras" style="margin-top:8px">${itens.map(([n, v, t]) =>
-      `<div class="b"><span${t ? ' style="font-weight:700"' : ''}>${n}</span><div class="tr"><div style="width:${Math.abs(v) / max * 100}%;background:${v < 0 ? 'var(--gasto)' : t === 2 ? 'var(--acento)' : 'var(--bom)'}"></div></div><span class="${v < 0 && t === 2 ? 'ruim' : ''}">${brl(v)}</span></div>`).join('')}</div></div>`;
+    const o = seguro(() => E.res.orcamento(lp.mes), null), lin = (n) => { const l = o && o.linhas.find((q) => q.linha === n); return l ? (l.gastei > 0.5 ? l.gastei : (l.plano || 0)) : 0; };
+    const passos = [{ n: 'Renda', v: lp.renda, k: 'in' }];
+    const sep = [['Fixos', lin('Fixos')], ['Investir', lin('Investir')], ['Caixinhas', lin('Caixinhas')]].filter((x) => x[1] > 0.5), soma = sep.reduce((q, x) => q + x[1], 0);
+    if (lp.separado > 0.5) {
+      if (sep.length && soma <= lp.separado + 1) { sep.forEach(([n, v]) => passos.push({ n, v: -v, k: 'out' })); if (lp.separado - soma >= 1) passos.push({ n: 'Plano e outros', v: -(lp.separado - soma), k: 'out' }); }
+      else passos.push({ n: 'Separado', v: -lp.separado, k: 'out' });
+    }
+    if (Math.abs(lp.saldoAnterior) >= 0.5) passos.push({ n: 'Saldo anterior', v: lp.saldoAnterior, k: lp.saldoAnterior >= 0 ? 'in' : 'out' });
+    if (lp.ajuste && Math.abs(lp.ajuste) >= 0.5) passos.push({ n: 'Ajuste', v: lp.ajuste, k: lp.ajuste >= 0 ? 'in' : 'out' });
+    const acum0 = passos.reduce((q, x) => q + x.v, 0), dif = lp.disponivel - acum0;
+    if (Math.abs(dif) >= 0.5) passos.push({ n: 'Ganhos e outros', v: dif, k: dif >= 0 ? 'in' : 'out' });
+    passos.push({ n: 'Disponível', v: lp.disponivel, k: 'tot' });
+    const parc = Math.max(0, lp.disponivel - (lp.arrasto || 0) - lp.paraConsumo), cons = lp.consumo - parc;
+    if (cons >= 0.5) passos.push({ n: 'Consumo', v: -cons, k: 'out' });
+    if (parc >= 0.5) passos.push({ n: 'Parcelas', v: -parc, k: 'out' });
+    if ((lp.arrasto || 0) >= 0.5) passos.push({ n: 'Arrasto', v: -lp.arrasto, k: 'out' });
+    passos.push({ n: 'Sobra', v: lp.sobra, k: 'tot' });
+    // posições
+    let run = 0; const pos = passos.map((x) => { if (x.k === 'tot') { run = x.v; return { a: 0, b: x.v, fim: x.v }; } const a = run; run += x.v; return { a, b: run, fim: run }; });
+    const lo = Math.min(0, ...pos.map((q) => Math.min(q.a, q.b))), hi = Math.max(1, ...pos.map((q) => Math.max(q.a, q.b))), amp = hi - lo, P = (v) => ((v - lo) / amp * 100).toFixed(2);
+    const rows = passos.map((x, i) => {
+      const q = pos[i], l = Math.min(q.a, q.b), w = Math.abs(q.b - q.a), cor = x.k === 'tot' ? (x.v < 0 ? 'var(--ruim)' : 'var(--acento)') : x.k === 'in' ? 'var(--bom)' : 'color-mix(in srgb, var(--ruim) 62%, var(--card))';
+      const tip = `<strong>${esc(x.n)}</strong> ${x.k === 'tot' ? '' : x.v >= 0 ? '+' : '−'}${brl(Math.abs(x.v)).replace('−', '')}${lp.renda > 0 ? ' · ' + Math.round(Math.abs(x.v) / lp.renda * 100) + '% da renda' : ''}${x.k === 'tot' ? '' : '<br>saldo depois: ' + brl(q.fim)}`;
+      return `<div class="cs-r ${x.k}" style="--i:${i}" data-tip="${esc(tip)}"><span class="cs-n">${esc(x.n)}</span><div class="cs-t"><b class="cs-z" style="left:${P(0)}%"></b>${i < passos.length - 1 ? `<u style="left:${P(q.fim)}%"></u>` : ''}<i class="${x.k === 'out' ? 'e' : ''}" style="left:${P(l)}%;width:${Math.max(0.6, w / amp * 100).toFixed(2)}%;background:${cor}"></i></div><span class="cs-v ${x.v < 0 && x.k === 'tot' ? 'ruim' : ''}">${x.k === 'tot' ? '' : x.v >= 0 ? '+' : '−'}${brl(Math.abs(x.v)).replace('−', '')}</span></div>`;
+    }).join('');
+    const dias = new Date(+lp.mes.slice(0, 4), +lp.mes.slice(5), 0).getDate(), pd = lp.paraConsumo > 0 ? lp.paraConsumo / dias : 0;
+    return `<div class="painel cs"><div class="cab"><div><h2>Cascata de ${nomeM}</h2><div class="sub">de onde vem e para onde vai o dinheiro do mês</div></div><span class="pil ${lp.sobra < 0 ? 'ruim' : 'bom'}"><b>${brl(lp.sobra)}</b>${lp.sobra < 0 ? 'faltando' : 'sobrando'}</span></div>
+      <div class="cs-rows">${rows}</div>
+      <div class="cs-ms"><div><small>Para consumo</small><b>${brl(Math.max(0, lp.paraConsumo))}</b></div><div><small>Por dia</small><b>${brl(pd)}</b></div><div><small>Sobra da renda</small><b>${lp.renda > 0 ? pct(lp.sobra / lp.renda) : '—'}</b></div></div></div>`;
   }
   // Área da direita com seletor (Na conta | Grupos | Renda | Parcelas | Plano)
-  function areaDireita(mes, lp, rm, orc) {
+  function areaDireita(mes, lp, rm, orc, grupo) {
     const R = E.res, mesHoje = E.hoje.slice(0, 7);
-    const ops = [['naconta', 'Na conta'], ['grupos', 'Grupos'], ['parcelas', 'Parcelas'], ['plano', 'Plano futuro'], ['calor', 'Calor'], ['proj', '12 meses'], ['carteira', 'Carteira'], ['saude', 'Saúde'], ['pareto', 'Pareto'], ['marcos', 'Marcos'], ['mc', 'Monte Carlo'], ['risco', 'Risco'], ['notas', 'Notas']];
-    if (!ops.some((o) => o[0] === E.dir)) E.dir = 'grupos';
-    let h = `<div class="painel"><div class="seg-dir">${ops.map(([k, t]) => `<button data-dir="${k}" class="${E.dir === k ? 'ativo' : ''}">${t}</button>`).join('')}</div>`;
-    if (E.dir === 'naconta') {
+    const ops = grupo === 'lado' ? LADO : OPS_BAIXO, dir = grupo === 'lado' ? E.dir : E.dir2;
+    if (!ops.some((o) => o[0] === dir)) return '';
+    let h = `<div class="painel"><div class="seg-dir">${ops.map(([k, t]) => `<button data-dir="${k}" class="${dir === k ? 'ativo' : ''}">${t}</button>`).join('')}</div>`;
+    if (dir === 'naconta') {
       const nc = mes === mesHoje ? R.naConta() : null;
       if (!nc) h += '<p class="det">Só do mês atual.</p>';
       else {
@@ -716,25 +755,25 @@
         nc.partes.forEach(([n, v]) => { if (Math.abs(v) < 0.5) return; acc += v; h += `<div><span>${v > 0 ? '+' : '−'} ${esc(n)} ${brl(Math.abs(v))}</span><span>${brl(acc)}</span></div>`; });
         h += `<div class="total"><span>= na conta</span><span>${brl(nc.conta)}</span></div></div><p class="det">Confira com o banco em <a href="#" data-ir="cartoes">Cartões e conta</a>.</p>`;
       }
-    } else if (E.dir === 'notas') {
+    } else if (dir === 'notas') {
       const t = (E.dados.notasMes || {})[mes] || '';
       h += `<h2>Notas de ${MESES[+mes.slice(5) - 1]}</h2><textarea class="campo" data-nota="${mes}" rows="8" style="width:100%" placeholder="O que aconteceu ou o que planejou neste mês…">${esc(t)}</textarea><p class="det">Salva ao sair do campo.</p>`;
-    } else if (E.dir === 'pareto' || E.dir === 'grupos') {
+    } else if (dir === 'pareto' || dir === 'grupos') {
       // Consumo do mês por grupo (Distribuição pelo mês de impacto), sem parcelas e sem pago por caixinha. Pareto: 9 + Outros; Grupos: 10 + Outros (como na planilha)
       const GR = Virada.criarGrupos(E.dados), pg = {}, it = {};
       R.distribuicao.forEach((x) => { if (x.mes !== mes || x.tipo !== 'Consumo' || Motor.ehParcela(x.desc)) return; const b = R.base.g[x.origem] || {}; if (b.pagoCx) return; const g = String(GR.grupoDe(b.desc || x.desc, b.obs) || '').trim() || 'Sem grupo'; pg[g] = (pg[g] || 0) + x.valor; (it[g] = it[g] || []).push({ desc: b.desc || x.desc, valor: x.valor, data: b.data || x.data }); });
-      const maxG = E.dir === 'pareto' ? 9 : 10;
+      const maxG = dir === 'pareto' ? 9 : 10;
       let L = Object.keys(pg).filter((k) => pg[k] > 0.005).map((k) => ({ nome: k, valor: pg[k], itens: it[k], n: 1 })).sort((a, b) => b.valor - a.valor);
       if (L.length > maxG + 1) { const resto = L.slice(maxG); L = L.slice(0, maxG).concat([{ nome: 'Outros', valor: resto.reduce((s, x) => s + x.valor, 0), itens: [].concat(...resto.map((x) => x.itens)), n: resto.length }]); }
-      E.paretoL = L; h += Explorar.html(ctxVirada(), E.dir, { L, mes, renda: lp && lp.renda });
-    } else if (E.dir === 'proj') {
+      if (dir === 'pareto') E.paretoL = L; h += Explorar.html(ctxVirada(), dir, { L, mes, renda: lp && lp.renda });
+    } else if (dir === 'proj') {
       h += TelaProjecao.resumo(ctxVirada());
-    } else if (E.dir === 'calor') {
+    } else if (dir === 'calor') {
       h += TelaAnalises.resumoCalor(ctxVirada());
-    } else if (E.dir === 'fluxo') {
+    } else if (dir === 'fluxo') {
       h += TelaAnalises.resumoFluxo(ctxVirada());
     } else {
-      h += Explorar.html(ctxVirada(), E.dir);
+      h += Explorar.html(ctxVirada(), dir);
     }
     return h + '</div>';
   }
@@ -1146,10 +1185,11 @@
     }
     h += '</section>';
     const tm = temaAtual(), nomesT = Object.keys((E.dados && E.dados.temas) || {});
-    if (nomesT.length) h += `<section class="painel"><h2>Tema</h2><p class="det">Passe o mouse para ver; toque para escolher.</p>
-      <div class="tm-grade">${nomesT.map((n) => { const x = E.dados.temas[n] || {}, c = (k, d) => (/^#[0-9a-f]{6}$/i.test(x[k] || '') ? x[k] : d); return `<button class="tm-card${n === tm.nome ? ' sel' : ''}" data-temapick="${esc(n)}" aria-label="Tema ${esc(n)}"><span class="tm-pv" style="background:${c('fundo', '#eee')}"><i class="tm-cab" style="background:${c('cab_fundo', c('destaque', '#2F5D8A'))}"></i><span class="tm-q" style="background:${c('campo', '#fff')}"><b style="background:${c('texto', '#222')}"></b><b style="background:${c('suave', '#888')};width:60%"></b><span class="tm-bt" style="background:${c('destaque', '#2F5D8A')}"></span></span><span class="tm-pts"><em style="background:${c('receita', '#2a8')}"></em><em style="background:${c('negativo', '#c33')}"></em><em style="background:${c('caixinha', '#96a')}"></em><em style="background:${c('assinatura', '#d83')}"></em></span></span><span class="tm-n">${esc(n)}${n === tm.nome ? ' ✓' : ''}</span></button>`; }).join('')}</div>
+    if (nomesT.length) h += `<section class="painel tm2"><h2>Tema <small class="det">${esc(tm.nome)} · ${Temas.estiloDe(tm.nome, tm.t || {})}</small></h2>
+      ${Temas.porGrupo(E.dados.temas).map((gr) => `<div class="tm2-gr"><div class="tm2-gt"><b>${gr.tit}</b><span>${gr.nomes.length}</span><i></i></div><div class="tm2-grade">${gr.nomes.map((n) => temaCartao(n, tm.nome)).join('')}</div></div>`).join('')}
       <details style="margin-top:8px"><summary>Editar cores de "${esc(tm.nome)}"</summary><div class="lado" style="flex-wrap:wrap">${Object.keys(PAPEIS).map((p) => `<label style="min-width:130px">${p.replace('_', ' ')}<input type="color" data-tema="${p}" value="${/^#[0-9a-f]{6}$/i.test((tm.t || {})[p] || '') ? tm.t[p] : '#888888'}"></label>`).join('')}</div>
-      <label>Modo <select data-tema="modo"><option value="claro"${(tm.t || {}).modo !== 'escuro' ? ' selected' : ''}>claro</option><option value="escuro"${(tm.t || {}).modo === 'escuro' ? ' selected' : ''}>escuro</option></select></label>
+      <label>Modo <select data-tema="modo"><option value="claro"${(tm.t || {}).modo !== 'escuro' ? ' selected' : ''}>claro</option><option value="escuro"${(tm.t || {}).modo === 'escuro' ? ' selected' : ''}>escuro</option><option value="pastel"${(tm.t || {}).modo === 'pastel' ? ' selected' : ''}>pastel</option></select></label>
+      <label>Estilo <select data-tema="estilo"><option value="">automático (${Temas.estiloDe(tm.nome, tm.t || {})})</option>${Temas.ESTILOS.map((x) => `<option value="${x}"${(tm.t || {}).estilo === x ? ' selected' : ''}>${x}</option>`).join('')}</select></label>
       <div class="seg"><button class="btn" data-temaacao="copiar">Copiar como tema novo</button>${nomesT.length > 1 ? '<button class="btn" data-temaacao="apagar">Apagar este tema</button>' : ''}</div></details></section>`;
     const mr = E.dados && E.dados.modeloRitmo;
     h += Bloqueio.cartao(ctxVirada());
@@ -1403,7 +1443,7 @@
     fecharPop();
     const tt = ev.target.closest('[data-tmes],[data-tcard]');
     if (tt) { E.tendSel = tt.dataset.tmes || tt.dataset.tcard; render(); return; }
-    const t = ev.target.closest('[data-voltar],[data-pj],[data-cx],[data-assmes],[data-assord],[data-ass],[data-plan],[data-ctdif],[data-selp],[data-pacao],[data-ct],[data-ctaba],[data-ctop],[data-pg],[data-dir],[data-an],[data-es],[data-pa],[data-atualizarapp],[data-pmf],[data-temaacao],[data-co],[data-cot],[data-pv],[data-ini],[data-ac],[data-sa],[data-ds],[data-ap],[data-pl],[data-cv],[data-irmes],[data-ano],[data-ir],[data-mes],[data-lista],[data-filtro],[data-visao],[data-gasto],[data-renda],[data-ajuste],[data-pago],[data-acao],#fecharAviso,#ctMsg,button');
+    const t = ev.target.closest('[data-voltar],[data-pj],[data-cx],[data-assmes],[data-assord],[data-ass],[data-plan],[data-ctdif],[data-selp],[data-pacao],[data-ct],[data-ctaba],[data-ctop],[data-pg],[data-dir],[data-an],[data-es],[data-pa],[data-atualizarapp],[data-pmf],[data-temaacao],[data-co],[data-cot],[data-pv],[data-ini],[data-ac],[data-sa],[data-lb],[data-ds],[data-ap],[data-pl],[data-cv],[data-irmes],[data-ano],[data-ir],[data-vir],[data-mes],[data-lista],[data-filtro],[data-visao],[data-gasto],[data-renda],[data-ajuste],[data-pago],[data-acao],#fecharAviso,#ctMsg,button');
     if (!t) return;
     if (t.id === 'fecharAviso') { avisoTxt = ''; render(); return; }
     if (t.id === 'ctMsg') { E.ct.msg = ''; render(); return; }
@@ -1413,7 +1453,7 @@
       E.ct.msg = t.dataset.ctdif === '+' ? 'Valor atualizado.' : 'Valor voltou ao que foi pago.'; E.ct.chave = null; mudou(); return;
     }
     if (t.dataset.cx) { if (TelaCaixinhas.acao(ctxVirada(), t.dataset.cx, t)) return; }
-    if (t.dataset.vir) { TelaVirada.acao(ctxVirada(), t.dataset.vir); return; }
+    if (t.dataset.vir) { ev.preventDefault(); TelaVirada.acao(ctxVirada(), t.dataset.vir); return; }
     if (t.dataset.assord) { E.assOrd = t.dataset.assord; render(); return; }
     if (t.dataset.assmes !== undefined) { const n = +t.dataset.assmes; E.assMes = n === 0 ? '' : Motor.somaMes(E.assMes || E.hoje.slice(0, 7), n); render(); return; }
     if (t.dataset.ass !== undefined) { abrirAssinatura(+t.dataset.ass); return; }
@@ -1449,19 +1489,18 @@
     if (t.dataset.pl) { ev.preventDefault(); if (TelaPlano.acao(ctxVirada(), t.dataset.pl)) return; }
     if (t.dataset.ap) { ev.preventDefault(); if (TelaAporte.acao(ctxVirada(), t.dataset.ap)) return; }
     if (t.dataset.ds) { ev.preventDefault(); if (TelaDesejos.acao(ctxVirada(), t.dataset.ds)) return; }
+    if (t.dataset.lb) { ev.preventDefault(); if (TelaLiberdade.acao(ctxVirada(), t.dataset.lb)) return; }
     if (t.dataset.sa) { ev.preventDefault(); if (TelaSaude.acao(ctxVirada(), t.dataset.sa)) return; }
     if (t.dataset.ac) { ev.preventDefault(); if (TelaAcertos.acao(ctxVirada(), t.dataset.ac)) return; }
     if (t.dataset.es) { ev.preventDefault(); if (TelaEstrat.acao(ctxVirada(), t.dataset.es)) return; }
     if (t.dataset.dir) {
-      E.dir = t.dataset.dir; try { localStorage.setItem(CHAVE_DIR, E.dir); } catch (e) { /* */ } render();
-      // o painel pode ter mudado de lugar (abas largas vão para baixo do Ritmo): leva a tela até ele para não "sumir"
-      requestAnimationFrame(() => { const el = $('.g-dir'); if (!el) return; const r = el.getBoundingClientRect(); if (r.top < 0 || r.top > window.innerHeight * 0.4) el.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' }); });
+      if (BAIXO.includes(t.dataset.dir)) { E.dir2 = t.dataset.dir; try { localStorage.setItem(CHAVE_DIR2, E.dir2); } catch (e) { /* */ } } else { E.dir = t.dataset.dir; try { localStorage.setItem(CHAVE_DIR, E.dir); } catch (e) { /* */ } } render();
       return;
     }
     if (t.dataset.irmes) { E.mes = t.dataset.irmes; if (E.aba !== 'painel' && E.aba !== 'lancamentos') E.aba = 'painel'; render(); return; }
     if (t.dataset.ano) { E.mes = (+E.mes.slice(0, 4) + +t.dataset.ano) + E.mes.slice(4); render(); return; }
     if (t.dataset.voltar) { voltar(); return; }
-    if (t.dataset.ir) { ev.preventDefault(); E.aba = t.dataset.ir; if (E.aba === 'proj') { E.aba = 'painel'; E.dir = 'proj'; } render(); window.scrollTo(0, 0); return; }
+    if (t.dataset.ir) { ev.preventDefault(); E.aba = t.dataset.ir; if (E.aba === 'proj') { E.aba = 'painel'; E.dir2 = 'proj'; } render(); window.scrollTo(0, 0); return; }
     if (t.dataset.mes !== undefined) { const n = +t.dataset.mes; E.mes = n === 0 ? E.hoje.slice(0, 7) : Motor.somaMes(E.mes, n); render(); return; }
     if (t.dataset.lista) { E.lista = t.dataset.lista; render(); return; }
     if (t.dataset.filtro) { E.filtro = t.dataset.filtro; render(); return; }

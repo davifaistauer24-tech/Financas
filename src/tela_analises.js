@@ -4,7 +4,7 @@
   'use strict';
   const mod = (nome, arq) => (typeof module !== 'undefined' && module.exports ? require('./' + arq) : root[nome]);
   const Ca = () => mod('Carteira', 'carteira.js'), Mc = () => mod('MapaCalor', 'mapacalor.js'), Fx = () => mod('Fluxo', 'fluxo.js'), Sa = () => mod('Saude', 'saude.js');
-  const est = { calorSel: '', calorEsc: 'hist', fluxoSel: '', cartAberta: {}, semZerados: false, cartMsg: '' };
+  const est = { calorSel: '', calorEsc: 'hist', fluxoSel: '', cartAberta: {}, semZerados: false, cartMsg: '', cartSel: '', cartCfg: false, cartCompra: false, calorAba: 'cal', calorMes: '', calorCfg: false };
   try { if (typeof localStorage !== 'undefined') est.calorEsc = localStorage.getItem('calorEscala') === 'mes' ? 'mes' : 'hist'; } catch (e) { /* */ }
   const nf2 = new Intl.NumberFormat('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   const rs2 = (v) => (v < 0 ? '−R$ ' : 'R$ ') + nf2.format(Math.abs(v));
@@ -15,61 +15,53 @@
   const DOW3 = ['seg', 'ter', 'qua', 'qui', 'sex', 'sáb', 'dom'];
 
   // ====================== CARTEIRA ======================
+  const PALC = ['#2F6FD0', '#2E8B57', '#C77C12', '#6A4CB8', '#1C8C93', '#C93A64', '#4B6170', '#B8860B', '#7A5C3E', '#5C8A2E'];
+  const r0 = (v) => (v < 0 ? '−R$ ' : 'R$ ') + new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 0 }).format(Math.abs(v));
   function carteira(C) {
     const E = C.E, esc = C.esc, brl = C.brl, D = E.dados;
     if (!E.res) return '';
     const K = Ca().calcular(D);
-    let h = `<div class="sl">${volta}<h1 class="sl-t">Carteira</h1>`;
-    if (!K.ok) return h + `<div class="msg" data-ir="config">${esc(K.sem)}</div></div>`;
-    const maior = K.classes.filter((c) => c.meta > 0).sort((a, b) => Math.abs(b.dif) - Math.abs(a.dif))[0];
-    const S = Sa().calcular(D, E.res, E.hoje), CA = S.carteira;
-    { const cq = D.carteira.cotEm, st = E.cot || {};
-      h += `<div class="det">${cq ? 'Cotações de ' + new Date(cq).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' }) + ' (Yahoo Finance; câmbio ' + Object.entries(D.carteira.cambio || {}).map(([m, v]) => m + ' ' + String(v).replace('.', ',')).join(' · ') + ')' : 'Valores da planilha (importados em ' + C.dataBR(D.carteira.em || '') + ')'}. Renda fixa usa o Valor manual. <button class="btn" data-cot="1"${st.rodando ? ' disabled' : ''}>${st.rodando ? 'Buscando…' : 'Atualizar cotações'}</button>${st.msg ? '<br>' + esc(st.msg) : ''}</div>`; }
-    h += `<div class="kpis sl-kpis" style="margin-top:8px"><div class="kpi"><div class="rot">Patrimônio</div><div class="val">${brl(K.total)}</div><div class="det">${K.nAtivos} ativos em ${K.classes.length} classes</div></div>
-      <div class="kpi"><div class="rot">Maior desvio da meta</div><div class="val ${maior && Math.abs(maior.dif) > 0.03 ? 'ruim' : ''}">${maior ? (maior.dif >= 0 ? '+' : '−') + p1(Math.abs(maior.dif)) : '—'}</div><div class="det">${maior ? esc(maior.classe) : ''}</div></div>
-      <div class="kpi"><div class="rot">Retorno (TIR)</div><div class="val ${CA.alerta ? 'ruim' : ''}">${esc(CA.txt || '—')}</div><div class="det">${esc(CA.det || '')} · <a href="#" data-ir="saude">Saúde</a></div></div></div>`;
-    // alocação
-    h += '<section class="painel"><h2>Alocação por classe</h2><div class="sub">atual x meta; "falta" = quanto comprar (+) ou passar da meta (−) com o patrimônio de hoje</div><div class="rolar"><table><thead><tr><th>Classe</th><th>Meta</th><th>Atual R$</th><th>Atual</th><th>Dif.</th><th>Falta p/ meta</th><th>Risco</th></tr></thead><tbody>';
-    const maxP = Math.max(...K.classes.map((c) => Math.max(c.pct, c.meta)), 0.01);
-    K.classes.forEach((c) => {
-      h += `<tr><td>${esc(c.classe)}${c.ativos.length ? '' : ` <a href="#" data-an="cart:rmcl:${esc(c.classe)}" title="Remover classe">×</a>`}</td><td><input class="campo-am" inputmode="decimal" data-anin="meta:${esc(c.classe)}" value="${String(Math.round(c.meta * 1000) / 10).replace('.', ',')}" style="width:52px;text-align:right">%</td><td>${brl(c.atual)}</td><td><div style="display:flex;gap:6px;align-items:center"><div class="barra" style="flex:1;min-width:46px"><div style="width:${c.pct / maxP * 100}%"></div></div>${p1(c.pct)}</div></td>
-        <td class="${Math.abs(c.dif) > 0.03 ? 'ruim' : ''}">${(c.dif >= 0 ? '+' : '−') + p1(Math.abs(c.dif))}</td><td>${brl(c.falta)}</td><td>${c.risco === null ? '—' : p1(c.risco)}</td></tr>`;
-    });
-    h += `<tr class="total"><td>Total</td><td>${p1(K.metaTotal)}</td><td>${brl(K.total)}</td><td>${p1(K.totalAtivos > 0 ? K.total / K.totalAtivos : 0)}</td><td></td><td></td><td></td></tr></tbody></table></div>
-      <p class="det">Risco % = quanto cada classe pesa no risco da carteira (da Correlação: calculada no app com as cotações, ou a última gravada na planilha).</p></section>`;
-    // ativos por classe
-    h += `<section class="painel"><h2>Ativos</h2><div class="sub">quantidade, valor e meta editáveis (campos amarelos); com cotação, mudar a quantidade recalcula o valor pelo último preço</div>
-      <div class="seg" style="margin:6px 0"><button class="btn peq${est.semZerados ? ' pri' : ''}" data-an="cart:zerados">Esconder zerados</button></div>
-      ${est.cartMsg ? `<div class="det">${esc(est.cartMsg)}</div>` : ''}
-      <details style="margin:6px 0"><summary>+ Novo ativo ou classe</summary><div class="sl-lins">
-        <div class="sl-lin"><span>Classe</span><span class="v"><input id="naCl" class="campo-am" list="naCls" placeholder="existente ou nova"><datalist id="naCls">${K.classes.map((c) => `<option value="${esc(c.classe)}">`).join('')}</datalist></span></div>
-        <div class="sl-lin"><span>Ticker (vazio = só a classe)</span><span class="v"><input id="naTk" class="campo-am" placeholder="ex.: BOVA11"></span></div>
-        <div class="sl-lin"><span>Quantidade</span><span class="v"><input id="naQt" class="campo-am" inputmode="decimal"></span></div>
-        <div class="sl-lin"><span>Valor R$ (vazio = pela cotação)</span><span class="v"><input id="naVl" class="campo-am" inputmode="decimal"></span></div>
-        <div class="sl-lin"><span>Meta da classe nova %</span><span class="v"><input id="naMt" class="campo-am" inputmode="decimal" placeholder="0"></span></div>
-        <div class="seg"><button class="btn pri" data-an="cart:novo">Adicionar</button></div></div></details>`;
-    K.classes.forEach((c) => {
-      if (!c.ativos.length) return;
-      const ab = est.cartAberta[c.classe] !== false;
-      h += `<h3 class="clicavel" data-an="cart:cl:${esc(c.classe)}" style="margin:10px 0 4px;font-size:13px;cursor:pointer">${ab ? '▾' : '▸'} ${esc(c.classe)} <small style="font-weight:400;color:var(--sub)">${c.ativos.length} ativos · ${brl(c.atual)}</small></h3>`;
-      if (ab) {
-        h += '<div class="rolar"><table><thead><tr><th>Ticker</th><th>Qtd</th><th>Valor R$</th><th>% na classe</th><th>Nota</th></tr></thead><tbody>';
-        c.ativos.forEach((a) => { if (est.semZerados && !(a.qtd > 0) && !(a.valor > 0)) return; h += `<tr><td>${esc(a.ticker)} <a href="#" data-an="cart:rm:${esc(a.ticker)}" title="Remover da carteira">×</a></td><td><input class="campo-am" inputmode="decimal" data-anin="qtd:${esc(a.ticker)}" value="${String(Math.round(a.qtd * 1e4) / 1e4).replace('.', ',')}" style="width:70px;text-align:right"></td><td><input class="campo-am" inputmode="decimal" data-anin="valor:${esc(a.ticker)}" value="${String(Math.round(a.valor * 100) / 100).replace('.', ',')}" style="width:90px;text-align:right"></td><td>${a.pctClasse === null ? '—' : p1(a.pctClasse)}</td><td>${a.nota === null ? '—' : a.nota}</td></tr>`; });
-        h += '</tbody></table></div>';
-      }
-    });
-    h += '<p class="det">Nota = a da planilha (questionário de cada ativo); nota ≤ 0 tira o ativo do aporte sugerido.</p></section>';
+    let h = `<div class="sl sh cr">${volta}`;
+    if (!K.ok) return h + `<h1 class="sl-t">Carteira</h1><div class="msg" data-ir="config">${esc(K.sem)}</div></div>`;
+    const S = Sa().calcular(D, E.res, E.hoje), CA = S.carteira, st = E.cot || {}, cq = D.carteira.cotEm;
+    const cls = K.classes.map((c, i) => ({ ...c, cor: PALC[i % PALC.length] }));
+    if (!cls.some((c) => c.classe === est.cartSel && c.ativos.length)) est.cartSel = (cls.slice().sort((x, y) => y.falta - x.falta).find((c) => c.ativos.length) || cls[0]).classe;
+    const gear = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>';
+    h += `<div class="sh-top"><h1 class="sl-t">Carteira</h1><div class="ca-bt"><button class="sh-gear" data-cot="1" ${st.rodando ? 'disabled' : ''} aria-label="Atualizar cotações" data-tip="${st.rodando ? 'Buscando…' : 'Atualizar cotações'}"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" class="${st.rodando ? 'ca-gira' : ''}"><path d="M20 12a8 8 0 1 1-2.3-5.7"/><path d="M20 4v5h-5"/></svg></button><button class="sh-gear ${est.cartCfg ? 'on' : ''}" data-an="cart:cfg" aria-label="Configurar">${gear}</button></div></div>`;
+    if (st.msg || est.cartMsg) h += `<div class="msg">${esc(st.msg || est.cartMsg)}</div>`;
+    if (est.cartCfg) h += `<section class="sh-cfg"><div class="sh-ct"><b>Novo ativo ou classe</b><button class="sh-x" data-an="cart:cfg" aria-label="Fechar">×</button></div><div class="sh-cg">
+      <label class="sh-c"><span>Classe</span><input id="naCl" class="campo-am" list="naCls" placeholder="existente ou nova"><datalist id="naCls">${K.classes.map((c) => `<option value="${esc(c.classe)}">`).join('')}</datalist></label>
+      <label class="sh-c"><span>Ticker (vazio = só a classe)</span><input id="naTk" class="campo-am" placeholder="ex.: BOVA11"></label>
+      <label class="sh-c"><span>Quantidade</span><input id="naQt" class="campo-am" inputmode="decimal"></label><label class="sh-c"><span>Valor R$ (vazio = cotação)</span><input id="naVl" class="campo-am" inputmode="decimal"></label>
+      <label class="sh-c"><span>Meta da classe nova (%)</span><input id="naMt" class="campo-am" inputmode="decimal" placeholder="0"></label></div>
+      <div class="ca-ac"><button class="btn pri" data-an="cart:novo">Adicionar</button><button class="btn" data-an="cart:zerados">${est.semZerados ? 'Mostrar zerados' : 'Esconder zerados'}</button></div></section>`;
+    // topo: patrimônio e composição
+    const maior = K.classes.filter((c) => c.meta > 0).sort((x, y) => Math.abs(y.dif) - Math.abs(x.dif))[0];
+    h += `<section class="lb-hero ca-hero"><div class="lb-nums"><div class="lb-em"><small>Patrimônio</small><b>${brl(K.total)}</b><span>${K.nAtivos} ativos em ${K.classes.length} classes · ${cq ? 'cotações de ' + new Date(cq).toLocaleDateString('pt-BR') : 'planilha de ' + C.dataBR(D.carteira.em || '')}</span></div>
+      <div class="ca-comp">${cls.filter((c) => c.atual > 0).map((c, i) => `<i style="flex:${c.atual};background:${c.cor};animation-delay:${i * 70}ms" data-tip="${esc(c.classe)} · ${brl(c.atual)} · ${p1(c.pct)}"></i>`).join('')}</div>
+      <div class="lb-ms"><div class="sh-m" data-tip="${esc(CA.det || '')}"><small>Retorno (TIR)</small><b class="${CA.alerta ? 'ruim' : ''}">${esc(CA.txt || '—')}</b></div><div class="sh-m"><small>Maior desvio</small><b class="${maior && Math.abs(maior.dif) > 0.03 ? 'ruim' : ''}">${maior ? (maior.dif >= 0 ? '+' : '−') + p1(Math.abs(maior.dif)) + ' ' + esc(maior.classe) : '—'}</b></div></div></div></section>`;
+    // rebalanceamento
+    const ord = cls.slice().sort((x, y) => y.falta - x.falta), mx = Math.max(...cls.map((c) => Math.max(c.pct, c.meta)), 0.01) * 1.08;
+    h += `<section class="sh-det"><div class="sh-dt"><h2>Onde colocar o próximo aporte</h2><span class="sh-chip">traço = meta</span></div><div class="ca-rows">${ord.map((c, i) => {
+      const ok = Math.abs(c.dif) <= 0.01, comprar = c.falta > 0 && !ok;
+      return `<button class="ca-r ${c.classe === est.cartSel ? 'sel' : ''}" data-an="cart:sel:${esc(c.classe)}" style="animation-delay:${i * 45}ms"><span class="ca-n"><i style="background:${c.cor}"></i>${esc(c.classe)}</span><div class="ca-t" data-tip="${esc(c.classe)} · atual ${p1(c.pct)} · meta ${p1(c.meta)}${c.risco !== null ? ' · risco ' + p1(c.risco) : ''}"><b style="width:${(c.pct / mx * 100).toFixed(1)}%;background:${c.cor};animation-delay:${i * 60}ms"></b><u style="left:${(c.meta / mx * 100).toFixed(1)}%"></u></div><span class="ca-v">${p1(c.pct)}</span><span class="ca-d ${comprar ? 'ruim' : ok ? 'ok' : ''}">${ok ? '✓ na meta' : comprar ? 'comprar ' + r0(c.falta) : 'passou ' + r0(-c.falta)}</span></button>`; }).join('')}</div></section>`;
+    // detalhe da classe
+    const c = cls.find((x) => x.classe === est.cartSel);
+    if (c && c.ativos.length) {
+      const lista = c.ativos.filter((a) => !(est.semZerados && !(a.qtd > 0) && !(a.valor > 0))), mxa = Math.max(...lista.map((a) => a.valor), 1);
+      h += `<section class="sh-det" key="${esc(c.classe)}"><div class="sh-dt"><h2><i class="ca-dot" style="background:${c.cor}"></i>${esc(c.classe)}</h2><b>${brl(c.atual)}</b></div>
+        <div class="ca-meta"><label>Meta <input class="campo-am" inputmode="decimal" data-anin="meta:${esc(c.classe)}" value="${String(Math.round(c.meta * 1000) / 10).replace('.', ',')}">%</label>${c.risco !== null ? `<span class="sh-chip">risco ${p1(c.risco)}</span>` : ''}<span class="sh-chip ${Math.abs(c.dif) > 0.03 ? 'ruim' : ''}">${(c.dif >= 0 ? '+' : '−') + p1(Math.abs(c.dif))} da meta</span></div>
+        <div class="ca-ativos">${lista.map((a, i) => `<div class="ca-a"><span class="ca-tk">${esc(a.ticker)}<a href="#" data-an="cart:rm:${esc(a.ticker)}" title="Remover da carteira" aria-label="Remover">×</a></span><div class="ca-at" data-tip="${esc(a.ticker)} · ${a.pctClasse === null ? '—' : p1(a.pctClasse)} da classe${a.nota !== null ? ' · nota ' + a.nota : ''}"><b style="width:${(a.valor / mxa * 100).toFixed(1)}%;background:${c.cor};animation-delay:${i * 40}ms"></b></div><span class="ca-pc">${a.pctClasse === null ? '' : Math.round(a.pctClasse * 100) + '%'}</span><input class="campo-am" inputmode="decimal" data-anin="qtd:${esc(a.ticker)}" value="${String(Math.round(a.qtd * 1e4) / 1e4).replace('.', ',')}" aria-label="Quantidade" data-tip="Quantidade"><input class="campo-am" inputmode="decimal" data-anin="valor:${esc(a.ticker)}" value="${String(Math.round(a.valor * 100) / 100).replace('.', ',')}" aria-label="Valor" data-tip="Valor R$"></div>`).join('')}</div>
+        <small class="sh-ch">Quantidade e valor editáveis. Com cotação, mudar a quantidade recalcula o valor.</small></section>`;
+    }
     // compras
-    const tks = K.classes.reduce((l, c) => l.concat(c.ativos.map((a) => a.ticker)), []);
-    h += `<section class="painel"><h2>Compras</h2><div class="sub">cada compra soma à quantidade e ao valor do ativo e entra na TIR da Saúde</div>
-      <div class="sl-lins"><div class="sl-lin"><span>Ticker</span><span class="v"><select id="anTk" class="campo-am">${tks.map((t) => `<option>${esc(t)}</option>`).join('')}</select></span></div>
-      <div class="sl-lin"><span>Data</span><span class="v"><input id="anDt" type="date" class="campo-am" value="${E.hoje}"></span></div>
-      <div class="sl-lin"><span>Quantidade</span><span class="v"><input id="anQt" class="campo-am" inputmode="decimal" placeholder="0"></span></div>
-      <div class="sl-lin"><span>Valor pago (R$)</span><span class="v"><input id="anVl" class="campo-am" inputmode="decimal" placeholder="0"></span></div></div>
-      <button class="btn pri" data-an="cart:comprar" style="margin-top:6px">Registrar compra</button><div id="anMsg" class="det"></div>`;
-    h += '<div class="rolar" style="margin-top:8px"><table><thead><tr><th>Data</th><th>Classe</th><th>Ticker</th><th>Qtd</th><th>Valor R$</th><th>Aporte</th></tr></thead><tbody>';
-    h += K.compras.map((c) => `<tr><td>${C.dataBR(c.data)}</td><td>${esc(c.classe)}</td><td>${esc(c.ticker)}</td><td>${String(c.qtd).replace('.', ',')}</td><td>${rs2(c.valor)}</td><td>${esc(c.aporte || '')}</td></tr>`).join('') || '<tr><td colspan="6">Nenhuma compra no histórico.</td></tr>';
-    return h + '</tbody></table></div></section></div>';
+    const tks = K.classes.reduce((l, q) => l.concat(q.ativos.map((a) => a.ticker)), []);
+    h += `<section class="sh-det"><details ${est.cartCompra ? 'open' : ''} class="ca-det"><summary data-an="cart:compra"><b>Registrar compra</b></summary><div class="sh-cg" style="margin-top:10px">
+      <label class="sh-c"><span>Ticker</span><select id="anTk" class="campo-am">${tks.map((t) => `<option>${esc(t)}</option>`).join('')}</select></label><label class="sh-c"><span>Data</span><input id="anDt" type="date" class="campo-am" value="${E.hoje}"></label>
+      <label class="sh-c"><span>Quantidade</span><input id="anQt" class="campo-am" inputmode="decimal" placeholder="0"></label><label class="sh-c"><span>Valor pago (R$)</span><input id="anVl" class="campo-am" inputmode="decimal" placeholder="0"></label></div>
+      <div class="ca-ac"><button class="btn pri" data-an="cart:comprar">Registrar compra</button></div><div id="anMsg" class="det"></div></details>
+      ${K.compras.length ? `<div class="ca-hist">${K.compras.slice(0, 8).map((q) => `<div><span>${C.dataBR(q.data)}</span><b>${esc(q.ticker)}</b><span class="sh-nota">${String(q.qtd).replace('.', ',')}</span><span>${rs2(q.valor)}</span></div>`).join('')}</div>${K.compras.length > 8 ? `<small class="sh-ch">+ ${K.compras.length - 8} compras mais antigas</small>` : ''}` : '<p class="sh-nota">Nenhuma compra no histórico.</p>'}</section>`;
+    return h + '</div>';
   }
   function resumoCarteira(C) {
     const K = Ca().calcular(C.E.dados), brl = C.brl;
@@ -83,29 +75,50 @@
   function calor(C) {
     const E = C.E, esc = C.esc, brl = C.brl;
     if (!E.res) return '';
-    const G = Mc().grade(E.res, E.hoje), nm = (k) => C.mesCurto(k);
-    const pos = []; G.meses.forEach((l) => l.dias.forEach((v) => { if (v > 0) pos.push(v); }));
-    const ref = Mc().percentilPositivo(Object.fromEntries(pos.map((v, i) => [i, v])), 0.95, '') || 1;
-    let h = `<div class="sl">${volta}<h1 class="sl-t">Mapa de calor do consumo</h1><div class="det">Em que dias do mês o dinheiro sai: consumo do dia a dia pela data da compra, sem parcelas, assinaturas e o pago por caixinha, desde ${nm(G.meses[0].mes)}. Cor mais forte = mais gasto no dia. Agendado e previsto ficam fora (só aparecem na dica). Toque num dia para ver as compras.</div>
-      <section class="painel"><div class="rolar"><table class="calor"><thead><tr><th>Mês</th>${Array.from({ length: 31 }, (_, i) => `<th>${i + 1}</th>`).join('')}<th>Total</th></tr></thead><tbody>`;
-    G.meses.forEach((l, ri) => {
-      h += `<tr style="--r:${ri}"><td>${nm(l.mes)}${l.andamento ? ' *' : ''}</td>`;
-      for (let d = 1; d <= 31; d++) {
-        const v = l.dias[d];
-        if (v === null) { h += '<td class="nd"></td>'; continue; }
-        const k = l.mes + '-' + String(d).padStart(2, '0'), t = v > 0 ? 0.15 + 0.85 * Math.min(1, v / ref) : 0;
-        h += `<td data-an="calor:dia:${k}" class="${est.calorSel === k ? 'sel' : ''}" style="--c:${d};${v > 0 ? tinta(t) : ''}">${v !== 0 ? Math.round(v) : ''}</td>`;
-      }
-      h += `<td><b>${Math.round(l.total).toLocaleString('pt-BR')}</b></td></tr>`;
-    });
-    h += '<tr class="med"><td>Média</td>';
-    for (let d = 1; d <= 31; d++) h += `<td>${G.media[d] ? G.media[d] : ''}</td>`;
-    h += `<td><b>${G.mediaTotal === null ? '' : G.mediaTotal.toLocaleString('pt-BR')}</b></td></tr></tbody></table></div><p class="det">* mês em andamento (fora da média e dos resumos).</p>`;
-    if (est.calorSel) h += detalheDia(C, est.calorSel);
-    h += '</section><div class="sl-grade"><div class="sl-col">';
-    const tab = (tit, l) => `<section class="painel"><h2>${tit}</h2><div class="barras">${l.map((x) => `<div class="b"><span>${x.rot}</span><div class="tr"><div style="width:${(x.pct || 0) * 100 / Math.max(...l.map((y) => y.pct || 0), 0.01)}%"></div></div><span>${x.rs === null ? '—' : brl(x.rs)} <small>${pct0(x.pct)}</small></span></div>`).join('')}</div><p class="det">R$/mês = média dos meses fechados${G.nFechados ? ' (' + G.nFechados + ')' : ''}</p></section>`;
-    h += tab('Por semana do mês', G.semana) + '</div><div class="sl-col">' + tab('Por dia da semana', G.dow) + '</div></div></div>';
-    return h;
+    const G = Mc().grade(E.res, E.hoje), nm = (k) => C.mesCurto(k), ks = G.meses.map((l) => l.mes);
+    if (!ks.includes(est.calorMes)) est.calorMes = ks[ks.length - 1];
+    const gear = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>';
+    const mx = (l) => l.reduce((m, x, i) => ((x.rs || 0) > (l[m].rs || 0) ? i : m), 0), id = mx(G.dow), is = mx(G.semana), SEM = ['1 a 7', '8 a 14', '15 a 21', '22+'];
+    let h = `<div class="sl"><div class="sh-top"><h1 class="sl-t">Mapa de calor</h1><button class="sh-gear ${est.calorCfg ? 'on' : ''}" data-an="calor:cfg" aria-label="Configurar">${gear}</button></div>`;
+    if (est.calorCfg) h += `<section class="sh-cfg"><div class="sh-ct"><b>Escala de cor</b><button class="sh-x" data-an="calor:cfg" aria-label="Fechar">×</button></div><div class="ex-vis" style="margin-top:8px"><button data-an="calor:esc:hist" class="${est.calorEsc === 'hist' ? 'ativo' : ''}">Histórico</button><button data-an="calor:esc:mes" class="${est.calorEsc === 'mes' ? 'ativo' : ''}">Mês</button></div><p class="sh-nota" style="margin-top:8px">Histórico: o mesmo padrão de cor em todos os meses (dia caro = P95 dos 12 meses). Mês: o maior dia do mês vira a cor mais forte. Vale no Calendário.</p></section>`;
+    h += `<section class="lb-hero mh-top"><div class="mh-k"><small>Média por mês</small><b>${G.mediaTotal === null ? '–' : brl(G.mediaTotal)}</b><span>${G.nFechados} ${G.nFechados === 1 ? 'mês fechado' : 'meses fechados'}</span></div>
+      <div class="mh-k" data-tip="Dia da semana que mais pesa no consumo"><small>Dia mais caro</small><b>${esc(G.dow[id].rot)}</b><span>${pct0(G.dow[id].pct)} do gasto</span></div>
+      <div class="mh-k" data-tip="Parte do mês em que o consumo se concentra"><small>Fase mais cara</small><b>Dias ${SEM[is]}</b><span>${pct0(G.semana[is].pct)} do gasto</span></div></section>`;
+    const ABAS = [['cal', 'Calendário'], ['meses', 'Meses'], ['pad', 'Padrões']];
+    h += `<section class="sh-det"><div class="ex-vis lb-abas">${ABAS.map(([k, t]) => `<button class="${est.calorAba === k ? 'ativo' : ''}" data-an="calor:aba:${k}">${t}</button>`).join('')}</div>`;
+    if (est.calorAba === 'cal') {
+      const mes = est.calorMes, cal = Mc().calendario(E.res, E.hoje, mes, est.calorEsc);
+      h += `<div class="ex-vis lb-abas mh-ms">${ks.map((k) => `<button class="${k === mes ? 'ativo' : ''}" data-an="calor:mes:${k}">${nm(k)}</button>`).join('')}</div>`;
+      h += `<div class="mh-res"><b>${rs2(cal.total)}</b><span class="sh-chip">${cal.diasCom} dias com gasto</span>${cal.maiorDia ? `<span class="sh-chip">maior dia ${cal.maiorDia} · ${brl(cal.maiorV)}</span>` : ''}${cal.totVir > 0 ? `<span class="sh-chip aviso" data-tip="Agendado ou previsto, fora do total">por vir ${brl(cal.totVir)}</span>` : ''}</div><div class="cal7 mh-cal" key="${mes}">${DOW3.map((d) => `<div class="cab">${d.toUpperCase()}</div>`).join('')}${'<div></div>'.repeat(cal.desloc)}`;
+      cal.dias.forEach((x) => {
+        const cls = (x.hoje ? ' hoje' : '') + (x.vir > 0 && x.v === 0 ? (x.venc ? ' venc' : ' vir') : '') + (est.calorSel === x.k ? ' sel' : '');
+        h += `<div class="dia${cls}" data-an="calor:dia:${x.k}" data-tip="${esc(DOW3[x.dow - 1] + ' ' + C.dataBR(x.k) + ' · ' + (x.v > 0 ? rs2(x.v) : x.v < 0 ? rs2(x.v) : x.vir > 0 ? 'previsto ' + rs2(x.vir) : 'sem gasto'))}" style="--i:${x.d - 1 + cal.desloc};${x.v > 0 ? tinta(x.t) : ''}"><span>${x.d}</span><b>${x.v > 0 ? Math.round(x.v) : x.v < 0 ? '−' + Math.round(-x.v) : x.vir > 0 ? Math.round(x.vir) : ''}</b></div>`;
+      });
+      h += `</div><div class="mh-esc"><span>menos</span><i></i><span>mais · ${est.calorEsc === 'mes' ? 'até o maior dia do mês' : 'até R$ ' + Math.round(cal.ref)}</span></div>`;
+      if (est.calorSel && est.calorSel.slice(0, 7) === mes) h += detalheDia(C, est.calorSel);
+    } else if (est.calorAba === 'meses') {
+      const pos = []; G.meses.forEach((l) => l.dias.forEach((v) => { if (v > 0) pos.push(v); }));
+      const ref = Mc().percentilPositivo(Object.fromEntries(pos.map((v, i) => [i, v])), 0.95, '') || 1;
+      h += '<div class="mh-g"><span></span>' + Array.from({ length: 31 }, (_, i) => `<em>${i === 0 || (i + 1) % 5 === 0 ? i + 1 : ''}</em>`).join('') + '<em class="mh-tot">Total</em>';
+      G.meses.forEach((l, ri) => {
+        h += `<button class="mh-m" data-an="calor:mes:${l.mes}:cal">${nm(l.mes)}${l.andamento ? ' *' : ''}</button>`;
+        for (let d = 1; d <= 31; d++) {
+          const v = l.dias[d];
+          if (v === null) { h += '<span class="mh-nd"></span>'; continue; }
+          const k = l.mes + '-' + String(d).padStart(2, '0'), t = v > 0 ? 0.15 + 0.85 * Math.min(1, v / ref) : 0;
+          h += `<span class="mh-c ${est.calorSel === k ? 'sel' : ''}" data-an="calor:dia:${k}" data-tip="${esc(C.dataBR(k) + ' · ' + (v !== 0 ? rs2(v) : 'sem gasto'))}" style="--i:${ri * 3 + d};${v > 0 ? tinta(t) : ''}">${v !== 0 ? Math.round(v) : ''}</span>`;
+        }
+        h += `<b class="mh-tot">${Math.round(l.total).toLocaleString('pt-BR')}</b>`;
+      });
+      h += '<span class="mh-med">Média</span>';
+      for (let d = 1; d <= 31; d++) h += `<span class="mh-md" data-tip="${esc('média do dia ' + d + (G.media[d] ? ': R$ ' + G.media[d] : ': sem dado'))}">${G.media[d] ? G.media[d] : ''}</span>`;
+      h += `<b class="mh-tot mh-med">${G.mediaTotal === null ? '' : G.mediaTotal.toLocaleString('pt-BR')}</b></div><p class="sh-nota">* mês em andamento (fora da média). Toque num dia para ver as compras, ou no mês para abrir o calendário.</p>`;
+      if (est.calorSel) h += detalheDia(C, est.calorSel);
+    } else {
+      const col = (tit, l, rot, hl) => { const m = Math.max(...l.map((x) => x.rs || 0), 1); return `<div><div class="sh-dt"><h2>${tit}</h2></div><div class="mh-bars">${l.map((x, i) => `<div class="mh-b ${i === hl ? 'max' : ''}" data-tip="<b>${esc(x.rot)}</b><br>${x.rs === null ? 'sem dado' : brl(x.rs) + ' por mês · ' + pct0(x.pct)}">${'<em>' + (x.rs === null ? '–' : Math.round(x.rs)) + '</em>'}<div class="mh-bt"><i style="height:${(x.rs || 0) / m * 100}%;animation-delay:${i * 60}ms"></i></div><span>${rot[i]}</span></div>`).join('')}</div></div>`; };
+      h += `<div class="lb-duo">${col('Dia da semana', G.dow, G.dow.map((x) => x.rot.slice(0, 3)), id)}${col('Semana do mês', G.semana, ['1–7', '8–14', '15–21', '22+'], is)}</div><p class="sh-nota">R$ por mês, média dos meses fechados (${G.nFechados}).</p>`;
+    }
+    return h + '</section></div>';
   }
   const pct0 = (x) => (x === null || x === undefined ? '' : Math.round(x * 100) + '%');
   function detalheDia(C, k) {
@@ -203,6 +216,9 @@
   // data-an="cart:cl:Classe" | "cart:comprar" | "calor:dia:AAAA-MM-DD" | "calor:esc:hist|mes" | "fluxo:f|d|g|m:Nome"
   function acao(C, v) {
     const p = v.split(':'), a = p[0], b = p[1], rest = p.slice(2).join(':');
+    if (a === 'cart' && b === 'cfg') { est.cartCfg = !est.cartCfg; C.render(); return true; }
+    if (a === 'cart' && b === 'sel') { est.cartSel = rest; C.render(); return true; }
+    if (a === 'cart' && b === 'compra') { est.cartCompra = !est.cartCompra; return true; }
     if (a === 'cart' && b === 'zerados') { est.semZerados = !est.semZerados; C.render(); return true; }
     if (a === 'cart' && b === 'rm') { if (confirm('Tirar ' + rest + ' da carteira? (as compras registradas ficam)')) { Ca().removerAtivo(C.E.dados, rest); est.cartMsg = rest + ' removido.'; C.mudou(); } return true; }
     if (a === 'cart' && b === 'rmcl') { const m = Ca().removerClasse(C.E.dados, rest); est.cartMsg = m || 'Classe ' + rest + ' removida.'; m ? C.render() : C.mudou(); return true; }
@@ -223,6 +239,9 @@
       if (er) { msg.textContent = er; msg.className = 'det ruim'; return true; }
       C.mudou(); return true;
     }
+    if (a === 'calor' && b === 'cfg') { est.calorCfg = !est.calorCfg; C.render(); return true; }
+    if (a === 'calor' && b === 'aba') { est.calorAba = rest; C.render(); return true; }
+    if (a === 'calor' && b === 'mes') { const q = rest.split(':'); est.calorMes = q[0]; if (q[1]) est.calorAba = q[1]; est.calorSel = ''; C.render(); return true; }
     if (a === 'calor' && b === 'dia') { est.calorSel = est.calorSel === rest ? '' : rest; C.render(); return true; }
     if (a === 'calor' && b === 'esc') { est.calorEsc = rest === 'mes' ? 'mes' : 'hist'; try { localStorage.setItem('calorEscala', est.calorEsc); } catch (e) { /* */ } C.render(); return true; }
     if (a === 'fluxo' && b === 'per') { est.fluxoPer = rest; est.fluxoSel = ''; C.render(); return true; }
