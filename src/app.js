@@ -122,13 +122,19 @@
       // endereço da função: "cotacoes"; se não existir (404), tenta "quick-endpoint" (função renomeada no painel mantém o endereço antigo)
       let resp, txt = '';
       const nomes = [...new Set([E.dados.funcCotacoes || 'cotacoes', 'cotacoes', 'quick-endpoint'])];
+      // (o 404 do Supabase vem sem CORS: no navegador vira "Failed to fetch"; então erro de rede também passa para o próximo nome)
+      const falhas = [];
       for (const nome of nomes) {
+        resp = null;
         try {
           resp = await fetch(c.url.replace(/\/$/, '') + '/functions/v1/' + nome, { method: 'POST', headers: { 'Content-Type': 'application/json', apikey: c.key, Authorization: 'Bearer ' + (ses ? ses.access_token : c.key) }, body: JSON.stringify(body) });
-        } catch (e) { throw new Error('o navegador não conseguiu falar com a função ' + nome + ' (rede ou CORS: ' + e.message + ')'); }
+        } catch (e) { falhas.push(nome + ': ' + e.message); continue; }
         txt = await resp.text();
-        if (resp.status !== 404) { if (resp.ok) E.dados.funcCotacoes = nome; break; }
+        if (resp.status === 404) { falhas.push(nome + ': não existe'); resp = null; continue; }
+        if (resp.ok) E.dados.funcCotacoes = nome;
+        break;
       }
+      if (!resp) throw new Error('nenhum endereço respondeu (' + falhas.join(' · ') + '). Abra no navegador ' + c.url + '/functions/v1/quick-endpoint e me diga o que aparece.');
       if (!resp.ok) throw new Error('HTTP ' + resp.status + ': ' + txt.slice(0, 200));
       let data = null; try { data = JSON.parse(txt); } catch (e) { throw new Error('resposta não é JSON: ' + txt.slice(0, 120)); }
       if (!data || data.erro) throw new Error((data && data.erro) || 'resposta vazia');
