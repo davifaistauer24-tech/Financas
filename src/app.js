@@ -553,7 +553,7 @@
     h += cartaoProjecao();
     h += '</div>';
     // gráficos lado a lado
-    h += `<div class="hoje-graf${rt || lp ? '' : ' so-dir'}${['parcelas', 'plano', 'fluxo', 'calor', 'saude', 'pareto', 'marcos', 'mc', 'risco'].includes(E.dir) ? ' larga' : ''}"><div class="g-ritmo">`;
+    h += `<div class="hoje-graf${rt || lp ? '' : ' so-dir'}${['parcelas', 'plano', 'fluxo', 'saude', 'pareto', 'marcos', 'mc', 'risco'].includes(E.dir) ? ' larga' : ''}"><div class="g-ritmo">`;
     if (rt) {
       const diaFim = rt.corrente ? +E.hoje.slice(8, 10) : rt.dias, real = rt.real[diaFim], marco = rt.linhaFase[rt.dias];
       let pil = '';
@@ -633,11 +633,11 @@
     if (!sel) return '';
     const topo = Math.max(1, ...dados.map((d) => Math.max(d.renda, d.fixos + d.ess + d.esc + d.cx + d.guard)));
     const CORES = [['fixos', 'Fixos', 'var(--c-fixos)'], ['ess', 'Essencial', 'var(--c-ess)'], ['esc', 'Escolha', 'var(--c-esc)'], ['cx', 'Pago por caixinha', 'var(--c-cx)'], ['guard', 'Guardado', '']];
-    const col = (d) => {
+    const col = (d, ci) => {
       const consumo = d.fixos + d.ess + d.esc + d.cx, tot = consumo + d.guard;
       const seg = CORES.map(([k, , c]) => d[k] > 0.5 ? `<i class="seg-${k}" style="height:${(d[k] / topo * 100).toFixed(2)}%${c ? ';background:' + c : ''}"></i>` : '').join('');
       const nm = MESES[+d.m.slice(5) - 1].slice(0, 3);
-      return `<button class="ob${d.m === sel.m ? ' on' : ''}${d.m > E.hoje.slice(0, 7) ? ' fut' : ''}" data-orcmes="${d.m}" title="${nm}/${d.m.slice(2, 4)}: gasto ${brl(consumo)}, guardado ${brl(d.guard)}, renda ${brl(d.renda)}">
+      return `<button class="ob${d.m === sel.m ? ' on' : ''}${d.m > E.hoje.slice(0, 7) ? ' fut' : ''}" style="--i:${ci}" data-orcmes="${d.m}" title="${nm}/${d.m.slice(2, 4)}: gasto ${brl(consumo)}, guardado ${brl(d.guard)}, renda ${brl(d.renda)}">
         <span class="ob-v">${d.renda > 0 && d.m <= E.hoje.slice(0, 7) ? pct(consumo / d.renda) : ''}</span><span class="ob-pilha">${d.renda > 0 ? `<b class="ob-renda" style="bottom:${(d.renda / topo * 100).toFixed(2)}%"></b>` : ''}${seg}</span><span class="ob-m">${nm}${d.m.slice(5) === '01' ? '<small>' + d.m.slice(2, 4) + '</small>' : ''}</span></button>`;
     };
     const o = sel.o, nomeSel = MESES[+sel.m.slice(5) - 1];
@@ -651,7 +651,7 @@
     const estado = o.congelado ? `plano congelado · ${pct(o.total / o.totalPlano)} usado` : 'sem plano congelado';
     return `<section class="painel orc"><div class="orc-cab"><div><h2>Orçamento ${info('Cada coluna é um mês: o quanto da renda foi para fixos, essencial, escolha e o que a caixinha pagou; em cima, mais claro, o que foi guardado (caixinhas e investimento). O traço é a renda do mês. Toque num mês para ver as linhas do plano.')}</h2><div class="sub">${esc(nomeSel)} · ${esc(estado)}</div></div>
       <div class="orc-stats">${C ? stat(C.gasto, T.dicas.gasto) + stat(C.rig, T.dicas.rig) + stat(C.dias, T.dicas.dias) : ''}</div></div>
-      <div class="orc-corpo"><div class="orc-graf"><div class="orc-cols" style="--n:${dados.length}">${dados.map(col).join('')}</div>
+      <div class="orc-corpo"><div class="orc-graf"><div class="orc-cols" style="--n:${dados.length}">${dados.map((d, i) => col(d, i)).join('')}</div>
         <div class="orc-leg">${CORES.map(([k, t, c]) => `<span><i class="seg-${k}"${c ? ` style="background:${c}"` : ''}></i>${t}</span>`).join('')}<span><i class="leg-renda"></i>Renda</span></div></div>
         <div class="orc-lin">${linhas}${o.pendente ? `<div class="ol"><div class="ol-t"><span>Sem Precisava?</span><span><b>${brl(o.pendente)}</b></span></div></div>` : ''}
         <div class="ol-rod"><span>Gasto ${brl(o.total)}${o.totalPlano ? ' de ' + brl(o.totalPlano) : ''}</span><span>Renda ${brl(o.rendaPainel)}</span></div></div></div></section>`;
@@ -720,18 +720,14 @@
     } else if (E.dir === 'notas') {
       const t = (E.dados.notasMes || {})[mes] || '';
       h += `<h2>Notas de ${MESES[+mes.slice(5) - 1]}</h2><textarea class="campo" data-nota="${mes}" rows="8" style="width:100%" placeholder="O que aconteceu ou o que planejou neste mês…">${esc(t)}</textarea><p class="det">Salva ao sair do campo.</p>`;
-    } else if (E.dir === 'pareto') {
-      // MontarPareto: consumo do mês por grupo (Distribuição pelo mês de impacto), sem parcelas e sem pago por caixinha; 10 barras (a 10ª = Outros)
-      const GR = Virada.criarGrupos(E.dados), pg = {};
-      R.distribuicao.forEach((x) => { if (x.mes !== mes || x.tipo !== 'Consumo' || Motor.ehParcela(x.desc)) return; const b = R.base.g[x.origem] || {}; if (b.pagoCx) return; const g = String(GR.grupoDe(b.desc || x.desc, b.obs) || '').trim() || 'Sem grupo'; pg[g] = (pg[g] || 0) + x.valor; });
-      let L = Object.keys(pg).filter((k) => pg[k] > 0.005).map((k) => [k, pg[k]]).sort((a, b) => b[1] - a[1]);
-      if (L.length > 10) L = L.slice(0, 9).concat([['Outros', L.slice(9).reduce((s, x) => s + x[1], 0)]]);
-      E.paretoL = L; h += Explorar.html(ctxVirada(), 'pareto', { L, mes });
-    } else if (E.dir === 'grupos') {
-      const g = rm.porNatureza, ks = Object.keys(g).filter((k) => Math.abs(g[k]) >= 0.5).sort((a, b) => g[b] - g[a]);
-      const max = Math.max(...ks.map((k) => Math.abs(g[k])), 1), tot = ks.reduce((s, k) => s + g[k], 0);
-      h += `<h2>Gasto por grupo · ${MESES[+mes.slice(5) - 1]}</h2><div class="barras" style="margin-top:8px">${ks.map((k) => `<div class="b"><span>${esc(k)}</span><div class="tr"><div style="width:${Math.abs(g[k]) / max * 100}%"></div></div><span>${brl(g[k])}</span></div>`).join('') || '<p class="det">Nada lançado.</p>'}</div>
-        <div class="det" style="margin-top:6px">total ${brl(tot)}${lp && lp.renda ? ' · ' + pct(tot / lp.renda) + ' da renda' : ''}</div>`;
+    } else if (E.dir === 'pareto' || E.dir === 'grupos') {
+      // Consumo do mês por grupo (Distribuição pelo mês de impacto), sem parcelas e sem pago por caixinha. Pareto: 9 + Outros; Grupos: 10 + Outros (como na planilha)
+      const GR = Virada.criarGrupos(E.dados), pg = {}, it = {};
+      R.distribuicao.forEach((x) => { if (x.mes !== mes || x.tipo !== 'Consumo' || Motor.ehParcela(x.desc)) return; const b = R.base.g[x.origem] || {}; if (b.pagoCx) return; const g = String(GR.grupoDe(b.desc || x.desc, b.obs) || '').trim() || 'Sem grupo'; pg[g] = (pg[g] || 0) + x.valor; (it[g] = it[g] || []).push({ desc: b.desc || x.desc, valor: x.valor, data: b.data || x.data }); });
+      const maxG = E.dir === 'pareto' ? 9 : 10;
+      let L = Object.keys(pg).filter((k) => pg[k] > 0.005).map((k) => ({ nome: k, valor: pg[k], itens: it[k], n: 1 })).sort((a, b) => b.valor - a.valor);
+      if (L.length > maxG + 1) { const resto = L.slice(maxG); L = L.slice(0, maxG).concat([{ nome: 'Outros', valor: resto.reduce((s, x) => s + x.valor, 0), itens: [].concat(...resto.map((x) => x.itens)), n: resto.length }]); }
+      E.paretoL = L; h += Explorar.html(ctxVirada(), E.dir, { L, mes, renda: lp && lp.renda });
     } else if (E.dir === 'calor') {
       h += TelaAnalises.resumoCalor(ctxVirada());
     } else if (E.dir === 'fluxo') {
@@ -811,9 +807,11 @@
         if (d <= diaFim) { pts.push({ y: y(real(d)), cor: 'var(--burn)' }); lin.push(`<div><i style="background:var(--burn)"></i>gasto <b>${brl(real(d))}</b></div>`); }
         if (proj && d >= diaFim) { pts.push({ y: y(proj[d]), cor: 'var(--burn)', r: 3.5 }); if (d > diaFim) lin.push(`<div><i style="background:var(--burn);opacity:.5"></i>projeção <b>${brl(proj[d])}</b></div>`); }
         pts.push({ y: y(vL), cor: 'var(--ref)', r: 3.5 }); lin.push(`<div><i style="background:var(--ref)"></i>linha <b>${brl(vL)}</b></div>`);
-        if (d > 0 && d <= diaFim) { const dia = real(d) - real(d - 1); if (dia > 0.005) lin.push(`<div class="gx-s">no dia ${brl(dia)}</div>`); }
+        if (d > 0 && d <= diaFim) { const dia = real(d) - real(d - 1); if (dia > 0.005) lin.push(`<div>no dia <b>${brl(dia)}</b></div>`); }
+        if (d > 0 && d <= diaFim) { const fo = vL - real(d); lin.push(`<div class="fo ${fo < -0.5 ? 'ruim' : 'bom'}">${fo < -0.5 ? 'acima da linha' : 'folga'} <b>${brl(Math.abs(fo))}</b></div>`); }
         return { x: x(d), pts, html: `<strong>dia ${d}${d === diaFim && m.corrente ? ' · hoje' : ''}</strong>${lin.join('')}` };
       },
+      ocioso: m.corrente && diaFim > 0 ? (() => { const fo = m.linhaFase[diaFim] - real(diaFim); return `<strong>hoje · dia ${diaFim}</strong><div>gasto <b>${brl(real(diaFim))}</b></div><div>linha <b>${brl(m.linhaFase[diaFim])}</b></div><div class="fo ${fo < -0.5 ? 'ruim' : 'bom'}">${fo < -0.5 ? 'acima da linha' : 'folga hoje'} <b>${brl(Math.abs(fo))}</b></div>`; })() : null,
     });
     if (typeof LupaRitmo !== 'undefined') LupaRitmo.montar({ alvo, m, mes: E.mes, diaFim, W, H, L, Rr, T, B, max, x, y });
     const leg = $('#legRitmo');
@@ -1484,7 +1482,12 @@
     if (t.dataset.ds) { ev.preventDefault(); if (TelaDesejos.acao(ctxVirada(), t.dataset.ds)) return; }
     if (t.dataset.ac) { ev.preventDefault(); if (TelaAcertos.acao(ctxVirada(), t.dataset.ac)) return; }
     if (t.dataset.es) { ev.preventDefault(); if (TelaEstrat.acao(ctxVirada(), t.dataset.es)) return; }
-    if (t.dataset.dir) { E.dir = t.dataset.dir; try { localStorage.setItem(CHAVE_DIR, E.dir); } catch (e) { /* */ } render(); return; }
+    if (t.dataset.dir) {
+      E.dir = t.dataset.dir; try { localStorage.setItem(CHAVE_DIR, E.dir); } catch (e) { /* */ } render();
+      // o painel pode ter mudado de lugar (abas largas vão para baixo do Ritmo): leva a tela até ele para não "sumir"
+      requestAnimationFrame(() => { const el = $('.g-dir'); if (!el) return; const r = el.getBoundingClientRect(); if (r.top < 0 || r.top > window.innerHeight * 0.4) el.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' }); });
+      return;
+    }
     if (t.dataset.irmes) { E.mes = t.dataset.irmes; if (E.aba !== 'painel' && E.aba !== 'lancamentos' && E.aba !== 'fluxo') E.aba = 'painel'; render(); return; }
     if (t.dataset.ano) { E.mes = (+E.mes.slice(0, 4) + +t.dataset.ano) + E.mes.slice(4); render(); return; }
     if (t.dataset.voltar) { voltar(); return; }

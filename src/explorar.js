@@ -20,6 +20,16 @@
   const info = (C, t) => `<button class="info" type="button" data-dica="${C.esc(t)}" aria-label="O que é isto?">i</button>`;
   const vazio = (C, tit, msg, link) => `<h2>${tit}</h2><p class="det">${msg}</p>${link ? `<p class="det"><a href="#" data-ir="${link[0]}">${link[1]}</a></p>` : ''}`;
   const passoBom = (max, n) => { const b = max / n, mag = Math.pow(10, Math.floor(Math.log10(b))), f = b / mag; return (f < 1.5 ? 1 : f < 3.5 ? 2 : f < 7.5 ? 5 : 10) * mag; };
+  // dica de um grupo: total e as maiores compras (como na planilha)
+  const dd = (d) => { const m = String(d || '').match(/^(\d{4})-(\d{2})-(\d{2})/); return m ? m[3] + '/' + m[2] : ''; };
+  function dicaGrupo(C, g, tot, max) {
+    const its = (g.itens || []).slice().sort((a, b) => b.valor - a.valor), n = its.length;
+    let t = `<strong>${C.esc(g.nome)}</strong><div>${C.brl(g.valor)}<b>${tot > 0 ? p1(g.valor / tot) : ''}</b></div>`;
+    if (g.n > 1) t += `<div class="gx-s">${g.n} grupos menores juntos</div>`;
+    its.slice(0, max).forEach((x) => { t += `<div class="gx-it"><span>${C.esc(String(x.desc).slice(0, 28))}</span><em>${dd(x.data)}</em><b>${C.brl(x.valor)}</b></div>`; });
+    if (n > max) t += `<div class="gx-s">e mais ${n - max} · ${C.brl(its.slice(max).reduce((s, x) => s + x.valor, 0))}</div>`;
+    return t;
+  }
   const MES3 = (C, k) => C.mesCurto(k);
 
   // ====================================================================== PARCELAS
@@ -109,24 +119,24 @@
   // ====================================================================== PARETO (SVG medido)
   function paretoHtml(C, L, mes) {
     if (!L.length) return vazio(C, 'Pareto do consumo', 'Sem consumo lançado neste mês.');
-    const tot = L.reduce((s, x) => s + x[1], 0);
-    let ac = 0, ate80 = 0; L.forEach(([, v], i) => { ac += v; if (ac / tot - v / tot < 0.8) ate80 = i + 1; });
+    const tot = L.reduce((s, x) => s + x.valor, 0);
+    let ac = 0, ate80 = 0; L.forEach(({ valor: v }, i) => { ac += v; if (ac / tot - v / tot < 0.8) ate80 = i + 1; });
     return `<div class="ex-cab"><div><h2>Pareto do consumo ${info(C, 'Os grupos que mais pesam, do maior para o menor. A linha é o acumulado: onde ela cruza 80% estão os poucos grupos que explicam a maior parte do gasto. Sem parcelas e sem o que a caixinha pagou.')}</h2><div class="sub">${C.nomeMes(mes)} · ${ate80} ${ate80 === 1 ? 'grupo explica' : 'grupos explicam'} 80%</div></div><div class="ex-num"><b>${C.brl(tot)}</b><small>consumo</small></div></div>
       <div class="ex-graf" data-ex="pareto"></div>`;
   }
   function paretoSvg(C, alvo) {
     const L = alvo._dados || [], esc = C.esc, W = Math.max(300, alvo.clientWidth || 600), H = Math.round(Math.min(330, Math.max(230, W * 0.5)));
-    const l = 44, r = 40, t = 16, b = 40, n = L.length, tot = L.reduce((s, x) => s + x[1], 0), mx = Math.max(...L.map((x) => x[1])) * 1.12;
+    const l = 44, r = 40, t = 16, b = 40, n = L.length, tot = L.reduce((s, x) => s + x.valor, 0), mx = Math.max(...L.map((x) => x.valor)) * 1.12;
     const bw = (W - l - r) / n, x = (i) => l + bw * (i + 0.5), y = (v) => t + (H - t - b) * (1 - v / mx), yp = (f) => t + (H - t - b) * (1 - f);
     let g = '', ac = 0; const pts = [];
     for (let k = 0; k <= 4; k++) { const v = mx * k / 4; g += `<path d="M${l} ${y(v).toFixed(1)}H${W - r}" stroke="var(--grade)" opacity=".5" stroke-dasharray="1 5" stroke-linecap="round"/><text x="${l - 6}" y="${(y(v) + 3.5).toFixed(1)}" text-anchor="end" font-size="10.5">${kc(v)}</text>`; }
     [0, 0.5, 1].forEach((f) => { g += `<text x="${W - r + 6}" y="${(yp(f) + 3.5).toFixed(1)}" font-size="10.5">${Math.round(f * 100)}%</text>`; });
     g += `<path d="M${l} ${yp(0.8)} H${W - r}" stroke="var(--aviso)" stroke-width="1.5" stroke-dasharray="6 5"/><text x="${W - r - 2}" y="${yp(0.8) - 5}" text-anchor="end" font-size="10.5" style="fill:var(--aviso);font-weight:700">80%</text>`;
     let bars = '', lab = '';
-    L.forEach(([nome, v], i) => {
-      const antes = ac; ac += v; pts.push([x(i), yp(ac / tot)]);
+    L.forEach((gg, i) => {
+      const nome = gg.nome, v = gg.valor, antes = ac; ac += v; pts.push([x(i), yp(ac / tot)]);
       const dentro = antes / tot < 0.8, h = Math.max(2, y(0) - y(v)), w = Math.min(70, bw * 0.6);
-      const tip = `<strong>${esc(nome)}</strong><div>valor<b>${C.brl(v)}</b></div><div>do consumo<b>${p1(v / tot)}</b></div><div>acumulado<b>${p1(ac / tot)}</b></div>`;
+      const tip = dicaGrupo(C, gg, tot, 5) + `<div class="gx-s">acumulado ${p1(ac / tot)}</div>`;
       bars += `<g class="pr-b" style="animation-delay:${i * 55}ms" data-tip="${esc(tip)}"><rect x="${(x(i) - bw / 2).toFixed(1)}" y="${t}" width="${bw.toFixed(1)}" height="${H - t - b}" fill="transparent"/><rect x="${(x(i) - w / 2).toFixed(1)}" y="${(y(v)).toFixed(1)}" width="${w.toFixed(1)}" height="${h.toFixed(1)}" rx="6" fill="${dentro ? 'url(#prG)' : 'url(#prM)'}"/></g>`;
       const nm = nome.length > Math.max(6, Math.floor(bw / 6.4)) ? nome.slice(0, Math.max(5, Math.floor(bw / 6.4) - 1)) + '…' : nome;
       lab += `<text x="${x(i).toFixed(1)}" y="${H - b + 15}" text-anchor="middle" font-size="10.5" style="fill:var(--txt)">${esc(nm)}</text><text x="${x(i).toFixed(1)}" y="${H - b + 28}" text-anchor="middle" font-size="10">${p0(v / tot)}</text>`;
@@ -135,6 +145,17 @@
     g = `<defs><linearGradient id="prG" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="var(--acento)"/><stop offset="1" stop-color="var(--acento)" stop-opacity=".55"/></linearGradient><linearGradient id="prM" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="var(--ref)" stop-opacity=".75"/><stop offset="1" stop-color="var(--ref)" stop-opacity=".3"/></linearGradient><clipPath id="prRev"><rect class="gx-rev" x="0" y="0" width="${W}" height="${H}"/></clipPath></defs>` + g + bars +
       `<g clip-path="url(#prRev)"><path d="${Gf_.suave(pts)}" fill="none" stroke="var(--txt)" stroke-width="2.6" stroke-linecap="round" opacity=".8"/>${pts.map((p) => `<circle cx="${p[0].toFixed(1)}" cy="${p[1].toFixed(1)}" r="4" fill="var(--card)" stroke="var(--txt)" stroke-width="2.2"/>`).join('')}</g>` + lab;
     alvo.innerHTML = `<svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="Pareto do consumo por grupo" style="display:block;overflow:visible">${g}</svg>`;
+  }
+
+  // ====================================================================== GRUPOS (como na planilha: consumo por grupo, dica com as maiores compras)
+  function grupos(C, L, mes, renda) {
+    if (!L.length) return vazio(C, 'Gasto por grupo', 'Sem consumo lançado neste mês.');
+    const tot = L.reduce((s, x) => s + x.valor, 0), mx = L[0].valor, esc = C.esc;
+    const pilha = L.map((g, i) => `<i style="flex:${g.valor};background:${cor(i)};animation-delay:${i * 55}ms" data-tip="${esc(dicaGrupo(C, g, tot, 8))}"></i>`).join('');
+    const lin = L.map((g, i) => `<div class="gp-l" style="--c:${cor(i)};--i:${i}" data-tip="${esc(dicaGrupo(C, g, tot, 8))}">
+      <span class="gp-n"><i></i>${esc(g.nome)}</span><div class="fl-tr gp-tr"><i style="width:${(g.valor / mx * 100).toFixed(1)}%"></i></div><b>${C.brl(g.valor)}</b><small>${p0(g.valor / tot)}</small></div>`).join('');
+    return `<div class="ex-cab"><div><h2>Gasto por grupo ${info(C, 'Consumo do dia a dia do mês por grupo, sem parcelas e sem o que a caixinha pagou. Passe o mouse (ou toque) para ver as maiores compras de cada grupo.')}</h2><div class="sub">${C.nomeMes(mes)}${renda > 0 ? ' · ' + p0(tot / renda) + ' da renda' : ''}</div></div><div class="ex-num"><b>${C.brl(tot)}</b><small>consumo</small></div></div>
+      <div class="cr-pilha">${pilha}</div><div class="gp-lista">${lin}</div>`;
   }
 
   // ====================================================================== MARCOS (SVG medido)
@@ -205,7 +226,7 @@
     g += `<path d="${Gf_.faixa(up, lo)}" fill="var(--acento)" opacity=".08"/>`;
     M.caminhos.forEach((c, k) => {
       const pts = c.v.map((v, i) => [px(i * 3), py(v)]), d = Gf_.suave(pts);
-      g += `<g class="mc-g"><path class="mc-c ${c.bateu ? 'ok' : 'no'}" d="${d}"/><path class="mc-hit" d="${d}"/></g>`;
+      g += `<g class="mc-g" data-k="${k}"><path class="mc-c ${c.bateu ? 'ok' : 'no'}" d="${d}"/><path class="mc-hit" d="${d}"/></g>`;
     });
     g += `<path d="M${l} ${py(M.meta).toFixed(1)}H${W - r}" stroke="var(--ref)" stroke-width="2" stroke-dasharray="7 5"/>`;
     g += `<path d="${Gf_.suave(bd.map((x) => [px(x.t), py(x.p[3])]))}" fill="none" stroke="var(--txt)" stroke-width="2.4" opacity=".6" stroke-linecap="round"/>`;
@@ -213,13 +234,20 @@
     g += '</g>';
     g += `<text x="${l + 6}" y="${(py(M.meta) - 6).toFixed(1)}" font-size="10.5" style="fill:var(--sub);font-weight:700">meta ${kmil(M.meta)}</text>`;
     alvo.innerHTML = `<svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="Monte Carlo da meta" style="display:block;overflow:visible;cursor:crosshair">${g}</svg>`;
+    alvo._cen = null; alvo.addEventListener('pointerover', (ev) => { const t = ev.target.closest ? ev.target.closest('.mc-g') : null; alvo._cen = t ? +t.dataset.k : null; });
     const mesDe = (i) => { const k = Mo().somaMes(C.E.hoje.slice(0, 7), i); return C.MESES[+k.slice(5) - 1].slice(0, 3) + '/' + k.slice(2, 4); };
     Gf_.cursor({ alvo, W, H, x0: l, x1: W - r, T: t, B: b, idx: (xs) => Math.max(t0, Math.min(m, Math.round(t0 + (xs - l) / (W - l - r) * (m - t0)))),
       info: (i) => {
         if (i < 0) { const h = M.hist[i - t0]; if (!h) return null; return { x: px(i), pts: [{ y: py(h.pat), cor: 'var(--txt)' }], html: `<strong>${mesDe(i)}</strong><div>patrimônio real<b>${C.brl(h.pat)}</b></div>` }; }
-        const q = Math.min(bd.length - 1, Math.round(i / 3)), p = bd[q].p;
-        return { x: px(q * 3), pts: [{ y: py(p[3]), cor: 'var(--txt)' }, { y: py(p[1]), cor: 'var(--ruim)', r: 3.5 }, { y: py(p[5]), cor: 'var(--acento)', r: 3.5 }],
-          html: `<strong>${mesDe(q * 3)}</strong><div>mediana<b>${C.brl(p[3])}</b></div><div><i style="background:var(--acento)"></i>otimista (90%)<b>${C.brl(p[5])}</b></div><div><i style="background:var(--ruim)"></i>pessimista (10%)<b>${C.brl(p[1])}</b></div><div class="gx-s">meta ${C.brl(M.meta)}</div>` };
+        const q = Math.min(bd.length - 1, Math.round(i / 3)), p = bd[q].p, pts = [{ y: py(p[3]), cor: 'var(--txt)' }, { y: py(p[1]), cor: 'var(--ruim)', r: 3.5 }, { y: py(p[5]), cor: 'var(--acento)', r: 3.5 }];
+        let h = `<strong>${mesDe(q * 3)}</strong><div>mediana<b>${C.brl(p[3])}</b></div><div><i style="background:var(--acento)"></i>otimista (90%)<b>${C.brl(p[5])}</b></div><div><i style="background:var(--ruim)"></i>pessimista (10%)<b>${C.brl(p[1])}</b></div>`;
+        const c = alvo._cen !== null && alvo._cen !== undefined ? M.caminhos[alvo._cen] : null;
+        if (c) {   // linha sob o mouse: valor aqui, onde termina e quando (se) chega na meta
+          const qh = c.v.findIndex((v) => v >= M.meta), fim = c.v[c.v.length - 1], cc = c.bateu ? 'var(--acento)' : 'var(--ruim)';
+          pts.push({ y: py(c.v[q]), cor: cc, r: 6 });
+          h += `<div class="sep"><i style="background:${cc}"></i>linha sob o mouse<b>${C.brl(c.v[q])}</b></div><div class="sep2">termina em ${M.ano0 + M.anos}<b>${C.brl(fim)}</b></div><div class="sep2">${c.bateu && qh >= 0 ? 'chega na meta em<b style="color:var(--acento)">' + mesDe(qh * 3) + '</b>' : 'meta<b style="color:var(--ruim)">não chega</b>'}</div>`;
+        } else h += `<div class="gx-s">meta ${C.brl(M.meta)}</div>`;
+        return { x: px(q * 3), pts, html: h };
       } });
   }
 
@@ -311,6 +339,7 @@
       case 'carteira': return carteira(C);
       case 'saude': return saude(C);
       case 'pareto': return paretoHtml(C, extra.L, extra.mes);
+      case 'grupos': return grupos(C, extra.L, extra.mes, extra.renda);
       case 'marcos': return marcosHtml(C);
       case 'mc': return mcHtml(C);
       case 'risco': return riscoHtml(C);

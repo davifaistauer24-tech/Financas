@@ -88,13 +88,13 @@
     const ref = Mc().percentilPositivo(Object.fromEntries(pos.map((v, i) => [i, v])), 0.95, '') || 1;
     let h = `<div class="sl">${volta}<h1 class="sl-t">Mapa de calor do consumo</h1><div class="det">Em que dias do mês o dinheiro sai: consumo do dia a dia pela data da compra, sem parcelas, assinaturas e o pago por caixinha, desde ${nm(G.meses[0].mes)}. Cor mais forte = mais gasto no dia. Agendado e previsto ficam fora (só aparecem na dica). Toque num dia para ver as compras.</div>
       <section class="painel"><div class="rolar"><table class="calor"><thead><tr><th>Mês</th>${Array.from({ length: 31 }, (_, i) => `<th>${i + 1}</th>`).join('')}<th>Total</th></tr></thead><tbody>`;
-    G.meses.forEach((l) => {
-      h += `<tr><td>${nm(l.mes)}${l.andamento ? ' *' : ''}</td>`;
+    G.meses.forEach((l, ri) => {
+      h += `<tr style="--r:${ri}"><td>${nm(l.mes)}${l.andamento ? ' *' : ''}</td>`;
       for (let d = 1; d <= 31; d++) {
         const v = l.dias[d];
         if (v === null) { h += '<td class="nd"></td>'; continue; }
         const k = l.mes + '-' + String(d).padStart(2, '0'), t = v > 0 ? 0.15 + 0.85 * Math.min(1, v / ref) : 0;
-        h += `<td data-an="calor:dia:${k}" class="${est.calorSel === k ? 'sel' : ''}" style="${v > 0 ? tinta(t) : ''}">${v !== 0 ? Math.round(v) : ''}</td>`;
+        h += `<td data-an="calor:dia:${k}" class="${est.calorSel === k ? 'sel' : ''}" style="--c:${d};${v > 0 ? tinta(t) : ''}">${v !== 0 ? Math.round(v) : ''}</td>`;
       }
       h += `<td><b>${Math.round(l.total).toLocaleString('pt-BR')}</b></td></tr>`;
     });

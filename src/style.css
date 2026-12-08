@@ -695,7 +695,7 @@ h2 .info { vertical-align: 2px; }
 /* linha vertical e dica dos gráficos */
 .gx-cur line { stroke: var(--txt); stroke-width: 1.4; opacity: .35; stroke-dasharray: 3 3; }
 .gx-cur circle { filter: drop-shadow(0 1px 2px color-mix(in srgb, var(--txt) 30%, transparent)); }
-.gx-tip { position: absolute; z-index: 5; pointer-events: none; background: var(--txt); color: var(--card); font-size: 12px; line-height: 1.45; padding: 8px 11px; border-radius: 12px; box-shadow: var(--sombra-alta); white-space: nowrap; max-width: 280px; }
+.gx-tip { position: fixed; z-index: 120; pointer-events: none; background: var(--txt); color: var(--card); font-size: 12px; line-height: 1.45; padding: 8px 11px; border-radius: 12px; box-shadow: var(--sombra-alta); white-space: nowrap; max-width: 280px; }
 .gx-tip[hidden] { display: none; }
 .gx-tip-fixo { position: fixed; z-index: 120; white-space: normal; }
 .gx-tip strong { display: block; font-size: 12.5px; margin-bottom: 3px; }
@@ -727,7 +727,7 @@ h2 .info { vertical-align: 2px; }
 .pc-nome { grid-column: 1; display: flex; flex-direction: column; min-width: 0; font-size: 12.5px; z-index: 1; } .pc-nome b { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .pc-nome small { color: var(--sub); font-size: 10.5px; }
 .pc-linha { align-self: center; height: 6px; border-radius: 999px; background: color-mix(in srgb, var(--acento) 16%, transparent); transform-origin: left center; animation: pcLinha .9s cubic-bezier(.3, .9, .3, 1) both; animation-delay: calc(var(--r) * 70ms); z-index: 0; margin: 0 14px; }
 @keyframes pcLinha { from { transform: scaleX(0); } }
-.pc-p { z-index: 1; justify-self: center; width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; font-size: 11px; font-weight: 800; color: #fff; cursor: pointer;
+.pc-p { z-index: 1; justify-self: center; width: 28px; height: 28px; border-radius: 8px; display: grid; place-items: center; font-size: 11px; font-weight: 800; color: #fff; cursor: pointer;
   background: linear-gradient(160deg, color-mix(in srgb, var(--acento) 70%, #fff), var(--acento)); box-shadow: 0 2px 6px -1px color-mix(in srgb, var(--acento) 55%, transparent);
   animation: pcPop .55s cubic-bezier(.3, 1.5, .5, 1) both; animation-delay: calc(var(--r) * 70ms + var(--j) * 38ms + 120ms); transition: transform .25s cubic-bezier(.3, 1.6, .5, 1); }
 .pc-p:hover { transform: scale(1.28); } .pc-p.ult { background: linear-gradient(160deg, #7be0b1, var(--bom)); box-shadow: 0 0 0 4px color-mix(in srgb, var(--bom) 25%, transparent); }
@@ -792,3 +792,43 @@ h2 .info { vertical-align: 2px; }
 @keyframes acende { from { opacity: 0; transform: scale(.55); } }
 @media (max-width: 600px) { .pf-v { display: none; } .pc-grade .pc-nome { position: sticky; left: 0; background: var(--card); padding-right: 6px; z-index: 3; } .sa-dv { grid-template-columns: 78px 1fr 52px; } .pf-bars { height: 190px; } .ex-num b { font-size: 18px; } }
 @media (prefers-reduced-motion: reduce) { .pc-p, .pc-linha, .pf-pilha, .cr-pilha i, .sa-dvt i, .sa-ar i, .pr-b rect, .mc-pt, .rk-b, .fx-f, .fx-b, .fx-corre, .cal7 .dia { animation: none !important; } }
+
+/* v0.19: faixa de leitura fixa acima do gráfico (a dica nunca cobre linha nem rótulo) */
+.gx-leitura { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 2px 20px; min-height: 46px; padding: 6px 12px 8px; margin-bottom: 6px; border-radius: 14px; background: color-mix(in srgb, var(--txt) 4.5%, var(--card)); font-size: 11px; color: var(--sub); transition: background .2s; }
+.gx-leitura.ocioso { background: color-mix(in srgb, var(--txt) 3%, var(--card)); }
+.gx-leitura.ocioso > span { align-self: center; font-size: 12px; opacity: .8; }
+.gx-leitura strong { font-size: 13px; color: var(--txt); align-self: center; padding-right: 4px; }
+.gx-leitura div { display: block; line-height: 1.25; white-space: nowrap; } .gx-leitura div b { display: block; font-size: 14.5px; color: var(--txt); letter-spacing: -.01em; }
+.gx-leitura i { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 5px; }
+.gx-leitura .fo b { color: var(--bom); } .gx-leitura .fo.ruim b { color: var(--ruim); } .gx-leitura .gx-s { opacity: .8; }
+@media (max-width: 600px) { .gx-leitura { min-height: 58px; gap: 2px 14px; } }
+.gx-leitura .sep { border-left: 2px solid var(--fio); padding-left: 14px; margin-left: 4px; } .gx-leitura .sep2 b { font-size: 14.5px; }
+
+/* grupos */
+.gp-lista { display: grid; gap: 9px; }
+.gp-l { display: grid; grid-template-columns: minmax(90px, 160px) 1fr 84px 38px; gap: 10px; align-items: center; font-size: 13px; cursor: default; border-radius: 10px; padding: 2px 6px; margin: 0 -6px;
+  animation: gpEntra .6s cubic-bezier(.3, 1.2, .5, 1) both; animation-delay: calc(var(--i) * 50ms); transition: background .2s, transform .25s cubic-bezier(.3, 1.6, .5, 1); }
+.gp-l:hover { background: color-mix(in srgb, var(--c) 10%, transparent); transform: translateX(3px); }
+@keyframes gpEntra { from { opacity: 0; transform: translateX(-16px); } }
+.gp-n { display: flex; align-items: center; gap: 7px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .gp-n i { width: 10px; height: 10px; border-radius: 3px; background: var(--c); flex: none; }
+.gp-tr { height: 14px; --fc: var(--c); } .gp-tr > i { animation: enche 1.1s cubic-bezier(.3, 1.35, .5, 1) both; animation-delay: calc(var(--i, 0) * 50ms + 120ms); }
+.gp-l b { text-align: right; } .gp-l small { color: var(--sub); text-align: right; }
+.gx-tip .gx-it, .gx-tip-fixo .gx-it { display: flex; gap: 8px; } .gx-it span { flex: 1; overflow: hidden; text-overflow: ellipsis; } .gx-it em { font-style: normal; opacity: .65; font-size: 11px; }
+@media (max-width: 600px) { .gp-l { grid-template-columns: minmax(70px, 110px) 1fr 70px; } .gp-l small { display: none; } }
+@media (prefers-reduced-motion: reduce) { .gp-l, .gp-tr > i { animation: none !important; } }
+
+/* v0.19: mapa de calor com células quadradas */
+.cal7 { max-width: 560px; }
+.cal7 .dia { aspect-ratio: 1 / 1; min-height: 0 !important; }
+.calor { width: auto; } .calor td { width: 26px; height: 26px; min-width: 26px; }
+.calor td:last-child { width: auto; min-width: 44px; }
+.calor td:not(:first-child):not(:last-child):not(.nd) { animation: acende .5s cubic-bezier(.3, 1.3, .5, 1) both; animation-delay: calc(var(--r, 0) * 40ms + var(--c, 0) * 8ms); }
+
+/* v0.19: orçamento — traço da renda desenha e respira; linhas da lista entram em sequência */
+.ob-renda { transform-origin: center; animation: rendaTraco .75s cubic-bezier(.3, 1.3, .5, 1) both, rendaRespira 3.4s ease-in-out 1.4s infinite alternate; animation-delay: calc(var(--i, 0) * 45ms + 350ms), calc(var(--i, 0) * 130ms + 1.4s); }
+@keyframes rendaTraco { from { transform: scaleX(0); opacity: 0; } }
+@keyframes rendaRespira { from { opacity: .5; } to { opacity: .95; box-shadow: 0 0 8px 0 color-mix(in srgb, var(--txt) 35%, transparent); } }
+.ob-pilha i { animation-delay: calc(var(--i, 0) * 40ms); }
+.fluir .orc-lin .ol { animation: gpEntra .6s cubic-bezier(.3, 1.2, .5, 1) both; } .fluir .orc-lin .ol:nth-child(2) { animation-delay: 70ms; } .fluir .orc-lin .ol:nth-child(3) { animation-delay: 140ms; } .fluir .orc-lin .ol:nth-child(4) { animation-delay: 210ms; } .fluir .orc-lin .ol:nth-child(n+5) { animation-delay: 280ms; }
+@media (prefers-reduced-motion: reduce) { .ob-renda { animation: none; } .fluir .orc-lin .ol { animation: none; } }
+.g-dir { scroll-margin-top: 66px; }
