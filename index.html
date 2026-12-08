@@ -357,7 +357,7 @@ input[type=date].campo-am { width: 140px; }
 <dialog id="dlg"></dialog>
 <script>
 window.addEventListener('DOMContentLoaded', function () {
-window.VERSAO_APP = 'v0.9 · 08/12 00:44 UTC';
+window.VERSAO_APP = 'v0.9 · 08/12 01:17 UTC';
 // Importa o Gastos.xlsm (SheetJS) para o formato do app.
 // Funciona no navegador (window.XLSX) e no node (require('xlsx')).
 (function (root) {
@@ -8858,7 +8858,7 @@ window.VERSAO_APP = 'v0.9 · 08/12 00:44 UTC';
     E.supa = window.supabase.createClient(c.url, c.key, { auth: { persistSession: true, autoRefreshToken: true } });
     const { data } = await E.supa.auth.getSession();
     E.usuario = data.session ? data.session.user : null;
-    E.supa.auth.onAuthStateChange((_ev, sess) => { E.usuario = sess ? sess.user : null; render(); });
+    E.supa.auth.onAuthStateChange((_ev, sess) => { const u = sess ? sess.user : null; if ((u && u.id) === (E.usuario && E.usuario.id)) { E.usuario = u; return; } E.usuario = u; render(); });
     if (E.usuario) await sincronizar(true);
     if (E.usuario && E.dados && E.dados.carteira && (!E.dados.carteira.cotEm || Date.now() - Date.parse(E.dados.carteira.cotEm) > 4 * 3600e3)) atualizarCotacoes(true);
   }
@@ -9621,10 +9621,10 @@ window.VERSAO_APP = 'v0.9 · 08/12 00:44 UTC';
       <div class="seg"><button class="btn pri" id="btImportar">Importar Gastos.xlsm</button><button class="btn" id="btBackup">Baixar backup (.json)</button><button class="btn" id="btRestaurar">Restaurar backup</button></div>
       <p>Importar substitui todos os dados do app pelos da planilha.</p>
       <p class="det" id="impStatus" style="font-weight:600">${esc(E.impStatus || '')}</p>
-      <p class="det">Se o botão não abrir nada, escolha o arquivo aqui: <input type="file" id="arqXlsm2"></p>
+
       <p class="det">Versão do app: ${esc(window.VERSAO_APP || '?')} · leitor do Excel: ${window.XLSX ? 'carregado' : '<b class="ruim">não carregou</b>'}</p>
       ${(() => { const L = backupsLista(); return L.length ? `<p>Cópias automáticas neste aparelho (1 por dia): <select class="campo" id="selBkp">${L.map((b, i) => `<option value="${i}">${dataBR(b.dia)} · ${b.n} gastos</option>`).join('')}</select> <button class="btn" id="btVoltarBkp">Voltar para esta cópia</button></p>` : ''; })()}
-      <input type="file" id="arqXlsm" hidden><input type="file" id="arqJson" accept=".json,application/json" hidden></section>`;
+      </section>`;
     if (E.dados && E.dados.gastos.length) h += '<section class="painel"><h2>Virada do mês</h2><p>Fechamento do mês, "foi gasto?", plano congelado e recalibração do Ritmo.</p><div class="seg"><button class="btn" data-ir="virada">Abrir a Virada do mês</button></div></section><section class="painel"><h2>Caixinhas</h2><p>Saldo do app, aportes (marcar a transferência), Planejar % e gasto pago por caixinha.</p><div class="seg"><button class="btn" data-ir="caixinhas">Abrir as Caixinhas</button></div></section>' + secaoAssinaturas() + secaoPlanejados();
     h += '<section class="painel"><h2>Nuvem (Supabase)</h2>';
     if (!c) {
@@ -9735,8 +9735,12 @@ window.VERSAO_APP = 'v0.9 · 08/12 00:44 UTC';
   }
 
   // ---------- importar / backup ----------
+  // a página recarregou com o seletor de arquivos aberto? (Android fecha a aba por falta de memória)
+  { let x = null; try { x = sessionStorage.getItem('financas.imp'); sessionStorage.removeItem('financas.imp'); } catch (e) { /* */ }
+    if (x && Date.now() - +x < 10 * 60e3) { E.aba = 'config'; E.impStatus = 'A página recarregou enquanto o seletor de arquivos estava aberto: o Android fechou a aba para liberar memória e o arquivo se perdeu. Feche outras abas/apps e tente de novo.'; } }
   function impSt(t) { E.impStatus = t; const el = document.getElementById('impStatus'); if (el) el.textContent = t; }
   async function importarXlsm(arq) {
+    try { sessionStorage.removeItem('financas.imp'); } catch (e) { /* */ }
     impSt('Arquivo recebido: ' + arq.name + ' (' + Math.round(arq.size / 1024) + ' KB).');
     if (!window.XLSX) { impSt('O leitor do Excel não carregou (internet ou bloqueio do cdn.jsdelivr.net). Recarregue a página.'); aviso(E.impStatus); return; }
     if (E.dados && E.dados.gastos.length && !confirm('Substituir os dados do app pelos da planilha?')) { impSt('Importação cancelada.'); return; }
@@ -9934,7 +9938,7 @@ window.VERSAO_APP = 'v0.9 · 08/12 00:44 UTC';
       case 'btPlanNovo': abrirPlanejado(null); break;
       case 'btAjustar': ajustarConta(); break;
       case 'btCtSalvar': salvarCartao(); break;
-      case 'btImportar': impSt('Abrindo o seletor de arquivos… (se nada abrir, use o campo de arquivo abaixo)'); $('#arqXlsm').click(); break;
+      case 'btImportar': try { sessionStorage.setItem('financas.imp', String(Date.now())); } catch (e) { /* */ } impSt('Abrindo o seletor de arquivos…'); $('#arqXlsm').click(); break;
       case 'btBackup': baixarBackup(); break;
       case 'btRestaurar': $('#arqJson').click(); break;
       case 'btVoltarBkp': { const b = backupsLista()[+$('#selBkp').value]; if (b && confirm('Voltar os dados para a cópia de ' + dataBR(b.dia) + '? O que mudou depois dela se perde (baixe um backup antes, se quiser).')) { E.dados = b.dados; Auto.log(E.dados, 'Voltou para a cópia automática de ' + b.dia); mudou(); aplicarTema(); } break; }
@@ -9989,7 +9993,6 @@ window.VERSAO_APP = 'v0.9 · 08/12 00:44 UTC';
     if (ev.target.id === 'ctApp' && ev.target.value.trim()) conferirApp(true);
     if (ev.target.dataset && ev.target.dataset.tema) { const tm = temaAtual(); if (tm.t) { tm.t[ev.target.dataset.tema] = ev.target.value; salvarLocal(); agendarEnvio(); aplicarTema(); render(); } return; }
     if (ev.target.id === 'selTema') { try { localStorage.setItem(CHAVE_TEMA, ev.target.value); } catch (e) { /* */ } aplicarTema(); render(); }
-    if (ev.target.id === 'arqXlsm2' && ev.target.files[0]) { const f = ev.target.files[0]; ev.target.value = ''; importarXlsm(f); return; }
     if (ev.target.id === 'arqXlsm' && ev.target.files[0]) { const f = ev.target.files[0]; ev.target.value = ''; importarXlsm(f); }
     if (ev.target.id === 'arqJson' && ev.target.files[0]) restaurarBackup(ev.target.files[0]);
   });
@@ -10000,6 +10003,9 @@ window.VERSAO_APP = 'v0.9 · 08/12 00:44 UTC';
   });
 
   // ---------- início ----------
+  // Campos de arquivo fixos no <body>, fora do que o render() refaz: no celular a página vai para segundo plano
+  // com o seletor aberto e, na volta, um render (ex.: evento do login do Supabase) apagava o campo antes do "change".
+  if (!document.getElementById('arqXlsm')) document.body.insertAdjacentHTML('beforeend', '<input type="file" id="arqXlsm" hidden><input type="file" id="arqJson" accept=".json,application/json" hidden>');
   E.dados = carregarLocal() || dadosVazios();
   aplicarTema();
   recalcular();
