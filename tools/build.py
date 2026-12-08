@@ -37,3 +37,6 @@ window.addEventListener('DOMContentLoaded', function () {{
 '''
 (raiz/'index.html').write_text(html)
 print(len(html))
+
+# mapa dos arquivos (docs/mapa.md) sempre junto com o build
+subprocess.run(['python3', str(raiz / 'tools' / 'mapa.py')], check=False)
