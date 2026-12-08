@@ -30,6 +30,8 @@ O navegador não pode chamar o Yahoo Finance direto; a função `cotacoes` do se
 Ativo com "Valor manual" (Tesouro, renda fixa) não usa cotação. Ticker diferente no Yahoo: `dados.carteira.yahoo` (ex.: B3 = `WEGE3.SA`, Londres = `CSPX.L`, cripto = `BTC-BRL`).
 
 ## Código
+Mapa dos arquivos (o que cada um faz, funções exportadas, rota da tela): `docs/mapa.md`, refeito a cada `python3 tools/build.py`.
+
 - `src/` — importer.js (lê o .xlsm), cartoes.js (Cartões e conta: ModuloCartoes), engine.js (motor: cascata, Ritmo completo com Projeção e Modelo do Ritmo, custo de vida), app.js (telas), style.css (cores = aba Temas).
 - `python3 tools/build.py` gera o `index.html` (um arquivo só).
 - `npm i xlsx@0.18.5 && node tools/validar.js Gastos.xlsm 2026-12-07` compara o motor com os valores da planilha (Painel_Mensal, Distribuição, Aux_Burndown com a Projeção, faixa do fim do mês, Pago dos cartões, custo de vida).
