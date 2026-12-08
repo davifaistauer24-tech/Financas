@@ -6,7 +6,7 @@
   const r2 = (x) => Math.round((x + Number.EPSILON) * 100) / 100;
   const eqi = (a, b) => String(a || '').trim().toLowerCase() === String(b || '').trim().toLowerCase();
 
-  function ehExterior(C, a) { const m = C.exterior || {}; if (m[a.ticker] !== undefined) return !!m[a.ticker]; if (a.moeda) return a.moeda !== 'BRL'; if (/btc|eth|cripto/i.test(a.ticker + ' ' + a.classe)) return false; if (/internacion|reit/i.test(a.classe)) return true; return /^[A-Z]{2,5}(\.L)?$/.test(String(a.ticker).trim()) && (a.valorManual === '' || a.valorManual === undefined); }
+  function ehExterior(C, a) { const m = C.exterior || {}; if (m[a.ticker] !== undefined) return !!m[a.ticker]; if (/btc|eth|cripto/i.test(a.ticker + ' ' + a.classe)) return false; if (a.moeda) return a.moeda !== 'BRL'; if (/internacion|reit/i.test(a.classe)) return true; return /^[A-Z]{2,5}(\.L)?$/.test(String(a.ticker).trim()) && (a.valorManual === '' || a.valorManual === undefined); }
   function custoRemessa(dados) {
     const R = dados.carteiraRemessas || [];
     for (let k = R.length - 1; k >= 0; k--) if (isFinite(R[k].custoPct) && R[k].custoPct !== null && R[k].custoPct !== '') return Math.max(0, Math.min(0.2, +R[k].custoPct));
