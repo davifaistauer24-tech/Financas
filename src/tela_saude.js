@@ -27,97 +27,124 @@
   }
 
   // ---------- tela ----------
+  const st = { sel: '', cfg: false };
+  const GIF = 'data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==';
+  const r0 = (v) => (v < 0 ? '−R$ ' : 'R$ ') + new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 0 }).format(Math.abs(v));
+  const cl = (f) => Math.max(0, Math.min(1, isFinite(f) ? f : 0));
+  const corDe = (al, neutro) => (neutro ? 'var(--sub)' : al ? 'var(--ruim)' : 'var(--bom)');
+  const ring = (f, cor, mid) => `<svg class="sh-ring" viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="16" class="bg"/><circle cx="20" cy="20" r="16" class="fg" style="stroke:${cor};stroke-dasharray:${(cl(f) * 100.53).toFixed(1)} 100.53"/>${mid ? `<text x="20" y="24" text-anchor="middle">${mid}</text>` : ''}</svg>`;
+  const chip = (t, c) => `<span class="sh-chip ${c || ''}">${t}</span>`;
+  const mini = (rot, val, c) => `<div class="sh-m"><small>${rot}</small><b class="${c || ''}">${val}</b></div>`;
+  const barraH = (rot, f, cor, val, tip, i, marca) => `<div class="sh-bh" data-tip="${tip}"><span class="sh-bl">${rot}</span><div class="sh-bt"><i style="width:${(cl(f) * 100).toFixed(1)}%;background:${cor};animation-delay:${i * 90}ms"></i>${marca !== undefined ? `<u style="left:${(cl(marca) * 100).toFixed(1)}%"></u>` : ''}</div><b>${val}</b></div>`;
+  const vazio = (t, C) => `<p class="sh-vazio">${t}</p>`;
+
+  function itensDe(C, S) {
+    const R = S.reserva, PA = S.parcelas, EV = S.estilo, CA = S.carteira, PO = S.poupanca, LI = S.liberdade, CD = S.cdi, l4 = LI.ok ? LI.linhas.find((x) => x.destaque) || LI.linhas[0] : null;
+    return [
+      { id: 'reserva', rot: 'Reserva', big: R.temRes && R.custoEss > 0 ? n1(R.mesesRes) + ' meses' : '—', sub: 'meta ' + Math.round(S.meta), al: !!R.alerta, f: R.mesesRes / S.meta, neutro: !R.temRes },
+      { id: 'parcelas', rot: 'Parcelas', big: PA.pctPico >= 0 ? Math.round(PA.pctProx * 100) + '% da renda' : '—', sub: PA.pctPico >= 0 ? 'pico ' + Math.round(PA.pctPico * 100) + '%' : 'sem renda', al: !!PA.alerta, f: PA.pctPico / PA.limite, neutro: PA.pctPico < 0 },
+      { id: 'estilo', rot: 'Estilo de vida', big: EV.ok ? 'custo ' + sg(EV.vc) : '—', sub: EV.ok ? 'renda ' + sg(EV.vr) : 'poucos meses', al: !!EV.alerta, f: EV.pc1 || 0, neutro: !EV.ok },
+      { id: 'carteira', rot: 'Carteira', big: CA.tirOk ? p1(CA.tir) + ' a.a.' : '—', sub: CA.tirOk && CA.cdiOk ? 'CDI ' + p1(CA.tirCdi) : 'sem medição', al: !!CA.alerta, f: CA.tirOk && CA.cdiOk && CA.tirCdi > 0 ? CA.tir / CA.tirCdi : 0, neutro: !CA.tirOk },
+      { id: 'poupanca', rot: 'Poupança', big: PO.ok ? Math.round(PO.taxaInv * 100) + '% investido' : '—', sub: 'regra 25%', al: PO.ok && PO.taxaInv < 0.25, f: PO.ok ? PO.taxaInv / 0.25 : 0, neutro: !PO.ok },
+      { id: 'liberdade', rot: 'Liberdade', big: l4 ? Math.round(l4.pct * 100) + '% da meta' : '—', sub: l4 && typeof l4.anos === 'number' ? n1(l4.anos) + ' anos' : 'a 4%', al: false, f: l4 ? l4.pct : 0, neutro: !l4 },
+      { id: 'cdi', rot: 'CDI', big: CD.cdi > 0 ? p2(CD.cdi) : '—', sub: 'sua caixinha ' + Math.round(CD.pct) + '%', al: false, f: 0, neutro: true, mid: '%' }
+    ];
+  }
+
+  function detReserva(C, S) {
+    const R = S.reserva, brl = C.brl, esc = C.esc;
+    if (!R.temRes) return vazio('Nenhuma caixinha marcada como reserva. Marque em Caixinhas e ela aparece aqui.');
+    const nB = Math.max(Math.ceil(S.meta * 1.5), Math.ceil(R.mesesRes) + 1, 6), cheios = Math.floor(R.mesesRes), fr = R.mesesRes - cheios, partes = R.linhas.filter((l) => l.parte > 0).map((l) => ({ n: l.nome, v: l.parte })).concat(R.extra > 0 ? [{ n: 'Outras reservas', v: R.extra }] : []);
+    const PAL = ['#2F6FD0', '#2E8B57', '#C77C12', '#6A4CB8', '#1C8C93', '#C93A64'], tot = partes.reduce((q, x) => q + x.v, 0) || 1;
+    let h = `<div class="sh-blocos">${Array.from({ length: nB }, (_, i) => `<i class="${i < cheios ? 'on' : i === cheios && fr > 0.05 ? 'meio' : ''} ${i === Math.round(S.meta) - 1 ? 'meta' : ''}" style="animation-delay:${i * 45}ms;${i === cheios && fr > 0.05 ? '--f:' + (fr * 100).toFixed(0) + '%' : ''}" data-tip="${i + 1}º mês${i === Math.round(S.meta) - 1 ? ' · meta' : ''}"></i>`).join('')}</div>`;
+    h += `<div class="sh-leg"><span>${n1(R.mesesRes)} de ${Math.round(S.meta)} meses (custo mínimo)</span></div>`;
+    h += `<div class="sh-comp">${partes.map((x, i) => `<i style="flex:${x.v};background:${PAL[i % 6]};animation-delay:${i * 80}ms" data-tip="${esc(x.n)} · ${brl(x.v)}"></i>`).join('')}</div><div class="sh-lg2">${partes.map((x, i) => `<span><i style="background:${PAL[i % 6]}"></i>${esc(x.n)} <b>${r0(x.v)}</b>${R.linhas.find((l) => l.nome === x.n && l.velho) ? ' <em>saldo velho</em>' : ''}</span>`).join('')}</div>`;
+    h += `<div class="sh-ms">${mini('Total', r0(R.total))}${mini('Falta', R.falta > 0 ? r0(R.falta) : 'nada', R.falta > 0 ? 'ruim' : 'ok')}${mini('Custo mínimo', r0(R.custoEss) + '/mês')}${mini('No estilo atual', n1(R.mesesEss) + ' meses')}</div>`;
+    return h;
+  }
+  function detParcelas(C, S) {
+    const PA = S.parcelas;
+    if (!PA.temRenda) return vazio('Sem renda lançada para comparar.');
+    const mx = Math.min(PA.limite * 1.25, Math.max(PA.pctPico * 1.35, 0.08)), perto = PA.limite / mx <= 1;
+    let h = `<div class="sh-cols">${perto ? `<span class="sh-lim" style="bottom:${(PA.limite / mx * 100).toFixed(1)}%"><em>limite ${Math.round(PA.limite * 100)}%</em></span>` : ''}${PA.linhas.map((l, i) => { const f = Math.min(1, (l.pct || 0) / mx), ruim = l.pct !== null && l.pct > PA.limite;
+      return `<div class="sh-col" data-tip="${C.mesCurto(l.mes)} · parcelas ${C.brl(l.parcelas)} · ${l.pct === null ? '—' : Math.round(l.pct * 100) + '% de ' + C.brl(l.renda)}"><span class="v">${l.pct === null ? '' : Math.round(l.pct * 100)}</span><i class="${ruim ? 'ruim' : ''}" style="height:${(f * 100).toFixed(1)}%;animation-delay:${i * 40}ms"></i><small>${C.mesCurto(l.mes).slice(0, 3)}</small></div>`; }).join('')}</div>`;
+    h += `<div class="sh-ms">${mini('Este mês', Math.round(PA.pctProx * 100) + '%')}${mini('Pico', Math.round(PA.pctPico * 100) + '% em ' + C.mesCurto(PA.mesPico), PA.alerta ? 'ruim' : '')}${mini('Já parcelado', r0(PA.total))}</div>`;
+    if (!perto) h += `<div class="sh-leg"><span>escala ampliada · limite de referência ${Math.round(PA.limite * 100)}%, bem longe</span></div>`;
+    return h;
+  }
+  function detEstilo(C, S) {
+    const EV = S.estilo;
+    if (!EV.ok) return vazio('Precisa de 3 meses fechados com renda em cada janela de 12 meses.');
+    const mx = Math.max(EV.c1, EV.c2, EV.r1, EV.r2) * 1.12 || 1;
+    const par = (rot, a, b, cor, v, i) => `<div class="sh-par"><div class="sh-pb">${[[a, 'antes'], [b, 'agora']].map(([x, t], k) => `<div class="sh-pc" data-tip="${rot} · ${t === 'agora' ? 'últimos 12m' : '12m anteriores'} · ${C.brl(x)}/mês"><span class="v">${r0(x)}</span><i class="${t}" style="height:${(x / mx * 100).toFixed(1)}%;background:${cor};animation-delay:${(i * 2 + k) * 90}ms"></i></div>`).join('')}</div><small>${rot}</small></div>`;
+    let h = `<div class="sh-pars">${par('Custo de vida', EV.c2, EV.c1, 'var(--ruim)', 0, 0)}${par('Renda', EV.r2, EV.r1, 'var(--bom)', 0, 1)}</div><div class="sh-leg"><span><i class="ant"></i>12 meses anteriores</span><span><i class="ago"></i>últimos 12 meses</span></div>`;
+    h += `<div class="sh-ms">${mini('Custo', sg(EV.vc), EV.alerta ? 'ruim' : '')}${mini('Renda', sg(EV.vr))}${EV.temIpca ? mini('IPCA 12m', sg(EV.ipca)) : ''}${mini('Custo ÷ renda', EV.pc1 === null ? '—' : Math.round(EV.pc1 * 100) + '%')}</div>`;
+    return h;
+  }
+  function detCarteira(C, S) {
+    const CA = S.carteira;
+    if (!S.temCarteira) return vazio(C.esc(CA.sem));
+    if (!CA.tirOk) return vazio(C.esc(CA.nota || 'Sem dados para medir a TIR.') + ' <a href="#" data-sa="cfg">Abrir premissas</a>');
+    const bs = [['Sua carteira', CA.tir, 'var(--acento)'], CA.cdiOk ? ['CDI', CA.tirCdi, 'var(--sub)'] : null, CA.ipcaOk ? ['IPCA', CA.tirIpca, 'var(--aviso)'] : null].filter(Boolean), mx = Math.max(...bs.map((x) => Math.abs(x[1])), 0.01) * 1.1;
+    let h = bs.map(([r, v, c], i) => barraH(r, Math.abs(v) / mx, v < 0 ? 'var(--ruim)' : c, p1(v), r + ' · ' + p1(v) + ' ao ano', i)).join('');
+    h += `<div class="sh-ms">${CA.real !== null ? mini('Real (acima da inflação)', p1(CA.real), CA.real < 0 ? 'ruim' : 'ok') : ''}${mini('Ganho', r0(CA.ganho))}${mini('Valor hoje', r0(CA.atual))}${CA.cdiOk ? mini('Vs. tudo no CDI', (CA.difCdi < 0 ? '−' : '+') + r0(Math.abs(CA.difCdi)).replace('−', ''), CA.difCdi < 0 ? 'ruim' : 'ok') : ''}</div>`;
+    return h + (CA.nota ? `<p class="sh-nota">${C.esc(CA.nota)}</p>` : '');
+  }
+  function detPoupanca(C, S) {
+    const PO = S.poupanca;
+    if (!PO.ok) return vazio('Sem renda lançada nos últimos 12 meses.');
+    const mx = Math.max(PO.taxa, 0.25, PO.taxaInv) * 1.15;
+    let h = barraH('Investido', PO.taxaInv / mx, PO.taxaInv < 0.25 ? 'var(--ruim)' : 'var(--bom)', Math.round(PO.taxaInv * 100) + '%', 'Aportes ÷ renda', 0, 0.25 / mx) + barraH('Com caixinhas', PO.taxa / mx, 'var(--acento)', Math.round(PO.taxa * 100) + '%', 'Aportes + caixinhas ÷ renda', 1, 0.25 / mx);
+    h += `<div class="sh-leg"><span><u></u>regra: 25% da renda</span></div><div class="sh-ms">${mini('Renda 12m', r0(PO.renda))}${mini('Guardado 12m', r0(PO.poupado))}${mini('Meses', PO.nMeses)}</div>`;
+    return h;
+  }
+  function detLiberdade(C, S) {
+    const LI = S.liberdade;
+    if (!LI.ok) return vazio('Preencha as premissas da Liberdade. <a href="#" data-ir="liberdade">Abrir</a>');
+    let h = LI.linhas.map((l, i) => barraH(l.rot, l.pct, l.destaque ? 'var(--acento)' : 'color-mix(in srgb, var(--acento) 55%, var(--card))', Math.round(l.pct * 100) + '%', 'Retirada ' + l.rot + ' · meta ' + C.brl(l.meta) + (typeof l.anos === 'number' ? ' · ' + n1(l.anos) + ' anos' : ''), i, 1)).join('');
+    return h + `<div class="sh-ms">${LI.linhas.map((l) => mini('Meta a ' + l.rot, r0(l.meta))).join('')}</div><p class="sh-nota"><a href="#" data-ir="liberdade">Abrir a Liberdade financeira</a></p>`;
+  }
+  function detCdi(C, S) {
+    const CD = S.cdi;
+    if (!(CD.cdi > 0)) return vazio('Sem CDI guardado: importe o Gastos.xlsm de novo.');
+    const mx = CD.cdi * 1.1;
+    let h = CD.faixas.map((f, i) => barraH(f.faixa, f.liq / mx, 'var(--acento)', p2(f.liq), 'Líquida após IR de ' + p1(f.ir), i)).join('');
+    return h + `<div class="sh-ms">${mini('CDI hoje', p2(CD.cdi))}${CD.c12ok ? mini('CDI 12m', p2(CD.c12)) : ''}${CD.ipcaOk ? mini('IPCA 12m', p2(CD.ipca)) : ''}</div><p class="sh-nota">Taxa líquida ao ano, para o prazo do dinheiro guardado.</p>`;
+  }
+
+  function cfgBox(C, S) {
+    const P = S.P, R = S.reserva, CD = S.cdi, CA = S.carteira, D = C.E.dados;
+    const c = (rot, campoHtml) => `<label class="sh-c"><span>${rot}</span>${campoHtml}</label>`;
+    return `<section class="sh-cfg"><div class="sh-ct"><b>Premissas</b><button class="sh-x" data-sa="cfg" aria-label="Fechar">×</button></div><div class="sh-cg">
+      ${c('Meta da reserva (meses)', campo('mesesMeta', String(P.mesesMeta).replace('.', ','), '6'))}
+      ${c('Outras reservas (R$)', campo('extra', R.extra ? num2(R.extra) : '', '0'))}
+      ${c('Caixinha rende (% do CDI)', campo('pctCdi', num2(CD.pct), '100'))}
+      ${S.temCarteira ? c('Valor da carteira hoje (R$)', campo('carteiraHoje', num2(CA.atual), '0')) + c('Data-base da carteira', campo('baseData', CA.baseData || '', '', 'date')) + c('Valor na data-base (R$)', campo('baseValor', CA.baseValor ? num2(CA.baseValor) : '', '0')) : ''}
+    </div><small class="sh-ch">Meta: CLT 6 meses, autônomo 12. Data-base só se havia carteira antes do histórico.</small></section>`;
+  }
+
   function tela(C) {
-    const E = C.E, esc = C.esc, brl = C.brl;
+    const E = C.E, esc = C.esc;
     if (!E.res) return '';
     const D = E.dados;
-    let h = '<div class="sl"><a href="#" class="so-mobile" data-ir="mais">‹ Mais</a>';
+    let h = '<div class="sl sh"><a href="#" class="so-mobile" data-ir="mais">‹ Mais</a>';
     if (!D.saude && !D.cdi && !D.carteira) return h + '<h1 class="sl-t">Saúde financeira</h1><div class="msg" data-ir="config">Dados importados antes da Saúde: importe o Gastos.xlsm de novo (Config) para trazer a carteira, o CDI e as premissas.</div></div>';
-    const S = calc(C), R = S.reserva, PA = S.parcelas, EV = S.estilo, CA = S.carteira, CD = S.cdi, LI = S.liberdade, PO = S.poupanca, P = S.P;
-    h += `<h1 class="sl-t">Saúde financeira</h1><div class="det">${esc(S.indicesTxt)}  ·  campos amarelos são seus; CDI e IPCA são os da última importação do Gastos.xlsm</div>`;
-    h += `<div class="kpis sl-kpis" style="margin-top:8px">${S.cards.map(kpi).join('')}</div><div class="sl-grade"><div class="sl-col">`;
-
-    // 1. Reserva de emergência
-    h += '<section class="painel"><h2>Reserva de emergência</h2><div class="sub">meses de custo de vida guardados; só a sua parte</div><div class="rolar"><table><thead><tr><th>Caixinha marcada</th><th>Sua parte hoje</th><th>Saldo do app em</th><th></th></tr></thead><tbody>';
-    if (R.linhas.length) R.linhas.forEach((l) => { h += `<tr><td>${esc(l.nome)}</td><td>${l.parte === null ? '—' : C.brl(l.parte)}</td><td>${l.saldoEm ? C.dataBR(l.saldoEm) : ''}</td><td>${l.nota ? l.nota : l.velho ? '<span class="aviso">saldo velho</span>' : ''}</td></tr>`; });
-    else h += '<tr><td colspan="4">nenhuma caixinha marcada <small>(marque em Caixinhas > Geral)</small></td></tr>';
-    h += '</tbody></table></div><div class="sl-lins">';
-    h += lin('Outras reservas (R$)', campo('extra', R.extra ? num2(R.extra) : '', '0'), 'conta, Tesouro Selic... (você digita)');
-    h += lin('<b>Reserva total</b>', `<b>${brl(R.total)}</b>`);
-    h += lin('Custo de vida hoje (R$/mês)', brl(R.custoMedio), esc(R.notaVida));
-    h += lin('Custo mínimo (R$/mês)', brl(R.custoEss), esc(R.notaMin));
-    h += lin('Meses na média', R.nMeses, 'ajuste em Config > Custo de vida');
-    h += lin('<b>Meses cobertos</b>', `<b class="${R.mesesRes < S.meta ? 'ruim' : ''}">${n1(R.mesesRes)} meses</b>`, 'no custo mínimo (se perder o emprego)');
-    h += lin('Meses no estilo atual', n1(R.mesesEss) + ' meses', 'sem cortar nada');
-    h += lin('Meta (meses)', campo('mesesMeta', String(P.mesesMeta).replace('.', ','), '6'), 'CLT: 6 · autônomo/PJ: 12');
-    h += lin('Falta para a meta', brl(R.falta), esc(R.metaTxt));
-    h += '</div>';
-    if (R.semSaldo) h += `<p class="det">Sem saldo do app (fora da soma): ${esc(R.semSaldo)}</p>`;
-    h += '</section>';
-
-    // 2. Parcelas x renda
-    h += `<section class="painel"><h2>Parcelas x renda</h2><div class="sub">próximos 12 meses: parcelas já lançadas ÷ renda do mês; limite de referência ${(PA.limite * 100).toFixed(0)}%</div><div class="rolar"><table><thead><tr><th>Mês</th><th>Parcelas</th><th>Renda</th><th>% da renda</th></tr></thead><tbody>`;
-    PA.linhas.forEach((l) => { h += `<tr><td>${C.mesCurto(l.mes)}</td><td>${brl(l.parcelas)}</td><td>${brl(l.renda)}</td><td class="${l.pct !== null && l.pct > PA.limite ? 'ruim' : ''}">${l.pct === null ? '—' : Math.round(l.pct * 100) + '%'}</td></tr>`; });
-    h += `</tbody></table></div>${lin('Total já parcelado', brl(PA.total), 'nos 12 meses')}<p class="det">Renda futura: aba Renda; mês sem lançamento repete a última renda.</p></section>`;
-
-    // 3. Inflação do estilo de vida
-    h += `<section class="painel"><h2>Inflação do estilo de vida</h2><div class="sub">médias por mês: últimos 12 meses fechados x os 12 anteriores</div><div class="rolar"><table><thead><tr><th></th><th>Últimos 12m</th><th>12m anteriores</th><th>Variação</th></tr></thead><tbody>
-      <tr><td>Custo de vida (R$/mês)</td><td>${brl(EV.c1)}</td><td>${brl(EV.c2)}</td><td class="${EV.ok && EV.vc > EV.vr + 0.005 ? 'ruim' : ''}">${EV.ok ? sg(EV.vc) : '—'}</td></tr>
-      <tr><td>Renda (R$/mês)</td><td>${brl(EV.r1)}</td><td>${brl(EV.r2)}</td><td>${EV.ok ? sg(EV.vr) : '—'}</td></tr>
-      <tr><td>Custo ÷ renda</td><td>${EV.pc1 === null ? '' : Math.round(EV.pc1 * 100) + '%'}</td><td>${EV.pc2 === null ? '' : Math.round(EV.pc2 * 100) + '%'}</td><td></td></tr>
-      <tr><td>Meses usados</td><td>${EV.n1}</td><td>${EV.n2}</td><td></td></tr>
-      <tr><td>IPCA 12 meses (inflação oficial)</td><td></td><td></td><td>${EV.temIpca ? sg(EV.ipca) : '—'}</td></tr></tbody></table></div><p class="det">${esc(EV.nota)}</p></section>`;
-    h += '</div><div class="sl-col">';
-
-    // 4. Rentabilidade da carteira
-    h += '<section class="painel"><h2>Rentabilidade da carteira</h2><div class="sub">TIR das compras (Carteira_Compras) + valor de hoje, contra CDI e IPCA nas mesmas datas</div>';
-    if (!S.temCarteira) h += `<p class="det">${esc(CA.sem)}</p>`;
-    else {
-      h += '<div class="sl-lins">';
-      h += lin('Data-base', campo('baseData', CA.baseData || '', '', 'date'), 'início da medição (opcional)');
-      h += lin('Valor da carteira na data-base', campo('baseValor', CA.baseValor ? num2(CA.baseValor) : '', '0'), CA.precisaBase ? 'necessário: há posição anterior ao histórico' : 'deixe vazio se a carteira começou no histórico');
-      h += lin('Compras no período', brl(CA.aportes), 'Carteira_Compras');
-      h += lin('Valor de hoje', campo('carteiraHoje', num2(CA.atual), '0'), D.carteira.manual ? 'digitado por você' : 'soma da aba Carteira na importação de ' + C.dataBR(D.carteira.em || '') + ' (o app não tem cotações: digite para atualizar)');
-      if (CA.ganho !== undefined) {
-        h += lin('Ganho (R$)', brl(CA.ganho));
-        h += lin('<b>TIR da carteira (ao ano)</b>', CA.tirOk ? `<b class="${CA.tirRuim ? 'ruim' : ''}">${p1(CA.tir)}</b>` : '—', 'período de ' + CA.dias + ' dias');
-        h += lin('CDI no mesmo período (ao ano)', CA.cdiOk ? p1(CA.tirCdi) : '—', CA.cdiOk ? '' : 'sem CDI do período: importe de novo');
-        h += lin('IPCA no mesmo período (ao ano)', CA.ipcaOk ? p1(CA.tirIpca) : '—');
-        h += lin('TIR real (acima do IPCA)', CA.real !== null ? p1(CA.real) : '—');
-        h += lin('Se tudo tivesse ido para o CDI', CA.cdiOk ? brl(CA.fvCdi) : '—', CA.cdiOk ? 'diferença: ' + (CA.difCdi < 0 ? '−' : '') + brl(Math.abs(CA.difCdi)).replace('−', '') : '');
-      }
-      h += '</div>';
-      if (CA.nota) h += `<p class="det">${esc(CA.nota)}</p>`;
-    }
-    h += '</section>';
-
-    // 5. CDI e taxa das caixinhas
-    h += `<section class="painel"><h2>CDI e taxa das caixinhas</h2><div class="sub">Banco Central (SGS 12); IR regressivo sobre o rendimento</div><div class="sl-lins">`;
-    h += lin('CDI hoje (ao ano)', CD.cdi > 0 ? p2(CD.cdi) : '—', CD.cdi > 0 ? 'taxa de ' + C.dataBR(CD.quando) : 'importe o Gastos.xlsm de novo');
-    h += lin('CDI acumulado 12 meses', CD.c12ok ? p2(CD.c12) : '—');
-    h += lin('IPCA 12 meses', CD.ipcaOk ? p2(CD.ipca) : '—');
-    h += lin('Sua caixinha rende (% do CDI)', campo('pctCdi', num2(CD.pct), '100'), 'ex.: 100, 102, 110');
-    h += '</div><div class="rolar"><table><thead><tr><th>Dinheiro guardado há</th><th>IR</th><th>Líquida a.a.</th></tr></thead><tbody>';
-    CD.faixas.forEach((f) => { h += `<tr><td>${f.faixa}</td><td>${p1(f.ir)}</td><td>${f.liq === null ? '—' : p2(f.liq)}</td></tr>`; });
-    h += '</tbody></table></div><p class="det">Use a líquida na engrenagem de cada caixinha (botão "Pelo CDI") ou na taxa geral (Exibição).</p></section>';
-
-    // 6. Liberdade com 3 taxas de retirada
-    h += '<section class="painel"><h2>Liberdade: taxa de retirada</h2><div class="sub">quanto precisa juntar para viver de renda, por taxa</div>';
-    if (!LI.ok) h += '<p class="det">Preencha as premissas da Liberdade.</p>';
-    else {
-      h += '<div class="rolar"><table><thead><tr><th>Retirada ao ano</th><th>Meta</th><th>% do caminho</th><th>Anos até a meta</th></tr></thead><tbody>';
-      LI.linhas.forEach((l) => { h += `<tr${l.destaque ? ' style="font-weight:700"' : ''}><td>${l.rot}</td><td>${brl(l.meta)}</td><td>${Math.round(l.pct * 100)}%</td><td>${typeof l.anos === 'number' ? n1(l.anos) : '—'}</td></tr>`; });
-      h += `</tbody></table></div><p class="det">4% vem de estudos com 30 anos de retirada (EUA). Aposentadoria cedo e longa: 3,5% é mais seguro.</p><p class="det">${esc(LI.resumo)} · <a href="#" data-ir="liberdade">abrir a Liberdade</a></p>`;
-    }
-    h += '</section>';
-
-    // 7. Poupança
-    h += '<section class="painel"><h2>Poupança</h2><div class="sub">últimos 12 meses fechados: o que ficou guardado ÷ renda</div>';
-    if (!PO.ok) h += '<p class="det">Sem renda lançada nos últimos 12 meses.</p>';
-    else h += '<div class="sl-lins">' + lin('Renda (12 meses)', brl(PO.renda), PO.nMeses + ' meses com renda') + lin('Guardado (12 meses)', brl(PO.poupado), 'investimentos + caixinhas, sem os resgates') +
-      lin('<b>Taxa de investimento</b>', `<b class="${PO.taxaInv < 0.25 ? 'ruim' : ''}">${Math.round(PO.taxaInv * 100)}%</b>`, 'aportes ÷ renda (como o cartão); a sua regra é 25%') + lin('Poupança com caixinhas', Math.round(PO.taxa * 100) + '%', 'aportes + caixinhas (viagem, carro, casa...) ÷ renda') + '</div>';
-    h += '</section></div></div></div>';
-    return h;
+    const S = calc(C), it = itensDe(C, S), al = it.filter((x) => x.al);
+    if (!it.some((x) => x.id === st.sel)) st.sel = (al[0] || it[0]).id;
+    h += `<div class="sh-top"><h1 class="sl-t">Saúde financeira</h1><button class="sh-gear ${st.cfg ? 'on' : ''}" data-sa="cfg" aria-label="Premissas"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button></div>`;
+    if (st.cfg) h += cfgBox(C, S);
+    h += `<section class="sh-hero ${al.length ? 'aten' : 'ok'}"><span class="sh-dot"></span><div><b>${al.length ? al.length + (al.length > 1 ? ' pontos de atenção' : ' ponto de atenção') : 'Tudo em ordem'}</b>${al.length ? `<div class="sh-pend">${al.map((x) => `<button data-sa="sel:${x.id}">${x.rot}</button>`).join('')}</div>` : `<small>${esc(S.indicesTxt)}</small>`}</div></section>`;
+    h += `<div class="sh-tiles">${it.map((x, i) => `<button class="sh-t ${x.id === st.sel ? 'sel' : ''} ${x.al ? 'al' : ''}" data-sa="sel:${x.id}" style="animation-delay:${i * 40}ms">${ring(x.f, corDe(x.al, x.neutro), x.mid)}<span class="sh-tx"><small>${x.rot}</small><b>${esc(x.big)}</b><em>${esc(x.sub)}</em></span></button>`).join('')}</div>`;
+    const cur = it.find((x) => x.id === st.sel), det = { reserva: detReserva, parcelas: detParcelas, estilo: detEstilo, carteira: detCarteira, poupanca: detPoupanca, liberdade: detLiberdade, cdi: detCdi }[st.sel];
+    h += `<section class="sh-det" key="${st.sel}"><div class="sh-dt"><h2>${cur.rot}</h2>${cur.al ? chip('atenção', 'ruim') : chip('ok', 'ok')}</div>${det(C, S)}</section>`;
+    return h + `<img class="pp-gancho" src="${GIF}" onload="TelaSaude.depois()"></div>`;
+  }
+  function depois() { const t = document.querySelector('.sh-t.sel'); if (t && t.scrollIntoView) t.scrollIntoView({ inline: 'center', block: 'nearest' }); }
+  function acao(C, a) {
+    if (a === 'cfg') st.cfg = !st.cfg;
+    else if (a.startsWith('sel:')) st.sel = a.slice(4);
+    else return false;
+    C.render(); return true;
   }
 
   // campos amarelos (change): grava em dados.saude e recalcula
@@ -134,7 +161,7 @@
     return true;
   }
 
-  const api = { tela, resumoConsolidado, entrada, calc };
+  const api = { tela, resumoConsolidado, entrada, calc, acao, depois };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.TelaSaude = api;
 })(typeof window !== 'undefined' ? window : globalThis);
