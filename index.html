@@ -357,6 +357,7 @@ input[type=date].campo-am { width: 140px; }
 <dialog id="dlg"></dialog>
 <script>
 window.addEventListener('DOMContentLoaded', function () {
+window.VERSAO_APP = 'v0.9 · 08/12 00:44 UTC';
 // Importa o Gastos.xlsm (SheetJS) para o formato do app.
 // Funciona no navegador (window.XLSX) e no node (require('xlsx')).
 (function (root) {
@@ -9619,6 +9620,9 @@ window.addEventListener('DOMContentLoaded', function () {
     h += `<section class="painel"><h2>Dados</h2>${E.dados && E.dados.gastos.length ? `<p>${E.dados.gastos.length} gastos e ${E.dados.renda.length} rendas${E.dados.importadoEm ? ' · importado em ' + dataBR(E.dados.importadoEm.slice(0, 10)) : ''}.</p>` : '<p>Nenhum dado ainda.</p>'}
       <div class="seg"><button class="btn pri" id="btImportar">Importar Gastos.xlsm</button><button class="btn" id="btBackup">Baixar backup (.json)</button><button class="btn" id="btRestaurar">Restaurar backup</button></div>
       <p>Importar substitui todos os dados do app pelos da planilha.</p>
+      <p class="det" id="impStatus" style="font-weight:600">${esc(E.impStatus || '')}</p>
+      <p class="det">Se o botão não abrir nada, escolha o arquivo aqui: <input type="file" id="arqXlsm2"></p>
+      <p class="det">Versão do app: ${esc(window.VERSAO_APP || '?')} · leitor do Excel: ${window.XLSX ? 'carregado' : '<b class="ruim">não carregou</b>'}</p>
       ${(() => { const L = backupsLista(); return L.length ? `<p>Cópias automáticas neste aparelho (1 por dia): <select class="campo" id="selBkp">${L.map((b, i) => `<option value="${i}">${dataBR(b.dia)} · ${b.n} gastos</option>`).join('')}</select> <button class="btn" id="btVoltarBkp">Voltar para esta cópia</button></p>` : ''; })()}
       <input type="file" id="arqXlsm" hidden><input type="file" id="arqJson" accept=".json,application/json" hidden></section>`;
     if (E.dados && E.dados.gastos.length) h += '<section class="painel"><h2>Virada do mês</h2><p>Fechamento do mês, "foi gasto?", plano congelado e recalibração do Ritmo.</p><div class="seg"><button class="btn" data-ir="virada">Abrir a Virada do mês</button></div></section><section class="painel"><h2>Caixinhas</h2><p>Saldo do app, aportes (marcar a transferência), Planejar % e gasto pago por caixinha.</p><div class="seg"><button class="btn" data-ir="caixinhas">Abrir as Caixinhas</button></div></section>' + secaoAssinaturas() + secaoPlanejados();
@@ -9731,20 +9735,26 @@ window.addEventListener('DOMContentLoaded', function () {
   }
 
   // ---------- importar / backup ----------
+  function impSt(t) { E.impStatus = t; const el = document.getElementById('impStatus'); if (el) el.textContent = t; }
   async function importarXlsm(arq) {
-    if (!window.XLSX) { aviso('Biblioteca de leitura do Excel não carregou (sem internet?).'); return; }
-    if (E.dados && E.dados.gastos.length && !confirm('Substituir os dados do app pelos da planilha?')) return;
-    aviso('Lendo ' + arq.name + ' (' + Math.round(arq.size / 1024) + ' KB)…');
+    impSt('Arquivo recebido: ' + arq.name + ' (' + Math.round(arq.size / 1024) + ' KB).');
+    if (!window.XLSX) { impSt('O leitor do Excel não carregou (internet ou bloqueio do cdn.jsdelivr.net). Recarregue a página.'); aviso(E.impStatus); return; }
+    if (E.dados && E.dados.gastos.length && !confirm('Substituir os dados do app pelos da planilha?')) { impSt('Importação cancelada.'); return; }
+    impSt('Lendo ' + arq.name + '…'); aviso('Lendo ' + arq.name + ' (' + Math.round(arq.size / 1024) + ' KB)…');
+    await new Promise((r) => setTimeout(r, 60));
     try {
-      const buf = await arq.arrayBuffer();
+      const buf = await arq.arrayBuffer(); impSt('Arquivo lido (' + Math.round(buf.byteLength / 1024) + ' KB). Interpretando a planilha…'); await new Promise((r) => setTimeout(r, 30));
       const d = Importador.importarArrayBuffer(new Uint8Array(buf), XLSX);
       d.atualizadoEm = new Date().toISOString();
       Auto.log(d, 'Importado do xlsm: ' + d.gastos.length + ' gastos, ' + d.renda.length + ' rendas');
       E.dados = d; salvarLocal(); aplicarTema(); recalcular(); agendarEnvio();
       avisoTxt = 'Importado: ' + d.gastos.length + ' gastos, ' + d.renda.length + ' rendas.' + (d.avisos.length ? ' ' + d.avisos.join(' ') : '');
-      E.aba = 'painel'; E.mes = E.hoje.slice(0, 7); render();
-    } catch (e) { console.error(e); aviso('Não consegui ler o arquivo: ' + e.message); }
+      E.aba = 'painel'; E.mes = E.hoje.slice(0, 7); render(); window.scrollTo(0, 0);
+      impSt('Importado em ' + new Date().toLocaleString('pt-BR') + '.');
+    } catch (e) { console.error(e); impSt('Não consegui ler o arquivo: ' + (e && e.message || e)); aviso(E.impStatus); }
   }
+  window.addEventListener('error', (e) => { impSt('Erro: ' + (e.message || e.error)); });
+  window.addEventListener('unhandledrejection', (e) => { impSt('Erro: ' + ((e.reason && e.reason.message) || e.reason)); });
   function baixarBackup() {
     const blob = new Blob([JSON.stringify(E.dados, null, 1)], { type: 'application/json' });
     const a = document.createElement('a');
@@ -9924,7 +9934,7 @@ window.addEventListener('DOMContentLoaded', function () {
       case 'btPlanNovo': abrirPlanejado(null); break;
       case 'btAjustar': ajustarConta(); break;
       case 'btCtSalvar': salvarCartao(); break;
-      case 'btImportar': $('#arqXlsm').click(); break;
+      case 'btImportar': impSt('Abrindo o seletor de arquivos… (se nada abrir, use o campo de arquivo abaixo)'); $('#arqXlsm').click(); break;
       case 'btBackup': baixarBackup(); break;
       case 'btRestaurar': $('#arqJson').click(); break;
       case 'btVoltarBkp': { const b = backupsLista()[+$('#selBkp').value]; if (b && confirm('Voltar os dados para a cópia de ' + dataBR(b.dia) + '? O que mudou depois dela se perde (baixe um backup antes, se quiser).')) { E.dados = b.dados; Auto.log(E.dados, 'Voltou para a cópia automática de ' + b.dia); mudou(); aplicarTema(); } break; }
@@ -9979,6 +9989,7 @@ window.addEventListener('DOMContentLoaded', function () {
     if (ev.target.id === 'ctApp' && ev.target.value.trim()) conferirApp(true);
     if (ev.target.dataset && ev.target.dataset.tema) { const tm = temaAtual(); if (tm.t) { tm.t[ev.target.dataset.tema] = ev.target.value; salvarLocal(); agendarEnvio(); aplicarTema(); render(); } return; }
     if (ev.target.id === 'selTema') { try { localStorage.setItem(CHAVE_TEMA, ev.target.value); } catch (e) { /* */ } aplicarTema(); render(); }
+    if (ev.target.id === 'arqXlsm2' && ev.target.files[0]) { const f = ev.target.files[0]; ev.target.value = ''; importarXlsm(f); return; }
     if (ev.target.id === 'arqXlsm' && ev.target.files[0]) { const f = ev.target.files[0]; ev.target.value = ''; importarXlsm(f); }
     if (ev.target.id === 'arqJson' && ev.target.files[0]) restaurarBackup(ev.target.files[0]);
   });
