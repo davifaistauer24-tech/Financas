@@ -9,25 +9,12 @@
   const pc = (v) => (v == null ? '–' : Math.round(v * 100) + '%');
   const MESES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
   const nm = (k) => MESES[+k.slice(5, 7) - 1] + '/' + k.slice(0, 4);
-  const st = { mes: '', msg: '' };
-  function tela(C) {
-    const E = C.E, esc = C.esc; if (!E.res) return '';
-    const P = mod('Previsao', 'previsao.js'), lista = P.meses(E.dados, E.res);
-    if (!st.mes || !lista.includes(st.mes)) st.mes = lista[0];
-    const s = st.mes ? P.serieMes(E.dados, E.res, st.mes) : null;
-    let h = '<div class="sl"><a href="#" class="so-mobile" data-ir="mais">‹ Mais</a><h1 class="sl-t">Previsão do fim do mês</h1>';
-    if (!s) return h + '<p>Sem dados do mês.</p></div>';
-    h += `<div class="filtros"><select data-pvin="mes">${lista.map((m) => `<option value="${m}"${m === st.mes ? ' selected' : ''}>${nm(m)}</option>`).join('')}</select> <span class="peq">${s.fechado ? 'fechado · gasto final ' + r0(s.final) + ' · modelo testado sem ver o próprio mês' : 'em andamento · meta ' + r0(s.meta)}</span></div>`;
-    const pr = (l) => (l && l.modelo !== false ? l.modelo : l && l.proj);
-    if (!s.fechado) {
-      const u = s.linhas[s.ate - 1], d7 = Math.max(1, s.ate - 5), a7 = s.linhas[d7 - 1];
-      let pulo = 0, dp = 0; for (let d = 2; d <= s.ate; d++) { const a = pr(s.linhas[d - 2]), b = pr(s.linhas[d - 1]); if (a != null && b != null && Math.abs(b - a) > Math.abs(pulo)) { pulo = b - a; dp = d; } }
-      h += `<div class="det"><b>Previsão hoje: ${r0(pr(u))}</b>${u.modelo !== false ? ` · faixa ${r0(u.p10)}–${n0.format(u.p90)}` : ''} · meta ${r0(s.meta)} · gasto até hoje ${r0(u.gasto)}<br>`;
-      h += s.ate > 1 ? `Mudou em ${s.ate - d7} dia(s): ${pr(u) != null && pr(a7) != null ? sg(pr(u) - pr(a7)) + ' (de ' + r0(pr(a7)) + ' no dia ' + d7 + ')' : '—'}` : 'Primeiro dia do mês';
-      h += dp ? ` · maior pulo no mês: ${sg(pulo)} no dia ${dp} (gasto do dia ${r0(s.linhas[dp - 1].gasto - s.linhas[dp - 2].gasto)})` : '';
-      h += '</div>';
-    }
-    h += grafico(s, pr);
+  const st = { mes: '', msg: '' }; let CT = null;
+  const GIF = 'data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==';
+  const pr = (l) => (l && l.modelo !== false ? l.modelo : l && l.proj);
+  const curto = (k) => MESES[+k.slice(5, 7) - 1].slice(0, 3) + '/' + k.slice(2, 4);
+  function detalhes(C, s, lista, P) {
+    const E = C.E, esc = C.esc; let h = '';
     h += '<div class="rolagem"><table><tr><th>Dia</th><th>Gasto até o dia</th><th>Modelo</th><th>Faixa 80%</th><th>Projeção atual</th><th>x meta</th></tr>' +
       s.linhas.slice(0, s.ate).reverse().map((l) => `<tr><td>${l.d}</td><td>${rs(l.gasto)}</td><td>${rs(l.modelo)}</td><td>${l.p10 != null ? n0.format(l.p10) + '–' + n0.format(l.p90) : '–'}</td><td>${rs(l.proj)}${l.freio ? ' ⏸' : ''}</td><td>${s.meta > 0 && pr(l) != null ? pc(pr(l) / s.meta - 1) : '–'}</td></tr>`).join('') + '</table></div>';
     // todos os meses
@@ -49,20 +36,114 @@
     h += `<p>Meses fora do modelo <input size="20" placeholder="ex.: 2026-10;2026-11" data-pvin="fora" value="${esc(E.dados.mesesForaModelo || '')}"> <button data-pv="recal">Recalibrar agora</button>${st.msg ? ' <span class="peq">' + esc(st.msg) + '</span>' : ''}</p><p class="peq">Mês fora continua nas contas; só o modelo deixa de aprender com ele.</p></div>`;
     return h;
   }
-  // gráfico da aba Previsão: gasto até o dia, previsão do modelo com a faixa de 80%, Projeção atual e meta
-  function grafico(s, pr) {
-    const L = s.linhas.slice(0, s.ate), n = s.linhas.length; if (L.length < 2) return '';
-    const vals = []; L.forEach((l) => { [l.gasto, l.p90, pr(l), l.proj].forEach((v) => { if (typeof v === 'number') vals.push(v); }); });
-    if (s.meta > 0) vals.push(s.meta); if (s.fechado && s.final) vals.push(s.final);
-    const W = 340, H = 150, ml = 4, mt = 8, mb = 16, mx = Math.max(...vals, 1) * 1.05;
-    const X = (d) => ml + (d - 1) / Math.max(1, n - 1) * (W - ml - 4), Y = (v) => mt + (1 - v / mx) * (H - mt - mb);
-    const linha = (f, cor, tr) => { let d = ''; L.forEach((l) => { const v = f(l); if (typeof v !== 'number') return; d += (d ? 'L' : 'M') + X(l.d).toFixed(1) + ' ' + Y(v).toFixed(1); }); return d ? `<path d="${d}" fill="none" stroke="${cor}" stroke-width="2"${tr ? ' stroke-dasharray="4 3"' : ''}/>` : ''; };
-    const fx = L.filter((l) => typeof l.p10 === 'number' && typeof l.p90 === 'number');
-    const banda = fx.length > 1 ? `<path d="${fx.map((l, k) => (k ? 'L' : 'M') + X(l.d).toFixed(1) + ' ' + Y(l.p90).toFixed(1)).join('')}${fx.slice().reverse().map((l) => 'L' + X(l.d).toFixed(1) + ' ' + Y(l.p10).toFixed(1)).join('')}Z" fill="var(--acento)" opacity=".12"/>` : '';
-    const hl = (v, cor, t) => (v > 0 ? `<line x1="${ml}" x2="${W - 4}" y1="${Y(v).toFixed(1)}" y2="${Y(v).toFixed(1)}" stroke="${cor}" stroke-dasharray="2 3"/><text x="${W - 6}" y="${(Y(v) - 3).toFixed(1)}" text-anchor="end" font-size="9" fill="${cor}">${t}</text>` : '');
-    const eixo = [1, 10, 20, n].map((d) => `<text x="${X(d).toFixed(1)}" y="${H - 3}" text-anchor="middle" font-size="9" fill="var(--sub)">${d}</text>`).join('');
-    return `<svg viewBox="0 0 ${W} ${H}" style="width:100%;max-width:640px;margin:6px 0" role="img" aria-label="Previsão do fim do mês">${banda}${hl(s.meta, 'var(--aviso)', 'meta ' + r0(s.meta))}${s.fechado ? hl(s.final, 'var(--sub)', 'final ' + r0(s.final)) : ''}${linha((l) => l.proj, 'var(--sub)', true)}${linha(pr, 'var(--acento)')}${linha((l) => l.gasto, 'var(--ruim)')}<text x="${ml + 2}" y="${mt + 8}" font-size="9" fill="var(--sub)">${r0(mx)}</text>${eixo}</svg>
-      <p class="peq">— gasto até o dia · — previsão (faixa de 80% sombreada) · - - Projeção atual</p>`;
+  function tela(C) {
+    const E = C.E; if (!E.res) return ''; CT = C;
+    const P = mod('Previsao', 'previsao.js'), lista = P.meses(E.dados, E.res);
+    if (!st.mes || !lista.includes(st.mes)) st.mes = lista[0];
+    const s = st.mes ? P.serieMes(E.dados, E.res, st.mes) : null;
+    let h = '<div class="sl pv"><a href="#" class="so-mobile" data-ir="mais">‹ Mais</a><h1 class="sl-t">Previsão do mês</h1>';
+    if (!s) return h + '<p>Sem dados do mês.</p></div>';
+    h += `<div class="pp-meses pv-meses">${lista.slice().reverse().map((m) => `<button class="${m === st.mes ? 'sel' : ''}" data-pv="mes:${m}">${curto(m)}</button>`).join('')}</div>`;
+    const u = s.linhas[s.ate - 1], prev = s.fechado ? s.final : pr(u), dm = prev - s.meta;
+    const dentro = dm <= 0.5;
+    if (!s.fechado) {
+      const d7 = Math.max(1, s.ate - 5), a7 = s.linhas[d7 - 1], mud = pr(u) != null && pr(a7) != null && s.ate > 1 ? pr(u) - pr(a7) : null;
+      h += `<div class="pv-hero"><div class="pv-k main"><span class="rot">Previsão para o fim do mês</span><b class="pv-n ${dentro ? 'ok' : 'ruim'}">${r0(prev)}</b><span class="pp-chip ${dentro ? 'ok' : 'ruim'}">${dentro ? r0(-dm) + ' abaixo da meta' : r0(dm) + ' acima da meta'}</span>${u.modelo !== false ? `<small>faixa provável ${r0(u.p10)} a ${r0(u.p90)}</small>` : ''}</div>
+        <div class="pv-k"><span class="rot">Gasto até hoje</span><b>${r0(u.gasto)}</b><div class="pp-tr"><i style="width:${Math.min(100, u.gasto / (s.meta || 1) * 100)}%;background:var(--acento)"></i></div><small>${Math.round(u.gasto / (s.meta || 1) * 100)}% da meta de ${r0(s.meta)}</small></div>
+        <div class="pv-k"><span class="rot">Mudou em ${s.ate - d7} ${s.ate - d7 === 1 ? 'dia' : 'dias'}</span><b class="${mud == null ? '' : mud > 0 ? 'ruim' : 'ok'}">${mud == null ? '—' : sg(mud)}</b><small>${mud == null ? 'primeiros dias' : 'a previsão era ' + r0(pr(a7)) + ' no dia ' + d7}</small></div></div>`;
+    } else {
+      h += `<div class="pv-hero"><div class="pv-k main"><span class="rot">Gasto final de ${nm(s.mes)}</span><b class="pv-n ${dentro ? 'ok' : 'ruim'}">${r0(s.final)}</b><span class="pp-chip ${dentro ? 'ok' : 'ruim'}">${dentro ? r0(-dm) + ' abaixo da meta' : r0(dm) + ' acima da meta'}</span></div>
+        <div class="pv-k"><span class="rot">Previsão no dia 10</span><b>${r0(s.dia10)}</b><small>${s.dia10 ? 'errou ' + Math.round(Math.abs(s.dia10 / s.final - 1) * 100) + '%' : ''}</small></div>
+        <div class="pv-k"><span class="rot">Previsão no dia 20</span><b>${r0(s.dia20)}</b><small>${s.dia20 ? 'errou ' + Math.round(Math.abs(s.dia20 / s.final - 1) * 100) + '%' : ''}</small></div></div>`;
+    }
+    h += `<section class="pp-card"><div class="pp-tt"><h2>${s.fechado ? 'Gasto acumulado no mês' : 'Gasto e caminho até o fim do mês'}</h2></div><div class="pv-g" data-pvg="traj"></div><div class="legenda pv-leg"><span><i class="lg-l" style="background:var(--ruim)"></i>gasto</span>${s.fechado ? '' : '<span><i class="lg-l tr" style="border-color:var(--acento)"></i>caminho previsto</span><span><i class="lg-l" style="background:var(--acento);opacity:.3;height:8px"></i>faixa provável</span>'}<span><i class="lg-l tr" style="border-color:var(--aviso)"></i>meta</span></div></section>`;
+    if (s.linhas.some((l) => l.modelo !== false)) h += `<section class="pp-card"><div class="pp-tt"><h2>Como a previsão foi mudando</h2></div><div class="pv-g" data-pvg="evol"></div></section>`;
+    h += `<section class="pp-card"><div class="pp-tt"><h2>Todos os meses</h2><span class="det">toque para abrir</span></div><div class="pv-g" data-pvg="meses"></div><div class="legenda pv-leg"><span><i class="lg-l" style="background:var(--acento);height:8px"></i>gasto final</span><span><i class="lg-l" style="background:var(--aviso)"></i>previsão no dia 10</span><span><i class="lg-l" style="background:var(--ruim)"></i>previsão no dia 20</span></div></section>`;
+    h += `<details class="pv-det"><summary>Tabela dia a dia, modelo e calibração</summary>${detalhes(C, s, lista, P)}</details>`;
+    return h + `<img class="pp-gancho" alt="" src="${GIF}" onload="TelaPrevisao.depois()"></div>`;
+  }
+  // ---------- gráficos (SVG medido na largura real) ----------
+  const draw = (d) => `pathLength="1" class="pv-draw" style="animation-delay:${d || 0}ms"`;
+  function esq(C, W, H) {
+    const l = 46, r = 12, t = 10, b = 24; return { l, r, t, b, W, H, w: W - l - r, h: H - t - b };
+  }
+  function grades(g, mx, Y, W, r, l) {
+    const passo = mx > 4000 ? 1000 : mx > 1500 ? 500 : mx > 600 ? 200 : 100; let s = '';
+    for (let v = 0; v <= mx; v += passo) s += `<line x1="${l}" x2="${W - r}" y1="${Y(v).toFixed(1)}" y2="${Y(v).toFixed(1)}" stroke="var(--fio)"/><text x="${l - 6}" y="${(Y(v) + 3).toFixed(1)}" text-anchor="end" font-size="10.5" fill="var(--sub)">${n0.format(v)}</text>`;
+    return s;
+  }
+  function gTraj(C, s, alvo) {
+    const W = Math.max(300, alvo.clientWidth || 600), H = W < 480 ? 230 : 290, g = esq(C, W, H), n = s.dias, L = s.linhas;
+    const u = L[s.ate - 1], fim = pr(u), tem = !s.fechado && typeof fim === 'number';
+    const vals = [s.meta, s.final || 0, ...L.slice(0, s.ate).map((l) => l.gasto)]; if (tem) vals.push(fim, u.p90 || 0);
+    const mx = Math.max(...vals, 1) * 1.08, X = (d) => g.l + (d - 1) / (n - 1) * g.w, Y = (v) => g.t + (1 - v / mx) * g.h;
+    let sv = grades(null, mx, Y, W, g.r, g.l);
+    [1, 5, 10, 15, 20, 25, n].filter((d, i, a) => a.indexOf(d) === i && (W > 420 || [1, 10, 20, n].includes(d))).forEach((d) => { sv += `<text x="${X(d).toFixed(1)}" y="${H - 6}" text-anchor="middle" font-size="10.5" fill="var(--sub)">${d}</text>`; });
+    sv += `<line x1="${g.l}" x2="${W - g.r}" y1="${Y(s.meta).toFixed(1)}" y2="${Y(s.meta).toFixed(1)}" stroke="var(--aviso)" stroke-width="1.6" stroke-dasharray="5 4"/><text x="${g.l + 6}" y="${(Y(s.meta) - 5).toFixed(1)}" text-anchor="start" font-size="11" font-weight="700" fill="var(--aviso)">meta ${r0(s.meta)}</text>`;
+    if (s.regua && s.regua < s.meta - 1) sv += `<line x1="${g.l}" x2="${W - g.r}" y1="${Y(s.regua).toFixed(1)}" y2="${Y(s.regua).toFixed(1)}" stroke="var(--sub)" stroke-width="1" stroke-dasharray="2 4"/><text x="${g.l + 6}" y="${(Y(s.regua) - 5).toFixed(1)}" text-anchor="start" font-size="10.5" fill="var(--sub)">sustentável ${r0(s.regua)}</text>`;
+    const A = L.slice(0, s.ate).map((l) => [X(l.d), Y(l.gasto)]);
+    const pts = A.map((p) => p[0].toFixed(1) + ' ' + p[1].toFixed(1));
+    sv += `<defs><linearGradient id="pvg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="var(--ruim)" stop-opacity=".28"/><stop offset="1" stop-color="var(--ruim)" stop-opacity="0"/></linearGradient></defs>`;
+    sv += `<path class="pv-area" d="M${pts.join('L')}L${A[A.length - 1][0].toFixed(1)} ${Y(0).toFixed(1)}L${A[0][0].toFixed(1)} ${Y(0).toFixed(1)}Z" fill="url(#pvg)"/>`;
+    if (tem) {
+      const x0 = X(s.ate), y0 = Y(u.gasto);
+      if (typeof u.p10 === 'number') sv += `<path class="pv-cone" d="M${x0.toFixed(1)} ${y0.toFixed(1)}L${X(n).toFixed(1)} ${Y(u.p90).toFixed(1)}L${X(n).toFixed(1)} ${Y(u.p10).toFixed(1)}Z" fill="var(--acento)" opacity=".16"/>`;
+      const T0 = s.traj && s.traj[n] > u.gasto + 0.5 ? (fim - u.gasto) / (s.traj[n] - u.gasto) : 1;
+      s.cam = (d) => (s.traj && typeof s.traj[d] === 'number' ? u.gasto + (s.traj[d] - u.gasto) * T0 : null);          // o caminho diário, esticado para terminar na previsão do modelo
+      let tr = `M${x0.toFixed(1)} ${y0.toFixed(1)}`; for (let d = s.ate + 1; d <= n; d++) { const v = s.cam(d); if (typeof v === 'number') tr += `L${X(d).toFixed(1)} ${Y(v).toFixed(1)}`; }
+      sv += `<path class="pv-fade" d="${tr}" fill="none" stroke="var(--acento)" stroke-width="2.4" stroke-dasharray="6 5"/>`;
+      sv += `<circle class="pv-pop" cx="${X(n).toFixed(1)}" cy="${Y(fim).toFixed(1)}" r="5.5" fill="var(--card)" stroke="var(--acento)" stroke-width="3"/><text x="${(X(n) - 10).toFixed(1)}" y="${(Y(fim) + 4).toFixed(1)}" text-anchor="end" font-size="12.5" font-weight="800" fill="var(--acento)">${r0(fim)}</text>`;
+      sv += `<line x1="${x0.toFixed(1)}" x2="${x0.toFixed(1)}" y1="${g.t}" y2="${H - g.b}" stroke="var(--sub)" stroke-dasharray="2 3" opacity=".6"/><text x="${x0.toFixed(1)}" y="${H - g.b + 12 + 0}" text-anchor="middle" font-size="10.5" font-weight="800" fill="var(--txt)" dy="12">hoje</text>`;
+    }
+    sv += `<path ${draw(0)} d="M${pts.join('L')}" fill="none" stroke="var(--ruim)" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"/>`;
+    if (s.fechado) sv += `<circle class="pv-pop" cx="${X(n).toFixed(1)}" cy="${Y(s.final).toFixed(1)}" r="5" fill="var(--ruim)"/>`;
+    alvo.innerHTML = `<svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="Gasto acumulado e previsão" style="display:block;overflow:visible;cursor:crosshair">${sv}</svg>`;
+    root.Graf.cursor({ alvo, W, H, x0: g.l, x1: W - g.r, T: g.t, B: g.b, idx: (xs) => Math.max(1, Math.min(n, Math.round(1 + (xs - g.l) / g.w * (n - 1)))),
+      info: (d) => {
+        const l = L[d - 1], fut = d > s.ate, v = fut ? (s.traj && s.traj[d]) : l.gasto;
+        const pts2 = typeof v === 'number' ? [{ y: Y(v), cor: fut ? 'var(--acento)' : 'var(--ruim)' }] : [];
+        return { x: X(d), pts: pts2, html: `<strong>dia ${d}</strong>${fut ? `<div>caminho previsto<b>${r0(v)}</b></div>` : `<div>gasto até o dia<b>${r0(l.gasto)}</b></div>`}<div>meta<b>${r0(s.meta)}</b></div>${!fut && pr(l) != null && l.modelo !== false ? `<div>previsão do dia<b>${r0(pr(l))}</b></div>` : ''}` };
+      } });
+  }
+  function gEvol(C, s, alvo) {
+    const L = s.linhas.slice(0, s.ate).filter((l) => l.modelo !== false); if (L.length < 2) { alvo.innerHTML = ''; return; }
+    const W = Math.max(300, alvo.clientWidth || 600), H = W < 480 ? 190 : 230, g = esq(C, W, H), n = s.dias;
+    const vals = [s.meta, s.final || 0, ...L.map((l) => l.p90 || l.modelo)], mn0 = Math.min(...L.map((l) => l.p10 != null ? l.p10 : l.modelo), s.meta, s.fechado ? s.final : Infinity);
+    const mxv = Math.max(...vals) * 1.05, mnv = Math.max(0, mn0 * 0.9), X = (d) => g.l + (d - L[0].d) / Math.max(1, s.ate - L[0].d) * g.w, Y = (v) => g.t + (1 - (v - mnv) / (mxv - mnv || 1)) * g.h;
+    let sv = ''; const passo = (mxv - mnv) > 2500 ? 500 : (mxv - mnv) > 1000 ? 250 : 100;
+    for (let v = Math.ceil(mnv / passo) * passo; v <= mxv; v += passo) sv += `<line x1="${g.l}" x2="${W - g.r}" y1="${Y(v).toFixed(1)}" y2="${Y(v).toFixed(1)}" stroke="var(--fio)"/><text x="${g.l - 6}" y="${(Y(v) + 3).toFixed(1)}" text-anchor="end" font-size="10.5" fill="var(--sub)">${n0.format(v)}</text>`;
+    const G = root.Graf, fx = L.filter((l) => typeof l.p10 === 'number');
+    if (fx.length > 1) sv += `<path d="${G.faixa(fx.map((l) => [X(l.d), Y(l.p90)]), fx.map((l) => [X(l.d), Y(l.p10)]))}" fill="var(--acento)" opacity=".15"/>`;
+    sv += `<line x1="${g.l}" x2="${W - g.r}" y1="${Y(s.meta).toFixed(1)}" y2="${Y(s.meta).toFixed(1)}" stroke="var(--aviso)" stroke-width="1.6" stroke-dasharray="5 4"/>`;
+    if (s.fechado) sv += `<line x1="${g.l}" x2="${W - g.r}" y1="${Y(s.final).toFixed(1)}" y2="${Y(s.final).toFixed(1)}" stroke="var(--ruim)" stroke-width="1.6"/><text x="${W - g.r}" y="${(Y(s.final) - 5).toFixed(1)}" text-anchor="end" font-size="11" font-weight="700" fill="var(--ruim)">final ${r0(s.final)}</text>`;
+    sv += `<path ${draw(0)} d="${G.suave(L.map((l) => [X(l.d), Y(l.modelo)]))}" fill="none" stroke="var(--acento)" stroke-width="2.6" stroke-linecap="round"/>`;
+    [L[0].d, 10, 20, s.ate].filter((d, i, a) => d >= L[0].d && d <= s.ate && a.indexOf(d) === i).forEach((d) => { sv += `<text x="${X(d).toFixed(1)}" y="${H - 6}" text-anchor="middle" font-size="10.5" fill="var(--sub)">dia ${d}</text>`; });
+    alvo.innerHTML = `<svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="Evolução da previsão" style="display:block;overflow:visible;cursor:crosshair">${sv}</svg>`;
+    G.cursor({ alvo, W, H, x0: g.l, x1: W - g.r, T: g.t, B: g.b, idx: (xs) => { const d = Math.round(L[0].d + (xs - g.l) / g.w * (s.ate - L[0].d)); return Math.max(L[0].d, Math.min(s.ate, d)); },
+      info: (d) => { const l = L.find((x) => x.d === d) || L[0]; return { x: X(l.d), pts: [{ y: Y(l.modelo), cor: 'var(--acento)' }], html: `<strong>dia ${l.d}</strong><div>previsão<b>${r0(l.modelo)}</b></div>${l.p10 != null ? `<div>faixa<b>${r0(l.p10)} a ${r0(l.p90)}</b></div>` : ''}<div>gasto até o dia<b>${r0(l.gasto)}</b></div>`, }; } });
+  }
+  function gMeses(C, alvo) {
+    const P = mod('Previsao', 'previsao.js'), E = C.E, lista = P.meses(E.dados, E.res).slice().reverse(), S = lista.map((m) => P.serieMes(E.dados, E.res, m)).filter(Boolean);
+    if (!S.length) { alvo.innerHTML = ''; return; }
+    const W = Math.max(300, alvo.clientWidth || 600), H = W < 480 ? 200 : 240, g = esq(C, W, H);
+    const mx = Math.max(...S.map((x) => Math.max(x.fechado ? x.final : x.linhas[x.ate - 1].gasto, x.dia10 || 0, x.dia20 || 0, x.meta))) * 1.1, Y = (v) => g.t + (1 - v / mx) * g.h;
+    const bw = g.w / S.length; let sv = grades(null, mx, Y, W, g.r, g.l);
+    S.forEach((x, i) => {
+      const cx = g.l + bw * (i + .5), v = x.fechado ? x.final : x.linhas[x.ate - 1].gasto, sel = x.mes === st.mes, w = Math.min(46, bw * .6);
+      const tip = `${nm(x.mes)}: ${x.fechado ? 'gasto final ' + r0(x.final) : 'em andamento, gasto ' + r0(v)} · meta ${r0(x.meta)}${x.dia10 ? ' · dia 10: ' + r0(x.dia10) : ''}${x.dia20 ? ' · dia 20: ' + r0(x.dia20) : ''}${x.erro != null ? ' · erro médio ' + Math.round(x.erro * 100) + '%' : ''}`;
+      sv += `<g data-pv="mes:${x.mes}" data-tip="${C.esc(tip)}" style="cursor:pointer"><rect x="${(cx - bw / 2).toFixed(1)}" y="${g.t}" width="${bw.toFixed(1)}" height="${g.h}" fill="${sel ? 'var(--acento)' : 'transparent'}" opacity="${sel ? .1 : 0}"/>
+        <rect class="pv-bar" x="${(cx - w / 2).toFixed(1)}" y="${Y(v).toFixed(1)}" width="${w.toFixed(1)}" height="${(Y(0) - Y(v)).toFixed(1)}" rx="4" fill="var(--acento)" opacity="${x.fechado ? (sel ? 1 : .55) : .3}" style="transform-origin:${cx.toFixed(1)}px ${Y(0).toFixed(1)}px;animation-delay:${i * 40}ms"/>
+        <line x1="${(cx - w / 2 - 3).toFixed(1)}" x2="${(cx + w / 2 + 3).toFixed(1)}" y1="${Y(x.meta).toFixed(1)}" y2="${Y(x.meta).toFixed(1)}" stroke="var(--txt)" stroke-width="1.6" opacity=".7"/>
+        ${x.dia10 ? `<circle cx="${(cx - w / 4).toFixed(1)}" cy="${Y(x.dia10).toFixed(1)}" r="3.6" fill="var(--aviso)" stroke="var(--card)" stroke-width="1.2"/>` : ''}${x.dia20 ? `<circle cx="${(cx + w / 4).toFixed(1)}" cy="${Y(x.dia20).toFixed(1)}" r="3.6" fill="var(--ruim)" stroke="var(--card)" stroke-width="1.2"/>` : ''}
+        <text x="${cx.toFixed(1)}" y="${H - 6}" text-anchor="middle" font-size="10.5" ${sel ? 'font-weight="800" fill="var(--txt)"' : 'fill="var(--sub)"'}>${curto(x.mes).slice(0, W < 480 ? 3 : 6)}</text></g>`;
+    });
+    alvo.innerHTML = `<svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="Todos os meses" style="display:block;overflow:visible">${sv}</svg>`;
+  }
+  function depois() {
+    if (!CT) return; const E = CT.E, P = mod('Previsao', 'previsao.js'), s = P.serieMes(E.dados, E.res, st.mes);
+    const q = (k) => document.querySelector(`[data-pvg="${k}"]`); if (!s) return;
+    if (q('traj')) gTraj(CT, s, q('traj')); if (q('evol')) gEvol(CT, s, q('evol')); if (q('meses')) gMeses(CT, q('meses'));
+    const sel = document.querySelector('.pv-meses .sel'); if (sel && sel.parentNode) sel.parentNode.scrollLeft = sel.offsetLeft - sel.parentNode.clientWidth / 2 + sel.offsetWidth / 2;
   }
   function entrada(C, el) {
     if (el.dataset.pvin === 'mes') { st.mes = el.value; C.render(); }
@@ -73,6 +154,6 @@
     if (v === 'recal') { const r = mod('Modelo', 'modelo.js').recalibrar(C.E.dados, C.E.hoje); if (r.ok) { C.E.dados.modeloRitmo = r.modelo; st.msg = 'Recalibrado: vencedores ' + r.vencedores.map((m) => mod('Modelo', 'modelo.js').NOMES[m]).join(' · ') + '.'; } else st.msg = 'Não deu: ' + r.motivo; C.mudou(); return true; }
     return false;
   }
-  const api = { tela, entrada, acao };
+  const api = { tela, entrada, acao, depois };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.TelaPrevisao = api;
 })(typeof window !== 'undefined' ? window : globalThis);
