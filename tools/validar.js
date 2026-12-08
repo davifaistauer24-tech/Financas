@@ -694,3 +694,34 @@ console.log('cartão ritmo', JSON.stringify(res.ritmo.cartao));
   console.log('Aporte: invariantes (soma = aporte + rendimentos, mínimo),', f, 'falhas |', r.nAtivos, 'ativos, sobra', r.sobra); }
 // Pode gastar a mais × Projeção!Z13:Z15 (gravados 0 em 07/12: falta dinheiro no plano)
 { const Pj = require('../src/projecao.js'); const p = Pj.calcular(dados, res); const f = (p.podeP25 !== 0 ? 1 : 0) + (p.podeP50 !== 0 ? 1 : 0) + (Math.round(p.podeMes) !== 0 ? 1 : 0); console.log('Pode gastar a mais: 3 comparações,', f, 'diferenças'); }
+// Correlação calculada no app (Cotacoes.correlacao) × aba Carteira_Correlacao, usando os preços em R$ que a planilha guarda (BH:...)
+{ const Q = require('../src/cotacoes.js'), ws = wb.Sheets['Carteira_Correlacao'];
+  if (ws && dados.carteira && dados.carteira.correlacao) {
+    const rows = XLSX.utils.sheet_to_json(ws, { header: 1, raw: true, defval: null, range: XLSX.utils.decode_range(ws['!ref']).s.r });
+    const c0 = XLSX.utils.decode_range(ws['!ref']).s.c, col = (j) => 59 - c0 + j;      // BH = coluna 60 (índice 59)
+    const ih = rows.findIndex((r) => r[col(0)] === 'Mês'), hist = {};
+    if (ih >= 0) {
+      const dt = rows.slice(ih + 1).filter((r) => typeof r[col(0)] === 'number');
+      for (let j = 5; rows[ih][col(j)]; j++) { const t = String(rows[ih][col(j)]); const m = [], cc = []; dt.forEach((r) => { if (typeof r[col(j)] === 'number') { const d = new Date(Math.round((r[col(0)] - 25569) * 864e5)); m.push(d.toISOString().slice(0, 7)); cc.push(r[col(j)]); } }); hist[t] = { moeda: 'BRL', m, c: cc }; }
+      const ref = dados.carteira.correlacao, D2 = JSON.parse(JSON.stringify(dados)); D2.carteira.yahoo = {}; D2.carteira.ativos.forEach((a) => { D2.carteira.yahoo[a.ticker] = a.ticker; });
+      const c = Q.correlacao(D2, hist, hoje); let f = 0, n = 0;
+      const cmp = (a, b) => { n++; if (a === null || b === null ? a !== b : Math.abs(a - b) > 1e-6) f++; };
+      c.resumo.forEach((x, i) => cmp(x.v, ref.resumo[i].v));
+      c.ativos.forEach((a) => { const r = ref.ativos.find((x) => x.ativo === a.ativo); if (!r) { f++; return; } cmp(a.vol, r.vol); cmp(a.corr, r.corr); cmp(a.peso, r.peso); cmp(a.meses, r.meses); cmp(a.saltos, r.saltos); });
+      c.matCls.forEach((l, i) => l.forEach((v, j) => cmp(v, ref.matCls[i][j])));
+      (dados.carteira.classes || []).forEach((k) => { const i = c.classes.indexOf(k.classe); if (i >= 0 && k.risco !== null) cmp(c.parteRisco[i], k.risco); });
+      console.log('Correlação (app × planilha):', n, 'comparações,', f, 'diferenças |', c.periodo);
+    }
+  } }
+// Previsão dos meses fechados (modelo sem ver o próprio mês) × aba Previsão (Todos os meses: final, dia 10, dia 20)
+{ const P = require('../src/previsao.js'), ws = wb.Sheets['Previsão'], rows = ws ? XLSX.utils.sheet_to_json(ws, { header: 1, raw: true, defval: null }) : [];
+  const c0 = ws ? XLSX.utils.decode_range(ws['!ref']).s.c : 0, ih = rows.findIndex((r) => r.includes('Previsão dia 10')); let f = 0, n = 0;
+  if (ih >= 0) { const j = rows[ih].indexOf('Gasto final'); const MES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
+    for (let i = ih + 1; i < rows.length && rows[i][j - 1]; i++) { const t = String(rows[i][j - 1]).split('/'); const mes = t[1] + '-' + String(MES.indexOf(t[0]) + 1).padStart(2, '0'); const s = P.serieMes(dados, res, mes); if (!s || !s.fechado) continue;
+      [[s.final, rows[i][j]], [s.dia10, rows[i][j + 1]], [s.dia20, rows[i][j + 2]]].forEach(([a, b]) => { n++; if (typeof b !== 'number' || Math.abs(a - b) > 0.01) { f++; console.log('DIF previsão', mes, a, b); } }); } }
+  console.log('Previsão dos meses fechados:', n, 'comparações,', f, 'diferenças (erro médio difere ~0,1 ponto: dias congelados no histórico da planilha)'); }
+// Gastos e receitas do semestre (ModuloGrafico3D) × Aux_Burndown!N:P
+{ const ws = wb.Sheets['Aux_Burndown'], MES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro']; let f = 0, n = 0;
+  const gs = {}, rc = {}; res.distribuicao.forEach((x) => { if (x.mes) gs[x.mes] = (gs[x.mes] || 0) + x.valor; }); res.base.r.forEach((x) => { if (x.ok) rc[x.mes] = (rc[x.mes] || 0) + x.valor; });
+  for (let r = 2; ws && ws['N' + r]; r++) { const m = hoje.slice(0, 4) + '-' + String(MES.indexOf(String(ws['N' + r].v)) + 1).padStart(2, '0'); [[gs[m] || 0, ws['O' + r].v], [rc[m] || 0, ws['P' + r].v]].forEach(([a, b]) => { n++; if (Math.abs(a - b) > 0.01) { f++; console.log('DIF semestre', m, a, b); } }); }
+  console.log('Semestre (gasto × receita):', n, 'comparações,', f, 'diferenças'); }

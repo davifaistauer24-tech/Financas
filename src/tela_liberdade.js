@@ -25,6 +25,17 @@
     for (let x = 0; x <= xmax + 1e-9; x += passo) g += `<text x="${px(x).toFixed(1)}" y="${H - MB + 14}" text-anchor="middle" font-size="10" fill="var(--sub)">${fx(x)}</text>`;
     return { g, px, py };
   }
+  function graficoMC(C, M) {
+    const W = 640, H = 260, l = 46, r = 10, tp = 10, b = 24, n = M.bandas.length - 1, mx = Math.max(M.meta * 1.6, 1) || 1;
+    const px = (i) => l + (W - l - r) * i / n, py = (v) => tp + (H - tp - b) * (1 - Math.min(v, mx) / mx);
+    const area = (a, c) => 'M' + M.bandas.map((x, i) => px(i).toFixed(1) + ',' + py(x.p[a]).toFixed(1)).join('L') + 'L' + M.bandas.slice().reverse().map((x, i) => px(n - i).toFixed(1) + ',' + py(x.p[c]).toFixed(1)).join('L') + 'Z';
+    let g = `<path d="${area(1, 5)}" fill="var(--acento)" opacity=".15"/><path d="${area(2, 4)}" fill="var(--acento)" opacity=".25"/>`;
+    g += `<polyline fill="none" stroke="var(--txt)" stroke-width="1.6" points="${M.bandas.map((x, i) => px(i).toFixed(1) + ',' + py(x.p[3]).toFixed(1)).join(' ')}"/>`;
+    if (M.meta > 0) g += `<line x1="${l}" x2="${W - r}" y1="${py(M.meta)}" y2="${py(M.meta)}" stroke="var(--sub)" stroke-dasharray="5 4"/>`;
+    for (let a = 0; a <= M.anos; a += 5) g += `<text x="${px(a * 4)}" y="${H - 6}" font-size="11" fill="var(--sub)" text-anchor="middle">${M.ano0 + a}</text>`;
+    for (let k = 0; k <= 4; k++) { const v = mx * k / 4; g += `<text x="${l - 4}" y="${py(v) + 4}" font-size="11" fill="var(--sub)" text-anchor="end">${kmil(v)}</text>`; }
+    return `<svg class="lb-graf" viewBox="0 0 ${W} ${H}" role="img" aria-label="Monte Carlo da meta">${g}</svg>`;
+  }
   function graficoMarcos(C, Mc) {
     if (!Mc.curva.length) return '<p class="det">Sem aporte nem retorno para desenhar a curva.</p>';
     const E = eixos(Mc.anosTopo, Mc.topo, (x) => String(Math.round(x)), (y) => kmil(y), Math.max(1, Math.ceil(Mc.anosTopo / 8)));
@@ -78,6 +89,10 @@
       <label>aporte (R$/mês; vazio = o das premissas) ${campo('mAporte', ev(m.aporte) ? txtNum(m.aporte) : '', txtNum(L.aporte))}</label>
       <label>mostrar até <select class="campo-am" data-lbin="mAte"><option${m.ate !== '5 milhões' ? ' selected' : ''}>1 milhão</option><option${m.ate === '5 milhões' ? ' selected' : ''}>5 milhões</option></select></label></div>
       <div class="rolar"><table><thead><tr><th>Marco</th><th>Anos desde o zero</th><th>Trecho</th></tr></thead><tbody>${Mc.pontos.map((x) => `<tr><td>${x.rotulo}</td><td>${n1(x.anos)}</td><td>${x.anos === null ? '—' : n1(x.trecho)}</td></tr>`).join('')}</tbody></table></div></section>`;
+
+    // Monte Carlo da meta
+    { const cr = D.carteira && D.carteira.correlacao, vr = cr && cr.resumo.find((x) => /^Volatilidade da carteira/.test(x.k)), M = L.meta > 0 ? Lb.monteCarlo(L, p.ret, vr ? vr.v : 0, E.hoje) : null;
+      if (M) h += `<section class="painel"><h2>Monte Carlo da meta</h2><div class="sub">${Math.round(M.chega * 100)}% dos ${M.nSim} cenários chegam a ${brl(M.meta)} até ${M.ano0 + M.anos}${M.anoMed ? ' · mediana chega em ' + M.anoMed : ''} · volatilidade ${(M.vol * 100).toFixed(0)}%${vr ? '' : ' (padrão; importe a Correlação)'}</div>${graficoMC(C, M)}<div class="det">faixas: 10–90% e 25–75% dos cenários; linha = mediana; tracejado = meta.</div></section>`; }
 
     h += '<div class="sl-grade"><div class="sl-col">';
     // premissas

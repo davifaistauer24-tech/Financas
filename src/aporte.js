@@ -6,7 +6,7 @@
   const r2 = (x) => Math.round((x + Number.EPSILON) * 100) / 100;
   const eqi = (a, b) => String(a || '').trim().toLowerCase() === String(b || '').trim().toLowerCase();
 
-  function ehExterior(C, a) { const m = C.exterior || {}; if (m[a.ticker] !== undefined) return !!m[a.ticker]; if (/btc|eth|cripto/i.test(a.ticker + ' ' + a.classe)) return false; if (/internacion|reit/i.test(a.classe)) return true; return /^[A-Z]{2,5}(\.L)?$/.test(String(a.ticker).trim()) && (a.valorManual === '' || a.valorManual === undefined); }
+  function ehExterior(C, a) { const m = C.exterior || {}; if (m[a.ticker] !== undefined) return !!m[a.ticker]; if (a.moeda) return a.moeda !== 'BRL'; if (/btc|eth|cripto/i.test(a.ticker + ' ' + a.classe)) return false; if (/internacion|reit/i.test(a.classe)) return true; return /^[A-Z]{2,5}(\.L)?$/.test(String(a.ticker).trim()) && (a.valorManual === '' || a.valorManual === undefined); }
   function custoRemessa(dados) {
     const R = dados.carteiraRemessas || [];
     for (let k = R.length - 1; k >= 0; k--) if (isFinite(R[k].custoPct) && R[k].custoPct !== null && R[k].custoPct !== '') return Math.max(0, Math.min(0.2, +R[k].custoPct));
@@ -118,6 +118,9 @@
   // grava o plano (para os botões "Aportar") e devolve o nome
   function guardarPlano(dados, res, p, hoje) {
     const nome = 'Aporte ' + hoje;
+    // GravarRendimentosPlano: rendimentos usados por este plano (substitui se já tinha)
+    dados.carteiraRendimentos = (dados.carteiraRendimentos || []).filter((r) => r.aporte !== nome);
+    if ((+p.rendBR || 0) || (+p.rendUS || 0)) dados.carteiraRendimentos.push({ aporte: nome, rendBR: +p.rendBR || 0, rendUS: +p.rendUS || 0 });
     dados.carteiraPlano = { nome, criado: hoje, linhas: res.linhas.map((l) => ({ ...l, feito: false })), rendBR: +p.rendBR || 0, rendUS: +p.rendUS || 0, extValor: res.extValor, extEnviar: res.extEnviar, sobra: res.sobra, semRemessa: res.semRemessa };
     return nome;
   }
@@ -163,8 +166,24 @@
     if (!(enviado > 0) || !(recebidoUsd > 0)) return 'Informe o enviado (R$) e o recebido (US$).';
     if (!(comercial > 0)) return 'Sem a cotação do dólar (Câmbio).';
     const efetivo = enviado / recebidoUsd, custoR = enviado - recebidoUsd * comercial;
-    (dados.carteiraRemessas = dados.carteiraRemessas || []).push({ data, enviado: r2(enviado), recebidoUsd: r2(recebidoUsd), cambioEfetivo: Math.round(efetivo * 1e4) / 1e4, cambioComercial: comercial, custoR: r2(custoR), custoPct: Math.round(custoR / enviado * 1e4) / 1e4, aporte: dados.carteiraPlano ? dados.carteiraPlano.nome : '' });
+    const P = dados.carteiraPlano, plano = P ? P.nome : '';
+    (dados.carteiraRemessas = dados.carteiraRemessas || []).push({ aporte: plano, data, enviado: r2(enviado), recebidoUsd: r2(recebidoUsd), cambioEfetivo: Math.round(efetivo * 1e4) / 1e4, cambioComercial: comercial, custoR: r2(custoR), custoPct: Math.round(custoR / enviado * 1e4) / 1e4, aporte: dados.carteiraPlano ? dados.carteiraPlano.nome : '' });
+    if (plano) ajustarExteriorAoRecebido(dados, plano, comercial);
     return '';
+  }
+  // AjustarExteriorAoRecebido: compras pendentes no exterior do plano passam a somar o que chegou
+  // ((US$ recebidos no plano + US$ parados) × dólar comercial − já comprado no exterior no plano). Devolve true se ajustou.
+  function ajustarExteriorAoRecebido(dados, plano, comercial) {
+    const P = dados.carteiraPlano, C = dados.carteira; if (!P || P.nome !== plano) return false;
+    const ext = (tk) => { const a = C.ativos.find((x) => eqi(x.ticker, tk)); return !!a && ehExterior(C, a); };
+    let chegou = (dados.carteiraRemessas || []).filter((r) => r.aporte === plano).reduce((t, r) => t + (+r.recebidoUsd || 0) * comercial, 0) + (dados.carteiraRendimentos || []).filter((r) => r.aporte === plano).reduce((t, r) => t + (+r.rendUS || 0), 0) * comercial;
+    const ja = (dados.carteiraCompras || []).filter((c) => c.aporte === plano && ext(c.ticker)).reduce((t, c) => t + (+c.valor || 0), 0);
+    const pend = P.linhas.filter((l) => !l.feito && l.aporte > 0 && ext(l.ticker));
+    const tot = pend.reduce((t, l) => t + l.aporte, 0), alvo = chegou - ja;
+    if (!(tot > 0) || !(alvo > 0)) return false;
+    const f = alvo / tot;
+    pend.forEach((l) => { l.aporte = r2(l.aporte * f); if (l.preco > 0 && !l.inteiro) { l.qtd = Math.round(l.aporte / l.preco * 1e4) / 1e4; l.comprar = String(l.qtd); } });
+    P.ajustadoExterior = true; return true;
   }
 
   // Notas dos ativos (questionário Ação/FII): nota = 2 × Sim − nº de perguntas
@@ -181,6 +200,6 @@
     C.ativos.forEach((a) => { if (eqi(a.ticker, ticker)) a.nota = 2 * sim - n; });
     return '';
   }
-  const api = { ativosComQuestionario, perguntasDe, salvarRespostas, calcular, guardarPlano, pendentes, limparPlano, aportar, sincronizarGastos, registrarRemessa, ehExterior, custoRemessa, encherClasse };
+  const api = { ativosComQuestionario, perguntasDe, salvarRespostas, calcular, guardarPlano, pendentes, limparPlano, aportar, sincronizarGastos, registrarRemessa, ajustarExteriorAoRecebido, ehExterior, custoRemessa, encherClasse };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Aporte = api;
 })(typeof window !== 'undefined' ? window : globalThis);

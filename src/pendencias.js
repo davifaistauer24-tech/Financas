@@ -1,0 +1,49 @@
+// Pendências e conferência (porte de ModuloResumo.DadosGastos/ResolverPendencias e ModuloVerificar.Conferir,
+// só o que vale fora do Excel) + números do Início (ModuloInicio/ModuloResumo).
+(function (root) {
+  'use strict';
+  const mod = (nome, arq) => (typeof module !== 'undefined' && module.exports ? require('./' + arq) : root[nome]);
+  const somaMes = (k, n) => { const t = +k.slice(0, 4) * 12 + (+k.slice(5, 7) - 1) + n; return Math.floor(t / 12) + '-' + String((t % 12) + 1).padStart(2, '0'); };
+  const FORMAS_OK = (f) => ['', 'Dinheiro', 'PIX', 'Assinatura', 'Reserva', 'Investimento'].includes(f) || f.startsWith('Cartão');
+  const nomes = (l, max) => l.slice(0, max || 4).join(', ') + (l.length > (max || 4) ? '…' : '');
+  const br = (iso) => iso.slice(8, 10) + '/' + iso.slice(5, 7);
+  function conferir(dados, res, hoje) {
+    const B = res.base.g, G = mod('Virada', 'virada.js').criarGrupos(dados), mesA = hoje.slice(0, 7), mesP = somaMes(mesA, -1), itens = [];
+    const add = (tipo, txt, ir, n) => itens.push({ tipo, txt, ir: ir || '', n: n || 0 });
+    let l = B.filter((b) => b.ok && !FORMAS_OK(b.forma)).map((b) => b.desc + ' ' + br(b.data) + ' (' + b.forma + ')');
+    l.length ? add('erro', l.length + ' com forma de pagamento desconhecida: ' + nomes(l), 'lancamentos', l.length) : add('ok', 'Formas de pagamento conhecidas');
+    l = B.filter((b) => !b.ok && (String(b.desc).trim() || b.valor)).map((b) => 'linha ' + (b.idx + 1) + (b.desc ? ' (' + b.desc + ')' : ''));
+    l.length ? add('erro', l.length + ' linha(s) fora de todas as contas (data inválida ou sem descrição): ' + nomes(l), 'lancamentos', l.length) : add('ok', 'Nenhuma linha com data inválida');
+    const lim = new Date(Date.parse(hoje) - 60 * 864e5).toISOString().slice(0, 10), vis = new Set(); l = [];
+    B.forEach((b) => { if (b.ok && b.tipo === 'Consumo' && !b.parcela && b.status !== 2 && b.data >= lim && b.valor > 0) { const k = b.data + '|' + b.desc.trim().toLowerCase() + '|' + b.valor.toFixed(2); if (vis.has(k)) l.push(b.desc + ' ' + br(b.data) + ' R$ ' + b.valor.toFixed(2).replace('.', ',')); else vis.add(k); } });
+    const nRep = l.length; nRep ? add('aviso', nRep + ' possível(is) lançamento(s) repetido(s) (mesmo dia, descrição e valor): ' + nomes(l), 'lancamentos', nRep) : add('ok', 'Nenhum lançamento repetido nos últimos 60 dias');
+    l = B.filter((b) => b.ok && b.status === 2 && b.data < hoje).map((b) => b.desc + ' ' + br(b.data));
+    const nProv = l.length; nProv ? add('aviso', nProv + (nProv === 1 ? ' gasto planejado passou' : ' gastos planejados passaram') + ' da data (foi gasto?): ' + nomes(l), 'virada', nProv) : add('ok', 'Nenhuma provisão vencida');
+    const sg = [], sp = [];
+    B.forEach((b) => { if (b.ok && (b.mes === mesA || b.mes === mesP) && b.status !== 2 && (b.tipo === 'Consumo' || b.tipo === 'Assinatura')) { const g = G.grupoDe(b.desc, b.obs); if (!g || g === 'Sem grupo') sg.push(b.desc); if (b.natureza === 'Pendente') sp.push(b.desc + ' ' + br(b.data)); } });
+    sg.length ? add('aviso', sg.length + ' sem grupo: ' + nomes(sg), 'estrat', sg.length) : add('ok', 'Todo consumo de ' + mesP + ' e ' + mesA + ' tem grupo');
+    sp.length ? add('aviso', sp.length + ' sem Precisava?: ' + nomes(sp), 'lancamentos:prec', sp.length) : add('ok', 'Todo consumo de ' + mesP + ' e ' + mesA + ' tem Precisava?');
+    const ac = mod('Acertos', 'acertos.js').semGasto(dados);
+    if (ac.length) add('aviso', ac.length + (ac.length === 1 ? ' acerto' : ' acertos') + ' sem gasto: ' + nomes(ac.map((a) => a.desc)), 'acertos', ac.length);
+    // (192) grupo acima do típico no mês: 1,2× a média dos 3 meses anteriores e +R$ 100
+    const tot = {}; B.forEach((b) => { if (b.ok && b.tipo === 'Consumo' && b.status === 0 && b.mes >= somaMes(mesA, -3)) { const g = G.grupoDe(b.desc, b.obs) || 'Sem grupo'; tot[g] = tot[g] || {}; tot[g][b.mes] = (tot[g][b.mes] || 0) + b.valor; } });
+    const alto = Object.keys(tot).filter((g) => { const m = [1, 2, 3].map((k) => tot[g][somaMes(mesA, -k)] || 0), med = (m[0] + m[1] + m[2]) / 3, v = tot[g][mesA] || 0; return med > 0 && v > med * 1.2 && v - med > 100; });
+    if (alto.length) add('info', 'Acima do típico no mês: ' + alto.map((g) => g + ' R$ ' + Math.round(tot[g][mesA])).join(', '), 'estrat');
+    const nErros = itens.filter((x) => x.tipo === 'erro').length;
+    return { itens, nErros, nRep, nProv, semGrupo: sg.length, semPrec: sp.length, semAc: ac.length, total: nErros + nRep + nProv + sg.length + sp.length + ac.length };
+  }
+  // números do Início (ModuloResumo)
+  function resumo(dados, res, hoje) {
+    const out = {}, mesA = hoje.slice(0, 7), mesP = somaMes(mesA, -1), B = res.base.g;
+    try { const L = mod('Liberdade', 'liberdade.js').calcular(dados, res, hoje); out.liberdade = !(L.meta > 0) ? { txt: 'preencha as premissas', alerta: true } : { txt: Math.round(L.pct * 100) + '%' + (L.pct >= 1 ? ' · chegou!' : isFinite(L.anos) ? ' · ' + L.anos.toFixed(1).replace('.', ',') + ' anos (' + L.anoFI + ')' : '') }; } catch (e) { out.liberdade = { txt: '—' }; }
+    const C = dados.carteira; if (C && C.ativos) { const P = dados.carteiraPlano; let t = 'R$ ' + Math.round(C.ativos.reduce((s, a) => s + (+a.valor || 0), 0)).toLocaleString('pt-BR'), al = false; if (P && P.linhas.length) { const f = P.linhas.filter((x) => !x.feito).length; if (f) { t += ' · faltam ' + f + ' de ' + P.linhas.length; al = true; } else t += ' · aporte ✓'; } out.carteira = { txt: t, alerta: al }; }
+    try { const D = mod('Desejos', 'desejos.js').calcular(dados, res, hoje); const lib = D.linhas.filter((x) => x.situacao === 'Liberado'), esp = D.linhas.filter((x) => x.situacao === 'Esperando').length, cabe = lib.filter((x) => String(x.cabe).startsWith('cabe')).length;
+      out.desejos = { txt: !lib.length && !esp ? 'lista vazia' : !lib.length ? esp + ' esperando' : lib.length + (lib.length === 1 ? ' liberado, ' : ' liberados, ') + cabe + (cabe === 1 ? ' cabe' : ' cabem') + ' · ' + esp + ' esperando' }; } catch (e) { out.desejos = { txt: '—' }; }
+    let aA = 0, aP = 0, nA = 0; B.forEach((b) => { if (b.ok && b.tipo === 'Assinatura') { if (b.mes === mesA) { aA += b.valor; nA++; } else if (b.mes === mesP) aP += b.valor; } });
+    const dif = Math.round(aA - aP); out.assinaturas = { txt: 'R$ ' + Math.round(aA).toLocaleString('pt-BR') + '/mês (' + nA + ')' + (aP > 0 && dif ? ' · ' + (dif > 0 ? '+' : '−') + 'R$ ' + Math.abs(dif) + ' x mês passado' : ''), alerta: aP > 0 && dif > 0 };
+    const pm = (res.painel || []).find((x) => x.mes === mesA); if (pm) out.livre = { txt: 'R$ ' + Math.round(pm.sobra).toLocaleString('pt-BR'), alerta: pm.sobra < 0 };
+    return out;
+  }
+  const api = { conferir, resumo };
+  if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Pendencias = api;
+})(typeof window !== 'undefined' ? window : globalThis);

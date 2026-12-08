@@ -303,9 +303,10 @@
 
     // Assinaturas (cadastro): Nome | Frequência | Ativa? | Dia | | Essencial?
     const assinaturas = [];
-    linhas(aba('Assinaturas_Cadastro'), XLSX).slice(1).forEach((r) => {
+    const assL = linhas(aba('Assinaturas_Cadastro'), XLSX), assH = (assL[0] || []).map((x) => txt(x).trim().toLowerCase()), cIc = assH.indexOf('ícone (grade)'), cCo = assH.indexOf('cor (grade)');
+    assL.slice(1).forEach((r) => {
       const nome = txt(r[0]).trim();
-      if (nome) assinaturas.push({ nome, frequencia: txt(r[1]), ativa: txt(r[2]).trim() === 'Sim', dia: num(r[3]), inicio: mesTexto(r[4]), essencial: txt(r[5]).trim() });
+      if (nome) assinaturas.push({ nome, frequencia: txt(r[1]), ativa: txt(r[2]).trim() === 'Sim', dia: num(r[3]), inicio: mesTexto(r[4]), essencial: txt(r[5]).trim(), categoria: cIc >= 0 ? txt(r[cIc]).trim() : '', cor: cCo >= 0 ? +r[cCo] || 0 : 0 });
     });
     // Preços por vigência (Assinaturas_Config): Nome | Valor | Vigência (aaaa-mm)
     const assinaturasConfig = [];
@@ -437,11 +438,35 @@
         if (out.carteira) { out.carteira.perguntas = perguntas; out.carteira.respostas = respostas; }
       }
     }
+    // Carteira_Correlacao: retrato gravado pela planilha (o app não baixa cotações)
+    {
+      const cl = lin('Carteira_Correlacao'), hr = cl.findIndex((r) => T(r[1]) === 'Resumo'), ha = cl.findIndex((r) => T(r[1]) === 'Ativo' && T(r[2]) === 'Classe');
+      if (hr >= 0 && ha > hr && out.carteira) {
+        const num = (v) => (typeof v === 'number' ? v : null), resumo = [];
+        for (let i = hr + 1; i < ha && T(cl[i][1]) !== ''; i++) if (num(cl[i][9]) !== null) resumo.push({ k: T(cl[i][1]), v: cl[i][9] });
+        const periodo = T(cl[hr + 1][9]), hc = cl.findIndex((r, i) => i >= hr && T(r[12]) === 'Classe');
+        const classes = [], matCls = [], pesoCls = [];
+        if (hc >= 0) { const cab = cl[hc]; let ce = 13; while (T(cab[ce]) !== '' && T(cab[ce]) !== 'Peso') { classes.push(T(cab[ce])); ce++; }
+          for (let i = hc + 1; i < cl.length && T(cl[i][12]) !== '' && classes.includes(T(cl[i][12])); i++) { matCls.push(classes.map((_, j) => num(cl[i][13 + j]))); pesoCls.push(num(cl[i][13 + classes.length])); } }
+        const ativos = [], nomes = [], matAt = [];
+        for (let i = ha + 1; i < cl.length && T(cl[i][1]) !== ''; i++) { const r = cl[i];
+          ativos.push({ ativo: T(r[1]), classe: T(r[2]), serie: T(r[3]), moeda: T(r[4]), usar: T(r[5]), peso: num(r[6]) || 0, meses: num(r[7]) || 0, saltos: num(r[8]) || 0, vol: num(r[9]), corr: num(r[10]) });
+          nomes.push(T(r[12])); const lin2 = []; for (let j = 13; j < 13 + 200; j++) { if (j - 13 >= 0 && lin2.length >= 0 && cl[ha][j] === undefined) break; if (T(cl[ha][j]) === '') break; lin2.push(num(r[j])); } matAt.push(lin2); }
+        out.carteira.correlacao = { periodo, resumo, classes, matCls, pesoCls, ativos, nomes, matAt };
+      }
+    }
+    // DB_Notas: nota do mês (Chave "aaaa|mês" | Texto)
+    { const MESN = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'], nm = {};
+      lin('DB_Notas').forEach((r) => { const k = T(r[0]), t = T(r[1]).trim(); const m = k.match(/^(\d{4})\|(.+)$/); if (m && t) { const i = MESN.indexOf(m[2].trim().toLowerCase()); if (i >= 0) nm[m[1] + '-' + String(i + 1).padStart(2, '0')] = t; } });
+      out.notasMes = nm; }
     const cc = lin('Carteira_Compras'), hc = cc.findIndex((r) => T(r[1]) === 'Data' && T(r[2]) === 'Classe' && T(r[5]) === 'Valor R$');
     if (hc >= 0) {
       const compras = [];
       for (let i = hc + 1; i < cc.length; i++) { const r = cc[i]; if (typeof r[1] !== 'number') continue; compras.push({ data: serialParaISO(r[1]), classe: T(r[2]), ticker: T(r[3]), qtd: +r[4] || 0, valor: +r[5] || 0, aporte: T(r[6]) }); }
       out.carteiraCompras = compras;
+      // TabelaRendimentos (Aporte | Rend. R$ | Rend. US$): rendimentos usados em cada plano de aporte
+      const rr = []; cc.forEach((r, i) => { const j = r.findIndex((x) => T(x) === 'Aporte'); if (j >= 0 && T(r[j + 1]) === 'Rend. R$' && T(r[j + 2]) === 'Rend. US$') for (let k = i + 1; k < cc.length && T(cc[k][j]) !== ''; k++) rr.push({ aporte: T(cc[k][j]), rendBR: +cc[k][j + 1] || 0, rendUS: +cc[k][j + 2] || 0 }); });
+      out.carteiraRendimentos = rr;
     }
     // ---- Liberdade
     const li = lin('Liberdade');

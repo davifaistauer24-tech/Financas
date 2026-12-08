@@ -262,7 +262,11 @@
         peso: PES[j].slice(), b: B_[j].slice(), mu: MU[j].slice(), sd: SD[j].map((x) => x || 1), sdGravado: SD[j].slice() });
     }
     const modelo = { versao: 1, calibradoEm: hoje, baseDe: base[0].mes, baseAte: base[nM - 1].mes, meses: nM, kz, trechos };
-    return { ok: true, modelo, vencedores: venc.slice(1), pontos: nP };
+    // previsão de cada dia dos meses fechados SEM ver o próprio mês (vencedor do trecho), em R$ do mês (sem o IPCA)
+    const fechados = {};
+    pts.forEach((q) => { const j = trechoDoDia(q.d), B = base[q.k], v = venc[j]; if (!q.ok[v]) return; const p = q.p[v] / B.infl;
+      (fechados[B.mes] = fechados[B.mes] || { F: B.F / B.infl, dias: {} }).dias[q.d] = { p, p10: p * (1 + q10[j]), p90: p * (1 + q90[j]), venc: v }; });
+    return { ok: true, modelo, vencedores: venc.slice(1), pontos: nP, fechados };
   }
 
   // Precisa recalibrar? (nunca calibrou, ou a última calibração foi em mês anterior ao de hoje)

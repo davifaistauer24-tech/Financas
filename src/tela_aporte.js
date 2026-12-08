@@ -71,7 +71,7 @@
     }
     if (a === 'remessa') {
       const m = A.registrarRemessa(D, ler(st.rem.env), ler(st.rem.rec), E.hoje);
-      if (!m) { A.sincronizarGastos(D); st.rem = { env: '', rec: '' }; } st.msg = m || 'Remessa registrada.'; C.mudou(); return true;
+      if (!m) { A.sincronizarGastos(D); st.rem = { env: '', rec: '' }; } const r = (D.carteiraRemessas || []).slice(-1)[0]; st.msg = m || ('Remessa registrada. Custo R$ ' + r.custoR.toFixed(2).replace('.', ',') + ' (' + (r.custoPct * 100).toFixed(1).replace('.', ',') + '%), câmbio efetivo ' + String(r.cambioEfetivo).replace('.', ',') + '. O próximo Calcular aporte usa esse custo.' + (D.carteiraPlano && D.carteiraPlano.ajustadoExterior ? ' Compras pendentes no exterior ajustadas ao que chegou.' : '')); C.mudou(); return true;
     }
     return false;
   }

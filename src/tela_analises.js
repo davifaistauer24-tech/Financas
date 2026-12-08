@@ -23,7 +23,8 @@
     if (!K.ok) return h + `<div class="msg" data-ir="config">${esc(K.sem)}</div></div>`;
     const maior = K.classes.filter((c) => c.meta > 0).sort((a, b) => Math.abs(b.dif) - Math.abs(a.dif))[0];
     const S = Sa().calcular(D, E.res, E.hoje), CA = S.carteira;
-    h += `<div class="det">Valores da planilha (importados em ${C.dataBR(D.carteira.em || '')}${K.manual ? ', com o que você digitou' : ''}); o app não busca cotação: digite o valor de um ativo para atualizar. Aporte sugerido, remessas e questionário de notas ficam na planilha.</div>`;
+    { const cq = D.carteira.cotEm, st = E.cot || {};
+      h += `<div class="det">${cq ? 'Cotações de ' + new Date(cq).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' }) + ' (Yahoo Finance; câmbio ' + Object.entries(D.carteira.cambio || {}).map(([m, v]) => m + ' ' + String(v).replace('.', ',')).join(' · ') + ')' : 'Valores da planilha (importados em ' + C.dataBR(D.carteira.em || '') + ')'}. Renda fixa usa o Valor manual. <button class="btn" data-cot="1"${st.rodando ? ' disabled' : ''}>${st.rodando ? 'Buscando…' : 'Atualizar cotações'}</button>${st.msg ? '<br>' + esc(st.msg) : ''}</div>`; }
     h += `<div class="kpis sl-kpis" style="margin-top:8px"><div class="kpi"><div class="rot">PATRIMÔNIO</div><div class="val">${brl(K.total)}</div><div class="det">${K.nAtivos} ativos em ${K.classes.length} classes</div></div>
       <div class="kpi"><div class="rot">MAIOR DESVIO DA META</div><div class="val ${maior && Math.abs(maior.dif) > 0.03 ? 'ruim' : ''}">${maior ? (maior.dif >= 0 ? '+' : '−') + p1(Math.abs(maior.dif)) : '—'}</div><div class="det">${maior ? esc(maior.classe) : ''}</div></div>
       <div class="kpi"><div class="rot">RETORNO (TIR)</div><div class="val ${CA.alerta ? 'ruim' : ''}">${esc(CA.txt || '—')}</div><div class="det">${esc(CA.det || '')} · <a href="#" data-ir="saude">Saúde</a></div></div></div>`;
@@ -35,7 +36,7 @@
         <td class="${Math.abs(c.dif) > 0.03 ? 'ruim' : ''}">${(c.dif >= 0 ? '+' : '−') + p1(Math.abs(c.dif))}</td><td>${brl(c.falta)}</td><td>${c.risco === null ? '—' : p1(c.risco)}</td></tr>`;
     });
     h += `<tr class="total"><td>Total</td><td>${p1(K.metaTotal)}</td><td>${brl(K.total)}</td><td>${p1(K.totalAtivos > 0 ? K.total / K.totalAtivos : 0)}</td><td></td><td></td><td></td></tr></tbody></table></div>
-      <p class="det">Risco % = quanto cada classe pesa no risco da carteira (aba Correlação da planilha; o app mostra o último valor gravado).</p></section>`;
+      <p class="det">Risco % = quanto cada classe pesa no risco da carteira (da Correlação: calculada no app com as cotações, ou a última gravada na planilha).</p></section>`;
     // ativos por classe
     h += '<section class="painel"><h2>Ativos</h2><div class="sub">valor em R$ editável (campo amarelo): o que você digitar vira o valor do ativo e o total da carteira</div>';
     K.classes.forEach((c) => {
@@ -146,9 +147,12 @@
   }
   function fluxoCorpo(C, W) {
     const E = C.E, esc = C.esc, brl = C.brl;
-    let F; try { F = Fx().calcular(E.dados, E.res, E.hoje, E.mes); } catch (e) { return '<p class="det">Não foi possível montar o fluxo deste mês.</p>'; }
-    if (!(F.total > 0.005) || !F.fontes.length) return `<h2>Fluxo do dinheiro</h2><p class="det">Sem entradas em ${C.nomeMes(E.mes)}.</p>`;
-    let h = `<h2>Fluxo do dinheiro</h2><div class="sub">${C.nomeMes(E.mes)} · de onde veio e para onde foi${F.mFaltou > 0.005 ? ` · <b class="ruim">gastou ${brl(F.mFaltou)} a mais do que tinha</b>` : ''}${F.aviso ? ` · <b class="ruim">${esc(F.aviso)}</b>` : ''}</div>
+    const ano = E.mes.slice(0, 4), per = est.fluxoPer || 'mes', ini = per === 's1' ? ano + '-01' : per === 's2' ? ano + '-07' : E.mes, fim = per === 's1' ? ano + '-06' : per === 's2' ? ano + '-12' : E.mes;
+    const nomeP = per === 'mes' ? C.nomeMes(E.mes) : (per === 's1' ? '1º' : '2º') + ' semestre de ' + ano;
+    const segP = `<div class="filtros">${[['mes', 'Mês'], ['s1', '1º semestre'], ['s2', '2º semestre']].map(([k, t]) => `<button class="${per === k ? 'ativo' : ''}" data-an="fluxo:per:${k}">${t}</button>`).join('')}</div>`;
+    let F; try { F = Fx().calcular(E.dados, E.res, E.hoje, ini, fim); } catch (e) { return '<p class="det">Não foi possível montar o fluxo deste mês.</p>'; }
+    if (!(F.total > 0.005) || !F.fontes.length) return `<h2>Fluxo do dinheiro</h2>${segP}<p class="det">Sem entradas em ${nomeP}.</p>`;
+    let h = `<h2>Fluxo do dinheiro</h2>${segP}<div class="sub">${nomeP} · de onde veio e para onde foi${F.mFaltou > 0.005 ? ` · <b class="ruim">gastou ${brl(F.mFaltou)} a mais do que tinha</b>` : ''}${F.aviso ? ` · <b class="ruim">${esc(F.aviso)}</b>` : ''}</div>
       <div style="margin:4px 0"><b style="font-size:22px">${rs2(F.entrou)}</b> <small>entrou no período</small></div>${fluxoSvg(C, F, W)}`;
     if (est.fluxoSel) h += fluxoDica(C, F, est.fluxoSel);
     else h += '<p class="det">Toque num bloco ou faixa para ver o que o compõe.</p>';
@@ -188,6 +192,7 @@
     }
     if (a === 'calor' && b === 'dia') { est.calorSel = est.calorSel === rest ? '' : rest; C.render(); return true; }
     if (a === 'calor' && b === 'esc') { est.calorEsc = rest === 'mes' ? 'mes' : 'hist'; try { localStorage.setItem('calorEscala', est.calorEsc); } catch (e) { /* */ } C.render(); return true; }
+    if (a === 'fluxo' && b === 'per') { est.fluxoPer = rest; est.fluxoSel = ''; C.render(); return true; }
     if (a === 'fluxo') { const k = b + ':' + rest; est.fluxoSel = est.fluxoSel === k ? '' : k; C.render(); return true; }
     return false;
   }
