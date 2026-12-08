@@ -409,6 +409,7 @@
   // ---------- render ----------
   let ultimaAba = null, voltando = false, pushes = 0;
   function render() {
+    fecharPop();
     const root = $('#app');
     if (!E.mes) E.mes = E.hoje.slice(0, 7);
     const trocou = ultimaAba !== null && ultimaAba !== E.aba;
@@ -461,11 +462,11 @@
     root.innerHTML = `<div class="casca">${lateralApp(sec)}<div class="conteudo"><header class="topo"><div class="topo-tit">${esq}</div>${dir}</header>
       <main class="principal${anim}">${corpo}</main>${avisoTxt ? `<div class="toast" id="fecharAviso" role="status">${esc(avisoTxt)}</div>` : ''}<div class="sync rodape-sync" id="sync">${esc(E.statusSync)}${E.res ? ' · hoje ' + dataBR(E.hoje) : ''}</div></div></div>`;
     $('#abas').innerHTML = barraBaixo(sec);
-    if (E.aba === 'painel' && E.res) { desenharRitmo(); if (E.animarHero) { contarHero(); E.animarHero = false; } }
+    if (E.aba === 'painel' && E.res) { desenharRitmo(); if (E.animarHero) { if (ehCel()) contarHero(); E.animarHero = false; } }
   }
   function renderSync() { const s = $('#sync'); if (s) s.textContent = E.statusSync + (E.res ? ' · hoje ' + dataBR(E.hoje) : ''); const l = $('#syncLat'); if (l) l.textContent = E.statusSync; }
   function seletorMes() {
-    return `<div class="seletor"><button data-mes="-1" aria-label="Mês anterior">‹</button><span data-mes="0" title="Voltar ao mês atual">${nomeMes(E.mes)}</span><button data-mes="1" aria-label="Próximo mês">›</button></div>`;
+    return `<div class="seletor"><button data-mes="-1" aria-label="Mês anterior">‹</button><span data-mespick="1" role="button" aria-label="Escolher mês">${nomeMes(E.mes)}<svg viewBox="0 0 12 12" aria-hidden="true"><path d="m3 4.5 3 3 3-3" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg></span><button data-mes="1" aria-label="Próximo mês">›</button></div>`;
   }
   // diálogo aberto ganha um passo no histórico: o "voltar" do celular fecha o diálogo, não a tela
   let ignorarPop = false;
@@ -484,78 +485,162 @@
   // ---------- Consolidado ----------
   function ctxVirada() { return { abrirPlanejado, E, $, esc, brl, pct, MESES, nomeMes, mesCurto, dataBR, mudou, render }; }
   function telaPainel() {
-    const R = E.res, mes = E.mes, mesHoje = E.hoje.slice(0, 7), nomeM = MESES[+mes.slice(5) - 1];
+    const R = E.res, mes = E.mes, mesHoje = E.hoje.slice(0, 7), nomeM = MESES[+mes.slice(5) - 1], atual = mes === mesHoje;
     const lp = R.painel.find((x) => x.mes === mes);
-    const orc = R.orcamento(mes), tx = R.taxa(mes), rm = R.resumoMes(mes), cv = R.custoVida();
-    const pend = mes === mesHoje ? seguro(() => Pendencias.conferir(E.dados, R, E.hoje), null) : null, pAlerta = pend ? pend.itens.filter((x) => x.tipo !== 'ok') : [];
+    const orc = R.orcamento(mes), tx = R.taxa(mes), rm = R.resumoMes(mes), cv = R.custoVida(), rt = R.ritmo.meses[mes];
+    const pend = atual ? seguro(() => Pendencias.conferir(E.dados, R, E.hoje), null) : null, pAlerta = pend ? pend.itens.filter((x) => x.tipo !== 'ok') : [];
     const faixaPend = pAlerta.length ? `<button class="pend" data-ir="inicio"><span class="pend-n">${pAlerta.length}</span><span>${esc(pAlerta[0].txt)}${pAlerta.length > 1 ? ' e mais ' + (pAlerta.length - 1) : ''}</span>${ICN.seta}</button>` : '';
-    let h = TelaVirada.resumoBanner(ctxVirada()) + heroHoje() + faixaPend + '<div class="hoje-grade"><div class="g-kpis"><div class="kpis">';
-    // GASTO DO MÊS
-    let det = '';
+    const cel = ehCel(); E.celAnt = cel;
+    let h = TelaVirada.resumoBanner(ctxVirada()) + (cel ? heroHoje() : '') + faixaPend + '<div class="kpis kpis-topo">' + (cel ? '' : cartaoDia());
+    // gasto do mês
+    let dGasto = '', sGasto = '';
     if (lp) {
-      det = 'livre ' + brl(lp.sobra);
-      if (mes === mesHoje) {
+      sGasto = 'livre ' + brl(lp.sobra);
+      dGasto = 'Tudo que saiu no mês: consumo, fixos, parcelas, caixinhas e investimento. Livre = o que sobra do dinheiro do mês: ' + brl(lp.sobra) + '.';
+      if (atual) {
         const nc = R.naConta();
         if (nc) {
-          if (nc.guardado >= 0.5) det += ' · ' + brl(nc.guardado) + (nc.nomesSaldo.length > 1 ? ' em ' + nc.nomesSaldo.length + ' caixinhas' : ' na ' + esc(nc.nomesSaldo[0]));
-          det += '<br>na conta ' + brl(nc.conta);
-          if (nc.aSair >= 0.5) det += ' · ' + brl(nc.aSair) + ' a sair'; else if (nc.aSair <= -0.5) det += ' · ' + brl(-nc.aSair) + ' a entrar';
+          dGasto += ' Na conta hoje ≈ ' + brl(nc.conta) + (nc.guardado >= 0.5 ? ', com ' + brl(nc.guardado) + ' guardado ' + (nc.nomesSaldo.length > 1 ? 'em ' + nc.nomesSaldo.length + ' caixinhas' : 'na ' + nc.nomesSaldo[0]) : '') + (nc.aSair >= 0.5 ? ' e ' + brl(nc.aSair) + ' ainda a sair' : nc.aSair <= -0.5 ? ' e ' + brl(-nc.aSair) + ' a entrar' : '') + '. Toque para ver a conta.';
         }
-      } else if (lp.renda > 0) det += ' · ' + pct(orc.total / lp.renda) + ' da renda';
+      }
     }
-    h += kpi('Gasto do mês', brl(orc.total), det, lp && lp.renda > 0 && orc.total > lp.renda + 0.5, mes === mesHoje ? 'naconta' : '', 'Clique: o que forma o "na conta"');
-    // CUSTO DE VIDA
-    h += kpi('Custo de vida (' + cv.meses + 'm)', cv.meses ? brl(cv.vida) : '—', cv.meses ? 'mínimo ' + brl(cv.minimo) + '<br>básico ' + brl(cv.basico) : 'sem meses fechados', false, 'custovida', 'Clique: de onde vem');
-    // TAXA DE INVESTIMENTO
-    h += kpi('Taxa de investimento', pct(tx.mes), 'média ' + tx.meses + 'm: ' + pct(tx.media) + ' · meta 25%' + (mes >= mesHoje && rm.investidoPrevisto >= 0.5 ? '<br>falta aportar ' + brl(rm.investidoPrevisto) : ''), tx.mes !== null && tx.mes < 0.25);
-    const rt = R.ritmo.meses[mes];
-    // CONSUMO DO MÊS
-    const porVir = rm.consumoAgendado + rm.consumoPrevisto;
-    let dc = '';
-    const fimC = mes === mesHoje && R.ritmo.cartao && R.ritmo.cartao.fim;
+    h += kpi('Gasto do mês', brl(orc.total), sGasto, lp && lp.renda > 0 && orc.total > lp.renda + 0.5, atual ? 'naconta' : '', dGasto);
+    // consumo
+    const porVir = rm.consumoAgendado + rm.consumoPrevisto, fimC = atual && R.ritmo.cartao && R.ritmo.cartao.fim;
+    let sCons = '', dCons = 'Consumo do dia a dia já pago (sem fixos, parcelas e o que a caixinha pagou).';
     if (fimC) {
-      dc = 'fim do mês ≈ ' + brl(fimC.p50) + ' (' + nf0.format(Math.round(fimC.p10)) + '–' + nf0.format(Math.round(fimC.p90)) + ')';
-      if (fimC.chance !== null && fimC.chance !== undefined) dc += '<br>' + pct(fimC.chance) + ' de estourar';
+      sCons = 'fim ≈ ' + brl(fimC.p50);
+      dCons += ' Previsão para o fim do mês: ' + brl(fimC.p50) + ' (80% de chance entre ' + brl(fimC.p10) + ' e ' + brl(fimC.p90) + ')' + (fimC.chance !== null && fimC.chance !== undefined ? '; chance de passar da meta: ' + pct(fimC.chance) : '') + '.';
     } else if (rt) {
       const dias = rt.corrente ? +E.hoje.slice(8, 10) : rt.dias;
-      let maiorD = 0, maiorV = 0;
-      for (let d = 1; d <= dias; d++) { const v = rt.real[d] - rt.real[d - 1]; if (v > maiorV) { maiorV = v; maiorD = d; } }
-      dc = 'média ' + brl(rm.consumoReal / Math.max(1, dias)) + '/dia' + (maiorV > 0 ? ' · maior dia ' + String(maiorD).padStart(2, '0') + '/' + mes.slice(5) + ' ' + brl(maiorV) : '');
-    } else dc = 'sem consumo lançado';
-    if (porVir >= 0.005) dc += (fimC && fimC.chance !== null ? ' · ' : (dc ? ' · ' : '')) + '+' + brl(porVir) + ' por vir';
-    h += kpi('Consumo de ' + nomeM, brl(rm.consumoReal), dc, false, 'ritmo', 'Clique: lançamentos de consumo');
-    // CARTÕES
+      sCons = 'média ' + brl(rm.consumoReal / Math.max(1, dias)) + '/dia';
+    } else sCons = 'nada lançado';
+    if (porVir >= 0.005) dCons += ' Ainda por vir neste mês: ' + brl(porVir) + ' (agendado e previsto).';
+    h += kpi('Consumo', brl(rm.consumoReal), sCons, false, 'ritmo', dCons + ' Toque para ver os lançamentos.');
+    // taxa de investimento
+    h += kpi('Investido', pct(tx.mes), 'meta 25%', tx.mes !== null && tx.mes < 0.25, '',
+      'Taxa de investimento: aportes do mês ÷ renda do mês. Média dos últimos ' + tx.meses + ' meses: ' + pct(tx.media) + '.' + (mes >= mesHoje && rm.investidoPrevisto >= 0.5 ? ' Ainda falta aportar ' + brl(rm.investidoPrevisto) + ' neste mês.' : ''));
+    // custo de vida
+    h += kpi('Custo de vida', cv.meses ? brl(cv.vida) : '—', cv.meses ? 'mínimo ' + brl(cv.minimo) : 'sem meses fechados', false, 'custovida',
+      'Quanto custa viver como você vive hoje, por mês (média de ' + cv.meses + ' meses fechados). Mínimo = só o essencial: ' + brl(cv.minimo) + '; básico: ' + brl(cv.basico) + '. Toque para ver de onde vem.');
+    // cartões
     const S = R.cartoes;
     if (S) {
-      const partes = S.cartoes.map((c) => { const e = Cartoes.esperadoApp(S, c); return Math.abs(e) >= 0.005 ? c + ' no app ' + brl2(e) : ''; }).filter(Boolean);
-      const ab = S.cartoes.reduce((s, c) => s + Cartoes.resumo(S, c).aberto, 0);
-      const fat = S.cartoes.reduce((s, c) => s + Cartoes.resumo(S, c).fatura, 0);
-      h += kpi('Cartões · em aberto', brl(ab), (ab >= 0.005 ? 'falta pagar' : 'nada em aberto ✓') + ' · fatura de ' + MESES[+mesHoje.slice(5) - 1].slice(0, 3) + ' ' + brl(fat) + (partes.length ? '<br>' + partes.join(' · ') : ''), ab >= 0.005, 'cartoes', 'Clique: pagar e conferir');
-    } else if (lp) h += kpi('Fatura esperada', brl(lp.faturaEsperada), 'BTG ' + brl(lp.cartaoBTG) + ' · Nubank ' + brl(lp.cartaoNubank), false, 'cartoes');
+      const ab = S.cartoes.reduce((s, c) => s + Cartoes.resumo(S, c).aberto, 0), fat = S.cartoes.reduce((s, c) => s + Cartoes.resumo(S, c).fatura, 0);
+      const partes = S.cartoes.map((c) => { const e = Cartoes.esperadoApp(S, c); return Math.abs(e) >= 0.005 ? c + ' deve mostrar ' + brl2(e) + ' no app' : ''; }).filter(Boolean);
+      h += kpi('Cartões', ab >= 0.005 ? brl(ab) : 'Em dia', 'fatura ' + brl(fat), ab >= 0.005, 'cartoes', 'Em aberto = compras no cartão ainda não pagas. Fatura de ' + MESES[+mesHoje.slice(5) - 1] + ': ' + brl(fat) + '.' + (partes.length ? ' ' + partes.join('; ') + '.' : '') + ' Toque para pagar e conferir.');
+    } else if (lp) h += kpi('Fatura', brl(lp.faturaEsperada), 'BTG ' + brl(lp.cartaoBTG), false, 'cartoes', '');
     h += cartaoProjecao();
-    h += '</div></div><div class="g-ritmo">';
+    h += '</div>';
+    // gráficos lado a lado
+    h += `<div class="hoje-graf${rt || lp ? '' : ' so-dir'}"><div class="g-ritmo">`;
     if (rt) {
-      const diaFim = rt.corrente ? +E.hoje.slice(8, 10) : rt.dias;
-      const real = rt.real[diaFim], marco = rt.linhaFase[rt.dias];
+      const diaFim = rt.corrente ? +E.hoje.slice(8, 10) : rt.dias, real = rt.real[diaFim], marco = rt.linhaFase[rt.dias];
       let pil = '';
       const fimP = rt.corrente ? (rt.faixa ? rt.faixa.fim : rt.projecao ? rt.projecao[rt.dias] : null) : real;
       if (fimP !== null && fimP !== undefined) {
         const desv = Math.round(fimP - marco);
-        if (desv !== 0) pil = `<div class="pil ${desv > 0 ? 'ruim' : 'bom'}"><b>${rt.corrente ? '' : 'fechou '}${desv > 0 ? '+' : '−'}${brl(Math.abs(desv)).replace('−', '')}</b>${desv > 0 ? 'acima' : 'abaixo'} da linha${rt.corrente ? ' no fim do mês' : ''}${marco > 0 ? ' · ' + pct(Math.abs(desv) / marco) : ''}</div>`;
+        if (desv !== 0) pil = `<span class="pil ${desv > 0 ? 'ruim' : 'bom'}"><b>${desv > 0 ? '+' : '−'}${brl(Math.abs(desv)).replace('−', '')}</b>${rt.corrente ? 'no fim do mês' : desv > 0 ? 'acima' : 'abaixo'}</span>`;
       }
       const pm = diaFim / rt.dias, pg = marco > 0 ? real / marco : 0;
-      h += `<div class="painel"><div class="cab"><div><h2>Ritmo de ${nomeM}</h2><div class="sub">consumo do dia a dia, acumulado · ${rt.corrente ? 'dia ' + diaFim + ' de ' + rt.dias : 'mês fechado'}</div></div>${pil}</div>
+      h += `<div class="painel"><div class="cab"><div><h2>Ritmo ${info('Consumo do dia a dia somado ao longo do mês. A linha tracejada é a referência da fase (Sustentável − Sobra → Sustentável → Meta); os pontinhos são a projeção até o fim do mês e o colchete, a faixa de 80%. ' + (rt.corrente ? 'Toque no ponto de hoje para ampliar os dias em volta.' : ''))}</h2><div class="sub">${rt.corrente ? 'dia ' + diaFim + ' de ' + rt.dias : 'mês fechado'}${rt.marcos.length > 1 ? ' · fase ' + (rt.faseFim + 1) + ' de ' + rt.marcos.length : ''}</div></div>${pil}</div>
         <div class="legenda" id="legRitmo"></div><div id="grafRitmo"></div>
-        ${rt.corrente ? `<div class="progs"><div class="prog"><span>${pct(pm)} · ${diaFim} de ${rt.dias} dias</span><div class="tr"><div style="width:${Math.min(100, pm * 100)}%"></div></div></div>
-        <div class="prog${pg - pm > 0.05 ? ' ruim' : ''}"><span>gasto ${pct(pg)} · ${brl(real)} de ${brl(marco)}</span><div class="tr"><div style="width:${Math.min(100, pg * 100)}%"></div></div></div></div>` : ''}</div>`;
+        ${rt.corrente ? `<div class="progs"><div class="prog"><span>mês ${pct(pm)}</span><div class="tr"><div style="width:${Math.min(100, pm * 100)}%"></div></div></div>
+        <div class="prog${pg - pm > 0.05 ? ' ruim' : ''}"><span>linha ${pct(pg)} · ${brl(real)} de ${brl(marco)}</span><div class="tr"><div style="width:${Math.min(100, pg * 100)}%"></div></div></div></div>` : ''}</div>`;
     } else if (lp) h += painelCascata(lp, nomeM);
-    h += `</div><div class="g-orc"><div class="painel"><div class="cab"><div><h2>Orçamento</h2><div class="sub">${textoPlano(orc)}</div></div></div>${tendenciaOrcamento()}${tabelaOrcamento(orc)}</div>`;
     h += '</div><div class="g-dir">' + areaDireita(mes, lp, rm, orc) + '</div></div>';
+    h += orcamentoPainel(mes);
     if (R.avisos.length) h += `<div class="msg">${R.avisos.map(esc).join('<br>')}</div>`;
     return h;
   }
-  function kpi(rot, val, det, alerta, acao, dica) {
-    return `<div class="kpi${acao ? ' clicavel' : ''}"${acao ? ` data-acao="${acao}"` : ''}${dica ? ` title="${esc(dica)}"` : ''}><div class="rot">${esc(rot)}</div><div class="val${alerta ? ' ruim' : ''}">${val}</div><div class="det">${det || ''}</div></div>`;
+  // botão (i): a explicação abre num balão
+  const info = (t) => (t ? `<button class="info" type="button" data-dica="${esc(t)}" aria-label="O que é isto?">i</button>` : '');
+  function kpi(rot, val, sub, alerta, acao, dica) {
+    return `<div class="kpi${acao ? ' clicavel' : ''}"${acao ? ` data-acao="${acao}"` : ''}><div class="rot">${esc(rot)}${info(dica)}</div><div class="val${alerta ? ' ruim' : ''}">${val}</div><div class="det">${sub || ''}</div></div>`;
+  }
+  // cartão do dia (o primeiro, em destaque): quanto dá para gastar por dia e os dias do mês
+  function cartaoDia() {
+    const R = E.res, mes = E.mes, mh = E.hoje.slice(0, 7), rt = R.ritmo.meses[mes], nomeM = MESES[+mes.slice(5) - 1];
+    const vv = (v) => { const a = Math.abs(v), i = Math.floor(a + 1e-9), c = Math.round((a - i) * 100); return `${v < 0 ? '−' : ''}R$ ${nf0.format(i)}<small>,${String(c === 100 ? 0 : c).padStart(2, '0')}</small>`; };
+    let rot, val, sub, dica, dias = '';
+    if (mes === mh && R.ritmo.cartao && rt) {
+      const c = R.ritmo.cartao, est = c.ritmoMeta < 0;
+      rot = est ? 'Passou da meta' : 'Por dia até o fim do mês';
+      val = vv(est ? c.estourou : (c.ritmoFase >= 0 ? c.ritmoFase : c.ritmoMeta)) + (est ? '' : '<small class="por">/dia</small>');
+      sub = Math.abs(c.folga) < 0.5 ? 'na linha hoje' : c.folga > 0 ? 'folga de ' + brl(c.folga) + ' hoje' : brl(-c.folga) + ' acima da linha';
+      dica = 'Quanto você pode gastar por dia, até o fim do mês, sem passar da linha da fase atual. Folga = quanto você está abaixo da linha hoje.' + (c.fase < c.nFases - 1 ? ' Para ficar na meta do mês: ' + brl2(Math.max(0, c.ritmoMeta)) + '/dia.' : '') + (c.arrasto > 0 ? ' Arrasto do mês anterior: ' + brl(c.arrasto) + '.' : '');
+      const dh = +E.hoje.slice(8, 10);
+      dias = `<div class="dias-mini" aria-hidden="true">${Array.from({ length: rt.dias }, (_, k) => `<i class="${k + 1 < dh ? 'foi' : k + 1 === dh ? 'hoje' : ''}"></i>`).join('')}</div>`;
+    } else if (rt) {
+      const fim = rt.real[rt.dias], linha = rt.linhaFase[rt.dias];
+      rot = 'Consumo de ' + nomeM; val = vv(fim);
+      sub = fim <= linha ? brl(linha - fim) + ' abaixo da linha' : brl(fim - linha) + ' acima da linha';
+      dica = 'Consumo do dia a dia no mês fechado, comparado com a linha da última fase (' + brl(linha) + '). Meta: ' + brl(rt.meta) + '.';
+    } else {
+      const lp = R.painel.find((x) => x.mes === mes); if (!lp) return '';
+      rot = 'Livre previsto'; val = vv(lp.sobra); sub = 'renda ' + brl(lp.renda);
+      dica = 'Mês futuro: o que deve sobrar livre com o que já está lançado e previsto.';
+    }
+    return `<div class="kpi kpi-dia clicavel" data-acao="ritmo"><div class="rot">${esc(rot)}${info(dica)}</div><div class="val">${val}</div><div class="det">${esc(sub)}</div>${dias}</div>`;
+  }
+
+  // ---------- Orçamento: meses lado a lado (quantos couberem) e as linhas do mês escolhido ----------
+  function mesesOrcamento() {
+    const w = window.innerWidth, larga = w >= 1000;
+    const util = larga ? w - 248 - 56 - 44 - (w >= 1800 ? 428 : 368) : w - 32 - 36;   // área do gráfico (tira a lista ao lado no computador)
+    return Math.max(4, Math.min(24, Math.floor(util / (larga ? 58 : 42))));
+  }
+  function orcamentoPainel(mesFim) {
+    const R = E.res, N = mesesOrcamento(); E.orcN = N;
+    const ini = seguro(() => Tendencia.opcoes(E.dados).inicio, '2026-01');
+    const meses = []; for (let k = N - 1; k >= 0; k--) { const m = Motor.somaMes(mesFim, -k); if (m >= ini) meses.push(m); }
+    for (let k = 1; meses.length < N && k <= 24; k++) { const m = Motor.somaMes(mesFim, k), o = R.orcamento(m); if (!(o.rendaPainel > 0) && o.total < 0.5) break; meses.push(m); }   // sobra espaço: completa com os meses seguintes (previstos)
+    const dados = meses.map((m) => {
+      const o = R.orcamento(m), lin = (n) => (o.linhas.find((l) => l.linha === n) || {}).gastei || 0;
+      return { m, renda: o.rendaPainel || 0, fixos: lin('Fixos'), ess: lin('Essencial'), esc: lin('Escolha'), cx: o.pagoPorCaixinha || 0, guard: Math.max(0, lin('Investir') + lin('Caixinhas') - (o.pagoPorCaixinha || 0)), o };
+    });
+    const sel = dados.find((x) => x.m === (E.orcSel && meses.includes(E.orcSel) ? E.orcSel : mesFim)) || dados[dados.length - 1];
+    if (!sel) return '';
+    const topo = Math.max(1, ...dados.map((d) => Math.max(d.renda, d.fixos + d.ess + d.esc + d.cx + d.guard)));
+    const CORES = [['fixos', 'Fixos', 'var(--c-fixos)'], ['ess', 'Essencial', 'var(--c-ess)'], ['esc', 'Escolha', 'var(--c-esc)'], ['cx', 'Pago por caixinha', 'var(--c-cx)'], ['guard', 'Guardado', '']];
+    const col = (d) => {
+      const consumo = d.fixos + d.ess + d.esc + d.cx, tot = consumo + d.guard;
+      const seg = CORES.map(([k, , c]) => d[k] > 0.5 ? `<i class="seg-${k}" style="height:${(d[k] / topo * 100).toFixed(2)}%${c ? ';background:' + c : ''}"></i>` : '').join('');
+      const nm = MESES[+d.m.slice(5) - 1].slice(0, 3);
+      return `<button class="ob${d.m === sel.m ? ' on' : ''}${d.m > E.hoje.slice(0, 7) ? ' fut' : ''}" data-orcmes="${d.m}" title="${nm}/${d.m.slice(2, 4)}: gasto ${brl(consumo)}, guardado ${brl(d.guard)}, renda ${brl(d.renda)}">
+        <span class="ob-v">${d.renda > 0 && d.m <= E.hoje.slice(0, 7) ? pct(consumo / d.renda) : ''}</span><span class="ob-pilha">${d.renda > 0 ? `<b class="ob-renda" style="bottom:${(d.renda / topo * 100).toFixed(2)}%"></b>` : ''}${seg}</span><span class="ob-m">${nm}${d.m.slice(5) === '01' ? '<small>' + d.m.slice(2, 4) + '</small>' : ''}</span></button>`;
+    };
+    const o = sel.o, nomeSel = MESES[+sel.m.slice(5) - 1];
+    const linhas = o.linhas.map((l) => {
+      const u = l.plano ? l.gastei / l.plano : null;
+      return `<div class="ol"><div class="ol-t"><span>${esc(l.linha)}</span><span><b>${brl(l.gastei)}</b>${l.plano !== null ? ' de ' + brl(l.plano) : ''}</span></div>
+        <div class="ol-tr"><div class="${u !== null && u > 1.005 ? 'passou' : ''}" style="width:${u === null ? 0 : Math.min(100, u * 100).toFixed(1)}%"></div></div></div>`;
+    }).join('');
+    const T = seguro(() => Tendencia.calcular(E.dados, R, E.hoje, mesFim), null), C = T && T.cartoes;
+    const stat = (c, d) => (c ? `<div class="ost"><span>${esc(c.rot)}${info(String(d || '').replace(/\n/g, '. ').replace(/\.\. /g, '. '))}</span><b>${esc(c.val)}<small> ${esc(c.un || '')}</small></b></div>` : '');
+    const estado = o.congelado ? `plano congelado · ${pct(o.total / o.totalPlano)} usado` : 'sem plano congelado';
+    return `<section class="painel orc"><div class="orc-cab"><div><h2>Orçamento ${info('Cada coluna é um mês: o quanto da renda foi para fixos, essencial, escolha e o que a caixinha pagou; em cima, mais claro, o que foi guardado (caixinhas e investimento). O traço é a renda do mês. Toque num mês para ver as linhas do plano.')}</h2><div class="sub">${esc(nomeSel)} · ${esc(estado)}</div></div>
+      <div class="orc-stats">${C ? stat(C.gasto, T.dicas.gasto) + stat(C.rig, T.dicas.rig) + stat(C.dias, T.dicas.dias) : ''}</div></div>
+      <div class="orc-corpo"><div class="orc-graf"><div class="orc-cols" style="--n:${dados.length}">${dados.map(col).join('')}</div>
+        <div class="orc-leg">${CORES.map(([k, t, c]) => `<span><i class="seg-${k}"${c ? ` style="background:${c}"` : ''}></i>${t}</span>`).join('')}<span><i class="leg-renda"></i>Renda</span></div></div>
+        <div class="orc-lin">${linhas}${o.pendente ? `<div class="ol"><div class="ol-t"><span>Sem Precisava?</span><span><b>${brl(o.pendente)}</b></span></div></div>` : ''}
+        <div class="ol-rod"><span>Gasto ${brl(o.total)}${o.totalPlano ? ' de ' + brl(o.totalPlano) : ''}</span><span>Renda ${brl(o.rendaPainel)}</span></div></div></div></section>`;
+  }
+
+  // ---------- balões: dica (i) e seletor de mês ----------
+  function fecharPop() { const p = document.getElementById('pop'); if (p) p.remove(); }
+  function abrirPop(ancora, html, cls) {
+    fecharPop();
+    const p = document.createElement('div'); p.id = 'pop'; p.className = 'pop ' + (cls || ''); p.innerHTML = html; document.body.appendChild(p);
+    const r = ancora.getBoundingClientRect(), w = p.offsetWidth, vw = document.documentElement.clientWidth;
+    let x = r.left + r.width / 2 - w / 2; x = Math.max(10, Math.min(vw - w - 10, x));
+    let y = r.bottom + 8; if (y + p.offsetHeight > window.innerHeight - 10 && r.top - p.offsetHeight - 8 > 10) y = r.top - p.offsetHeight - 8;
+    p.style.left = x + 'px'; p.style.top = (y + window.scrollY) + 'px';
+  }
+  function popMes(ancora) {
+    const ano = E.popAno || +E.mes.slice(0, 4), mh = E.hoje.slice(0, 7), comDados = new Set(E.res ? E.res.painel.map((l) => l.mes) : []);
+    const ms = MESES.map((n, i) => { const k = ano + '-' + String(i + 1).padStart(2, '0'); return `<button data-popmes="${k}" class="${k === E.mes ? 'on' : ''}${k === mh ? ' hoje' : ''}${comDados.has(k) ? '' : ' vazio'}">${n.slice(0, 3)}</button>`; }).join('');
+    abrirPop(ancora, `<div class="pm-cab"><button data-popano="-1" aria-label="Ano anterior">‹</button><b>${ano}</b><button data-popano="1" aria-label="Próximo ano">›</button></div><div class="pm-grade">${ms}</div><button class="pm-hoje" data-popmes="${mh}">Ir para o mês atual</button>`, 'pop-mes');
   }
   // Tendência do orçamento (ModuloOrcamentoPainel): últimos 6 meses até o mês escolhido + 3 cartões; tocar num mês ou cartão mostra o detalhe
   function tendenciaOrcamento() {
@@ -648,7 +733,7 @@
   function desenharRitmo() {
     const alvo = $('#grafRitmo'); if (!alvo) return;
     const m = E.res.ritmo.meses[E.mes]; if (!m) return;
-    const W = Math.max(320, Math.min(900, alvo.clientWidth || 640)), H = Math.round(Math.min(280, Math.max(190, W * 0.38)));
+    const W = Math.max(300, Math.min(1400, alvo.clientWidth || 640)), H = Math.round(Math.min(300, Math.max(200, W * 0.42)));
     const L = 8, Rr = W < 480 ? 86 : 124, T = 12, B = 22;
     const n = m.dias, diaFim = m.corrente ? +E.hoje.slice(8, 10) : n;
     const proj = m.corrente && m.projecao ? m.projecao : null, fx = m.corrente ? m.faixa : null;
@@ -694,9 +779,7 @@
     const leg = $('#legRitmo');
     if (leg) leg.innerHTML = `<span><svg width="18" height="4"><rect width="18" height="3" rx="1.5" fill="var(--burn)"/></svg>Real ${brl(m.real[diaFim])}</span>`
       + (proj ? `<span><svg width="18" height="4"><path d="M0 2h18" stroke="var(--burn)" stroke-width="2" stroke-dasharray="2 3"/></svg>Projeção ~${brl(fx ? fx.fim : proj[n])}</span>` : '')
-      + `<span><svg width="18" height="4"><path d="M0 2h18" stroke="var(--ref)" stroke-width="1.5" stroke-dasharray="5 3"/></svg>Linha da fase ${brl(marco)}</span>`
-      + (m.marcos.length > 1 ? `<span>fase ${m.faseFim + 1} de ${m.marcos.length}</span>` : '')
-      + (m.corrente ? '<span class="lp-dicaleg">◎ toque no ponto de hoje para ampliar</span>' : '');
+      + `<span><svg width="18" height="4"><path d="M0 2h18" stroke="var(--ref)" stroke-width="1.5" stroke-dasharray="5 3"/></svg>Linha da fase ${brl(marco)}</span>`;
   }
 
   // ---------- Cartões e conta (frm_Cartoes) ----------
@@ -928,12 +1011,11 @@
   // ---------- Cartão "Caixinhas até dez/27" (Projeção Z3:Z12 da planilha) ----------
   function cartaoProjecao() {
     const P = E.proj;
-    if (!P) return kpi('Caixinhas · 12 meses', '—', E.dados.projecaoPlanilha ? 'não deu para calcular a projeção' : 'faltam meses de consumo para projetar', false, '');
-    const pl = E.dados.projecaoPlanilha, val = P.chanceDeficit >= 0.5 ? 'falta dinheiro' : P.faltaP50 < 1 ? 'plano cabe inteiro' : pct(P.pctPlano) + ' do plano';
-    let det = esc(P.texto1.replace(/^[^:]*: /, '')).replace(/^recebem [^ ]+ do plano {2}· /, '');
-    det = (P.faltaP50 < 1 ? 'mediana dos 1.000 cenários' : det) + '<br>' + esc(P.texto2.replace('Faltar dinheiro em algum mês, mesmo sem caixinhas', 'chance de faltar dinheiro'));
-    if (pl) det += '<br>planilha: ' + (Math.abs((pl.faltaP50 || 0) - P.faltaP50) < 1.5 ? 'igual' : 'tinha gravado ' + brl(-(pl.faltaP50 || 0)));
-    return kpi('Caixinhas até ' + P.fim, val, det, P.alerta, 'projecao', 'Clique: tabela mês a mês e comparação com a planilha').replace('<div class="kpi', '<div class="kpi larga');
+    if (!P) return kpi('Caixinhas 12m', '—', 'sem projeção', false, '', E.dados.projecaoPlanilha ? 'Não deu para calcular a projeção.' : 'Faltam meses de consumo para projetar.');
+    const pl = E.dados.projecaoPlanilha, val = P.chanceDeficit >= 0.5 ? 'Falta' : P.faltaP50 < 1 ? 'Cabe' : pct(P.pctPlano);
+    const sub = P.faltaP50 < 1 ? 'plano inteiro' : P.chanceDeficit >= 0.5 ? 'dinheiro em algum mês' : 'do plano cabe';
+    const dica = 'Simulação de 1.000 cenários até ' + P.fim + ' com o seu consumo real: quanto do plano das caixinhas cabe na renda. ' + P.texto1 + '. ' + P.texto2 + '.' + (pl ? ' Planilha: ' + (Math.abs((pl.faltaP50 || 0) - P.faltaP50) < 1.5 ? 'igual.' : 'tinha gravado ' + brl(-(pl.faltaP50 || 0)) + '.') : '') + ' Toque para ver mês a mês.';
+    return kpi('Caixinhas 12m', val, sub, P.alerta, 'projecao', dica.replace(/\.\./g, '.'));
   }
   function mostrarProjecao() {
     const P = E.proj; if (!P) return;
@@ -1300,6 +1382,19 @@
 
   // ---------- eventos ----------
   document.addEventListener('click', async (ev) => {
+    const pi = ev.target.closest('#pop');
+    if (pi) {
+      const b = ev.target.closest('[data-popmes],[data-popano]'); if (!b) return;
+      if (b.dataset.popano) { E.popAno = (E.popAno || +E.mes.slice(0, 4)) + +b.dataset.popano; const anc = document.querySelector('[data-mespick]'); if (anc) popMes(anc); return; }
+      E.mes = b.dataset.popmes; E.popAno = 0; E.orcSel = ''; fecharPop(); render(); return;
+    }
+    const inf = ev.target.closest('.info');
+    if (inf) { ev.stopPropagation(); ev.preventDefault(); const ja = document.getElementById('pop'); if (ja && ja.dataset.de === inf.dataset.dica) { fecharPop(); return; } abrirPop(inf, esc(inf.dataset.dica), 'pop-dica'); document.getElementById('pop').dataset.de = inf.dataset.dica; return; }
+    const mp = ev.target.closest('[data-mespick]');
+    if (mp) { if (document.getElementById('pop')) { fecharPop(); return; } E.popAno = 0; popMes(mp); return; }
+    const om = ev.target.closest('[data-orcmes]');
+    if (om) { E.orcSel = om.dataset.orcmes; render(); return; }
+    fecharPop();
     const tt = ev.target.closest('[data-tmes],[data-tcard]');
     if (tt) { E.tendSel = tt.dataset.tmes || tt.dataset.tcard; render(); return; }
     const t = ev.target.closest('[data-voltar],[data-pj],[data-cx],[data-assmes],[data-ass],[data-plan],[data-ctdif],[data-selp],[data-pacao],[data-ct],[data-ctaba],[data-ctop],[data-pg],[data-dir],[data-an],[data-es],[data-pa],[data-atualizarapp],[data-pmf],[data-temaacao],[data-co],[data-cot],[data-pv],[data-ini],[data-ac],[data-ds],[data-ap],[data-pl],[data-cv],[data-irmes],[data-ano],[data-ir],[data-mes],[data-lista],[data-filtro],[data-gasto],[data-renda],[data-ajuste],[data-pago],[data-acao],#fecharAviso,#ctMsg,button');
@@ -1470,6 +1565,7 @@
   render();
   setTimeout(checarVersao, 3000);
   let tRes = null;
-  window.addEventListener('resize', () => { clearTimeout(tRes); tRes = setTimeout(() => { if (E.aba === 'painel' && E.res) desenharRitmo(); }, 150); });
+  window.addEventListener('resize', () => { clearTimeout(tRes); tRes = setTimeout(() => { if (E.aba === 'painel' && E.res) { if (mesesOrcamento() !== E.orcN || ehCel() !== E.celAnt) render(); else desenharRitmo(); } }, 150); });
+  window.addEventListener('scroll', () => { const p = document.getElementById('pop'); if (p && p.classList.contains('pop-dica')) fecharPop(); }, { passive: true });
   iniciarSupa().then(render).catch((e) => console.error(e));
 })();
