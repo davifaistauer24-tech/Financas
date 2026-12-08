@@ -20,7 +20,9 @@
   const msg = (C, t) => { T(C).msg = t; };
 
   // ================= abas =================
+  let ctxAtual = null;
   function tela(C) {
+    ctxAtual = C;
     const E = C.E; if (!E.res) return '';
     const t = T(C), Cx = X();
     if (!(E.dados.caixinhas || []).length) return '<div class="vazio painel"><p>Nenhuma caixinha nos dados.</p><p>Importe o Gastos.xlsm em Configurações (aba Caixinhas_Cadastro) ou crie uma nova.</p><button class="btn pri" data-cx="nova">Nova caixinha</button></div>';
@@ -36,18 +38,6 @@
   }
 
   // ---------- aba Caixinhas ----------
-  function barra(C, S, i, v, h) {                                   // mini gráfico: histórico + projeção até o alvo
-    const alvo = S.alvoDe(i, S.alvo()), pts = [];
-    for (let j = S.op.hist; j >= 1; j--) if (i.histOk[j]) pts.push(S.parte(i.hist[j], i.histDela[j]));
-    pts.push(S.parte(i.hoje, i.hojeDela));
-    if (i.tipo !== 'Consumo') for (let k = 0; k <= alvo; k++) pts.push(S.parte(i.serie[k], i.serieDela[k]));
-    if (pts.length < 2) return '';
-    const mx = Math.max(...pts, i.meta || 0), mn = Math.min(...pts, 0), W = 300, H = 56, sx = W / (pts.length - 1), y = (v2) => H - 4 - (v2 - mn) / ((mx - mn) || 1) * (H - 8);
-    const nH = pts.length - (i.tipo === 'Consumo' ? 0 : alvo + 1) ;
-    const d = pts.map((p, k) => (k ? 'L' : 'M') + (k * sx).toFixed(1) + ' ' + y(p).toFixed(1)).join(' ');
-    const meta = i.meta > 0 ? `<line x1="0" x2="${W}" y1="${y(i.meta).toFixed(1)}" y2="${y(i.meta).toFixed(1)}" stroke="var(--aviso)" stroke-dasharray="4 3" stroke-width="1"/>` : '';
-    return `<svg class="cx-graf" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-hidden="true">${meta}<path d="${d}" fill="none" stroke="var(--acento)" stroke-width="2"/><circle cx="${((nH - 1) * sx).toFixed(1)}" cy="${y(pts[nH - 1]).toFixed(1)}" r="3" fill="var(--acento)"/></svg>`;
-  }
   // frm_GerenciarCaixinhas: pílula "Entrou x saiu" (aportes e resgates de cada mês)
   function entrouSaiu(C, S, i) {
     const n = Math.max(1, S.op.hist), cols = [];
@@ -69,23 +59,35 @@
     if (!l.length) return '';
     return `<details style="margin-top:8px"><summary>Compras pagas com ${C.esc(i.nome)} (${l.length}) · ${C.brl(l.reduce((a, g) => a + +g.valor, 0))}</summary><div class="rolar"><table><tr><th>Data</th><th>Descrição</th><th>Valor</th></tr>${l.slice(0, 60).map((g) => `<tr><td>${C.dataBR(g.data)}</td><td>${C.esc(g.desc)}</td><td>${brl2(C, +g.valor)}</td></tr>`).join('')}</table></div></details>`;
   }
+  // mini gráfico do cartão: saldo projetado (curva suave com área), sem esticar o traço
+  function spark(S, i) {
+    if (i.tipo === 'Consumo' || i.tipo === 'Saldo') return '';
+    const alvo = S.alvoDe(i, S.alvo()), pts = [S.parte(i.hoje, i.hojeDela)]; for (let k = 0; k <= alvo; k++) pts.push(S.parte(i.serie[k], i.serieDela[k]));
+    if (pts.length < 3) return '';
+    const W = 200, H = 40, mx = Math.max(...pts, 1), mn = Math.min(...pts, 0), sx = W / (pts.length - 1), y = (v) => H - 3 - (v - mn) / ((mx - mn) || 1) * (H - 8);
+    const xy = pts.map((p, k) => [k * sx, y(p)]), d = Graf_().suave(xy);
+    return `<svg class="cx-sp" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-hidden="true"><defs><linearGradient id="cxg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="var(--cor)" stop-opacity=".3"/><stop offset="1" stop-color="var(--cor)" stop-opacity="0"/></linearGradient></defs><path d="${d}L${W} ${H}L0 ${H}Z" fill="url(#cxg)"/><path class="cx-spl" d="${d}" fill="none" stroke="var(--cor)" stroke-width="2.2" vector-effect="non-scaling-stroke" stroke-linecap="round"/></svg>`;
+  }
+  const Graf_ = () => (typeof module !== 'undefined' && module.exports ? require('./graf.js') : root.Graf);
   function abaCaixinhas(C, S, Cx) {
     const { esc, brl, E } = C, t = T(C), op = S.op, mes0 = S.cur;
     const pend = S.pendencias(), hojeT = S.hojeDe(null), ap0 = S.aporteMes(null, 0);
-    let h = `<div class="kpis"><div class="kpi"><div class="rot">Hoje${op.soMinha ? ' (só a minha parte)' : ''}</div><div class="val">${brl(hojeT)}</div><div class="det">${S.itens.filter((x) => x.temSaldo && S.noTotal(x)).length} caixinhas com saldo do app${S.hojeDelaDe(null) > 0.5 ? ' · parte da Alice ' + brl(S.hojeDelaDe(null)) : ''}</div></div>
-      <div class="kpi"><div class="rot">Aporte de ${C.mesCurto(mes0)}</div><div class="val">${brl(ap0)}</div><div class="det">${S.pct(null, mes0) ? Cx.pctTexto(S.pct(null, mes0)) + ' do salário' : 'sem %'} · limite ${op.limite ? op.limite + '%' : 'sem aviso'}</div></div>
-      <div class="kpi"><div class="rot">Em ${S.alvo()} meses</div><div class="val">${brl(S.noMes(null, S.alvo()))}</div><div class="det">${op.rendimento ? 'rendimento ligado' + (op.taxa ? ' (' + String(op.taxa).replace('.', ',') + '% ao ano)' : '') : 'sem rendimento'}</div></div></div>`;
-    if (S.pctAcimaDoLimite(mes0)) h += `<div class="msg" data-cx="geral">A soma dos % do salário (${Cx.pctTexto(S.pct(null, mes0))}) passou do limite de ${op.limite}%.</div>`;
-    if (pend.n) h += `<div class="msg" data-cx="geral">${pend.semSaldo ? 'Sem saldo do app: ' + esc(pend.semSaldo) + '. ' : ''}${pend.velhos ? 'Saldo com mais de ' + Cx.DIAS_VELHO + ' dias: ' + esc(pend.velhos) + '.' : ''}</div>`;
-    h += '<div class="seg" style="margin:8px 0"><button class="btn peq" data-cx="nova">+ Nova caixinha</button><button class="btn peq" data-cx="gasto">Gasto pago por caixinha</button><button class="btn peq" data-cx="pagos">Marcar gastos pagos</button><button class="btn peq" data-cx="geral">Opções gerais</button></div>';
-    h += '<div class="cx-grade">' + S.itens.map((i) => {
+    const alicia = S.hojeDelaDe(null) > 0.5 ? ' · inclui parte da Alice ' + brl(S.hojeDelaDe(null)) : '';
+    const kp = (r, v, tip) => `<div class="cx-k" data-tip="${esc(tip)}"><span>${r}</span><b>${v}</b></div>`;
+    let h = `<div class="cx-kp">${kp('Guardado hoje', brl(hojeT), S.itens.filter((x) => x.temSaldo && S.noTotal(x)).length + ' caixinhas com saldo do app' + alicia)}${kp('Aporte de ' + C.mesCurto(mes0), brl(ap0), (S.pct(null, mes0) ? Cx.pctTexto(S.pct(null, mes0)) + ' do salário' : 'sem %') + ' · limite ' + (op.limite ? op.limite + '%' : 'sem aviso'))}${kp('Em ' + S.alvo() + ' meses', brl(S.noMes(null, S.alvo())), op.rendimento ? 'rendimento ligado' + (op.taxa ? ' (' + String(op.taxa).replace('.', ',') + '% ao ano)' : '') : 'sem rendimento')}</div>`;
+    if (S.pctAcimaDoLimite(mes0)) h += `<div class="msg" data-cx="geral">Os % somam ${Cx.pctTexto(S.pct(null, mes0))} do salário: passou do limite de ${op.limite}%.</div>`;
+    if (pend.n) h += `<div class="msg" data-cx="geral">${pend.semSaldo ? 'Sem saldo do app: ' + esc(pend.semSaldo) + '. ' : ''}${pend.velhos ? 'Saldo antigo: ' + esc(pend.velhos) + '.' : ''}</div>`;
+    h += '<div class="cx-acoes"><button class="btn peq pri" data-cx="nova">+ Nova caixinha</button><button class="btn peq" data-cx="gasto">Gasto pago por caixinha</button><button class="btn peq" data-cx="pagos">Marcar gastos pagos</button><button class="btn peq" data-cx="geral">Opções</button></div>';
+    h += '<div class="cx-grade">' + S.itens.map((i, n) => {
       const consumo = i.tipo === 'Consumo', saldo = i.tipo === 'Saldo', st = S.statusMeta(i), dias = S.diasDoSaldo(i);
-      const sel = t.sel === i.nome ? ' sel' : '', hojeV = S.parte(i.hoje, i.hojeDela);
-      const vi = Icones.caixinha((C.E.dados.caixinhas || []).find((x) => x.nome === i.nome) || { nome: i.nome, tipo: i.tipo, meta: i.meta });
-      return `<div class="cx-card${sel}" data-cx="sel:${esc(i.nome)}" style="border-left:4px solid ${vi.cor}"><div class="cx-n"><span title="${esc(vi.nomeIcone)}">${vi.icone}</span> ${esc(i.nome)}<span class="etq">${esc(i.tipo || 'Reserva?')}</span>${i.emerg ? '<span class="etq">emergência</span>' : ''}</div>
+      const sel = t.sel === i.nome ? ' sel' : '', hojeV = S.parte(i.hoje, i.hojeDela), vi = Icones.caixinha((C.E.dados.caixinhas || []).find((x) => x.nome === i.nome) || { nome: i.nome, tipo: i.tipo, meta: i.meta });
+      const pm = i.meta > 0 ? Math.max(0, Math.min(100, hojeV / i.meta * 100)) : null, vel = i.temSaldo && dias > Cx.DIAS_VELHO;
+      const tip = [i.tipo || 'Reserva', i.temSaldo ? (i.soGuardado ? 'só o guardado' : 'saldo do app em ' + C.dataBR(i.saldoEm).slice(0, 5) + ' (' + dias + ' d)') : 'sem saldo do app', i.hojeDela > 0.5 ? 'parte da Alice ' + brl(i.hojeDela) : '', i.emerg ? 'reserva de emergência' : ''].filter(Boolean).join(' · ');
+      const aporte = saldo ? 'livre guardado' : (i.aporte[0] > 0.5 ? '+' + brl(i.aporte[0]) + ' em ' + C.mesCurto(mes0) + (i.aporteProj[0] ? '' : ' ✓') : 'sem aporte em ' + C.mesCurto(mes0));
+      return `<div class="cx-card${sel}" data-cx="sel:${esc(i.nome)}" data-tip="${esc(tip)}" style="--cor:${vi.cor};animation-delay:${Math.min(n, 12) * 45}ms"><div class="cx-n"><span class="cx-ic">${vi.icone}</span><b>${esc(i.nome)}</b>${vel ? '<span class="cx-av" data-tip="Saldo antigo: atualize">⚠</span>' : ''}${st ? `<span class="cx-st s${st}">${['', 'meta batida', 'no ritmo', 'atrasada'][st]}</span>` : ''}</div>
         <div class="cx-v">${i.temSaldo ? brl(hojeV) : '<span class="ruim">sem saldo</span>'}</div>
-        <div class="det">${i.temSaldo ? (i.soGuardado ? 'só o guardado' : 'app ' + C.dataBR(i.saldoEm).slice(0, 5)) + ' · ' + (dias <= 0 ? 'hoje' : dias + ' d') + (dias > Cx.DIAS_VELHO ? ' ⚠' : '') : 'digite o saldo do app'}${i.hojeDela > 0.5 ? ' · dela ' + brl(i.hojeDela) : ''}</div>
-        <div class="det">${saldo ? 'livre guardado' : brl(i.aporte[0]) + ' em ' + C.mesCurto(mes0) + (i.aporteProj[0] ? ' (previsto)' : ' ✓') + ' · ' + Cx.pctTexto(S.pct(i, mes0))}${st ? ' · ' + ['', 'meta batida', 'no ritmo', 'atrasada'][st] : ''}</div>${barra(C, S, i)}</div>`;
+        ${pm !== null ? `<div class="cx-pm"><div class="pp-tr"><i style="width:${pm}%;background:var(--cor)"></i></div><small>${Math.round(pm)}% de ${brl(i.meta)}</small></div>` : spark(S, i)}
+        <div class="cx-ap">${aporte}</div></div>`;
     }).join('') + '</div>';
     const i = itemSel(C, S);
     if (i) h += detalhe(C, S, i, Cx);
@@ -93,33 +95,52 @@
     return h;
   }
   function detalhe(C, S, i, Cx) {
-    const { esc, brl } = C, op = S.op, mes0 = S.cur, nome = esc(i.nome), alvo = S.alvoDe(i, S.alvo()), ana = S.analiseMeta(i);
-    const consumo = i.tipo === 'Consumo', saldoT = i.tipo === 'Saldo';
-    let h = `<section class="painel"><h2>${nome} · ${esc(i.tipo || 'Reserva (tipo não definido)')}</h2>`;
-    if (i.temSaldo) {
-      h += `<div class="decomp"><div><span>Saldo hoje (calculado)</span><span>${brl2(C, i.hoje)}</span></div>`;
-      if (i.hojeDela > 0.5) h += `<div><span>… sua parte / parte da Alice</span><span>${brl2(C, i.hoje - i.hojeDela)} / ${brl2(C, i.hojeDela)}</span></div>`;
-      if (!i.soGuardado) h += `<div><span>Saldo do app digitado</span><span>${brl2(C, i.saldo)} em ${C.dataBR(i.saldoEm)} (${S.diasDoSaldo(i)} d)</span></div>`;
-      if (i.temDif) h += `<div><span>Última conferência</span><span>${Math.abs(i.dif) < 1 ? '✓ bateu' : (i.dif > 0 ? 'veio ' + brl2(C, i.dif) + ' acima' : 'veio ' + brl2(C, -i.dif) + ' abaixo')}</span></div>`;
-      if (!consumo) h += `<div><span>Em ${C.mesCurto(S.meses[alvo])}</span><span>${brl(S.parte(i.serie[alvo], i.serieDela[alvo]))}${S.rendimentoAte(i, alvo) > 0.5 ? ' (rende ' + brl(S.rendimentoAte(i, alvo)) + ')' : ''}</span></div>`;
-      h += '</div>';
-    } else h += '<p class="det">Sem saldo do app: a projeção mostra só o que entra a partir de hoje. Digite o saldo para ter o “hoje”.</p>';
-    if (ana.tem) h += `<div class="cx-meta ${ana.estado === 1 ? 'ok' : ana.estado === -1 ? 'ruim' : ''}" style="white-space:pre-line">Meta ${brl(i.meta)}${i.metaAte ? ' até ' + C.mesCurto(i.metaAte) : ''} · ${esc(ana.linha1)}${ana.linha2 ? '\n' + esc(ana.linha2) : ''}</div>`;
+    const { esc, brl } = C, mes0 = S.cur, alvo = S.alvoDe(i, S.alvo()), ana = S.analiseMeta(i), consumo = i.tipo === 'Consumo', saldoT = i.tipo === 'Saldo';
+    const vi = Icones.caixinha((C.E.dados.caixinhas || []).find((x) => x.nome === i.nome) || { nome: i.nome, tipo: i.tipo, meta: i.meta });
+    const kp = (r, v, tip) => `<div class="cx-k" ${tip ? `data-tip="${esc(tip)}"` : ''}><span>${r}</span><b>${v}</b></div>`;
+    let h = `<section class="cx-det" style="--cor:${vi.cor}"><div class="cx-dt"><span class="cx-ic">${vi.icone}</span><h2>${esc(i.nome)}</h2><span class="cx-tipo">${esc(i.tipo || 'Reserva')}</span><button class="cx-x" data-cx="sel:${esc(i.nome)}" aria-label="Fechar">×</button></div>`;
+    h += `<div class="cx-kp">${kp('Saldo hoje', i.temSaldo ? brl(S.parte(i.hoje, i.hojeDela)) : '—', i.temSaldo ? (i.soGuardado ? 'só o guardado' : 'saldo do app ' + brl2(C, i.saldo) + ' em ' + C.dataBR(i.saldoEm) + ' (' + S.diasDoSaldo(i) + ' d)') + (i.hojeDela > 0.5 ? ' · parte da Alice ' + brl2(C, i.hojeDela) : '') : 'digite o saldo do app')}`
+      + (!consumo && i.temSaldo ? kp('Em ' + C.mesCurto(S.meses[alvo]), brl(S.parte(i.serie[alvo], i.serieDela[alvo])), S.rendimentoAte(i, alvo) > 0.5 ? 'rende ' + brl(S.rendimentoAte(i, alvo)) : '') : '')
+      + (i.temDif ? kp('Conferência', Math.abs(i.dif) < 1 ? '✓ bateu' : (i.dif > 0 ? '+' : '−') + brl(Math.abs(i.dif)), 'diferença do saldo do app na última conferência') : '') + '</div>';
+    if (ana.tem) h += `<div class="cx-meta ${ana.estado === 1 ? 'ok' : ana.estado === -1 ? 'ruim' : ''}" data-tip="${esc((ana.linha2 || '').replace(/\n/g, ' · '))}"><b>Meta ${brl(i.meta)}${i.metaAte ? ' até ' + C.mesCurto(i.metaAte) : ''}</b> · ${esc(ana.linha1)}</div>`;
+    if (!consumo && !saldoT) h += `<div class="cx-gb"><h3>Saldo projetado</h3><div class="pv-g" data-cxg></div></div>`;
     if (!saldoT) {
-      h += '<h2 style="margin-top:10px">Próximos aportes</h2><div class="rolar"><table><tr><th>Mês</th><th>%</th><th>Seu</th>' + (i.delaModo ? '<th>Alice</th>' : '') + '<th>Saldo no fim</th></tr>';
-      for (let k = 0; k < 6; k++) {
-        const mk = S.meses[k]; if (mk < i.criada) continue;
-        const feito = i.aporte[k] > 0.5 && !i.aporteProj[k];
-        h += `<tr><td>${C.mesCurto(mk)}</td><td>${Cx.pctTexto(S.pct(i, mk))}</td><td class="${feito ? 'ok' : ''}">${feito ? '✓ ' : ''}${brl2(C, i.aporte[k])}${i.aporteProj[k] ? ' <small>previsto</small>' : ''}</td>${i.delaModo ? `<td>${brl2(C, i.delaMes[k])}${i.delaProj[k] ? ' <small>previsto</small>' : ''}</td>` : ''}<td>${consumo ? '·' : brl(S.parte(i.serie[k], i.serieDela[k]))}</td></tr>`;
-      }
-      h += '</table></div>';
+      const bars = []; let mx = 1;
+      for (let k = 0; k < 6; k++) { const mk = S.meses[k]; if (mk < i.criada) continue; const v = i.aporte[k] + (i.delaModo ? (i.aporteDela ? i.aporteDela[k] || 0 : 0) : 0); mx = Math.max(mx, v); bars.push({ k, mk, v: i.aporte[k], feito: i.aporte[k] > 0.5 && !i.aporteProj[k], pct: S.pct(i, mk) }); }
+      mx = Math.max(1, ...bars.map((x) => x.v));
+      if (bars.length) h += `<div class="cx-gb"><h3>Próximos aportes</h3><div class="cx-ab">${bars.map((x, j) => `<div class="cx-abc${x.feito ? ' feito' : ''}" data-tip="${esc(C.mesCurto(x.mk) + ': ' + brl2(C, x.v) + ' · ' + Cx.pctTexto(x.pct) + (x.feito ? ' · feito' : ' · previsto'))}"><b>${x.v > 0.5 ? brl(x.v).replace('R$ ', '') : '—'}</b><span class="cx-abt"><i style="height:${Math.max(4, x.v / mx * 100)}%;animation-delay:${j * 60}ms"></i></span><small>${C.mesCurto(x.mk).slice(0, 3)}${x.feito ? ' ✓' : ''}</small></div>`).join('')}</div></div>`;
       const sd = S.saidasDe(i);
-      if (sd.length) h += `<p class="det">Saídas planejadas: ${sd.map((x) => C.mesCurto(x.mes) + ' ' + brl(x.v) + (x.desc ? ' (' + esc(x.desc) + ')' : '')).join(' · ')}</p>`;
+      if (sd.length) h += `<div class="cx-sd">Saídas planejadas: ${sd.map((x) => C.mesCurto(x.mes) + ' ' + brl(x.v) + (x.desc ? ' (' + esc(x.desc) + ')' : '')).join(' · ')}</div>`;
     }
-    h += entrouSaiu(C, S, i) + comprasDa(C, i);
-    h += `<div class="seg" style="margin-top:8px"><button class="btn pri" data-cx="saldo">Atualizar saldo</button>${saldoT ? '<button class="btn" data-cx="moversaldo">Guardar / tirar</button>' : '<button class="btn" data-cx="avulso">Guardar mais</button>'}${saldoT ? '' : '<button class="btn" data-cx="pct">% do salário</button><button class="btn" data-cx="meta">Meta</button>'}<button class="btn" data-cx="ajustes">Ajustes</button>${saldoT ? '' : '<button class="btn" data-cx="saidas">Saídas planejadas</button>'}</div>
-      <div class="seg" style="margin-top:6px"><button class="btn peq" data-cx="sobe">↑</button><button class="btn peq" data-cx="desce">↓</button><button class="btn peq" data-cx="renomear">Renomear</button><button class="btn peq perigo" data-cx="desativar">Desativar</button></div></section>`;
-    return h;
+    const es = entrouSaiu(C, S, i), cp = comprasDa(C, i);
+    if (es || cp) h += `<details class="cx-mais"><summary>Histórico de entradas e compras</summary>${es}${cp}</details>`;
+    h += `<div class="cx-acoes"><button class="btn peq pri" data-cx="saldo">Atualizar saldo</button>${saldoT ? '<button class="btn peq" data-cx="moversaldo">Guardar / tirar</button>' : '<button class="btn peq" data-cx="avulso">Guardar mais</button>'}${saldoT ? '' : '<button class="btn peq" data-cx="pct">% do salário</button><button class="btn peq" data-cx="meta">Meta</button>'}<button class="btn peq" data-cx="ajustes">Ajustes</button>${saldoT ? '' : '<button class="btn peq" data-cx="saidas">Saídas planejadas</button>'}<span class="cx-esp"></span><button class="btn peq" data-cx="sobe" aria-label="Subir">↑</button><button class="btn peq" data-cx="desce" aria-label="Descer">↓</button><button class="btn peq" data-cx="renomear">Renomear</button><button class="btn peq perigo" data-cx="desativar">Desativar</button></div>`;
+    return h + `</section><img class="pp-gancho" alt="" src="${PP_GIF}" onload="TelaCaixinhas.cxDepois()">`;
+  }
+  // gráfico do saldo projetado da caixinha selecionada (histórico + projeção), com leitura por cursor
+  function cxDepois() {
+    const alvoEl = document.querySelector('[data-cxg]'); if (!alvoEl || !ctxAtual) return;
+    const C = ctxAtual, S = carregar(C), i = itemSel(C, S); if (!i) return;
+    const G = Graf_(), alvo = S.alvoDe(i, S.alvo()), pts = [];
+    for (let j = S.op.hist; j >= 1; j--) if (i.histOk[j]) pts.push({ l: C.mesCurto(somaMes(S.cur, -j)), v: S.parte(i.hist[j], i.histDela[j]), h: true });
+    pts.push({ l: 'hoje', v: S.parte(i.hoje, i.hojeDela), h: true, hoje: true });
+    for (let k = 0; k <= alvo; k++) pts.push({ l: C.mesCurto(S.meses[k]), v: S.parte(i.serie[k], i.serieDela[k]), ap: i.aporte[k], proj: true });
+    if (pts.length < 3) { alvoEl.innerHTML = ''; return; }
+    const W = Math.max(300, alvoEl.clientWidth || 600), H = W < 480 ? 180 : 220, l0 = 50, r0 = 12, t0 = 10, b0 = 24, n = pts.length;
+    const mxv = Math.max(...pts.map((p) => p.v), i.meta || 0, 1) * 1.08, mnv = Math.min(0, ...pts.map((p) => p.v));
+    const X = (k) => l0 + k / (n - 1) * (W - l0 - r0), Y = (v) => t0 + (mxv - v) / (mxv - mnv || 1) * (H - t0 - b0);
+    const nice = (mxv - mnv) > 40000 ? 10000 : (mxv - mnv) > 16000 ? 5000 : (mxv - mnv) > 6000 ? 2000 : (mxv - mnv) > 2500 ? 1000 : 500;
+    let sv = ''; for (let v = Math.ceil(mnv / nice) * nice; v <= mxv; v += nice) sv += `<line x1="${l0}" x2="${W - r0}" y1="${Y(v).toFixed(1)}" y2="${Y(v).toFixed(1)}" stroke="var(--fio)"/><text x="${l0 - 6}" y="${(Y(v) + 3.5).toFixed(1)}" text-anchor="end" font-size="10.5" fill="var(--sub)">${v === 0 ? '0' : Math.abs(v) >= 1000 ? (v / 1000).toString().replace('.', ',') + ' mil' : v}</text>`;
+    pts.forEach((p, k) => { if (k === 0 || k === n - 1 || p.hoje || (W > 520 && k % 2 === 0)) sv += `<text x="${X(k).toFixed(1)}" y="${H - 6}" text-anchor="middle" font-size="10.5" ${p.hoje ? 'font-weight="800" fill="var(--txt)"' : 'fill="var(--sub)"'}>${p.l}</text>`; });
+    if (i.meta > 0) sv += `<line x1="${l0}" x2="${W - r0}" y1="${Y(i.meta).toFixed(1)}" y2="${Y(i.meta).toFixed(1)}" stroke="var(--aviso)" stroke-width="1.6" stroke-dasharray="5 4"/><text x="${l0 + 6}" y="${(Y(i.meta) - 5).toFixed(1)}" font-size="11" font-weight="700" fill="var(--aviso)">meta ${C.brl(i.meta)}</text>`;
+    const hk = pts.findIndex((p) => p.hoje), hist = pts.slice(0, hk + 1).map((p, k) => [X(k), Y(p.v)]), proj = pts.slice(hk).map((p, k) => [X(hk + k), Y(p.v)]);
+    const area = (a) => `${G.suave(a)}L${a[a.length - 1][0].toFixed(1)} ${Y(Math.max(0, mnv)).toFixed(1)}L${a[0][0].toFixed(1)} ${Y(Math.max(0, mnv)).toFixed(1)}Z`;
+    sv += `<defs><linearGradient id="cxdg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="var(--cor)" stop-opacity=".3"/><stop offset="1" stop-color="var(--cor)" stop-opacity="0"/></linearGradient></defs><path class="pv-area" d="${area(proj)}" fill="url(#cxdg)"/>`;
+    if (hist.length > 1) sv += `<path class="pv-draw" pathLength="1" d="${G.suave(hist)}" fill="none" stroke="var(--cor)" stroke-width="2.6" stroke-linecap="round"/>`;
+    sv += `<path class="pv-fade" d="${G.suave(proj)}" fill="none" stroke="var(--cor)" stroke-width="2.6" stroke-dasharray="6 5" stroke-linecap="round"/><circle class="pv-pop" cx="${X(hk).toFixed(1)}" cy="${Y(pts[hk].v).toFixed(1)}" r="5" fill="var(--card)" stroke="var(--cor)" stroke-width="3"/>`;
+    alvoEl.innerHTML = `<svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="Saldo projetado" style="display:block;overflow:visible;cursor:crosshair">${sv}</svg>`;
+    G.cursor({ alvo: alvoEl, W, H, x0: l0, x1: W - r0, T: t0, B: b0, idx: (xs) => Math.max(0, Math.min(n - 1, Math.round((xs - l0) / (W - l0 - r0) * (n - 1)))),
+      info: (k) => { const p = pts[k]; return { x: X(k), pts: [{ y: Y(p.v), cor: 'var(--cor)' }], html: `<strong>${p.l}</strong><div>saldo<b>${C.brl(p.v)}</b></div>${p.proj && p.ap > 0.5 ? `<div>aporte do mês<b>${C.brl(p.ap)}</b></div>` : ''}${i.meta > 0 ? `<div>da meta<b>${Math.round(p.v / i.meta * 100)}%</b></div>` : ''}` }; } });
   }
   const brl2 = (C, v) => { v = Math.round((v || 0) * 100) / 100; return (v < 0 ? '−R$ ' : 'R$ ') + Math.abs(v).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); };
 
@@ -561,7 +582,7 @@
     return false;
   }
 
-  const api = { tela, acao, entrada, ler, ppFim };
+  const api = { tela, acao, entrada, ler, ppFim, cxDepois };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.TelaCaixinhas = api;
 })(typeof window !== 'undefined' ? window : globalThis);
