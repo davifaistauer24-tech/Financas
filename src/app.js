@@ -868,7 +868,7 @@
       <div class="seg"><button class="btn pri" id="btImportar">Importar Gastos.xlsm</button><button class="btn" id="btBackup">Baixar backup (.json)</button><button class="btn" id="btRestaurar">Restaurar backup</button></div>
       <p>Importar substitui todos os dados do app pelos da planilha.</p>
       <p class="det" id="impStatus" style="font-weight:600">${esc(E.impStatus || '')}</p>
-      <p class="det">Se o botão não abrir nada, escolha o arquivo aqui: <input type="file" id="arqXlsm2"></p>
+      <p class="det">Se o botão não abrir nada, escolha o arquivo aqui: <input type="file" id="arqXlsm2" onclick="try{sessionStorage.setItem('financas.imp',String(Date.now()))}catch(e){}"></p>
       <p class="det">Versão do app: ${esc(window.VERSAO_APP || '?')} · leitor do Excel: ${window.XLSX ? 'carregado' : '<b class="ruim">não carregou</b>'}</p>
       ${(() => { const L = backupsLista(); return L.length ? `<p>Cópias automáticas neste aparelho (1 por dia): <select class="campo" id="selBkp">${L.map((b, i) => `<option value="${i}">${dataBR(b.dia)} · ${b.n} gastos</option>`).join('')}</select> <button class="btn" id="btVoltarBkp">Voltar para esta cópia</button></p>` : ''; })()}
       <input type="file" id="arqXlsm" hidden><input type="file" id="arqJson" accept=".json,application/json" hidden></section>`;
@@ -982,8 +982,12 @@
   }
 
   // ---------- importar / backup ----------
+  // a página recarregou com o seletor de arquivos aberto? (Android fecha a aba por falta de memória)
+  { let x = null; try { x = sessionStorage.getItem('financas.imp'); sessionStorage.removeItem('financas.imp'); } catch (e) { /* */ }
+    if (x && Date.now() - +x < 10 * 60e3) { E.aba = 'config'; E.impStatus = 'A página recarregou enquanto o seletor de arquivos estava aberto: o Android fechou a aba para liberar memória e o arquivo se perdeu. Feche outras abas/apps e tente de novo.'; } }
   function impSt(t) { E.impStatus = t; const el = document.getElementById('impStatus'); if (el) el.textContent = t; }
   async function importarXlsm(arq) {
+    try { sessionStorage.removeItem('financas.imp'); } catch (e) { /* */ }
     impSt('Arquivo recebido: ' + arq.name + ' (' + Math.round(arq.size / 1024) + ' KB).');
     if (!window.XLSX) { impSt('O leitor do Excel não carregou (internet ou bloqueio do cdn.jsdelivr.net). Recarregue a página.'); aviso(E.impStatus); return; }
     if (E.dados && E.dados.gastos.length && !confirm('Substituir os dados do app pelos da planilha?')) { impSt('Importação cancelada.'); return; }
@@ -1181,7 +1185,7 @@
       case 'btPlanNovo': abrirPlanejado(null); break;
       case 'btAjustar': ajustarConta(); break;
       case 'btCtSalvar': salvarCartao(); break;
-      case 'btImportar': impSt('Abrindo o seletor de arquivos… (se nada abrir, use o campo de arquivo abaixo)'); $('#arqXlsm').click(); break;
+      case 'btImportar': try { sessionStorage.setItem('financas.imp', String(Date.now())); } catch (e) { /* */ } impSt('Abrindo o seletor de arquivos… (se nada abrir, use o campo de arquivo abaixo)'); $('#arqXlsm').click(); break;
       case 'btBackup': baixarBackup(); break;
       case 'btRestaurar': $('#arqJson').click(); break;
       case 'btVoltarBkp': { const b = backupsLista()[+$('#selBkp').value]; if (b && confirm('Voltar os dados para a cópia de ' + dataBR(b.dia) + '? O que mudou depois dela se perde (baixe um backup antes, se quiser).')) { E.dados = b.dados; Auto.log(E.dados, 'Voltou para a cópia automática de ' + b.dia); mudou(); aplicarTema(); } break; }
