@@ -1032,6 +1032,72 @@ html[style*="color-scheme: dark"] { --fundo: color-mix(in srgb, var(--bg) 88%, #
   .pj-linha input { width: 100%; } .pj-linha label { flex: 1 1 100%; } .pj-linha .btn { flex: 1; }
 }
 @media (prefers-reduced-motion: reduce) { .fluir .pj-c, .pj-pn, .pj-sug button { animation: none; } }
+
+/* ===== v0.21 Planejar % ===== */
+.pp { display: grid; gap: 12px; padding-bottom: 70px; }
+.pp-hero, .pp-card { background: var(--card); border: 1px solid var(--borda-quadro); border-radius: 14px; padding: 14px 16px; box-shadow: var(--sombra); }
+.pp-card h2 { margin: 0 0 10px; font-size: 15px; }
+.pp-tt { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 8px; } .pp-tt h2 { margin: 0; }
+.pp-topo { display: flex; justify-content: space-between; align-items: flex-end; gap: 12px; }
+.pp-sob { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; } .pp-sob .rot { flex-basis: 100%; }
+.pp-n { font-size: 38px; line-height: 1; font-weight: 800; letter-spacing: -.02em; font-variant-numeric: tabular-nums; } .pp-n.ok { color: var(--bom); } .pp-n.ruim { color: var(--ruim); }
+.pp-ren { text-align: right; } .pp-ren b { font-size: 17px; display: block; font-variant-numeric: tabular-nums; }
+.pp-chip { font-size: 12px; font-weight: 700; padding: 2px 9px; border-radius: 99px; background: color-mix(in srgb, var(--bom) 16%, var(--card)); color: var(--bom); white-space: nowrap; }
+.pp-chip.ruim { background: color-mix(in srgb, var(--ruim) 16%, var(--card)); color: var(--ruim); }
+.pp-meses { display: flex; gap: 4px; overflow-x: auto; margin: 12px -2px 0; padding: 2px; scrollbar-width: none; } .pp-meses::-webkit-scrollbar { display: none; }
+.pp-meses button { flex: 0 0 auto; border: 1px solid var(--borda-campo); background: var(--campo); color: var(--sub); border-radius: 99px; padding: 4px 11px; font: inherit; font-size: 12.5px; font-weight: 600; cursor: pointer; transition: background .2s, color .2s, transform .15s; }
+.pp-meses button:hover { transform: translateY(-1px); } .pp-meses button.neg { color: var(--ruim); }
+.pp-meses button.sel { background: var(--acento); border-color: var(--acento); color: #fff; }
+.pp-divide { position: relative; display: flex; height: 30px; margin-top: 14px; border-radius: 9px; overflow: hidden; background: color-mix(in srgb, var(--txt) 7%, var(--card)); }
+.pp-seg { height: 100%; flex: 0 0 auto; transition: width .75s cubic-bezier(.3, 1.2, .4, 1); border-right: 2px solid var(--card); }
+.pp-seg.sob { background: repeating-linear-gradient(-45deg, color-mix(in srgb, var(--bom) 38%, var(--card)) 0 5px, color-mix(in srgb, var(--bom) 18%, var(--card)) 5px 10px); border-right: 0; }
+.pp-lim { position: absolute; top: -3px; bottom: -3px; width: 0; border-left: 2px dashed var(--ruim); }
+.pp-leg { display: flex; flex-wrap: wrap; gap: 4px 14px; margin-top: 9px; font-size: 12.5px; color: var(--sub); } .pp-leg b { color: var(--txt); }
+.pp-leg i { display: inline-block; width: 9px; height: 9px; border-radius: 3px; margin-right: 5px; } .pp-leg i.sob { background: color-mix(in srgb, var(--bom) 40%, var(--card)); }
+.pp-rows { display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 10px; }
+.pp-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px 10px; align-items: center; padding: 10px 12px; border-radius: 11px; background: var(--campo); border: 1px solid var(--borda-campo); transition: border-color .25s, box-shadow .25s; }
+.pp-row.mud { border-color: var(--acento); box-shadow: 0 0 0 2px color-mix(in srgb, var(--acento) 18%, transparent); }
+.pp-nm { display: flex; gap: 9px; align-items: center; min-width: 0; } .pp-nm i { width: 8px; height: 30px; border-radius: 4px; flex: 0 0 auto; }
+.pp-nm b { display: block; font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .pp-nm small { color: var(--sub); font-size: 12.5px; font-variant-numeric: tabular-nums; }
+.pp-step { display: inline-flex; align-items: center; gap: 4px; } .pp-step.off { opacity: .45; }
+.pp-step button { width: 30px; height: 30px; border-radius: 9px; border: 1px solid var(--borda-campo); background: var(--card); color: var(--txt); font-size: 17px; font-weight: 700; cursor: pointer; transition: transform .12s, background .2s; } .pp-step button:active { transform: scale(.88); } .pp-step button:hover { background: color-mix(in srgb, var(--acento) 14%, var(--card)); }
+.pp-in { width: 46px; text-align: center; font: inherit; font-weight: 800; font-size: 15px; border: 0; background: transparent; color: var(--txt); padding: 0; } .pp-step em { font-style: normal; font-weight: 700; color: var(--sub); margin: 0 3px 0 -2px; }
+.pp-step span.pp-in { width: 54px; }
+.pp-sl { grid-column: 1 / -1; position: relative; height: 18px; }
+.pp-sl input[type=range] { -webkit-appearance: none; appearance: none; width: 100%; height: 18px; margin: 0; background: transparent; position: relative; z-index: 2; cursor: pointer; }
+.pp-sl input[type=range]::-webkit-slider-runnable-track { height: 6px; border-radius: 4px; background: linear-gradient(to right, var(--c) var(--p), color-mix(in srgb, var(--txt) 14%, var(--card)) var(--p)); }
+.pp-sl input[type=range]::-moz-range-track { height: 6px; border-radius: 4px; background: linear-gradient(to right, var(--c) var(--p), color-mix(in srgb, var(--txt) 14%, var(--card)) var(--p)); }
+.pp-sl input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 18px; height: 18px; margin-top: -6px; border-radius: 50%; background: var(--card); border: 3px solid var(--c); box-shadow: 0 1px 4px rgba(0, 0, 0, .25); transition: transform .15s; }
+.pp-sl input[type=range]::-moz-range-thumb { width: 12px; height: 12px; border-radius: 50%; background: var(--card); border: 3px solid var(--c); }
+.pp-sl input[type=range]:active::-webkit-slider-thumb { transform: scale(1.25); }
+.pp-sl u { position: absolute; left: var(--e); top: 2px; height: 14px; width: 0; border-left: 2px solid var(--txt); opacity: .5; z-index: 1; transform: translateX(-1px); }
+.pp-era { grid-column: 1 / -1; font-size: 12px; color: var(--sub); min-height: 15px; margin-top: -2px; } .pp-era b.ok { color: var(--bom); } .pp-era b.ruim { color: var(--ruim); }
+.pp-graf { position: relative; display: flex; gap: 4px; height: 190px; padding-bottom: 20px; }
+.pp-graf .pp-zero { position: absolute; left: 0; right: 0; height: 0; border-top: 1px solid var(--fio-forte); margin-top: 0; }
+.pp-col { flex: 1; position: relative; border: 0; background: transparent; padding: 0; cursor: pointer; font: inherit; border-radius: 8px; transition: background .2s; } .pp-col:hover { background: color-mix(in srgb, var(--txt) 6%, transparent); }
+.pp-col.sel { background: color-mix(in srgb, var(--acento) 12%, transparent); }
+.pp-bw { position: absolute; inset: 0 0 20px; } .pp-bw i { position: absolute; left: 22%; right: 22%; border-radius: 5px; transition: height .75s cubic-bezier(.3, 1.2, .4, 1); min-height: 2px; }
+.pp-bw i.p { background: var(--bom); opacity: .62; } .pp-bw i.n { background: var(--ruim); opacity: .75; } .pp-col.sel .pp-bw i { opacity: 1; }
+.pp-col small { position: absolute; left: 0; right: 0; bottom: 0; text-align: center; font-size: 12px; color: var(--sub); } .pp-col.sel small { color: var(--txt); font-weight: 800; } .pp-col.neg small { color: var(--ruim); }
+.pp-cp { display: grid; grid-template-columns: 112px 1fr 92px 38px; gap: 10px; align-items: center; padding: 6px 0; font-size: 13.5px; } .pp-cp b { text-align: right; font-variant-numeric: tabular-nums; } .pp-cp small { color: var(--sub); text-align: right; }
+.pp-tr { position: relative; height: 9px; border-radius: 6px; background: color-mix(in srgb, var(--txt) 9%, var(--card)); } .pp-tr > i { display: block; height: 100%; border-radius: 6px; transition: width .75s cubic-bezier(.3, 1.2, .4, 1); }
+.pp-cons { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--fio); } .pp-cv { margin-left: auto; font-size: 18px; font-variant-numeric: tabular-nums; }
+.pp-seg2 { display: inline-flex; padding: 3px; border-radius: 99px; background: var(--campo); border: 1px solid var(--borda-campo); }
+.pp-seg2 button { border: 0; background: transparent; color: var(--sub); font: inherit; font-size: 13px; font-weight: 700; padding: 4px 13px; border-radius: 99px; cursor: pointer; transition: background .2s, color .2s; } .pp-seg2 button.sel { background: var(--acento); color: #fff; } .pp-seg2 button:disabled { opacity: .4; cursor: default; }
+.pp-faixa { margin-top: 22px; position: relative; } .pp-faixa .pp-tr { overflow: visible; }
+.pp-faixa u { position: absolute; top: -4px; height: 17px; border-left: 2px solid var(--txt); opacity: .65; } .pp-faixa u s { position: absolute; top: 19px; left: -22px; width: 46px; text-align: center; text-decoration: none; font-size: 11px; color: var(--sub); }
+.pp-av { display: inline-block; margin-top: 26px; font-size: 12px; font-weight: 700; padding: 2px 9px; border-radius: 99px; background: color-mix(in srgb, var(--aviso) 20%, var(--card)); color: var(--txt); }
+.pp-rod { position: sticky; bottom: 8px; z-index: 5; display: flex; align-items: center; justify-content: flex-end; gap: 8px; padding: 9px 12px; border-radius: 14px; background: var(--card); border: 1px solid var(--borda-quadro); box-shadow: 0 6px 22px rgba(0, 0, 0, .18); }
+.pp-rod span { margin-right: auto; font-weight: 700; font-size: 13.5px; } .pp-rod .btn:disabled { opacity: .4; }
+.fluir .pp-hero, .fluir .pp-card { animation: gpEntra .5s both; } .fluir .pp-card:nth-of-type(2) { animation-delay: 70ms; } .fluir .pp-card:nth-of-type(3) { animation-delay: 140ms; } .fluir .pp-card:nth-of-type(4) { animation-delay: 210ms; }
+.pp-gancho { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
+@media (max-width: 640px) { .pp-n { font-size: 32px; } .pp-cp { grid-template-columns: 1fr 70px 34px; } .pp-cp span { grid-column: 1 / -1; font-weight: 700; } .pp-cp .pp-tr { grid-column: 1; } .pp-rows { grid-template-columns: 1fr; } .pp-graf { height: 160px; } }
+@media (prefers-reduced-motion: reduce) { .pp-seg, .pp-tr > i, .pp-bw i { transition: none; } }
+.pp { grid-template-columns: minmax(0, 1fr); } .pp > * { min-width: 0; }
+.pp-era:empty { display: none; }
+@media (max-width: 640px) { .pp-rod { bottom: calc(76px + env(safe-area-inset-bottom, 0px)); } .pp-row { padding: 8px 10px; gap: 4px 8px; } .pp-hero, .pp-card { padding: 12px; } .pp { padding-bottom: 90px; } }
+.pp-ren b { white-space: nowrap; }
+@media (max-width: 640px) { .pp-cp { grid-template-columns: minmax(0, 1fr) auto 40px; gap: 2px 10px; padding: 5px 0; } .pp-cp span { grid-area: 1 / 1; font-weight: 600; } .pp-cp b { grid-area: 1 / 2; } .pp-cp small { grid-area: 1 / 3; } .pp-cp .pp-tr { grid-area: 2 / 1 / 3 / 4; } }
 </style>
 <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js" defer></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js" defer></script>
@@ -1043,7 +1109,7 @@ html[style*="color-scheme: dark"] { --fundo: color-mix(in srgb, var(--bg) 88%, #
 <dialog id="dlg"></dialog>
 <script>
 window.addEventListener('DOMContentLoaded', function () {
-window.VERSAO_APP = 'v0.21 · 08/12 05:37';
+window.VERSAO_APP = 'v0.21 · 08/12 05:42';
 // Ferramentas comuns dos gráficos do app: curva suave, linha vertical que segue o mouse/dedo com os valores,
 // dica flutuante (data-tip) e animações de entrada. Sem dependência do resto do app.
 (function (root) {
@@ -6196,7 +6262,7 @@ window.VERSAO_APP = 'v0.21 · 08/12 05:37';
     if (!(E.dados.caixinhas || []).length) return '<div class="vazio painel"><p>Nenhuma caixinha nos dados.</p><p>Importe o Gastos.xlsm em Configurações (aba Caixinhas_Cadastro) ou crie uma nova.</p><button class="btn pri" data-cx="nova">Nova caixinha</button></div>';
     const S = carregar(C);
     const aba = (k, n) => `<button data-cx="sub:${k}" class="${t.sub === k ? 'ativo' : ''}">${n}</button>`;
-    let h = `<div class="cx"><div class="ct-abas">${aba('caixinhas', 'Caixinhas')}${aba('aportes', 'Aportes')}${aba('planejar', 'Planejar %')}<button data-ir="config">Planejados</button></div><div class="ct-corpo">`;
+    let h = `<div class="cx"><div class="ct-abas">${aba('caixinhas', 'Caixinhas')}${aba('aportes', 'Aportes')}${aba('planejar', 'Planejar %')}<button data-ir="planej">Planejados</button></div><div class="ct-corpo">`;
     if (t.msg) h += `<div class="msg" data-cx="msgfechar">${C.esc(t.msg)} <small>(toque para fechar)</small></div>`;
     if (!(E.dados.cxOpcoes && Object.keys(E.dados.cxOpcoes).length)) h += '<div class="msg" data-ir="config">Dados importados antes das Caixinhas: importe o Gastos.xlsm de novo (Config) para trazer rendimento, parte da Alice e opções.</div>';
     if (t.sub === 'aportes') h += abaAportes(C, S);
@@ -6382,43 +6448,82 @@ window.VERSAO_APP = 'v0.21 · 08/12 05:37';
     } else t.pp.P = PP.carregar(C.E.dados, C.E.res, S);
     return t.pp;
   }
+  const PP_COR = ['var(--c-guard)', 'var(--c-cx)', 'var(--c-fixos)', 'var(--c-esc)'];
+  const PP_GIF = 'data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==';
+  const ppPrev = {};                                                        // valores da última tela: as barras partem deles e escorregam para o novo
+  let ppBrl = (x) => String(x);
+  const ppAnt = (id) => (ppPrev[id] === undefined ? 0 : ppPrev[id]);
+  // gancho pós-render (onload da imagem invisível): faz barras e números escorregarem do valor antigo para o novo
+  function ppFim() {
+    requestAnimationFrame(() => requestAnimationFrame(() => {
+      document.querySelectorAll('[data-ppv]').forEach((el) => {
+        const [prop, v] = el.dataset.ppv.split(':'); el.style[prop] = v + '%'; ppPrev[el.dataset.ppid] = +v;
+      });
+      document.querySelectorAll('[data-ppn]').forEach((el) => {
+        const id = el.dataset.ppid, a = ppAnt(id), b = +el.dataset.ppn, t0 = performance.now(), D = 650;
+        ppPrev[id] = b;
+        if (Math.abs(a - b) < 0.005) return;
+        const f = (t) => { const k = Math.min(1, (t - t0) / D), q = 1 - Math.pow(1 - k, 3); el.textContent = ppBrl(a + (b - a) * q); if (k < 1) requestAnimationFrame(f); };
+        requestAnimationFrame(f);
+      });
+      const sel = document.querySelector('.pp-meses .sel');
+      if (sel && sel.parentNode) sel.parentNode.scrollLeft = sel.offsetLeft - sel.parentNode.clientWidth / 2 + sel.offsetWidth / 2;
+    }));
+  }
   function abaPlanejar(C, S) {
     const { esc, brl } = C, Cx = X(), PP = PPm(), st = ppEstado(C, S), P = st.P, e = st.e, mM = P.ch.indexOf(e.inicio);
-    const pc = (j) => Cx.pctTexto(e.pctSim[j]);
-    const sob = PP.sobra(P, e, mM);
-    let h = `<div class="sub">Próximos 12 meses. Mexa nos % e veja quanto sobra; o % novo vale do mês escolhido em diante (nos meses que repetiam o antigo). <a href="#" data-ir="config">Gastos planejados (Config)</a></div>
-      <div class="cx-hero"><div><div class="rot">Renda em ${C.mesCurto(e.inicio)}</div><b>${brl(P.rendaM[mM])}</b></div><div><div class="rot">Sobra</div><b class="${sob < -0.5 ? 'ruim' : 'ok'}">${brl(sob)}</b></div>
-      <label>A partir de <select data-cxin="pp:inicio">${P.ch.map((m) => `<option value="${m}"${m === e.inicio ? ' selected' : ''}>${C.mesCurto(m)}</option>`).join('')}</select></label></div>`;
-    const lin = (j, nome) => {
-      const mud = PP.mudou(P, e, j), v = PP.valor(P, e, j, mM);
-      return `<div class="vi"><div class="d"><div>${esc(nome)}${mud ? ' <small class="dest">era ' + Cx.pctTexto(P.pctAtual(j, e.inicio)) + '</small>' : ''}</div><div>${brl(v)} em ${C.mesCurto(e.inicio)}</div></div>
-        ${j === 0 ? `<span class="det">${pc(0)} (só simula; o % mora na Renda)</span>` : ''}<button class="btn peq" data-cx="pp:menos:${j}">−</button><input class="campo" size="4" data-cxin="pp:pct:${j}" value="${String(Math.round(e.pctSim[j] * 1000) / 10).replace('.', ',')}">%<button class="btn peq" data-cx="pp:mais:${j}">+</button></div>`;
-    };
-    h += '<h2 style="margin-top:10px">Você decide</h2>' + lin(0, 'Investir') + S.itens.map((it, k) => lin(k + 1, it.nome)).join('');
-    const cm = PP.consumo(P, e, mM), tip = P.tipico, ess = P.essencial;
-    let nota = '';
-    if (tip <= 0) nota = 'Sem histórico de consumo (menos de 3 meses): escolha um % em Meu %.';
-    else if (!e.consMeu) nota = `Típico ${brl(tip)} (mediana de 12 meses) · Essencial ${brl(ess)} (só o que precisava)`;
-    else if (ess > 0 && cm < ess - 0.5) nota = `Abaixo do essencial (${brl(ess)}): só cortando coisas necessárias. Não dá para contar com isso.`;
-    else if (cm < tip - 0.5) nota = `Corta ${brl(tip - cm)}/mês dos não essenciais. Faixa possível: ${brl(ess)} a ${brl(tip)}.`;
-    else nota = `Acima do típico (${brl(tip)}). Essencial ${brl(ess)}.`;
-    h += `<h2 style="margin-top:10px">Já comprometido em ${C.mesCurto(e.inicio)}</h2><div class="decomp"><div><span>Assinaturas</span><span>${brl(P.assin[mM])}</span></div><div><span>Parcelas</span><span>${brl(P.parc[mM])}</span></div><div><span>Gastos planejados</span><span>${brl(P.plan[mM])}</span></div>
-      <div><span>Consumo (${e.consMeu ? 'Meu ' + Cx.pctTexto(e.consPct) + ' do salário' : 'típico'})</span><span>${brl(cm)}</span></div></div>
-      <div class="seg" style="margin:6px 0"><button class="btn peq${!e.consMeu ? ' pri' : ''}" data-cx="pp:cons:tipico"${tip > 0 ? '' : ' disabled'}>Típico</button><button class="btn peq${e.consMeu ? ' pri' : ''}" data-cx="pp:cons:meu">Meu %</button><button class="btn peq" data-cx="pp:cons:menos">−</button><button class="btn peq" data-cx="pp:cons:mais">+</button></div><p class="det" style="margin-top:0">${esc(nota)}</p>`;
-    h += '<h2 style="margin-top:10px">12 meses</h2><div class="rolar"><table><tr><th>Mês</th><th>Renda</th><th>Investir</th><th>Caixinhas</th><th>Contas</th><th>Consumo</th><th>Sobra</th></tr>';
-    const neg = [];
-    for (let m = 0; m < 12; m++) {
-      const s = PP.sobra(P, e, m); if (s < -0.5) neg.push(C.mesCurto(P.ch[m]) + ' (' + brl(s) + ')');
-      h += `<tr class="${P.ch[m] === e.inicio ? 'sel' : ''}"><td>${C.mesCurto(P.ch[m])}</td><td>${brl(P.rendaM[m])}</td><td>${brl(PP.valor(P, e, 0, m))}</td><td>${brl(PP.caixinhas(P, e, m))}</td><td>${brl(PP.contas(P, m))}</td><td>${brl(PP.consumo(P, e, m))}</td><td class="${s < -0.5 ? 'ruim' : ''}">${brl(s)}</td></tr>`;
-    }
-    h += '</table></div>' + (neg.length ? `<p class="det ruim">Meses no vermelho: ${neg.join(' · ')}.</p>` : '<p class="det">Nenhum mês no vermelho com este plano.</p>');
+    ppBrl = brl;
+    const renda = P.rendaM[mM] || 0, rp = (v) => (renda > 0 ? Math.round(v / renda * 100) + '%' : '—');
+    const inv = PP.valor(P, e, 0, mM), cxs = PP.caixinhas(P, e, mM), ctas = PP.contas(P, mM), cm = PP.consumo(P, e, mM), sob = PP.sobra(P, e, mM);
+    const nome = ['Investir', 'Caixinhas', 'Contas', 'Consumo'], vals = [inv, cxs, ctas, cm];
+    const T = Math.max(renda, inv + cxs + ctas + cm, 1);
+    const neg = []; const sobM = P.ch.map((m, i) => PP.sobra(P, e, i)); sobM.forEach((s, i) => { if (s < -0.5) neg.push(i); });
     const nMud = e.pctSim.filter((_, j) => PP.mudou(P, e, j)).length;
-    h += `<div class="seg" style="margin-top:8px"><button class="btn pri" data-cx="pp:salvar">Salvar${nMud ? ' (' + nMud + ' ' + (nMud === 1 ? 'mudança' : 'mudanças') + ')' : ''}</button><button class="btn" data-cx="pp:desfazer">Desfazer</button></div>`;
+    const bar = (id, prop, v, extra) => `style="${prop}:${ppAnt(id)}%${extra || ''}" data-ppid="${id}" data-ppv="${prop}:${Math.round(v * 100) / 100}"`;
+    // 1. hero: sobra + mês + barra dividida
+    let h = `<div class="pp"><section class="pp-hero"><div class="pp-topo"><div class="pp-sob"><span class="rot">Sobra em ${C.mesCurto(e.inicio)}</span><b class="pp-n ${sob < -0.5 ? 'ruim' : 'ok'}" data-ppid="sob" data-ppn="${Math.round(sob * 100) / 100}">${brl(ppAnt('sob'))}</b>
+        <span class="pp-chip ${sob < -0.5 ? 'ruim' : 'ok'}">${sob < -0.5 ? 'no vermelho' : 'no azul'}</span></div>
+      <div class="pp-ren"><span class="rot">Renda</span><b>${brl(renda)}</b></div></div>
+      <div class="pp-meses" aria-label="Vale a partir de">${P.ch.map((m, i) => `<button class="${m === e.inicio ? 'sel' : ''}${sobM[i] < -0.5 ? ' neg' : ''}" data-cx="pp:ini:${m}" data-tip="${esc(C.mesCurto(m))}: sobra ${brl(sobM[i])}">${C.mesCurto(m)}</button>`).join('')}</div>
+      <div class="pp-divide">${vals.map((v, i) => `<i class="pp-seg" ${bar('seg' + i, 'width', v / T * 100, ';background:' + PP_COR[i])} data-tip="${nome[i]}: ${brl(v)} · ${rp(v)} da renda"></i>`).join('')}${sob > 0.5 ? `<i class="pp-seg sob" ${bar('segS', 'width', sob / T * 100)} data-tip="Sobra: ${brl(sob)} · ${rp(sob)} da renda"></i>` : ''}${T > renda + 0.5 ? `<u class="pp-lim" style="left:${renda / T * 100}%" data-tip="Renda ${brl(renda)}"></u>` : ''}</div>
+      <div class="pp-leg">${vals.map((v, i) => `<span data-tip="${brl(v)}"><i style="background:${PP_COR[i]}"></i>${nome[i]} <b>${rp(v)}</b></span>`).join('')}<span class="${sob < -0.5 ? 'ruim' : ''}"><i class="sob"></i>${sob < -0.5 ? 'Falta' : 'Sobra'} <b>${rp(Math.abs(sob))}</b></span></div></section>`;
+    // 2. você decide
+    const lin = (j, nm) => {
+      const mud = PP.mudou(P, e, j), v = PP.valor(P, e, j, mM), p = e.pctSim[j], atual = P.pctAtual(j, e.inicio), cor = j === 0 ? PP_COR[0] : PP_COR[1];
+      const dp = Math.round((p - atual) * 1000) / 10;
+      return `<div class="pp-row${mud ? ' mud' : ''}"><div class="pp-nm"><i style="background:${cor}"></i><div><b>${esc(nm)}</b><small>${brl(v)}${j === 0 ? ' · só simula' : ''}</small></div></div>
+        <div class="pp-step"><button data-cx="pp:menos:${j}" aria-label="menos">−</button><input class="pp-in" inputmode="decimal" data-cxin="pp:pct:${j}" value="${String(Math.round(p * 1000) / 10).replace('.', ',')}"><em>%</em><button data-cx="pp:mais:${j}" aria-label="mais">+</button></div>
+        <div class="pp-sl" style="--p:${Math.min(100, p * 250)}%;--e:${Math.min(100, atual * 250)}%"><input type="range" min="0" max="40" step="0.5" value="${Math.round(p * 1000) / 10}" data-cxin="pp:pct:${j}" style="--c:${cor}" oninput="this.parentNode.style.setProperty('--p',this.value*2.5+'%');var q=this.closest('.pp-row').querySelector('.pp-in');q.value=this.value.replace('.',',')"><u></u></div>
+        <span class="pp-era">${mud ? 'era ' + Cx.pctTexto(atual) + ' <b class="' + (dp > 0 ? 'ruim' : 'ok') + '">' + (dp > 0 ? '+' : '−') + String(Math.abs(dp)).replace('.', ',') + ' pt</b>' : ''}</span></div>`;
+    };
+    h += '<section class="pp-card"><h2>Você decide</h2><div class="pp-rows">' + lin(0, 'Investir') + S.itens.map((it, k) => lin(k + 1, it.nome)).join('') + '</div></section>';
+    // 3. 12 meses
+    const mx = Math.max(1, ...sobM.map((s) => Math.max(s, 0))), mn = Math.max(0, ...sobM.map((s) => Math.max(-s, 0))), span = mx + mn, z = mx / span * 100;
+    h += `<section class="pp-card"><div class="pp-tt"><h2>Sobra mês a mês</h2><span class="pp-chip ${neg.length ? 'ruim' : 'ok'}">${neg.length ? neg.length + (neg.length === 1 ? ' mês no vermelho' : ' meses no vermelho') : '12 meses no azul'}</span></div>
+      <div class="pp-graf"><u class="pp-zero" style="top:${z}%"></u>${P.ch.map((m, i) => {
+        const s = sobM[i], ng = s < -0.5;
+        return `<button class="pp-col${m === e.inicio ? ' sel' : ''}${ng ? ' neg' : ''}" data-cx="pp:ini:${m}" data-tip="${esc(C.mesCurto(m))}: renda ${brl(P.rendaM[i])} · sobra ${brl(s)}">
+          <span class="pp-bw"><i class="${ng ? 'n' : 'p'}" ${bar('b' + i, 'height', Math.abs(s) / span * 100, ';' + (ng ? 'top:' + z + '%' : 'bottom:' + (100 - z) + '%'))}></i></span><small>${C.mesCurto(m).slice(0, 3)}</small></button>`;
+      }).join('')}</div></section>`;
+    // 4. comprometido
+    const tip = P.tipico, ess = P.essencial, G = Math.max(tip, ess, cm, 1) * 1.18;
+    let aviso = '';
+    if (tip <= 0) aviso = 'sem histórico: use o Meu %';
+    else if (e.consMeu && ess > 0 && cm < ess - 0.5) aviso = 'abaixo do essencial';
+    else if (e.consMeu && cm < tip - 0.5) aviso = 'corta ' + brl(tip - cm) + '/mês';
+    const cp = (id, nm, v, cor) => `<div class="pp-cp"><span>${nm}</span><div class="pp-tr"><i ${bar(id, 'width', renda > 0 ? Math.min(100, v / renda * 100) : 0, ';background:' + cor)}></i></div><b>${brl(v)}</b><small>${rp(v)}</small></div>`;
+    h += `<section class="pp-card"><h2>Já comprometido em ${C.mesCurto(e.inicio)}</h2>${cp('c0', 'Assinaturas', P.assin[mM], 'var(--assin)')}${cp('c1', 'Parcelas', P.parc[mM], 'var(--c-fixos)')}${cp('c2', 'Gastos planejados', P.plan[mM], 'var(--aviso)')}
+      <div class="pp-cons"><div class="pp-seg2"><button class="${!e.consMeu ? 'sel' : ''}" data-cx="pp:cons:tipico"${tip > 0 ? '' : ' disabled'}>Típico</button><button class="${e.consMeu ? 'sel' : ''}" data-cx="pp:cons:meu">Meu %</button></div>
+        <div class="pp-step${e.consMeu ? '' : ' off'}"><button data-cx="pp:cons:menos" aria-label="menos">−</button><span class="pp-in">${e.consMeu ? Cx.pctTexto(e.consPct) : '—'}</span><button data-cx="pp:cons:mais" aria-label="mais">+</button></div>
+        <b class="pp-cv" data-ppid="cons" data-ppn="${Math.round(cm * 100) / 100}">${brl(ppAnt('cons'))}</b></div>
+      <div class="pp-faixa"><div class="pp-tr"><i ${bar('cf', 'width', cm / G * 100, ';background:' + PP_COR[3])}></i>${ess > 0 ? `<u style="left:${ess / G * 100}%" data-tip="Essencial ${brl(ess)}"><s>essencial</s></u>` : ''}${tip > 0 ? `<u style="left:${tip / G * 100}%" data-tip="Típico ${brl(tip)}"><s>típico</s></u>` : ''}</div>${aviso ? `<span class="pp-av">${aviso}</span>` : ''}</div></section>`;
+    h += `<div class="pp-rod"><span>${nMud ? nMud + (nMud === 1 ? ' mudança' : ' mudanças') : 'sem mudanças'}</span><button class="btn" data-cx="pp:desfazer"${nMud ? '' : ' disabled'}>Desfazer</button><button class="btn pri" data-cx="pp:salvar"${nMud ? '' : ' disabled'}>Salvar</button></div><img class="pp-gancho" alt="" src="${PP_GIF}" onload="TelaCaixinhas.ppFim()"></div>`;
     return h;
   }
   function ppAcao(C, a) {
     const t = T(C), PP = PPm(), S = carregar(C), st = ppEstado(C, S), P = st.P, e = st.e, p = a.split(':');
-    if (p[0] === 'mais' || p[0] === 'menos') PP.passo(e, +p[1], p[0] === 'mais' ? 1 : -1);
+    if (p[0] === 'ini') PP.mudarInicio(P, e, p[1]);
+    else if (p[0] === 'mais' || p[0] === 'menos') PP.passo(e, +p[1], p[0] === 'mais' ? 1 : -1);
     else if (p[0] === 'cons') { PP.mudarConsumo(P, e, p[1]); PP.salvarConsumo(C.E.dados, e); C.E.dados.atualizadoEm = new Date().toISOString(); C.mudou(); return; }
     else if (p[0] === 'desfazer') { for (let j = 0; j <= P.nCx; j++) e.pctSim[j] = P.pctAtual(j, e.inicio); msg(C, 'Voltou para os % em vigor (o consumo escolhido continua).'); }
     else if (p[0] === 'salvar') {
@@ -6673,7 +6778,7 @@ window.VERSAO_APP = 'v0.21 · 08/12 05:37';
     return false;
   }
 
-  const api = { tela, acao, entrada, ler };
+  const api = { tela, acao, entrada, ler, ppFim };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.TelaCaixinhas = api;
 })(typeof window !== 'undefined' ? window : globalThis);
