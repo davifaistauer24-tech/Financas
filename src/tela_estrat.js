@@ -30,10 +30,10 @@
     const E = C.E, esc = C.esc, e = Es().calcular(E.dados, E.res, E.hoje, st.meses || 0);
     let h = `<div class="det">Consumo e assinaturas pela data da compra, ${mm(e.mesIni)} a ${mm(ultimo(e.mesFim))}. Tendência = média mensal de ${mm(e.mesMeio)} em diante menos a dos meses anteriores.
       Meses completos: <input class="campo" size="3" inputmode="numeric" data-esin="meses" value="${e.nMeses}"></div>`;
-    h += `<div class="kpis sl-kpis"><div class="kpi"><div class="rot">MÉDIA POR MÊS</div><div class="val">${n0(e.kpis.mediaMes)}</div></div>
-      <div class="kpi"><div class="rot">ESSENCIAL POR MÊS</div><div class="val">${n0(e.kpis.essencialMes)}</div></div>
-      <div class="kpi"><div class="rot">ESCOLHA POR MÊS</div><div class="val">${n0(e.kpis.escolhaMes)}</div></div>
-      <div class="kpi"><div class="rot">PENDÊNCIAS</div><div class="val">${e.pendQ} · ${e.semQ}</div><div class="det">sem "Precisava?" · sem grupo</div></div></div>`;
+    h += `<div class="kpis sl-kpis"><div class="kpi"><div class="rot">Média por mês</div><div class="val">${n0(e.kpis.mediaMes)}</div></div>
+      <div class="kpi"><div class="rot">Essencial por mês</div><div class="val">${n0(e.kpis.essencialMes)}</div></div>
+      <div class="kpi"><div class="rot">Escolha por mês</div><div class="val">${n0(e.kpis.escolhaMes)}</div></div>
+      <div class="kpi"><div class="rot">Pendências</div><div class="val">${e.pendQ} · ${e.semQ}</div><div class="det">sem "Precisava?" · sem grupo</div></div></div>`;
     h += `<h3>Por grupo${e.nTopG ? `: ${e.nTopG} de ${e.grupos.length} grupos somam 80% (valores por mês)` : ' (valores por mês)'}</h3>` + tabela(['Grupo', 'Total', 'Essencial', 'Escolha', 'Fixo/Parcelas', '%', '% acum.', 'Vezes', 'Tendência', 'Sinal'],
       e.grupos.map((g, i) => [(i < e.nTopG ? '<b>' + esc(g.grupo) + '</b>' : esc(g.grupo)), n0(g.total), n0(g.essencial), n0(g.escolha), n0(g.fixo), p0(g.pct), p0(g.acum), g.vezes, sg(g.tendencia), esc(g.sinal)]));
     h += `<h3>Por descrição (Pareto)${e.nCorteD ? `: ${e.nCorteD} de ${e.nDesc} somam 80% (valores por mês)` : ''}</h3>` + tabela(['Descrição', 'Grupo', 'Natureza', 'R$/mês', 'Vezes', 'Ticket médio', '%', '% acum.'],

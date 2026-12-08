@@ -85,12 +85,12 @@
     const estPlano = plano ? plano.planoEstadoCurto(dados, fim, hoje) : '';
 
     // cartões
-    const cGasto = { rot: 'GASTO REAL', dir: '', corDir: 'sub', val: 'R$ ' + f0(g6), un: u.R > 0 ? pc0(g6 / u.R) + ' da renda' : '', sub: 'inclui pago por caixinha' };
+    const cGasto = { rot: 'Gasto real', dir: '', corDir: 'sub', val: 'R$ ' + f0(g6), un: u.R > 0 ? pc0(g6 / u.R) + ' da renda' : '', sub: 'inclui pago por caixinha' };
     if (u.andamento) cGasto.dir = 'até dia ' + (+hoje.slice(8, 10));
     else if (nMed > 0 && mG > 0) { cGasto.dir = sinalPct(g6 / mG - 1) + (nMed === 1 ? ' × ' + ultBase : ' × média'); cGasto.corDir = g6 > mG ? 'ruim' : 'bom'; }
-    const cRig = { rot: 'RIGIDEZ', dir: '', corDir: 'sub', val: pc0(rig6), un: 'da renda', sub: 'Fixos + Essencial' };
+    const cRig = { rot: 'Rigidez', dir: '', corDir: 'sub', val: pc0(rig6), un: 'da renda', sub: 'Fixos + Essencial' };
     if (u.andamento) cRig.dir = 'parcial'; else if (nMed === 1) cRig.dir = ultBase + ' ' + pc0(mRig); else if (nMed > 1) cRig.dir = 'média ' + pc0(mRig);
-    const cDias = { rot: 'DIAS À FRENTE', dir: '', corDir: 'sub', val: '—', un: '', sub: 'ainda sem mês completo', barra: -1, meta: op.meta };
+    const cDias = { rot: 'Dias à frente', dir: '', corDir: 'sub', val: '—', un: '', sub: 'ainda sem mês completo', barra: -1, meta: op.meta };
     if (temDias) {
       cDias.barra = dias; cDias.val = String(arr(dias)); cDias.un = arr(dias) === 1 ? 'dia' : 'dias';
       cDias.sub = 'R$ ' + f0(livre) + ' livre ao entrar em ' + nomeMes;
@@ -169,7 +169,7 @@
   // sel: mês cujo detalhe aparece embaixo (toque num mês ou num cartão: sel = 'gasto' | 'rig' | 'dias')
   function html(T, sel) {
     const detMes = T.meses.some((m) => m.ch === sel) ? sel : T.fim, det = T.dicas[sel] || T.dicas.meses[detMes];
-    return `<div class="tend"><div class="td-cab"><span class="td-tit">TENDÊNCIA DO ORÇAMENTO</span><span class="td-leg">${legenda()}</span><span class="td-pil">Plano · ${esc(T.estPlano)}</span></div>
+    return `<div class="tend"><div class="td-cab"><span class="td-tit">Tendência do orçamento</span><span class="td-leg">${legenda()}</span><span class="td-pil">Plano · ${esc(T.estPlano)}</span></div>
       <div class="td-corpo"><div class="td-graf">${svg(T, detMes)}</div><div class="td-cartoes">${cartao(T.cartoes.gasto, 'gasto', T.dicas.gasto)}${cartao(T.cartoes.rig, 'rig', T.dicas.rig)}${cartao(T.cartoes.dias, 'dias', T.dicas.dias)}</div></div>
       <div class="td-det">${esc(det).replace(/\n/g, '<br>')}</div></div>`;
   }

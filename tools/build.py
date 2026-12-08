@@ -24,7 +24,6 @@ html = f'''<!DOCTYPE html>
 </head>
 <body>
 <main class="app" id="app"></main>
-<button class="fab" id="fab" aria-label="Novo lançamento">+</button>
 <nav class="abas" id="abas"></nav>
 <dialog id="dlg"></dialog>
 <script>

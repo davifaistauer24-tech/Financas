@@ -27,7 +27,7 @@
     const E = C.E, esc = C.esc; if (!E.res) return '';
     inicia(C);
     const V = Vi(), p = V.planoDoMes(E.dados, E.res, st.mes, { ess: ler(st.ess), esc: ler(st.esc), sob: ler(st.sob), editouEsc: false });
-    const est = V.planoEstado(E.dados, st.mes, E.hoje), chip = { rascunho: 'RASCUNHO', ajustavel: 'CONGELADO', travado: 'TRAVADO', semplano: 'SEM PLANO' }[est];
+    const est = V.planoEstado(E.dados, st.mes, E.hoje), chip = { rascunho: 'rascunho', ajustavel: 'congelado', travado: 'travado', semplano: 'sem plano' }[est];
     let h = `<div class="sl"><a href="#" class="so-mobile" data-ir="mais">‹ Mais</a><h1 class="sl-t">Plano de ${esc(C.nomeMes ? C.nomeMes(st.mes) : st.mes)} · ${chip}</h1><div class="filtros"><button data-pl="mes:-1">‹ mês anterior</button><button data-pl="mes:0">mês atual</button><button data-pl="mes:1">próximo mês ›</button></div>`;
     if (st.msg) h += `<div class="det">${esc(st.msg)}</div>`;
     if (!p) return h + '<p>Sem renda neste mês: lance o salário para montar o plano.</p></div>';
