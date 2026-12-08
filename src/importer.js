@@ -455,6 +455,10 @@
         out.carteira.correlacao = { periodo, resumo, classes, matCls, pesoCls, ativos, nomes, matAt };
       }
     }
+    // DB_Notas: nota do mês (Chave "aaaa|mês" | Texto)
+    { const MESN = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'], nm = {};
+      lin('DB_Notas').forEach((r) => { const k = T(r[0]), t = T(r[1]).trim(); const m = k.match(/^(\d{4})\|(.+)$/); if (m && t) { const i = MESN.indexOf(m[2].trim().toLowerCase()); if (i >= 0) nm[m[1] + '-' + String(i + 1).padStart(2, '0')] = t; } });
+      out.notasMes = nm; }
     const cc = lin('Carteira_Compras'), hc = cc.findIndex((r) => T(r[1]) === 'Data' && T(r[2]) === 'Classe' && T(r[5]) === 'Valor R$');
     if (hc >= 0) {
       const compras = [];
