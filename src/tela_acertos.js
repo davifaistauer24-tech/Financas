@@ -33,7 +33,16 @@
     if (st.aba === 'Outras entradas') {
       const g = st.g, gs = (D.ganhos || []).map((x, i) => ({ x, i })).sort((a2, b2) => (b2.x.data > a2.x.data ? 1 : -1)), soma = gs.reduce((q, o) => q + (+o.x.valor || 0), 0);
       h += `<details class="ac-novo"><summary>+ Nova entrada</summary><div class="ac-form"><label>Data<input type="date" data-acin="g.data" value="${esc(g.data || E.hoje)}"></label><label>Descrição<input data-acin="g.desc" value="${esc(g.desc)}"></label><label>Valor<input inputmode="decimal" data-acin="g.valor" value="${esc(g.valor)}"></label><label>Obs.<input data-acin="g.obs" value="${esc(g.obs)}"></label><button class="btn pri" data-ac="gadd">Registrar</button></div></details>
-        <section class="ac-card"><div class="ac-tt"><h2>Entradas fora do salário</h2><span class="pp-chip ok">${rs(soma)}</span></div><div class="ac-lista">${gs.map((o, k) => `<div class="ac-l" style="animation-delay:${Math.min(k, 14) * 30}ms"><span class="ac-dt">${dBR(o.x.data)}</span><span class="ac-ds">${esc(o.x.desc)}${o.x.obs ? `<small>${esc(o.x.obs)}</small>` : ''}</span><b class="ok">${rs(o.x.valor)}</b><button class="ac-x" data-ac="gdel:${o.i}" aria-label="Apagar">×</button></div>`).join('') || '<p class="det">Nenhuma entrada.</p>'}</div></section>`;
+        ${(() => {
+          const pm = {}; gs.forEach((o) => { const m = String(o.x.data || '').slice(0, 7) || 's/d'; (pm[m] = pm[m] || []).push(o); });
+          const ms = Object.keys(pm).sort().reverse(), tm = (m) => pm[m].reduce((q, o) => q + (+o.x.valor || 0), 0), ult = ms.slice(0, 6).reverse(), mxm = Math.max(...ult.map(tm), 1);
+          const tipoI = (d) => { const t = String(d || '').toLowerCase(); return /rendimento/.test(t) ? ['↗', 'rend', 'Rendimento'] : /acerto|devolvid/.test(t) ? ['⇄', 'ace', 'Acerto'] : ['＋', 'out', 'Entrada']; };
+          const mesNome = (m) => (m === 's/d' ? 'Sem data' : C.mesCurto(m));
+          return `<section class="ac-hero ac-ehero"><div><span class="rot">Entradas fora do salário</span><b class="ok">${rs(soma)}</b><small>${gs.length} entradas</small></div>
+            <div class="ac-mini">${ult.map((m) => `<span data-tip="${esc(mesNome(m))}: ${rs(tm(m))}"><i style="height:${Math.max(6, tm(m) / mxm * 100).toFixed(0)}%"></i><small>${esc(mesNome(m).slice(0, 3))}</small></span>`).join('')}</div></section>
+          ${ms.map((m) => `<section class="ac-card"><div class="ac-tt"><h2>${esc(mesNome(m))}</h2><span class="pp-chip ok">${rs(tm(m))}</span></div><div class="ac-lista">${pm[m].map((o, k) => { const ti = tipoI(o.x.desc);
+            return `<div class="ac-l" style="animation-delay:${Math.min(k, 14) * 30}ms"><span class="ac-ei ${ti[1]}" data-tip="${ti[2]}">${ti[0]}</span><span class="ac-ds">${esc(o.x.desc)}<small>${dBR(o.x.data)}${o.x.obs ? ' · ' + esc(o.x.obs) : ''}</small></span><b class="ok">${rs(o.x.valor)}</b><button class="ac-x" data-ac="gdel:${o.i}" aria-label="Apagar">×</button></div>`; }).join('')}</div></section>`).join('') || '<p class="det">Nenhuma entrada.</p>'}`;
+        })()}`;
       return h + '</div>';
     }
     const f = st.f; f.tipo = st.aba;

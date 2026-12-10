@@ -1629,6 +1629,15 @@ header.topo { background: transparent; -webkit-mask-image: linear-gradient(#000 
 .apo-notas, .apo-chipsx { display: flex; flex-wrap: wrap; gap: 6px; }
 .apo-nt { display: grid; text-align: left; padding: 6px 10px; border-radius: 10px; border: 1px solid var(--borda-campo); border-left: 3px solid var(--cor); background: var(--campo); color: var(--txt); font: inherit; cursor: pointer; } .apo-nt b { font-size: 13px; } .apo-nt span { font-size: 11px; color: var(--sub); } .apo-nt.sel { border-color: var(--acento); }
 .apo-x { padding: 6px 11px; border-radius: 99px; border: 1px solid var(--borda-campo); background: var(--campo); font-size: 13px; font-weight: 700; cursor: pointer; color: var(--sub); } .apo-x input { display: none; } .apo-x.on { background: color-mix(in srgb, var(--acento) 18%, var(--card)); border-color: var(--acento); color: var(--txt); }
+
+/* Acertos: Outras entradas (#18) */
+.ac-ehero { display: flex; justify-content: space-between; align-items: flex-end; gap: 12px; }
+.ac-ehero b { display: block; font-size: 26px; font-weight: 800; letter-spacing: -.02em; font-variant-numeric: tabular-nums; } .ac-ehero small { color: var(--sub); }
+.ac-mini { display: flex; gap: 6px; align-items: flex-end; height: 64px; } .ac-mini span { width: 26px; height: 100%; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; gap: 3px; }
+.ac-mini i { display: block; width: 100%; border-radius: 5px 5px 0 0; background: var(--bom); opacity: .85; } .ac-mini small { font-size: 10px; color: var(--sub); }
+.ac-ei { width: 32px; height: 32px; flex: 0 0 auto; display: grid; place-items: center; border-radius: 10px; font-weight: 800; font-size: 15px; }
+.ac-ei.rend { background: color-mix(in srgb, var(--bom) 18%, var(--card)); color: var(--bom); } .ac-ei.ace { background: color-mix(in srgb, #2F6FD0 18%, var(--card)); color: #2F6FD0; } .ac-ei.out { background: var(--campo); color: var(--sub); }
+.ac-lista .ac-l { align-items: center; }
 </style>
 <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js" defer></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js" defer></script>
@@ -1640,7 +1649,7 @@ header.topo { background: transparent; -webkit-mask-image: linear-gradient(#000 
 <dialog id="dlg"></dialog>
 <script>
 window.addEventListener('DOMContentLoaded', function () {
-window.VERSAO_APP = 'v0.31 · 10/12 05:35';
+window.VERSAO_APP = 'v0.31 · 10/12 05:36';
 // Ferramentas comuns dos gráficos do app: curva suave, linha vertical que segue o mouse/dedo com os valores,
 // dica flutuante (data-tip) e animações de entrada. Sem dependência do resto do app.
 (function (root) {
@@ -9976,7 +9985,16 @@ window.VERSAO_APP = 'v0.31 · 10/12 05:35';
     if (st.aba === 'Outras entradas') {
       const g = st.g, gs = (D.ganhos || []).map((x, i) => ({ x, i })).sort((a2, b2) => (b2.x.data > a2.x.data ? 1 : -1)), soma = gs.reduce((q, o) => q + (+o.x.valor || 0), 0);
       h += `<details class="ac-novo"><summary>+ Nova entrada</summary><div class="ac-form"><label>Data<input type="date" data-acin="g.data" value="${esc(g.data || E.hoje)}"></label><label>Descrição<input data-acin="g.desc" value="${esc(g.desc)}"></label><label>Valor<input inputmode="decimal" data-acin="g.valor" value="${esc(g.valor)}"></label><label>Obs.<input data-acin="g.obs" value="${esc(g.obs)}"></label><button class="btn pri" data-ac="gadd">Registrar</button></div></details>
-        <section class="ac-card"><div class="ac-tt"><h2>Entradas fora do salário</h2><span class="pp-chip ok">${rs(soma)}</span></div><div class="ac-lista">${gs.map((o, k) => `<div class="ac-l" style="animation-delay:${Math.min(k, 14) * 30}ms"><span class="ac-dt">${dBR(o.x.data)}</span><span class="ac-ds">${esc(o.x.desc)}${o.x.obs ? `<small>${esc(o.x.obs)}</small>` : ''}</span><b class="ok">${rs(o.x.valor)}</b><button class="ac-x" data-ac="gdel:${o.i}" aria-label="Apagar">×</button></div>`).join('') || '<p class="det">Nenhuma entrada.</p>'}</div></section>`;
+        ${(() => {
+          const pm = {}; gs.forEach((o) => { const m = String(o.x.data || '').slice(0, 7) || 's/d'; (pm[m] = pm[m] || []).push(o); });
+          const ms = Object.keys(pm).sort().reverse(), tm = (m) => pm[m].reduce((q, o) => q + (+o.x.valor || 0), 0), ult = ms.slice(0, 6).reverse(), mxm = Math.max(...ult.map(tm), 1);
+          const tipoI = (d) => { const t = String(d || '').toLowerCase(); return /rendimento/.test(t) ? ['↗', 'rend', 'Rendimento'] : /acerto|devolvid/.test(t) ? ['⇄', 'ace', 'Acerto'] : ['＋', 'out', 'Entrada']; };
+          const mesNome = (m) => (m === 's/d' ? 'Sem data' : C.mesCurto(m));
+          return `<section class="ac-hero ac-ehero"><div><span class="rot">Entradas fora do salário</span><b class="ok">${rs(soma)}</b><small>${gs.length} entradas</small></div>
+            <div class="ac-mini">${ult.map((m) => `<span data-tip="${esc(mesNome(m))}: ${rs(tm(m))}"><i style="height:${Math.max(6, tm(m) / mxm * 100).toFixed(0)}%"></i><small>${esc(mesNome(m).slice(0, 3))}</small></span>`).join('')}</div></section>
+          ${ms.map((m) => `<section class="ac-card"><div class="ac-tt"><h2>${esc(mesNome(m))}</h2><span class="pp-chip ok">${rs(tm(m))}</span></div><div class="ac-lista">${pm[m].map((o, k) => { const ti = tipoI(o.x.desc);
+            return `<div class="ac-l" style="animation-delay:${Math.min(k, 14) * 30}ms"><span class="ac-ei ${ti[1]}" data-tip="${ti[2]}">${ti[0]}</span><span class="ac-ds">${esc(o.x.desc)}<small>${dBR(o.x.data)}${o.x.obs ? ' · ' + esc(o.x.obs) : ''}</small></span><b class="ok">${rs(o.x.valor)}</b><button class="ac-x" data-ac="gdel:${o.i}" aria-label="Apagar">×</button></div>`; }).join('')}</div></section>`).join('') || '<p class="det">Nenhuma entrada.</p>'}`;
+        })()}`;
       return h + '</div>';
     }
     const f = st.f; f.tipo = st.aba;
