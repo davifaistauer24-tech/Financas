@@ -1658,3 +1658,12 @@ header.topo { background: transparent; -webkit-mask-image: linear-gradient(#000 
 .gx-flut strong { color: var(--txt); font-size: 13px; } .gx-flut div { display: flex; justify-content: space-between; gap: 14px; white-space: nowrap; align-items: center; }
 .gx-flut div b { color: var(--txt); font-size: 13.5px; letter-spacing: -.01em; font-variant-numeric: tabular-nums; } .gx-flut i { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 6px; }
 .gx-flut .fo b { color: var(--bom); } .gx-flut .fo.ruim b { color: var(--ruim); } .gx-flut .gx-s { opacity: .8; display: block; }
+
+/* lupa: nada de rótulo dentro do círculo nem dica sobre o gráfico; a leitura aparece abaixo da área do gráfico (fora dele) */
+.lupa .lp-tit { display: none; }
+.lp-dica { width: auto; max-width: 100%; right: 0; box-sizing: border-box; display: flex; flex-wrap: wrap; gap: 2px 12px; }
+.lp-dica br { display: none; }
+#grafRitmo.lupa-on .gx-flut, #grafRitmo.lupa-on .gx-cur { display: none !important; }
+#grafRitmo.lupa-on .rt-lb { opacity: 0; }
+#grafRitmo.lupa-on { margin-bottom: 44px; }
+.lp-dica span { white-space: nowrap; }
