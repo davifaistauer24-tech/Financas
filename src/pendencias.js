@@ -25,10 +25,7 @@
     sp.length ? add('aviso', sp.length + ' sem Precisava?: ' + nomes(sp), 'lancamentos:prec', sp.length) : add('ok', 'Todo consumo de ' + mesP + ' e ' + mesA + ' tem Precisava?');
     const ac = mod('Acertos', 'acertos.js').semGasto(dados);
     if (ac.length) add('aviso', ac.length + (ac.length === 1 ? ' acerto' : ' acertos') + ' sem gasto: ' + nomes(ac.map((a) => a.desc)), 'acertos', ac.length);
-    // (192) grupo acima do típico no mês: 1,2× a média dos 3 meses anteriores e +R$ 100
-    const tot = {}; B.forEach((b) => { if (b.ok && b.tipo === 'Consumo' && b.status === 0 && b.mes >= somaMes(mesA, -3)) { const g = G.grupoDe(b.desc, b.obs) || 'Sem grupo'; tot[g] = tot[g] || {}; tot[g][b.mes] = (tot[g][b.mes] || 0) + b.valor; } });
-    const alto = Object.keys(tot).filter((g) => { const m = [1, 2, 3].map((k) => tot[g][somaMes(mesA, -k)] || 0), med = (m[0] + m[1] + m[2]) / 3, v = tot[g][mesA] || 0; return med > 0 && v > med * 1.2 && v - med > 100; });
-    if (alto.length) add('info', 'Acima do típico no mês: ' + alto.map((g) => g + ' R$ ' + Math.round(tot[g][mesA])).join(', '), 'estrat');
+    // (192) "acima do típico" saiu das pendências (10/12): não dá para resolver e ficava o mês todo; continua em Fechamentos/Virada e na Estratificação
     const nErros = itens.filter((x) => x.tipo === 'erro').length;
     return { itens, nErros, nRep, nProv, semGrupo: sg.length, semPrec: sp.length, semAc: ac.length, total: nErros + nRep + nProv + sg.length + sp.length + ac.length };
   }
