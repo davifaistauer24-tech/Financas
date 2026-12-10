@@ -28,11 +28,12 @@
     if (!(E.dados.caixinhas || []).length) return '<div class="vazio painel"><p>Nenhuma caixinha nos dados.</p><p>Importe o Gastos.xlsm em Configurações (aba Caixinhas_Cadastro) ou crie uma nova.</p><button class="btn pri" data-cx="nova">Nova caixinha</button></div>';
     const S = carregar(C);
     const aba = (k, n) => `<button data-cx="sub:${k}" class="${t.sub === k ? 'ativo' : ''}">${n}</button>`;
-    let h = `<div class="cx"><div class="ct-abas">${aba('caixinhas', 'Caixinhas')}${aba('aportes', 'Aportes')}${aba('planejar', 'Planejar %')}<button data-ir="planej">Planejados</button></div><div class="ct-corpo">`;
+    let h = `<div class="cx"><div class="ct-abas">${aba('caixinhas', 'Caixinhas')}${aba('aportes', 'Aportes')}${aba('planejar', 'Planejar %')}${aba('planej', 'Planejados')}</div><div class="ct-corpo">`;
     if (t.msg) h += `<div class="msg" data-cx="msgfechar">${C.esc(t.msg)} <small>(toque para fechar)</small></div>`;
     if (!(E.dados.cxOpcoes && Object.keys(E.dados.cxOpcoes).length)) h += '<div class="msg" data-ir="config">Dados importados antes das Caixinhas: importe o Gastos.xlsm de novo (Config) para trazer rendimento, parte da Alice e opções.</div>';
     if (t.sub === 'aportes') h += abaAportes(C, S);
     else if (t.sub === 'planejar') h += abaPlanejar(C, S);
+    else if (t.sub === 'planej') h += (typeof TelaPlanejados !== 'undefined' ? TelaPlanejados.tela(C) : '');
     else h += abaCaixinhas(C, S, Cx);
     return h + '</div></div>';
   }
@@ -182,12 +183,17 @@
   function apCard(C, S, Cx, r, n) {
     const { esc } = C, mudou = r.feito !== r.feito0, eu = r.tipo === 'eu', atras = r.mes < S.cur && !r.feito;
     const it = S.itens.find((x) => x.nome === r.nome), vi = Icones.caixinha((C.E.dados.caixinhas || []).find((x) => x.nome === r.nome) || { nome: r.nome, tipo: it && it.tipo, meta: it && it.meta });
-    const pct = eu ? (r.mes >= S.cur ? `<label class="ap-pct"><input class="campo" size="3" inputmode="decimal" data-cxin="app:${n}" value="${String(Math.round(r.pct * 1000) / 10).replace('.', ',')}">%</label>` : `<span class="ap-pct">${Cx.pctTexto(r.pct)}</span>`) : '';
+    const rd = (S.op && S.op.rendaDela) || 0, pv = eu ? r.pct : (rd > 0 ? r.valor / rd : null);
+    const pctTxt = pv == null ? '' : (Math.round(pv * 1000) / 10 + '%').replace('.', ',');
+    const pctEd = eu && r.mes >= S.cur ? `<label class="ap-pct ed"><input class="campo" size="3" inputmode="decimal" data-cxin="app:${n}" value="${String(Math.round(r.pct * 1000) / 10).replace('.', ',')}">%</label>` : (pctTxt ? `<span class="ap-pct" data-tip="${eu ? 'Sua parte' : 'Parte da Alice'}: ${pctTxt} da renda">${pctTxt}</span>` : '');
+    const dt = r.data ? r.data.split('-').reverse().slice(0, 2).join('/') : 'sem data';
+    const ok = r.feito ? '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8.5l3.2 3.2L13 4.8" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>' : '';
     return `<div class="ap-c${r.feito ? ' feito' : ''}${atras ? ' atras' : ''}${mudou ? ' mud' : ''}" style="--cor:${vi.cor}">
-      <div class="ap-t"><span class="ap-ic">${vi.icone}</span><div class="ap-nm"><b>${esc(r.nome)}</b><small>${eu ? 'Sua parte' : 'Parte da Alice'} · ${C.mesCurto(r.mes)}</small></div>${pct}</div>
-      <div class="ap-m"><label>Valor<input class="campo" size="8" inputmode="decimal" data-cxin="apv:${n}" value="${txtNum(r.valor)}"></label><label>Data<input class="campo" type="date" data-cxin="apd:${n}" value="${r.data || ''}"></label>
-        <button class="ap-ok${r.feito ? ' on' : ''}" data-cx="marca:${n}">${r.feito ? '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8.5l3.2 3.2L13 4.8" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>' + (mudou ? 'Marcado' : 'Feito') : eu ? 'Transferi' : 'Ela depositou'}</button></div>
-      ${r.prev > 0 && Math.abs(r.valor - r.prev) > 0.004 ? `<small class="ap-pv">previsto ${brl2(C, r.prev)}</small>` : ''}</div>`;
+      <div class="ap-t"><span class="ap-ic">${vi.icone}</span><div class="ap-nm"><b>${esc(r.nome)}</b><small><i class="ap-quem ${eu ? 'eu' : 'ela'}">${eu ? 'Eu' : 'Alice'}</i> ${pctTxt && !pctEd.includes('input') ? '' : ''}${C.mesCurto(r.mes)} · ${dt}</small></div>
+        <div class="ap-vl"><b>${brl2(C, r.valor)}</b>${pctEd}</div>
+        <button class="ap-ok${r.feito ? ' on' : ''}" data-cx="marca:${n}" aria-label="${r.feito ? 'Feito' : 'Marcar como feito'}">${ok}</button></div>
+      ${r.prev > 0 && Math.abs(r.valor - r.prev) > 0.004 ? `<small class="ap-pv">previsto ${brl2(C, r.prev)}</small>` : ''}
+      <details class="ap-ed"><summary>editar valor e data</summary><div class="ap-m"><label>Valor<input class="campo" size="8" inputmode="decimal" data-cxin="apv:${n}" value="${txtNum(r.valor)}"></label><label>Data<input class="campo" type="date" data-cxin="apd:${n}" value="${r.data || ''}"></label></div></details></div>`;
   }
   function abaAportes(C, S) {
     const { esc, brl } = C, t = T(C), Cx = X(); ppBrl = brl;
@@ -296,10 +302,13 @@
       const dp = Math.round((p - atual) * 1000) / 10;
       return `<div class="pp-row${mud ? ' mud' : ''}"><div class="pp-nm"><i style="background:${cor}"></i><div><b>${esc(nm)}</b><small>${brl(v)}${j === 0 ? ' · só simula' : ''}</small></div></div>
         <div class="pp-step"><button data-cx="pp:menos:${j}" aria-label="menos">−</button><input class="pp-in" inputmode="decimal" data-cxin="pp:pct:${j}" value="${String(Math.round(p * 1000) / 10).replace('.', ',')}"><em>%</em><button data-cx="pp:mais:${j}" aria-label="mais">+</button></div>
-        <div class="pp-sl" style="--p:${Math.min(100, p * 250)}%;--e:${Math.min(100, atual * 250)}%"><input type="range" min="0" max="40" step="0.5" value="${Math.round(p * 1000) / 10}" data-cxin="pp:pct:${j}" style="--c:${cor}" oninput="this.parentNode.style.setProperty('--p',this.value*2.5+'%');var q=this.closest('.pp-row').querySelector('.pp-in');q.value=this.value.replace('.',',')"><u></u></div>
+        <div class="pp-sl" style="--p:${Math.min(100, p * 250)}%;--e:${Math.min(100, atual * 250)}%"><input type="range" min="0" max="40" step="0.5" value="${Math.round(p * 1000) / 10}" data-cxin="pp:pct:${j}" style="--c:${cor}" oninput="this.parentNode.style.setProperty('--p',this.value*2.5+'%');var q=this.closest('.pp-row').querySelector('.pp-in');q.value=this.value.replace('.',',');var bb=document.querySelector('[data-pvj=&quot;'+this.dataset.cxin.split(':')[2]+'&quot;]');if(bb){bb.style.height=Math.min(100,this.value*2.5)+'%';bb.parentNode.nextElementSibling.textContent=q.value+'%'}"><u></u></div>
         <span class="pp-era">${mud ? 'era ' + Cx.pctTexto(atual) + ' <b class="' + (dp > 0 ? 'ruim' : 'ok') + '">' + (dp > 0 ? '+' : '−') + String(Math.abs(dp)).replace('.', ',') + ' pt</b>' : ''}</span></div>`;
     };
-    h += '<section class="pp-card"><h2>Você decide</h2><div class="pp-rows">' + lin(0, 'Investir') + S.itens.map((it, k) => lin(k + 1, it.nome)).join('') + '</div></section>';
+    const nomes = ['Investir'].concat(S.itens.map((it) => it.nome));
+    const colunas = nomes.map((nm, j) => { const p = e.pctSim[j], cor = j === 0 ? PP_COR[0] : PP_COR[1];
+      return `<div class="pp-pc" data-tip="${esc(nm)}: ${brl(PP.valor(P, e, j, mM))}"><div class="pp-pw"><i data-pvj="${j}" style="height:${Math.min(100, p * 250)}%;background:${cor}"></i></div><b>${String(Math.round(p * 1000) / 10).replace('.', ',')}%</b><small>${esc(nm.length > 9 ? nm.slice(0, 8) + '…' : nm)}</small></div>`; }).join('');
+    h += '<section class="pp-card"><h2>Você decide</h2><div class="pp-duo"><div class="pp-rows">' + nomes.map((nm, j) => lin(j, nm)).join('') + '</div><div class="pp-pv" aria-label="Percentuais"><div class="pp-pg">' + colunas + '</div></div></div></section>';
     // 3. 12 meses
     const mx = Math.max(1, ...sobM.map((s) => Math.max(s, 0))), mn = Math.max(0, ...sobM.map((s) => Math.max(-s, 0))), span = mx + mn, z = mx / span * 100;
     h += `<section class="pp-card"><div class="pp-tt"><h2>Sobra mês a mês</h2><span class="pp-chip ${neg.length ? 'ruim' : 'ok'}">${neg.length ? neg.length + (neg.length === 1 ? ' mês no vermelho' : ' meses no vermelho') : '12 meses no azul'}</span></div>
