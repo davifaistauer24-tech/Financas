@@ -1601,6 +1601,10 @@ header.topo { background: transparent; -webkit-mask-image: linear-gradient(#000 
 .ap-c .ap-ok { width: 34px; height: 34px; padding: 0; justify-content: center; border-radius: 50%; flex: 0 0 auto; }
 .ap-ed summary { font-size: 12px; color: var(--sub); cursor: pointer; list-style: none; } .ap-ed summary::-webkit-details-marker { display: none; }
 .ap-ed .ap-m { grid-template-columns: 1fr 1.4fr; margin-top: 6px; }
+
+.ca-todos { width: 100%; text-align: left; margin: 0 0 8px; padding: 9px 12px; border-radius: 11px; border: 1px dashed var(--borda-campo); background: var(--campo); color: var(--txt); font: inherit; font-weight: 700; font-size: 13.5px; cursor: pointer; display: flex; justify-content: space-between; }
+.ca-todos.sel { border-style: solid; border-color: var(--acento); } .ca-todos small { color: var(--sub); }
+.ca-tk .ca-dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 5px; }
 </style>
 <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js" defer></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js" defer></script>
@@ -1612,7 +1616,7 @@ header.topo { background: transparent; -webkit-mask-image: linear-gradient(#000 
 <dialog id="dlg"></dialog>
 <script>
 window.addEventListener('DOMContentLoaded', function () {
-window.VERSAO_APP = 'v0.31 · 10/12 05:33';
+window.VERSAO_APP = 'v0.31 · 10/12 05:35';
 // Ferramentas comuns dos gráficos do app: curva suave, linha vertical que segue o mouse/dedo com os valores,
 // dica flutuante (data-tip) e animações de entrada. Sem dependência do resto do app.
 (function (root) {
@@ -8806,7 +8810,7 @@ window.VERSAO_APP = 'v0.31 · 10/12 05:33';
     if (!K.ok) return h + `<h1 class="sl-t">Carteira</h1><div class="msg" data-ir="config">${esc(K.sem)}</div></div>`;
     const S = Sa().calcular(D, E.res, E.hoje), CA = S.carteira, st = E.cot || {}, cq = D.carteira.cotEm;
     const cls = K.classes.map((c, i) => ({ ...c, cor: PALC[i % PALC.length] }));
-    if (!cls.some((c) => c.classe === est.cartSel && c.ativos.length)) est.cartSel = (cls.slice().sort((x, y) => y.falta - x.falta).find((c) => c.ativos.length) || cls[0]).classe;
+    if (est.cartSel !== '__todos' && !cls.some((c) => c.classe === est.cartSel && c.ativos.length)) est.cartSel = (cls.slice().sort((x, y) => y.falta - x.falta).find((c) => c.ativos.length) || cls[0]).classe;
     const gear = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>';
     h += `<div class="sh-top"><h1 class="sl-t">Carteira</h1><div class="ca-bt"><button class="sh-gear" data-cot="1" ${st.rodando ? 'disabled' : ''} aria-label="Atualizar cotações" data-tip="${st.rodando ? 'Buscando…' : 'Atualizar cotações'}"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" class="${st.rodando ? 'ca-gira' : ''}"><path d="M20 12a8 8 0 1 1-2.3-5.7"/><path d="M20 4v5h-5"/></svg></button><button class="sh-gear ${est.cartCfg ? 'on' : ''}" data-an="cart:cfg" aria-label="Configurar">${gear}</button></div></div>`;
     if (st.msg || est.cartMsg) h += `<div class="msg">${esc(st.msg || est.cartMsg)}</div>`;
@@ -8823,16 +8827,18 @@ window.VERSAO_APP = 'v0.31 · 10/12 05:33';
       <div class="lb-ms"><div class="sh-m" data-tip="${esc(CA.det || '')}"><small>Retorno (TIR)</small><b class="${CA.alerta ? 'ruim' : ''}">${esc(CA.txt || '—')}</b></div><div class="sh-m"><small>Maior desvio</small><b class="${maior && Math.abs(maior.dif) > 0.03 ? 'ruim' : ''}">${maior ? (maior.dif >= 0 ? '+' : '−') + p1(Math.abs(maior.dif)) + ' ' + esc(maior.classe) : '—'}</b></div></div></div></section>`;
     // rebalanceamento
     const ord = cls.slice().sort((x, y) => y.falta - x.falta), mx = Math.max(...cls.map((c) => Math.max(c.pct, c.meta)), 0.01) * 1.08;
-    h += `<section class="sh-det"><div class="sh-dt"><h2>Onde colocar o próximo aporte</h2><span class="sh-chip">traço = meta</span></div><div class="ca-rows">${ord.map((c, i) => {
+    h += `<section class="sh-det"><div class="sh-dt"><h2>Onde colocar o próximo aporte</h2><span class="sh-chip">traço = meta</span></div><button class="ca-todos${est.cartSel === '__todos' ? ' sel' : ''}" data-an="cart:sel:__todos">Ver todos os ativos <small>${K.nAtivos}</small></button><div class="ca-rows">${ord.map((c, i) => {
       const ok = Math.abs(c.dif) <= 0.01, comprar = c.falta > 0 && !ok;
       return `<button class="ca-r ${c.classe === est.cartSel ? 'sel' : ''}" data-an="cart:sel:${esc(c.classe)}" style="animation-delay:${i * 45}ms"><span class="ca-n"><i style="background:${c.cor}"></i>${esc(c.classe)}</span><div class="ca-t" data-tip="${esc(c.classe)} · atual ${p1(c.pct)} · meta ${p1(c.meta)}${c.risco !== null ? ' · risco ' + p1(c.risco) : ''}"><b style="width:${(c.pct / mx * 100).toFixed(1)}%;background:${c.cor};animation-delay:${i * 60}ms"></b><u style="left:${(c.meta / mx * 100).toFixed(1)}%"></u></div><span class="ca-v">${p1(c.pct)}</span><span class="ca-d ${comprar ? 'ruim' : ok ? 'ok' : ''}">${ok ? '✓ na meta' : comprar ? 'comprar ' + r0(c.falta) : 'passou ' + r0(-c.falta)}</span></button>`; }).join('')}</div></section>`;
     // detalhe da classe
-    const c = cls.find((x) => x.classe === est.cartSel);
+    let c = cls.find((x) => x.classe === est.cartSel);
+    if (est.cartSel === '__todos') { const todos = [].concat(...cls.map((q) => q.ativos.map((a) => Object.assign({}, a, { cor: q.cor, cl: q.classe })))).sort((x, y) => y.valor - x.valor);
+      c = { classe: 'Todos os ativos', cor: 'var(--acento)', atual: K.total, meta: 0, risco: null, dif: 0, ativos: todos, todos: true }; }
     if (c && c.ativos.length) {
       const lista = c.ativos.filter((a) => !(est.semZerados && !(a.qtd > 0) && !(a.valor > 0))), mxa = Math.max(...lista.map((a) => a.valor), 1);
       h += `<section class="sh-det" key="${esc(c.classe)}"><div class="sh-dt"><h2><i class="ca-dot" style="background:${c.cor}"></i>${esc(c.classe)}</h2><b>${brl(c.atual)}</b></div>
-        <div class="ca-meta"><label>Meta <input class="campo-am" inputmode="decimal" data-anin="meta:${esc(c.classe)}" value="${String(Math.round(c.meta * 1000) / 10).replace('.', ',')}">%</label>${c.risco !== null ? `<span class="sh-chip">risco ${p1(c.risco)}</span>` : ''}<span class="sh-chip ${Math.abs(c.dif) > 0.03 ? 'ruim' : ''}">${(c.dif >= 0 ? '+' : '−') + p1(Math.abs(c.dif))} da meta</span></div>
-        <div class="ca-ativos">${lista.map((a, i) => `<div class="ca-a"><span class="ca-tk">${esc(a.ticker)}<a href="#" data-an="cart:rm:${esc(a.ticker)}" title="Remover da carteira" aria-label="Remover">×</a></span><div class="ca-at" data-tip="${esc(a.ticker)} · ${a.pctClasse === null ? '—' : p1(a.pctClasse)} da classe${a.nota !== null ? ' · nota ' + a.nota : ''}"><b style="width:${(a.valor / mxa * 100).toFixed(1)}%;background:${c.cor};animation-delay:${i * 40}ms"></b></div><span class="ca-pc">${a.pctClasse === null ? '' : Math.round(a.pctClasse * 100) + '%'}</span><input class="campo-am" inputmode="decimal" data-anin="qtd:${esc(a.ticker)}" value="${String(Math.round(a.qtd * 1e4) / 1e4).replace('.', ',')}" aria-label="Quantidade" data-tip="Quantidade"><input class="campo-am" inputmode="decimal" data-anin="valor:${esc(a.ticker)}" value="${String(Math.round(a.valor * 100) / 100).replace('.', ',')}" aria-label="Valor" data-tip="Valor R$"></div>`).join('')}</div>
+        <div class="ca-meta"${c.todos ? ' style="display:none"' : ''}><label>Meta <input class="campo-am" inputmode="decimal" data-anin="meta:${esc(c.classe)}" value="${String(Math.round(c.meta * 1000) / 10).replace('.', ',')}">%</label>${c.risco !== null ? `<span class="sh-chip">risco ${p1(c.risco)}</span>` : ''}<span class="sh-chip ${Math.abs(c.dif) > 0.03 ? 'ruim' : ''}">${(c.dif >= 0 ? '+' : '−') + p1(Math.abs(c.dif))} da meta</span></div>
+        <div class="ca-ativos">${lista.map((a, i) => `<div class="ca-a"><span class="ca-tk">${a.cl ? '<i class="ca-dot" style="background:' + a.cor + '" data-tip="' + esc(a.cl) + '"></i>' : ''}${esc(a.ticker)}<a href="#" data-an="cart:rm:${esc(a.ticker)}" title="Remover da carteira" aria-label="Remover">×</a></span><div class="ca-at" data-tip="${esc(a.ticker)} · ${a.pctClasse === null ? '—' : p1(a.pctClasse)} da classe${a.nota !== null ? ' · nota ' + a.nota : ''}"><b style="width:${(a.valor / mxa * 100).toFixed(1)}%;background:${a.cor || c.cor};animation-delay:${i * 40}ms"></b></div><span class="ca-pc">${a.pctClasse === null ? '' : Math.round(a.pctClasse * 100) + '%'}</span><input class="campo-am" inputmode="decimal" data-anin="qtd:${esc(a.ticker)}" value="${String(Math.round(a.qtd * 1e4) / 1e4).replace('.', ',')}" aria-label="Quantidade" data-tip="Quantidade"><input class="campo-am" inputmode="decimal" data-anin="valor:${esc(a.ticker)}" value="${String(Math.round(a.valor * 100) / 100).replace('.', ',')}" aria-label="Valor" data-tip="Valor R$"></div>`).join('')}</div>
         <small class="sh-ch">Quantidade e valor editáveis. Com cotação, mudar a quantidade recalcula o valor.</small></section>`;
     }
     // compras
