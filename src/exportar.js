@@ -125,7 +125,7 @@
     const partes = [], central = []; let off = 0;
     const u16 = (v) => [v & 0xff, (v >>> 8) & 0xff], u32 = (v) => [v & 0xff, (v >>> 8) & 0xff, (v >>> 16) & 0xff, (v >>> 24) & 0xff];
     arqs.forEach((a) => {
-      const nome = utf8(a.nome), dados = utf8(a.texto), c = crc32(dados);
+      const nome = utf8(a.nome), dados = a.bytes || utf8(a.texto), c = crc32(dados);
       const loc = Uint8Array.from([].concat(u32(0x04034b50), u16(20), u16(0x0800), u16(0), u16(dt), u16(dd), u32(c), u32(dados.length), u32(dados.length), u16(nome.length), u16(0)));
       partes.push(loc, nome, dados);
       central.push(Uint8Array.from([].concat(u32(0x02014b50), u16(20), u16(20), u16(0x0800), u16(0), u16(dt), u16(dd), u32(c), u32(dados.length), u32(dados.length), u16(nome.length), u16(0), u16(0), u16(0), u16(0), u32(0), u32(off))), nome);

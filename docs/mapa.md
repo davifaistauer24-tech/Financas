@@ -57,6 +57,7 @@ Validação de tudo contra o Gastos.xlsm: tools/validar.js. Cotações: supabase
 | moeda.js | Moeda | Campo de valor em reais: já abre em "R$ 0,00" e só se digitam números (os centavos entram pela direita, como no banco e na planilha). Liga sozinho nos campos de valor (rótulo "(R$…)", ids de saldo de cartão) que não acei… | formatar, ligar, iniciar |  |
 | bloqueio.js | Bloqueio | Bloqueio do app neste aparelho: PIN (guardado só como hash PBKDF2) e, se o aparelho tiver, digital/rosto (WebAuthn local). É uma trava de tela: o PIN não vai para a nuvem e não substitui o e-mail e a senha do Supabase (a… | iniciar, ativo, cartao, trancar |  |
 | explorar.js | Explorar | Painéis do "Explorar" do Consolidado (a área da direita): Parcelas, Plano futuro, Carteira, Saúde, Pareto, Marcos, Monte Carlo e Risco. Cada painel devolve HTML; os que precisam da largura real do painel (SVG) deixam um … | html, depois, PAL, cor |  |
+| fotos.js | Fotos | Fotos do Quadro: comprime no aparelho (JPEG, lado maior até 1600 px), guarda no IndexedDB deste aparelho e manda para o Supabase Storage (bucket privado "quadro", pasta = id do usuário) para aparecer nos outros aparelhos… | adicionar, blob, url, urlPronta, apagar, pendentes, comprimir, BUCKET |  |
 | tela_quadro.js | TelaQuadro | Quadro: bugs, melhorias e ideias do app/planilha. Anota rápido, move entre A fazer · Fazendo · Feito e "Copiar para o Claude" gera um texto pronto para colar no chat (o Claude não lê o Supabase). Dados em dados.quadro = … | tela: (C) => { ctx = C; return tela(C); | quadro |
 | app.js | app |  |  |  |
 
