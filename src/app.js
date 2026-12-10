@@ -901,7 +901,7 @@
         P.set(ev.pointerId, { x: ev.clientX, y: ev.clientY });
         if (P.size === 2) { const [a, b] = [...P.values()], c = ctxz(); pin = { d: Math.hypot(a.x - b.x, a.y - b.y) || 1, z0: c.z0, z1: c.z1, mid: dEm((a.x + b.x) / 2) }; pan = null; }
         else if (P.size === 1 && ctxz().zoom) pan = { x: ev.clientX, z0: ctxz().z0, z1: ctxz().z1, mexeu: false };
-        try { alvo.setPointerCapture(ev.pointerId); } catch (e) { /* */ }
+        if (pan || pin) { try { alvo.setPointerCapture(ev.pointerId); } catch (e) { /* */ } }   // sem zoom o mouse não é capturado: o clique no "hoje" chega no círculo e abre a lupa
       });
       alvo.addEventListener('pointermove', (ev) => {
         if (!P.has(ev.pointerId)) return; P.set(ev.pointerId, { x: ev.clientX, y: ev.clientY });
@@ -1540,7 +1540,7 @@
     if (t.dataset.cot) { ev.preventDefault(); if (t.dataset.cot === 'hist') E.cot = { hist: true }; atualizarCotacoes(false); return; }
     if (t.dataset.co) { ev.preventDefault(); if (TelaCorrelacao.acao(ctxVirada(), t.dataset.co)) return; }
     if (t.dataset.pa) { ev.preventDefault(); if (TelaPlanejados.acao(ctxVirada(), t.dataset.pa)) return; }
-    if (t.dataset.plan !== undefined) { abrirPlanejado(+t.dataset.plan); return; }
+    if (t.dataset.plan !== undefined) { ev.preventDefault(); abrirPlanejado(+t.dataset.plan); return; }
     if (t.dataset.selp) { E.ct.selP = t.dataset.selp; render(); return; }
     if (t.dataset.pacao) { acaoParcela(t.dataset.pacao); return; }
     if (t.dataset.ct) { E.ct.sel[t.dataset.ct] = !E.ct.sel[t.dataset.ct]; render(); return; }

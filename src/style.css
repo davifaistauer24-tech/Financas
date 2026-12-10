@@ -1547,3 +1547,16 @@ dialog.qd-ver::before { display: none; }
 .qd-ver-in img { width: 100%; height: 100%; min-height: 0; object-fit: contain; border-radius: 12px; animation: qdNovo .35s var(--ease) both; }
 .qd-ver-bar { display: flex; align-items: center; justify-content: center; gap: 12px; color: #fff; font-weight: 700; }
 .qd-ver-bar .ic-bt { font-size: 22px; } .qd-ver-bar .btn { margin-left: 8px; }
+
+/* ---------- ajustes do Quadro de 10/12 (v0.28) ---------- */
+/* #8 faixa escura no cabeçalho: sem tinta de fundo (o fundo da página é degradê), só desfoque com borda que some */
+header.topo { background: transparent; -webkit-mask-image: linear-gradient(#000 78%, transparent); mask-image: linear-gradient(#000 78%, transparent); }
+/* #9 selo "congelado" colado no título do Plano do mês */
+.pm .sl-t { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin: 0; }
+/* #16 número do anel da Virada: estava deslocado para baixo (inset:0 + top:50%) */
+.vr-anel b { top: 0 !important; transform: none !important; padding-top: 1px; }
+.vr-det .sh-m { align-content: start; gap: 6px; padding: 11px 12px; } .vr-det .sh-m b { font-size: 17px; letter-spacing: -.01em; }
+.vr-det .sh-m.larga { grid-column: 1 / -1; } .vr-det .sh-m.larga b { font-size: 13px !important; line-height: 1.5; }
+/* #19 ícones descentralizados */
+.ic-bt { padding: 0; line-height: 0; } .ic-bt svg { display: block; margin: 0; flex: none; }
+.vr-anel b { inset: 0; display: flex; align-items: center !important; justify-content: center; padding: 0; line-height: 1; } .vr-anel b small { line-height: 1; margin-top: 3px; }

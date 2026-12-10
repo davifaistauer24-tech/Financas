@@ -30,10 +30,17 @@
     aplicar(el, doTexto(nativo.get.call(el)));
     el.addEventListener('input', () => {
       const bruto = nativo.get.call(el), neg = /[-−]/.test(bruto), cent = parseInt(bruto.replace(/\D/g, '') || '0', 10);
+      // o cursor fica no mesmo lugar em relação aos dígitos (conta quantos dígitos há depois dele)
+      let ini = bruto.length; try { ini = el.selectionStart; } catch (e) { /* */ }
+      const depois = (bruto.slice(ini).match(/\d/g) || []).length;
       aplicar(el, (neg && cent ? '-' : '') + 'R$ ' + nf.format(cent / 100));
-      const n = el.value.length; try { el.setSelectionRange(n, n); } catch (e) { /* tipo sem seleção */ }
+      const t = el.value; let i = t.length, c = 0;
+      while (i > 0 && c < depois) { if (/\d/.test(t[i - 1])) c++; i--; }
+      try { el.setSelectionRange(i, i); } catch (e) { /* tipo sem seleção */ }
     });
-    el.addEventListener('focus', () => { setTimeout(() => { const n = el.value.length; try { el.setSelectionRange(n, n); } catch (e) { /* ok */ } }, 0); });
+    // ao entrar por teclado o cursor vai para o fim; ao tocar/clicar fica onde o dedo caiu (dá para editar no meio)
+    el.addEventListener('pointerdown', () => { el._toque = true; });
+    el.addEventListener('focus', () => { if (el._toque) { el._toque = false; return; } setTimeout(() => { const n = el.value.length; try { el.setSelectionRange(n, n); } catch (e) { /* ok */ } }, 0); });
   }
   function ligar(raiz) {
     if (!raiz || !raiz.querySelectorAll) return;
