@@ -1629,3 +1629,21 @@ header.topo { background: transparent; -webkit-mask-image: linear-gradient(#000 
 .ac-ei { width: 32px; height: 32px; flex: 0 0 auto; display: grid; place-items: center; border-radius: 10px; font-weight: 800; font-size: 15px; }
 .ac-ei.rend { background: color-mix(in srgb, var(--bom) 18%, var(--card)); color: var(--bom); } .ac-ei.ace { background: color-mix(in srgb, #2F6FD0 18%, var(--card)); color: #2F6FD0; } .ac-ei.out { background: var(--campo); color: var(--sub); }
 .ac-lista .ac-l { align-items: center; }
+
+/* Desejos (#17) */
+.ds { display: grid; gap: 12px; }
+.ds-hero, .ds-novo { background: var(--card); border: 1px solid var(--borda-quadro); border-radius: 14px; padding: 14px 16px; box-shadow: var(--sombra); }
+.ds-k b { display: block; font-size: 30px; font-weight: 800; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
+.ds-km { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-top: 10px; } .ds-km span { background: var(--campo); border-radius: 10px; padding: 7px 8px; font-size: 11px; color: var(--sub); display: grid; } .ds-km b { font-size: 14px; color: var(--txt); }
+.ds-novo summary { cursor: pointer; font-weight: 800; color: var(--acento); list-style: none; } .ds-novo summary::-webkit-details-marker { display: none; }
+.ds-form { display: grid; gap: 8px; margin-top: 10px; } .ds-form input { font: inherit; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--borda-campo); background: var(--campo); color: var(--txt); }
+.ds-pr { display: flex; gap: 6px; } .ds-pr button { flex: 1; padding: 8px; border-radius: 10px; border: 1.5px solid var(--borda-campo); background: var(--campo); color: var(--txt); font: inherit; font-weight: 700; cursor: pointer; } .ds-pr button.sel { border-color: var(--c); background: color-mix(in srgb, var(--c) 16%, var(--card)); }
+.ds-chips { display: flex; gap: 6px; overflow-x: auto; } .ds-chips button { white-space: nowrap; padding: 6px 12px; border-radius: 99px; border: 1px solid var(--borda-campo); background: var(--campo); color: var(--sub); font: inherit; font-size: 13px; font-weight: 700; cursor: pointer; } .ds-chips button.sel { background: var(--txt); color: var(--card); border-color: var(--txt); } .ds-chips em { font-style: normal; opacity: .7; }
+.ds-lista { display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 10px; }
+.ds-c { background: var(--card); border: 1px solid var(--borda-quadro); border-left: 5px solid var(--c); border-radius: 14px; padding: 12px 14px; display: grid; gap: 8px; box-shadow: var(--sombra); transition: transform .15s; } .ds-c:hover { transform: translateY(-2px); } .ds-c.dec { opacity: .65; }
+.ds-ct { display: flex; justify-content: space-between; gap: 10px; } .ds-nm b { font-size: 15.5px; display: block; } .ds-nm small, .ds-obs, .ds-cabe { color: var(--sub); font-size: 12px; } .ds-pri { font-style: normal; color: var(--c); font-weight: 800; }
+.ds-vl { text-align: right; display: grid; justify-items: end; gap: 3px; } .ds-vl b { font-size: 16px; font-variant-numeric: tabular-nums; }
+.ds-sit { font-size: 11px; font-weight: 800; padding: 2px 8px; border-radius: 99px; background: var(--campo); } .ds-sit.ok { background: color-mix(in srgb, var(--bom) 20%, var(--card)); color: var(--bom); }
+.ds-bar { height: 8px; border-radius: 5px; background: color-mix(in srgb, var(--txt) 9%, var(--card)); overflow: hidden; } .ds-bar i { display: block; height: 100%; background: var(--c); transition: width .5s; }
+.ds-ac { display: flex; gap: 6px; align-items: center; } .ds-ac .ac-x { margin-left: auto; }
+.ds-vl b { white-space: nowrap; }

@@ -1638,6 +1638,24 @@ header.topo { background: transparent; -webkit-mask-image: linear-gradient(#000 
 .ac-ei { width: 32px; height: 32px; flex: 0 0 auto; display: grid; place-items: center; border-radius: 10px; font-weight: 800; font-size: 15px; }
 .ac-ei.rend { background: color-mix(in srgb, var(--bom) 18%, var(--card)); color: var(--bom); } .ac-ei.ace { background: color-mix(in srgb, #2F6FD0 18%, var(--card)); color: #2F6FD0; } .ac-ei.out { background: var(--campo); color: var(--sub); }
 .ac-lista .ac-l { align-items: center; }
+
+/* Desejos (#17) */
+.ds { display: grid; gap: 12px; }
+.ds-hero, .ds-novo { background: var(--card); border: 1px solid var(--borda-quadro); border-radius: 14px; padding: 14px 16px; box-shadow: var(--sombra); }
+.ds-k b { display: block; font-size: 30px; font-weight: 800; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
+.ds-km { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-top: 10px; } .ds-km span { background: var(--campo); border-radius: 10px; padding: 7px 8px; font-size: 11px; color: var(--sub); display: grid; } .ds-km b { font-size: 14px; color: var(--txt); }
+.ds-novo summary { cursor: pointer; font-weight: 800; color: var(--acento); list-style: none; } .ds-novo summary::-webkit-details-marker { display: none; }
+.ds-form { display: grid; gap: 8px; margin-top: 10px; } .ds-form input { font: inherit; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--borda-campo); background: var(--campo); color: var(--txt); }
+.ds-pr { display: flex; gap: 6px; } .ds-pr button { flex: 1; padding: 8px; border-radius: 10px; border: 1.5px solid var(--borda-campo); background: var(--campo); color: var(--txt); font: inherit; font-weight: 700; cursor: pointer; } .ds-pr button.sel { border-color: var(--c); background: color-mix(in srgb, var(--c) 16%, var(--card)); }
+.ds-chips { display: flex; gap: 6px; overflow-x: auto; } .ds-chips button { white-space: nowrap; padding: 6px 12px; border-radius: 99px; border: 1px solid var(--borda-campo); background: var(--campo); color: var(--sub); font: inherit; font-size: 13px; font-weight: 700; cursor: pointer; } .ds-chips button.sel { background: var(--txt); color: var(--card); border-color: var(--txt); } .ds-chips em { font-style: normal; opacity: .7; }
+.ds-lista { display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 10px; }
+.ds-c { background: var(--card); border: 1px solid var(--borda-quadro); border-left: 5px solid var(--c); border-radius: 14px; padding: 12px 14px; display: grid; gap: 8px; box-shadow: var(--sombra); transition: transform .15s; } .ds-c:hover { transform: translateY(-2px); } .ds-c.dec { opacity: .65; }
+.ds-ct { display: flex; justify-content: space-between; gap: 10px; } .ds-nm b { font-size: 15.5px; display: block; } .ds-nm small, .ds-obs, .ds-cabe { color: var(--sub); font-size: 12px; } .ds-pri { font-style: normal; color: var(--c); font-weight: 800; }
+.ds-vl { text-align: right; display: grid; justify-items: end; gap: 3px; } .ds-vl b { font-size: 16px; font-variant-numeric: tabular-nums; }
+.ds-sit { font-size: 11px; font-weight: 800; padding: 2px 8px; border-radius: 99px; background: var(--campo); } .ds-sit.ok { background: color-mix(in srgb, var(--bom) 20%, var(--card)); color: var(--bom); }
+.ds-bar { height: 8px; border-radius: 5px; background: color-mix(in srgb, var(--txt) 9%, var(--card)); overflow: hidden; } .ds-bar i { display: block; height: 100%; background: var(--c); transition: width .5s; }
+.ds-ac { display: flex; gap: 6px; align-items: center; } .ds-ac .ac-x { margin-left: auto; }
+.ds-vl b { white-space: nowrap; }
 </style>
 <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js" defer></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js" defer></script>
@@ -1649,7 +1667,7 @@ header.topo { background: transparent; -webkit-mask-image: linear-gradient(#000 
 <dialog id="dlg"></dialog>
 <script>
 window.addEventListener('DOMContentLoaded', function () {
-window.VERSAO_APP = 'v0.31 · 10/12 05:36';
+window.VERSAO_APP = 'v0.31 · 10/12 05:37';
 // Ferramentas comuns dos gráficos do app: curva suave, linha vertical que segue o mouse/dedo com os valores,
 // dica flutuante (data-tip) e animações de entrada. Sem dependência do resto do app.
 (function (root) {
@@ -10103,16 +10121,30 @@ window.VERSAO_APP = 'v0.31 · 10/12 05:36';
   const dBR = (iso) => (iso ? iso.slice(8, 10) + '/' + iso.slice(5, 7) + '/' + iso.slice(2, 4) : '');
   const st = { f: { item: '', valor: '', prio: 'Média', obs: '' }, msg: '' };
   const ler = (s) => root.Motor.lerValor(s);
+  const COR = { Alta: '#C0392B', 'Média': '#C77C12', Media: '#C77C12', Baixa: '#2E8B57' };
   function tela(C) {
     const E = C.E, esc = C.esc; if (!E.res) return '';
-    const x = De().calcular(E.dados, E.res, E.hoje), f = st.f;
-    let h = `<div class="sl"><a href="#" class="so-mobile" data-ir="mais">‹ Mais</a><h1 class="sl-t">Desejos</h1><div class="det">Esperando: ${x.nEsperando} · Liberados: ${x.nLiberados} (R$ ${x.valLiberados}) · Economizado desistindo: R$ ${x.economizado}<br>Sobra do mês atual: ${rs(x.sobra)}</div>`;
-    if (st.msg) h += `<div class="det">${esc(st.msg)}</div>`;
-    h += `<div class="det"><b>Novo desejo</b><br><input placeholder="Item" data-dsin="item" value="${esc(f.item)}"> <input placeholder="Valor" inputmode="decimal" data-dsin="valor" value="${esc(f.valor)}"> <select data-dsin="prio">${De().PRI.map((p) => `<option${f.prio === p ? ' selected' : ''}>${p}</option>`).join('')}</select> <input placeholder="Obs." data-dsin="obs" value="${esc(f.obs)}"> <button data-ds="novo">Adicionar</button></div>`;
-    h += '<div class="rolagem"><table><tr><th>Item</th><th>Valor</th><th>Prior.</th><th>Adicionado</th><th>Liberado em</th><th>Faltam</th><th>Situação</th><th>Cabe?</th><th>Obs.</th><th></th></tr>' +
-      x.linhas.map((l) => `<tr><td>${esc(l.item)}</td><td>${rs(l.valor)}</td><td>${esc(l.prioridade)}</td><td>${dBR(l.adicionado)}</td><td>${dBR(l.liberado)}</td><td>${l.faltam == null ? '' : l.faltam}</td><td>${l.situacao}</td><td>${esc(l.cabe)}</td><td>${esc(l.obs || '')}</td><td>` +
-        (l.decisao ? `<button data-ds="dec:${l.i}:">Reabrir</button>` : `<button data-ds="dec:${l.i}:Comprado">Comprado</button><button data-ds="dec:${l.i}:Desisti">Desisti</button>`) + `<button data-ds="del:${l.i}">Apagar</button></td></tr>`).join('') + '</table></div><p class="peq">"Comprado" não lança gasto: lance em Lançamentos.</p></div>';
-    return h;
+    const x = De().calcular(E.dados, E.res, E.hoje), f = st.f, filtro = st.filtro || 'abertos';
+    const dec = (l) => !!l.decisao, aberto = x.linhas.filter((l) => !dec(l));
+    const vis = x.linhas.filter((l) => (filtro === 'todos' ? true : filtro === 'decididos' ? dec(l) : filtro === 'liberados' ? !dec(l) && l.situacao === 'Liberado' : !dec(l)));
+    const ordP = { Alta: 0, 'Média': 1, Media: 1, Baixa: 2 };
+    vis.sort((p, q) => (ordP[p.prioridade] ?? 1) - (ordP[q.prioridade] ?? 1) || q.valor - p.valor);
+    const chip = (k, t, n) => `<button class="${filtro === k ? 'sel' : ''}" data-ds="filtro:${k}">${t}${n !== undefined ? ` <em>${n}</em>` : ''}</button>`;
+    let h = `<div class="sl ds"><a href="#" class="so-mobile" data-ir="mais">‹ Mais</a><h1 class="sl-t">Desejos</h1>
+      <section class="ds-hero"><div class="ds-k"><span class="rot">Sobra do mês</span><b>${rs(x.sobra)}</b></div>
+        <div class="ds-km"><span data-tip="Itens esperando liberar"><b>${x.nEsperando}</b>esperando</span><span data-tip="Itens que já cabem"><b>${x.nLiberados}</b>liberados</span><span data-tip="Valor liberado"><b>${rs(+x.valLiberados || 0).replace(',00', '')}</b>liberado</span><span data-tip="Economizado desistindo"><b>${rs(+x.economizado || 0).replace(',00', '')}</b>poupado</span></div></section>`;
+    if (st.msg) h += `<div class="msg">${esc(st.msg)}</div>`;
+    h += `<details class="ds-novo"${st.novoAberto ? ' open' : ''}><summary data-ds="novoabre">+ Novo desejo</summary><div class="ds-form"><input placeholder="O que você quer?" data-dsin="item" value="${esc(f.item)}"><input placeholder="Valor" inputmode="decimal" data-dsin="valor" value="${esc(f.valor)}">
+      <div class="ds-pr">${De().PRI.map((p) => `<button type="button" class="${f.prio === p ? 'sel' : ''}" style="--c:${COR[p] || '#888'}" data-ds="prio:${p}">${p}</button>`).join('')}</div><input placeholder="Obs. (opcional)" data-dsin="obs" value="${esc(f.obs)}"><button class="btn pri" data-ds="novo">Adicionar</button></div></details>
+      <div class="ds-chips">${chip('abertos', 'Em aberto', aberto.length)}${chip('liberados', 'Liberados', x.nLiberados)}${chip('decididos', 'Decididos', x.linhas.length - aberto.length)}${chip('todos', 'Todos')}</div><div class="ds-lista">`;
+    h += vis.map((l, k) => {
+      const c = COR[l.prioridade] || '#888', pc = l.valor > 0 ? Math.max(0, Math.min(100, x.sobra / l.valor * 100)) : 0, lib = l.situacao === 'Liberado', d = dec(l);
+      return `<article class="ds-c${d ? ' dec' : ''}${lib && !d ? ' lib' : ''}" style="--c:${c};animation-delay:${Math.min(k, 12) * 40}ms"><div class="ds-ct"><div class="ds-nm"><b>${esc(l.item)}</b><small><i class="ds-pri">${esc(l.prioridade)}</i> · desde ${dBR(l.adicionado)}${l.liberado ? ' · liberado ' + dBR(l.liberado) : ''}</small></div><div class="ds-vl"><b>${rs(l.valor)}</b><span class="ds-sit ${d ? 'd' : lib ? 'ok' : ''}">${esc(d ? l.decisao === 'Desisti' ? 'Desisti' : l.decisao : l.situacao)}</span></div></div>
+        ${d ? '' : `<div class="ds-bar" data-tip="Sobra do mês cobre ${pc.toFixed(0)}% deste item"><i style="width:${pc.toFixed(0)}%"></i></div><small class="ds-cabe">${esc(l.cabe || '')}${l.faltam != null && l.faltam !== '' ? ' · faltam ' + esc(String(l.faltam)) : ''}</small>`}
+        ${l.obs ? `<small class="ds-obs">${esc(l.obs)}</small>` : ''}
+        <div class="ds-ac">${d ? `<button class="btn peq" data-ds="dec:${l.i}:">Reabrir</button>` : `<button class="btn peq pri" data-ds="dec:${l.i}:Comprado">Comprei</button><button class="btn peq" data-ds="dec:${l.i}:Desisti">Desisti</button>`}<button class="ac-x" data-ds="del:${l.i}" aria-label="Apagar">×</button></div></article>`;
+    }).join('') || '<p class="det" style="text-align:center">Nada aqui.</p>';
+    return h + '</div><p class="peq">"Comprei" não lança gasto: lance em Lançamentos.</p></div>';
   }
   function entrada(C, el) { st.f[el.dataset.dsin] = el.value; }
   function acao(C, v) {
@@ -10122,6 +10154,9 @@ window.VERSAO_APP = 'v0.31 · 10/12 05:36';
       if (!f.item.trim() || !(val > 0)) { st.msg = 'Preencha item e valor.'; C.render(); return true; }
       D.desejos.push({ item: f.item.trim(), valor: val, prioridade: f.prio, adicionado: C.E.hoje, decisao: '', obs: f.obs }); st.f = { item: '', valor: '', prio: 'Média', obs: '' }; st.msg = 'Desejo anotado.'; C.mudou(); return true;
     }
+    if (a === 'filtro') { st.filtro = p[1]; C.render(); return true; }
+    if (a === 'prio') { st.f.prio = p[1]; st.novoAberto = true; C.render(); return true; }
+    if (a === 'novoabre') { st.novoAberto = !st.novoAberto; return false; }
     if (a === 'dec') { D.desejos[+p[1]].decisao = p[2] || ''; st.msg = ''; C.mudou(); return true; }
     if (a === 'del') { if (!confirm('Apagar este desejo?')) return true; D.desejos.splice(+p[1], 1); C.mudou(); return true; }
     return false;
