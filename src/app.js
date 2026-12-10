@@ -849,17 +849,43 @@
     g += `<path d="M${x(diaFim)} ${y(m.real[diaFim])} V${y(m.linhaFase[diaFim])}" stroke="var(--borda)" stroke-width="1.4" stroke-dasharray="2 3"/>`;
     g += `<circle class="${m.corrente ? 'rt-hoje' : ''}" cx="${x(diaFim)}" cy="${y(m.real[diaFim])}" r="5.5" fill="var(--card)" stroke="var(--burn)" stroke-width="3"/>`;
     if (m.corrente && !zoom) g += `<circle class="lp-alvo" cx="${x(diaFim)}" cy="${y(m.real[diaFim])}" r="16" fill="transparent" stroke="none"><title>Toque para ampliar os últimos e os próximos dias</title></circle>`;
-    const tx = x(diaFim) > W / 2 ? 'end' : 'start', dx = tx === 'end' ? -10 : 10;
-    g += `<text x="${x(diaFim) + dx}" y="${y(m.real[diaFim]) + 18}" text-anchor="${tx}" style="fill:var(--txt);font-weight:800">${brl(m.real[diaFim])}</text>`;
-    if (m.corrente) g += `<text x="${x(diaFim) + dx}" y="${Math.max(12, y(m.linhaFase[diaFim]) - 8)}" text-anchor="${tx}" font-size="10.5">linha hoje ${brl(m.linhaFase[diaFim])}</text>`;
-    // rótulos de valor a cada ~6 dias (como no Excel), só no computador; somem ao ler um valor e com a lupa aberta
-    if (!cel) {
-      const passoD = Math.max(1, Math.round((z1 - z0) / 5)); let r = '';
-      for (let d = passoD; d <= n - 2; d += passoD) {
-        if (d < z0 || d > z1 || (m.corrente && Math.abs(d - diaFim) <= 2)) continue;
-        const v = d <= diaFim ? real(d) : proj ? proj[d] : null; if (v === null || v === undefined) continue;
-        const cx = x(d).toFixed(1), cy = y(v);
-        r += `<circle cx="${cx}" cy="${cy.toFixed(1)}" r="3" fill="var(--card)" stroke="var(--burn)" stroke-width="2"/><text x="${cx}" y="${(cy - 8).toFixed(1)}" text-anchor="middle" font-size="10.5" style="fill:var(--txt);font-weight:700">${nf0.format(Math.round(v))}</text><text x="${cx}" y="${(cy - 20).toFixed(1)}" text-anchor="middle" font-size="9" style="fill:var(--sub)">dia ${d}</text>`;
+    if (cel) {
+      const tx = x(diaFim) > W / 2 ? 'end' : 'start', dx = tx === 'end' ? -10 : 10;
+      g += `<text x="${x(diaFim) + dx}" y="${y(m.real[diaFim]) + 18}" text-anchor="${tx}" style="fill:var(--txt);font-weight:800">${brl(m.real[diaFim])}</text>`;
+      if (m.corrente) g += `<text x="${x(diaFim) + dx}" y="${Math.max(12, y(m.linhaFase[diaFim]) - 8)}" text-anchor="${tx}" font-size="10.5">linha hoje ${brl(m.linhaFase[diaFim])}</text>`;
+    } else {
+      // computador: rótulos em pílula, só sobre o gasto real (+ hoje e a linha de hoje); cada um procura um canto livre,
+      // sem encostar em nenhuma curva nem em outro rótulo, e some se não houver espaço
+      const curvas = [ptsReal, ptsLinha].concat(proj ? [serie((d) => proj[d], diaFim, n)] : []), caixas = [];
+      const bateLinha = (b) => curvas.some((pts) => {
+        for (let q = 1; q < pts.length; q++) {
+          const [xa, ya] = pts[q - 1], [xb, yb] = pts[q]; if (xb < b.x0 - 2 || xa > b.x1 + 2) continue;
+          const nn = Math.max(1, Math.ceil(Math.abs(xb - xa) / 3));
+          for (let k = 0; k <= nn; k++) { const t = k / nn, px = xa + (xb - xa) * t, py = ya + (yb - ya) * t; if (px >= b.x0 - 2 && px <= b.x1 + 2 && py >= b.y0 - 2 && py <= b.y1 + 2) return true; }
+        }
+        return false;
+      });
+      const livre = (b) => b.x0 >= L && b.x1 <= W - Rr && b.y0 >= T && b.y1 <= H - 2 && !bateLinha(b) && !caixas.some((c) => !(b.x1 < c.x0 - 4 || b.x0 > c.x1 + 4 || b.y1 < c.y0 - 3 || b.y0 > c.y1 + 3));
+      const pilula = (cx, cy, txt, forte) => {
+        const w = Math.round(txt.length * (forte ? 6.6 : 6.1) + 14), h = 19, c = [[cx - 4, cy + 7], [cx - w + 4, cy - 7 - h], [cx - w / 2, cy + 7], [cx - w / 2, cy - 7 - h], [cx - w + 4, cy + 7], [cx - 4, cy - 7 - h], [cx + 10, cy - h / 2], [cx - 10 - w, cy - h / 2], [cx - w + 4, cy - 24 - h], [cx - 4, cy - 24 - h], [cx - w / 2, cy - 24 - h], [cx - w - 14, cy + 7], [cx - w - 14, cy - 7 - h]];
+        for (const [x0, y0] of c) {
+          const b = { x0, y0, x1: x0 + w, y1: y0 + h };
+          if (livre(b)) { caixas.push(b); return `<rect x="${x0.toFixed(1)}" y="${y0.toFixed(1)}" width="${w}" height="${h}" rx="6" style="fill:var(--card);fill-opacity:.92;stroke:var(--fio-forte)" stroke-width="1"/><text x="${(x0 + w / 2).toFixed(1)}" y="${(y0 + 13).toFixed(1)}" text-anchor="middle" font-size="10.5" style="fill:var(--txt);font-weight:${forte ? 800 : 650}">${txt}</text>`; }
+        }
+        return '';
+      };
+      let r = '';
+      const px = x(diaFim), py = y(m.real[diaFim]), pz = pilula(px, py, (m.corrente ? 'hoje · ' : 'fim · ') + brl(m.real[diaFim]), true);
+      if (m.corrente) {
+        const ly = y(m.linhaFase[diaFim]);
+        r += `<circle cx="${px.toFixed(1)}" cy="${ly.toFixed(1)}" r="5" fill="var(--card)" stroke="var(--ref)" stroke-width="2.6"/>` + pilula(px, ly, 'linha ' + brl(m.linhaFase[diaFim]), false);
+      }
+      r += pz;
+      const passoD = Math.max(1, Math.round((z1 - z0) / 5));
+      for (let d = passoD; d <= diaFim - 2; d += passoD) {
+        if (d < z0 || d > z1) continue;
+        const cx = x(d), cy = y(real(d)), t = pilula(cx, cy, 'dia ' + d + ' · ' + nf0.format(Math.round(real(d))), false);
+        if (t) r += `<circle cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="3" fill="var(--card)" stroke="var(--burn)" stroke-width="2"/>` + t;
       }
       g += `<g class="rt-rots">${r}</g>`;
     }
@@ -879,6 +905,7 @@
         if (d > 0 && d <= diaFim) { const fo = vL - real(d); lin.push(`<div class="fo ${fo < -0.5 ? 'ruim' : 'bom'}">${fo < -0.5 ? 'acima da linha' : 'folga'} <b>${brl(Math.abs(fo))}</b></div>`); }
         return { x: x(d), pts, html: `<strong>dia ${d}${d === diaFim && m.corrente ? ' · hoje' : ''}</strong>${lin.join('')}` };
       },
+      flutuante: { curvas: (d) => [d <= diaFim ? y(real(d)) : null, proj && d >= diaFim ? y(proj[d]) : null, y(d === 0 ? 0 : m.linhaFase[d])] },
       ocioso: m.corrente && diaFim > 0 ? (() => { const fo = m.linhaFase[diaFim] - real(diaFim); return `<strong>hoje · dia ${diaFim}</strong><div>gasto <b>${brl(real(diaFim))}</b></div><div>linha <b>${brl(m.linhaFase[diaFim])}</b></div><div class="fo ${fo < -0.5 ? 'ruim' : 'bom'}">${fo < -0.5 ? 'acima da linha' : 'folga hoje'} <b>${brl(Math.abs(fo))}</b></div>`; })() : null,
     });
     { const pd = alvo.onpointerdown, pl = alvo.onpointerleave, pc = alvo.onpointercancel;      // clicar para ler: esconde os rótulos

@@ -1560,3 +1560,8 @@ header.topo { background: transparent; -webkit-mask-image: linear-gradient(#000 
 /* #19 ícones descentralizados */
 .ic-bt { padding: 0; line-height: 0; } .ic-bt svg { display: block; margin: 0; flex: none; }
 .vr-anel b { inset: 0; display: flex; align-items: center !important; justify-content: center; padding: 0; line-height: 1; } .vr-anel b small { line-height: 1; margin-top: 3px; }
+/* dica que acompanha a linha vertical (Ritmo, computador) */
+.gx-flut { position: absolute; z-index: 6; pointer-events: none; min-width: 150px; padding: 9px 12px 10px; border-radius: 14px; background: color-mix(in srgb, var(--card) 94%, transparent); backdrop-filter: blur(8px); box-shadow: 0 10px 28px -10px color-mix(in srgb, var(--txt) 45%, transparent), 0 0 0 1px var(--fio); font-size: 11.5px; color: var(--sub); display: grid; gap: 3px; transition: left .08s linear, top .12s var(--ease); }
+.gx-flut strong { color: var(--txt); font-size: 13px; } .gx-flut div { display: flex; justify-content: space-between; gap: 14px; white-space: nowrap; align-items: center; }
+.gx-flut div b { color: var(--txt); font-size: 13.5px; letter-spacing: -.01em; font-variant-numeric: tabular-nums; } .gx-flut i { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 6px; }
+.gx-flut .fo b { color: var(--bom); } .gx-flut .fo.ruim b { color: var(--ruim); } .gx-flut .gx-s { opacity: .8; display: block; }
