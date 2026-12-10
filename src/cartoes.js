@@ -48,9 +48,15 @@
   }
 
   // Estado (CtCarregar + AplicarAlocacoes). hoje = "aaaa-mm-dd".
+  // cartões e contas de débito que o usuário escolheu usar (dados.cartoesCfg); padrão = o que a planilha sempre teve
+  function config(dados) {
+    const c = (dados && dados.cartoesCfg) || {};
+    return { cartoes: Array.isArray(c.cartoes) && c.cartoes.length ? c.cartoes.slice() : ['BTG', 'Nubank'], debito: Array.isArray(c.debito) ? c.debito.slice() : [] };
+  }
+  const formas = (dados) => { const c = config(dados); return c.cartoes.map((x) => 'Cartão ' + x).concat(c.debito.map((x) => 'Débito ' + x), ['PIX', 'Dinheiro']); };
   function carregar(dados, hoje) {
     const c = garantir(dados);
-    const compras = [], idx = {}, cartoes = ['BTG', 'Nubank'];
+    const compras = [], idx = {}, cartoes = config(dados).cartoes;
     (dados.gastos || []).forEach((g, lin) => {
       if (!ehCompraCartao(g) || !String(g.idCartao || '').trim()) return;
       const card = cartaoDaForma(g.forma);
@@ -341,7 +347,7 @@
     return lista.filter((p) => p.faltam > 0 || mesDe(p.fim) === mh);
   }
 
-  const api = {
+  const api = { config, formas,
     cartaoDaForma, atribuirIDs, carregar, aberto, quitada, temDiferenca, cobrada, credito, esperadoApp, resumo, pagoPorMes,
     pagar, desmarcar, atualizarValor, voltarValor, desfazerPagamento, comprasDoPagamento, listaCartao, totais, salvar,
     candidatosApp, candidatosConta, combinar, veredito, ultimaVezQueBateu, ultimaConferencia, gravarConferencia, parcelas, rs,

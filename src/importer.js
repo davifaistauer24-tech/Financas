@@ -68,7 +68,7 @@
     linhas(aba('Gastos'), XLSX).slice(1).forEach((r) => {
       const data = serialParaISO(r[0]);
       const desc = txt(r[1]).trim();
-      if (!data && !desc && (r[2] === null || r[2] === '')) return;
+      if (!data && !desc) return;   // linha sem data e sem descrição = linha de total da tabela do Excel, não é lançamento (Quadro #7)
       gastos.push({
         data, desc, valor: num(r[2]), precisava: txt(r[3]).trim(),
         forma: txt(r[4]).trim(), obs: txt(r[5]), idCartao: txt(r[6]),
@@ -79,7 +79,7 @@
     const renda = [];
     linhas(aba('Renda'), XLSX).slice(1).forEach((r) => {
       const data = serialParaISO(r[0]);
-      if (!data && (r[2] === null || r[2] === '')) return;
+      if (!data && !txt(r[1]).trim()) return;   // a linha de total da Tabela2 (R$ 83 mil) entrava como renda sem data (Quadro #7)
       const pct = r[4] === null || r[4] === '' ? null : num(r[4]);
       renda.push({ data, desc: txt(r[1]).trim(), valor: num(r[2]), situacao: txt(r[3]), pctInvestir: pct });
     });
