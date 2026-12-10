@@ -1585,7 +1585,7 @@ header.topo { background: transparent; -webkit-mask-image: linear-gradient(#000 
 <dialog id="dlg"></dialog>
 <script>
 window.addEventListener('DOMContentLoaded', function () {
-window.VERSAO_APP = 'v0.29 · 10/12 05:26';
+window.VERSAO_APP = 'v0.29 · 10/12 05:27';
 // Ferramentas comuns dos gráficos do app: curva suave, linha vertical que segue o mouse/dedo com os valores,
 // dica flutuante (data-tip) e animações de entrada. Sem dependência do resto do app.
 (function (root) {
@@ -8857,7 +8857,7 @@ window.VERSAO_APP = 'v0.29 · 10/12 05:26';
       h += `<div class="mh-res"><b>${rs2(cal.total)}</b><span class="sh-chip">${cal.diasCom} dias com gasto</span>${cal.maiorDia ? `<span class="sh-chip">maior dia ${cal.maiorDia} · ${brl(cal.maiorV)}</span>` : ''}${cal.totVir > 0 ? `<span class="sh-chip aviso" data-tip="Agendado ou previsto, fora do total">por vir ${brl(cal.totVir)}</span>` : ''}</div><div class="cal7 mh-cal" key="${mes}">${DOW3.map((d) => `<div class="cab">${d.toUpperCase()}</div>`).join('')}${'<div></div>'.repeat(cal.desloc)}`;
       cal.dias.forEach((x) => {
         const cls = (x.hoje ? ' hoje' : '') + (x.vir > 0 && x.v === 0 ? (x.venc ? ' venc' : ' vir') : '') + (est.calorSel === x.k ? ' sel' : '');
-        h += `<div class="dia${cls}" data-an="calor:dia:${x.k}" data-tip="${esc(DOW3[x.dow - 1] + ' ' + C.dataBR(x.k) + ' · ' + (x.v > 0 ? rs2(x.v) : x.v < 0 ? rs2(x.v) : x.vir > 0 ? 'previsto ' + rs2(x.vir) : 'sem gasto'))}" style="--i:${x.d - 1 + cal.desloc};${x.v > 0 ? tinta(x.t) : ''}"><span>${x.d}</span><b>${x.v > 0 ? Math.round(x.v) : x.v < 0 ? '−' + Math.round(-x.v) : x.vir > 0 ? Math.round(x.vir) : ''}</b></div>`;
+        h += `<div class="dia${cls}" data-an="calor:dia:${x.k}" data-tip="${esc(dicaDia(C, x))}" style="--i:${x.d - 1 + cal.desloc};${x.v > 0 ? tinta(x.t) : ''}"><span>${x.d}</span><b>${x.v > 0 ? Math.round(x.v) : x.v < 0 ? '−' + Math.round(-x.v) : x.vir > 0 ? Math.round(x.vir) : ''}</b></div>`;
       });
       h += `</div><div class="mh-esc"><span>menos</span><i></i><span>mais · ${est.calorEsc === 'mes' ? 'até o maior dia do mês' : 'até R$ ' + Math.round(cal.ref)}</span></div>`;
       if (est.calorSel && est.calorSel.slice(0, 7) === mes) h += detalheDia(C, est.calorSel);
@@ -8893,6 +8893,14 @@ window.VERSAO_APP = 'v0.29 · 10/12 05:26';
     const lin = (x, tag) => `<div><span>${C.esc(x.desc)}${tag ? ' <small>(' + tag + ')</small>' : ''}</span><span>${rs2(x.v)}</span></div>`;
     return `<div class="decomp" style="margin-top:8px"><div class="total"><span>${DOW3[dia.dow - 1]} ${C.dataBR(k)}</span><span>${rs2(dia.v)}${it.reais.length > 1 ? ' · ' + it.reais.length + ' compras' : ''}</span></div>${it.reais.map((x) => lin(x)).join('')}${it.vir.map((x) => lin(x, x.vir + ', fora do total')).join('')}${it.cx.map((x) => lin(x, 'caixinha, fora do total')).join('')}${dia.itens.length ? '' : '<div><span>Sem compras neste dia.</span><span></span></div>'}</div>`;
   }
+  // dica do dia (computador): total e cada compra, como na planilha; sem isso o detalhe ocupava altura e desalinhava os gráficos
+  function dicaDia(C, x) {
+    const cab = DOW3[x.dow - 1] + ' ' + C.dataBR(x.k) + ' · ' + (x.v !== 0 ? rs2(x.v) : x.vir > 0 ? 'previsto ' + rs2(x.vir) : 'sem gasto');
+    let it; try { it = Mc().itensDoDia(x); } catch (e) { it = { reais: [], vir: [], cx: [] }; }
+    const lin = (y, tag) => `<div>${C.esc(y.desc)}${tag ? ' <small>(' + tag + ')</small>' : ''}<b>${rs2(y.v)}</b></div>`;
+    const L = it.reais.slice(0, 8).map((y) => lin(y)).join('') + it.vir.slice(0, 3).map((y) => lin(y, y.vir)).join('') + it.cx.slice(0, 3).map((y) => lin(y, 'caixinha')).join('');
+    const mais = it.reais.length - 8; return `<strong>${C.esc(cab)}</strong>${L}${mais > 0 ? `<div class="gx-s">+${mais} compras</div>` : ''}`;
+  }
   // opção "Calor" do Consolidado: calendário do mês escolhido (seg a dom x semanas)
   function resumoCalor(C) {
     const E = C.E, mes = E.mes, cal = Mc().calendario(E.res, E.hoje, mes, est.calorEsc), esc = C.esc;
@@ -8902,10 +8910,10 @@ window.VERSAO_APP = 'v0.29 · 10/12 05:26';
       <div class="cal7">${DOW3.map((d) => `<div class="cab">${d.toUpperCase()}</div>`).join('')}${'<div></div>'.repeat(cal.desloc)}`;
     cal.dias.forEach((x) => {
       const cls = (x.hoje ? ' hoje' : '') + (x.vir > 0 && x.v === 0 ? (x.venc ? ' venc' : ' vir') : '') + (est.calorSel === x.k ? ' sel' : '');
-      h += `<div class="dia${cls}" data-an="calor:dia:${x.k}" data-tip="${esc(DOW3[x.dow - 1] + ' ' + C.dataBR(x.k) + ' · ' + (x.v > 0 ? rs2(x.v) : x.v < 0 ? rs2(x.v) : x.vir > 0 ? 'previsto ' + rs2(x.vir) : 'sem gasto'))}" style="--i:${x.d - 1 + cal.desloc};${x.v > 0 ? tinta(x.t) : ''}"><span>${x.d}</span><b>${x.v > 0 ? 'R$ ' + Math.round(x.v) : x.v < 0 ? '−R$ ' + Math.round(-x.v) : x.vir > 0 ? 'R$ ' + Math.round(x.vir) : '–'}</b></div>`;
+      h += `<div class="dia${cls}" data-an="calor:dia:${x.k}" data-tip="${esc(dicaDia(C, x))}" style="--i:${x.d - 1 + cal.desloc};${x.v > 0 ? tinta(x.t) : ''}"><span>${x.d}</span><b>${x.v > 0 ? 'R$ ' + Math.round(x.v) : x.v < 0 ? '−R$ ' + Math.round(-x.v) : x.vir > 0 ? 'R$ ' + Math.round(x.vir) : '–'}</b></div>`;
     });
     h += `</div><div class="det" style="margin-top:6px">média por dia com gasto ${C.brl(cal.media)} · maior dia ${cal.maiorDia ? cal.maiorDia + ' (' + C.brl(cal.maiorV) + ')' : '—'} · ${cal.diasSem} de ${cal.diasConta} dias sem gasto · escala ${est.calorEsc === 'mes' ? 'maior dia do mês' : 'P95 dos 12 meses (R$ ' + Math.round(cal.ref) + ')'}</div>`;
-    if (est.calorSel && est.calorSel.slice(0, 7) === mes) h += detalheDia(C, est.calorSel);
+    if (est.calorSel && est.calorSel.slice(0, 7) === mes && typeof matchMedia !== 'undefined' && matchMedia('(hover: none)').matches) h += detalheDia(C, est.calorSel);   // no toque não há dica: o detalhe aparece embaixo
     return h + `<p class="det" style="margin-top:8px"><a href="#" data-ir="calor">Abrir o Mapa de calor completo</a></p>`;
   }
 
