@@ -1569,6 +1569,11 @@ header.topo { background: transparent; -webkit-mask-image: linear-gradient(#000 
 /* #19 ícones descentralizados */
 .ic-bt { padding: 0; line-height: 0; } .ic-bt svg { display: block; margin: 0; flex: none; }
 .vr-anel b { inset: 0; display: flex; align-items: center !important; justify-content: center; padding: 0; line-height: 1; } .vr-anel b small { line-height: 1; margin-top: 3px; }
+/* dica que acompanha a linha vertical (Ritmo, computador) */
+.gx-flut { position: absolute; z-index: 6; pointer-events: none; min-width: 150px; padding: 9px 12px 10px; border-radius: 14px; background: color-mix(in srgb, var(--card) 94%, transparent); backdrop-filter: blur(8px); box-shadow: 0 10px 28px -10px color-mix(in srgb, var(--txt) 45%, transparent), 0 0 0 1px var(--fio); font-size: 11.5px; color: var(--sub); display: grid; gap: 3px; transition: left .08s linear, top .12s var(--ease); }
+.gx-flut strong { color: var(--txt); font-size: 13px; } .gx-flut div { display: flex; justify-content: space-between; gap: 14px; white-space: nowrap; align-items: center; }
+.gx-flut div b { color: var(--txt); font-size: 13.5px; letter-spacing: -.01em; font-variant-numeric: tabular-nums; } .gx-flut i { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 6px; }
+.gx-flut .fo b { color: var(--bom); } .gx-flut .fo.ruim b { color: var(--ruim); } .gx-flut .gx-s { opacity: .8; display: block; }
 </style>
 <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js" defer></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js" defer></script>
@@ -1580,7 +1585,7 @@ header.topo { background: transparent; -webkit-mask-image: linear-gradient(#000 
 <dialog id="dlg"></dialog>
 <script>
 window.addEventListener('DOMContentLoaded', function () {
-window.VERSAO_APP = 'v0.28 · 10/12 05:24';
+window.VERSAO_APP = 'v0.29 · 10/12 05:26';
 // Ferramentas comuns dos gráficos do app: curva suave, linha vertical que segue o mouse/dedo com os valores,
 // dica flutuante (data-tip) e animações de entrada. Sem dependência do resto do app.
 (function (root) {
@@ -1626,12 +1631,32 @@ window.VERSAO_APP = 'v0.28 · 10/12 05:24';
     svg.appendChild(g);
     // faixa de leitura FIXA acima do gráfico: os valores aparecem ali, nunca por cima das linhas ou dos rótulos
     let lei = alvo.querySelector('.gx-leitura'); if (lei) lei.remove();
-    lei = document.createElement('div'); lei.className = 'gx-leitura'; alvo.insertBefore(lei, svg);
     const toque = typeof matchMedia !== 'undefined' && matchMedia('(hover: none)').matches;
+    // com mouse e cfg.flutuante: sem faixa em cima; uma dica acompanha a linha vertical sem encostar nas curvas
+    const flut = !!cfg.flutuante && !toque; let dica = alvo.querySelector('.gx-flut'); if (dica) dica.remove();
+    if (flut) { dica = document.createElement('div'); dica.className = 'gx-flut'; dica.hidden = true; dica.setAttribute('aria-hidden', 'true'); alvo.appendChild(dica); lei = document.createElement('div'); lei.hidden = true; }
+    else { lei = document.createElement('div'); lei.className = 'gx-leitura'; alvo.insertBefore(lei, svg); }
     const ocioso = () => { lei.classList.add('ocioso'); lei.innerHTML = cfg.ocioso || `<span>${toque ? 'Toque' : 'Passe o mouse'} no gráfico para ler os valores</span>`; };
     ocioso();
     svg.style.touchAction = 'pan-y';
-    const esconde = () => { g.style.display = 'none'; ocioso(); };
+    const esconde = () => { g.style.display = 'none'; ocioso(); if (flut) { dica.hidden = true; alvo.classList.remove('lendo'); } };
+    // posição da dica: ao lado da linha vertical, acima ou abaixo de todas as curvas que passam por baixo dela
+    const posicionar = (X, i) => {
+      const so = svg.getBoundingClientRect(), ao = alvo.getBoundingClientRect(), k = so.width / cfg.W, ox = so.left - ao.left, oy = so.top - ao.top;
+      const w = dica.offsetWidth, h = dica.offsetHeight, cx = ox + X * k, topo = oy + cfg.T * k + 2, fundo = oy + (cfg.H - cfg.B) * k - 2;
+      const opcoes = [];
+      [['d', cx + 14], ['e', cx - 14 - w]].forEach(([lado, bx]) => {
+        if (bx < ox + 2 || bx + w > ox + so.width - 2) return;
+        const a = cfg.idx((bx - ox) / k), b = cfg.idx((bx + w - ox) / k); let lo = Infinity, hi = -Infinity;
+        for (let d = Math.min(a, b); d <= Math.max(a, b); d++) cfg.flutuante.curvas(d).forEach((v) => { if (v === null || v === undefined || !isFinite(v)) return; const yy = oy + v * k; if (yy < lo) lo = yy; if (yy > hi) hi = yy; });
+        if (lo === Infinity) { lo = hi = (topo + fundo) / 2; }
+        const ac = lo - h - 10, ab = hi + 10;
+        if (ac >= topo) opcoes.push({ x: bx, y: ac, folga: 0 });
+        if (ab + h <= fundo) opcoes.push({ x: bx, y: ab, folga: 1 });
+      });
+      const o = opcoes[0] || { x: Math.max(ox + 2, Math.min(ox + so.width - w - 2, cx + 14)), y: topo };
+      dica.style.left = Math.round(o.x) + 'px'; dica.style.top = Math.round(o.y) + 'px';
+    };
     const move = (ev) => {
       const r = svg.getBoundingClientRect(); if (!r.width) return;
       const k = r.width / cfg.W, xs = (ev.clientX - r.left) / k, ys = (ev.clientY - r.top) / k;
@@ -1646,6 +1671,7 @@ window.VERSAO_APP = 'v0.28 · 10/12 05:24';
         c.setAttribute('fill', 'var(--card)'); c.setAttribute('stroke', p.cor || 'var(--acento)'); c.setAttribute('stroke-width', 2.5); g.appendChild(c);
       });
       lei.classList.remove('ocioso'); lei.innerHTML = inf.html;
+      if (flut) { dica.innerHTML = inf.html; dica.hidden = false; alvo.classList.add('lendo'); posicionar(inf.x, i); }
     };
     alvo.onpointermove = move; alvo.onpointerdown = move; alvo.onpointerleave = esconde; alvo.onpointercancel = esconde;
   }
@@ -13604,17 +13630,43 @@ window.VERSAO_APP = 'v0.28 · 10/12 05:24';
     g += `<path d="M${x(diaFim)} ${y(m.real[diaFim])} V${y(m.linhaFase[diaFim])}" stroke="var(--borda)" stroke-width="1.4" stroke-dasharray="2 3"/>`;
     g += `<circle class="${m.corrente ? 'rt-hoje' : ''}" cx="${x(diaFim)}" cy="${y(m.real[diaFim])}" r="5.5" fill="var(--card)" stroke="var(--burn)" stroke-width="3"/>`;
     if (m.corrente && !zoom) g += `<circle class="lp-alvo" cx="${x(diaFim)}" cy="${y(m.real[diaFim])}" r="16" fill="transparent" stroke="none"><title>Toque para ampliar os últimos e os próximos dias</title></circle>`;
-    const tx = x(diaFim) > W / 2 ? 'end' : 'start', dx = tx === 'end' ? -10 : 10;
-    g += `<text x="${x(diaFim) + dx}" y="${y(m.real[diaFim]) + 18}" text-anchor="${tx}" style="fill:var(--txt);font-weight:800">${brl(m.real[diaFim])}</text>`;
-    if (m.corrente) g += `<text x="${x(diaFim) + dx}" y="${Math.max(12, y(m.linhaFase[diaFim]) - 8)}" text-anchor="${tx}" font-size="10.5">linha hoje ${brl(m.linhaFase[diaFim])}</text>`;
-    // rótulos de valor a cada ~6 dias (como no Excel), só no computador; somem ao ler um valor e com a lupa aberta
-    if (!cel) {
-      const passoD = Math.max(1, Math.round((z1 - z0) / 5)); let r = '';
-      for (let d = passoD; d <= n - 2; d += passoD) {
-        if (d < z0 || d > z1 || (m.corrente && Math.abs(d - diaFim) <= 2)) continue;
-        const v = d <= diaFim ? real(d) : proj ? proj[d] : null; if (v === null || v === undefined) continue;
-        const cx = x(d).toFixed(1), cy = y(v);
-        r += `<circle cx="${cx}" cy="${cy.toFixed(1)}" r="3" fill="var(--card)" stroke="var(--burn)" stroke-width="2"/><text x="${cx}" y="${(cy - 8).toFixed(1)}" text-anchor="middle" font-size="10.5" style="fill:var(--txt);font-weight:700">${nf0.format(Math.round(v))}</text><text x="${cx}" y="${(cy - 20).toFixed(1)}" text-anchor="middle" font-size="9" style="fill:var(--sub)">dia ${d}</text>`;
+    if (cel) {
+      const tx = x(diaFim) > W / 2 ? 'end' : 'start', dx = tx === 'end' ? -10 : 10;
+      g += `<text x="${x(diaFim) + dx}" y="${y(m.real[diaFim]) + 18}" text-anchor="${tx}" style="fill:var(--txt);font-weight:800">${brl(m.real[diaFim])}</text>`;
+      if (m.corrente) g += `<text x="${x(diaFim) + dx}" y="${Math.max(12, y(m.linhaFase[diaFim]) - 8)}" text-anchor="${tx}" font-size="10.5">linha hoje ${brl(m.linhaFase[diaFim])}</text>`;
+    } else {
+      // computador: rótulos em pílula, só sobre o gasto real (+ hoje e a linha de hoje); cada um procura um canto livre,
+      // sem encostar em nenhuma curva nem em outro rótulo, e some se não houver espaço
+      const curvas = [ptsReal, ptsLinha].concat(proj ? [serie((d) => proj[d], diaFim, n)] : []), caixas = [];
+      const bateLinha = (b) => curvas.some((pts) => {
+        for (let q = 1; q < pts.length; q++) {
+          const [xa, ya] = pts[q - 1], [xb, yb] = pts[q]; if (xb < b.x0 - 2 || xa > b.x1 + 2) continue;
+          const nn = Math.max(1, Math.ceil(Math.abs(xb - xa) / 3));
+          for (let k = 0; k <= nn; k++) { const t = k / nn, px = xa + (xb - xa) * t, py = ya + (yb - ya) * t; if (px >= b.x0 - 2 && px <= b.x1 + 2 && py >= b.y0 - 2 && py <= b.y1 + 2) return true; }
+        }
+        return false;
+      });
+      const livre = (b) => b.x0 >= L && b.x1 <= W - Rr && b.y0 >= T && b.y1 <= H - 2 && !bateLinha(b) && !caixas.some((c) => !(b.x1 < c.x0 - 4 || b.x0 > c.x1 + 4 || b.y1 < c.y0 - 3 || b.y0 > c.y1 + 3));
+      const pilula = (cx, cy, txt, forte) => {
+        const w = Math.round(txt.length * (forte ? 6.6 : 6.1) + 14), h = 19, c = [[cx - 4, cy + 7], [cx - w + 4, cy - 7 - h], [cx - w / 2, cy + 7], [cx - w / 2, cy - 7 - h], [cx - w + 4, cy + 7], [cx - 4, cy - 7 - h], [cx + 10, cy - h / 2], [cx - 10 - w, cy - h / 2], [cx - w + 4, cy - 24 - h], [cx - 4, cy - 24 - h], [cx - w / 2, cy - 24 - h], [cx - w - 14, cy + 7], [cx - w - 14, cy - 7 - h]];
+        for (const [x0, y0] of c) {
+          const b = { x0, y0, x1: x0 + w, y1: y0 + h };
+          if (livre(b)) { caixas.push(b); return `<rect x="${x0.toFixed(1)}" y="${y0.toFixed(1)}" width="${w}" height="${h}" rx="6" style="fill:var(--card);fill-opacity:.92;stroke:var(--fio-forte)" stroke-width="1"/><text x="${(x0 + w / 2).toFixed(1)}" y="${(y0 + 13).toFixed(1)}" text-anchor="middle" font-size="10.5" style="fill:var(--txt);font-weight:${forte ? 800 : 650}">${txt}</text>`; }
+        }
+        return '';
+      };
+      let r = '';
+      const px = x(diaFim), py = y(m.real[diaFim]), pz = pilula(px, py, (m.corrente ? 'hoje · ' : 'fim · ') + brl(m.real[diaFim]), true);
+      if (m.corrente) {
+        const ly = y(m.linhaFase[diaFim]);
+        r += `<circle cx="${px.toFixed(1)}" cy="${ly.toFixed(1)}" r="5" fill="var(--card)" stroke="var(--ref)" stroke-width="2.6"/>` + pilula(px, ly, 'linha ' + brl(m.linhaFase[diaFim]), false);
+      }
+      r += pz;
+      const passoD = Math.max(1, Math.round((z1 - z0) / 5));
+      for (let d = passoD; d <= diaFim - 2; d += passoD) {
+        if (d < z0 || d > z1) continue;
+        const cx = x(d), cy = y(real(d)), t = pilula(cx, cy, 'dia ' + d + ' · ' + nf0.format(Math.round(real(d))), false);
+        if (t) r += `<circle cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="3" fill="var(--card)" stroke="var(--burn)" stroke-width="2"/>` + t;
       }
       g += `<g class="rt-rots">${r}</g>`;
     }
@@ -13634,6 +13686,7 @@ window.VERSAO_APP = 'v0.28 · 10/12 05:24';
         if (d > 0 && d <= diaFim) { const fo = vL - real(d); lin.push(`<div class="fo ${fo < -0.5 ? 'ruim' : 'bom'}">${fo < -0.5 ? 'acima da linha' : 'folga'} <b>${brl(Math.abs(fo))}</b></div>`); }
         return { x: x(d), pts, html: `<strong>dia ${d}${d === diaFim && m.corrente ? ' · hoje' : ''}</strong>${lin.join('')}` };
       },
+      flutuante: { curvas: (d) => [d <= diaFim ? y(real(d)) : null, proj && d >= diaFim ? y(proj[d]) : null, y(d === 0 ? 0 : m.linhaFase[d])] },
       ocioso: m.corrente && diaFim > 0 ? (() => { const fo = m.linhaFase[diaFim] - real(diaFim); return `<strong>hoje · dia ${diaFim}</strong><div>gasto <b>${brl(real(diaFim))}</b></div><div>linha <b>${brl(m.linhaFase[diaFim])}</b></div><div class="fo ${fo < -0.5 ? 'ruim' : 'bom'}">${fo < -0.5 ? 'acima da linha' : 'folga hoje'} <b>${brl(Math.abs(fo))}</b></div>`; })() : null,
     });
     { const pd = alvo.onpointerdown, pl = alvo.onpointerleave, pc = alvo.onpointercancel;      // clicar para ler: esconde os rótulos
