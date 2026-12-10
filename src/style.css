@@ -1528,3 +1528,22 @@ html[data-estilo=bolha] .hero { box-shadow: 0 24px 40px -22px var(--acento); }
   .qd-card[draggable=true] { cursor: grab; }
 }
 @media (prefers-reduced-motion: reduce) { .qd-card, .fluir .qd-card, .qd-card.novo, .qd-card.saindo { animation: none !important; } }
+/* fotos do Quadro (v0.27) */
+.qd-prev, .qd-fotos, .qd-ed-fotos { display: flex; gap: 6px; flex-wrap: wrap; }
+.qd-mini-f { position: relative; width: 56px; height: 56px; border-radius: 10px; overflow: hidden; background: var(--campo); flex: none; cursor: zoom-in; box-shadow: inset 0 0 0 1px var(--fio); animation: qdNovo .4s var(--ease) both; }
+.qd-fotos .qd-mini-f { width: 46px; height: 46px; border-radius: 8px; animation: none; }
+.qd-mini-f img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.qd-mini-f.sem::after { content: '?'; position: absolute; inset: 0; display: grid; place-items: center; color: var(--sub); font-weight: 800; }
+.qd-mini-f b { position: absolute; inset: 0; display: grid; place-items: center; background: color-mix(in srgb, #000 45%, transparent); color: #fff; font-size: 13px; }
+.qd-mini-f i { position: absolute; left: 3px; bottom: 3px; width: 18px; height: 18px; border-radius: 50%; display: grid; place-items: center; background: color-mix(in srgb, var(--card) 85%, transparent); color: var(--aviso); }
+.qd-prev .qd-mini-f, .qd-ed-fotos .qd-mini-f { cursor: default; }
+.qd-mini-f.grande { width: 72px; height: 72px; }
+.qd-tirar { position: absolute; top: 3px; right: 3px; width: 22px; height: 22px; border-radius: 50%; border: 0; display: grid; place-items: center; background: color-mix(in srgb, #000 55%, transparent); color: #fff; cursor: pointer; padding: 0; }
+.qd-addf { width: 72px; height: 72px; border-radius: 10px; border: 1.5px dashed var(--fio-forte); background: none; color: var(--sub); display: grid; place-content: center; justify-items: center; gap: 2px; font-size: 12px; font-weight: 700; cursor: pointer; }
+.qd-addf:hover { color: var(--acento); border-color: var(--acento); }
+dialog.qd-ver { background: transparent; box-shadow: none; max-height: 100vh; height: 100%; margin: 0; border-radius: 0; width: 100%; }
+dialog.qd-ver::before { display: none; }
+.qd-ver-in { height: 100%; display: grid; grid-template-rows: 1fr auto; gap: 10px; padding: 14px 14px calc(14px + env(safe-area-inset-bottom)); }
+.qd-ver-in img { width: 100%; height: 100%; min-height: 0; object-fit: contain; border-radius: 12px; animation: qdNovo .35s var(--ease) both; }
+.qd-ver-bar { display: flex; align-items: center; justify-content: center; gap: 12px; color: #fff; font-weight: 700; }
+.qd-ver-bar .ic-bt { font-size: 22px; } .qd-ver-bar .btn { margin-left: 8px; }

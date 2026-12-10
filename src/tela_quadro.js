@@ -16,6 +16,9 @@
     share: sv('<path d="M12 15V3M8 7l4-4 4 4M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7"/>'),
     gear: sv('<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 0 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 0 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 0 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 0 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>'),
     mais: sv('<path d="M12 5v14M5 12h14"/>', 20),
+    camera: sv('<path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.6"/>'),
+    x: sv('<path d="M6 6l12 12M18 6 6 18"/>', 14),
+    nuvemOff: sv('<path d="M7 18a4.5 4.5 0 1 1 .8-8.9A6 6 0 0 1 19 11a3.5 3.5 0 0 1-.5 7zM4 4l16 16"/>', 13),
     lixo: sv('<path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/>'),
   };
   const TIPOS = [['bug', 'Bug'], ['melhoria', 'Melhoria'], ['ideia', 'Ideia']];
@@ -25,7 +28,8 @@
   const EXTRA_ONDE = [['planilha', 'Planilha (Excel)'], ['geral', 'Geral / várias telas']];
   // telas que valem como "onde" (as de configuração e hubs ficam de fora, menos Configurações)
   const ONDE_APP = ['painel', 'lancamentos', 'plano', 'cartoes', 'caixinhas', 'virada', 'assin', 'planej', 'acertos', 'desejos', 'carteira', 'aporte', 'corr', 'saude', 'liberdade', 'mensal', 'calor', 'estrat', 'prev', 'cv', 'inicio', 'config'];
-  const st = { col: 'fazer', filtro: '', f: { t: '', tipo: 'bug', onde: '', pri: false }, novo: null, saindo: null, ed: null };
+  const st = { col: 'fazer', filtro: '', f: { t: '', tipo: 'bug', onde: '', pri: false, fotos: [] }, novo: null, saindo: null, ed: null, alvo: null, subiuEm: 0 };
+  const Fo = () => root.Fotos;
 
   function Q(E) {
     const D = E.dados;
@@ -68,10 +72,11 @@
       <div class="qd-mini">${TIPOS.map(([k, n]) => `<span class="qd-tg ${k}" data-tip="${n}s abertos">${IC[k]}${nTipo(k)}</span>`).join('')}${naoEnv.length && naoEnv.length < abertos.length ? `<span class="qd-tg novo" data-tip="Ainda não enviados ao Claude">${naoEnv.length} novo${naoEnv.length > 1 ? 's' : ''}</span>` : ''}</div>
       <div class="qd-acoes"><button class="btn pri qd-copiar" data-q="copiar"${abertos.length ? '' : ' disabled'}>${IC.copiar}<span>Copiar para o Claude</span></button>${typeof navigator !== 'undefined' && navigator.share ? `<button class="ic-bt" data-q="share" aria-label="Compartilhar" data-tip="Compartilhar (ex.: direto no app do Claude)"${abertos.length ? '' : ' disabled'}>${IC.share}</button>` : ''}<button class="ic-bt" data-q="cfg" aria-label="Opções do quadro" data-tip="Opções">${IC.gear}</button></div></div>`;
     // anotar
-    h += `<div class="qd-novo"><div class="qd-linha"><input id="qdTexto" class="qd-in" placeholder="Anotar um bug, melhoria ou ideia…" value="${esc(f.t)}" autocomplete="off" enterkeyhint="done"><button class="qd-add" data-q="add" aria-label="Adicionar"${f.t.trim() ? '' : ' disabled'}>${IC.mais}</button></div>
+    h += `<div class="qd-novo"><div class="qd-linha"><input id="qdTexto" class="qd-in" placeholder="Anotar um bug, melhoria ou ideia…" value="${esc(f.t)}" autocomplete="off" enterkeyhint="done"><button class="qd-add" data-q="add" aria-label="Adicionar"${f.t.trim() || f.fotos.length ? '' : ' disabled'}>${IC.mais}</button></div>${f.fotos.length ? `<div class="qd-prev">${f.fotos.map((x, k) => miniatura(x, `tirar:${k}`, true)).join('')}</div>` : ''}
       <div class="qd-opts"><div class="qd-seg">${TIPOS.map(([k, n]) => `<button class="${k}${f.tipo === k ? ' ativo' : ''}" data-q="tipo:${k}">${IC[k]}<span>${n}</span></button>`).join('')}</div>
       <select class="qd-sel" data-qsel="onde" aria-label="Onde">${opcoesOnde(C, f.onde)}</select>
-      <button class="qd-flag${f.pri ? ' ativo' : ''}" data-q="pri" aria-pressed="${f.pri}" data-tip="Urgente: vai para o topo">${IC.flag}</button></div></div>`;
+      <button class="qd-flag${f.pri ? ' ativo' : ''}" data-q="pri" aria-pressed="${f.pri}" data-tip="Urgente: vai para o topo">${IC.flag}</button>
+      <button class="qd-flag" data-q="foto" aria-label="Anexar foto" data-tip="Foto ou print (no computador dá para colar com Ctrl+V)">${IC.camera}</button></div></div>`;
     // filtros + abas (abas só no celular)
     h += `<div class="qd-barra"><div class="seg-dir qd-abas">${cols.map(([k, n]) => `<button class="${st.col === k ? 'ativo' : ''}" data-q="col:${k}">${n} <i>${I.filter((x) => x.st === k && vis(x)).length}</i></button>`).join('')}</div>
       <div class="qd-filtro">${[['', 'Todos']].concat(TIPOS).map(([k, n]) => `<button class="${st.filtro === k ? 'ativo' : ''}" data-q="filtro:${k}">${k ? IC[k] : ''}${n}</button>`).join('')}</div></div>`;
@@ -83,6 +88,10 @@
     h += `<img class="pp-gancho" alt="" src="${GIF}" onload="TelaQuadro.depois()"></div>`;
     return h;
   }
+  function miniatura(fo, acao, tirar, mais) {
+    const u = Fo() ? Fo().urlPronta(fo.n) : '';
+    return `<span class="qd-mini-f${fo.nuvem ? '' : ' local'}" data-q="${acao.startsWith('tirar') ? 'nada' : acao}"><img data-foto="${fo.n}"${u ? ` src="${u}"` : ''} alt="">${mais ? `<b>${mais}</b>` : ''}${tirar ? `<button class="qd-tirar" data-q="${acao}" aria-label="Tirar foto">${IC.x}</button>` : ''}${fo.nuvem ? '' : `<i data-tip="Só neste aparelho (sobe para a nuvem quando der)">${IC.nuvemOff}</i>`}</span>`;
+  }
   function cartao(C, x, i) {
     const esc = C.esc, feito = x.st === 'feito';
     const meta = [`<span class="qd-tp ${x.tipo}">${IC[x.tipo]}${NOME_TIPO[x.tipo]}</span>`];
@@ -93,11 +102,11 @@
     const cls = ['qd-card', x.tipo]; if (x.pri && !feito) cls.push('pri'); if (feito) cls.push('feito'); if (st.novo === x.id) cls.push('novo'); if (st.saindo === x.id) cls.push('saindo');
     return `<article class="${cls.join(' ')}" data-q="abrir:${x.id}" data-id="${x.id}" style="--i:${Math.min(i, 12)}" tabindex="0">
       <button class="qd-ok${feito ? ' on' : ''}" data-q="ok:${x.id}" aria-label="${feito ? 'Reabrir' : 'Marcar como feito'}" data-tip="${feito ? 'Reabrir' : 'Feito'}">${IC.check}</button>
-      <div class="qd-corpo"><div class="qd-t">${x.pri && !feito ? `<span class="qd-pri">${IC.flag}</span>` : ''}${esc(x.t)}</div>${x.nota ? `<div class="qd-nota">${esc(x.nota)}</div>` : ''}<div class="qd-meta">${meta.join('')}</div></div></article>`;
+      <div class="qd-corpo"><div class="qd-t">${x.pri && !feito ? `<span class="qd-pri">${IC.flag}</span>` : ''}${esc(x.t)}</div>${x.nota ? `<div class="qd-nota">${esc(x.nota)}</div>` : ''}${(x.fotos || []).length ? `<div class="qd-fotos">${x.fotos.slice(0, 4).map((fo, k) => miniatura(fo, `ver:${x.id}:${k}`, false, k === 3 && x.fotos.length > 4 ? '+' + (x.fotos.length - 3) : '')).join('')}</div>` : ''}<div class="qd-meta">${meta.join('')}</div></div></article>`;
   }
 
   // ---------- ações ----------
-  let ctx = null;
+  let ctx = null, colarLigado = false;
   function acao(C, v) {
     ctx = C;
     const E = C.E, q = Q(E), p = v.split(':'), a = p[0];
@@ -107,6 +116,10 @@
     if (a === 'col') { st.col = p[1]; redesenhar(C); return true; }
     if (a === 'filtro') { st.filtro = p[1] || ''; redesenhar(C); return true; }
     if (a === 'add') { adicionar(C); return true; }
+    if (a === 'nada') return true;
+    if (a === 'foto') { escolherFoto(C, 'novo'); return true; }
+    if (a === 'tirar') { const fo = st.f.fotos.splice(+p[1], 1)[0]; if (fo) Fo().apagar(C.E, [fo.n]); redesenhar(C); return true; }
+    if (a === 'ver') { const x = it(p[1]); if (x) verFoto(C, x.fotos || [], +p[2]); return true; }
     if (a === 'ok') {
       const x = it(p[1]); if (!x) return true;
       const ir = x.st === 'feito' ? 'fazer' : 'feito';
@@ -121,10 +134,10 @@
     return false;
   }
   function adicionar(C) {
-    const q = Q(C.E), f = st.f, t = f.t.trim(); if (!t) return;
+    const q = Q(C.E), f = st.f, t = f.t.trim() || (f.fotos.length ? 'Ver foto' : ''); if (!t) return;
     q.seq = Math.max(q.seq || 0, ...q.itens.map((x) => x.id)) + 1;
-    q.itens.push({ id: q.seq, t, nota: '', tipo: f.tipo, onde: f.onde, pri: !!f.pri, st: 'fazer', criado: new Date().toISOString(), feito: '', enviado: '' });
-    st.novo = q.seq; st.f = { t: '', tipo: f.tipo, onde: f.onde, pri: false };
+    q.itens.push({ id: q.seq, t, nota: '', tipo: f.tipo, onde: f.onde, pri: !!f.pri, st: 'fazer', criado: new Date().toISOString(), feito: '', enviado: '', fotos: f.fotos.slice() });
+    st.novo = q.seq; st.f = { t: '', tipo: f.tipo, onde: f.onde, pri: false, fotos: [] };
     if (C.ehCel()) st.col = 'fazer';
     C.salvar(); redesenhar(C); setTimeout(() => { st.novo = null; }, 900);
     const inp = document.getElementById('qdTexto'); if (inp && !C.ehCel()) inp.focus();
@@ -147,29 +160,86 @@
     else if (n && manterFoco && !C.ehCel()) { n.focus(); n.setSelectionRange(n.value.length, n.value.length); }
   }
 
+  // ---------- fotos ----------
+  // campo de arquivo fixo no <body> (o render troca a tela enquanto o seletor está aberto)
+  function campoArquivo() {
+    let i = document.getElementById('qdArq'); if (i) return i;
+    i = document.createElement('input'); i.type = 'file'; i.accept = 'image/*'; i.multiple = true; i.id = 'qdArq'; i.hidden = true;
+    i.addEventListener('change', () => { const L = [...i.files]; i.value = ''; receber(ctx, L, st.alvo); });
+    document.body.appendChild(i); return i;
+  }
+  function escolherFoto(C, alvo) { st.alvo = alvo; campoArquivo().click(); }
+  // alvo 'novo' = item que está sendo anotado; 'ed' = item aberto na folha de edição
+  async function receber(C, arqs, alvo) {
+    arqs = arqs.filter((a) => a && /^image\//.test(a.type)); if (!arqs.length || !Fo()) return;
+    C.aviso(arqs.length > 1 ? 'Preparando ' + arqs.length + ' fotos…' : 'Preparando a foto…');
+    let semNuvem = 0;
+    for (const a of arqs) {
+      try {
+        const fo = await Fo().adicionar(C.E, a); if (!fo.nuvem) semNuvem++;
+        if (alvo === 'ed') { if (!st.ed) { Fo().apagar(C.E, [fo.n]); return; } st.ed.fotos.push(fo); st.ed.novas.push(fo.n); st.ed.pintar(); } else st.f.fotos.push(fo);
+      } catch (e) { C.aviso('Não deu para usar a foto: ' + (e.message || e)); return; }
+    }
+    if (alvo !== 'ed') redesenhar(C, true);
+    C.aviso(semNuvem ? (C.E.usuario ? 'Foto guardada neste aparelho; a nuvem recusou (crie o bucket "quadro": supabase.sql).' : 'Foto guardada só neste aparelho (sem login na nuvem).') : arqs.length > 1 ? arqs.length + ' fotos anexadas.' : 'Foto anexada.');
+  }
+  function verFoto(C, fotos, k) {
+    if (!fotos.length) return;
+    const d = document.getElementById('dlg'); d.className = 'qd-ver';
+    const pintar = async () => {
+      const fo = fotos[k], u = await Fo().url(C.E, fo.n);
+      d.innerHTML = `<div class="qd-ver-in"><img src="${u}" alt=""><div class="qd-ver-bar">${fotos.length > 1 ? `<button class="ic-bt" data-v="-1" aria-label="Anterior">‹</button><span>${k + 1} de ${fotos.length}</span><button class="ic-bt" data-v="1" aria-label="Próxima">›</button>` : '<span></span>'}<button class="btn" data-v="x">Fechar</button></div></div>`;
+      if (!u) d.querySelector('img').replaceWith(Object.assign(document.createElement('div'), { className: 'qd-vazio', textContent: 'Foto não encontrada neste aparelho nem na nuvem.' }));
+    };
+    d.onclick = (ev) => { const b = ev.target.closest('[data-v]'); if (!b) { if (ev.target === d) d.close(); return; } if (b.dataset.v === 'x') { d.close(); return; } k = (k + +b.dataset.v + fotos.length) % fotos.length; pintar(); };
+    d.addEventListener('close', () => { d.onclick = null; }, { once: true });
+    pintar().then(() => { if (!d.open) d.showModal(); });
+  }
+  async function carregarMiniaturas() {
+    if (!Fo() || !ctx) return;
+    for (const im of document.querySelectorAll('img[data-foto]:not([src])')) { const u = await Fo().url(ctx.E, im.dataset.foto); if (u) im.src = u; else im.closest('.qd-mini-f')?.classList.add('sem'); }
+  }
+  async function subirPendentes() {
+    if (!Fo() || !ctx || !ctx.E.usuario || Date.now() - st.subiuEm < 30000) return;
+    st.subiuEm = Date.now();
+    const n = await Fo().pendentes(ctx.E, Q(ctx.E).itens); if (n) { ctx.salvar(); redesenhar(ctx); }
+  }
+  const nomesFotos = (L) => L.flatMap((x) => (x.fotos || []).map((f) => f.n));
+
   // ---------- editar (folha de baixo) ----------
   function editar(C, x) {
     if (!x) return;
     const esc = C.esc, d = document.getElementById('dlg'); d.className = '';
-    st.ed = { tipo: x.tipo, st: x.st, pri: !!x.pri };
+    st.ed = { tipo: x.tipo, st: x.st, pri: !!x.pri, fotos: (x.fotos || []).slice(), novas: [], tiradas: [] };
     const segTipo = () => TIPOS.map(([k, n]) => `<button type="button" class="${k}${st.ed.tipo === k ? ' ativo' : ''}" data-qe="tipo:${k}">${IC[k]}<span>${n}</span></button>`).join('');
     const segSt = () => COLS.map(([k, n]) => `<button type="button" class="${st.ed.st === k ? 'ativo' : ''}" data-qe="st:${k}">${n}</button>`).join('');
     d.innerHTML = `<div class="form qd-ed"><h3>#${x.id} <span class="qd-ed-sub">${idade(x.criado)}${x.enviado ? ' · enviado ' + dBR(x.enviado) : ''}</span></h3>
       <label>O que é<textarea id="qeT" rows="2">${esc(x.t)}</textarea></label>
       <label>Detalhes (opcional)<textarea id="qeN" rows="3" placeholder="Como reproduzir, print mental, o que esperava…">${esc(x.nota || '')}</textarea></label>
+      <div class="qd-ed-fotos" id="qeF"></div>
       <div class="qd-seg qd-seg-l" id="qeTipo">${segTipo()}</div>
       <div class="lado"><label>Onde<select id="qeO">${opcoesOnde(C, x.onde || '')}</select></label><label>Urgente<button type="button" class="qd-flag big${st.ed.pri ? ' ativo' : ''}" id="qePri" aria-pressed="${st.ed.pri}">${IC.flag}<span>${st.ed.pri ? 'Sim' : 'Não'}</span></button></label></div>
       <div class="seg-dir qd-st" id="qeSt">${segSt()}</div>
       <div class="botoes"><button class="btn perigo" id="qeDel">${IC.lixo} Apagar</button><button class="btn" id="qeX">Cancelar</button><button class="btn pri" id="qeOk">Salvar</button></div></div>`;
+    st.ed.pintar = () => { const g = d.querySelector('#qeF'); if (!g) return; g.innerHTML = st.ed.fotos.map((fo, k) => `<span class="qd-mini-f grande" data-k="${k}"><img data-foto="${fo.n}"${Fo().urlPronta(fo.n) ? ` src="${Fo().urlPronta(fo.n)}"` : ''} alt=""><button type="button" class="qd-tirar" data-tk="${k}" aria-label="Tirar foto">${IC.x}</button></span>`).join('') + `<button type="button" class="qd-addf" id="qeAddF">${IC.camera}<span>${st.ed.fotos.length ? 'Mais' : 'Foto'}</span></button>`; carregarMiniaturas(); };
+    st.ed.pintar();
     d.showModal();
+    d.querySelector('#qeF').onclick = (ev) => {
+      const t = ev.target.closest('[data-tk]'); if (t) { const fo = st.ed.fotos.splice(+t.dataset.tk, 1)[0]; if (fo) st.ed.tiradas.push(fo.n); st.ed.pintar(); return; }
+      if (ev.target.closest('#qeAddF')) { escolherFoto(C, 'ed'); return; }
+    };
+    d.onpaste = (ev) => { const fs = [...(ev.clipboardData ? ev.clipboardData.files : [])]; if (fs.length) { ev.preventDefault(); receber(C, fs, 'ed'); } };
+    const fechar = (salvou) => { d.onpaste = null; if (!salvou && st.ed) Fo().apagar(C.E, st.ed.novas); st.ed = null; };
+    d.addEventListener('close', () => fechar(st.ed && st.ed.salvou), { once: true });
     d.querySelector('#qeTipo').onclick = (ev) => { const b = ev.target.closest('[data-qe]'); if (!b) return; st.ed.tipo = b.dataset.qe.split(':')[1]; d.querySelector('#qeTipo').innerHTML = segTipo(); };
     d.querySelector('#qeSt').onclick = (ev) => { const b = ev.target.closest('[data-qe]'); if (!b) return; st.ed.st = b.dataset.qe.split(':')[1]; d.querySelector('#qeSt').innerHTML = segSt(); };
     d.querySelector('#qePri').onclick = (ev) => { st.ed.pri = !st.ed.pri; const b = ev.currentTarget; b.classList.toggle('ativo', st.ed.pri); b.setAttribute('aria-pressed', st.ed.pri); b.querySelector('span').textContent = st.ed.pri ? 'Sim' : 'Não'; };
     d.querySelector('#qeX').onclick = () => d.close();
-    d.querySelector('#qeDel').onclick = () => { if (!confirm('Apagar o #' + x.id + '?')) return; const q = Q(C.E); q.itens = q.itens.filter((y) => y !== x); d.close(); C.salvar(); redesenhar(C); C.aviso('#' + x.id + ' apagado.'); };
+    d.querySelector('#qeDel').onclick = () => { if (!confirm('Apagar o #' + x.id + '?')) return; const q = Q(C.E); q.itens = q.itens.filter((y) => y !== x); Fo().apagar(C.E, nomesFotos([x]).concat(st.ed.novas)); st.ed.salvou = true; d.close(); C.salvar(); redesenhar(C); C.aviso('#' + x.id + ' apagado.'); };
     d.querySelector('#qeOk').onclick = () => {
       const t = d.querySelector('#qeT').value.trim(); if (!t) { d.querySelector('#qeT').focus(); return; }
       x.t = t; x.nota = d.querySelector('#qeN').value.trim(); x.tipo = st.ed.tipo; x.onde = d.querySelector('#qeO').value; x.pri = st.ed.pri;
+      x.fotos = st.ed.fotos.slice(); if (st.ed.tiradas.length) Fo().apagar(C.E, st.ed.tiradas); st.ed.salvou = true;
       if (x.st !== st.ed.st) { x.st = st.ed.st; x.feito = x.st === 'feito' ? new Date().toISOString() : ''; }
       d.close(); C.salvar(); redesenhar(C);
     };
@@ -187,10 +257,20 @@
     d.showModal();
     d.querySelector('#qoOk').onclick = () => { cfg.soNovos = d.querySelector('#qoNovos').checked; cfg.verFeito = d.querySelector('#qoFeito').checked; d.close(); C.salvar(); redesenhar(C); };
     d.querySelector('#qoMd').onclick = () => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([texto(C, false).txt], { type: 'text/markdown' })); a.download = 'quadro-' + hojeISO() + '.md'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); };
-    d.querySelector('#qoLimpar').onclick = () => { if (!confirm('Apagar os ' + nFeito + ' itens feitos? Não dá para desfazer.')) return; q.itens = q.itens.filter((x) => x.st !== 'feito'); d.close(); C.salvar(); redesenhar(C); };
+    d.querySelector('#qoLimpar').onclick = () => { if (!confirm('Apagar os ' + nFeito + ' itens feitos? Não dá para desfazer.')) return; Fo().apagar(C.E, nomesFotos(q.itens.filter((x) => x.st === 'feito'))); q.itens = q.itens.filter((x) => x.st !== 'feito'); d.close(); C.salvar(); redesenhar(C); };
   }
 
   // ---------- texto para o Claude ----------
+  const arqFoto = (x, k) => 'item' + x.id + '-' + (k + 1) + '.jpg';
+  async function arquivosFotos(C, itens) {
+    const L = [];
+    for (const x of itens) for (let k = 0; k < (x.fotos || []).length; k++) { const b = await Fo().blob(C.E, x.fotos[k].n); if (b) L.push({ nome: arqFoto(x, k), b }); }
+    return L;
+  }
+  async function baixarZip(C, L) {
+    const arqs = []; for (const f of L) arqs.push({ nome: f.nome, bytes: new Uint8Array(await f.b.arrayBuffer()) });
+    const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([root.Exportar.zip(arqs)], { type: 'application/zip' })); a.download = 'quadro-fotos-' + hojeISO() + '.zip'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 8000);
+  }
   function texto(C, soNovos) {
     const q = Q(C.E), abertos = q.itens.filter((x) => x.st !== 'feito' && (!soNovos || !x.enviado));
     const agora = new Date(), dt = agora.toLocaleDateString('pt-BR') + ' ' + agora.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
@@ -198,6 +278,7 @@
     const linha = (x) => {
       const tags = [NOME_TIPO[x.tipo]]; if (x.onde) tags.push(nomeOnde(C, x.onde));
       let s = `- #${x.id} [${tags.join(' · ')}]${x.pri ? ' (URGENTE)' : ''} ${x.t}`;
+      if ((x.fotos || []).length) s += `\n  fotos: ${x.fotos.map((f, k) => arqFoto(x, k)).join(', ')}`;
       if (x.nota) s += '\n' + x.nota.split(/\r?\n/).map((l) => '  > ' + l).join('\n');
       return s;
     };
@@ -219,17 +300,29 @@
     let ok = false;
     try { if (navigator.clipboard && window.isSecureContext) { await navigator.clipboard.writeText(r.txt); ok = true; } } catch (e) { ok = false; }
     if (!ok) { try { const ta = document.createElement('textarea'); ta.value = r.txt; ta.setAttribute('readonly', ''); ta.style.cssText = 'position:fixed;top:0;left:0;opacity:0'; document.body.appendChild(ta); ta.select(); ta.setSelectionRange(0, r.txt.length); ok = document.execCommand('copy'); ta.remove(); } catch (e) { ok = false; } }
-    if (ok) { marcarEnviado(C, r); C.aviso(r.itens.length + ' ite' + (r.itens.length > 1 ? 'ns copiados' : 'm copiado') + '. Cole no chat do Claude.'); return; }
+    if (ok) { marcarEnviado(C, r); C.aviso(r.itens.length + ' ite' + (r.itens.length > 1 ? 'ns copiados' : 'm copiado') + '. Cole no chat do Claude.'); oferecerFotos(C, r.itens); return; }
     // último recurso: mostra o texto selecionado para copiar à mão
     const d = document.getElementById('dlg'); d.className = '';
     d.innerHTML = `<div class="form"><h3>Copie o texto</h3><textarea id="qcT" rows="12" readonly>${C.esc(r.txt)}</textarea><div class="botoes"><button class="btn pri" id="qcOk">Copiei</button></div></div>`;
     d.showModal(); const ta = d.querySelector('#qcT'); ta.focus(); ta.select();
-    d.querySelector('#qcOk').onclick = () => { d.close(); marcarEnviado(C, r); };
+    d.querySelector('#qcOk').onclick = () => { d.close(); marcarEnviado(C, r); oferecerFotos(C, r.itens); };
+  }
+  // texto copiado e há fotos: o texto não leva imagem, então oferece as fotos num .zip (nomes batem com o texto)
+  function oferecerFotos(C, itens) {
+    const n = nomesFotos(itens).length; if (!n) return;
+    const d = document.getElementById('dlg'); d.className = '';
+    d.innerHTML = `<div class="form"><h3>Texto copiado</h3><p class="det">Este envio tem ${n} foto${n > 1 ? 's' : ''}. Baixe e anexe no chat junto com o texto (os nomes batem: item12-1.jpg…).</p><div class="botoes"><button class="btn" id="qfX">Agora não</button><button class="btn pri" id="qfZip">${IC.camera} Baixar fotos (.zip)</button></div></div>`;
+    d.showModal(); d.querySelector('#qfX').onclick = () => d.close();
+    d.querySelector('#qfZip').onclick = async (ev) => { ev.currentTarget.disabled = true; try { const L = await arquivosFotos(C, itens); await baixarZip(C, L); if (L.length < n) C.aviso((n - L.length) + ' foto(s) não encontradas.'); } catch (e) { C.aviso('Falhou: ' + (e.message || e)); } d.close(); };
   }
   async function compartilhar(C) {
     const r = texto(C, !!Q(C.E).cfg.soNovos);
     if (!r.itens.length) { C.aviso('Nada novo para enviar.'); return; }
-    try { await navigator.share({ title: 'Quadro do app', text: r.txt }); marcarEnviado(C, r); } catch (e) { /* cancelou */ }
+    let files = [];
+    if (nomesFotos(r.itens).length) { try { files = (await arquivosFotos(C, r.itens)).map((f) => new File([f.b], f.nome, { type: 'image/jpeg' })); } catch (e) { files = []; } }
+    const dados = { title: 'Quadro do app', text: r.txt };
+    if (files.length && navigator.canShare && navigator.canShare({ files })) dados.files = files;
+    try { await navigator.share(dados); marcarEnviado(C, r); if (files.length && !dados.files) oferecerFotos(C, r.itens); } catch (e) { /* cancelou */ }
   }
 
   // ---------- eventos da tela (cliques, Enter, arrastar no computador) ----------
@@ -243,8 +336,15 @@
       acao(C(), b.dataset.q);
     });
     r.addEventListener('input', (ev) => {
-      if (ev.target.id === 'qdTexto') { st.f.t = ev.target.value; const a = r.querySelector('.qd-add'); if (a) a.disabled = !st.f.t.trim(); }
+      if (ev.target.id === 'qdTexto') { st.f.t = ev.target.value; const a = r.querySelector('.qd-add'); if (a) a.disabled = !st.f.t.trim() && !st.f.fotos.length; }
     });
+    if (!colarLigado) {   // Ctrl+V de um print em qualquer lugar da tela do quadro anexa ao item que está sendo anotado
+      colarLigado = true;
+      document.addEventListener('paste', (ev) => {
+        const dlg = document.getElementById('dlg'); if (!document.getElementById('qdRaiz') || (dlg && dlg.open)) return;
+        const fs = [...(ev.clipboardData ? ev.clipboardData.files : [])].filter((f) => /^image\//.test(f.type)); if (fs.length) { ev.preventDefault(); receber(ctx, fs, 'novo'); }
+      });
+    }
     r.addEventListener('change', (ev) => { if (ev.target.dataset.qsel === 'onde') { st.f.onde = ev.target.value; ev.stopPropagation(); } });
     r.addEventListener('keydown', (ev) => {
       if (ev.target.id === 'qdTexto' && ev.key === 'Enter' && !ev.isComposing) { ev.preventDefault(); st.f.t = ev.target.value; adicionar(C()); }
@@ -262,7 +362,7 @@
   }
   // liga eventos (1 vez por nó) e o arraste dos cartões (só com mouse/computador)
   function ligar() {
-    depois();
+    depois(); carregarMiniaturas(); subirPendentes();
     if (!ctx || ctx.ehCel()) return;
     document.querySelectorAll('#qdRaiz .qd-card').forEach((c) => { c.draggable = true; });
   }
