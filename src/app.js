@@ -1511,7 +1511,7 @@
     fecharPop();
     const tt = ev.target.closest('[data-tmes],[data-tcard]');
     if (tt) { E.tendSel = tt.dataset.tmes || tt.dataset.tcard; render(); return; }
-    const t = ev.target.closest('[data-voltar],[data-pj],[data-cx],[data-assmes],[data-assord],[data-ass],[data-plan],[data-ctdif],[data-selp],[data-pacao],[data-ct],[data-ctaba],[data-ctop],[data-pg],[data-dir],[data-an],[data-es],[data-pa],[data-atualizarapp],[data-pmf],[data-temaacao],[data-co],[data-cot],[data-pv],[data-ini],[data-ac],[data-sa],[data-lb],[data-ds],[data-ap],[data-pl],[data-cv],[data-irmes],[data-ano],[data-ir],[data-vir],[data-mes],[data-lista],[data-filtro],[data-visao],[data-gasto],[data-renda],[data-ajuste],[data-pago],[data-acao],#fecharAviso,#ctMsg,button');
+    const t = ev.target.closest('[data-voltar],[data-pj],[data-cx],[data-assmes],[data-assord],[data-ass],[data-plan],[data-ctdif],[data-selp],[data-pacao],[data-ct],[data-ctaba],[data-ctop],[data-pg],[data-dir],[data-an],[data-es],[data-pa],[data-atualizarapp],[data-pmf],[data-temaacao],[data-co],[data-cot],[data-pv],[data-ini],[data-ac],[data-sa],[data-lb],[data-ds],[data-ap],[data-pl],[data-cv],[data-irmes],[data-ano],[data-ir],[data-vir],[data-mes],[data-lista],[data-perx],[data-rper],[data-rsal],[data-filtro],[data-visao],[data-gasto],[data-renda],[data-ajuste],[data-pago],[data-acao],#fecharAviso,#ctMsg,button');
     if (!t) return;
     if (t.id === 'fecharAviso') { avisoTxt = ''; render(); return; }
     if (t.id === 'ctMsg') { E.ct.msg = ''; render(); return; }
@@ -1571,6 +1571,9 @@
     if (t.dataset.ir) { ev.preventDefault(); E.aba = t.dataset.ir; if (E.aba === 'proj') { E.aba = 'painel'; E.dir2 = 'proj'; } render(); window.scrollTo(0, 0); return; }
     if (t.dataset.mes !== undefined) { const n = +t.dataset.mes; E.mes = n === 0 ? E.hoje.slice(0, 7) : Motor.somaMes(E.mes, n); render(); return; }
     if (t.dataset.lista) { E.lista = t.dataset.lista; render(); return; }
+    if (t.dataset.perx) { E.exPer = t.dataset.perx; render(); return; }
+    if (t.dataset.rper) { E.rPer = t.dataset.rper; render(); return; }
+    if (t.dataset.rsal) { E.rSal = !E.rSal; render(); return; }
     if (t.dataset.filtro) { E.filtro = t.dataset.filtro; render(); return; }
     if (t.dataset.visao) { E.visao = t.dataset.visao; render(); return; }
     if (t.dataset.gasto !== undefined) { abrirGasto(+t.dataset.gasto); return; }
@@ -1639,6 +1642,7 @@
     if (ev.target.dataset && ev.target.dataset.plin) { TelaPlano.entrada(ctxVirada(), ev.target); return; }
     if (ev.target.dataset && ev.target.dataset.apin) { TelaAporte.entrada(ctxVirada(), ev.target); return; }
     if (ev.target.dataset && ev.target.dataset.dsin) { TelaDesejos.entrada(ctxVirada(), ev.target); return; }
+    if (ev.target.dataset && ev.target.dataset.exd) { E['ex' + ev.target.dataset.exd] = ev.target.value; render(); return; }
     if (ev.target.dataset && ev.target.dataset.fl && ev.target.dataset.fl !== 'Min') { E['f' + ev.target.dataset.fl] = ev.target.value; render(); return; }
     if (ev.target.dataset && ev.target.dataset.nota) { const k = ev.target.dataset.nota, v = ev.target.value.trim(); E.dados.notasMes = E.dados.notasMes || {}; if (v) E.dados.notasMes[k] = v; else delete E.dados.notasMes[k]; salvarLocal(); agendarEnvio(); return; }
     if (ev.target.dataset && ev.target.dataset.pvin) { TelaPrevisao.entrada(ctxVirada(), ev.target); return; }

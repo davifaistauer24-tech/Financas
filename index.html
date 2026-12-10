@@ -1569,6 +1569,11 @@ header.topo { background: transparent; -webkit-mask-image: linear-gradient(#000 
 /* #19 ícones descentralizados */
 .ic-bt { padding: 0; line-height: 0; } .ic-bt svg { display: block; margin: 0; flex: none; }
 .vr-anel b { inset: 0; display: flex; align-items: center !important; justify-content: center; padding: 0; line-height: 1; } .vr-anel b small { line-height: 1; margin-top: 3px; }
+/* Extrato: período e resumo da renda (v0.30) */
+.ex-per { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin: 8px 0 10px; } .ex-per .seg-dir { margin: 0; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; max-width: 100%; } .ex-per .seg-dir button { white-space: nowrap; }
+.ex-datas { display: flex; gap: 8px; } .ex-datas label { display: flex; align-items: center; gap: 6px; font-size: 12.5px; color: var(--sub); font-weight: 650; } .ex-datas input { border: 0; background: var(--campo); border-radius: 10px; padding: 8px 10px; font-size: 14px; color: var(--txt); min-height: 38px; }
+.ex-sal { min-height: 36px; } .ex-sal.ativo { background: var(--tinta-forte); }
+.ex-resumo { display: grid; grid-template-columns: 2fr 1fr 1fr; gap: 8px; margin: 6px 0 12px; } .ex-resumo > div { background: var(--card); border-radius: 14px; padding: 10px 14px; box-shadow: var(--sombra); display: grid; gap: 2px; } .ex-resumo small { color: var(--sub); font-size: 12px; font-weight: 650; } .ex-resumo b { font-size: 20px; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
 </style>
 <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js" defer></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js" defer></script>
@@ -1580,7 +1585,7 @@ header.topo { background: transparent; -webkit-mask-image: linear-gradient(#000 
 <dialog id="dlg"></dialog>
 <script>
 window.addEventListener('DOMContentLoaded', function () {
-window.VERSAO_APP = 'v0.28 · 10/12 05:24';
+window.VERSAO_APP = 'v0.30 · 10/12 05:30';
 // Ferramentas comuns dos gráficos do app: curva suave, linha vertical que segue o mouse/dedo com os valores,
 // dica flutuante (data-tip) e animações de entrada. Sem dependência do resto do app.
 (function (root) {
@@ -1850,7 +1855,7 @@ window.VERSAO_APP = 'v0.28 · 10/12 05:24';
     linhas(aba('Gastos'), XLSX).slice(1).forEach((r) => {
       const data = serialParaISO(r[0]);
       const desc = txt(r[1]).trim();
-      if (!data && !desc && (r[2] === null || r[2] === '')) return;
+      if (!data && !desc) return;   // linha sem data e sem descrição = linha de total da tabela do Excel, não é lançamento (Quadro #7)
       gastos.push({
         data, desc, valor: num(r[2]), precisava: txt(r[3]).trim(),
         forma: txt(r[4]).trim(), obs: txt(r[5]), idCartao: txt(r[6]),
@@ -1861,7 +1866,7 @@ window.VERSAO_APP = 'v0.28 · 10/12 05:24';
     const renda = [];
     linhas(aba('Renda'), XLSX).slice(1).forEach((r) => {
       const data = serialParaISO(r[0]);
-      if (!data && (r[2] === null || r[2] === '')) return;
+      if (!data && !txt(r[1]).trim()) return;   // a linha de total da Tabela2 (R$ 83 mil) entrava como renda sem data (Quadro #7)
       const pct = r[4] === null || r[4] === '' ? null : num(r[4]);
       renda.push({ data, desc: txt(r[1]).trim(), valor: num(r[2]), situacao: txt(r[3]), pctInvestir: pct });
     });
@@ -11677,18 +11682,26 @@ window.VERSAO_APP = 'v0.28 · 10/12 05:24';
     return `<div class="ex-comp"><div class="ex-barra">${barra || '<i style="flex:1;background:var(--fio)"></i>'}</div><div class="ex-chs">${chips}</div></div>`;
   }
 
+  function noPeriodo(E, per, d) {
+    if (per === 'tudo') return !!d;
+    if (per === 'ano') return d.slice(0, 4) === E.mes.slice(0, 4);
+    if (per === 'custom') return d >= (E.exDe || E.mes.slice(0, 4) + '-01-01') && d <= (E.exAte || E.hoje);
+    return d.slice(0, 7) === E.mes;
+  }
   function gastos(C) {
     const E = C.E, esc = C.esc, V = root.Virada, M = root.Motor;
     const visao = E.visao === 'tipo' ? 'tipo' : 'dia';
     let h = `<div class="ex-topo"><div class="filtros"><button class="${E.lista === 'gastos' ? 'ativo' : ''}" data-lista="gastos">Gastos</button><button class="${E.lista === 'renda' ? 'ativo' : ''}" data-lista="renda">Renda</button></div>
       <div class="ex-vis" role="group" aria-label="Visão"><button class="${visao === 'dia' ? 'ativo' : ''}" data-visao="dia">Por dia</button><button class="${visao === 'tipo' ? 'ativo' : ''}" data-visao="tipo">Por tipo</button></div></div>`;
     h += `<input class="busca" id="busca" placeholder="Buscar em todos os meses…" value="${esc(E.busca)}">`;
+    const per = ['mes', 'ano', 'tudo', 'custom'].includes(E.exPer) ? E.exPer : 'mes', ano = E.mes.slice(0, 4);
+    h += `<div class="ex-per"><div class="seg-dir" role="group" aria-label="Período">${[['mes', C.nomeMes ? 'Mês' : 'Mês'], ['ano', 'Ano ' + ano], ['tudo', 'Todo o tempo'], ['custom', 'Personalizado']].map(([k, t]) => `<button class="${per === k ? 'ativo' : ''}" data-perx="${k}">${t}</button>`).join('')}</div>${per === 'custom' ? `<div class="ex-datas"><label>de<input type="date" data-exd="De" value="${esc(E.exDe || ano + '-01-01')}"></label><label>até<input type="date" data-exd="Ate" value="${esc(E.exAte || E.hoje)}"></label></div>` : ''}</div>`;
     const GR = V.criarGrupos(E.dados);
     const grs = [...new Set(E.dados.gastos.map((g) => GR.grupoDe(g.desc, g.obs)))].sort((a, c) => a.localeCompare(c, 'pt'));
     const formas = [...new Set(E.dados.gastos.map((g) => g.forma).filter(Boolean))].sort();
     const sel = (k, rot, ops) => `<select data-fl="${k}"><option value="">${rot}</option>${ops.map(([v, t]) => `<option value="${esc(v)}"${E['f' + k] === v ? ' selected' : ''}>${esc(t)}</option>`).join('')}</select>`;
     const b = E.busca.trim().toLowerCase(), fMin = Math.abs(M.lerValor(E.fMin)) || 0;
-    let itens = E.dados.gastos.map((g, idx) => ({ g, idx, base: E.res.base.g[idx] })).filter(({ g }) => (b ? (g.desc + ' ' + g.obs).toLowerCase().includes(b) : (g.data || '').slice(0, 7) === E.mes));
+    let itens = E.dados.gastos.map((g, idx) => ({ g, idx, base: E.res.base.g[idx] })).filter(({ g }) => (b ? (g.desc + ' ' + g.obs).toLowerCase().includes(b) : noPeriodo(E, per, g.data || '')));
     itens = itens.filter(({ g }) => {
       if (E.fGrupo && GR.grupoDe(g.desc, g.obs) !== E.fGrupo) return false;
       if (E.fForma && g.forma !== E.fForma) return false;
@@ -11702,7 +11715,7 @@ window.VERSAO_APP = 'v0.28 · 10/12 05:24';
     h += `<div class="filtros ex-sel">${sel('Grupo', 'Todos os grupos', grs.map((x) => [x, x]))}${sel('Forma', 'Todas as formas', formas.map((x) => [x, x]))}${sel('Prec', 'Precisava?', [['sim', 'Sim'], ['nao', 'Não'], ['vazio', 'Sem resposta']])}<input class="busca" style="max-width:110px" inputmode="decimal" placeholder="valor ≥" data-fl="Min" value="${esc(E.fMin || '')}"></div>`;
     if (filtro !== 'tudo') itens = itens.filter((it) => it.tp === filtro);
     itens.sort((a, c) => (c.g.data || '').localeCompare(a.g.data || '') || c.idx - a.idx);
-    if (b && itens.length > 300) itens = itens.slice(0, 300);
+    if (itens.length > 1200) itens = itens.slice(0, 1200);
     if (!itens.length) return h + '<div class="lista painel"><div class="vazio">Nada aqui.</div></div>';
     h += `<div class="ex-lista">`;
     let n = 0;
@@ -11711,7 +11724,7 @@ window.VERSAO_APP = 'v0.28 · 10/12 05:24';
       dias.forEach((d) => {
         const gasto = d.l.filter((x) => (x.tp === 'consumo' || x.tp === 'assin' || x.tp === 'parcela') && x.base.status !== 2 && x.g.valor > 0).reduce((s, x) => s + x.g.valor, 0);
         const rot = d.d === E.hoje ? '<span class="ex-hoje">hoje</span>' : d.d > E.hoje ? '<span class="ex-hoje fut">agendado</span>' : '';
-        h += `<section class="ex-dia"><header><b>${dm(d.d)}</b><span>${diaSem(d.d)}${b ? ' · ' + d.d.slice(0, 4) : ''}</span>${rot}<em>${gasto > 0.5 ? rs2(gasto) + ' <small>gasto</small>' : ''}</em></header><div class="ex-card">${d.l.map((x) => linha(C, x, n++, 'dia')).join('')}</div></section>`;
+        h += `<section class="ex-dia"><header><b>${dm(d.d)}</b><span>${diaSem(d.d)}${b || per !== 'mes' ? ' · ' + d.d.slice(0, 4) : ''}</span>${rot}<em>${gasto > 0.5 ? rs2(gasto) + ' <small>gasto</small>' : ''}</em></header><div class="ex-card">${d.l.map((x) => linha(C, x, n++, 'dia')).join('')}</div></section>`;
       });
     } else {
       const totMes = itens.reduce((s, x) => s + Math.max(0, x.g.valor), 0) || 1;
@@ -11724,23 +11737,29 @@ window.VERSAO_APP = 'v0.28 · 10/12 05:24';
     return h + '</div>';
   }
 
+  // Renda: por padrão do mês atual para frente (crescente); filtros Mês, Ano, Todo o tempo e "só salário"
   function renda(C) {
-    const E = C.E, esc = C.esc, b = E.busca.trim().toLowerCase();
+    const E = C.E, esc = C.esc, b = E.busca.trim().toLowerCase(), mesH = E.hoje.slice(0, 7), ano = E.mes.slice(0, 4);
+    const per = ['prox', 'mes', 'ano', 'tudo'].includes(E.rPer) ? E.rPer : 'prox', soSal = !!E.rSal, ehSal = (r) => /^sal[aá]rio/i.test(r.desc.trim());
     let h = `<div class="ex-topo"><div class="filtros"><button data-lista="gastos">Gastos</button><button class="ativo" data-lista="renda">Renda</button></div></div>`;
     h += `<input class="busca" id="busca" placeholder="Buscar em todos os meses…" value="${esc(E.busca)}">`;
-    let itens = E.dados.renda.map((r, i) => ({ r, i })).filter(({ r }) => (b ? r.desc.toLowerCase().includes(b) : true));
-    itens.sort((a, c) => (c.r.data || '').localeCompare(a.r.data || ''));
+    h += `<div class="ex-per"><div class="seg-dir" role="group" aria-label="Período">${[['prox', 'A partir de hoje'], ['mes', 'Mês'], ['ano', 'Ano ' + ano], ['tudo', 'Tudo']].map(([k, t]) => `<button class="${per === k ? 'ativo' : ''}" data-rper="${k}">${t}</button>`).join('')}</div><button class="ex-ch ex-sal${soSal ? ' ativo' : ''}" style="--tp:var(--acento)" data-rsal="1" aria-pressed="${soSal}"><span class="ex-chn">Só salário</span></button></div>`;
+    const noPer = (d) => (per === 'tudo' ? true : per === 'ano' ? d.slice(0, 4) === ano : per === 'mes' ? d.slice(0, 7) === E.mes : d.slice(0, 7) >= mesH);
+    let itens = E.dados.renda.map((r, i) => ({ r, i })).filter(({ r }) => (b ? r.desc.toLowerCase().includes(b) : noPer(r.data || '9999')) && (!soSal || ehSal(r)));
+    const asc = per === 'prox' && !b; itens.sort((a, c) => (asc ? 1 : -1) * (a.r.data || '').localeCompare(c.r.data || ''));
     if (!itens.length) return h + '<div class="lista painel"><div class="vazio">Nada aqui.</div></div>';
+    const tot = itens.reduce((s, x) => s + x.r.valor, 0), nSal = itens.filter((x) => ehSal(x.r)).length;
+    h += `<div class="ex-resumo"><div><small>total${per === 'prox' ? ' a partir deste mês' : per === 'ano' ? ' em ' + ano : per === 'mes' ? ' em ' + C.nomeMes(E.mes) : ''}</small><b>${rs2(tot)}</b></div><div><small>entradas</small><b>${itens.length}</b></div><div><small>salários</small><b>${nSal}</b></div></div>`;
     const meses = []; itens.forEach((it) => { const k = (it.r.data || '').slice(0, 7), u = meses[meses.length - 1]; if (u && u.k === k) u.l.push(it); else meses.push({ k, l: [it] }); });
     h += '<div class="ex-lista">'; let n = 0;
     meses.forEach((m) => {
-      const tot = m.l.reduce((s, x) => s + x.r.valor, 0);
-      h += `<section class="ex-dia"><header><b>${m.k ? C.nomeMes(m.k) : 'Sem data'}</b><span>${m.l.length} entrada${m.l.length === 1 ? '' : 's'}</span><em>${rs2(tot)}</em></header><div class="ex-card">`;
+      const tm = m.l.reduce((s, x) => s + x.r.valor, 0);
+      h += `<section class="ex-dia"><header><b>${m.k ? C.nomeMes(m.k) : 'Sem data'}</b><span>${m.l.length} entrada${m.l.length === 1 ? '' : 's'}${m.k === mesH ? ' · mês atual' : ''}</span><em>${rs2(tm)}</em></header><div class="ex-card">`;
       m.l.forEach(({ r, i }) => {
-        const sal = /^sal[aá]rio/i.test(r.desc.trim()), cor = sal ? 'var(--acento)' : 'var(--bom)', fut = r.data > E.hoje;
+        const sal = ehSal(r), cor = sal ? 'var(--acento)' : 'var(--bom)', fut = r.data > E.hoje;
         const pi = r.pctInvestir !== null && r.pctInvestir !== undefined ? (r.pctInvestir > 1 ? r.pctInvestir / 100 : r.pctInvestir) : null;
         h += `<div class="ex-l${fut ? ' fut' : ''}" style="--tp:${cor};--i:${n++}" data-renda="${i}"><span class="ex-ic">${ICO_RENDA}</span>
-          <div class="ex-m"><div class="ex-t"><span class="ex-nome">${esc(r.desc)}</span><span class="ex-pl rot">${sal ? 'salário' : 'extra'}</span>${fut ? '<span class="ex-st fut">futura</span>' : ''}</div><div class="ex-sub">${C.dataBR(r.data)}</div></div>
+          <div class="ex-m"><div class="ex-t"><span class="ex-nome">${esc(r.desc)}</span><span class="ex-pl rot">${sal ? 'salário' : 'extra'}</span>${fut ? '<span class="ex-st fut">futura</span>' : ''}</div><div class="ex-sub">${r.data ? C.dataBR(r.data) : 'sem data'}</div></div>
           <div class="ex-meta">${pi !== null ? `<span class="ex-pl inv" title="Parte desta renda que vai para investimento">investir ${Math.round(pi * 100)}%</span>` : ''}</div>
           <div class="ex-v"><b>${rs2(r.valor)}</b></div></div>`;
       });
@@ -14266,7 +14285,7 @@ window.VERSAO_APP = 'v0.28 · 10/12 05:24';
     fecharPop();
     const tt = ev.target.closest('[data-tmes],[data-tcard]');
     if (tt) { E.tendSel = tt.dataset.tmes || tt.dataset.tcard; render(); return; }
-    const t = ev.target.closest('[data-voltar],[data-pj],[data-cx],[data-assmes],[data-assord],[data-ass],[data-plan],[data-ctdif],[data-selp],[data-pacao],[data-ct],[data-ctaba],[data-ctop],[data-pg],[data-dir],[data-an],[data-es],[data-pa],[data-atualizarapp],[data-pmf],[data-temaacao],[data-co],[data-cot],[data-pv],[data-ini],[data-ac],[data-sa],[data-lb],[data-ds],[data-ap],[data-pl],[data-cv],[data-irmes],[data-ano],[data-ir],[data-vir],[data-mes],[data-lista],[data-filtro],[data-visao],[data-gasto],[data-renda],[data-ajuste],[data-pago],[data-acao],#fecharAviso,#ctMsg,button');
+    const t = ev.target.closest('[data-voltar],[data-pj],[data-cx],[data-assmes],[data-assord],[data-ass],[data-plan],[data-ctdif],[data-selp],[data-pacao],[data-ct],[data-ctaba],[data-ctop],[data-pg],[data-dir],[data-an],[data-es],[data-pa],[data-atualizarapp],[data-pmf],[data-temaacao],[data-co],[data-cot],[data-pv],[data-ini],[data-ac],[data-sa],[data-lb],[data-ds],[data-ap],[data-pl],[data-cv],[data-irmes],[data-ano],[data-ir],[data-vir],[data-mes],[data-lista],[data-perx],[data-rper],[data-rsal],[data-filtro],[data-visao],[data-gasto],[data-renda],[data-ajuste],[data-pago],[data-acao],#fecharAviso,#ctMsg,button');
     if (!t) return;
     if (t.id === 'fecharAviso') { avisoTxt = ''; render(); return; }
     if (t.id === 'ctMsg') { E.ct.msg = ''; render(); return; }
@@ -14326,6 +14345,9 @@ window.VERSAO_APP = 'v0.28 · 10/12 05:24';
     if (t.dataset.ir) { ev.preventDefault(); E.aba = t.dataset.ir; if (E.aba === 'proj') { E.aba = 'painel'; E.dir2 = 'proj'; } render(); window.scrollTo(0, 0); return; }
     if (t.dataset.mes !== undefined) { const n = +t.dataset.mes; E.mes = n === 0 ? E.hoje.slice(0, 7) : Motor.somaMes(E.mes, n); render(); return; }
     if (t.dataset.lista) { E.lista = t.dataset.lista; render(); return; }
+    if (t.dataset.perx) { E.exPer = t.dataset.perx; render(); return; }
+    if (t.dataset.rper) { E.rPer = t.dataset.rper; render(); return; }
+    if (t.dataset.rsal) { E.rSal = !E.rSal; render(); return; }
     if (t.dataset.filtro) { E.filtro = t.dataset.filtro; render(); return; }
     if (t.dataset.visao) { E.visao = t.dataset.visao; render(); return; }
     if (t.dataset.gasto !== undefined) { abrirGasto(+t.dataset.gasto); return; }
@@ -14394,6 +14416,7 @@ window.VERSAO_APP = 'v0.28 · 10/12 05:24';
     if (ev.target.dataset && ev.target.dataset.plin) { TelaPlano.entrada(ctxVirada(), ev.target); return; }
     if (ev.target.dataset && ev.target.dataset.apin) { TelaAporte.entrada(ctxVirada(), ev.target); return; }
     if (ev.target.dataset && ev.target.dataset.dsin) { TelaDesejos.entrada(ctxVirada(), ev.target); return; }
+    if (ev.target.dataset && ev.target.dataset.exd) { E['ex' + ev.target.dataset.exd] = ev.target.value; render(); return; }
     if (ev.target.dataset && ev.target.dataset.fl && ev.target.dataset.fl !== 'Min') { E['f' + ev.target.dataset.fl] = ev.target.value; render(); return; }
     if (ev.target.dataset && ev.target.dataset.nota) { const k = ev.target.dataset.nota, v = ev.target.value.trim(); E.dados.notasMes = E.dados.notasMes || {}; if (v) E.dados.notasMes[k] = v; else delete E.dados.notasMes[k]; salvarLocal(); agendarEnvio(); return; }
     if (ev.target.dataset && ev.target.dataset.pvin) { TelaPrevisao.entrada(ctxVirada(), ev.target); return; }

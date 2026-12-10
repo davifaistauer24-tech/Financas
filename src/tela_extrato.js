@@ -73,18 +73,26 @@
     return `<div class="ex-comp"><div class="ex-barra">${barra || '<i style="flex:1;background:var(--fio)"></i>'}</div><div class="ex-chs">${chips}</div></div>`;
   }
 
+  function noPeriodo(E, per, d) {
+    if (per === 'tudo') return !!d;
+    if (per === 'ano') return d.slice(0, 4) === E.mes.slice(0, 4);
+    if (per === 'custom') return d >= (E.exDe || E.mes.slice(0, 4) + '-01-01') && d <= (E.exAte || E.hoje);
+    return d.slice(0, 7) === E.mes;
+  }
   function gastos(C) {
     const E = C.E, esc = C.esc, V = root.Virada, M = root.Motor;
     const visao = E.visao === 'tipo' ? 'tipo' : 'dia';
     let h = `<div class="ex-topo"><div class="filtros"><button class="${E.lista === 'gastos' ? 'ativo' : ''}" data-lista="gastos">Gastos</button><button class="${E.lista === 'renda' ? 'ativo' : ''}" data-lista="renda">Renda</button></div>
       <div class="ex-vis" role="group" aria-label="Visão"><button class="${visao === 'dia' ? 'ativo' : ''}" data-visao="dia">Por dia</button><button class="${visao === 'tipo' ? 'ativo' : ''}" data-visao="tipo">Por tipo</button></div></div>`;
     h += `<input class="busca" id="busca" placeholder="Buscar em todos os meses…" value="${esc(E.busca)}">`;
+    const per = ['mes', 'ano', 'tudo', 'custom'].includes(E.exPer) ? E.exPer : 'mes', ano = E.mes.slice(0, 4);
+    h += `<div class="ex-per"><div class="seg-dir" role="group" aria-label="Período">${[['mes', C.nomeMes ? 'Mês' : 'Mês'], ['ano', 'Ano ' + ano], ['tudo', 'Todo o tempo'], ['custom', 'Personalizado']].map(([k, t]) => `<button class="${per === k ? 'ativo' : ''}" data-perx="${k}">${t}</button>`).join('')}</div>${per === 'custom' ? `<div class="ex-datas"><label>de<input type="date" data-exd="De" value="${esc(E.exDe || ano + '-01-01')}"></label><label>até<input type="date" data-exd="Ate" value="${esc(E.exAte || E.hoje)}"></label></div>` : ''}</div>`;
     const GR = V.criarGrupos(E.dados);
     const grs = [...new Set(E.dados.gastos.map((g) => GR.grupoDe(g.desc, g.obs)))].sort((a, c) => a.localeCompare(c, 'pt'));
     const formas = [...new Set(E.dados.gastos.map((g) => g.forma).filter(Boolean))].sort();
     const sel = (k, rot, ops) => `<select data-fl="${k}"><option value="">${rot}</option>${ops.map(([v, t]) => `<option value="${esc(v)}"${E['f' + k] === v ? ' selected' : ''}>${esc(t)}</option>`).join('')}</select>`;
     const b = E.busca.trim().toLowerCase(), fMin = Math.abs(M.lerValor(E.fMin)) || 0;
-    let itens = E.dados.gastos.map((g, idx) => ({ g, idx, base: E.res.base.g[idx] })).filter(({ g }) => (b ? (g.desc + ' ' + g.obs).toLowerCase().includes(b) : (g.data || '').slice(0, 7) === E.mes));
+    let itens = E.dados.gastos.map((g, idx) => ({ g, idx, base: E.res.base.g[idx] })).filter(({ g }) => (b ? (g.desc + ' ' + g.obs).toLowerCase().includes(b) : noPeriodo(E, per, g.data || '')));
     itens = itens.filter(({ g }) => {
       if (E.fGrupo && GR.grupoDe(g.desc, g.obs) !== E.fGrupo) return false;
       if (E.fForma && g.forma !== E.fForma) return false;
@@ -98,7 +106,7 @@
     h += `<div class="filtros ex-sel">${sel('Grupo', 'Todos os grupos', grs.map((x) => [x, x]))}${sel('Forma', 'Todas as formas', formas.map((x) => [x, x]))}${sel('Prec', 'Precisava?', [['sim', 'Sim'], ['nao', 'Não'], ['vazio', 'Sem resposta']])}<input class="busca" style="max-width:110px" inputmode="decimal" placeholder="valor ≥" data-fl="Min" value="${esc(E.fMin || '')}"></div>`;
     if (filtro !== 'tudo') itens = itens.filter((it) => it.tp === filtro);
     itens.sort((a, c) => (c.g.data || '').localeCompare(a.g.data || '') || c.idx - a.idx);
-    if (b && itens.length > 300) itens = itens.slice(0, 300);
+    if (itens.length > 1200) itens = itens.slice(0, 1200);
     if (!itens.length) return h + '<div class="lista painel"><div class="vazio">Nada aqui.</div></div>';
     h += `<div class="ex-lista">`;
     let n = 0;
@@ -107,7 +115,7 @@
       dias.forEach((d) => {
         const gasto = d.l.filter((x) => (x.tp === 'consumo' || x.tp === 'assin' || x.tp === 'parcela') && x.base.status !== 2 && x.g.valor > 0).reduce((s, x) => s + x.g.valor, 0);
         const rot = d.d === E.hoje ? '<span class="ex-hoje">hoje</span>' : d.d > E.hoje ? '<span class="ex-hoje fut">agendado</span>' : '';
-        h += `<section class="ex-dia"><header><b>${dm(d.d)}</b><span>${diaSem(d.d)}${b ? ' · ' + d.d.slice(0, 4) : ''}</span>${rot}<em>${gasto > 0.5 ? rs2(gasto) + ' <small>gasto</small>' : ''}</em></header><div class="ex-card">${d.l.map((x) => linha(C, x, n++, 'dia')).join('')}</div></section>`;
+        h += `<section class="ex-dia"><header><b>${dm(d.d)}</b><span>${diaSem(d.d)}${b || per !== 'mes' ? ' · ' + d.d.slice(0, 4) : ''}</span>${rot}<em>${gasto > 0.5 ? rs2(gasto) + ' <small>gasto</small>' : ''}</em></header><div class="ex-card">${d.l.map((x) => linha(C, x, n++, 'dia')).join('')}</div></section>`;
       });
     } else {
       const totMes = itens.reduce((s, x) => s + Math.max(0, x.g.valor), 0) || 1;
@@ -120,23 +128,29 @@
     return h + '</div>';
   }
 
+  // Renda: por padrão do mês atual para frente (crescente); filtros Mês, Ano, Todo o tempo e "só salário"
   function renda(C) {
-    const E = C.E, esc = C.esc, b = E.busca.trim().toLowerCase();
+    const E = C.E, esc = C.esc, b = E.busca.trim().toLowerCase(), mesH = E.hoje.slice(0, 7), ano = E.mes.slice(0, 4);
+    const per = ['prox', 'mes', 'ano', 'tudo'].includes(E.rPer) ? E.rPer : 'prox', soSal = !!E.rSal, ehSal = (r) => /^sal[aá]rio/i.test(r.desc.trim());
     let h = `<div class="ex-topo"><div class="filtros"><button data-lista="gastos">Gastos</button><button class="ativo" data-lista="renda">Renda</button></div></div>`;
     h += `<input class="busca" id="busca" placeholder="Buscar em todos os meses…" value="${esc(E.busca)}">`;
-    let itens = E.dados.renda.map((r, i) => ({ r, i })).filter(({ r }) => (b ? r.desc.toLowerCase().includes(b) : true));
-    itens.sort((a, c) => (c.r.data || '').localeCompare(a.r.data || ''));
+    h += `<div class="ex-per"><div class="seg-dir" role="group" aria-label="Período">${[['prox', 'A partir de hoje'], ['mes', 'Mês'], ['ano', 'Ano ' + ano], ['tudo', 'Tudo']].map(([k, t]) => `<button class="${per === k ? 'ativo' : ''}" data-rper="${k}">${t}</button>`).join('')}</div><button class="ex-ch ex-sal${soSal ? ' ativo' : ''}" style="--tp:var(--acento)" data-rsal="1" aria-pressed="${soSal}"><span class="ex-chn">Só salário</span></button></div>`;
+    const noPer = (d) => (per === 'tudo' ? true : per === 'ano' ? d.slice(0, 4) === ano : per === 'mes' ? d.slice(0, 7) === E.mes : d.slice(0, 7) >= mesH);
+    let itens = E.dados.renda.map((r, i) => ({ r, i })).filter(({ r }) => (b ? r.desc.toLowerCase().includes(b) : noPer(r.data || '9999')) && (!soSal || ehSal(r)));
+    const asc = per === 'prox' && !b; itens.sort((a, c) => (asc ? 1 : -1) * (a.r.data || '').localeCompare(c.r.data || ''));
     if (!itens.length) return h + '<div class="lista painel"><div class="vazio">Nada aqui.</div></div>';
+    const tot = itens.reduce((s, x) => s + x.r.valor, 0), nSal = itens.filter((x) => ehSal(x.r)).length;
+    h += `<div class="ex-resumo"><div><small>total${per === 'prox' ? ' a partir deste mês' : per === 'ano' ? ' em ' + ano : per === 'mes' ? ' em ' + C.nomeMes(E.mes) : ''}</small><b>${rs2(tot)}</b></div><div><small>entradas</small><b>${itens.length}</b></div><div><small>salários</small><b>${nSal}</b></div></div>`;
     const meses = []; itens.forEach((it) => { const k = (it.r.data || '').slice(0, 7), u = meses[meses.length - 1]; if (u && u.k === k) u.l.push(it); else meses.push({ k, l: [it] }); });
     h += '<div class="ex-lista">'; let n = 0;
     meses.forEach((m) => {
-      const tot = m.l.reduce((s, x) => s + x.r.valor, 0);
-      h += `<section class="ex-dia"><header><b>${m.k ? C.nomeMes(m.k) : 'Sem data'}</b><span>${m.l.length} entrada${m.l.length === 1 ? '' : 's'}</span><em>${rs2(tot)}</em></header><div class="ex-card">`;
+      const tm = m.l.reduce((s, x) => s + x.r.valor, 0);
+      h += `<section class="ex-dia"><header><b>${m.k ? C.nomeMes(m.k) : 'Sem data'}</b><span>${m.l.length} entrada${m.l.length === 1 ? '' : 's'}${m.k === mesH ? ' · mês atual' : ''}</span><em>${rs2(tm)}</em></header><div class="ex-card">`;
       m.l.forEach(({ r, i }) => {
-        const sal = /^sal[aá]rio/i.test(r.desc.trim()), cor = sal ? 'var(--acento)' : 'var(--bom)', fut = r.data > E.hoje;
+        const sal = ehSal(r), cor = sal ? 'var(--acento)' : 'var(--bom)', fut = r.data > E.hoje;
         const pi = r.pctInvestir !== null && r.pctInvestir !== undefined ? (r.pctInvestir > 1 ? r.pctInvestir / 100 : r.pctInvestir) : null;
         h += `<div class="ex-l${fut ? ' fut' : ''}" style="--tp:${cor};--i:${n++}" data-renda="${i}"><span class="ex-ic">${ICO_RENDA}</span>
-          <div class="ex-m"><div class="ex-t"><span class="ex-nome">${esc(r.desc)}</span><span class="ex-pl rot">${sal ? 'salário' : 'extra'}</span>${fut ? '<span class="ex-st fut">futura</span>' : ''}</div><div class="ex-sub">${C.dataBR(r.data)}</div></div>
+          <div class="ex-m"><div class="ex-t"><span class="ex-nome">${esc(r.desc)}</span><span class="ex-pl rot">${sal ? 'salário' : 'extra'}</span>${fut ? '<span class="ex-st fut">futura</span>' : ''}</div><div class="ex-sub">${r.data ? C.dataBR(r.data) : 'sem data'}</div></div>
           <div class="ex-meta">${pi !== null ? `<span class="ex-pl inv" title="Parte desta renda que vai para investimento">investir ${Math.round(pi * 100)}%</span>` : ''}</div>
           <div class="ex-v"><b>${rs2(r.valor)}</b></div></div>`;
       });
