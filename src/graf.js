@@ -43,12 +43,32 @@
     svg.appendChild(g);
     // faixa de leitura FIXA acima do gráfico: os valores aparecem ali, nunca por cima das linhas ou dos rótulos
     let lei = alvo.querySelector('.gx-leitura'); if (lei) lei.remove();
-    lei = document.createElement('div'); lei.className = 'gx-leitura'; alvo.insertBefore(lei, svg);
     const toque = typeof matchMedia !== 'undefined' && matchMedia('(hover: none)').matches;
+    // com mouse e cfg.flutuante: sem faixa em cima; uma dica acompanha a linha vertical sem encostar nas curvas
+    const flut = !!cfg.flutuante && !toque; let dica = alvo.querySelector('.gx-flut'); if (dica) dica.remove();
+    if (flut) { dica = document.createElement('div'); dica.className = 'gx-flut'; dica.hidden = true; dica.setAttribute('aria-hidden', 'true'); alvo.appendChild(dica); lei = document.createElement('div'); lei.hidden = true; }
+    else { lei = document.createElement('div'); lei.className = 'gx-leitura'; alvo.insertBefore(lei, svg); }
     const ocioso = () => { lei.classList.add('ocioso'); lei.innerHTML = cfg.ocioso || `<span>${toque ? 'Toque' : 'Passe o mouse'} no gráfico para ler os valores</span>`; };
     ocioso();
     svg.style.touchAction = 'pan-y';
-    const esconde = () => { g.style.display = 'none'; ocioso(); };
+    const esconde = () => { g.style.display = 'none'; ocioso(); if (flut) { dica.hidden = true; alvo.classList.remove('lendo'); } };
+    // posição da dica: ao lado da linha vertical, acima ou abaixo de todas as curvas que passam por baixo dela
+    const posicionar = (X, i) => {
+      const so = svg.getBoundingClientRect(), ao = alvo.getBoundingClientRect(), k = so.width / cfg.W, ox = so.left - ao.left, oy = so.top - ao.top;
+      const w = dica.offsetWidth, h = dica.offsetHeight, cx = ox + X * k, topo = oy + cfg.T * k + 2, fundo = oy + (cfg.H - cfg.B) * k - 2;
+      const opcoes = [];
+      [['d', cx + 14], ['e', cx - 14 - w]].forEach(([lado, bx]) => {
+        if (bx < ox + 2 || bx + w > ox + so.width - 2) return;
+        const a = cfg.idx((bx - ox) / k), b = cfg.idx((bx + w - ox) / k); let lo = Infinity, hi = -Infinity;
+        for (let d = Math.min(a, b); d <= Math.max(a, b); d++) cfg.flutuante.curvas(d).forEach((v) => { if (v === null || v === undefined || !isFinite(v)) return; const yy = oy + v * k; if (yy < lo) lo = yy; if (yy > hi) hi = yy; });
+        if (lo === Infinity) { lo = hi = (topo + fundo) / 2; }
+        const ac = lo - h - 10, ab = hi + 10;
+        if (ac >= topo) opcoes.push({ x: bx, y: ac, folga: 0 });
+        if (ab + h <= fundo) opcoes.push({ x: bx, y: ab, folga: 1 });
+      });
+      const o = opcoes[0] || { x: Math.max(ox + 2, Math.min(ox + so.width - w - 2, cx + 14)), y: topo };
+      dica.style.left = Math.round(o.x) + 'px'; dica.style.top = Math.round(o.y) + 'px';
+    };
     const move = (ev) => {
       const r = svg.getBoundingClientRect(); if (!r.width) return;
       const k = r.width / cfg.W, xs = (ev.clientX - r.left) / k, ys = (ev.clientY - r.top) / k;
@@ -63,6 +83,7 @@
         c.setAttribute('fill', 'var(--card)'); c.setAttribute('stroke', p.cor || 'var(--acento)'); c.setAttribute('stroke-width', 2.5); g.appendChild(c);
       });
       lei.classList.remove('ocioso'); lei.innerHTML = inf.html;
+      if (flut) { dica.innerHTML = inf.html; dica.hidden = false; alvo.classList.add('lendo'); posicionar(inf.x, i); }
     };
     alvo.onpointermove = move; alvo.onpointerdown = move; alvo.onpointerleave = esconde; alvo.onpointercancel = esconde;
   }
