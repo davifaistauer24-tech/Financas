@@ -263,6 +263,7 @@
   // ---------- casca do app: seções, títulos, ícones ----------
   const sv = (d, extra) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"${extra || ''}>${d}</svg>`;
   const ICN = {
+    quadro: sv('<rect x="3.5" y="4" width="17" height="16" rx="2.5"/><path d="M9.2 4v16M14.8 4v16"/><path d="M5.6 8h1.6M11.2 8h1.6M11.2 11h1.6M16.8 8h1.6"/>'),
     hoje: sv('<path d="M4 10.5 12 4l8 6.5V19a1 1 0 0 1-1 1h-4.5v-5.5h-5V20H5a1 1 0 0 1-1-1z"/>'),
     extrato: sv('<path d="M7 4h10a1 1 0 0 1 1 1v15l-3-2-3 2-3-2-3 2V5a1 1 0 0 1 1-1z"/><path d="M9 9h6M9 13h4"/>'),
     planejar: sv('<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="4"/><circle cx="12" cy="12" r=".6" fill="currentColor"/>'),
@@ -308,13 +309,13 @@
   const TITULOS = { painel: 'Hoje', lancamentos: 'Extrato', planejar: 'Planejar', patrimonio: 'Patrimônio', analises: 'Análises', mais: 'Mais', config: 'Configurações',
     plano: 'Plano do mês', cartoes: 'Cartões e conta', caixinhas: 'Caixinhas', virada: 'Virada do mês', assin: 'Assinaturas', planej: 'Gastos planejados', acertos: 'Acertos e entradas', desejos: 'Desejos',
     carteira: 'Carteira', aporte: 'Aporte do mês', corr: 'Correlação', saude: 'Saúde financeira', liberdade: 'Liberdade financeira',
-    mensal: 'Painel mensal', fluxo: 'Fluxo do dinheiro', calor: 'Mapa de calor', estrat: 'Para onde vai o dinheiro', prev: 'Previsão do mês', proj: 'Projeção de 12 meses', cv: 'Custo de vida', inicio: 'Pendências' };
+    mensal: 'Painel mensal', fluxo: 'Fluxo do dinheiro', calor: 'Mapa de calor', estrat: 'Para onde vai o dinheiro', prev: 'Previsão do mês', proj: 'Projeção de 12 meses', cv: 'Custo de vida', inicio: 'Pendências', quadro: 'Quadro' };
   const secaoDe = (a) => { const s = SECOES.find((x) => x.telas.includes(a)); return s ? s.k : 'mais'; };
-  const SEM_TITULO = ['cartoes', 'caixinhas', 'virada', 'mensal', 'assin'];   // telas que não escrevem o próprio título
+  const SEM_TITULO = ['cartoes', 'caixinhas', 'virada', 'mensal', 'assin', 'quadro'];   // telas que não escrevem o próprio título
   const ehCel = () => window.matchMedia('(max-width: 999px)').matches;
   function voltarPara() {
     const s = secaoDe(E.aba);
-    if (E.aba === 'config') return ehCel() ? 'mais' : 'painel';
+    if (E.aba === 'config' || E.aba === 'quadro') return ehCel() ? 'mais' : 'painel';
     if ((s === 'patrimonio' || s === 'analises') && ehCel()) return 'mais';
     if (s === 'hoje') return 'painel';
     return (SECOES.find((x) => x.k === s) || {}).raiz || 'painel';
@@ -348,7 +349,7 @@
         ['Hábitos', [['estrat', 'camadas', () => ({ v: '', s: 'grupos, Pareto, carro e regras' })], ['cv', 'casa', cv]]],
         ['Futuro', [['prev', 'lupa', prev]]]],
     };
-    if (k === 'mais') return [['Patrimônio', G.patrimonio], ['Análises', G.analises], ['App', [['', [['inicio', 'sino', () => ({ v: '', s: 'o que pede sua ação' })], ['config', 'config', () => ({ v: '', s: 'dados, nuvem, tema e versão' })]]]]]];
+    if (k === 'mais') return [['Patrimônio', G.patrimonio], ['Análises', G.analises], ['App', [['', [['inicio', 'sino', () => ({ v: '', s: 'o que pede sua ação' })], ['quadro', 'quadro', () => { const n = ((E.dados.quadro || {}).itens || []).filter((x) => x.st !== 'feito').length; return { v: n ? String(n) : '', s: 'bugs e melhorias para o Claude' }; }], ['config', 'config', () => ({ v: '', s: 'dados, nuvem, tema e versão' })]]]]]];
     return G[k] || [];
   }
   function telaHub(k) {
@@ -410,9 +411,10 @@
     const it = (k, t, aba) => `<button class="lat-it${sec === k ? ' ativo' : ''}" data-ir="${aba}">${ICN[k]}${t}</button>`;
     return `<aside class="lateral-app"><div class="marca"><i>${ICN.patrimonio}</i>Minhas finanças</div>
       <button class="lat-novo" id="btNovoGasto">${ICN.mais1}Novo gasto</button>
-      ${SECOES.map((s) => it(s.k, s.t, s.raiz)).join('')}<div class="lat-esp"></div>${it('config', 'Configurações', 'config').replace('lat-it', 'lat-it' + (E.aba === 'config' ? ' ativo' : '')).replace(' ativo ativo', ' ativo')}
+      ${SECOES.map((s) => it(s.k, s.t, s.raiz)).join('')}<div class="lat-esp"></div>${it('quadro', 'Quadro', 'quadro').replace('lat-it', 'lat-it' + (E.aba === 'quadro' ? ' ativo' : '')).replace(' ativo ativo', ' ativo').replace('Quadro</button>', 'Quadro' + (nQuadro() ? `<i class="lat-n">${nQuadro()}</i>` : '') + '</button>')}${it('config', 'Configurações', 'config').replace('lat-it', 'lat-it' + (E.aba === 'config' ? ' ativo' : '')).replace(' ativo ativo', ' ativo')}
       <div class="lat-rodape"><i class="${E.usuario ? '' : 'off'}"></i><span id="syncLat">${esc(E.statusSync)}</span></div></aside>`;
   }
+  const nQuadro = () => (((E.dados && E.dados.quadro) || {}).itens || []).filter((x) => x.st !== 'feito').length;
   function barraBaixo(sec) {
     const b = (k, t, aba, ativo) => `<button data-ir="${aba}" class="${ativo ? 'ativo' : ''}"><span class="ic">${ICN[k]}</span><span>${t}</span></button>`;
     const naMais = !['hoje', 'extrato', 'planejar'].includes(sec);
@@ -444,7 +446,8 @@
     if (E.dados && E.dados.gastos.length && !E.dados.temas && E.aba !== 'config') corpo += '<div class="msg" data-ir="config">Os dados vieram de uma versão anterior: importe o Gastos.xlsm de novo em Configurações para trazer cartões, modelo do Ritmo e temas.</div>';
     if (E.versaoNova) corpo += `<div class="msg" data-atualizarapp="1">Há uma versão nova do app (${esc(E.versaoNova)}). <b>Toque para atualizar.</b></div>`;
     if (!raiz && SEM_TITULO.includes(E.aba)) corpo += `<h1 class="sl-t">${esc(TITULOS[E.aba])}</h1>`;
-    if (!E.res && E.aba !== 'config') {
+    if (E.aba === 'quadro') corpo += TelaQuadro.tela(ctxQuadro());
+    else if (!E.res && E.aba !== 'config') {
       corpo += `<div class="vazio"><p>Comece trazendo seus dados</p><p>Importe o Gastos.xlsm${E.supa ? ' ou entre na sua conta para baixar da nuvem' : ''}.</p>
         <button class="btn pri" data-ir="config">Abrir configurações</button></div>`;
     } else if (E.aba === 'painel') corpo += telaPainel();
@@ -501,6 +504,7 @@
   function voltar() { if (pushes > 0) history.back(); else { voltando = true; E.aba = voltarPara(); render(); } }
 
   // ---------- Consolidado ----------
+  function ctxQuadro() { return { E, esc, TITULOS, aviso, ehCel, render, salvar: () => { E.dados.atualizadoEm = new Date().toISOString(); salvarLocal(); agendarEnvio(); } }; }
   function ctxVirada() { return { abrirPlanejado, E, $, esc, brl, pct, MESES, nomeMes, mesCurto, dataBR, mudou, render }; }
   function telaPainel() {
     const R = E.res, mes = E.mes, mesHoje = E.hoje.slice(0, 7), nomeM = MESES[+mes.slice(5) - 1], atual = mes === mesHoje;
@@ -1348,6 +1352,7 @@
       const buf = await arq.arrayBuffer(); impSt('Arquivo lido (' + Math.round(buf.byteLength / 1024) + ' KB). Interpretando a planilha…'); await new Promise((r) => setTimeout(r, 30));
       const d = Importador.importarArrayBuffer(new Uint8Array(buf), XLSX);
       d.atualizadoEm = new Date().toISOString();
+      if (E.dados && E.dados.quadro) d.quadro = E.dados.quadro;   // o quadro não existe na planilha: importar não apaga
       Auto.log(d, 'Importado do xlsm: ' + d.gastos.length + ' gastos, ' + d.renda.length + ' rendas');
       E.dados = d; salvarLocal(); aplicarTema(); recalcular(); agendarEnvio();
       avisoTxt = 'Importado: ' + d.gastos.length + ' gastos, ' + d.renda.length + ' rendas.' + (d.avisos.length ? ' ' + d.avisos.join(' ') : '');
