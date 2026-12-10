@@ -7,6 +7,7 @@
   function abrir(C) {
     const E = C.E, esc = C.esc, X = N(), T = X.T, d = C.$('#dlg');
     let H = X.preparar(E.dados);
+    try { X.FORMAS.splice(0, X.FORMAS.length, ...root.Cartoes.formas(E.dados)); } catch (e) { /* mantém padrão */ }
     const st = { data: E.hoje, forma: X.FORMAS[0], prec: '', auto: false };
     const cxs = (E.dados.caixinhas || []).filter((c) => c.ativa && String(c.nome || '').trim()).map((c) => X.PREF_CX + String(c.nome).trim());
     const pessoas = [...new Set((E.dados.acertos || []).map((a) => String(a.pessoa || '').trim()).filter(Boolean))];

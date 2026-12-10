@@ -506,7 +506,7 @@
       <label>Caixinha<select name="cx">${cands.map((x) => `<option${x.nome === T(C).sel ? ' selected' : ''}>${esc(x.nome)}</option>`).join('')}</select></label>
       <label>Descrição<input name="desc" required autocomplete="off"></label>
       <div class="lado"><label>Valor total (R$)<input name="vt" inputmode="decimal" required></label><label>Parte da caixinha (R$)<input name="vc" inputmode="decimal" placeholder="vazio = tudo"></label></div>
-      <div class="lado"><label>Data<input name="data" type="date" required value="${E.hoje}"></label><label>Forma<select name="forma">${FORMAS_PAGTO.map((f) => `<option>${f}</option>`).join('')}</select></label></div>
+      <div class="lado"><label>Data<input name="data" type="date" required value="${E.hoje}"></label><label>Forma<select name="forma">${(root.Cartoes ? root.Cartoes.formas(E.dados) : FORMAS_PAGTO).map((f) => `<option>${f}</option>`).join('')}</select></label></div>
       <div class="lado"><label>Precisava?<select name="prec"><option value="">—</option><option>Sim</option><option>Não</option></select></label><label>Observações<input name="obs"></label></div>${botoes('Gravar')}</form>`, (f) => {
       const vt = ler(f.get('vt')), vc = f.get('vc').trim() === '' ? vt : ler(f.get('vc'));
       if (!isFinite(vt) || vt <= 0 || !isFinite(vc) || vc <= 0) { alert('Valores inválidos.'); return false; }

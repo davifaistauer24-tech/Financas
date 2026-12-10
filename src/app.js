@@ -13,6 +13,7 @@
   const OPS_BAIXO = [['parcelas', 'Parcelas'], ['plano', 'Plano futuro'], ['fluxo', 'Fluxo'], ['proj', '12 meses'], ['saude', 'Saúde'], ['pareto', 'Pareto'], ['marcos', 'Marcos'], ['mc', 'Monte Carlo'], ['risco', 'Risco']];
   const MESES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
   const FORMAS = ['PIX', 'Cartão BTG', 'Cartão Nubank', 'Dinheiro', 'Assinatura', 'Reserva', 'Investimento'];
+  const formasEd = (atual) => { try { const f = Cartoes.formas(E.dados), ex = ['Assinatura', 'Reserva', 'Investimento']; const l = f.concat(ex); if (atual && !l.includes(atual)) l.push(atual); return l; } catch (e) { return FORMAS; } };
 
   // ---------- formatação ----------
   const nf0 = new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 0 });
@@ -942,11 +943,20 @@
     }
     return { S, card, L };
   }
+  // ⚙ da aba Cartões: quais cartões de crédito e contas de débito aparecem no app todo (nova despesa, edição, caixinhas)
+  function cfgCartoes(S) {
+    const cf = Cartoes.config(E.dados), usa = (forma) => (E.dados.gastos || []).some((g) => String(g.forma || '').toLowerCase() === forma.toLowerCase());
+    const chip = (tp, n) => { const forma = (tp === 'cartao' ? 'Cartão ' : 'Débito ') + n, trava = usa(forma); return `<span class="ct-chip">${esc(n)}${trava ? `<small data-tip="Tem lançamentos: não pode remover">🔒</small>` : `<button data-ctcfg="rm:${tp}:${esc(n)}" aria-label="Remover ${esc(n)}">×</button>`}</span>`; };
+    return `<div class="ct-cfg"><div class="ct-cg"><b>Cartões de crédito</b><div class="ct-chips">${cf.cartoes.map((n) => chip('cartao', n)).join('')}</div><div class="ct-add"><input id="ctNovoCartao" placeholder="Novo cartão (ex.: Inter)"><button class="btn peq" data-ctcfg="add:cartao">Adicionar</button></div></div>
+      <div class="ct-cg"><b>Conta / débito</b><div class="ct-chips">${cf.debito.map((n) => chip('debito', n)).join('') || '<small class="det">nenhum</small>'}</div><div class="ct-add"><input id="ctNovoDebito" placeholder="Nova conta (ex.: Nubank)"><button class="btn peq" data-ctcfg="add:debito">Adicionar</button></div></div>
+      <small class="det">Aparecem como forma de pagamento na nova despesa, na edição e nas caixinhas. Painel mensal e fatura somam só BTG e Nubank por enquanto.</small></div>`;
+  }
   function telaCartoes() {
     if (!E.ct.aba) E.ct.aba = 'BTG';
     const { S, card, L } = estadoCt();
     const nc = E.res.naConta();
-    let h = '<div class="painel ct-topo"><div class="cab"><div><h2>Conta corrente</h2><div class="sub">Digite o saldo que o app do banco mostra: a conferência sai enquanto você digita.</div></div></div>';
+    let h = `<div class="painel ct-topo"><div class="cab"><div><h2>Conta corrente${info('Digite o saldo que o app do banco mostra: a conferência sai enquanto você digita.')}</h2></div><button class="ct-eng${E.ct.cfg ? ' on' : ''}" data-ctcfg="abre" aria-label="Personalizar cartões" data-tip="Personalizar cartões">⚙</button></div>`;
+    if (E.ct.cfg) h += cfgCartoes(S);
     h += `<div class="ct-conf"><label class="det">Saldo da conta no app do banco <input class="campo" id="ctConta" inputmode="decimal" placeholder="0,00" value="${esc(E.ct.conta || '')}"></label>
       <button class="btn peq" id="btAjustar" style="display:none"></button></div>
       <div class="ct-res" id="ctContaRes">${nc ? '' : 'O mês atual ainda não está no Painel mensal.'}</div></div>`;
@@ -1114,7 +1124,7 @@
     const nc = E.res && E.res.naConta(); if (!nc) return;
     const txt = String(E.ct.conta || '').trim();
     bt.style.display = 'none';
-    if (!txt) { el.textContent = 'Digite o saldo que o app do banco mostra agora. ' + Cartoes.ultimaConferencia(E.dados, 'Conta'); el.className = 'ct-res'; return; }
+    if (!txt) { el.textContent = Cartoes.ultimaConferencia(E.dados, 'Conta'); el.className = 'ct-res'; return; }
     const v = lerNum(txt); if (!isFinite(v)) return;
     const vr = Cartoes.veredito(v, nc.conta, Cartoes.candidatosConta(E.dados, E.hoje), 'na conta', Cartoes.ultimaVezQueBateu(E.dados, 'Conta'));
     el.textContent = vr.txt; el.className = 'ct-res ' + (vr.sit === 'Bate' || vr.sit === 'Centavos' ? 'ok' : vr.sit === 'Explicada' ? '' : 'ruim');
@@ -1276,7 +1286,7 @@
       <label>Descrição<input name="desc" list="lsDesc" required value="${esc(g.desc)}" autocomplete="off"></label><datalist id="lsDesc">${descs.map((x) => `<option value="${esc(x)}">`).join('')}</datalist>
       <div class="lado"><label>Valor (R$)<input name="valor" inputmode="decimal" required value="${g.valor === '' ? '' : String(g.valor).replace('.', ',')}"></label>
       <label>Data<input name="data" type="date" required value="${g.data}"></label></div>
-      <label>Forma de pagamento<select name="forma">${FORMAS.map((f) => `<option${f === (g.forma || 'Dinheiro') ? ' selected' : ''}>${f}</option>`).join('')}</select></label>
+      <label>Forma de pagamento<select name="forma">${formasEd(g.forma).map((f) => `<option${f === (g.forma || 'Dinheiro') ? ' selected' : ''}>${f}</option>`).join('')}</select></label>
       <label>Precisava?<select name="precisava"><option value=""${!g.precisava ? ' selected' : ''}>— (não se aplica / pendente)</option><option${g.precisava === 'Sim' ? ' selected' : ''}>Sim</option><option${g.precisava === 'Não' ? ' selected' : ''}>Não</option></select></label>
       <label>Observações<textarea name="obs" rows="2">${esc(g.obs)}</textarea></label>
       <div class="botoes"><button type="button" class="btn perigo" id="btApagar">Apagar</button><button type="button" class="btn" id="btCancelar">Cancelar</button><button class="btn pri" value="ok">Salvar</button></div></form>`;
@@ -1511,7 +1521,7 @@
     fecharPop();
     const tt = ev.target.closest('[data-tmes],[data-tcard]');
     if (tt) { E.tendSel = tt.dataset.tmes || tt.dataset.tcard; render(); return; }
-    const t = ev.target.closest('[data-voltar],[data-pj],[data-cx],[data-assmes],[data-assord],[data-ass],[data-plan],[data-ctdif],[data-selp],[data-pacao],[data-ct],[data-ctaba],[data-ctop],[data-pg],[data-dir],[data-an],[data-es],[data-pa],[data-atualizarapp],[data-pmf],[data-temaacao],[data-co],[data-cot],[data-pv],[data-ini],[data-ac],[data-sa],[data-lb],[data-ds],[data-ap],[data-pl],[data-cv],[data-irmes],[data-ano],[data-ir],[data-vir],[data-mes],[data-lista],[data-perx],[data-rper],[data-rsal],[data-filtro],[data-visao],[data-gasto],[data-renda],[data-ajuste],[data-pago],[data-acao],#fecharAviso,#ctMsg,button');
+    const t = ev.target.closest('[data-voltar],[data-pj],[data-cx],[data-assmes],[data-assord],[data-ass],[data-plan],[data-ctdif],[data-selp],[data-pacao],[data-ct],[data-ctcfg],[data-ctaba],[data-ctop],[data-pg],[data-dir],[data-an],[data-es],[data-pa],[data-atualizarapp],[data-pmf],[data-temaacao],[data-co],[data-cot],[data-pv],[data-ini],[data-ac],[data-sa],[data-lb],[data-ds],[data-ap],[data-pl],[data-cv],[data-irmes],[data-ano],[data-ir],[data-vir],[data-mes],[data-lista],[data-perx],[data-rper],[data-rsal],[data-filtro],[data-visao],[data-gasto],[data-renda],[data-ajuste],[data-pago],[data-acao],#fecharAviso,#ctMsg,button');
     if (!t) return;
     if (t.id === 'fecharAviso') { avisoTxt = ''; render(); return; }
     if (t.id === 'ctMsg') { E.ct.msg = ''; render(); return; }
@@ -1544,6 +1554,13 @@
     if (t.dataset.selp) { E.ct.selP = t.dataset.selp; render(); return; }
     if (t.dataset.pacao) { acaoParcela(t.dataset.pacao); return; }
     if (t.dataset.ct) { E.ct.sel[t.dataset.ct] = !E.ct.sel[t.dataset.ct]; render(); return; }
+    if (t.dataset.ctcfg) {
+      const p = t.dataset.ctcfg.split(':'), cf = Cartoes.config(E.dados), lst = (tp) => (tp === 'cartao' ? cf.cartoes : cf.debito);
+      if (p[0] === 'abre') E.ct.cfg = !E.ct.cfg;
+      else if (p[0] === 'add') { const el = document.getElementById(p[1] === 'cartao' ? 'ctNovoCartao' : 'ctNovoDebito'), n = (el && el.value || '').trim(); if (n && !lst(p[1]).some((x) => x.toLowerCase() === n.toLowerCase())) { lst(p[1]).push(n); E.dados.cartoesCfg = cf; mudou(); } }
+      else if (p[0] === 'rm') { const n = p.slice(2).join(':'), l = lst(p[1]); if (p[1] === 'cartao' && l.length <= 1) return; l.splice(l.indexOf(n), 1); E.dados.cartoesCfg = cf; if (E.ct.aba === n) E.ct.aba = cf.cartoes[0]; mudou(); }
+      render(); return;
+    }
     if (t.dataset.ctaba) { E.ct.aba = t.dataset.ctaba; E.ct.chave = null; E.ct.msg = ''; render(); if (E.ct.aba === '#Pagos') window.scrollTo(0, document.body.scrollHeight); return; }
     if (t.dataset.ctop) {
       const o = prefsCt(); const k = t.dataset.ctop;
