@@ -846,7 +846,7 @@
     }
     rotsDir.sort((a, b) => b.v - a.v);
     let yAnt = -99;
-    if (!cel && noFim) rotsDir.forEach((r) => { let yy = y(r.v) + 4; if (yy < yAnt + 14) yy = yAnt + 14; yAnt = yy; g += `<text x="${lado + 8}" y="${yy.toFixed(1)}" style="fill:${r.cor}${r.b ? ';font-weight:800' : ''}" font-size="${r.fino ? 10 : 11.5}">${esc(r.t)}</text>`; });
+    if (!cel && noFim) rotsDir.forEach((r) => { let yy = y(r.v) + 4; if (yy < yAnt + 14) yy = yAnt + 14; yAnt = yy; g += `<text class="rt-lb" x="${lado + 8}" y="${yy.toFixed(1)}" style="fill:${r.cor}${r.b ? ';font-weight:800' : ''}" font-size="${r.fino ? 10 : 11.5}">${esc(r.t)}</text>`; });
     g += `<path d="M${x(diaFim)} ${y(m.real[diaFim])} V${y(m.linhaFase[diaFim])}" stroke="var(--borda)" stroke-width="1.4" stroke-dasharray="2 3"/>`;
     g += `<circle class="${m.corrente ? 'rt-hoje' : ''}" cx="${x(diaFim)}" cy="${y(m.real[diaFim])}" r="5.5" fill="var(--card)" stroke="var(--burn)" stroke-width="3"/>`;
     if (m.corrente && !zoom) g += `<circle class="lp-alvo" cx="${x(diaFim)}" cy="${y(m.real[diaFim])}" r="16" fill="transparent" stroke="none"><title>Toque para ampliar os últimos e os próximos dias</title></circle>`;

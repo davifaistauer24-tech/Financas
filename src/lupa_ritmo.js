@@ -125,11 +125,6 @@
     g += `<path d="${trecho((i) => S.temR[i], (i) => S.real[i])}" fill="none" stroke="var(--burn)" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>`;
     const ih = idxDia(S, S.hoje);
     if (S.temR[ih]) g += `<circle cx="${X(S.hoje).toFixed(1)}" cy="${Y(S.real[ih]).toFixed(1)}" r="4.5" fill="var(--card)" stroke="var(--burn)" stroke-width="2"/>`;
-    // números dos dias embaixo, só os que ficam dentro do círculo
-    const y = D * 0.8, meia = Math.sqrt(Math.max(0, R * R - (y - R) * (y - R))) - 10;
-    for (let d = Math.floor(d0) + 1; d <= Math.ceil(d1) - 1; d++) {
-      const x = X(d); if (Math.abs(x - R) <= meia && d >= 0 && d <= S.n) g += `<text x="${x.toFixed(1)}" y="${y + 3}" text-anchor="middle" font-size="9" ${d === S.hoje ? 'font-weight="700" style="fill:var(--txt)"' : 'style="fill:var(--sub)"'}>${d}</text>`;
-    }
     return `<svg viewBox="0 0 ${D} ${D}" width="${D}" height="${D}" class="lp-s">${g}<path class="lp-cur" d="" stroke="var(--sub)" stroke-width="1" stroke-dasharray="2 3"/></svg>`;
   }
 
@@ -192,9 +187,9 @@
     function mostrarDica(ev, fixa) {
       const r = caixa.getBoundingClientRect(), px = ev.clientX - r.left, x = S.d0 + px / dD * S.larg;
       if (x < 0 || x > S.n) { tip.hidden = true; return; }
-      const L = dica(S, x); tip.innerHTML = L.map((l, k) => k ? esc2(l) : '<b>' + esc2(l) + '</b>').join('<br>');
+      const L = dica(S, x); tip.innerHTML = L.map((l, k) => '<span>' + (k ? esc2(l) : '<b>' + esc2(l) + '</b>') + '</span>').join('');
       const Wt = alvo.clientWidth; let left = cx - 70; if (left < 4) left = 4; if (left + 150 > Wt) left = Wt - 154;
-      tip.style.left = left + 'px'; tip.style.top = Math.min(alvo.clientHeight - 80, cy + R * 0.2) + 'px'; tip.hidden = false;
+      tip.style.left = '0'; tip.style.top = 'calc(100% + 6px)'; tip.hidden = false;
       const cur = corpo.querySelector('.lp-cur'); if (cur) cur.setAttribute('d', `M${px.toFixed(1)} 0V${dD}`);
     }
     const esc2 = (s) => String(s).replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
