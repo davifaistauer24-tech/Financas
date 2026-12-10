@@ -1596,3 +1596,27 @@ header.topo { background: transparent; -webkit-mask-image: linear-gradient(#000 
 .ca-todos { width: 100%; text-align: left; margin: 0 0 8px; padding: 9px 12px; border-radius: 11px; border: 1px dashed var(--borda-campo); background: var(--campo); color: var(--txt); font: inherit; font-weight: 700; font-size: 13.5px; cursor: pointer; display: flex; justify-content: space-between; }
 .ca-todos.sel { border-style: solid; border-color: var(--acento); } .ca-todos small { color: var(--sub); }
 .ca-tk .ca-dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 5px; }
+
+/* Aporte do mês (#21) */
+.apo { display: grid; gap: 12px; }
+.apo-hero, .apo-prog, .apo-sec { background: var(--card); border: 1px solid var(--borda-quadro); border-radius: 14px; padding: 14px 16px; box-shadow: var(--sombra); }
+.apo-q { display: flex; gap: 8px; align-items: flex-end; flex-wrap: wrap; }
+.apo-f { display: grid; gap: 3px; font-size: 12px; color: var(--sub); min-width: 0; } .apo-f input { font: inherit; font-size: 15px; font-weight: 700; padding: 8px 10px; border-radius: 10px; border: 1px solid var(--borda-campo); background: var(--campo); color: var(--txt); width: 100%; box-sizing: border-box; }
+.apo-f.grande { flex: 1; min-width: 150px; } .apo-f.grande input { font-size: 22px; padding: 10px 12px; }
+.apo-mais summary, .apo-sec summary { cursor: pointer; font-weight: 700; font-size: 13.5px; list-style: none; display: flex; justify-content: space-between; gap: 8px; } .apo-mais summary { color: var(--sub); font-size: 12.5px; margin-top: 10px; }
+.apo-sec summary small { color: var(--sub); font-weight: 600; font-size: 12px; } .apo-sec[open] summary { margin-bottom: 10px; }
+.apo-mais summary::-webkit-details-marker, .apo-sec summary::-webkit-details-marker { display: none; }
+.apo-g { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 8px; margin: 10px 0; }
+.apo-pt { display: flex; justify-content: space-between; align-items: baseline; } .apo-pt span { font-weight: 800; color: var(--sub); } .apo-pt span.ok { color: var(--bom); }
+.apo-bar { height: 10px; border-radius: 6px; background: color-mix(in srgb, var(--txt) 9%, var(--card)); overflow: hidden; margin: 8px 0; } .apo-bar i { display: block; height: 100%; background: var(--bom); transition: width .4s; }
+.apo-chips { display: flex; gap: 6px; flex-wrap: wrap; } .apo-chips span { font-size: 12px; font-weight: 700; padding: 3px 9px; border-radius: 99px; background: var(--campo); border: 1px solid var(--borda-campo); }
+.apo-lista { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 10px; }
+.apo-c { background: var(--card); border: 1px solid var(--borda-quadro); border-left: 4px solid var(--cor); border-radius: 12px; padding: 10px 12px; display: grid; gap: 8px; box-shadow: var(--sombra); }
+.apo-c.feito { background: color-mix(in srgb, var(--bom) 8%, var(--card)); }
+.apo-ct { display: flex; justify-content: space-between; gap: 8px; align-items: center; } .apo-ct b { font-size: 15px; } .apo-ct small { display: flex; align-items: center; gap: 5px; color: var(--sub); font-size: 12px; } .apo-ct small i { width: 8px; height: 8px; border-radius: 50%; background: var(--cor); }
+.apo-v { text-align: right; } .apo-v b { font-size: 16px; font-variant-numeric: tabular-nums; display: block; }
+.apo-ac { display: flex; gap: 8px; } .apo-ac input { flex: 1; min-width: 0; font: inherit; padding: 8px 10px; border-radius: 10px; border: 1px solid var(--borda-campo); background: var(--campo); color: var(--txt); } .apo-ok { color: var(--bom); font-weight: 700; font-size: 13px; }
+.apo-msg { background: var(--campo); border-radius: 10px; padding: 9px 12px; font-size: 13px; margin: 0; }
+.apo-notas, .apo-chipsx { display: flex; flex-wrap: wrap; gap: 6px; }
+.apo-nt { display: grid; text-align: left; padding: 6px 10px; border-radius: 10px; border: 1px solid var(--borda-campo); border-left: 3px solid var(--cor); background: var(--campo); color: var(--txt); font: inherit; cursor: pointer; } .apo-nt b { font-size: 13px; } .apo-nt span { font-size: 11px; color: var(--sub); } .apo-nt.sel { border-color: var(--acento); }
+.apo-x { padding: 6px 11px; border-radius: 99px; border: 1px solid var(--borda-campo); background: var(--campo); font-size: 13px; font-weight: 700; cursor: pointer; color: var(--sub); } .apo-x input { display: none; } .apo-x.on { background: color-mix(in srgb, var(--acento) 18%, var(--card)); border-color: var(--acento); color: var(--txt); }
