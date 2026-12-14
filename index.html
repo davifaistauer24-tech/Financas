@@ -1946,7 +1946,7 @@ nav.abas .nb { position: absolute; top: -2px; right: 8px; min-width: 17px; heigh
 <dialog id="dlg"></dialog>
 <script>
 window.addEventListener('DOMContentLoaded', function () {
-window.VERSAO_APP = 'v0.69 · 14/12 11:23';
+window.VERSAO_APP = 'v0.70 · 14/12 11:23';
 // Ferramentas comuns dos gráficos do app: curva suave, linha vertical que segue o mouse/dedo com os valores,
 // dica flutuante (data-tip) e animações de entrada. Sem dependência do resto do app.
 (function (root) {
@@ -3601,8 +3601,10 @@ window.VERSAO_APP = 'v0.69 · 14/12 11:23';
       const rd = val(rendaFinal, k), ob = val(obrig, k), st = val(saldoCarregado, k);
       const aj = val(ajuste, k), gs = val(gastoMes, k), gn = val(ganho, k);
       const disp = rd - ob + st - val(neutro, k);
+      // v0.69: "Separado" é o bruto (o que a caixinha pagou não desconta), e as outras entradas (ganhos) aparecem à parte:
+      // renda − separado + saldo anterior + ajuste + outras entradas = disponível
       const linhaP = {
-        mes: k, renda: r2(rd), separado: r2(ob), saldoAnterior: r2(st - aj - gn), ajuste: k in ajuste ? aj : null,
+        mes: k, renda: r2(rd), separado: r2(ob + val(neutro, k)), saldoAnterior: r2(st - aj - gn), ajuste: k in ajuste ? aj : null, outrasEntradas: r2(gn),
         disponivel: r2(disp), consumo: r2(gs), arrasto: r2(val(transbordo, k)), sobra: r2(disp - gs),
         assinaturas: r2(val(assinatura, k)), cartaoBTG: r2(val(cartaoBTG, k)), cartaoNubank: r2(val(cartaoNu, k)),
         pago: k in pago ? pago[k] : null, ganhos: gn,
@@ -4007,12 +4009,18 @@ window.VERSAO_APP = 'v0.69 · 14/12 11:23';
   }
 
   // ---------- Custo de vida (ModuloCustoVida.CustoVidaCalcular) ----------
+  // v0.69: o consumo do dia a dia é o "consumo típico" (Projecao.consumoTipico: mediana dos meses fechados
+  // da janela, os recentes pesando mais), o mesmo da Projeção e do Planejar %, e não mais a média simples,
+  // que um mês caro e antigo puxava para cima. As parcelas entram pelas que ainda faltam pagar (média dos
+  // próximos meses), não pelas que já foram pagas. O que uma caixinha pagou fica fora: as caixinhas de
+  // gasto já contam pelo aporte e as de patrimônio não são custo de vida.
+  const PJ = () => root.Projecao || (typeof require === 'function' ? require('./projecao.js') : null);
   function custoVida(dados, res) {
     const hoje = res.hoje, cur = mesDe(hoje);
     let meses = Math.trunc(+((dados.premissas || {}).cvMeses) || 6);
     if (meses < 1 || meses > 12) meses = 6;
-    const sel = {}; let n = 0, ini = '', fim = '';
-    for (let k = 1; k <= 36; k++) { const ch = somaMes(cur, -k); if (ch < '2026-02') break; sel[ch] = true; n++; if (!fim) fim = ch; ini = ch; if (n >= meses) break; }
+    const T = PJ().consumoTipico(dados, res, { janela: meses });
+    const sel = {}; T.meses.forEach((m) => { sel[m.mes] = true; });
     const fut = {}, prox12 = {};
     for (let k = 1; k <= meses; k++) fut[somaMes(cur, k)] = true;
     for (let k = 1; k <= 12; k++) prox12[somaMes(cur, k)] = true;
@@ -4023,20 +4031,11 @@ window.VERSAO_APP = 'v0.69 · 14/12 11:23';
     (dados.assinaturas || []).forEach((a) => { ess[chAss(a.nome)] = simNao(a.essencial); if (a.ativa && !simNao(a.essencial)) pendAss++; });
     const cxCl = {};
     (dados.caixinhas || []).filter((c) => c.ativa && String(c.nome || '').trim()).forEach((c) => { cxCl[norm(c.nome)] = classe(c.custoVida); if (!classe(c.custoVida)) pendCx++; });
-    const R = { consEss: 0, consEsc: 0, consPend: 0, parcHist: 0, parcFut: 0, assTot: 0, assEss: 0, cxEss: 0, cxEsc: 0 };
+    const R = { consEss: T.partes.ess, consEsc: T.partes.esc, consPend: T.partes.pend, parcHist: 0, parcFut: 0, assTot: 0, assEss: 0, cxEss: 0, cxEsc: 0 };
     res.base.g.forEach((b) => {
       if (!b.ok) return;
       if (b.tipo === 'Consumo') {
-        const clCx = b.cx ? cxCl[norm(b.cx)] || '' : '';
-        if (clCx === 'Gasto essencial' || clCx === 'Gasto escolha') { /* já conta no aporte da caixinha */ }
-        else if (b.parcela) { if (sel[b.mes]) R.parcHist += b.valor; if (fut[b.mes]) R.parcFut += b.valor; }
-        else if (sel[b.mes] && b.status !== 2) {
-          const cx = b.cx, cl = cx ? cxCl[norm(cx)] || '' : '';
-          if (cl !== 'Gasto essencial' && cl !== 'Gasto escolha') {
-            const p = norm(b.precisava);
-            if (p === 'sim') R.consEss += b.valor; else if (p === 'nao') R.consEsc += b.valor; else R.consPend += b.valor;
-          }
-        }
+        if (b.parcela && !b.pagoCx) { if (sel[b.mes]) R.parcHist += b.valor; if (fut[b.mes]) R.parcFut += b.valor; }
       } else if (b.tipo === 'Assinatura' && prox12[b.mes]) {
         R.assTot += b.valor / 12;
         if (ess[chAss(b.desc)] === 'Sim') R.assEss += b.valor / 12;
@@ -4048,12 +4047,14 @@ window.VERSAO_APP = 'v0.69 · 14/12 11:23';
       if (cl === 'Gasto essencial') R.cxEss += v; else if (cl === 'Gasto escolha') R.cxEsc += v;
     });
     R.ticket = +((dados.premissas || {}).ticket) || 0;
-    if (n > 0) { R.consEss /= n; R.consEsc /= n; R.consPend /= n; R.parcHist /= n; }
+    const n = T.n;
+    if (n > 0) R.parcHist /= n;                                       // só para comparar: as parcelas já pagas na janela
     R.parcFut /= meses;
-    R.vida = R.consEss + R.consEsc + R.consPend + R.parcHist + R.assTot + R.cxEss + R.cxEsc + R.ticket;
+    R.consumo = T.valor; R.consumoMedia = T.media; R.tipico = T;
+    R.vida = R.consEss + R.consEsc + R.consPend + R.parcFut + R.assTot + R.cxEss + R.cxEsc + R.ticket;
     R.minimo = R.consEss + R.parcFut + R.assEss + R.ticket;
     R.basico = R.consEss + R.assEss + R.cxEss + R.ticket;
-    Object.assign(R, { meses: n, mesesPedidos: meses, periodo: n ? ini + ' a ' + fim : '', pendAss, pendCx });
+    Object.assign(R, { meses: n, mesesPedidos: meses, periodo: n ? T.ini + ' a ' + T.fim : '', mesesTxt: T.texto, pendAss, pendCx });
     return R;
   }
 
@@ -4137,6 +4138,18 @@ window.VERSAO_APP = 'v0.69 · 14/12 11:23';
     });
     return { total, nomes };
   }
+  // v0.69: o guardado nas caixinhas de Saldo é o mesmo número da tela Caixinhas (com o rendimento estimado).
+  // Sem o módulo das caixinhas, fica a conta antiga (só os lançamentos, sem rendimento).
+  const CXM = () => root.Caixinhas || (typeof require === 'function' ? require('./caixinhas.js') : null);
+  function guardadoComoCaixinhas(dados, res) {
+    try {
+      const M = CXM(); if (!M) return null;
+      const S = M.carregar(dados, res.renda, res.hoje);
+      let total = 0; const nomes = [];
+      S.itens.forEach((it) => { if (it.tipo === M.T_SALDO) { if (it.temSaldo) total += it.hoje; nomes.push(it.nome); } });
+      return { total, nomes };
+    } catch (e) { return null; }
+  }
   function naConta(dados, res) {
     const hoje = res.hoje, mes = mesDe(hoje);
     const lp = res.painel.find((x) => x.mes === mes);
@@ -4157,7 +4170,7 @@ window.VERSAO_APP = 'v0.69 · 14/12 11:23';
       if (a.tipo === 'Eu devo' && a.situacao === 'Aberto') { const f = r2(a.valor - a.acertado); if (f > 0.004) devo += f; }
     });
     const plano = res.plano[mes] || { inv: 0, cx: 0 };
-    const g = guardadoSaldo(dados, hoje);
+    const g = guardadoComoCaixinhas(dados, res) || guardadoSaldo(dados, hoje);
     const fatura = lp.faturaEsperada;
     const partes = [
       ['Saldo (fora da conta)', -g.total], ['PIX/compras futuras', futuro], ['assinaturas a cobrar', assin],
@@ -4170,6 +4183,7 @@ window.VERSAO_APP = 'v0.69 · 14/12 11:23';
   }
 
   // ---------- Taxa de investimento (ModuloIndicadores.SomarPorMes) ----------
+  const META_INVESTIR = 0.25;
   function taxaInvestimento(res, mes) {
     const inv = {}, ren = {};
     res.base.g.forEach((b) => { if (b.ok && (b.tipo === 'Aporte' || b.tipo === 'Resgate')) add(inv, b.mes, b.valor); });
@@ -4180,7 +4194,13 @@ window.VERSAO_APP = 'v0.69 · 14/12 11:23';
       const ch = somaMes(mes, -k);
       if (ch < mesHoje && val(ren, ch) > 0) { si += val(inv, ch); sr += val(ren, ch); n++; }
     }
-    return { mes: val(ren, mes) > 0 ? val(inv, mes) / val(ren, mes) : null, media: sr > 0 ? si / sr : null, meses: n, investido: val(inv, mes), renda: val(ren, mes) };
+    // v0.69: a meta do mês é o % de investir de cada renda do mês, pesado pelo valor (o 13º com 100% puxa para cima),
+    // e não 25% fixo. Sem % na aba Renda, fica 25%. "planoPct" = quanto a taxa chega se o plano do mês for cumprido.
+    const pl = res.renda.planoInvestimentoMes(mes);
+    const meta = pl && pl.receita > 0 ? pl.plano / pl.receita : META_INVESTIR;
+    const r = val(ren, mes);
+    return { mes: r > 0 ? val(inv, mes) / r : null, media: sr > 0 ? si / sr : null, meses: n, investido: val(inv, mes), renda: r,
+      meta, metaPadrao: !(pl && pl.receita > 0), planoPct: r > 0 && pl ? Math.max(val(inv, mes), pl.plano) / r : null };
   }
 
   const CT = typeof root.Cartoes !== 'undefined' ? root.Cartoes : (typeof require === 'function' ? require('./cartoes.js') : null);
@@ -4195,12 +4215,29 @@ window.VERSAO_APP = 'v0.69 · 14/12 11:23';
     res.cartoes = cartoes;
     res.ritmo = ritmo(dados, res);
     previsaoRitmo(dados, res);
+    sobraPrevistaProxMes(res, hoje);
     res.resumoMes = (mes) => resumoMes(dados, res, mes);
     res.orcamento = (mes) => orcamento(dados, res, mes);
     res.naConta = () => naConta(dados, res);
     res.taxa = (mes) => taxaInvestimento(res, mes);
     res.custoVida = () => custoVida(dados, res);
     return res;
+  }
+
+  // v0.69: o mês que vem recebe a sobra do mês atual inteira (a cascata não sabe o que ainda vai ser gasto). Para as
+  // telas mostrarem o mesmo que o Fluxo, a Projeção e a Tendência, a linha do mês que vem ganha "previsto": os mesmos
+  // números tirando o resto previsto do consumo do mês atual (quando passa da sobra, o que falta vira arrasto previsto).
+  // Os campos originais ficam como estão (outros módulos já fazem essa conta a partir deles).
+  function sobraPrevistaProxMes(res, hoje) {
+    const mesHoje = mesDe(hoje), rc = res.ritmo && res.ritmo.meses && res.ritmo.meses[mesHoje];
+    const prox = res.painel.find((l) => l.mes === somaMes(mesHoje, 1));
+    if (!prox || !rc || typeof rc.restantePrevisto !== 'number' || !(rc.restantePrevisto > 0.005)) return;
+    const rest = rc.restantePrevisto, bs = prox.saldoAnterior;
+    prox.previsto = {
+      restante: r2(rest), mesAnterior: mesHoje,
+      saldoAnterior: r2(Math.max(0, bs - rest)), arrasto: r2(prox.arrasto + Math.max(0, rest - bs)), consumo: r2(prox.consumo + Math.max(0, rest - bs)),
+      disponivel: r2(prox.disponivel - Math.min(rest, Math.max(0, bs))), sobra: r2(prox.sobra - rest), paraConsumo: r2(prox.paraConsumo - rest),
+    };
   }
 
   // LerValorTexto: "1.234" = mil e pouco; "12.5" = doze e meio; NaN se não der para ler
@@ -4573,10 +4610,21 @@ window.VERSAO_APP = 'v0.69 · 14/12 11:23';
     if (hist.length < 3) return { erro: 'Preciso de pelo menos 3 meses completos de consumo para projetar.' };
     const nHistMeses = hist.length, histIni = histCh[histCh.length - 1], histFim = histCh[0];
     const mm = modeloMesInteiro(hist, histCh, hist.length, pesoMes);
+    // v0.69: o centro dos cenários é o consumo típico (o mesmo do Custo de vida e do Planejar %), e não a média
+    // ponderada de 12 meses. Os erros do modelo dão só a dispersão: são centrados (tira-se o erro mediano),
+    // senão a queda do gasto nos últimos meses virava um desconto a mais em todo cenário. Nenhum
+    // cenário fica abaixo de 80% do menor mês já vivido.
+    const tip = consumoTipico(dados, res, { semPlanejados: true });
+    const centro = tip.n ? tip.valor : percentilPonderado(hist, pesoH, hist.length, 0.5);
+    const piso = 0.8 * Math.min(...hist);
     let modeloOk = false, bt = null;
     if (mm) {
       modeloOk = true; bt = { mae: mm.maeM, maeIngenuo: mm.maeN, dentro: mm.dentro, n: mm.nE };
-      hist = mm.erros.map((e) => Math.max(0, mm.centro + e)); pesoH = mm.pesos.slice();
+      const me = percentilPonderado(mm.erros, mm.pesos, mm.nE, 0.5);           // erro mediano: o cenário do meio fica no típico
+      hist = mm.erros.map((e) => Math.max(piso, centro + e - me)); pesoH = mm.pesos.slice();
+    } else {
+      const md = percentilPonderado(hist, pesoH, hist.length, 0.5);
+      hist = hist.map((h) => Math.max(piso, h - md + centro));
     }
     const nHist = hist.length, cumH = []; let somaPesoH = 0;
     for (let k = 0; k < nHist; k++) { somaPesoH += pesoH[k]; cumH.push(somaPesoH); }
@@ -4713,7 +4761,9 @@ window.VERSAO_APP = 'v0.69 · 14/12 11:23';
         : 'Falta dinheiro até ' + fim + ': pior saldo típico ' + rs0(piorCenario) + '  ·  chance ' + pct0(chanceDeficit);
     }
     return { podeP25, podeP50, podeMes, fim, texto1: t1, texto2: t2, alerta, faltaP50, faltaP90, pctPlano, chanceDeficit, piorMes, piorValor, piorCenario, totPlano,
-      s0, sobraCur, arrastoProx, restanteCur, restModelo, planTotal, nHist: nHistMeses, histIni, histFim, modeloOk, bt, tabela };
+      s0, sobraCur, arrastoProx, restanteCur, restModelo, planTotal, nHist: nHistMeses, histIni, histFim, modeloOk, bt, tabela,
+      tipico: centro, tipicoMeses: tip.texto, consumoMediana: percentilPonderado(hist, pesoH, hist.length, 0.5),
+      consumoMedia: (() => { const sw = pesoH.reduce((a, w) => a + w, 0); return sw > 0 ? hist.reduce((a, h, i) => a + h * pesoH[i], 0) / sw : 0; })() };
   }
 
   // PesoMesHist (ModuloProjecao): peso do mês completo no consumo típico (meia-vida de 3 meses; só desde fev/26 e fora dos meses excluídos)
@@ -4721,7 +4771,63 @@ window.VERSAO_APP = 'v0.69 · 14/12 11:23';
     const fora = ';' + String(dados.mesesForaModelo || '') + ';';
     return (ch) => (ch < MES_INICIO_HIST || ch >= cur || fora.includes(';' + ch + ';') ? 0 : Math.pow(0.5, Math.max(0, difMeses(ch, cur)) / HIST_MEIA_VIDA));
   }
-  const api = { calcular, criarRnd, percentilOrd, percentilPonderado, criarPlan, pesoMesHist };
+  // ---------- Consumo típico (v0.69: uma definição só) ----------
+  // Usado pelo Custo de vida (e por ele na Liberdade e na Saúde), pela Projeção de 12 meses e pelo Planejar %.
+  // Consumo do dia a dia de cada mês fechado (sem parcelas, sem o que uma caixinha pagou, sem as linhas
+  // geradas pelos planejados), na janela de premissas.cvMeses meses (1 a 12; padrão 6), desde fev/26 e
+  // fora dos "meses fora do modelo". O típico é a mediana ponderada pela idade (meia-vida de 3 meses):
+  // um mês velho e caro pesa menos que os recentes, e um mês só não puxa o número.
+  // opts.semPlanejados: tira de cada mês o que foi gasto com os planejados (a Projeção e o Planejar %
+  // somam os planejados à parte). opts.janela: outra janela, em meses.
+  function consumoTipico(dados, res, opts) {
+    opts = opts || {};
+    const cur = res.hoje.slice(0, 7);
+    let jan = Math.trunc(+(opts.janela || (dados.premissas || {}).cvMeses) || 6);
+    if (jan < 1 || jan > 12) jan = 6;
+    const peso = pesoMesHist(dados, cur), sel = {};
+    for (let k = 1; k <= jan; k++) { const ch = somaMes(cur, -k); if (ch < MES_INICIO_HIST) break; if (peso(ch) > 0) sel[ch] = { tot: 0, ess: 0, esc: 0, pend: 0, tem: false }; }
+    res.base.g.forEach((b) => {
+      if (!b.ok || !tem(sel, b.mes) || b.tipo !== 'Consumo' || b.parcela || b.pagoCx || b.status === 2) return;
+      const m = sel[b.mes], p = normTxt(b.precisava);
+      m.tot += b.valor; m.tem = true;
+      if (p === 'sim') m.ess += b.valor; else if (p === 'nao') m.esc += b.valor; else m.pend += b.valor;
+    });
+    if (opts.semPlanejados) {
+      const pl = criarPlan(dados);
+      if (pl.itens.length) {
+        const reais = pl.realizadoMeses(res.base, somaMes(cur, -jan), somaMes(cur, -1), true, true);   // só os reais: as linhas dos planejados (status 2) já ficaram fora
+        Object.keys(sel).forEach((ch) => {
+          if (!tem(reais, ch)) return;
+          const m = sel[ch], v = reais[ch];
+          m.tot = Math.max(0, m.tot - v); m.ess = Math.max(0, m.ess - v);   // como o Planejar % fazia: o planejado sai também do essencial
+        });
+      }
+    }
+    const meses = Object.keys(sel).filter((ch) => sel[ch].tem).sort().map((ch) => ({ mes: ch, valor: sel[ch].tot, ess: sel[ch].ess, esc: sel[ch].esc, pend: sel[ch].pend, peso: peso(ch) }));
+    const n = meses.length, vals = meses.map((m) => m.valor), pesos = meses.map((m) => m.peso);
+    const sw = pesos.reduce((s, w) => s + w, 0);
+    const media = n && sw > 0 ? meses.reduce((s, m) => s + m.valor * m.peso, 0) / sw : 0;
+    const valor = n ? percentilPonderado(vals, pesos, n, 0.5) : 0;
+    let essencial = n ? percentilPonderado(meses.map((m) => m.ess), pesos, n, 0.5) : 0;
+    if (essencial > valor) essencial = valor;
+    // partes do típico (essencial, escolha, sem classificar) na proporção média ponderada dos meses
+    const tw = meses.reduce((s, m) => s + (m.ess + m.esc + m.pend) * m.peso, 0);
+    const fr = (k) => (tw > 0 ? meses.reduce((s, m) => s + m[k] * m.peso, 0) / tw : 0);
+    const partes = tw > 0 ? { ess: valor * fr('ess'), esc: valor * fr('esc'), pend: valor * fr('pend') } : { ess: 0, esc: 0, pend: valor };
+    return { valor, media, essencial, partes, meses, n, janela: jan, ini: n ? meses[0].mes : '', fim: n ? meses[n - 1].mes : '',
+      min: n ? Math.min(...vals) : 0, max: n ? Math.max(...vals) : 0, texto: textoMeses(meses) };
+  }
+  // "jun/26 a nov/26" (meses seguidos) ou "jun/26, ago/26 e set/26": para os rótulos das telas
+  function textoMeses(meses) {
+    const ks = (meses || []).map((m) => (typeof m === 'string' ? m : m.mes));
+    if (!ks.length) return '';
+    if (ks.length === 1) return nomeMesCurto(ks[0]);
+    if (ks.every((k, i) => i === 0 || difMeses(ks[i - 1], k) === 1)) return nomeMesCurto(ks[0]) + ' a ' + nomeMesCurto(ks[ks.length - 1]);
+    const t = ks.map(nomeMesCurto);
+    return t.slice(0, -1).join(', ') + ' e ' + t[t.length - 1];
+  }
+
+  const api = { calcular, criarRnd, percentilOrd, percentilPonderado, criarPlan, pesoMesHist, consumoTipico, textoMeses };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.Projecao = api;
 })(typeof window !== 'undefined' ? window : globalThis);
@@ -6183,6 +6289,8 @@ window.VERSAO_APP = 'v0.69 · 14/12 11:23';
       if (m.R > vMax + 0.5) d += '\nA renda passa do maior salário dos últimos 12 meses: a coluna continua para cima';
       if (!m.ok) d += '\nIncompleto (mês em itálico): o gasto pago por caixinha ainda não era lançado (fica fora das médias)';
       if (m.andamento) d += '\nMês em andamento: até hoje';
+      const arrM = painel[m.ch] ? painel[m.ch].arrasto || 0 : 0;                       // v0.69: diz que o Essencial/Escolha inclui o arrasto
+      if (arrM >= 0.5) d += '\nEssencial e Escolha incluem R$ ' + f0(arrM) + ' de cartão que veio do mês anterior';
       dicas.meses[m.ch] = d + '\nsem ticket alimentação';
     });
     const LF = longo(fim);
@@ -6717,11 +6825,28 @@ window.VERSAO_APP = 'v0.69 · 14/12 11:23';
         return cresce(b, tFim - tAnt);
       };
 
+      // v0.69: na caixinha de Consumo o dinheiro sai (gastos pagos por ela, resgates). Cada saída leva das duas partes
+      // na proporção de cada uma naquele dia (regra pro rata), então a parte dela também diminui. Fração dela numa
+      // data = o que sobra dos depósitos dela ÷ o que sobra de todos os depósitos, em ordem de data; a parte dela é
+      // essa fração × o saldo. Sem depósito dela, fração 0. Nas outras caixinhas a parte dela continua a soma dos aportes dela.
+      const consumo = it.tipo === T_CONS;
+      const fracDela = (tFim) => {
+        const l = fl.filter((f) => f.dn <= tFim).sort((x, y) => x.dn - y.dn || y.v - x.v);
+        let tot = 0, dl = 0;
+        l.forEach((f) => {
+          if (f.v > 0) { tot += f.v; if (f.dela) dl += f.v; }
+          else if (tot > 0) { const sai = Math.min(-f.v, tot); dl -= sai * (dl / tot); tot -= sai; }
+        });
+        return tot > 0.005 ? Math.max(0, Math.min(1, dl / tot)) : 0;
+      };
+      const parteDela = (saldo, t) => (saldo > 0 ? saldo * fracDela(t) : 0);
+
       // 2. hoje e a parte dela hoje
       let b = 0, h = 0;
       if (it.temSaldo) {
         b = saldoNaData(hojeN);
-        fl.forEach((f) => { if (f.dela && f.dn <= hojeN) h += f.v * fator(hojeN - f.dn); });
+        if (consumo) h = parteDela(b, hojeN);
+        else fl.forEach((f) => { if (f.dela && f.dn <= hojeN) h += f.v * fator(hojeN - f.dn); });
       }
       it.hoje = b; it.hojeDela = h;
 
@@ -6738,7 +6863,8 @@ window.VERSAO_APP = 'v0.69 · 14/12 11:23';
             if (s > 0) s = s / fator(saldoEmN - t);
           }
           it.hist[j] = s; it.histOk[j] = true;
-          fl.forEach((f) => { if (f.dela && f.dn <= t) it.histDela[j] += f.v * fator(t - f.dn); });
+          if (consumo) it.histDela[j] = parteDela(s, t);
+          else fl.forEach((f) => { if (f.dela && f.dn <= t) it.histDela[j] += f.v * fator(t - f.dn); });
         }
       }
 
@@ -7395,7 +7521,6 @@ window.VERSAO_APP = 'v0.69 · 14/12 11:23';
   const somaMes = (k, n) => { let a = +k.slice(0, 4), m = +k.slice(5, 7) - 1 + n; a += Math.floor(m / 12); m = ((m % 12) + 12) % 12; return a + '-' + String(m + 1).padStart(2, '0'); };
   const add = (o, k, v) => { o[k] = (o[k] || 0) + v; };
   const has = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
-  const norm = (s) => String(s || '').trim().toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
 
   // res = Motor.calcular(...); S = Caixinhas.carregar(...). Devolve o estado do Planejar % (PpCarregar)
   function carregar(dados, res, S) {
@@ -7407,7 +7532,6 @@ window.VERSAO_APP = 'v0.69 · 14/12 11:23';
     const invLanc = new Array(N).fill(false);
     const nCx = S.itens.length;
     const cxL = S.itens.map(() => z()), cxLanc = S.itens.map(() => new Array(N).fill(false)), cxBase = S.itens.map(() => z());
-    const hist = {}, ess = {};
     const caixinhaDaDesc = (desc) => {                                    // a de nome mais longo contido na descrição
       let melhor = -1, tam = 0; const d = String(desc || '').toLowerCase();
       S.itens.forEach((it, j) => { if (d.includes(it.nome.toLowerCase()) && it.nome.length > tam) { tam = it.nome.length; melhor = j; } });
@@ -7415,9 +7539,7 @@ window.VERSAO_APP = 'v0.69 · 14/12 11:23';
     };
     base.g.forEach((b) => {
       if (!b.ok) return;
-      if (b.mes < cur) {
-        if (b.tipo === 'Consumo' && !b.parcela && !b.pagoCx) { add(hist, b.mes, b.valor); if (norm(b.precisava) === 'sim') add(ess, b.mes, b.valor); }
-      } else if (has(idx, b.mes)) {
+      if (has(idx, b.mes)) {
         const m = idx[b.mes];
         switch (b.tipo) {
           case 'Assinatura': assin[m] += b.valor; break;
@@ -7461,25 +7583,16 @@ window.VERSAO_APP = 'v0.69 · 14/12 11:23';
     const pl = P().criarPlan(dados);
     const reais = pl.realizadoMeses(base, somaMes(cur, -12), ch[N - 1], false, true);
     for (let m = 0; m < N; m++) plan[m] = pl.compromissoMes(ch[m], reais);
-    Object.keys(hist).forEach((k) => {
-      if (!has(reais, k)) return;
-      hist[k] -= reais[k]; if (hist[k] < 0) hist[k] = 0;
-      if (has(ess, k)) { ess[k] -= reais[k]; if (ess[k] < 0) ess[k] = 0; }
-    });
-    // consumo típico: mediana ponderada dos meses completos (igual à Projeção)
-    const peso = P().pesoMesHist(dados, cur), vals = [], valsE = [], pesos = [];
-    for (let k = 1; k <= 12; k++) {
-      const c = somaMes(cur, -k);
-      if (has(hist, c) && peso(c) > 0) { vals.push(hist[c]); pesos.push(peso(c)); valsE.push(has(ess, c) ? ess[c] : 0); }
-    }
-    const n = vals.length;
+    // consumo típico (v0.69): a mesma função do Custo de vida e da Projeção (Projecao.consumoTipico), sem o que foi
+    // gasto com os planejados (eles entram à parte). Precisa de pelo menos 3 meses fechados.
+    const TP = P().consumoTipico(dados, res, { semPlanejados: true }), n = TP.n;
     let tipico = 0, essencial = 0;
-    if (n >= 3) { tipico = P().percentilPonderado(vals, pesos, n, 0.5); essencial = P().percentilPonderado(valsE, pesos, n, 0.5); if (essencial > tipico) essencial = tipico; }
+    if (n >= 3) { tipico = TP.valor; essencial = TP.essencial; }
 
     const o = C().opcoes(dados), dd = dados.cxOpcoes || {};
     const pct = (j, mesK) => (j === 0 ? renda.pctSalarioVigente(mesK).pct : S.pct(S.itens[j - 1], mesK));
     const PPA = {
-      N, ch, rendaM, sal, assin, parc, plan, tipico, essencial, nHist: n, nCx, op: o, S,
+      N, ch, rendaM, sal, assin, parc, plan, tipico, essencial, nHist: n, tipicoMeses: n >= 3 ? TP.texto : '', nCx, op: o, S,
       pctInvestir: (mesK) => renda.pctSalarioVigente(mesK).pct,
       salarioMedio: () => sal.reduce((s, x) => s + x, 0) / N,
       consumoMeu: () => dd.ppModo === 'meu',
@@ -8040,7 +8153,7 @@ window.VERSAO_APP = 'v0.69 · 14/12 11:23';
       <div class="pp-cons"><span class="pq-cn">Consumo</span><div class="pp-seg2"><button class="${!e.consMeu ? 'sel' : ''}" data-cx="pp:cons:tipico"${tip > 0 ? '' : ' disabled'}>Típico</button><button class="${e.consMeu ? 'sel' : ''}" data-cx="pp:cons:meu">Meu %</button></div>
         <div class="pp-step${e.consMeu ? '' : ' off'}"><button data-cx="pp:cons:menos" aria-label="menos">−</button><span class="pp-in">${e.consMeu ? Cx.pctTexto(e.consPct) : '—'}</span><button data-cx="pp:cons:mais" aria-label="mais">+</button></div>
         <b class="pp-cv" data-ppid="cons" data-ppn="${Math.round(cm * 100) / 100}">${brl(cm)}</b></div>
-      <div class="pq-ref">${tip > 0 ? 'típico ' + brl(tip) : ''}${ess > 0 ? ' · essencial ' + brl(ess) : ''}${aviso ? ` <span class="pp-av">${aviso}</span>` : ''}</div></section>`;
+      <div class="pq-ref">${tip > 0 ? 'típico ' + brl(tip) + (P.tipicoMeses ? ' (' + esc(P.tipicoMeses) + ')' : '') : ''}${ess > 0 ? ' · essencial ' + brl(ess) : ''}${aviso ? ` <span class="pp-av">${aviso}</span>` : ''}</div></section>`;
     // rodapé fixo: o efeito do que mudou
     h += `<div class="pp-rod"><div class="pq-ef"><small>Sobra em ${esc(C.mesCurto(e.inicio))}${nMud ? ' · ' + nMud + (nMud === 1 ? ' mudança' : ' mudanças') : ''}</small><b class="${sob < -0.5 ? 'ruim' : 'ok'}" data-ppid="sob" data-ppn="${Math.round(sob * 100) / 100}">${brl(sob)}</b></div><button class="btn" data-cx="pp:desfazer"${nMud ? '' : ' disabled'}>Desfazer</button><button class="btn pri" data-cx="pp:salvar"${nMud ? '' : ' disabled'}>Salvar</button></div><img class="pp-gancho" alt="" src="${PP_GIF}" onload="TelaCaixinhas.ppFim()"></div>`;
     return h;
@@ -8401,7 +8514,7 @@ window.VERSAO_APP = 'v0.69 · 14/12 11:23';
     // Custos (AtualizarCustosLiberdade)
     C.custoPlan = r2(cV.vida - cV.ticket);
     C.custoBas = r2(cV.basico);
-    C.janela = cV.periodo ? periodoTxt(cV.periodo) + ' (' + cV.meses + ' meses fechados)' : '';
+    C.janela = cV.mesesTxt ? 'consumo típico de ' + cV.mesesTxt + ' (' + cV.meses + ' meses fechados)' : cV.periodo ? periodoTxt(cV.periodo) + ' (' + cV.meses + ' meses fechados)' : '';
     C.custoMes = C.custoPlan + extra;
     C.extra = extra;
     C.meta = taxa > 0 ? C.custoMes * 12 / taxa : 0;
@@ -8657,7 +8770,7 @@ window.VERSAO_APP = 'v0.69 · 14/12 11:23';
     R.falta = Math.max(0, meta * custoEss - total);
     R.metaRS = meta * custoEss;
     R.metaTxt = 'meta: ' + brl0(meta * custoEss) + ' (' + Math.round(meta) + ' meses do mínimo)';
-    R.notaVida = nMesesCusto > 0 ? 'como você vive hoje, ' + nMesesCusto + ' meses fechados' + notaTicket : 'sem meses fechados';
+    R.notaVida = nMesesCusto > 0 ? 'como você vive hoje, consumo típico de ' + (cV.mesesTxt || nMesesCusto + ' meses fechados') + notaTicket : 'sem meses fechados';
     R.notaMin = 'demitido amanhã: essencial + parcelas + assinaturas essenciais, sem investir nem caixinhas' + notaTicket;
     R.n = n;
     if (!R.temRes) { R.txt = SEM; R.det = 'nenhuma caixinha marcada como reserva'; R.alerta = true; }
@@ -8754,9 +8867,18 @@ window.VERSAO_APP = 'v0.69 · 14/12 11:23';
         CA.real = t.ok && ipcaOk ? (1 + t.v) / (1 + tirIpca) - 1 : null;
         CA.fvCdi = fvCdi; CA.difCdi = CA.atual - fvCdi; CA.dias = periodo; CA.difTxt = (CA.difCdi < 0 ? '-' : '') + brl0(Math.abs(CA.difCdi));
         if (CA.tirOk && CA.cdiOk && CA.tir < CA.tirCdi) CA.tirRuim = true;
-        if (periodo < 180) CA.nota = 'Menos de 6 meses: a taxa ao ano oscila muito; olhe com cautela.';
+        // v0.69: com menos de 6 meses a taxa ao ano exagera (61 dias de −9% viram −43% a.a.): mostra a variação do período
+        // (a mesma TIR, sem anualizar). CA.tir continua ao ano para quem compara.
+        const doPer = (r) => Math.pow(1 + r, periodo / 365) - 1;
+        CA.curto = periodo < 180;
+        if (CA.curto && t.ok) { CA.tirPer = doPer(t.v); CA.cdiPer = cdiOk ? doPer(tirCdi) : null; CA.ipcaPer = ipcaOk ? doPer(tirIpca) : null; CA.realPer = CA.real !== null ? doPer(CA.real) : null; }
+        if (CA.curto) CA.nota = 'Menos de 6 meses: mostrando a variação do período (' + Math.round(periodo) + ' dias), não a taxa ao ano, que oscila muito' + (t.ok ? ' (seria ' + pc(t.v, 1) + ' a.a.)' : '') + '.';
         if (!t.ok) { CA.txt = SEM; CA.det = 'não deu para calcular a TIR'; CA.alerta = false; }
-        else {
+        else if (CA.curto) {
+          CA.txt = pc(CA.tirPer, 1) + ' em ' + Math.round(periodo) + ' dias';
+          if (cdiOk) { CA.det = 'CDI ' + pc(CA.cdiPer, 1) + ' no período'; CA.alerta = t.v < tirCdi; } else { CA.det = 'CDI sem dados'; CA.alerta = false; }
+          if (ipcaOk) CA.det += '  ·  real ' + pc(CA.realPer, 1);
+        } else {
           CA.txt = 'TIR ' + pc(t.v, 1) + ' a.a.';
           if (cdiOk) { CA.det = 'CDI ' + pc(tirCdi, 1); CA.alerta = t.v < tirCdi; } else { CA.det = 'CDI sem dados'; CA.alerta = false; }
           if (ipcaOk) CA.det += '  ·  real ' + pc(CA.real, 1);
@@ -8873,7 +8995,7 @@ window.VERSAO_APP = 'v0.69 · 14/12 11:23';
       { id: 'reserva', rot: 'Reserva', big: R.temRes && R.custoEss > 0 ? n1(R.mesesRes) + ' meses' : '—', sub: 'meta ' + Math.round(S.meta), al: !!R.alerta, f: R.mesesRes / S.meta, neutro: !R.temRes },
       { id: 'parcelas', rot: 'Parcelas', big: PA.pctPico >= 0 ? Math.round(PA.pctProx * 100) + '% da renda' : '—', sub: PA.pctPico >= 0 ? 'pico ' + Math.round(PA.pctPico * 100) + '%' : 'sem renda', al: !!PA.alerta, f: PA.pctPico / PA.limite, neutro: PA.pctPico < 0 },
       { id: 'estilo', rot: 'Estilo de vida', big: EV.ok ? 'custo ' + sg(EV.vc) : '—', sub: EV.ok ? 'renda ' + sg(EV.vr) : 'poucos meses', al: !!EV.alerta, f: EV.pc1 || 0, neutro: !EV.ok },
-      { id: 'carteira', rot: 'Carteira', big: CA.tirOk ? p1(CA.tir) + ' a.a.' : '—', sub: CA.tirOk && CA.cdiOk ? 'CDI ' + p1(CA.tirCdi) : 'sem medição', al: !!CA.alerta, f: CA.tirOk && CA.cdiOk && CA.tirCdi > 0 ? CA.tir / CA.tirCdi : 0, neutro: !CA.tirOk },
+      { id: 'carteira', rot: 'Carteira', big: CA.tirOk ? (CA.curto ? p1(CA.tirPer) + ' em ' + Math.round(CA.dias) + 'd' : p1(CA.tir) + ' a.a.') : '—', sub: CA.tirOk && CA.cdiOk ? 'CDI ' + p1(CA.curto ? CA.cdiPer : CA.tirCdi) : 'sem medição', al: !!CA.alerta, f: CA.tirOk && CA.cdiOk && CA.tirCdi > 0 ? CA.tir / CA.tirCdi : 0, neutro: !CA.tirOk },
       { id: 'poupanca', rot: 'Poupança', big: PO.ok ? Math.round(PO.taxaInv * 100) + '% investido' : '—', sub: 'regra 25%', al: PO.ok && PO.taxaInv < 0.25, f: PO.ok ? PO.taxaInv / 0.25 : 0, neutro: !PO.ok },
       { id: 'liberdade', rot: 'Liberdade', big: l4 ? Math.round(l4.pct * 100) + '% da meta' : '—', sub: l4 && typeof l4.anos === 'number' ? n1(l4.anos) + ' anos' : 'a 4%', al: false, f: l4 ? l4.pct : 0, neutro: !l4 },
       { id: 'cdi', rot: 'CDI', big: CD.cdi > 0 ? p2(CD.cdi) : '—', sub: 'sua caixinha ' + Math.round(CD.pct) + '%', al: false, f: 0, neutro: true, mid: '%' }
@@ -8914,9 +9036,11 @@ window.VERSAO_APP = 'v0.69 · 14/12 11:23';
     const CA = S.carteira;
     if (!S.temCarteira) return vazio(C.esc(CA.sem));
     if (!CA.tirOk) return vazio(C.esc(CA.nota || 'Sem dados para medir a TIR.') + ' <a href="#" data-sa="cfg">Abrir premissas</a>');
-    const bs = [['Sua carteira', CA.tir, 'var(--acento)'], CA.cdiOk ? ['CDI', CA.tirCdi, 'var(--sub)'] : null, CA.ipcaOk ? ['IPCA', CA.tirIpca, 'var(--aviso)'] : null].filter(Boolean), mx = Math.max(...bs.map((x) => Math.abs(x[1])), 0.01) * 1.1;
-    let h = bs.map(([r, v, c], i) => barraH(r, Math.abs(v) / mx, v < 0 ? 'var(--ruim)' : c, p1(v), r + ' · ' + p1(v) + ' ao ano', i)).join('');
-    h += `<div class="sh-ms">${CA.real !== null ? mini('Real (acima da inflação)', p1(CA.real), CA.real < 0 ? 'ruim' : 'ok') : ''}${mini('Ganho', r0(CA.ganho))}${mini('Valor hoje', r0(CA.atual))}${CA.cdiOk ? mini('Vs. tudo no CDI', (CA.difCdi < 0 ? '−' : '+') + r0(Math.abs(CA.difCdi)).replace('−', ''), CA.difCdi < 0 ? 'ruim' : 'ok') : ''}</div>`;
+    const cu = !!CA.curto, quando = cu ? ' no período' : ' ao ano';   // v0.69: menos de 6 meses = variação do período
+    const bs = [['Sua carteira', cu ? CA.tirPer : CA.tir, 'var(--acento)'], CA.cdiOk ? ['CDI', cu ? CA.cdiPer : CA.tirCdi, 'var(--sub)'] : null, CA.ipcaOk ? ['IPCA', cu ? CA.ipcaPer : CA.tirIpca, 'var(--aviso)'] : null].filter(Boolean), mx = Math.max(...bs.map((x) => Math.abs(x[1])), 0.01) * 1.1;
+    let h = bs.map(([r, v, c], i) => barraH(r, Math.abs(v) / mx, v < 0 ? 'var(--ruim)' : c, p1(v), r + ' · ' + p1(v) + quando, i)).join('');
+    const realV = cu ? CA.realPer : CA.real;
+    h += `<div class="sh-ms">${realV !== null && realV !== undefined ? mini('Real (acima da inflação)', p1(realV), realV < 0 ? 'ruim' : 'ok') : ''}${mini('Ganho', r0(CA.ganho))}${mini('Valor hoje', r0(CA.atual))}${CA.cdiOk ? mini('Vs. tudo no CDI', (CA.difCdi < 0 ? '−' : '+') + r0(Math.abs(CA.difCdi)).replace('−', ''), CA.difCdi < 0 ? 'ruim' : 'ok') : ''}</div>`;
     return h + (CA.nota ? `<p class="sh-nota">${C.esc(CA.nota)}</p>` : '');
   }
   function detPoupanca(C, S) {
@@ -9337,7 +9461,7 @@ window.VERSAO_APP = 'v0.69 · 14/12 11:23';
     let mIni = somaMes(mesAtual, -(MAX_MESES - 1)); if (mIni < MES_INICIO) mIni = MES_INICIO;
     const meses = []; for (let m = mIni; m <= mesAtual; m = somaMes(m, 1)) meses.push(m);
     const g = gastoPorDia(res.base, hoje, mIni, mesAtual, opt.comVir === true);
-    const somaDia = new Array(32).fill(0), nDia = new Array(32).fill(0), somaSem = [0, 0, 0, 0], somaDow = new Array(7).fill(0);
+    const somaDia = new Array(32).fill(0), nDia = new Array(32).fill(0), somaSem = [0, 0, 0, 0], diasSem = [0, 0, 0, 0], somaDow = new Array(7).fill(0);
     let totalFechado = 0, nFechados = 0;
     const linhas = meses.map((m) => {
       const n = diasNoMes(m), dias = new Array(32).fill(null); let total = 0;
@@ -9346,7 +9470,7 @@ window.VERSAO_APP = 'v0.69 · 14/12 11:23';
         dias[d] = v; total += v;
         if (m < mesAtual) {
           somaDia[d] += v; nDia[d]++;
-          somaSem[d <= 7 ? 0 : d <= 14 ? 1 : d <= 21 ? 2 : 3] += v;
+          const s = d <= 7 ? 0 : d <= 14 ? 1 : d <= 21 ? 2 : 3; somaSem[s] += v; diasSem[s]++;
           somaDow[dowSeg(k) - 1] += v; totalFechado += v;
         }
       }
@@ -9354,10 +9478,14 @@ window.VERSAO_APP = 'v0.69 · 14/12 11:23';
       return { mes: m, andamento: m === mesAtual, dias, total, totalArred: roundXL(total) };
     });
     const media = new Array(32).fill(null);
-    for (let d = 1; d <= 31; d++) if (nDia[d] > 0) media[d] = roundXL(somaDia[d] / nDia[d]);
+    // v0.69: cada dia é dividido por todos os meses fechados (o dia 31 que não existe num mês conta 0), para a linha
+    // "Média" somar a média do mês
+    for (let d = 1; d <= 31; d++) if (nDia[d] > 0) media[d] = roundXL(somaDia[d] / nFechados);
     return {
       meses: linhas, media, mediaTotal: nFechados > 0 ? roundXL(totalFechado / nFechados) : null, nFechados, totalFechado,
-      semana: SEMANAS.map((r, i) => ({ rot: r, rs: nFechados > 0 ? somaSem[i] / nFechados : null, pct: totalFechado !== 0 ? somaSem[i] / totalFechado : null })),
+      // v0.69: o bloco "22 ao fim" tem 7 a 10 dias; rsDia (R$ por dia) compara blocos de tamanhos diferentes de forma justa
+      semana: SEMANAS.map((r, i) => ({ rot: r, rs: nFechados > 0 ? somaSem[i] / nFechados : null, pct: totalFechado !== 0 ? somaSem[i] / totalFechado : null,
+        dias: nFechados > 0 ? diasSem[i] / nFechados : null, rsDia: diasSem[i] > 0 ? somaSem[i] / diasSem[i] : null })),
       dow: DOWS.map((r, i) => ({ rot: r, rs: nFechados > 0 ? somaDow[i] / nFechados : null, pct: totalFechado !== 0 ? somaDow[i] / totalFechado : null })),
       itens: g.itens,
     };
@@ -9788,12 +9916,12 @@ window.VERSAO_APP = 'v0.69 · 14/12 11:23';
     const G = Mc().grade(E.res, E.hoje), nm = (k) => C.mesCurto(k), ks = G.meses.map((l) => l.mes);
     if (!ks.includes(est.calorMes)) est.calorMes = ks[ks.length - 1];
     const gear = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>';
-    const mx = (l) => l.reduce((m, x, i) => ((x.rs || 0) > (l[m].rs || 0) ? i : m), 0), id = mx(G.dow), is = mx(G.semana), SEM = ['1 a 7', '8 a 14', '15 a 21', '22+'];
+    const mx = (l, k) => l.reduce((m, x, i) => ((x[k || 'rs'] || 0) > (l[m][k || 'rs'] || 0) ? i : m), 0), id = mx(G.dow), is = mx(G.semana, 'rsDia'), SEM = ['1 a 7', '8 a 14', '15 a 21', '22+'];
     let h = `<div class="sl"><div class="sh-top"><h1 class="sl-t">Mapa de calor</h1><button class="sh-gear ${est.calorCfg ? 'on' : ''}" data-an="calor:cfg" aria-label="Configurar">${gear}</button></div>`;
     if (est.calorCfg) h += `<section class="sh-cfg"><div class="sh-ct"><b>Escala de cor</b><button class="sh-x" data-an="calor:cfg" aria-label="Fechar">×</button></div><div class="ex-vis" style="margin-top:8px"><button data-an="calor:esc:hist" class="${est.calorEsc === 'hist' ? 'ativo' : ''}">Histórico</button><button data-an="calor:esc:mes" class="${est.calorEsc === 'mes' ? 'ativo' : ''}">Mês</button></div><p class="sh-nota" style="margin-top:8px">Histórico: o mesmo padrão de cor em todos os meses (dia caro = P95 dos 12 meses). Mês: o maior dia do mês vira a cor mais forte. Vale no Calendário.</p></section>`;
     h += `<section class="lb-hero mh-top"><div class="mh-k"><small>Média por mês</small><b>${G.mediaTotal === null ? '–' : brl(G.mediaTotal)}</b><span>${G.nFechados} ${G.nFechados === 1 ? 'mês fechado' : 'meses fechados'}</span></div>
       <div class="mh-k" data-tip="Dia da semana que mais pesa no consumo"><small>Dia mais caro</small><b>${esc(G.dow[id].rot)}</b><span>${pct0(G.dow[id].pct)} do gasto</span></div>
-      <div class="mh-k" data-tip="Parte do mês em que o consumo se concentra"><small>Fase mais cara</small><b>Dias ${SEM[is]}</b><span>${pct0(G.semana[is].pct)} do gasto</span></div></section>`;
+      <div class="mh-k" data-tip="Parte do mês com mais gasto por dia (o bloco do dia 22 ao fim tem 7 a 10 dias)"><small>Fase mais cara</small><b>Dias ${SEM[is]}</b><span>${pct0(G.semana[is].pct)} do gasto</span></div></section>`;
     const ABAS = [['cal', 'Calendário'], ['meses', 'Meses'], ['pad', 'Padrões']];
     h += `<section class="sh-det"><div class="ex-vis lb-abas">${ABAS.map(([k, t]) => `<button class="${est.calorAba === k ? 'ativo' : ''}" data-an="calor:aba:${k}">${t}</button>`).join('')}</div>`;
     if (est.calorAba === 'cal') {
@@ -9825,8 +9953,8 @@ window.VERSAO_APP = 'v0.69 · 14/12 11:23';
       h += `<b class="mh-tot mh-med">${G.mediaTotal === null ? '' : G.mediaTotal.toLocaleString('pt-BR')}</b></div><p class="sh-nota">* mês em andamento (fora da média). Toque num dia para ver as compras, ou no mês para abrir o calendário.</p>`;
       if (est.calorSel) h += detalheDia(C, est.calorSel);
     } else {
-      const col = (tit, l, rot, hl) => { const m = Math.max(...l.map((x) => x.rs || 0), 1); return `<div><div class="sh-dt"><h2>${tit}</h2></div><div class="mh-bars">${l.map((x, i) => `<div class="mh-b ${i === hl ? 'max' : ''}" data-tip="<b>${esc(x.rot)}</b><br>${x.rs === null ? 'sem dado' : brl(x.rs) + ' por mês · ' + pct0(x.pct)}">${'<em>' + (x.rs === null ? '–' : Math.round(x.rs)) + '</em>'}<div class="mh-bt"><i style="height:${(x.rs || 0) / m * 100}%;animation-delay:${i * 60}ms"></i></div><span>${rot[i]}</span></div>`).join('')}</div></div>`; };
-      h += `<div class="lb-duo">${col('Dia da semana', G.dow, G.dow.map((x) => x.rot.slice(0, 3)), id)}${col('Semana do mês', G.semana, ['1–7', '8–14', '15–21', '22+'], is)}</div><p class="sh-nota">R$ por mês, média dos meses fechados (${G.nFechados}).</p>`;
+      const col = (tit, l, rot, hl) => { const m = Math.max(...l.map((x) => x.rs || 0), 1); return `<div><div class="sh-dt"><h2>${tit}</h2></div><div class="mh-bars">${l.map((x, i) => `<div class="mh-b ${i === hl ? 'max' : ''}" data-tip="<b>${esc(x.rot)}</b><br>${x.rs === null ? 'sem dado' : brl(x.rs) + ' por mês · ' + pct0(x.pct) + (x.rsDia != null ? ' · ' + brl(x.rsDia) + ' por dia (' + String(Math.round(x.dias * 10) / 10).replace('.', ',') + ' dias)' : '')}">${'<em>' + (x.rs === null ? '–' : Math.round(x.rs)) + '</em>'}<div class="mh-bt"><i style="height:${(x.rs || 0) / m * 100}%;animation-delay:${i * 60}ms"></i></div><span>${rot[i]}</span></div>`).join('')}</div></div>`; };
+      h += `<div class="lb-duo">${col('Dia da semana', G.dow, G.dow.map((x) => x.rot.slice(0, 3)), id)}${col('Semana do mês', G.semana, ['1–7', '8–14', '15–21', '22+'], is)}</div><p class="sh-nota">R$ por mês, média dos meses fechados (${G.nFechados}). O bloco 22+ tem 7 a 10 dias: compare pelo R$ por dia (na dica).</p>`;
     }
     return h + '</section></div>';
   }
@@ -9857,7 +9985,7 @@ window.VERSAO_APP = 'v0.69 · 14/12 11:23';
       <div class="cal7 cal8">${DOW3.map((d) => `<div class="cab">${d.toUpperCase()}</div>`).join('')}<div class="cab sem-cab">Semana</div>${'<div></div>'.repeat(cal.desloc)}`;
     // 8ª coluna: soma da semana (só os dias deste mês); a semana mais cara do mês fica marcada (v0.65)
     const sem = []; let sv = 0, sp = 0, sd = [];
-    cal.dias.forEach((x, i) => { sv += x.v; sp += x.v === 0 ? x.vir : 0; sd.push(x.d); if (x.dow === 7 || i === cal.dias.length - 1) { sem.push({ v: sv, p: sp, de: sd[0], ate: sd[sd.length - 1], fim: x.dow }); sv = 0; sp = 0; sd = []; } });
+    cal.dias.forEach((x, i) => { sv += x.v; sp += x.vir || 0; sd.push(x.d); if (x.dow === 7 || i === cal.dias.length - 1) { sem.push({ v: sv, p: sp, de: sd[0], ate: sd[sd.length - 1], fim: x.dow }); sv = 0; sp = 0; sd = []; } });
     const semMax = Math.max(...sem.map((q) => q.v), 0.01);
     const celSem = (q) => `<div class="sem${q.v >= semMax - 0.005 && q.v > 0 ? ' top' : ''}" data-tip="${esc(`Dias ${q.de} a ${q.ate}: ${rs2(q.v)}${q.p > 0 ? ' · previsto ' + rs2(q.p) : ''}${q.v >= semMax - 0.005 && q.v > 0 ? ' · semana mais cara do mês' : ''}`)}"><b>${q.v > 0.005 ? 'R$ ' + Math.round(q.v) : q.v < -0.005 ? '−R$ ' + Math.round(-q.v) : '–'}</b>${q.v >= semMax - 0.005 && q.v > 0 ? '<small>maior</small>' : ''}</div>`;
     let si = 0;
@@ -10258,7 +10386,8 @@ window.VERSAO_APP = 'v0.69 · 14/12 11:23';
 
     return { mesIni, mesFim, mesMeio, nMeses, total, qtd, pendQ, pendV, semQ, semV,
       kpis: { mediaMes: safeDiv(total, nMeses), essencialMes: safeDiv(get(nTot, NAT.ESSENCIAL), nMeses), escolhaMes: safeDiv(get(nTot, NAT.ESCOLHA), nMeses) },
-      grupos, nTopG, pareto, nCorteD: nCorte, nDesc: dsTot.size, naturezas, faixas, semGrupo,
+      // v0.69: as faixas contam só as compras (valores positivos); reembolsos = o que separa a base delas do total líquido
+      grupos, nTopG, pareto, nCorteD: nCorte, nDesc: dsTot.size, naturezas, faixas, faixasBase: somaFx, reembolsos: Math.max(0, somaFx - total), semGrupo,
       planoRealizado: planoRealizado(dados, res, hoje), carro: carro(dados, res, hoje) };
   }
 
@@ -10266,13 +10395,14 @@ window.VERSAO_APP = 'v0.69 · 14/12 11:23';
   function planoRealizado(dados, res, hoje) {
     const meses = [...new Set((dados.planoCongelado || []).map((p) => p.mes))].sort().slice(-12).reverse();   // como a aba: mais recente primeiro
     const linhas = ['Investir', 'Caixinhas', 'Fixos', 'Essencial', 'Escolha'];
-    const g = {}; res.distribuicao.forEach((x) => { const k = x.mes + '|' + x.orcamento; g[k] = (g[k] || 0) + x.valor; });   // GasteiPorMesLinha
+    // v0.69: o gasto de cada linha e o total vêm do próprio Orçamento do mês (o que a caixinha pagou volta para
+    // a linha Caixinhas), para as duas telas mostrarem os mesmos números.
     return meses.map((mes) => {
-      const o = res.orcamento(mes), val = (l) => g[mes + '|' + l] || 0;
+      const o = res.orcamento(mes);
       const rs = linhas.map((l) => (o.linhas.find((x) => x.linha === l) || {}));
-      const totPlano = rs.reduce((s, x) => s + (x.plano || 0), 0), totGasto = val('Pendente') + linhas.reduce((s, l) => s + val(l), 0);
+      const totPlano = rs.reduce((s, x) => s + (x.plano || 0), 0), totGasto = o.total;
       return { mes, atual: mes === hoje.slice(0, 7), plano: totPlano, gastei: totGasto, dif: totGasto - totPlano,
-        pcts: linhas.map((l, i) => (rs[i].plano > 0 ? val(l) / rs[i].plano : null)) };
+        pcts: linhas.map((l, i) => (rs[i].plano > 0 ? (rs[i].gastei || 0) / rs[i].plano : null)) };
     });
   }
 
@@ -10518,7 +10648,7 @@ window.VERSAO_APP = 'v0.69 · 14/12 11:23';
   function vNat(C, e) {
     const esc = C.esc, tot = e.naturezas.reduce((a, x) => a + x.mes, 0) || 1, fmx = Math.max(...e.faixas.map((x) => x.total), 1);
     let h = `<div class="sh-dt"><h2>Natureza</h2></div><div class="es-nat">${e.naturezas.map((x, i) => `<div class="es-nc" style="animation-delay:${i * 60}ms" data-tip="${esc(x.dica)}"><i style="background:${COR_N[x.natureza] || PAL[i % PAL.length]}"></i><span>${esc(x.natureza)}</span><b>${n0(x.mes)}</b><small>${p0(x.pct)}${x.dica ? ' · ' + esc(x.dica) : ''}</small></div>`).join('')}</div>`;
-    h += `<div class="sh-dt" style="margin-top:6px"><h2>Tamanho dos gastos</h2><span class="sh-chip">% do valor</span></div><div class="es-gl">${e.faixas.map((x, i) => `<div class="es-g top" style="animation-delay:${i * 40}ms" data-tip="<b>${esc(x.faixa)}</b><br>${x.qtd} lançamentos · R$ ${n0(x.total)}"><span class="es-n">${esc(x.faixa)}</span><div class="es-b" style="width:${x.total / fmx * 100}%"><i class="ess" style="flex:1"></i></div><em>${p0(x.pct)}</em><u>${x.qtd}×</u></div>`).join('')}</div>`;
+    h += `<div class="sh-dt" style="margin-top:6px"><h2>Tamanho dos gastos</h2><span class="sh-chip"${e.reembolsos >= 0.5 ? ` data-tip="${esc('Só as compras: R$ ' + n0(e.faixasBase / e.nMeses) + '/mês, antes de R$ ' + n0(e.reembolsos / e.nMeses) + '/mês de reembolsos. O total da tela é o líquido.')}"` : ''}>% das compras${e.reembolsos >= 0.5 ? ' (sem reembolsos)' : ''}</span></div><div class="es-gl">${e.faixas.map((x, i) => `<div class="es-g top" style="animation-delay:${i * 40}ms" data-tip="<b>${esc(x.faixa)}</b><br>${x.qtd} lançamentos · R$ ${n0(x.total)}"><span class="es-n">${esc(x.faixa)}</span><div class="es-b" style="width:${x.total / fmx * 100}%"><i class="ess" style="flex:1"></i></div><em>${p0(x.pct)}</em><u>${x.qtd}×</u></div>`).join('')}</div>`;
     return h;
   }
 
@@ -10912,6 +11042,7 @@ window.VERSAO_APP = 'v0.69 · 14/12 11:23';
     const info = P.bt ? ` data-tip="${C.esc('Teste no passado: erro médio ' + rs(P.bt.mae) + ' (o ingênuo erraria ' + rs(P.bt.maeIngenuo) + '); ' + Math.round(P.bt.dentro * 100) + '% dos pontos caíram dentro da faixa.')}"` : '';
     return `<div class="ex-cab"><div><h2>Próximos 12 meses</h2></div><div class="ex-vis">${[['acum', 'Acumulado'], ['mensal', 'Sobra por mês'], ['compr', 'Compromissos']].map(([k, t]) => `<button class="${st.vis === k ? 'ativo' : ''}" data-pj="${k}">${t}</button>`).join('')}</div></div>
       <div class="pj12-kpis">${kp('Em ' + m3(u.mes), rs(u.acuP50), 'faixa ' + rs(u.acuP10) + ' a ' + rs(u.acuP90), u.acuP50 < 0 ? 'ruim' : 'ok')}${kp('Sobra mediana', rs(T.reduce((a, l) => a + l.sobraP50, 0) / T.length) + '/mês', neg ? neg + (neg === 1 ? ' mês no vermelho' : ' meses no vermelho') : 'nenhum mês no vermelho', neg ? 'ruim' : '')}${P.podeP25 > 0 ? kp('Pode gastar a mais', rs(P.podeP25), 'ou ' + rs(P.podeMes) + ' por mês') : ''}</div>
+      ${P.tipicoMeses ? `<p class="sh-nota">Consumo do dia a dia: típico ${rs(P.consumoMediana)}/mês (média dos cenários ${rs(P.consumoMedia)}), a partir de ${C.esc(P.tipicoMeses)}.</p>` : ''}
       <div class="pv-g pj12-g" data-pjg${info}></div><div class="legenda pv-leg">${st.vis === 'compr' ? COR.map((c) => `<span><i class="lg-l" style="background:${c[2]};height:8px"></i>${c[1]}</span>`).join('') + '<span><i class="lg-l" style="background:var(--txt)"></i>renda</span>' : '<span><i class="lg-l" style="background:var(--acento)"></i>mediana</span><span><i class="lg-l" style="background:var(--acento);opacity:.3;height:8px"></i>faixa provável (P10 a P90)</span>'}</div>
       <img class="pp-gancho" alt="" src="${GIF}" onload="TelaProjecao.depois()">`;
   }
@@ -11203,15 +11334,24 @@ window.VERSAO_APP = 'v0.69 · 14/12 11:23';
       const lib = d.adicionado ? iso(dia(d.adicionado) + esperaDias(dados, +d.valor || 0)) : '';
       const sit = d.decisao ? d.decisao : (!lib ? 'Esperando' : hoje >= lib ? 'Liberado' : 'Esperando');
       const faltam = sit === 'Esperando' && lib ? Math.round(dia(lib) - dia(hoje)) : null;
-      let cabe = '';
-      if (sit !== 'Comprado' && sit !== 'Desisti') {
-        const cab = !sobra ? '' : (+d.valor <= sobra ? 'cabe' : 'falta R$ ' + Math.round(d.valor - sobra));
-        const hh = d.valor > 0 && vh > 0 ? Math.round(d.valor / vh) + ' h de trabalho' : '';
-        cabe = cab === '' ? hh : hh === '' ? cab : cab + ' · ' + hh;
-      }
       const ordem = (SIT.indexOf(sit) + 1 || 5) * 1e7 + ((PRI.indexOf(d.prioridade) + 1) || 4) * 1e6 + (lib ? dia(lib) - 40000 : 999999);
-      return { i, ...d, liberado: lib, situacao: sit, faltam, cabe, ordem };
+      return { i, ...d, liberado: lib, situacao: sit, faltam, cabe: '', ordem };
     }).sort((a, b) => a.ordem - b.ordem);
+    // v0.69: "cabe" soma os desejos em aberto na ordem da lista (liberados primeiro, por prioridade): dois de R$ 300
+    // não cabem os dois numa sobra de R$ 500. O que cabe sozinho mas não junto com os de cima diz quanto falta junto.
+    let usado = 0;
+    linhas.forEach((l) => {
+      if (l.situacao === 'Comprado' || l.situacao === 'Desisti') return;
+      const v = +l.valor || 0;
+      let cab = '';
+      if (sobra) {
+        if (usado + v <= sobra) { cab = 'cabe'; usado += v; }
+        else if (v <= sobra) cab = 'cabe sozinho · junto falta R$ ' + Math.round(usado + v - sobra);
+        else cab = 'falta R$ ' + Math.round(v - sobra);
+      }
+      const hh = v > 0 && vh > 0 ? Math.round(v / vh) + ' h de trabalho' : '';
+      l.cabe = cab === '' ? hh : hh === '' ? cab : cab + ' · ' + hh;
+    });
     const soma = (s) => linhas.filter((l) => l.situacao === s).reduce((t, l) => t + (+l.valor || 0), 0);
     return { linhas, sobra, nEsperando: linhas.filter((l) => l.situacao === 'Esperando').length, nLiberados: linhas.filter((l) => l.situacao === 'Liberado').length, valLiberados: Math.round(soma('Liberado')), economizado: Math.round(soma('Desisti')) };
   }
@@ -12269,8 +12409,8 @@ window.VERSAO_APP = 'v0.69 · 14/12 11:23';
     const pend = (cv.pendAss || 0) + (cv.pendCx || 0);
     let h = `<div class="sl"><div class="sh-top"><h1 class="sl-t">Custo de vida</h1><button class="sh-gear ${st.cfg ? 'on' : ''}" data-cv="cfg" aria-label="Período">${GEAR}</button></div>`;
     if (st.msg) h += `<div class="msg">${esc(st.msg)}</div>`;
-    if (st.cfg) h += `<section class="sh-cfg"><div class="sh-ct"><b>Período</b><button class="sh-x" data-cv="cfg" aria-label="Fechar">×</button></div><div class="cv-step"><button data-cv="meses:-1" aria-label="Menos um mês">−</button><b>${n}</b><button data-cv="meses:1" aria-label="Mais um mês">+</button><span>${n === 1 ? 'mês' : 'meses'} (${esc(cv.periodo)})</span></div><p class="sh-nota">Consumo médio dos últimos meses completos; assinaturas e parcelas entram pelos próximos meses.</p></section>`;
-    h += `<section class="lb-hero cv-hero"><div class="lb-nums"><div class="lb-em"><small>Custo de vida · por mês</small><b>${rs(vida)}</b></div>
+    if (st.cfg) h += `<section class="sh-cfg"><div class="sh-ct"><b>Período</b><button class="sh-x" data-cv="cfg" aria-label="Fechar">×</button></div><div class="cv-step"><button data-cv="meses:-1" aria-label="Menos um mês">−</button><b>${cv.mesesPedidos || n}</b><button data-cv="meses:1" aria-label="Mais um mês">+</button><span>${(cv.mesesPedidos || n) === 1 ? 'mês' : 'meses'} (${esc(cv.mesesTxt || cv.periodo)})</span></div><p class="sh-nota">Consumo típico dos últimos meses completos (a mediana; os meses recentes pesam mais); assinaturas e parcelas entram pelos próximos meses.</p></section>`;
+    h += `<section class="lb-hero cv-hero"><div class="lb-nums"><div class="lb-em"><small>Custo de vida · por mês</small><b>${rs(vida)}</b>${cv.mesesTxt ? `<span>consumo típico de ${esc(cv.mesesTxt)}</span>` : ''}</div>
       <div class="sh-comp es-comp"><i style="flex:${minimo};background:var(--acento)" data-tip="Mínimo · ${rs(minimo)}"></i><i style="flex:${basico - minimo};background:var(--aviso);animation-delay:.1s" data-tip="Básico · ${rs(basico)}"></i><i style="flex:${vida - basico};background:color-mix(in srgb, var(--txt) 38%, var(--card));animation-delay:.2s" data-tip="Vida · ${rs(vida)}"></i></div>
       <div class="cv-3"><div data-tip="Só o essencial"><i style="background:var(--acento)"></i><small>Mínimo</small><b>${nf.format(minimo)}</b><em>${(minimo / tot * 100).toFixed(0)}%</em></div><div data-tip="Essencial + parte das escolhas"><i style="background:var(--aviso)"></i><small>Básico</small><b>${nf.format(basico)}</b><em>${(basico / tot * 100).toFixed(0)}%</em></div><div data-tip="Tudo que você gasta no dia a dia"><i style="background:color-mix(in srgb, var(--txt) 38%, var(--card))"></i><small>Vida</small><b>${nf.format(vida)}</b><em>100%</em></div></div>
       ${pend ? `<div class="es-pend"><span class="vr-chip e1"><b>${pend}</b> sem classificar · toque abaixo</span></div>` : ''}</div></section>`;
@@ -13035,10 +13175,12 @@ window.VERSAO_APP = 'v0.69 · 14/12 11:23';
     const esc = C.esc, soma = {}, cont = {};
     TIPOS.forEach((x) => { soma[x.k] = 0; cont[x.k] = 0; });
     itens.forEach((it) => { soma[it.tp] += it.g.valor; cont[it.tp]++; });
-    const pos = TIPOS.map((x) => Math.max(0, soma[x.k])), tot = pos.reduce((a, b) => a + b, 0) || 1;
+    // v0.69: o que a caixinha pagou fica fora da barra (o dinheiro já saiu como aporte na caixinha; somar os dois contava duas vezes)
+    const FORA = { pagocx: true };
+    const pos = TIPOS.map((x) => (FORA[x.k] ? 0 : Math.max(0, soma[x.k]))), tot = pos.reduce((a, b) => a + b, 0) || 1;
     const barra = TIPOS.map((x, i) => (pos[i] > 0.5 ? `<i style="flex:${pos[i]};background:${x.cor};--i:${i}" data-tip="${esc(`<strong>${x.t}</strong><div>${rs2(soma[x.k])}<b>${Math.round(pos[i] / tot * 100)}%</b></div><div>${cont[x.k]} lançamento${cont[x.k] === 1 ? '' : 's'}</div>`)}"></i>` : '')).join('');
     const chips = `<button class="ex-ch${filtro === 'tudo' ? ' ativo' : ''}" style="--tp:var(--txt)" data-filtro="tudo"><span class="ex-chn">Tudo</span><b>${itens.length}</b></button>` + TIPOS.filter((x) => cont[x.k] || filtro === x.k).map((x) =>
-      `<button class="ex-ch${filtro === x.k ? ' ativo' : ''}" style="--tp:${x.cor}" data-filtro="${x.k}"><span class="ex-chi">${x.ic}</span><span class="ex-chn">${x.t}</span><b>${rs0(soma[x.k])}</b><em>${cont[x.k]}</em></button>`).join('');
+      `<button class="ex-ch${filtro === x.k ? ' ativo' : ''}" style="--tp:${x.cor}" data-filtro="${x.k}"${FORA[x.k] ? ' title="Fora da barra: o dinheiro já saiu como aporte na caixinha"' : ''}><span class="ex-chi">${x.ic}</span><span class="ex-chn">${x.t}</span><b>${rs0(soma[x.k])}</b><em>${cont[x.k]}</em></button>`).join('');
     return `<div class="ex-comp"><div class="ex-barra">${barra || '<i style="flex:1;background:var(--fio)"></i>'}</div><div class="ex-chs">${chips}</div></div>`;
   }
 
@@ -13142,7 +13284,7 @@ window.VERSAO_APP = 'v0.69 · 14/12 11:23';
 
   function html(C) { return C.E.lista === 'renda' ? renda(C) : gastos(C); }
 
-  const api = { html, tipoDe, obsLimpa, parcelaDe, TIPOS };
+  const api = { html, tipoDe, obsLimpa, parcelaDe, TIPOS, faixa };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.TelaExtrato = api;
 })(typeof window !== 'undefined' ? window : globalThis);
 
@@ -14598,6 +14740,8 @@ window.VERSAO_APP = 'v0.69 · 14/12 11:23';
   function nomeVoltar() { const v = voltarPara(); return TITULOS[v] || 'Voltar'; }
 
   // ---------- grupos das seções (hubs) ----------
+  // v0.69: no mês que vem, os números da cascata já descontam o resto previsto do consumo deste mês (Motor: previsto)
+  const lpVisto = (l) => (l && l.previsto ? Object.assign({}, l, l.previsto, { temPrevisto: true }) : l);
   const seguro = (f, padrao) => { try { const v = f(); return v === undefined || v === null ? padrao : v; } catch (e) { return padrao; } };
   function linhasHub(k) {
     const R = E.res, D = E.dados, mh = E.hoje.slice(0, 7);
@@ -14612,7 +14756,7 @@ window.VERSAO_APP = 'v0.69 · 14/12 11:23';
     const car = () => seguro(() => { const K = Carteira.calcular(D); return K.ok ? { v: brl(K.total), s: K.nAtivos + ' ativos em ' + K.classes.length + ' classes' } : { v: '', s: 'nenhum ativo ainda' }; }, { v: '', s: '' });
     const sau = () => seguro(() => { const S = Saude.calcular(D, R, E.hoje); return { v: '', s: S.resumo || 'reserva, parcelas, carteira × CDI', ruim: S.alerta }; }, { v: '', s: 'reserva, parcelas, carteira × CDI' });
     const lib = () => seguro(() => { const L = Liberdade.calcular(D, R, E.hoje); return { v: pct(L.pct), s: 'do caminho até viver de renda' }; }, { v: '', s: 'meta, marcos e projeção' });
-    const cv = () => seguro(() => { const c = R.custoVida(); return { v: c.meses ? brl(c.vida) : '', s: 'por mês · média de ' + c.meses + ' meses' }; }, { v: '', s: '' });
+    const cv = () => seguro(() => { const c = R.custoVida(); return { v: c.meses ? brl(c.vida) : '', s: 'por mês · típico de ' + (c.mesesTxt || c.meses + ' meses') }; }, { v: '', s: '' });
     const prev = () => seguro(() => { const c = R.ritmo.cartao; return c && c.fim ? { v: brl(c.fim.p50), s: 'consumo previsto no fim do mês' } : { v: '', s: 'fim do mês dia a dia' }; }, { v: '', s: '' });
     const proj = () => seguro(() => { const P = E.proj; return P ? { v: '', s: P.chanceDeficit >= 0.5 ? 'risco de faltar dinheiro' : 'sobra mês a mês, faixa P10–P90', ruim: P.chanceDeficit >= 0.5 } : { v: '', s: 'sobra mês a mês' }; }, { v: '', s: '' });
     const vir = () => seguro(() => { const b = TelaVirada.resumoBanner(ctxVirada()); return { v: '', s: b ? 'tem coisa para fechar' : 'fechamento e abertura do mês', ruim: !!b }; }, { v: '', s: '' });
@@ -14664,10 +14808,10 @@ window.VERSAO_APP = 'v0.69 · 14/12 11:23';
       trilho = `<div class="hero-trilho"><div class="${fim > linha ? 'passou' : ''}" style="width:${Math.min(100, linha > 0 ? fim / linha * 100 : 0).toFixed(1)}%"></div></div>`;
       rodape = `<span>Mês fechado</span><span>meta ${brl(rt.meta)}</span>`;
     } else {
-      const lp = R.painel.find((x) => x.mes === mes); if (!lp) return '';
+      const lp = lpVisto(R.painel.find((x) => x.mes === mes)); if (!lp) return '';
       const p = partes(lp.sobra); alvo = p.n;
       rot = 'Livre previsto em ' + nomeM; val = p.i; cent = ',' + p.c;
-      det = 'Mês futuro: renda ' + brl(lp.renda) + ', com o que já está lançado e previsto.';
+      det = 'Mês futuro: renda ' + brl(lp.renda) + ', com o que já está lançado e previsto' + (lp.temPrevisto ? ' (e o resto previsto de ' + nomeMes(lp.mesAnterior) + ')' : '') + '.';
     }
     return `<section class="hero"><div class="hero-rot"><span>${rot}</span>${pil}</div>
       <div class="hero-val"><span class="moeda">R$</span><span class="int" data-contar="${alvo}">${val}</span><span class="cent">${cent}</span>${por ? `<span class="por">${por}</span>` : ''}</div>
@@ -14793,7 +14937,7 @@ window.VERSAO_APP = 'v0.69 · 14/12 11:23';
   function ctxVirada() { return { abrirPlanejado, E, $, esc, brl, pct, MESES, nomeMes, mesCurto, dataBR, mudou, render }; }
   function telaPainel() {
     const R = E.res, mes = E.mes, mesHoje = E.hoje.slice(0, 7), nomeM = MESES[+mes.slice(5) - 1], atual = mes === mesHoje;
-    const lp = R.painel.find((x) => x.mes === mes);
+    const lp = lpVisto(R.painel.find((x) => x.mes === mes));
     const orc = R.orcamento(mes), tx = R.taxa(mes), rm = R.resumoMes(mes), cv = R.custoVida(), rt = R.ritmo.meses[mes];
     const pend = atual ? seguro(() => Pendencias.conferir(E.dados, R, E.hoje), null) : null, pAlerta = pend ? pend.itens.filter((x) => x.tipo !== 'ok') : [];
     const faixaPend = pAlerta.length ? `<button class="pend" data-ir="inicio"><span class="pend-n">${pAlerta.length}</span><span>${esc(pAlerta[0].txt)}${pAlerta.length > 1 ? ' e mais ' + (pAlerta.length - 1) : ''}</span>${ICN.seta}</button>` : '';
@@ -14840,13 +14984,16 @@ window.VERSAO_APP = 'v0.69 · 14/12 11:23';
       const L = [['investido', brl(tx.investido)]];
       if (tx.media !== null) L.push(['média ' + tx.meses + ' meses', pct(tx.media)]);
       if (mes >= mesHoje && rm.investidoPrevisto >= 0.5) L.push(['falta aportar', brl(rm.investidoPrevisto)]);
-      h += kpi('Investido', pct(tx.mes), L, tx.mes !== null && tx.mes < 0.25, '',
-        'Taxa de investimento = aportes do mês ÷ renda do mês. Meta: 25%. A barra vai até 50%.',
-        tx.mes !== null ? { v: tx.mes / 0.5, marca: 0.5, t: 'meta 25%', ruim: tx.mes < 0.25 } : null);
+      if (mes >= mesHoje && tx.planoPct !== null && tx.planoPct > (tx.mes || 0) + 0.005) L.push(['com o plano', pct(tx.planoPct)]);
+      // v0.69: meta do mês = % de investir das rendas do mês (pesado pelo valor); mês aberto não fica vermelho por renda que ainda vai entrar
+      const meta = tx.meta, baixo = tx.mes !== null && tx.mes < meta - 0.0005, ruimInv = baixo && mes < mesHoje;
+      h += kpi('Investido', pct(tx.mes), L, ruimInv, '',
+        'Taxa de investimento = aportes do mês ÷ renda do mês. Meta: ' + pct(meta) + (tx.metaPadrao ? ' (padrão; sem % de investir na aba Renda)' : ' (o % de investir de cada renda do mês, pesado pelo valor)') + '. A barra vai até o dobro da meta.' + (mes >= mesHoje ? ' No mês aberto, a renda prevista já conta, então a taxa sobe conforme os aportes entram.' : ''),
+        tx.mes !== null && meta > 0 ? { v: tx.mes / (2 * meta), marca: 0.5, t: 'meta ' + pct(meta), ruim: ruimInv } : null);
     }
     // custo de vida
-    h += kpi('Custo de vida', cv.meses ? brl(cv.vida) : '—', cv.meses ? [['mínimo', brl(cv.minimo)], ['básico', brl(cv.basico)], ['média de', cv.meses + (cv.meses === 1 ? ' mês' : ' meses')]] : [['', 'sem meses fechados']], false, 'custovida',
-      'Quanto custa viver como você vive hoje, por mês (média dos meses fechados: ' + (cv.periodo || '') + '). Mínimo = se fosse demitido amanhã; básico = liberdade básica. Toque para ver de onde vem.');
+    h += kpi('Custo de vida', cv.meses ? brl(cv.vida) : '—', cv.meses ? [['mínimo', brl(cv.minimo)], ['básico', brl(cv.basico)], ['típico de', cv.mesesTxt || cv.meses + (cv.meses === 1 ? ' mês' : ' meses')]] : [['', 'sem meses fechados']], false, 'custovida',
+      'Quanto custa viver como você vive hoje, por mês (consumo típico dos meses fechados: ' + (cv.mesesTxt || cv.periodo || '') + '; parcelas pelas que faltam pagar). Mínimo = se fosse demitido amanhã; básico = liberdade básica. Toque para ver de onde vem.');
     // cartões
     const S = R.cartoes;
     if (S) {
@@ -14913,9 +15060,9 @@ window.VERSAO_APP = 'v0.69 · 14/12 11:23';
       sub = [[fim <= linha ? 'abaixo da linha' : 'acima da linha', brl(Math.abs(linha - fim))], ['meta', brl(rt.meta)], ['média', brl(fim / rt.dias) + '/dia']];
       dica = 'Consumo do dia a dia no mês fechado, comparado com a linha da última fase (' + brl(linha) + '). Meta: ' + brl(rt.meta) + '.';
     } else {
-      const lp = R.painel.find((x) => x.mes === mes); if (!lp) return '';
+      const lp = lpVisto(R.painel.find((x) => x.mes === mes)); if (!lp) return '';
       rot = 'Livre previsto'; val = vv(lp.sobra); sub = [['renda', brl(lp.renda)], ['gasto previsto', brl(lp.renda - lp.sobra)]];
-      dica = 'Mês futuro: o que deve sobrar livre com o que já está lançado e previsto.';
+      dica = 'Mês futuro: o que deve sobrar livre com o que já está lançado e previsto' + (lp.temPrevisto ? ', depois do resto previsto de ' + nomeMes(lp.mesAnterior) + ' (' + brl(lp.restante) + ')' : '') + '.';
     }
     return `<div class="kpi kpi-dia clicavel" data-acao="ritmo"><div class="rot">${esc(rot)}${info(dica)}</div><div class="val">${val}</div>${typeof sub === 'string' ? sub : `<div class="kl">${sub.map(([a, b]) => `<div><span>${esc(a)}</span><b>${esc(b)}</b></div>`).join('')}</div>`}${dias}</div>`;
   }
@@ -14997,7 +15144,9 @@ window.VERSAO_APP = 'v0.69 · 14/12 11:23';
     });
     if (o.pendente) h += `<tr><td>Pendente</td><td>—</td><td>—</td><td>${brl(o.pendente)}</td><td></td><td></td></tr>`;
     h += `<tr class="total"><td>Total</td><td></td><td>${o.totalPlano ? brl(o.totalPlano) : '—'}</td><td>${brl(o.total)}</td><td>${o.totalPlano ? pct(o.total / o.totalPlano) : ''}</td><td>${pct(o.rendaPainel ? o.total / o.rendaPainel : null)}</td></tr></tbody></table></div>`;
-    h += `<div class="det" style="margin-top:6px">Renda: ${brl(o.rendaPainel)}${o.sobraPlanejada ? ' · sobra planejada ' + brl(o.sobraPlanejada) : ''}${o.pagoPorCaixinha >= 0.5 ? ' · pago pelas caixinhas: ' + brl(o.pagoPorCaixinha) : ''}</div>`;
+    // v0.69: diz de que jeito o mês foi somado (outras telas contam pela data da compra e sem o que a caixinha pagou)
+    const arrO = seguro(() => (E.res.painel.find((x) => x.mes === o.mes) || {}).arrasto || 0, 0);
+    h += `<div class="det" style="margin-top:6px">Renda: ${brl(o.rendaPainel)}${o.sobraPlanejada ? ' · sobra planejada ' + brl(o.sobraPlanejada) : ''}${o.pagoPorCaixinha >= 0.5 ? ' · Caixinhas inclui ' + brl(o.pagoPorCaixinha) + ' pagos pelas caixinhas' : ''}${arrO >= 0.5 ? ' · Essencial e Escolha incluem ' + brl(arrO) + ' de arrasto do mês anterior' : ''}</div>`;
     return h;
   }
   // Mês futuro: a cascata (waterfall vertical) no lugar do Ritmo: primeiro as receitas, depois as despesas; cada coluna flutua do saldo corrente até o novo saldo
@@ -15012,7 +15161,7 @@ window.VERSAO_APP = 'v0.69 · 14/12 11:23';
     const pon = (n, c, v) => (Math.abs(v) >= 0.5 ? (v >= 0 ? entra : sai).push({ n, c, v, k: v >= 0 ? 'in' : 'out' }) : 0);
     pon('Saldo anterior', 'Saldo ant.', lp.saldoAnterior); pon('Ajuste', 'Ajuste', lp.ajuste || 0);
     const dif = lp.disponivel - (lp.renda - lp.separado + lp.saldoAnterior + (lp.ajuste || 0));
-    pon('Ganhos e outros', 'Ganhos', dif);
+    pon('Outras entradas', 'Outras', dif);
     const parc = Math.max(0, lp.disponivel - (lp.arrasto || 0) - lp.paraConsumo), cons = lp.consumo - parc;
     if (cons >= 0.5) sai.push({ n: 'Consumo', c: 'Consumo', v: -cons, k: 'out' });
     if (parc >= 0.5) sai.push({ n: 'Parcelas', c: 'Parcelas', v: -parc, k: 'out' });
@@ -15508,7 +15657,7 @@ window.VERSAO_APP = 'v0.69 · 14/12 11:23';
     const f$ = (v) => brl(v), fp = (v) => pct(v);
     const d = $('#dlg'); d.className = '';
     d.innerHTML = `<div class="form"><h3>Caixinhas até ${esc(P.fim)} · 1.000 cenários</h3><div class="det">${esc(P.texto1)}<br>${esc(P.texto2)}</div>
-      <div class="det" style="margin-top:6px">Saldo inicial ${brl(P.s0)} (sobra do mês ${brl(P.sobraCur)} − arrasto ${brl(P.arrastoProx)} − resto previsto ${brl(P.restanteCur)}) · histórico ${P.nHist} meses (${esc(P.histIni)} a ${esc(P.histFim)})${P.planTotal >= 0.5 ? ' · inclui ' + brl(P.planTotal) + ' de gastos planejados' : ''}${P.bt ? '<br>Modelo do mês: erro médio ' + brl(P.bt.mae) + ' em ' + P.bt.n + ' meses (mês anterior: ' + brl(P.bt.maeIngenuo) + ') · faixa 10–90% acertou ' + P.bt.dentro + ' de ' + P.bt.n : ''}</div>
+      <div class="det" style="margin-top:6px">Saldo inicial ${brl(P.s0)} (sobra do mês ${brl(P.sobraCur)} − arrasto ${brl(P.arrastoProx)} − resto previsto ${brl(P.restanteCur)}) · histórico ${P.nHist} meses (${esc(P.histIni)} a ${esc(P.histFim)})${P.tipicoMeses ? ' · consumo típico ' + brl(P.tipico) + '/mês (' + esc(P.tipicoMeses) + '; média dos cenários ' + brl(P.consumoMedia) + ')' : ''}${P.planTotal >= 0.5 ? ' · inclui ' + brl(P.planTotal) + ' de gastos planejados' : ''}${P.bt ? '<br>Modelo do mês: erro médio ' + brl(P.bt.mae) + ' em ' + P.bt.n + ' meses (mês anterior: ' + brl(P.bt.maeIngenuo) + ') · faixa 10–90% acertou ' + P.bt.dentro + ' de ' + P.bt.n : ''}</div>
       <div class="rolar" style="margin-top:8px"><table><thead><tr><th></th><th>Valor</th></tr></thead><tbody>
       ${linhaCmp('A menos que o plano (mediana)', P.faltaP50, pl && pl.faltaP50, f$)}${linhaCmp('A menos que o plano (P90)', P.faltaP90, pl && pl.faltaP90, f$)}${linhaCmp('% do plano que cabe', P.pctPlano * 100, pl && pl.pctPlano * 100, (v) => nf1.format(v) + '%')}${linhaCmp('Chance de faltar dinheiro', P.chanceDeficit * 100, pl && pl.chanceDeficit * 100, (v) => nf1.format(v) + '%')}
       </tbody></table></div>
@@ -15521,8 +15670,8 @@ window.VERSAO_APP = 'v0.69 · 14/12 11:23';
     const cv = E.res.custoVida();
     const lin = (n, v) => `<div><span>${n}</span><span>${brl(v)}</span></div>`;
     const d = $('#dlg'); d.className = '';
-    d.innerHTML = `<div class="form"><h3>Custo de vida (${cv.meses} meses fechados)</h3><div class="det">${esc(cv.periodo)} · R$ por mês</div>
-      <div class="decomp">${lin('consumo essencial', cv.consEss)}${lin('consumo de escolha', cv.consEsc)}${cv.consPend >= 0.5 ? lin('consumo sem "Precisava?"', cv.consPend) : ''}${lin('parcelas (média)', cv.parcHist)}${lin('assinaturas (próx. 12 meses)', cv.assTot)}${lin('caixinhas de gasto essenciais', cv.cxEss)}${lin('caixinhas de gasto escolha', cv.cxEsc)}${lin('ticket e afins', cv.ticket)}<div class="total"><span>= custo de vida</span><span>${brl(cv.vida)}</span></div></div>
+    d.innerHTML = `<div class="form"><h3>Custo de vida (${cv.meses} meses fechados)</h3><div class="det">consumo típico de ${esc(cv.mesesTxt || cv.periodo)} · R$ por mês</div>
+      <div class="decomp">${lin('consumo essencial', cv.consEss)}${lin('consumo de escolha', cv.consEsc)}${cv.consPend >= 0.5 ? lin('consumo sem "Precisava?"', cv.consPend) : ''}${lin('parcelas (próximos meses)', cv.parcFut)}${lin('assinaturas (próx. 12 meses)', cv.assTot)}${lin('caixinhas de gasto essenciais', cv.cxEss)}${lin('caixinhas de gasto escolha', cv.cxEsc)}${lin('ticket e afins', cv.ticket)}<div class="total"><span>= custo de vida</span><span>${brl(cv.vida)}</span></div></div>
       <div class="decomp">${lin('mínimo (demitido amanhã)', cv.minimo)}${lin('básico (liberdade básica)', cv.basico)}</div>
       ${cv.pendAss + cv.pendCx ? `<div class="det">${cv.pendAss ? cv.pendAss + ' assinatura(s)' : ''}${cv.pendAss && cv.pendCx ? ' e ' : ''}${cv.pendCx ? cv.pendCx + ' caixinha(s)' : ''} sem classificação (classificar na planilha).</div>` : ''}
       <div class="botoes"><button class="btn pri" id="btCancelar">Fechar</button></div></div>`;
@@ -15540,17 +15689,17 @@ window.VERSAO_APP = 'v0.69 · 14/12 11:23';
     const fpm = E.fPainel || '', iniF = fpm === 'futuro' ? mesHoje : fpm === '3m' ? Motor.somaMes(mesHoje, -3) : fpm === '6m' ? Motor.somaMes(mesHoje, -6) : fpm === 'ano' ? mesHoje.slice(0, 4) + '-01' : '';
     h = h.replace('<h2>Cascata mês a mês</h2>', '<h2>Cascata mês a mês</h2><div class="filtros">' + [['', 'Tudo'], ['ano', 'Desde jan'], ['6m', '6m atrás'], ['3m', '3m atrás'], ['futuro', 'Daqui em diante']].map(([k, t]) => `<button class="${fpm === k ? 'ativo' : ''}" data-pmf="${k || 'tudo'}">${t}</button>`).join('') + '</div>');
     let ml = '';
-    R.painel.filter((l) => !iniF || l.mes >= iniF).forEach((l) => {
+    R.painel.filter((l) => !iniF || l.mes >= iniF).map(lpVisto).forEach((l) => {
       const cls = l.mes === mesHoje ? 'atual' : l.mes > mesHoje ? 'futuro' : '';
       const ajB = `<button class="lk" data-ajuste="${l.mes}">${l.ajuste !== null ? brl2(l.ajuste) : 'pôr'}</button>`, pgV = l.pago !== null ? brl2(l.pago) : '·';
       ml += `<details class="mm-m ${cls}"${l.mes === mesHoje ? ' open' : ''}><summary><b>${mesCurto(l.mes)}</b><span><small>renda</small>${brl(l.renda)}</span><span><small>consumo</small>${brl(l.consumo)}</span><span class="${l.sobra < 0 ? 'ruim' : 'bom'}"><small>sobra</small>${brl(l.sobra)}</span></summary>
-        <div class="mm-det">${[['Separado', brl(l.separado)], ['Saldo anterior', brl(l.saldoAnterior)], ['Ajuste', ajB], ['Disponível', brl(l.disponivel)], ['Arrasto', l.arrasto ? brl(l.arrasto) : '·'], ['Assinaturas', brl(l.assinaturas)], ['Cartão BTG', brl(l.cartaoBTG)], ['Cartão Nubank', brl(l.cartaoNubank)], ['Pago', R.cartoes ? pgV : `<button class="lk" data-pago="${l.mes}">${l.pago !== null ? pgV : 'pôr'}</button>`], ['Fatura esperada', brl(l.faturaEsperada)], ['Para consumo', brl(l.paraConsumo)]].map(([k, v]) => `<div><span>${k}</span><b>${v}</b></div>`).join('')}</div></details>`;
-      h += `<tr class="${cls}"><td>${mesCurto(l.mes)}</td><td>${brl(l.renda)}</td><td>${brl(l.separado)}</td><td>${brl(l.saldoAnterior)}</td>
+        <div class="mm-det">${[['Separado', brl(l.separado)], [l.temPrevisto ? 'Saldo anterior (previsto)' : 'Saldo anterior', brl(l.saldoAnterior)], ['Ajuste', ajB], ...(Math.abs(l.outrasEntradas || 0) >= 0.005 ? [['Outras entradas', brl(l.outrasEntradas)]] : []), ['Disponível', brl(l.disponivel)], ['Arrasto', l.arrasto ? brl(l.arrasto) : '·'], ['Assinaturas', brl(l.assinaturas)], ['Cartão BTG', brl(l.cartaoBTG)], ['Cartão Nubank', brl(l.cartaoNubank)], ['Pago', R.cartoes ? pgV : `<button class="lk" data-pago="${l.mes}">${l.pago !== null ? pgV : 'pôr'}</button>`], [l.faturaEsperada < -0.005 ? 'Fatura paga adiantada' : 'Fatura esperada', brl(l.faturaEsperada)], ['Para consumo', brl(l.paraConsumo)]].map(([k, v]) => `<div><span>${k}</span><b>${v}</b></div>`).join('')}</div></details>`;
+      h += `<tr class="${cls}"><td>${mesCurto(l.mes)}</td><td>${brl(l.renda)}</td><td>${brl(l.separado)}</td><td${l.temPrevisto ? ` title="previsto: sobra de ${mesCurto(l.mesAnterior)} menos o resto previsto do consumo (${brl(l.restante)})"` : ''}>${brl(l.saldoAnterior)}${l.temPrevisto ? '*' : ''}</td>
         <td class="clicavel" data-ajuste="${l.mes}" style="cursor:pointer;text-decoration:underline dotted">${l.ajuste !== null ? brl2(l.ajuste) : '·'}</td>
-        <td>${brl(l.disponivel)}</td><td>${brl(l.consumo)}</td><td>${l.arrasto ? brl(l.arrasto) : '·'}</td><td class="${l.sobra < 0 ? 'ruim' : ''}">${brl(l.sobra)}</td>
+        <td${Math.abs(l.outrasEntradas || 0) >= 0.005 ? ` title="inclui ${brl(l.outrasEntradas)} de outras entradas"` : ''}>${brl(l.disponivel)}</td><td>${brl(l.consumo)}</td><td>${l.arrasto ? brl(l.arrasto) : '·'}</td><td class="${l.sobra < 0 ? 'ruim' : ''}">${brl(l.sobra)}</td>
         <td>${brl(l.assinaturas)}</td><td>${brl(l.cartaoBTG)}</td><td>${brl(l.cartaoNubank)}</td>
         ${R.cartoes ? `<td title="Vem do painel Cartões e conta">${l.pago !== null ? brl2(l.pago) : '·'}</td>` : `<td class="clicavel" data-pago="${l.mes}" style="cursor:pointer;text-decoration:underline dotted">${l.pago !== null ? brl2(l.pago) : '·'}</td>`}
-        <td>${brl(l.faturaEsperada)}</td><td>${brl(l.paraConsumo)}</td></tr>`;
+        <td${l.faturaEsperada < -0.005 ? ' title="fatura paga adiantada (assinaturas futuras já pagas)"' : ''}>${brl(l.faturaEsperada)}</td><td>${brl(l.paraConsumo)}</td></tr>`;
     });
     h = h.replace('@@MMLISTA@@', ml || '<p class="det">Nenhum mês neste filtro.</p>') + '</table></div></div>';
     const abre = ehCel() ? '' : ' open';   // no celular as duas tabelas de baixo ficam fechadas
