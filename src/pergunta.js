@@ -8,8 +8,17 @@
     if (!d) { d = document.createElement('dialog'); d.id = 'dlgPerg'; d.className = 'perg'; document.body.appendChild(d); }
     return d;
   }
+  // Uma pergunta por vez: a que chega com outra aberta espera a vez (antes ela trocava a janela e a 1ª promessa nunca terminava,
+  // o que travava a sincronização no "salvando…").
+  let fila = Promise.resolve();
+  function naFila(abrir) {
+    const p = fila.then(() => new Promise((r) => setTimeout(r, 0))).then(abrir);   // o setTimeout deixa passar o "close" da anterior
+    fila = p.then(() => {}, () => {});
+    return p;
+  }
   // escolher({ titulo, texto, botoes: [{ v, t, tipo: 'pri'|'perigo'|'' }], fechar }) → Promise com o v do botão (ou o "fechar" se fechar a janela sem escolher)
-  function escolher(o) {
+  function escolher(o) { return naFila(() => abrirEscolher(o)); }
+  function abrirEscolher(o) {
     const d = janela();
     return new Promise((ok) => {
       let feito = false;
@@ -17,7 +26,7 @@
       d.innerHTML = `<form class="form perg-f" method="dialog"><h3>${esc(o.titulo || '')}</h3>${o.texto ? `<p class="perg-t">${txt(o.texto)}</p>` : ''}
         <div class="botoes perg-b">${(o.botoes || []).map((b, i) => `<button type="button" class="btn${b.tipo ? ' ' + b.tipo : ''}" data-i="${i}">${esc(b.t)}</button>`).join('')}</div></form>`;
       d.querySelectorAll('[data-i]').forEach((b) => { b.onclick = () => fim(o.botoes[+b.dataset.i].v); });
-      d.onclose = () => fim(o.fechar);
+      d.onclose = () => { if (!d.open) fim(o.fechar); };
       d.oncancel = (ev) => { ev.preventDefault(); fim(o.fechar); };
       d.showModal();
       const pri = d.querySelector('.btn.pri') || d.querySelector('[data-i]'); if (pri) pri.focus();
@@ -28,7 +37,8 @@
     return escolher({ titulo, texto, fechar: false, botoes: [{ v: false, t: nao || 'Voltar' }, { v: true, t: sim || 'Confirmar', tipo: perigo ? 'pri perigo-pri' : 'pri' }] });
   }
   // texto({ titulo, rotulo, valor, inputmode, dica, ok, vazio }) → Promise<string|null> (null = desistiu)
-  function texto(o) {
+  function texto(o) { return naFila(() => abrirTexto(o)); }
+  function abrirTexto(o) {
     const d = janela();
     return new Promise((ok) => {
       let feito = false;
@@ -38,7 +48,7 @@
       const f = d.querySelector('form'), inp = f.elements.v;
       d.querySelector('[data-x]').onclick = () => fim(null);
       f.onsubmit = (ev) => { ev.preventDefault(); fim(inp.value); };
-      d.onclose = () => fim(null);
+      d.onclose = () => { if (!d.open) fim(null); };
       d.oncancel = (ev) => { ev.preventDefault(); fim(null); };
       d.showModal(); inp.focus(); try { inp.select(); } catch (e) { /* */ }
     });
