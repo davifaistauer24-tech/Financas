@@ -235,3 +235,16 @@ test('patrimônio: série pelas fotos da Liberdade, em ordem, ignorando foto sem
   const plano = Patrimonio.svg([{ mes: '2026-01', v: 0 }, { mes: '2026-02', v: 0 }], String, String);   // série constante em zero
   assert.doesNotMatch(plano, /NaN|Infinity/);
 });
+
+// ---------------------------------------------------------------- 48 · desfazer ao apagar gasto
+const Desfazer = src('desfazer.js');
+test('desfazer: apagar tira o gasto; desfazer devolve tudo igual, no mesmo lugar e com o mesmo ID', () => {
+  const d = { gastos: [{ data: '2026-12-01', desc: 'A', valor: 1, idCartao: '' }, { data: '2026-12-02', desc: 'Mercado', valor: 50.5, forma: 'Cartão BTG', idCartao: 'C000007', obs: 'x' }, { data: '2026-12-03', desc: 'C', valor: 3 }],
+    cartoes: { pagamentos: [], alocacoes: [{ pg: 'P1', id: 'C000007', valor: 50.5 }], conferencias: [] } };
+  const copia = JSON.parse(JSON.stringify(d));
+  const reg = Desfazer.apagar(d, 1);
+  assert.equal(d.gastos.length, 2); assert.equal(reg.desc, 'Mercado'); assert.equal(reg.id, 'C000007');
+  assert.deepEqual(Desfazer.desfazer(reg, true), copia);
+  assert.equal(Desfazer.desfazer(reg, false), null, 'mudou depois: não desfaz');
+  assert.equal(Desfazer.apagar(d, 9), null);
+});

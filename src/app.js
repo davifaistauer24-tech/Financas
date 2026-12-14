@@ -112,7 +112,9 @@
     agendarEnvio();
     return true;
   }
+  let nMudou = 0;                                             // v0.69 · conta as mudanças: o Desfazer só vale se nada mudou depois do apagar
   function mudou() {
+    nMudou++;
     E.dados.atualizadoEm = new Date().toISOString();
     if (salvarLocal()) {
       marcarPendente();
@@ -303,6 +305,22 @@
   // ---------- avisos ----------
   let avisoTxt = '';
   let tAviso = null;
+  // v0.69 · desfazer depois de apagar um gasto: por 6 s o aviso "Apagado · Desfazer" volta os dados como estavam (o mesmo registro, com o mesmo ID)
+  let desfGasto = null, tDesf = null;
+  function apagarGasto(i) {
+    const reg = Desfazer.apagar(E.dados, i); if (!reg) return;
+    mudou();
+    desfGasto = Object.assign(reg, { dados: E.dados, n: nMudou });
+    render(); clearTimeout(tDesf);
+    tDesf = setTimeout(() => { desfGasto = null; const el = document.getElementById('toastDesf'); if (el) el.remove(); }, 6000);
+  }
+  function desfazerApagar() {
+    const d = desfGasto; desfGasto = null; clearTimeout(tDesf);
+    const volta = Desfazer.desfazer(d, !!d && d.dados === E.dados && d.n === nMudou);
+    if (!volta) { aviso('Não deu para desfazer: os dados mudaram depois.'); return; }
+    E.dados = volta; mudou(); aviso('Gasto de volta.');
+  }
+  const toastDesf = () => (desfGasto && desfGasto.dados === E.dados && desfGasto.n === nMudou ? `<div class="toast toast-desf" id="toastDesf" role="status"><span>Apagado${desfGasto.desc ? ' · ' + esc(desfGasto.desc) : ''}</span><button type="button" data-desfgasto="1">Desfazer</button></div>` : '');
   function aviso(t) { avisoTxt = t; render(); clearTimeout(tAviso); tAviso = setTimeout(() => { if (avisoTxt === t) { avisoTxt = ''; const el = document.getElementById('fecharAviso'); if (el) el.remove(); } }, 6000); }
 
   // ---------- tema (cores da aba Temas da planilha) ----------
@@ -586,7 +604,7 @@
     const esq = E.aba === 'painel' && E.mes !== mh ? `<button class="voltar" data-mes="0">${ICN.voltar}Hoje</button>` : raiz ? `<h1>${esc(titulo)}</h1>` : `<button class="voltar" data-voltar="1">${ICN.voltar}${esc(nomeVoltar())}</button>`;
     const dir = (comMes ? seletorMes() : '') + (raiz && E.aba !== 'config' ? `<button class="ic-bt so-cel" data-ir="config" aria-label="Configurações">${ICN.config}</button>` : '');
     root.innerHTML = `<div class="casca">${lateralApp(sec)}<div class="conteudo"><header class="topo"><div class="topo-tit">${esq}</div>${dir}</header>
-      <main class="principal${anim}${fluir ? ' fluir' : ''}">${corpo}</main>${avisoTxt ? `<div class="toast" id="fecharAviso" role="status">${esc(avisoTxt)}</div>` : ''}<div class="sync rodape-sync" id="sync">${esc(E.statusSync)}${E.res ? ' · hoje ' + dataBR(E.hoje) : ''}</div></div></div>`;
+      <main class="principal${anim}${fluir ? ' fluir' : ''}">${corpo}</main>${avisoTxt ? `<div class="toast" id="fecharAviso" role="status">${esc(avisoTxt)}</div>` : toastDesf()}<div class="sync rodape-sync" id="sync">${esc(E.statusSync)}${E.res ? ' · hoje ' + dataBR(E.hoje) : ''}</div></div></div>`;
     if (!trocou) roladas.forEach(([cl, ix, sl]) => { const q = [...root.getElementsByClassName(cl)].filter((e) => e.className === cl)[ix]; if (q) q.scrollLeft = sl; });
     $('#abas').innerHTML = barraBaixo(sec);
     if (E.aba === 'painel' && E.res) { desenharRitmo(); Explorar.depois(ctxVirada()); if (E.animarHero) { if (ehCel()) contarHero(); E.animarHero = false; } }
@@ -1545,7 +1563,7 @@
       if (!n) l.querySelector('input').value = '';
     });
     $('#btCancelar', d).onclick = () => d.close();
-    $('#btApagar', d).onclick = async () => { if (await Pergunta.confirmar('Apagar "' + g.desc + '"?', brl2(+g.valor || 0) + ' em ' + dataBR(g.data) + '.', 'Apagar', 'Voltar', true)) { dadosFrescos(); const j = Sincro.acharRegistro(E.dados.gastos, g, foto, i); d.close(); if (j < 0) { aviso(MSG_MUDOU); return; } E.dados.gastos.splice(j, 1); mudou(); } };
+    $('#btApagar', d).onclick = async () => { if (await Pergunta.confirmar('Apagar "' + g.desc + '"?', brl2(+g.valor || 0) + ' em ' + dataBR(g.data) + '.', 'Apagar', 'Voltar', true)) { dadosFrescos(); const j = Sincro.acharRegistro(E.dados.gastos, g, foto, i); d.close(); if (j < 0) { aviso(MSG_MUDOU); return; } apagarGasto(j); } };
     $('#fmGasto', d).onsubmit = (ev) => {
       ev.preventDefault();
       const f = new FormData(ev.target);
@@ -1886,6 +1904,7 @@
       else if (t.dataset.temaacao === 'apagar' && Object.keys(T).length > 1) Pergunta.confirmar('Apagar o tema "' + tm.nome + '"?', '', 'Apagar tema', 'Voltar', true).then((sim) => { if (!sim) return; delete T[tm.nome]; try { localStorage.removeItem(CHAVE_TEMA); } catch (e) { /* */ } if (E.dados.tema === tm.nome) E.dados.tema = Object.keys(T)[0]; fim(); });
       return;
     }
+    if (t.dataset.desfgasto) { ev.preventDefault(); desfazerApagar(); return; }
     if (t.dataset.pfalice) { ev.preventDefault(); E.pfAlice = E.pfAlice === false; render(); return; }
     if (t.dataset.ini) { ev.preventDefault(); if (/^gasto:\d+$/.test(t.dataset.ini)) { abrirGasto(+t.dataset.ini.slice(6)); return; } TelaInicio.acao(ctxVirada(), t.dataset.ini); return; }
     if (t.dataset.pj) { ev.preventDefault(); if (TelaProjecao.acao(ctxVirada(), t.dataset.pj)) return; }
