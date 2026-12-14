@@ -770,9 +770,14 @@
       const t = (E.dados.notasMes || {})[mes] || '';
       h += `<h2>Notas de ${MESES[+mes.slice(5) - 1]}</h2><textarea class="campo" data-nota="${mes}" rows="8" style="width:100%" placeholder="O que aconteceu ou o que planejou neste mês…">${esc(t)}</textarea><p class="det">Salva ao sair do campo.</p>`;
     } else if (dir === 'pareto' || dir === 'grupos') {
-      // Consumo do mês por grupo (Distribuição pelo mês de impacto), sem parcelas e sem pago por caixinha. Pareto: 9 + Outros; Grupos: 10 + Outros (como na planilha)
-      const GR = Virada.criarGrupos(E.dados), pg = {}, it = {};
-      R.distribuicao.forEach((x) => { if (x.mes !== mes || x.tipo !== 'Consumo' || Motor.ehParcela(x.desc)) return; const b = R.base.g[x.origem] || {}; if (b.pagoCx) return; const g = String(GR.grupoDe(b.desc || x.desc, b.obs) || '').trim() || 'Sem grupo'; pg[g] = (pg[g] || 0) + x.valor; (it[g] = it[g] || []).push({ desc: b.desc || x.desc, valor: x.valor, data: b.data || x.data }); });
+      // Consumo do mês por grupo, com a mesma regra dos grupos do Fluxo: sem parcelas e sem pago por caixinha; o arrasto
+      // (compra de antes do mês que transbordou para ele) fica fora, e a compra do mês que transbordou para a fatura seguinte entra.
+      // Pareto: 9 + Outros; Grupos: 10 + Outros (como na planilha)
+      const GR = Virada.criarGrupos(E.dados), pg = {}, it = {}, ini = mes + '-01', fim = mes + '-31';
+      const doMes = (x) => { const tr = String(x.desc || '').toLowerCase().includes('(transbordo)'), d = x.data || '';
+        if (x.mes === mes) return !(tr && d !== '' && d < ini);
+        return x.mes > mes && tr && d >= ini && d <= fim; };
+      R.distribuicao.forEach((x) => { if (x.tipo !== 'Consumo' || !doMes(x) || Motor.ehParcela(x.desc)) return; const b = R.base.g[x.origem] || {}; if (b.pagoCx) return; const g = String(GR.grupoDe(b.desc || x.desc, b.obs) || '').trim() || 'Sem grupo'; pg[g] = (pg[g] || 0) + x.valor; (it[g] = it[g] || []).push({ desc: b.desc || x.desc, valor: x.valor, data: b.data || x.data }); });
       const maxG = dir === 'pareto' ? 9 : 10;
       let L = Object.keys(pg).filter((k) => pg[k] > 0.005).map((k) => ({ nome: k, valor: pg[k], itens: it[k], n: 1 })).sort((a, b) => b.valor - a.valor);
       if (L.length > maxG + 1) { const resto = L.slice(maxG); L = L.slice(0, maxG).concat([{ nome: 'Outros', valor: resto.reduce((s, x) => s + x.valor, 0), itens: [].concat(...resto.map((x) => x.itens)), n: resto.length }]); }
