@@ -374,8 +374,10 @@
       const rd = val(rendaFinal, k), ob = val(obrig, k), st = val(saldoCarregado, k);
       const aj = val(ajuste, k), gs = val(gastoMes, k), gn = val(ganho, k);
       const disp = rd - ob + st - val(neutro, k);
+      // v0.69: "Separado" é o bruto (o que a caixinha pagou não desconta), e as outras entradas (ganhos) aparecem à parte:
+      // renda − separado + saldo anterior + ajuste + outras entradas = disponível
       const linhaP = {
-        mes: k, renda: r2(rd), separado: r2(ob), saldoAnterior: r2(st - aj - gn), ajuste: k in ajuste ? aj : null,
+        mes: k, renda: r2(rd), separado: r2(ob + val(neutro, k)), saldoAnterior: r2(st - aj - gn), ajuste: k in ajuste ? aj : null, outrasEntradas: r2(gn),
         disponivel: r2(disp), consumo: r2(gs), arrasto: r2(val(transbordo, k)), sobra: r2(disp - gs),
         assinaturas: r2(val(assinatura, k)), cartaoBTG: r2(val(cartaoBTG, k)), cartaoNubank: r2(val(cartaoNu, k)),
         pago: k in pago ? pago[k] : null, ganhos: gn,
@@ -780,12 +782,18 @@
   }
 
   // ---------- Custo de vida (ModuloCustoVida.CustoVidaCalcular) ----------
+  // v0.69: o consumo do dia a dia é o "consumo típico" (Projecao.consumoTipico: mediana dos meses fechados
+  // da janela, os recentes pesando mais), o mesmo da Projeção e do Planejar %, e não mais a média simples,
+  // que um mês caro e antigo puxava para cima. As parcelas entram pelas que ainda faltam pagar (média dos
+  // próximos meses), não pelas que já foram pagas. O que uma caixinha pagou fica fora: as caixinhas de
+  // gasto já contam pelo aporte e as de patrimônio não são custo de vida.
+  const PJ = () => root.Projecao || (typeof require === 'function' ? require('./projecao.js') : null);
   function custoVida(dados, res) {
     const hoje = res.hoje, cur = mesDe(hoje);
     let meses = Math.trunc(+((dados.premissas || {}).cvMeses) || 6);
     if (meses < 1 || meses > 12) meses = 6;
-    const sel = {}; let n = 0, ini = '', fim = '';
-    for (let k = 1; k <= 36; k++) { const ch = somaMes(cur, -k); if (ch < '2026-02') break; sel[ch] = true; n++; if (!fim) fim = ch; ini = ch; if (n >= meses) break; }
+    const T = PJ().consumoTipico(dados, res, { janela: meses });
+    const sel = {}; T.meses.forEach((m) => { sel[m.mes] = true; });
     const fut = {}, prox12 = {};
     for (let k = 1; k <= meses; k++) fut[somaMes(cur, k)] = true;
     for (let k = 1; k <= 12; k++) prox12[somaMes(cur, k)] = true;
@@ -796,20 +804,11 @@
     (dados.assinaturas || []).forEach((a) => { ess[chAss(a.nome)] = simNao(a.essencial); if (a.ativa && !simNao(a.essencial)) pendAss++; });
     const cxCl = {};
     (dados.caixinhas || []).filter((c) => c.ativa && String(c.nome || '').trim()).forEach((c) => { cxCl[norm(c.nome)] = classe(c.custoVida); if (!classe(c.custoVida)) pendCx++; });
-    const R = { consEss: 0, consEsc: 0, consPend: 0, parcHist: 0, parcFut: 0, assTot: 0, assEss: 0, cxEss: 0, cxEsc: 0 };
+    const R = { consEss: T.partes.ess, consEsc: T.partes.esc, consPend: T.partes.pend, parcHist: 0, parcFut: 0, assTot: 0, assEss: 0, cxEss: 0, cxEsc: 0 };
     res.base.g.forEach((b) => {
       if (!b.ok) return;
       if (b.tipo === 'Consumo') {
-        const clCx = b.cx ? cxCl[norm(b.cx)] || '' : '';
-        if (clCx === 'Gasto essencial' || clCx === 'Gasto escolha') { /* já conta no aporte da caixinha */ }
-        else if (b.parcela) { if (sel[b.mes]) R.parcHist += b.valor; if (fut[b.mes]) R.parcFut += b.valor; }
-        else if (sel[b.mes] && b.status !== 2) {
-          const cx = b.cx, cl = cx ? cxCl[norm(cx)] || '' : '';
-          if (cl !== 'Gasto essencial' && cl !== 'Gasto escolha') {
-            const p = norm(b.precisava);
-            if (p === 'sim') R.consEss += b.valor; else if (p === 'nao') R.consEsc += b.valor; else R.consPend += b.valor;
-          }
-        }
+        if (b.parcela && !b.pagoCx) { if (sel[b.mes]) R.parcHist += b.valor; if (fut[b.mes]) R.parcFut += b.valor; }
       } else if (b.tipo === 'Assinatura' && prox12[b.mes]) {
         R.assTot += b.valor / 12;
         if (ess[chAss(b.desc)] === 'Sim') R.assEss += b.valor / 12;
@@ -821,12 +820,14 @@
       if (cl === 'Gasto essencial') R.cxEss += v; else if (cl === 'Gasto escolha') R.cxEsc += v;
     });
     R.ticket = +((dados.premissas || {}).ticket) || 0;
-    if (n > 0) { R.consEss /= n; R.consEsc /= n; R.consPend /= n; R.parcHist /= n; }
+    const n = T.n;
+    if (n > 0) R.parcHist /= n;                                       // só para comparar: as parcelas já pagas na janela
     R.parcFut /= meses;
-    R.vida = R.consEss + R.consEsc + R.consPend + R.parcHist + R.assTot + R.cxEss + R.cxEsc + R.ticket;
+    R.consumo = T.valor; R.consumoMedia = T.media; R.tipico = T;
+    R.vida = R.consEss + R.consEsc + R.consPend + R.parcFut + R.assTot + R.cxEss + R.cxEsc + R.ticket;
     R.minimo = R.consEss + R.parcFut + R.assEss + R.ticket;
     R.basico = R.consEss + R.assEss + R.cxEss + R.ticket;
-    Object.assign(R, { meses: n, mesesPedidos: meses, periodo: n ? ini + ' a ' + fim : '', pendAss, pendCx });
+    Object.assign(R, { meses: n, mesesPedidos: meses, periodo: n ? T.ini + ' a ' + T.fim : '', mesesTxt: T.texto, pendAss, pendCx });
     return R;
   }
 
@@ -910,6 +911,18 @@
     });
     return { total, nomes };
   }
+  // v0.69: o guardado nas caixinhas de Saldo é o mesmo número da tela Caixinhas (com o rendimento estimado).
+  // Sem o módulo das caixinhas, fica a conta antiga (só os lançamentos, sem rendimento).
+  const CXM = () => root.Caixinhas || (typeof require === 'function' ? require('./caixinhas.js') : null);
+  function guardadoComoCaixinhas(dados, res) {
+    try {
+      const M = CXM(); if (!M) return null;
+      const S = M.carregar(dados, res.renda, res.hoje);
+      let total = 0; const nomes = [];
+      S.itens.forEach((it) => { if (it.tipo === M.T_SALDO) { if (it.temSaldo) total += it.hoje; nomes.push(it.nome); } });
+      return { total, nomes };
+    } catch (e) { return null; }
+  }
   function naConta(dados, res) {
     const hoje = res.hoje, mes = mesDe(hoje);
     const lp = res.painel.find((x) => x.mes === mes);
@@ -930,7 +943,7 @@
       if (a.tipo === 'Eu devo' && a.situacao === 'Aberto') { const f = r2(a.valor - a.acertado); if (f > 0.004) devo += f; }
     });
     const plano = res.plano[mes] || { inv: 0, cx: 0 };
-    const g = guardadoSaldo(dados, hoje);
+    const g = guardadoComoCaixinhas(dados, res) || guardadoSaldo(dados, hoje);
     const fatura = lp.faturaEsperada;
     const partes = [
       ['Saldo (fora da conta)', -g.total], ['PIX/compras futuras', futuro], ['assinaturas a cobrar', assin],
@@ -943,6 +956,7 @@
   }
 
   // ---------- Taxa de investimento (ModuloIndicadores.SomarPorMes) ----------
+  const META_INVESTIR = 0.25;
   function taxaInvestimento(res, mes) {
     const inv = {}, ren = {};
     res.base.g.forEach((b) => { if (b.ok && (b.tipo === 'Aporte' || b.tipo === 'Resgate')) add(inv, b.mes, b.valor); });
@@ -953,7 +967,13 @@
       const ch = somaMes(mes, -k);
       if (ch < mesHoje && val(ren, ch) > 0) { si += val(inv, ch); sr += val(ren, ch); n++; }
     }
-    return { mes: val(ren, mes) > 0 ? val(inv, mes) / val(ren, mes) : null, media: sr > 0 ? si / sr : null, meses: n, investido: val(inv, mes), renda: val(ren, mes) };
+    // v0.69: a meta do mês é o % de investir de cada renda do mês, pesado pelo valor (o 13º com 100% puxa para cima),
+    // e não 25% fixo. Sem % na aba Renda, fica 25%. "planoPct" = quanto a taxa chega se o plano do mês for cumprido.
+    const pl = res.renda.planoInvestimentoMes(mes);
+    const meta = pl && pl.receita > 0 ? pl.plano / pl.receita : META_INVESTIR;
+    const r = val(ren, mes);
+    return { mes: r > 0 ? val(inv, mes) / r : null, media: sr > 0 ? si / sr : null, meses: n, investido: val(inv, mes), renda: r,
+      meta, metaPadrao: !(pl && pl.receita > 0), planoPct: r > 0 && pl ? Math.max(val(inv, mes), pl.plano) / r : null };
   }
 
   const CT = typeof root.Cartoes !== 'undefined' ? root.Cartoes : (typeof require === 'function' ? require('./cartoes.js') : null);
@@ -968,12 +988,29 @@
     res.cartoes = cartoes;
     res.ritmo = ritmo(dados, res);
     previsaoRitmo(dados, res);
+    sobraPrevistaProxMes(res, hoje);
     res.resumoMes = (mes) => resumoMes(dados, res, mes);
     res.orcamento = (mes) => orcamento(dados, res, mes);
     res.naConta = () => naConta(dados, res);
     res.taxa = (mes) => taxaInvestimento(res, mes);
     res.custoVida = () => custoVida(dados, res);
     return res;
+  }
+
+  // v0.69: o mês que vem recebe a sobra do mês atual inteira (a cascata não sabe o que ainda vai ser gasto). Para as
+  // telas mostrarem o mesmo que o Fluxo, a Projeção e a Tendência, a linha do mês que vem ganha "previsto": os mesmos
+  // números tirando o resto previsto do consumo do mês atual (quando passa da sobra, o que falta vira arrasto previsto).
+  // Os campos originais ficam como estão (outros módulos já fazem essa conta a partir deles).
+  function sobraPrevistaProxMes(res, hoje) {
+    const mesHoje = mesDe(hoje), rc = res.ritmo && res.ritmo.meses && res.ritmo.meses[mesHoje];
+    const prox = res.painel.find((l) => l.mes === somaMes(mesHoje, 1));
+    if (!prox || !rc || typeof rc.restantePrevisto !== 'number' || !(rc.restantePrevisto > 0.005)) return;
+    const rest = rc.restantePrevisto, bs = prox.saldoAnterior;
+    prox.previsto = {
+      restante: r2(rest), mesAnterior: mesHoje,
+      saldoAnterior: r2(Math.max(0, bs - rest)), arrasto: r2(prox.arrasto + Math.max(0, rest - bs)), consumo: r2(prox.consumo + Math.max(0, rest - bs)),
+      disponivel: r2(prox.disponivel - Math.min(rest, Math.max(0, bs))), sobra: r2(prox.sobra - rest), paraConsumo: r2(prox.paraConsumo - rest),
+    };
   }
 
   // LerValorTexto: "1.234" = mil e pouco; "12.5" = doze e meio; NaN se não der para ler

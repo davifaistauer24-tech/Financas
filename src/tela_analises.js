@@ -81,12 +81,12 @@
     const G = Mc().grade(E.res, E.hoje), nm = (k) => C.mesCurto(k), ks = G.meses.map((l) => l.mes);
     if (!ks.includes(est.calorMes)) est.calorMes = ks[ks.length - 1];
     const gear = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>';
-    const mx = (l) => l.reduce((m, x, i) => ((x.rs || 0) > (l[m].rs || 0) ? i : m), 0), id = mx(G.dow), is = mx(G.semana), SEM = ['1 a 7', '8 a 14', '15 a 21', '22+'];
+    const mx = (l, k) => l.reduce((m, x, i) => ((x[k || 'rs'] || 0) > (l[m][k || 'rs'] || 0) ? i : m), 0), id = mx(G.dow), is = mx(G.semana, 'rsDia'), SEM = ['1 a 7', '8 a 14', '15 a 21', '22+'];
     let h = `<div class="sl"><div class="sh-top"><h1 class="sl-t">Mapa de calor</h1><button class="sh-gear ${est.calorCfg ? 'on' : ''}" data-an="calor:cfg" aria-label="Configurar">${gear}</button></div>`;
     if (est.calorCfg) h += `<section class="sh-cfg"><div class="sh-ct"><b>Escala de cor</b><button class="sh-x" data-an="calor:cfg" aria-label="Fechar">×</button></div><div class="ex-vis" style="margin-top:8px"><button data-an="calor:esc:hist" class="${est.calorEsc === 'hist' ? 'ativo' : ''}">Histórico</button><button data-an="calor:esc:mes" class="${est.calorEsc === 'mes' ? 'ativo' : ''}">Mês</button></div><p class="sh-nota" style="margin-top:8px">Histórico: o mesmo padrão de cor em todos os meses (dia caro = P95 dos 12 meses). Mês: o maior dia do mês vira a cor mais forte. Vale no Calendário.</p></section>`;
     h += `<section class="lb-hero mh-top"><div class="mh-k"><small>Média por mês</small><b>${G.mediaTotal === null ? '–' : brl(G.mediaTotal)}</b><span>${G.nFechados} ${G.nFechados === 1 ? 'mês fechado' : 'meses fechados'}</span></div>
       <div class="mh-k" data-tip="Dia da semana que mais pesa no consumo"><small>Dia mais caro</small><b>${esc(G.dow[id].rot)}</b><span>${pct0(G.dow[id].pct)} do gasto</span></div>
-      <div class="mh-k" data-tip="Parte do mês em que o consumo se concentra"><small>Fase mais cara</small><b>Dias ${SEM[is]}</b><span>${pct0(G.semana[is].pct)} do gasto</span></div></section>`;
+      <div class="mh-k" data-tip="Parte do mês com mais gasto por dia (o bloco do dia 22 ao fim tem 7 a 10 dias)"><small>Fase mais cara</small><b>Dias ${SEM[is]}</b><span>${pct0(G.semana[is].pct)} do gasto</span></div></section>`;
     const ABAS = [['cal', 'Calendário'], ['meses', 'Meses'], ['pad', 'Padrões']];
     h += `<section class="sh-det"><div class="ex-vis lb-abas">${ABAS.map(([k, t]) => `<button class="${est.calorAba === k ? 'ativo' : ''}" data-an="calor:aba:${k}">${t}</button>`).join('')}</div>`;
     if (est.calorAba === 'cal') {
@@ -118,8 +118,8 @@
       h += `<b class="mh-tot mh-med">${G.mediaTotal === null ? '' : G.mediaTotal.toLocaleString('pt-BR')}</b></div><p class="sh-nota">* mês em andamento (fora da média). Toque num dia para ver as compras, ou no mês para abrir o calendário.</p>`;
       if (est.calorSel) h += detalheDia(C, est.calorSel);
     } else {
-      const col = (tit, l, rot, hl) => { const m = Math.max(...l.map((x) => x.rs || 0), 1); return `<div><div class="sh-dt"><h2>${tit}</h2></div><div class="mh-bars">${l.map((x, i) => `<div class="mh-b ${i === hl ? 'max' : ''}" data-tip="<b>${esc(x.rot)}</b><br>${x.rs === null ? 'sem dado' : brl(x.rs) + ' por mês · ' + pct0(x.pct)}">${'<em>' + (x.rs === null ? '–' : Math.round(x.rs)) + '</em>'}<div class="mh-bt"><i style="height:${(x.rs || 0) / m * 100}%;animation-delay:${i * 60}ms"></i></div><span>${rot[i]}</span></div>`).join('')}</div></div>`; };
-      h += `<div class="lb-duo">${col('Dia da semana', G.dow, G.dow.map((x) => x.rot.slice(0, 3)), id)}${col('Semana do mês', G.semana, ['1–7', '8–14', '15–21', '22+'], is)}</div><p class="sh-nota">R$ por mês, média dos meses fechados (${G.nFechados}).</p>`;
+      const col = (tit, l, rot, hl) => { const m = Math.max(...l.map((x) => x.rs || 0), 1); return `<div><div class="sh-dt"><h2>${tit}</h2></div><div class="mh-bars">${l.map((x, i) => `<div class="mh-b ${i === hl ? 'max' : ''}" data-tip="<b>${esc(x.rot)}</b><br>${x.rs === null ? 'sem dado' : brl(x.rs) + ' por mês · ' + pct0(x.pct) + (x.rsDia != null ? ' · ' + brl(x.rsDia) + ' por dia (' + String(Math.round(x.dias * 10) / 10).replace('.', ',') + ' dias)' : '')}">${'<em>' + (x.rs === null ? '–' : Math.round(x.rs)) + '</em>'}<div class="mh-bt"><i style="height:${(x.rs || 0) / m * 100}%;animation-delay:${i * 60}ms"></i></div><span>${rot[i]}</span></div>`).join('')}</div></div>`; };
+      h += `<div class="lb-duo">${col('Dia da semana', G.dow, G.dow.map((x) => x.rot.slice(0, 3)), id)}${col('Semana do mês', G.semana, ['1–7', '8–14', '15–21', '22+'], is)}</div><p class="sh-nota">R$ por mês, média dos meses fechados (${G.nFechados}). O bloco 22+ tem 7 a 10 dias: compare pelo R$ por dia (na dica).</p>`;
     }
     return h + '</section></div>';
   }
@@ -150,7 +150,7 @@
       <div class="cal7 cal8">${DOW3.map((d) => `<div class="cab">${d.toUpperCase()}</div>`).join('')}<div class="cab sem-cab">Semana</div>${'<div></div>'.repeat(cal.desloc)}`;
     // 8ª coluna: soma da semana (só os dias deste mês); a semana mais cara do mês fica marcada (v0.65)
     const sem = []; let sv = 0, sp = 0, sd = [];
-    cal.dias.forEach((x, i) => { sv += x.v; sp += x.v === 0 ? x.vir : 0; sd.push(x.d); if (x.dow === 7 || i === cal.dias.length - 1) { sem.push({ v: sv, p: sp, de: sd[0], ate: sd[sd.length - 1], fim: x.dow }); sv = 0; sp = 0; sd = []; } });
+    cal.dias.forEach((x, i) => { sv += x.v; sp += x.vir || 0; sd.push(x.d); if (x.dow === 7 || i === cal.dias.length - 1) { sem.push({ v: sv, p: sp, de: sd[0], ate: sd[sd.length - 1], fim: x.dow }); sv = 0; sp = 0; sd = []; } });
     const semMax = Math.max(...sem.map((q) => q.v), 0.01);
     const celSem = (q) => `<div class="sem${q.v >= semMax - 0.005 && q.v > 0 ? ' top' : ''}" data-tip="${esc(`Dias ${q.de} a ${q.ate}: ${rs2(q.v)}${q.p > 0 ? ' · previsto ' + rs2(q.p) : ''}${q.v >= semMax - 0.005 && q.v > 0 ? ' · semana mais cara do mês' : ''}`)}"><b>${q.v > 0.005 ? 'R$ ' + Math.round(q.v) : q.v < -0.005 ? '−R$ ' + Math.round(-q.v) : '–'}</b>${q.v >= semMax - 0.005 && q.v > 0 ? '<small>maior</small>' : ''}</div>`;
     let si = 0;

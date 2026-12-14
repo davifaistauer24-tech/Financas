@@ -103,7 +103,8 @@
 
     return { mesIni, mesFim, mesMeio, nMeses, total, qtd, pendQ, pendV, semQ, semV,
       kpis: { mediaMes: safeDiv(total, nMeses), essencialMes: safeDiv(get(nTot, NAT.ESSENCIAL), nMeses), escolhaMes: safeDiv(get(nTot, NAT.ESCOLHA), nMeses) },
-      grupos, nTopG, pareto, nCorteD: nCorte, nDesc: dsTot.size, naturezas, faixas, semGrupo,
+      // v0.69: as faixas contam só as compras (valores positivos); reembolsos = o que separa a base delas do total líquido
+      grupos, nTopG, pareto, nCorteD: nCorte, nDesc: dsTot.size, naturezas, faixas, faixasBase: somaFx, reembolsos: Math.max(0, somaFx - total), semGrupo,
       planoRealizado: planoRealizado(dados, res, hoje), carro: carro(dados, res, hoje) };
   }
 
@@ -111,13 +112,14 @@
   function planoRealizado(dados, res, hoje) {
     const meses = [...new Set((dados.planoCongelado || []).map((p) => p.mes))].sort().slice(-12).reverse();   // como a aba: mais recente primeiro
     const linhas = ['Investir', 'Caixinhas', 'Fixos', 'Essencial', 'Escolha'];
-    const g = {}; res.distribuicao.forEach((x) => { const k = x.mes + '|' + x.orcamento; g[k] = (g[k] || 0) + x.valor; });   // GasteiPorMesLinha
+    // v0.69: o gasto de cada linha e o total vêm do próprio Orçamento do mês (o que a caixinha pagou volta para
+    // a linha Caixinhas), para as duas telas mostrarem os mesmos números.
     return meses.map((mes) => {
-      const o = res.orcamento(mes), val = (l) => g[mes + '|' + l] || 0;
+      const o = res.orcamento(mes);
       const rs = linhas.map((l) => (o.linhas.find((x) => x.linha === l) || {}));
-      const totPlano = rs.reduce((s, x) => s + (x.plano || 0), 0), totGasto = val('Pendente') + linhas.reduce((s, l) => s + val(l), 0);
+      const totPlano = rs.reduce((s, x) => s + (x.plano || 0), 0), totGasto = o.total;
       return { mes, atual: mes === hoje.slice(0, 7), plano: totPlano, gastei: totGasto, dif: totGasto - totPlano,
-        pcts: linhas.map((l, i) => (rs[i].plano > 0 ? val(l) / rs[i].plano : null)) };
+        pcts: linhas.map((l, i) => (rs[i].plano > 0 ? (rs[i].gastei || 0) / rs[i].plano : null)) };
     });
   }
 

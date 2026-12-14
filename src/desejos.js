@@ -13,15 +13,24 @@
       const lib = d.adicionado ? iso(dia(d.adicionado) + esperaDias(dados, +d.valor || 0)) : '';
       const sit = d.decisao ? d.decisao : (!lib ? 'Esperando' : hoje >= lib ? 'Liberado' : 'Esperando');
       const faltam = sit === 'Esperando' && lib ? Math.round(dia(lib) - dia(hoje)) : null;
-      let cabe = '';
-      if (sit !== 'Comprado' && sit !== 'Desisti') {
-        const cab = !sobra ? '' : (+d.valor <= sobra ? 'cabe' : 'falta R$ ' + Math.round(d.valor - sobra));
-        const hh = d.valor > 0 && vh > 0 ? Math.round(d.valor / vh) + ' h de trabalho' : '';
-        cabe = cab === '' ? hh : hh === '' ? cab : cab + ' · ' + hh;
-      }
       const ordem = (SIT.indexOf(sit) + 1 || 5) * 1e7 + ((PRI.indexOf(d.prioridade) + 1) || 4) * 1e6 + (lib ? dia(lib) - 40000 : 999999);
-      return { i, ...d, liberado: lib, situacao: sit, faltam, cabe, ordem };
+      return { i, ...d, liberado: lib, situacao: sit, faltam, cabe: '', ordem };
     }).sort((a, b) => a.ordem - b.ordem);
+    // v0.69: "cabe" soma os desejos em aberto na ordem da lista (liberados primeiro, por prioridade): dois de R$ 300
+    // não cabem os dois numa sobra de R$ 500. O que cabe sozinho mas não junto com os de cima diz quanto falta junto.
+    let usado = 0;
+    linhas.forEach((l) => {
+      if (l.situacao === 'Comprado' || l.situacao === 'Desisti') return;
+      const v = +l.valor || 0;
+      let cab = '';
+      if (sobra) {
+        if (usado + v <= sobra) { cab = 'cabe'; usado += v; }
+        else if (v <= sobra) cab = 'cabe sozinho · junto falta R$ ' + Math.round(usado + v - sobra);
+        else cab = 'falta R$ ' + Math.round(v - sobra);
+      }
+      const hh = v > 0 && vh > 0 ? Math.round(v / vh) + ' h de trabalho' : '';
+      l.cabe = cab === '' ? hh : hh === '' ? cab : cab + ' · ' + hh;
+    });
     const soma = (s) => linhas.filter((l) => l.situacao === s).reduce((t, l) => t + (+l.valor || 0), 0);
     return { linhas, sobra, nEsperando: linhas.filter((l) => l.situacao === 'Esperando').length, nLiberados: linhas.filter((l) => l.situacao === 'Liberado').length, valLiberados: Math.round(soma('Liberado')), economizado: Math.round(soma('Desisti')) };
   }

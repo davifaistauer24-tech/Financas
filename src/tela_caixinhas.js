@@ -422,7 +422,7 @@
       <div class="pp-cons"><span class="pq-cn">Consumo</span><div class="pp-seg2"><button class="${!e.consMeu ? 'sel' : ''}" data-cx="pp:cons:tipico"${tip > 0 ? '' : ' disabled'}>Típico</button><button class="${e.consMeu ? 'sel' : ''}" data-cx="pp:cons:meu">Meu %</button></div>
         <div class="pp-step${e.consMeu ? '' : ' off'}"><button data-cx="pp:cons:menos" aria-label="menos">−</button><span class="pp-in">${e.consMeu ? Cx.pctTexto(e.consPct) : '—'}</span><button data-cx="pp:cons:mais" aria-label="mais">+</button></div>
         <b class="pp-cv" data-ppid="cons" data-ppn="${Math.round(cm * 100) / 100}">${brl(cm)}</b></div>
-      <div class="pq-ref">${tip > 0 ? 'típico ' + brl(tip) : ''}${ess > 0 ? ' · essencial ' + brl(ess) : ''}${aviso ? ` <span class="pp-av">${aviso}</span>` : ''}</div></section>`;
+      <div class="pq-ref">${tip > 0 ? 'típico ' + brl(tip) + (P.tipicoMeses ? ' (' + esc(P.tipicoMeses) + ')' : '') : ''}${ess > 0 ? ' · essencial ' + brl(ess) : ''}${aviso ? ` <span class="pp-av">${aviso}</span>` : ''}</div></section>`;
     // rodapé fixo: o efeito do que mudou
     h += `<div class="pp-rod"><div class="pq-ef"><small>Sobra em ${esc(C.mesCurto(e.inicio))}${nMud ? ' · ' + nMud + (nMud === 1 ? ' mudança' : ' mudanças') : ''}</small><b class="${sob < -0.5 ? 'ruim' : 'ok'}" data-ppid="sob" data-ppn="${Math.round(sob * 100) / 100}">${brl(sob)}</b></div><button class="btn" data-cx="pp:desfazer"${nMud ? '' : ' disabled'}>Desfazer</button><button class="btn pri" data-cx="pp:salvar"${nMud ? '' : ' disabled'}>Salvar</button></div><img class="pp-gancho" alt="" src="${PP_GIF}" onload="TelaCaixinhas.ppFim()"></div>`;
     return h;

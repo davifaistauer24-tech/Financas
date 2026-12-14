@@ -211,10 +211,21 @@
     if (hist.length < 3) return { erro: 'Preciso de pelo menos 3 meses completos de consumo para projetar.' };
     const nHistMeses = hist.length, histIni = histCh[histCh.length - 1], histFim = histCh[0];
     const mm = modeloMesInteiro(hist, histCh, hist.length, pesoMes);
+    // v0.69: o centro dos cenários é o consumo típico (o mesmo do Custo de vida e do Planejar %), e não a média
+    // ponderada de 12 meses. Os erros do modelo dão só a dispersão: são centrados (tira-se o erro mediano),
+    // senão a queda do gasto nos últimos meses virava um desconto a mais em todo cenário. Nenhum
+    // cenário fica abaixo de 80% do menor mês já vivido.
+    const tip = consumoTipico(dados, res, { semPlanejados: true });
+    const centro = tip.n ? tip.valor : percentilPonderado(hist, pesoH, hist.length, 0.5);
+    const piso = 0.8 * Math.min(...hist);
     let modeloOk = false, bt = null;
     if (mm) {
       modeloOk = true; bt = { mae: mm.maeM, maeIngenuo: mm.maeN, dentro: mm.dentro, n: mm.nE };
-      hist = mm.erros.map((e) => Math.max(0, mm.centro + e)); pesoH = mm.pesos.slice();
+      const me = percentilPonderado(mm.erros, mm.pesos, mm.nE, 0.5);           // erro mediano: o cenário do meio fica no típico
+      hist = mm.erros.map((e) => Math.max(piso, centro + e - me)); pesoH = mm.pesos.slice();
+    } else {
+      const md = percentilPonderado(hist, pesoH, hist.length, 0.5);
+      hist = hist.map((h) => Math.max(piso, h - md + centro));
     }
     const nHist = hist.length, cumH = []; let somaPesoH = 0;
     for (let k = 0; k < nHist; k++) { somaPesoH += pesoH[k]; cumH.push(somaPesoH); }
@@ -351,7 +362,9 @@
         : 'Falta dinheiro até ' + fim + ': pior saldo típico ' + rs0(piorCenario) + '  ·  chance ' + pct0(chanceDeficit);
     }
     return { podeP25, podeP50, podeMes, fim, texto1: t1, texto2: t2, alerta, faltaP50, faltaP90, pctPlano, chanceDeficit, piorMes, piorValor, piorCenario, totPlano,
-      s0, sobraCur, arrastoProx, restanteCur, restModelo, planTotal, nHist: nHistMeses, histIni, histFim, modeloOk, bt, tabela };
+      s0, sobraCur, arrastoProx, restanteCur, restModelo, planTotal, nHist: nHistMeses, histIni, histFim, modeloOk, bt, tabela,
+      tipico: centro, tipicoMeses: tip.texto, consumoMediana: percentilPonderado(hist, pesoH, hist.length, 0.5),
+      consumoMedia: (() => { const sw = pesoH.reduce((a, w) => a + w, 0); return sw > 0 ? hist.reduce((a, h, i) => a + h * pesoH[i], 0) / sw : 0; })() };
   }
 
   // PesoMesHist (ModuloProjecao): peso do mês completo no consumo típico (meia-vida de 3 meses; só desde fev/26 e fora dos meses excluídos)
@@ -359,7 +372,63 @@
     const fora = ';' + String(dados.mesesForaModelo || '') + ';';
     return (ch) => (ch < MES_INICIO_HIST || ch >= cur || fora.includes(';' + ch + ';') ? 0 : Math.pow(0.5, Math.max(0, difMeses(ch, cur)) / HIST_MEIA_VIDA));
   }
-  const api = { calcular, criarRnd, percentilOrd, percentilPonderado, criarPlan, pesoMesHist };
+  // ---------- Consumo típico (v0.69: uma definição só) ----------
+  // Usado pelo Custo de vida (e por ele na Liberdade e na Saúde), pela Projeção de 12 meses e pelo Planejar %.
+  // Consumo do dia a dia de cada mês fechado (sem parcelas, sem o que uma caixinha pagou, sem as linhas
+  // geradas pelos planejados), na janela de premissas.cvMeses meses (1 a 12; padrão 6), desde fev/26 e
+  // fora dos "meses fora do modelo". O típico é a mediana ponderada pela idade (meia-vida de 3 meses):
+  // um mês velho e caro pesa menos que os recentes, e um mês só não puxa o número.
+  // opts.semPlanejados: tira de cada mês o que foi gasto com os planejados (a Projeção e o Planejar %
+  // somam os planejados à parte). opts.janela: outra janela, em meses.
+  function consumoTipico(dados, res, opts) {
+    opts = opts || {};
+    const cur = res.hoje.slice(0, 7);
+    let jan = Math.trunc(+(opts.janela || (dados.premissas || {}).cvMeses) || 6);
+    if (jan < 1 || jan > 12) jan = 6;
+    const peso = pesoMesHist(dados, cur), sel = {};
+    for (let k = 1; k <= jan; k++) { const ch = somaMes(cur, -k); if (ch < MES_INICIO_HIST) break; if (peso(ch) > 0) sel[ch] = { tot: 0, ess: 0, esc: 0, pend: 0, tem: false }; }
+    res.base.g.forEach((b) => {
+      if (!b.ok || !tem(sel, b.mes) || b.tipo !== 'Consumo' || b.parcela || b.pagoCx || b.status === 2) return;
+      const m = sel[b.mes], p = normTxt(b.precisava);
+      m.tot += b.valor; m.tem = true;
+      if (p === 'sim') m.ess += b.valor; else if (p === 'nao') m.esc += b.valor; else m.pend += b.valor;
+    });
+    if (opts.semPlanejados) {
+      const pl = criarPlan(dados);
+      if (pl.itens.length) {
+        const reais = pl.realizadoMeses(res.base, somaMes(cur, -jan), somaMes(cur, -1), true, true);   // só os reais: as linhas dos planejados (status 2) já ficaram fora
+        Object.keys(sel).forEach((ch) => {
+          if (!tem(reais, ch)) return;
+          const m = sel[ch], v = reais[ch];
+          m.tot = Math.max(0, m.tot - v); m.ess = Math.max(0, m.ess - v);   // como o Planejar % fazia: o planejado sai também do essencial
+        });
+      }
+    }
+    const meses = Object.keys(sel).filter((ch) => sel[ch].tem).sort().map((ch) => ({ mes: ch, valor: sel[ch].tot, ess: sel[ch].ess, esc: sel[ch].esc, pend: sel[ch].pend, peso: peso(ch) }));
+    const n = meses.length, vals = meses.map((m) => m.valor), pesos = meses.map((m) => m.peso);
+    const sw = pesos.reduce((s, w) => s + w, 0);
+    const media = n && sw > 0 ? meses.reduce((s, m) => s + m.valor * m.peso, 0) / sw : 0;
+    const valor = n ? percentilPonderado(vals, pesos, n, 0.5) : 0;
+    let essencial = n ? percentilPonderado(meses.map((m) => m.ess), pesos, n, 0.5) : 0;
+    if (essencial > valor) essencial = valor;
+    // partes do típico (essencial, escolha, sem classificar) na proporção média ponderada dos meses
+    const tw = meses.reduce((s, m) => s + (m.ess + m.esc + m.pend) * m.peso, 0);
+    const fr = (k) => (tw > 0 ? meses.reduce((s, m) => s + m[k] * m.peso, 0) / tw : 0);
+    const partes = tw > 0 ? { ess: valor * fr('ess'), esc: valor * fr('esc'), pend: valor * fr('pend') } : { ess: 0, esc: 0, pend: valor };
+    return { valor, media, essencial, partes, meses, n, janela: jan, ini: n ? meses[0].mes : '', fim: n ? meses[n - 1].mes : '',
+      min: n ? Math.min(...vals) : 0, max: n ? Math.max(...vals) : 0, texto: textoMeses(meses) };
+  }
+  // "jun/26 a nov/26" (meses seguidos) ou "jun/26, ago/26 e set/26": para os rótulos das telas
+  function textoMeses(meses) {
+    const ks = (meses || []).map((m) => (typeof m === 'string' ? m : m.mes));
+    if (!ks.length) return '';
+    if (ks.length === 1) return nomeMesCurto(ks[0]);
+    if (ks.every((k, i) => i === 0 || difMeses(ks[i - 1], k) === 1)) return nomeMesCurto(ks[0]) + ' a ' + nomeMesCurto(ks[ks.length - 1]);
+    const t = ks.map(nomeMesCurto);
+    return t.slice(0, -1).join(', ') + ' e ' + t[t.length - 1];
+  }
+
+  const api = { calcular, criarRnd, percentilOrd, percentilPonderado, criarPlan, pesoMesHist, consumoTipico, textoMeses };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.Projecao = api;
 })(typeof window !== 'undefined' ? window : globalThis);
