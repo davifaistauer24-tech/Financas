@@ -826,7 +826,7 @@
     const pon = (n, c, v) => (Math.abs(v) >= 0.5 ? (v >= 0 ? entra : sai).push({ n, c, v, k: v >= 0 ? 'in' : 'out' }) : 0);
     pon('Saldo anterior', 'Saldo ant.', lp.saldoAnterior); pon('Ajuste', 'Ajuste', lp.ajuste || 0);
     const dif = lp.disponivel - (lp.renda - lp.separado + lp.saldoAnterior + (lp.ajuste || 0));
-    pon('Ganhos e outros', 'Ganhos', dif);
+    pon('Outras entradas', 'Outras', dif);
     const parc = Math.max(0, lp.disponivel - (lp.arrasto || 0) - lp.paraConsumo), cons = lp.consumo - parc;
     if (cons >= 0.5) sai.push({ n: 'Consumo', c: 'Consumo', v: -cons, k: 'out' });
     if (parc >= 0.5) sai.push({ n: 'Parcelas', c: 'Parcelas', v: -parc, k: 'out' });
@@ -1358,13 +1358,13 @@
       const cls = l.mes === mesHoje ? 'atual' : l.mes > mesHoje ? 'futuro' : '';
       const ajB = `<button class="lk" data-ajuste="${l.mes}">${l.ajuste !== null ? brl2(l.ajuste) : 'pôr'}</button>`, pgV = l.pago !== null ? brl2(l.pago) : '·';
       ml += `<details class="mm-m ${cls}"${l.mes === mesHoje ? ' open' : ''}><summary><b>${mesCurto(l.mes)}</b><span><small>renda</small>${brl(l.renda)}</span><span><small>consumo</small>${brl(l.consumo)}</span><span class="${l.sobra < 0 ? 'ruim' : 'bom'}"><small>sobra</small>${brl(l.sobra)}</span></summary>
-        <div class="mm-det">${[['Separado', brl(l.separado)], ['Saldo anterior', brl(l.saldoAnterior)], ['Ajuste', ajB], ['Disponível', brl(l.disponivel)], ['Arrasto', l.arrasto ? brl(l.arrasto) : '·'], ['Assinaturas', brl(l.assinaturas)], ['Cartão BTG', brl(l.cartaoBTG)], ['Cartão Nubank', brl(l.cartaoNubank)], ['Pago', R.cartoes ? pgV : `<button class="lk" data-pago="${l.mes}">${l.pago !== null ? pgV : 'pôr'}</button>`], ['Fatura esperada', brl(l.faturaEsperada)], ['Para consumo', brl(l.paraConsumo)]].map(([k, v]) => `<div><span>${k}</span><b>${v}</b></div>`).join('')}</div></details>`;
+        <div class="mm-det">${[['Separado', brl(l.separado)], ['Saldo anterior', brl(l.saldoAnterior)], ['Ajuste', ajB], ...(Math.abs(l.outrasEntradas || 0) >= 0.005 ? [['Outras entradas', brl(l.outrasEntradas)]] : []), ['Disponível', brl(l.disponivel)], ['Arrasto', l.arrasto ? brl(l.arrasto) : '·'], ['Assinaturas', brl(l.assinaturas)], ['Cartão BTG', brl(l.cartaoBTG)], ['Cartão Nubank', brl(l.cartaoNubank)], ['Pago', R.cartoes ? pgV : `<button class="lk" data-pago="${l.mes}">${l.pago !== null ? pgV : 'pôr'}</button>`], [l.faturaEsperada < -0.005 ? 'Fatura paga adiantada' : 'Fatura esperada', brl(l.faturaEsperada)], ['Para consumo', brl(l.paraConsumo)]].map(([k, v]) => `<div><span>${k}</span><b>${v}</b></div>`).join('')}</div></details>`;
       h += `<tr class="${cls}"><td>${mesCurto(l.mes)}</td><td>${brl(l.renda)}</td><td>${brl(l.separado)}</td><td>${brl(l.saldoAnterior)}</td>
         <td class="clicavel" data-ajuste="${l.mes}" style="cursor:pointer;text-decoration:underline dotted">${l.ajuste !== null ? brl2(l.ajuste) : '·'}</td>
-        <td>${brl(l.disponivel)}</td><td>${brl(l.consumo)}</td><td>${l.arrasto ? brl(l.arrasto) : '·'}</td><td class="${l.sobra < 0 ? 'ruim' : ''}">${brl(l.sobra)}</td>
+        <td${Math.abs(l.outrasEntradas || 0) >= 0.005 ? ` title="inclui ${brl(l.outrasEntradas)} de outras entradas"` : ''}>${brl(l.disponivel)}</td><td>${brl(l.consumo)}</td><td>${l.arrasto ? brl(l.arrasto) : '·'}</td><td class="${l.sobra < 0 ? 'ruim' : ''}">${brl(l.sobra)}</td>
         <td>${brl(l.assinaturas)}</td><td>${brl(l.cartaoBTG)}</td><td>${brl(l.cartaoNubank)}</td>
         ${R.cartoes ? `<td title="Vem do painel Cartões e conta">${l.pago !== null ? brl2(l.pago) : '·'}</td>` : `<td class="clicavel" data-pago="${l.mes}" style="cursor:pointer;text-decoration:underline dotted">${l.pago !== null ? brl2(l.pago) : '·'}</td>`}
-        <td>${brl(l.faturaEsperada)}</td><td>${brl(l.paraConsumo)}</td></tr>`;
+        <td${l.faturaEsperada < -0.005 ? ' title="fatura paga adiantada (assinaturas futuras já pagas)"' : ''}>${brl(l.faturaEsperada)}</td><td>${brl(l.paraConsumo)}</td></tr>`;
     });
     h = h.replace('@@MMLISTA@@', ml || '<p class="det">Nenhum mês neste filtro.</p>') + '</table></div></div>';
     const abre = ehCel() ? '' : ' open';   // no celular as duas tabelas de baixo ficam fechadas

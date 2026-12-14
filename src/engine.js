@@ -374,8 +374,10 @@
       const rd = val(rendaFinal, k), ob = val(obrig, k), st = val(saldoCarregado, k);
       const aj = val(ajuste, k), gs = val(gastoMes, k), gn = val(ganho, k);
       const disp = rd - ob + st - val(neutro, k);
+      // v0.69: "Separado" é o bruto (o que a caixinha pagou não desconta), e as outras entradas (ganhos) aparecem à parte:
+      // renda − separado + saldo anterior + ajuste + outras entradas = disponível
       const linhaP = {
-        mes: k, renda: r2(rd), separado: r2(ob), saldoAnterior: r2(st - aj - gn), ajuste: k in ajuste ? aj : null,
+        mes: k, renda: r2(rd), separado: r2(ob + val(neutro, k)), saldoAnterior: r2(st - aj - gn), ajuste: k in ajuste ? aj : null, outrasEntradas: r2(gn),
         disponivel: r2(disp), consumo: r2(gs), arrasto: r2(val(transbordo, k)), sobra: r2(disp - gs),
         assinaturas: r2(val(assinatura, k)), cartaoBTG: r2(val(cartaoBTG, k)), cartaoNubank: r2(val(cartaoNu, k)),
         pago: k in pago ? pago[k] : null, ganhos: gn,

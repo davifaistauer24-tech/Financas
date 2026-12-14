@@ -122,3 +122,16 @@ test('caixinha de Consumo: o que ela paga sai também da parte da Alice (pro rat
   const r2 = Motor.calcular(d2, HOJE), S2 = Cx.carregar(d2, r2.renda, HOJE);
   perto(S2.itens[0].hojeDela, 100);
 });
+
+test('Painel mensal: Separado bruto e Outras entradas fecham com o Disponível', () => {
+  const d = dadosBase({
+    renda: [{ data: '2026-12-05', desc: 'Salário', valor: 5000, situacao: 'Real', pctInvestir: 0 }],
+    caixinhas: [{ nome: 'Viagem', criada: '2026-01', ativa: true, tipo: 'Reserva' }],
+    ganhos: [{ data: '2026-12-07', desc: 'Venda', valor: 80, obs: '' }],
+    gastos: [g('2026-12-06', 'Caixinha: Viagem', 500, { forma: 'Reserva', precisava: '' }), g('2026-12-08', 'Hotel', 200, { cx: 'Viagem' }), g('2026-12-09', 'Mercado', 250)],
+  });
+  const l = Motor.calcular(d, HOJE).painel.find((x) => x.mes === '2026-12');
+  perto(l.outrasEntradas, 80);
+  perto(l.renda - l.separado + l.saldoAnterior + (l.ajuste || 0) + l.outrasEntradas, l.disponivel);
+  assert.ok(l.separado >= 500 - 0.01, String(l.separado));   // antes: 300 (o pago pela caixinha descontado)
+});
