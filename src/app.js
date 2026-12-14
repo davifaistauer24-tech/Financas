@@ -780,27 +780,31 @@
       <div class="cs-cols">${cols}</div>
       <div class="cs-ms"><div><small>Para consumo</small><b>${brl(Math.max(0, lp.paraConsumo))}</b></div><div><small>Por dia</small><b>${brl(pd)}</b></div><div><small>Sobra da renda</small><b>${lp.renda > 0 ? pct(lp.sobra / lp.renda) : '—'}</b></div></div></div>`;
   }
+  // Consumo do mês por grupo, com a mesma regra dos grupos do Fluxo: sem parcelas e sem pago por caixinha; o arrasto
+  // (compra de antes do mês que transbordou para ele) fica fora, e a compra do mês que transbordou para a fatura seguinte entra.
+  function gruposDoMes(mes) {
+    const R = E.res;
+    const GR = Virada.criarGrupos(E.dados), pg = {}, it = {}, ini = mes + '-01', fim = mes + '-31';
+    const doMes = (x) => { const tr = String(x.desc || '').toLowerCase().includes('(transbordo)'), d = x.data || '';
+      if (x.mes === mes) return !(tr && d !== '' && d < ini);
+      return x.mes > mes && tr && d >= ini && d <= fim; };
+    R.distribuicao.forEach((x) => { if (x.tipo !== 'Consumo' || !doMes(x) || Motor.ehParcela(x.desc)) return; const b = R.base.g[x.origem] || {}; if (b.pagoCx) return; const g = String(GR.grupoDe(b.desc || x.desc, b.obs) || '').trim() || 'Sem grupo'; pg[g] = (pg[g] || 0) + x.valor; (it[g] = it[g] || []).push({ desc: b.desc || x.desc, valor: x.valor, data: b.data || x.data }); });
+    return Object.keys(pg).filter((k) => pg[k] > 0.005).map((k) => ({ nome: k, valor: pg[k], itens: it[k], n: 1 })).sort((a, b) => b.valor - a.valor);
+  }
   // Área dos gráficos do Hoje: um seletor só (v0.62)
   function areaDireita(mes, lp, rm, orc) {
     const R = E.res, dir = GRAF_K.includes(E.dir) ? E.dir : 'grupos';
     let h = `<div class="painel"><div class="seg-dir seg-graf" role="group" aria-label="Gráfico">${GRAF.map(([k, t]) => `<button data-dir="${k}" class="${dir === k ? 'ativo' : ''}" aria-pressed="${dir === k}">${t}</button>`).join('')}</div>`;
     if (dir === 'grupos') {
-      // Consumo do mês por grupo, com a mesma regra dos grupos do Fluxo: sem parcelas e sem pago por caixinha; o arrasto
-      // (compra de antes do mês que transbordou para ele) fica fora, e a compra do mês que transbordou para a fatura seguinte entra.
       // 10 + Outros (como na planilha); a linha de 80% do antigo Pareto fica dentro da lista (v0.62)
-      const GR = Virada.criarGrupos(E.dados), pg = {}, it = {}, ini = mes + '-01', fim = mes + '-31';
-      const doMes = (x) => { const tr = String(x.desc || '').toLowerCase().includes('(transbordo)'), d = x.data || '';
-        if (x.mes === mes) return !(tr && d !== '' && d < ini);
-        return x.mes > mes && tr && d >= ini && d <= fim; };
-      R.distribuicao.forEach((x) => { if (x.tipo !== 'Consumo' || !doMes(x) || Motor.ehParcela(x.desc)) return; const b = R.base.g[x.origem] || {}; if (b.pagoCx) return; const g = String(GR.grupoDe(b.desc || x.desc, b.obs) || '').trim() || 'Sem grupo'; pg[g] = (pg[g] || 0) + x.valor; (it[g] = it[g] || []).push({ desc: b.desc || x.desc, valor: x.valor, data: b.data || x.data }); });
       const maxG = 10;
-      let L = Object.keys(pg).filter((k) => pg[k] > 0.005).map((k) => ({ nome: k, valor: pg[k], itens: it[k], n: 1 })).sort((a, b) => b.valor - a.valor);
+      let L = gruposDoMes(mes);
       if (L.length > maxG + 1) { const resto = L.slice(maxG); L = L.slice(0, maxG).concat([{ nome: 'Outros', valor: resto.reduce((s, x) => s + x.valor, 0), itens: [].concat(...resto.map((x) => x.itens)), n: resto.length }]); }
       h += Explorar.html(ctxVirada(), 'grupos', { L, mes, renda: lp && lp.renda });
     } else if (dir === 'proj') {
       h += TelaProjecao.resumo(ctxVirada());
     } else if (dir === 'calor') {
-      h += TelaAnalises.resumoCalor(ctxVirada());
+      h += TelaAnalises.resumoCalor(ctxVirada(), { grupos: gruposDoMes(mes) });   // no computador, ao lado do calendário: grupos do mês ou o dia tocado (v0.65)
     } else if (dir === 'fluxo') {
       h += TelaAnalises.resumoFluxo(ctxVirada());
     } else {
