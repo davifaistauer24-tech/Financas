@@ -436,8 +436,22 @@
   }
   function telaHub(k) {
     const grupos = linhasHub(k);
-    if (k === 'mais') return grupos.map(([t, gs]) => `<h2 class="secao-tit">${esc(t)}</h2>` + hubHtml(gs)).join('');
-    return hubHtml(grupos);
+    if (k === 'mais') return grupos.map(([t, gs]) => `<h2 class="secao-tit">${esc(t)}</h2>` + (t === 'Patrimônio' ? patrimonioTopo() : '') + hubHtml(gs)).join('');
+    return (k === 'patrimonio' ? patrimonioTopo() : '') + hubHtml(grupos);
+  }
+  // v0.69 · patrimônio líquido (carteira + caixinhas, sua parte) e a evolução pelas fotos mensais da Liberdade
+  function patrimonioTopo() {
+    const P = seguro(() => Patrimonio.atual(E.dados, E.res, E.hoje), null); if (!P) return '';
+    const s = seguro(() => Patrimonio.serie(E.dados), []), va = Patrimonio.variacao(s);
+    const partes = [P.temCarteira ? 'carteira ' + brl(P.carteira) : '', P.temCx ? 'caixinhas ' + brl(P.caixinhas) : ''].filter(Boolean).join(' · ');
+    const dica = 'Carteira (valor atual dos ativos) + saldo das caixinhas, só a sua parte' + (P.ela >= 0.5 ? ' (a parte da Alice, ' + brl(P.ela) + ', fica de fora)' : '') + '. A linha usa a foto que a Liberdade grava a cada mês, com os itens marcados em Liberdade › Patrimônio, então pode somar coisas diferentes do número de cima.';
+    let h = `<section class="pt-topo"><div class="pt-rot">Patrimônio líquido${info(dica)}</div><div class="pt-val">${P.vazio ? '—' : brl(P.total)}</div>`;
+    h += `<div class="pt-det">${P.vazio ? 'Cadastre a carteira e o saldo das caixinhas para ver o total.' : esc(partes)}</div>`;
+    if (s.length >= 2) {
+      const sinal = (v) => (v >= 0.5 ? '▲ ' : v <= -0.5 ? '▼ ' : '') + brl(Math.abs(v));
+      h += `<div class="pt-graf"><div class="pt-gt"><span>Evolução · foto de cada mês</span>${va ? `<b class="${va.mes < -0.5 ? 'ruim' : ''}">${sinal(va.mes)} no último mês</b>` : ''}</div>${Patrimonio.svg(s, brl, mesCurto)}</div>`;
+    } else h += '<div class="pt-det">A evolução aparece quando houver fotos de dois meses (a Liberdade grava uma por mês).</div>';
+    return h + '</section>';
   }
   function hubHtml(grupos) {
     const item = ([aba, ic, f]) => { const x = f() || {}; return `<button class="hub-it" data-ir="${aba}"><span class="hi-ic">${ICN[ic] || ''}</span><span><span class="hi-t">${esc(TITULOS[aba])}</span><span class="hi-s">${esc(x.s || '')}</span></span><span class="hi-v${x.ruim ? ' ruim' : ''}">${esc(x.v || '')}</span>${ICN.seta}</button>`; };

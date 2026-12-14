@@ -208,3 +208,30 @@ test('lembretes entram nas Pendências sem mexer na contagem de erros', () => {
   assert.ok(lb.some((x) => x.chave === 'deposito' && x.ir === 'caixinhas'));
   assert.equal(V.nErros, V.itens.filter((x) => x.tipo === 'erro').length);
 });
+
+// ---------------------------------------------------------------- 46 · patrimônio líquido
+const Patrimonio = src('patrimonio.js');
+test('patrimônio: carteira + caixinhas (só a sua parte); vazio sem nenhum dos dois', () => {
+  const vazio = dadosCx({ caixinhas: [] });
+  assert.equal(Patrimonio.atual(vazio, Motor.calcular(vazio, '2026-12-14'), '2026-12-14').vazio, true);
+  const d = dadosCx({ carteira: { ativos: [{ ticker: 'AAAA3', classe: 'Ações', valor: 1000 }, { ticker: 'BBBB11', classe: 'FII', valor: 500 }] } });
+  const P = Patrimonio.atual(d, Motor.calcular(d, '2026-12-14'), '2026-12-14');
+  const S = carregarCx(d, '2026-12-14'), cx = S.itens.reduce((a, x) => a + x.hoje - x.hojeDela, 0), ela = S.itens.reduce((a, x) => a + x.hojeDela, 0);
+  assert.equal(P.carteira, 1500);
+  assert.ok(Math.abs(P.caixinhas - cx) < 0.01 && ela > 0 && Math.abs(P.ela - ela) < 0.01, 'a parte da Alice fica de fora');
+  assert.ok(Math.abs(P.total - (1500 + cx)) < 0.01);
+});
+test('patrimônio: série pelas fotos da Liberdade, em ordem, ignorando foto sem número; gráfico sem NaN', () => {
+  const d = { fotosLiberdade: { '2026-11': { pat: 1200 }, '2026-09': { pat: 1000 }, '2026-10': { pat: null }, x: { pat: 5 }, '2026-12': { pat: 1100 } } };
+  const s = Patrimonio.serie(d);
+  assert.deepEqual(s, [{ mes: '2026-09', v: 1000 }, { mes: '2026-11', v: 1200 }, { mes: '2026-12', v: 1100 }]);
+  assert.deepEqual(Patrimonio.variacao(s), { mes: -100, desde: 100, pctMes: -100 / 1200 });
+  assert.equal(Patrimonio.variacao(s.slice(0, 1)), null);
+  const g = Patrimonio.svg(s, (v) => 'R$ ' + v, (m) => m);
+  assert.match(g, /^<svg viewBox="0 0 320 104"/); assert.doesNotMatch(g, /NaN|undefined|Infinity/);
+  assert.equal((g.match(/data-tip=/g) || []).length, 6);
+  assert.ok(!/font-size="(\d|10)(\.\d)?"/.test(g), 'letras de 11 px ou mais');
+  assert.equal(Patrimonio.svg(s.slice(0, 1), String, String), '');
+  const plano = Patrimonio.svg([{ mes: '2026-01', v: 0 }, { mes: '2026-02', v: 0 }], String, String);   // série constante em zero
+  assert.doesNotMatch(plano, /NaN|Infinity/);
+});

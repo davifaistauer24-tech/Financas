@@ -1955,3 +1955,12 @@ nav.abas .nb { position: absolute; top: -2px; right: 8px; min-width: 17px; heigh
 
 /* v0.69 · lembretes em Pendências */
 .pd-it.lembrete { border-left: 3px solid var(--acento); } .pd-lb { display: inline-block; margin-right: 6px; padding: 1px 7px; border-radius: 99px; background: color-mix(in srgb, var(--acento) 14%, var(--card)); color: var(--acento); font-size: 12px; font-weight: 700; vertical-align: 1px; }
+
+/* v0.69 · patrimônio líquido no topo do hub Patrimônio */
+.pt-topo { background: var(--card); border-radius: var(--r-l); box-shadow: var(--sombra); padding: 14px 16px; margin-bottom: 22px; }
+.secao-tit + .pt-topo { margin-bottom: 12px; }
+.pt-rot { display: flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 700; color: var(--sub); }
+.pt-val { font-size: 28px; font-weight: 800; letter-spacing: -0.02em; margin-top: 2px; font-variant-numeric: tabular-nums; }
+.pt-det { font-size: 13px; color: var(--sub); margin-top: 2px; }
+.pt-graf { margin-top: 10px; } .pt-graf svg { display: block; max-width: 560px; overflow: visible; }
+.pt-gt { display: flex; justify-content: space-between; gap: 10px; font-size: 12.5px; color: var(--sub); margin-bottom: 2px; } .pt-gt b { color: var(--bom); font-weight: 700; } .pt-gt b.ruim { color: var(--ruim); }
