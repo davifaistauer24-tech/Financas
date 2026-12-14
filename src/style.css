@@ -1903,14 +1903,15 @@ nav.abas .nb { position: absolute; top: -2px; right: 8px; min-width: 17px; heigh
 .cl-g span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .cl-g i { grid-column: 1 / -1; height: 6px; border-radius: 3px; background: var(--acento); opacity: .75; }
 .cl-b .lk { border: 0; background: none; padding: 0; font: inherit; font-size: 12.5px; font-weight: 700; color: var(--acento); cursor: pointer; }
-/* v0.65: Calor do Hoje com a soma de cada semana na 8ª coluna */
-.cal7.cal8 { grid-template-columns: repeat(7, minmax(0, 1fr)) minmax(0, 1.15fr); }
-.cal8 .sem { min-height: 48px; border-radius: 10px; padding: 4px 6px; display: flex; flex-direction: column; justify-content: space-between; font-size: 10px; border: 1px dashed var(--fio); }
-.cal8 .sem span { font-size: 10px; color: var(--sub); }
-.cal8 .sem b { font-size: 12px; font-weight: 800; }
-.cal8 .sem.top { border: 1.5px solid var(--acento); }
-.cal8 .sem.top b { color: var(--acento); }
-@media (max-width: 600px) { .cal8 .sem { min-height: 42px; padding: 3px 4px; } .cal8 .sem b { font-size: 9.5px; } .cal8 .sem span { font-size: 9px; } }
+/* v0.65/v0.68: soma de cada semana à direita da linha, como texto separado por um fio (não é um quadrado, para não parecer um 8º dia) */
+.cal7.cal8 { grid-template-columns: repeat(7, minmax(0, 1fr)) minmax(0, .95fr); }
+.cal8 .sem-cab { text-align: right; border-left: 1px solid var(--fio); padding-left: 6px; text-transform: none; font-weight: 600; }
+.cal8 .sem { display: flex; flex-direction: column; justify-content: center; align-items: flex-end; gap: 1px; border-left: 1px solid var(--fio); padding: 0 0 0 6px; margin-left: 2px; background: none; }
+.cal8 .sem b { font-size: 12px; font-weight: 700; color: var(--sub); white-space: nowrap; }
+.cal8 .sem small { font-size: 9.5px; color: var(--sub); }
+.cal8 .sem.top b, .cal8 .sem.top small { color: var(--txt); }
+.cal8 .sem.top b { font-weight: 800; }
+@media (max-width: 600px) { .cal8 .sem { padding-left: 3px; } .cal8 .sem b { font-size: 9.5px; } .cal8 .sem small { font-size: 8.5px; } .cal8 .sem-cab { font-size: 9.5px; padding-left: 3px; } }
 /* v0.67: no Hoje o calendário do Calor usa a largura toda que tiver (antes parava em 560px); com largura, quadrados maiores */
 .cl-w .cal7 { max-width: none; }
 @container (min-width: 860px) {
@@ -1920,7 +1921,8 @@ nav.abas .nb { position: absolute; top: -2px; right: 8px; min-width: 17px; heigh
   .cl-w .cal7 .dia span { font-size: 13px; }
   .cl-w .cal7 .dia b { font-size: 15px; }
   .cl-w .cal7 .dia:hover { transform: scale(1.04); }
-  .cl-w .cal8 .sem { padding: 8px 10px; border-radius: 12px; }
-  .cl-w .cal8 .sem span { font-size: 12px; }
-  .cl-w .cal8 .sem b { font-size: 16px; }
+  .cl-w .cal8 .sem { padding-left: 12px; }
+  .cl-w .cal8 .sem-cab { padding-left: 12px; }
+  .cl-w .cal8 .sem b { font-size: 15px; }
+  .cl-w .cal8 .sem small { font-size: 11px; }
 }
