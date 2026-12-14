@@ -16,6 +16,7 @@
       <label>Tipo<select name="tipo">${Object.values(T).concat(cxs).map((t) => `<option>${esc(t)}</option>`).join('')}</select></label>
       <label>Descrição<input name="desc" enterkeyhint="next"></label>
       <div class="ng-sug" id="ngSug" hidden></div><div class="ng-info" id="ngGrupo"></div>
+      <div id="ngReemb" hidden><div class="ng-cap">De qual compra?</div><div class="ng-rlist" id="ngRList"></div></div>
       <div class="lado"><label>Valor (R$)<input name="valor" inputmode="decimal"></label>
         <label id="ngParcL" hidden>Parcelas<select name="parcelas">${Array.from({ length: 47 }, (_, i) => `<option value="${i + 2}">${i + 2}x</option>`).join('')}</select></label></div>
       ${cxs.length ? `<div id="ngCxB"><div class="ng-cap">Pago com caixinha?</div><div class="seg-dir ng-cx"><button type="button" data-cxsel="">Não</button>${cxs.map((t) => `<button type="button" data-cxsel="${esc(t)}">${esc(t.slice(X.PREF_CX.length))}</button>`).join('')}</div></div>` : ''}
@@ -59,12 +60,34 @@
       const sug = cx ? v - X.lerValor(s) : t === T.DIVIDIDO ? v / 2 : v;
       el('parte').placeholder = isFinite(sug) && sug > 0 ? sug.toFixed(2).replace('.', ',') : '';
     }
+    // v0.45 · Reembolso: escolher a compra numa lista, em vez de redigitar a descrição igual
+    let reembSel = null;
+    function compras() {
+      if (el('tipo').value !== T.REEMB) { q('#ngReemb').hidden = true; return; }
+      const de = new Date(Date.parse(E.hoje) - 120 * 86400000).toISOString().slice(0, 10), t = el('desc').value.trim().toLowerCase();
+      const l = (E.dados.gastos || []).map((g, i) => ({ g, i })).filter(({ g }) => +g.valor > 0 && g.data >= de && g.data <= E.hoje && !/reembolso/i.test(g.obs || '') && (!t || String(g.desc || '').toLowerCase().includes(t)))
+        .sort((a, b) => (b.g.data || '').localeCompare(a.g.data || '') || b.i - a.i).slice(0, 6);
+      const rs = (x) => 'R$ ' + (+x).toFixed(2).replace('.', ',');
+      q('#ngRList').innerHTML = l.length ? l.map(({ g, i }) => `<button type="button" class="${reembSel === i ? 'on' : ''}" data-reemb="${i}"><span>${esc(g.desc)}</span><small>${rs(g.valor)} · ${g.data.slice(8, 10)}/${g.data.slice(5, 7)}</small></button>`).join('')
+        : '<div class="ng-info">Nenhuma compra parecida nos últimos 4 meses. Digite a descrição igual à da compra.</div>';
+      q('#ngReemb').hidden = false;
+    }
+    function escolherCompra(i) {
+      const g = E.dados.gastos[i]; if (!g) return;
+      reembSel = i; el('desc').value = g.desc; fecharSugestoes();
+      const pv = String(g.precisava || '').trim().toLowerCase();
+      if (pv.startsWith('s')) { st.prec = 'Sim'; st.auto = false; } else if (pv.startsWith('n')) { st.prec = 'Não'; st.auto = false; }
+      grupo(); pintar(); compras();
+      status('Reembolso de "' + g.desc + '" (R$ ' + (+g.valor).toFixed(2).replace('.', ',') + ' em ' + g.data.slice(8, 10) + '/' + g.data.slice(5, 7) + '). Digite quanto voltou.', 'suave');
+      el('valor').focus();
+    }
     function tipoMudou() {
       const t = el('tipo').value;
       if (t === T.PARC && !st.forma.startsWith('Cartão')) st.forma = X.FORMAS[0];
       if (t === T.REEMB && st.forma.startsWith('Cartão')) st.forma = 'PIX';
       if (t === T.DEVO) st.forma = 'PIX';
-      status(t === T.REEMB ? 'Reembolso: use a mesma descrição da compra e digite o valor recebido (positivo). PIX = alguém te pagou · Cartão = estorno.'
+      reembSel = null; compras();
+      status(t === T.REEMB ? 'Reembolso: toque na compra abaixo e digite quanto voltou. PIX = alguém te pagou · Cartão = estorno.'
         : t.startsWith(X.PREF_CX) ? 'Da caixinha: grava a compra + o resgate. Não pesa no orçamento do mês.'
         : t === T.DIVIDIDO ? 'Dividido: digite o valor CHEIO da compra (o que voltar é lucro).'
         : t === T.DEVO ? 'Alguém pagou por você: digite a SUA parte. Fica "a pagar" em Acertos.'
@@ -107,7 +130,7 @@
       status(a.texto, 'suave');
     }
 
-    el('desc').addEventListener('input', () => { grupo(); sugerir(); mostrarSugestoes(); });
+    el('desc').addEventListener('input', () => { grupo(); sugerir(); if (el('tipo').value === T.REEMB) { reembSel = null; compras(); } else mostrarSugestoes(); });
     el('desc').addEventListener('keydown', (ev) => {
       if ((ev.key === 'ArrowDown' || ev.key === 'ArrowUp') && lista.length) { ev.preventDefault(); idx = (idx + (ev.key === 'ArrowDown' ? 1 : lista.length - 1)) % lista.length; marcar(); }
       else if (ev.key === 'Enter') { ev.preventDefault(); if (lista.length) aplicar(lista[idx] || lista[0]); else el('valor').focus(); }
@@ -131,6 +154,7 @@
       const b = ev.target.closest('button');
       if (!b) return;
       if (b.dataset.sug !== undefined) aplicar(lista[+b.dataset.sug]);
+      else if (b.dataset.reemb !== undefined) escolherCompra(+b.dataset.reemb);
       else if (b.dataset.prec) { st.prec = b.dataset.prec; st.auto = false; q('#ngDica').textContent = ''; pintar(); }
       else if (b.dataset.forma) { st.forma = b.dataset.forma; pintar(); }
       else if (b.dataset.cxsel !== undefined) { const t = el('tipo').value; if (b.dataset.cxsel) el('tipo').value = b.dataset.cxsel; else if (t.startsWith(X.PREF_CX)) el('tipo').value = T.VISTA; el('saiuCx').value = ''; tipoMudou(); }
@@ -146,13 +170,37 @@
       const dd = {};
       ['tipo', 'data', 'desc', 'valor', 'parcelas', 'obs', 'quem', 'parte', 'pagouEm', 'saiuCx'].forEach((n) => { dd[n] = el(n).value; });
       dd.restoDevolvem = el('restoDevolvem').checked; dd.prec = st.prec; dd.forma = st.forma;
-      const r = X.gravar(E.dados, dd, E.hoje, { confirmar: (m) => confirm(m) });
+      gravarPerguntando(dd).then((r) => { if (r) depois(r); });
+    });
+    // v0.45 · as perguntas do gravar (valor negativo, assinatura repetida, é o planejado?) saem em janela própria.
+    // gravar é síncrono: roda numa cópia para descobrir a pergunta, pergunta, e repete; só grava de verdade com todas respondidas.
+    async function gravarPerguntando(dd) {
+      const resp = new Map(), PARA = {};
+      for (let k = 0; k < 6; k++) {
+        let falta = null;
+        try { X.gravar(JSON.parse(JSON.stringify(E.dados)), dd, E.hoje, { confirmar: (m) => { if (resp.has(m)) return resp.get(m); falta = m; throw PARA; } }); }
+        catch (e) { if (e !== PARA) throw e; }
+        if (falta === null) return X.gravar(E.dados, dd, E.hoje, { confirmar: (m) => !!resp.get(m) });
+        resp.set(falta, await perguntar(falta));
+      }
+      status('Não consegui gravar: perguntas demais.', 'ruim'); return null;
+    }
+    function perguntar(m) {
+      const [tit, ...resto] = m.split('\n\n'), txt = resto.join('\n\n');
+      const bt = /^Valor negativo/.test(m) ? [{ v: false, t: 'Voltar' }, { v: true, t: 'Gravar negativo', tipo: 'pri' }]
+        : /^A assinatura/.test(m) ? [{ v: false, t: 'Voltar' }, { v: true, t: 'Lançar mesmo assim', tipo: 'pri' }]
+        : /planejado/.test(m) ? [{ v: false, t: 'Não, é outro gasto' }, { v: true, t: 'Sim, é o planejado', tipo: 'pri' }]
+        : [{ v: false, t: 'Não' }, { v: true, t: 'Sim', tipo: 'pri' }];
+      const txt2 = /planejado/.test(m) ? 'Se for, a provisão sai e o gasto conta como realizado.' : txt;
+      return root.Pergunta.escolher({ titulo: tit, texto: txt2, botoes: bt, fechar: false }).then((v) => !!v);
+    }
+    function depois(r) {
       if (r.erro) { status(r.erro, 'ruim'); if (r.campo) el(r.campo).focus(); return; }
       if (r.cancelado) { status('Cancelado: nada foi gravado.', 'suave'); return; }
       C.mudou();
       // limpa para o próximo; data e forma ficam
       ['desc', 'valor', 'obs', 'quem', 'parte', 'pagouEm', 'saiuCx'].forEach((n) => { el(n).value = ''; });
-      el('restoDevolvem').checked = false; el('tipo').selectedIndex = 0;
+      el('restoDevolvem').checked = false; el('tipo').selectedIndex = 0; reembSel = null;
       st.prec = ''; st.auto = false; H = X.preparar(E.dados);
       campos(); pintar(); grupo(); q('#ngDica').textContent = '';
       status('✓ Salvo: ' + r.resumo, 'bom');
@@ -163,7 +211,7 @@
         q('#ngStatus').append(' ', b);
       }
       el('desc').focus();
-    });
+    }
 
     tipoMudou();
     const u = X.ultimoLancamento(E.dados, E.hoje);
