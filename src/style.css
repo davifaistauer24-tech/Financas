@@ -289,7 +289,9 @@ dialog.largo { max-width: 100%; }
 .duplo { display: inline-flex; background: var(--campo); border-radius: 999px; padding: 3px; }
 .duplo button { border: 0; background: none; border-radius: 999px; padding: 5px 13px; font-size: 13px; cursor: pointer; color: var(--sub); font-weight: 650; }
 .duplo button.ativo { background: var(--card); color: var(--txt); box-shadow: var(--sombra); }
-.ct-mes { font-weight: 800; color: var(--txt); padding: 16px 4px 6px; font-size: 14px; }
+.ct-mes { font-weight: 800; color: var(--txt); padding: 16px 4px 6px; font-size: 14px; display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+.ct-mes .ct-todas { font-weight: 700; min-height: 36px; white-space: nowrap; }
+.ct-mes .ct-todas.on { background: var(--acento); color: var(--acento-txt); border-color: var(--acento); }
 .ct-mes.atrasado { color: var(--ruim); }
 .ct-item { display: grid; grid-template-columns: 26px 46px minmax(0, 1fr) auto; gap: 6px 10px; align-items: center; padding: 10px 4px; border-bottom: 1px solid var(--fio); cursor: pointer; font-size: 13.5px; border-radius: 8px; transition: background var(--rapido); }
 .ct-item:hover { background: var(--campo); }

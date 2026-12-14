@@ -1144,7 +1144,10 @@
         const abertos = doMes.filter((y) => !Cartoes.quitada(y)), tot = abertos.reduce((s, y) => s + Cartoes.aberto(y), 0);
         let t = nomeMes(m);
         if (m > mh) t += op.futuras ? '' : ' · adiantado'; else if (abertos.length) t += ' · falta pagar ' + brl2(tot) + ' (' + abertos.length + ')';
-        h += `<div class="ct-mes${m < mh && abertos.length ? ' atrasado' : ''}">${t}</div>`;
+        // item 32 · a fatura do mês inteira num toque (marca todas as em aberto; tocar de novo desmarca)
+        const am = m <= mh ? Cartoes.abertosDoMes(L.itens, m, E.ct.sel) : null;
+        const bt = am && am.n ? `<button class="btn peq ct-todas${am.todas ? ' on' : ''}" data-ctmes="${m}">${am.todas ? (am.n === 1 ? 'Desmarcar 1' : 'Desmarcar as ' + am.n) : (am.n === 1 ? 'Marcar 1' : 'Marcar as ' + am.n) + ' (' + brl2(am.total) + ')'}</button>` : '';
+        h += `<div class="ct-mes${m < mh && abertos.length ? ' atrasado' : ''}"><span>${t}</span>${bt}</div>`;
       }
       const sel = !!E.ct.sel[x.id], parcialTxt = Math.abs(x.pago) >= 0.005 && !Cartoes.quitada(x) && !sel ? 'falta ' + brl2(Cartoes.aberto(x)) + ' de ' + nf2.format(x.valor) : brl2(x.valor);
       h += `<div class="ct-item${sel ? ' sel' : ''}${Cartoes.cobrada(S, x) ? '' : ' futura'}" data-ct="${esc(x.id)}"><span class="ck">${sel ? '✓' : Math.abs(x.pago) >= 0.005 && !Cartoes.quitada(x) ? '–' : ''}</span><span class="dt">${x.data.slice(8, 10)}/${x.data.slice(5, 7)}</span><span class="ds">${esc(x.desc)}${x.tag ? `<small>${esc(x.tag)}</small>` : ''}</span><span class="vl">${parcialTxt}</span>`;
@@ -1808,7 +1811,7 @@
     fecharPop();
     const tt = ev.target.closest('[data-tmes],[data-tcard]');
     if (tt) { E.tendSel = tt.dataset.tmes || tt.dataset.tcard; render(); return; }
-    const t = ev.target.closest('[data-voltar],[data-pj],[data-cx],[data-assmes],[data-assord],[data-ass],[data-plan],[data-ctdif],[data-selp],[data-pcel],[data-pacao],[data-ct],[data-ctcfg],[data-ctaba],[data-ctop],[data-pg],[data-dir],[data-an],[data-es],[data-pa],[data-atualizarapp],[data-pmf],[data-temaacao],[data-co],[data-cot],[data-pv],[data-ini],[data-ac],[data-sa],[data-lb],[data-ds],[data-ap],[data-pl],[data-cv],[data-irmes],[data-ano],[data-ir],[data-vir],[data-mes],[data-lista],[data-perx],[data-rper],[data-rsal],[data-filtro],[data-exfil],[data-exlimpa],[data-fprec],[data-gasto],[data-renda],[data-ganho],[data-ajuste],[data-pago],[data-acao],#fecharAviso,#ctMsg,button');
+    const t = ev.target.closest('[data-voltar],[data-pj],[data-cx],[data-assmes],[data-assord],[data-ass],[data-plan],[data-ctdif],[data-selp],[data-pcel],[data-pacao],[data-ct],[data-ctmes],[data-ctcfg],[data-ctaba],[data-ctop],[data-pg],[data-dir],[data-an],[data-es],[data-pa],[data-atualizarapp],[data-pmf],[data-temaacao],[data-co],[data-cot],[data-pv],[data-ini],[data-ac],[data-sa],[data-lb],[data-ds],[data-ap],[data-pl],[data-cv],[data-irmes],[data-ano],[data-ir],[data-vir],[data-mes],[data-lista],[data-perx],[data-rper],[data-rsal],[data-filtro],[data-exfil],[data-exlimpa],[data-fprec],[data-gasto],[data-renda],[data-ganho],[data-ajuste],[data-pago],[data-acao],#fecharAviso,#ctMsg,button');
     if (!t) return;
     if (t.id === 'fecharAviso') { avisoTxt = ''; render(); return; }
     if (t.id === 'ctMsg') { E.ct.msg = ''; render(); return; }
@@ -1848,6 +1851,7 @@
     }
     if (t.dataset.pacao) { acaoParcela(t.dataset.pacao); return; }
     if (t.dataset.ct) { E.ct.sel[t.dataset.ct] = !E.ct.sel[t.dataset.ct]; render(); return; }
+    if (t.dataset.ctmes) { const { L } = estadoCt(); if (L) { E.ct.sel = Cartoes.marcarMes(L.itens, t.dataset.ctmes, E.ct.sel); E.ct.saiuManual = false; render(); } return; }
     if (t.dataset.ctcfg) {
       const p = t.dataset.ctcfg.split(':'), cf = Cartoes.config(E.dados), lst = (tp) => (tp === 'cartao' ? cf.cartoes : cf.debito);
       if (p[0] === 'abre') E.ct.cfg = !E.ct.cfg;
