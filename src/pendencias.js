@@ -28,6 +28,8 @@
     const ac = mod('Acertos', 'acertos.js').semGasto(dados);
     if (ac.length) add('aviso', ac.length + (ac.length === 1 ? ' acerto' : ' acertos') + ' sem gasto: ' + nomes(ac.map((a) => a.desc)), 'acertos', ac.length);
     // (192) "acima do típico" saiu das pendências (10/12): não dá para resolver e ficava o mês todo; continua em Fechamentos/Virada e na Estratificação
+    // v0.69 · lembretes (fatura vencendo, virada, depósito da Alice): só com o dado ou o ajuste que cada um usa
+    try { mod('Lembretes', 'lembretes.js').lista(dados, res, hoje).forEach((x) => itens.push(x)); } catch (e) { /* sem lembretes */ }
     const nErros = itens.filter((x) => x.tipo === 'erro').length;
     return { itens, nErros, nRep, nProv, semGrupo: sg.length, semPrec: sp.length, semAc: ac.length, total: nErros + nRep + nProv + sg.length + sp.length + ac.length };
   }

@@ -3,7 +3,7 @@
 (function (root) {
   'use strict';
   const mod = (nome, arq) => (typeof module !== 'undefined' && module.exports ? require('./' + arq) : root[nome]);
-  const Es = () => mod('Estrat', 'estratificacao.js'), Gr = () => mod('Grupos', 'grupos.js');
+  const Es = () => mod('Estrat', 'estratificacao.js'), Gr = () => mod('Grupos', 'grupos.js'), Li = () => mod('Limites', 'limites.js');
   const st = { aba: 'resumo', meses: 0, explGrupo: 'Sem grupo', explPer: 0, explSel: '', msg: '', clsSel: '', clsMsg: '', previaChave: '', previaExata: false };
   const nf0 = new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 0 }), nf2 = new Intl.NumberFormat('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   const n0 = (v) => nf0.format(v), rs = (v) => (v < 0 ? '−R$ ' : 'R$ ') + nf2.format(Math.abs(v));
@@ -16,7 +16,7 @@
     return `<div class="rolagem"><table><tr>${cab.map((c) => `<th>${c}</th>`).join('')}</tr>${linhas.map((l) => `<tr>${l.map((c) => `<td>${c}</td>`).join('')}</tr>`).join('')}</table></div>`;
   }
   // v0.62 · o cadastro (o que cria ou muda regra) saiu da Estratificação para a tela própria "Grupos e regras" (E.aba = 'regras')
-  const abas = [['classificar', 'Sem grupo'], ['regras', 'Regras'], ['explorar', 'Explorar'], ['carro', 'Palavras do carro']];
+  const abas = [['classificar', 'Sem grupo'], ['regras', 'Regras'], ['explorar', 'Explorar'], ['carro', 'Palavras do carro'], ['limites', 'Limites']];
   const CAD = abas.map((a) => a[0]);
 
   function tela(C) {
@@ -26,12 +26,12 @@
       const n = Gr().filaSemGrupo(E.dados, E.res).length;
       let h = `<div class="sl"><h1 class="sl-t">Grupos e regras</h1><div class="ex-vis lb-abas es-abas">${abas.map((a) => `<button class="${st.aba === a[0] ? 'ativo' : ''}" data-es="aba:${a[0]}">${a[1]}${a[0] === 'classificar' && n ? ' <b>' + n + '</b>' : ''}</button>`).join('')}</div>`;
       if (st.msg) h += `<div class="msg">${esc(st.msg)}</div>`;
-      h += st.aba === 'explorar' ? explorar(C) : st.aba === 'classificar' ? classificar(C) : st.aba === 'carro' ? carroCfg(C) : regras(C);
+      h += st.aba === 'explorar' ? explorar(C) : st.aba === 'classificar' ? classificar(C) : st.aba === 'carro' ? carroCfg(C) : st.aba === 'limites' ? limitesCfg(C) : regras(C);
       return h + '</div>';
     }
     let h = `<div class="sl"><div class="sh-top"><h1 class="sl-t">Estratificação</h1><button class="sh-gear ${st.cfg ? 'on' : ''}" data-es="cfg" aria-label="Período">${GEAR}</button></div>`;
     if (st.msg) h += `<div class="msg">${esc(st.msg)}</div>`;
-    h += resumo(C);
+    h += limitesMes(C) + resumo(C);
     return h + '</div>';
   }
 
@@ -105,6 +105,31 @@
     let h = `<div class="sh-dt"><h2>Carro</h2><button class="btn peq" data-es="aba:carro">Palavras do carro</button></div><div class="sh-ms"><div class="sh-m"><small>Por mês</small><b>${rs(c.mesMedio)}</b></div><div class="sh-m"><small>12 meses</small><b>${rs(c.total)}</b></div>${c.pctSalario !== null ? `<div class="sh-m"><small>Do salário</small><b>${(c.pctSalario * 100).toFixed(1).replace('.', ',')}%</b></div>` : ''}</div>`;
     h += `<div class="es-gl">${c.tipos.map((x, i) => `<div class="es-g top" style="animation-delay:${i * 40}ms" data-tip="<b>${esc(x.tipo)}</b><br>${x.qtd} lançamentos · 12 meses ${n0(x.total)}"><span class="es-n"><i style="background:${PAL[i % PAL.length]}"></i>${esc(x.tipo)}</span><div class="es-b" style="width:${x.mes / tmx * 100}%"><i class="ess" style="flex:1;background:${PAL[i % PAL.length]}"></i></div><em>${n0(x.mes)}</em><u>${p0(x.pct)}</u></div>`).join('')}</div>`;
     h += `<div class="vr-fc es-pc">${c.meses.map((x, i) => `<div class="vr-fm" data-tip="<b>${mm(x.mes)}</b><br>total ${n0(x.total)}<br>combustível ${n0(x.combustivel)} · outros ${n0(x.outros)}"><span class="vr-fb"><i style="height:${x.combustivel / mmx * 100}%;background:var(--aviso);animation-delay:${i * 40}ms;max-width:11px"></i><i style="height:${x.outros / mmx * 100}%;background:var(--acento);animation-delay:${i * 40 + 50}ms;max-width:11px"></i></span><small>${mm(x.mes).split('/')[0]}</small></div>`).join('')}</div><div class="sh-leg"><span><i style="background:var(--aviso)"></i>combustível</span><span><i style="background:var(--acento)"></i>outros</span></div>`;
+    return h;
+  }
+
+  // ---------- v0.69 · limite mensal por grupo ----------
+  const mesNome = (k) => ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'][+k.slice(5, 7) - 1];
+  function barraLimite(C, x) {
+    const esc = C.esc, w = Math.min(1, x.pct) * 100, cls = x.nivel === 2 ? 'ruim' : x.nivel === 1 ? 'aviso' : '';
+    const txt = x.nivel === 2 ? 'passou ' + rs(-x.falta) : 'faltam ' + rs(x.falta);
+    return `<div class="lim-l ${cls}"><div class="lim-t"><b>${esc(x.grupo)}</b><span>${rs(x.gasto)} de ${rs(x.limite)} · ${x.nivel ? (x.nivel === 2 ? '▲ ' : '! ') : ''}${p0(x.pct)}</span></div><div class="lim-tr"><i style="width:${w.toFixed(1)}%"></i><u style="left:80%"></u></div><small>${txt}</small></div>`;
+  }
+  // em Para onde vai o dinheiro: só aparece com algum limite definido
+  function limitesMes(C) {
+    const E = C.E, mes = E.hoje.slice(0, 7), L = Li().doMes(E.dados, E.res, mes);
+    if (!L.length) return '';
+    return `<section class="sh-det lim"><div class="sh-dt"><h2>Limites de ${mesNome(mes)}</h2><a href="#" class="sh-chip" data-es="aba:limites">editar</a></div>${L.map((x) => barraLimite(C, x)).join('')}<p class="sh-nota">O traço marca 80% do limite. Consumo e assinaturas do mês, pela data da compra.</p></section>`;
+  }
+  // em Grupos e regras: um campo por grupo
+  function limitesCfg(C) {
+    const E = C.E, esc = C.esc, D = E.dados, mes = E.hoje.slice(0, 7), L = Li().lista(D), gs = Li().gastoPorGrupo(D, E.res, mes);
+    const nomes = Gr().listaDeGrupos(D).concat(Object.keys(L)).filter((g, i, a) => a.findIndex((x) => x.toLowerCase() === g.toLowerCase()) === i).sort((a, b) => a.localeCompare(b, 'pt', { sensitivity: 'base' }));
+    const val = (g) => { const k = Object.keys(L).find((x) => x.toLowerCase() === g.toLowerCase()); return k ? nf2.format(L[k]) : ''; };
+    const gasto = (g) => { const k = Object.keys(gs).find((x) => x.toLowerCase() === g.toLowerCase()); return k ? gs[k] : 0; };
+    let h = `<div class="det">Teto mensal opcional por grupo. Quando o gasto do mês passa de 80%, aparece um aviso no Hoje; o andamento fica em Para onde vai o dinheiro. Deixe vazio para não ter limite.</div>`;
+    if (!nomes.length) return h + '<div class="det">Nenhum grupo ainda. Crie regras primeiro.</div>';
+    h += `<div class="lim-cfg">${nomes.map((g) => `<label class="lim-c"><span><b>${esc(g)}</b><small>${mesNome(mes)}: ${rs(gasto(g))}</small></span><input class="campo" inputmode="decimal" placeholder="sem limite" data-esin="lim:${esc(g)}" value="${val(g)}"></label>`).join('')}</div>`;
     return h;
   }
 
@@ -221,6 +246,7 @@
   }
   function entrada(C, el) {
     const k = el.dataset.esin, v = el.type === 'checkbox' ? el.checked : el.value;
+    if (k.startsWith('lim:')) { const er = Li().definir(C.E.dados, k.slice(4), v); st.msg = er; if (er) C.render(); else C.mudou(); return; }
     if (k === 'meses') { const n = ler(v); st.meses = isFinite(n) ? Math.min(24, Math.max(2, Math.round(n))) : 0; C.E.dados.estratMeses = st.meses; C.mudou(); return; }
     if (k === 'expgrupo') { st.explGrupo = v; st.explSel = ''; C.render(); return; }
     if (k === 'expper') { st.explPer = +v; st.explSel = ''; C.render(); return; }

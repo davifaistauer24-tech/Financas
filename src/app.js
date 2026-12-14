@@ -112,7 +112,9 @@
     agendarEnvio();
     return true;
   }
+  let nMudou = 0;                                             // v0.69 · conta as mudanças: o Desfazer só vale se nada mudou depois do apagar
   function mudou() {
+    nMudou++;
     E.dados.atualizadoEm = new Date().toISOString();
     if (salvarLocal()) {
       marcarPendente();
@@ -303,6 +305,22 @@
   // ---------- avisos ----------
   let avisoTxt = '';
   let tAviso = null;
+  // v0.69 · desfazer depois de apagar um gasto: por 6 s o aviso "Apagado · Desfazer" volta os dados como estavam (o mesmo registro, com o mesmo ID)
+  let desfGasto = null, tDesf = null;
+  function apagarGasto(i) {
+    const reg = Desfazer.apagar(E.dados, i); if (!reg) return;
+    mudou();
+    desfGasto = Object.assign(reg, { dados: E.dados, n: nMudou });
+    render(); clearTimeout(tDesf);
+    tDesf = setTimeout(() => { desfGasto = null; const el = document.getElementById('toastDesf'); if (el) el.remove(); }, 6000);
+  }
+  function desfazerApagar() {
+    const d = desfGasto; desfGasto = null; clearTimeout(tDesf);
+    const volta = Desfazer.desfazer(d, !!d && d.dados === E.dados && d.n === nMudou);
+    if (!volta) { aviso('Não deu para desfazer: os dados mudaram depois.'); return; }
+    E.dados = volta; mudou(); aviso('Gasto de volta.');
+  }
+  const toastDesf = () => (desfGasto && desfGasto.dados === E.dados && desfGasto.n === nMudou ? `<div class="toast toast-desf" id="toastDesf" role="status"><span>Apagado${desfGasto.desc ? ' · ' + esc(desfGasto.desc) : ''}</span><button type="button" data-desfgasto="1">Desfazer</button></div>` : '');
   function aviso(t) { avisoTxt = t; render(); clearTimeout(tAviso); tAviso = setTimeout(() => { if (avisoTxt === t) { avisoTxt = ''; const el = document.getElementById('fecharAviso'); if (el) el.remove(); } }, 6000); }
 
   // ---------- tema (cores da aba Temas da planilha) ----------
@@ -436,8 +454,22 @@
   }
   function telaHub(k) {
     const grupos = linhasHub(k);
-    if (k === 'mais') return grupos.map(([t, gs]) => `<h2 class="secao-tit">${esc(t)}</h2>` + hubHtml(gs)).join('');
-    return hubHtml(grupos);
+    if (k === 'mais') return grupos.map(([t, gs]) => `<h2 class="secao-tit">${esc(t)}</h2>` + (t === 'Patrimônio' ? patrimonioTopo() : '') + hubHtml(gs)).join('');
+    return (k === 'patrimonio' ? patrimonioTopo() : '') + hubHtml(grupos);
+  }
+  // v0.69 · patrimônio líquido (carteira + caixinhas, sua parte) e a evolução pelas fotos mensais da Liberdade
+  function patrimonioTopo() {
+    const P = seguro(() => Patrimonio.atual(E.dados, E.res, E.hoje), null); if (!P) return '';
+    const s = seguro(() => Patrimonio.serie(E.dados), []), va = Patrimonio.variacao(s);
+    const partes = [P.temCarteira ? 'carteira ' + brl(P.carteira) : '', P.temCx ? 'caixinhas ' + brl(P.caixinhas) : ''].filter(Boolean).join(' · ');
+    const dica = 'Carteira (valor atual dos ativos) + saldo das caixinhas, só a sua parte' + (P.ela >= 0.5 ? ' (a parte da Alice, ' + brl(P.ela) + ', fica de fora)' : '') + '. A linha usa a foto que a Liberdade grava a cada mês, com os itens marcados em Liberdade › Patrimônio, então pode somar coisas diferentes do número de cima.';
+    let h = `<section class="pt-topo"><div class="pt-rot">Patrimônio líquido${info(dica)}</div><div class="pt-val">${P.vazio ? '—' : brl(P.total)}</div>`;
+    h += `<div class="pt-det">${P.vazio ? 'Cadastre a carteira e o saldo das caixinhas para ver o total.' : esc(partes)}</div>`;
+    if (s.length >= 2) {
+      const sinal = (v) => (v >= 0.5 ? '▲ ' : v <= -0.5 ? '▼ ' : '') + brl(Math.abs(v));
+      h += `<div class="pt-graf"><div class="pt-gt"><span>Evolução · foto de cada mês</span>${va ? `<b class="${va.mes < -0.5 ? 'ruim' : ''}">${sinal(va.mes)} no último mês</b>` : ''}</div>${Patrimonio.svg(s, brl, mesCurto)}</div>`;
+    } else h += '<div class="pt-det">A evolução aparece quando houver fotos de dois meses (a Liberdade grava uma por mês).</div>';
+    return h + '</section>';
   }
   function hubHtml(grupos) {
     const item = ([aba, ic, f]) => { const x = f() || {}; return `<button class="hub-it" data-ir="${aba}"><span class="hi-ic">${ICN[ic] || ''}</span><span><span class="hi-t">${esc(TITULOS[aba])}</span><span class="hi-s">${esc(x.s || '')}</span></span><span class="hi-v${x.ruim ? ' ruim' : ''}">${esc(x.v || '')}</span>${ICN.seta}</button>`; };
@@ -572,7 +604,7 @@
     const esq = E.aba === 'painel' && E.mes !== mh ? `<button class="voltar" data-mes="0">${ICN.voltar}Hoje</button>` : raiz ? `<h1>${esc(titulo)}</h1>` : `<button class="voltar" data-voltar="1">${ICN.voltar}${esc(nomeVoltar())}</button>`;
     const dir = (comMes ? seletorMes() : '') + (raiz && E.aba !== 'config' ? `<button class="ic-bt so-cel" data-ir="config" aria-label="Configurações">${ICN.config}</button>` : '');
     root.innerHTML = `<div class="casca">${lateralApp(sec)}<div class="conteudo"><header class="topo"><div class="topo-tit">${esq}</div>${dir}</header>
-      <main class="principal${anim}${fluir ? ' fluir' : ''}">${corpo}</main>${avisoTxt ? `<div class="toast" id="fecharAviso" role="status">${esc(avisoTxt)}</div>` : ''}<div class="sync rodape-sync" id="sync">${esc(E.statusSync)}${E.res ? ' · hoje ' + dataBR(E.hoje) : ''}</div></div></div>`;
+      <main class="principal${anim}${fluir ? ' fluir' : ''}">${corpo}</main>${avisoTxt ? `<div class="toast" id="fecharAviso" role="status">${esc(avisoTxt)}</div>` : toastDesf()}<div class="sync rodape-sync" id="sync">${esc(E.statusSync)}${E.res ? ' · hoje ' + dataBR(E.hoje) : ''}</div></div></div>`;
     if (!trocou) roladas.forEach(([cl, ix, sl]) => { const q = [...root.getElementsByClassName(cl)].filter((e) => e.className === cl)[ix]; if (q) q.scrollLeft = sl; });
     $('#abas').innerHTML = barraBaixo(sec);
     if (E.aba === 'painel' && E.res) { desenharRitmo(); Explorar.depois(ctxVirada()); if (E.animarHero) { if (ehCel()) contarHero(); E.animarHero = false; } }
@@ -602,10 +634,13 @@
     const R = E.res, mes = E.mes, mesHoje = E.hoje.slice(0, 7), nomeM = MESES[+mes.slice(5) - 1], atual = mes === mesHoje;
     const lp = lpVisto(R.painel.find((x) => x.mes === mes));
     const orc = R.orcamento(mes), tx = R.taxa(mes), rm = R.resumoMes(mes), cv = R.custoVida(), rt = R.ritmo.meses[mes];
-    const pend = atual ? seguro(() => Pendencias.conferir(E.dados, R, E.hoje), null) : null, pAlerta = pend ? pend.itens.filter((x) => x.tipo !== 'ok') : [];
+    const pend = atual ? seguro(() => Pendencias.conferir(E.dados, R, E.hoje), null) : null, pAlerta = pend ? pend.itens.filter((x) => x.tipo !== 'ok' && x.chave !== 'virada').sort((a, b) => (b.tipo === 'lembrete') - (a.tipo === 'lembrete')) : [];   // v0.69 · lembretes (com data) primeiro; a virada já tem a faixa própria no Hoje
+    // v0.69 · aviso pequeno quando um grupo com limite passa de 80% no mês
+    const limA = atual ? seguro(() => Limites.alertas(E.dados, R, mesHoje), []) : [];
+    const faixaLim = limA.length ? `<button class="lim-av${limA.some((x) => x.nivel === 2) ? ' ruim' : ''}" data-ir="estrat"><span>${limA.slice(0, 2).map((x) => `${esc(x.grupo)} <b>${x.nivel === 2 ? 'passou do limite' : pct(x.pct) + ' do limite'}</b>`).join(' · ')}${limA.length > 2 ? ' e mais ' + (limA.length - 2) : ''}</span>${ICN.seta}</button>` : '';
     const faixaPend = pAlerta.length ? `<button class="pend" data-ir="inicio"><span class="pend-n">${pAlerta.length}</span><span>${esc(pAlerta[0].txt)}${pAlerta.length > 1 ? ' e mais ' + (pAlerta.length - 1) : ''}</span>${ICN.seta}</button>` : '';
     const cel = ehCel(); E.celAnt = cel;
-    let h = TelaVirada.resumoBanner(ctxVirada()) + (cel ? heroHoje() : '') + faixaPend + '<div class="kpis kpis-topo">' + (cel ? '' : cartaoDia());
+    let h = TelaVirada.resumoBanner(ctxVirada()) + (cel ? heroHoje() : '') + faixaPend + faixaLim + '<div class="kpis kpis-topo">' + (cel ? '' : cartaoDia());
     // gasto do mês
     {
       const L = [], ren = lp ? lp.renda : 0;
@@ -665,6 +700,15 @@
       const partes = S.cartoes.map((c) => { const e = Cartoes.esperadoApp(S, c); return Math.abs(e) >= 0.005 ? c + ' deve mostrar ' + brl2(e) + ' no app' : ''; }).filter(Boolean);
       const L = rs.map(([c, r]) => [c.replace(/^Cartão /, ''), r.aberto >= 0.005 ? brl(r.aberto) : 'em dia', r.aberto >= 0.005 ? 'ruim' : 'bom']);
       L.push(['fatura ' + MESES[+mesHoje.slice(5) - 1].slice(0, 3), brl(fat)]);
+      // v0.69 · cartões com dia de fechamento e vencimento: a fatura que vence e o melhor dia de compra
+      const ciclos = seguro(() => Ciclo.doEstado(E.dados, S), {}), melhor = [];
+      Object.keys(ciclos).forEach((c) => {
+        const r = ciclos[c], nm = c.replace(/^Cartão /, '');
+        if (r.fechada && r.fechada.aberto >= 0.005) L.push([nm + ' vence ' + dm(r.fechada.vence), brl(r.fechada.aberto), r.fechada.diasVence <= 3 ? 'ruim' : '']);
+        else L.push([nm + ' fecha ' + dm(r.atual.fecha), 'vence ' + dm(r.atual.vence)]);
+        melhor.push(nm + (r.hojeMelhor ? ' hoje' : ' ' + dm(r.melhorDia)));
+      });
+      if (melhor.length) partes.push('Melhor dia de compra: ' + melhor.join(', '));
       const pago = rs.reduce((s2, [, r]) => s2 + r.pago, 0);
       h += kpi('Cartões', ab >= 0.005 ? brl(ab) : 'Em dia', L, ab >= 0.005, 'cartoes', 'Em aberto = compras no cartão ainda não pagas.' + (partes.length ? ' ' + partes.join('; ') + '.' : '') + ' Toque para pagar e conferir.', fat > 0.5 ? { v: pago / fat, t: 'pago ' + brl(pago) + ' da fatura' } : null);
     } else if (lp) h += kpi('Fatura', brl(lp.faturaEsperada), cartoesDoPainel().map((c) => [c, brl(valorCartao(lp, c))]).filter((x, i) => i < 3), false, 'cartoes', '');
@@ -1067,7 +1111,22 @@
     const chip = (tp, n) => { const forma = (tp === 'cartao' ? 'Cartão ' : 'Débito ') + n, trava = usa(forma); return `<span class="ct-chip">${esc(n)}${trava ? `<small data-tip="Tem lançamentos: não pode remover">🔒</small>` : `<button data-ctcfg="rm:${tp}:${esc(n)}" aria-label="Remover ${esc(n)}">×</button>`}</span>`; };
     return `<div class="ct-cfg"><div class="ct-cg"><b>Cartões de crédito</b><div class="ct-chips">${cf.cartoes.map((n) => chip('cartao', n)).join('')}</div><div class="ct-add"><input id="ctNovoCartao" placeholder="Novo cartão (ex.: Inter)"><button class="btn peq" data-ctcfg="add:cartao">Adicionar</button></div></div>
       <div class="ct-cg"><b>Conta / débito</b><div class="ct-chips">${cf.debito.map((n) => chip('debito', n)).join('') || '<small class="det">nenhum</small>'}</div><div class="ct-add"><input id="ctNovoDebito" placeholder="Nova conta (ex.: Nubank)"><button class="btn peq" data-ctcfg="add:debito">Adicionar</button></div></div>
-      <small class="det">Aparecem como forma de pagamento na nova despesa, na edição e nas caixinhas, e cada cartão ganha a sua coluna no Painel mensal.</small></div>`;
+      <small class="det">Aparecem como forma de pagamento na nova despesa, na edição e nas caixinhas, e cada cartão ganha a sua coluna no Painel mensal.</small>
+      <div class="ct-cg"><b>Fechamento e vencimento${info('Opcional. Com os dois dias preenchidos, o app mostra a fatura atual, a próxima e o melhor dia de compra. Compra feita no dia do fechamento já cai na fatura seguinte. Dia que não existe no mês (31 em abril) vira o último dia.')}</b>${cf.cartoes.map((n) => { const c = ((E.dados.cartoesCiclo || {})[Object.keys(E.dados.cartoesCiclo || {}).find((k) => k.toLowerCase() === n.toLowerCase()) || n]) || {};
+        return `<div class="ct-ciclo"><span>${esc(n)}</span><label>fecha dia <input class="campo" data-ciclo="${esc(n)}|fecha" inputmode="numeric" maxlength="2" placeholder="—" value="${c.fecha || ''}"></label><label>vence dia <input class="campo" data-ciclo="${esc(n)}|vence" inputmode="numeric" maxlength="2" placeholder="—" value="${c.vence || ''}"></label></div>`; }).join('')}</div></div>`;
+  }
+  // v0.69 · ciclo real da fatura (dia de fechamento e de vencimento), só para cartões com os dois dias
+  const dm = (iso) => iso.slice(8, 10) + '/' + iso.slice(5, 7);
+  const emDias = (n) => (n === 0 ? 'hoje' : n === 1 ? 'amanhã' : 'em ' + n + ' dias');
+  function cicloCartao(S, card) {
+    const r = Ciclo.doEstado(E.dados, S)[card]; if (!r) return '';
+    let h = `<div class="ct-fat">`;
+    if (r.fechada && r.fechada.aberto >= 0.005) h += `<div class="ct-fat-l ruim"><span>Fatura fechada · vence ${dm(r.fechada.vence)} (${emDias(r.fechada.diasVence)})</span><b>falta ${brl2(r.fechada.aberto)}</b></div>`;
+    else if (r.fechada) h += `<div class="ct-fat-l"><span>Fatura fechada · vence ${dm(r.fechada.vence)}</span><b>paga ✓</b></div>`;
+    h += `<div class="ct-fat-l"><span>Fatura atual · fecha ${dm(r.atual.fecha)} · vence ${dm(r.atual.vence)}</span><b>${brl2(r.atual.total)}</b></div>`;
+    h += `<div class="ct-fat-l"><span>Próxima · fecha ${dm(r.proxima.fecha)} · vence ${dm(r.proxima.vence)}</span><b>${brl2(r.proxima.total)}</b></div>`;
+    h += `<div class="ct-fat-l bom"><span>Melhor dia de compra</span><b>${r.hojeMelhor ? 'hoje' : dm(r.melhorDia)}</b></div></div>`;
+    return h;
   }
   function telaCartoes() {
     if (!E.ct.aba || E.ct.aba === '#Parcelas') E.ct.aba = seguro(() => Cartoes.config(E.dados).cartoes[0], '');   // v0.61: Parcelas virou tela própria; item 36: abre no 1º cartão configurado
@@ -1117,6 +1176,7 @@
   function corpoCartao(S, card, L) {
     const r = Cartoes.resumo(S, card), op = prefsCt(), mh = E.hoje.slice(0, 7);
     let h = `<div class="det"><b>${MESES[+mh.slice(5) - 1]}:</b> fatura ${brl2(r.fatura)} · pago ${brl2(r.pago)} · em aberto ${brl2(r.aberto)}${r.credito >= 0.005 ? ' · crédito ' + brl2(r.credito) : ''}</div>`;
+    h += cicloCartao(S, card);
     h += `<div class="ct-conf" style="margin-top:8px"><label class="det">O app do ${esc(card)} mostra <input class="campo" id="ctApp" inputmode="decimal" placeholder="crédito com −" value="${esc(E.ct.app[card] || '')}"></label></div><div class="ct-res" id="ctAppRes"></div>`;
     h += `<div class="ct-barra"><button class="pilula${op.ocultar ? ' ativo' : ''}" data-ctop="ocultar">Ocultar pagas</button>
       <span class="duplo"><button class="${!op.tudo ? 'ativo' : ''}" data-ctop="comp">Competência</button><button class="${op.tudo ? 'ativo' : ''}" data-ctop="tudo">Tudo</button></span>
@@ -1503,7 +1563,7 @@
       if (!n) l.querySelector('input').value = '';
     });
     $('#btCancelar', d).onclick = () => d.close();
-    $('#btApagar', d).onclick = async () => { if (await Pergunta.confirmar('Apagar "' + g.desc + '"?', brl2(+g.valor || 0) + ' em ' + dataBR(g.data) + '.', 'Apagar', 'Voltar', true)) { dadosFrescos(); const j = Sincro.acharRegistro(E.dados.gastos, g, foto, i); d.close(); if (j < 0) { aviso(MSG_MUDOU); return; } E.dados.gastos.splice(j, 1); mudou(); } };
+    $('#btApagar', d).onclick = async () => { if (await Pergunta.confirmar('Apagar "' + g.desc + '"?', brl2(+g.valor || 0) + ' em ' + dataBR(g.data) + '.', 'Apagar', 'Voltar', true)) { dadosFrescos(); const j = Sincro.acharRegistro(E.dados.gastos, g, foto, i); d.close(); if (j < 0) { aviso(MSG_MUDOU); return; } apagarGasto(j); } };
     $('#fmGasto', d).onsubmit = (ev) => {
       ev.preventDefault();
       const f = new FormData(ev.target);
@@ -1844,6 +1904,8 @@
       else if (t.dataset.temaacao === 'apagar' && Object.keys(T).length > 1) Pergunta.confirmar('Apagar o tema "' + tm.nome + '"?', '', 'Apagar tema', 'Voltar', true).then((sim) => { if (!sim) return; delete T[tm.nome]; try { localStorage.removeItem(CHAVE_TEMA); } catch (e) { /* */ } if (E.dados.tema === tm.nome) E.dados.tema = Object.keys(T)[0]; fim(); });
       return;
     }
+    if (t.dataset.desfgasto) { ev.preventDefault(); desfazerApagar(); return; }
+    if (t.dataset.pfalice) { ev.preventDefault(); E.pfAlice = E.pfAlice === false; render(); return; }
     if (t.dataset.ini) { ev.preventDefault(); if (/^gasto:\d+$/.test(t.dataset.ini)) { abrirGasto(+t.dataset.ini.slice(6)); return; } TelaInicio.acao(ctxVirada(), t.dataset.ini); return; }
     if (t.dataset.pj) { ev.preventDefault(); if (TelaProjecao.acao(ctxVirada(), t.dataset.pj)) return; }
     if (t.dataset.pv) { ev.preventDefault(); if (TelaPrevisao.acao(ctxVirada(), t.dataset.pv)) return; }
@@ -1968,6 +2030,7 @@
   document.addEventListener('pointerout', (ev) => { const c = ev.target.closest && ev.target.closest('[data-temapick]'); if (c && ev.pointerType === 'mouse' && !(ev.relatedTarget && c.contains(ev.relatedTarget))) aplicarTema(); });
   document.addEventListener('toggle', (ev) => { const d = ev.target; if (!d || !d.dataset) return; if (d.dataset.exnota) E.exNota = d.open ? d.dataset.exnota : ''; if (d.dataset.cfgab) (E.cfgAberto = E.cfgAberto || {})[d.dataset.cfgab] = d.open; }, true);   // v0.62 · blocos que abrem e fecham (nota do mês, Config) ficam como estavam entre um desenho e outro   // v0.62 · nota do mês no Extrato fica aberta entre um desenho e outro
   document.addEventListener('change', (ev) => {
+    if (ev.target.dataset && ev.target.dataset.ciclo) { const [card, campo] = ev.target.dataset.ciclo.split('|'), erro = Ciclo.definir(E.dados, card, campo, ev.target.value); if (erro) { E.ct.msg = erro; render(); return; } E.ct.msg = ''; mudou(); return; }
     if (ev.target.dataset && ev.target.dataset.cxin) { TelaCaixinhas.entrada(ctxVirada(), ev.target); return; }
     if (ev.target.dataset && ev.target.dataset.plin) { TelaPlano.entrada(ctxVirada(), ev.target); return; }
     if (ev.target.dataset && ev.target.dataset.apin) { TelaAporte.entrada(ctxVirada(), ev.target); return; }
