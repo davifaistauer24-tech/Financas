@@ -1,4 +1,4 @@
-// v0.64: caixinha do tipo Consumo com a Alice ("Mesmo % que o meu") passa a prever o aporte dela.
+// v0.66: caixinha do tipo Consumo com a Alice ("Mesmo % que o meu") passa a prever o aporte dela.
 // Antes o aporte previsto dela só era calculado junto com a projeção do saldo, e a Consumo não projeta.
 // Rodar: node --test tests/*.test.js
 'use strict';

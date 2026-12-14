@@ -1,4 +1,4 @@
-// v0.64 · Nada pode ficar mais largo que a tela (Davi: "cortou uma parte da direita, scroll fora da página").
+// v0.66 · Nada pode ficar mais largo que a tela (Davi: "cortou uma parte da direita, scroll fora da página").
 // Sem um navegador de verdade aqui, o teste confere no CSS as causas que empurram uma tela ou um diálogo para fora:
 //  1. coluna "1fr" solta num grid: o mínimo dela é o conteúdo mais largo (um select comprido, um número grande)
 //     e a coluna cresce além do espaço. Tem que ser minmax(0, 1fr);

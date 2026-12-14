@@ -279,7 +279,7 @@
           if (v > 0) { it.aporte[k] = v; it.aporteProj[k] = true; }
         }
       }
-      // 4b. aporte previsto dela nos meses sem lançamento (v0.64: antes só era calculado na projeção, e a Consumo, que não projeta, ficava sem)
+      // 4b. aporte previsto dela nos meses sem lançamento (v0.66: antes só era calculado na projeção, e a Consumo, que não projeta, ficava sem)
       for (let k = 0; k <= HOR; k++) {
         if (!it.delaReg[k] && it.delaModo !== D_NAO && it.delaDesde !== '' && meses[k] >= it.delaDesde) {
           const v = valorDela(it, meses[k]);
