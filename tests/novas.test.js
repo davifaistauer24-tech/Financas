@@ -75,3 +75,13 @@ test('ciclo: sem os dois dias o cartão fica sem ciclo; definir valida e apaga',
   Ciclo.definir(d, 'BTG', 'fecha', ''); Ciclo.definir(d, 'BTG', 'vence', '');
   assert.equal(d.cartoesCiclo, undefined);
 });
+
+test('ciclo: doEstado só devolve cartões com os dois dias e usa as compras de cada um', () => {
+  const S = { hoje: '2026-12-08', cartoes: ['BTG', 'Nubank'], compras: [
+    { card: 'BTG', data: '2026-12-01', valor: 10, pago: 0 }, { card: 'Nubank', data: '2026-12-01', valor: 99, pago: 0 }, { card: 'btg', data: '2026-12-06', valor: 5, pago: 0 }] };
+  assert.deepEqual(Ciclo.doEstado({}, S), {});
+  const r = Ciclo.doEstado({ cartoesCiclo: { btg: { fecha: 5, vence: 12 }, Nubank: { fecha: 3 } } }, S);
+  assert.deepEqual(Object.keys(r), ['BTG']);
+  assert.equal(r.BTG.fechada.total, 10); assert.equal(r.BTG.atual.total, 5);
+  assert.deepEqual(Ciclo.doEstado({ cartoesCiclo: { BTG: { fecha: 5, vence: 12 } } }, null), {});
+});

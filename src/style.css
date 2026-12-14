@@ -1931,3 +1931,9 @@ nav.abas .nb { position: absolute; top: -2px; right: 8px; min-width: 17px; heigh
   .cl-w .cal8 .sem b { font-size: 15px; }
   .cl-w .cal8 .sem small { font-size: 11px; }
 }
+
+/* v0.69 · ciclo real do cartão (fechamento e vencimento) */
+.ct-ciclo { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; font-size: 13px; } .ct-ciclo > span { font-weight: 700; min-width: 64px; }
+.ct-ciclo label { display: inline-flex; align-items: center; gap: 6px; color: var(--sub); } .ct-ciclo input { width: 52px; text-align: center; }
+.ct-fat { display: grid; gap: 4px; margin: 8px 0; padding: 8px 10px; border-radius: var(--r-m); background: var(--campo); border: 1px solid var(--borda-campo); font-size: 13px; }
+.ct-fat-l { display: flex; justify-content: space-between; gap: 10px; } .ct-fat-l span { color: var(--sub); } .ct-fat-l.ruim b { color: var(--ruim); } .ct-fat-l.bom b { color: var(--bom); }

@@ -665,6 +665,15 @@
       const partes = S.cartoes.map((c) => { const e = Cartoes.esperadoApp(S, c); return Math.abs(e) >= 0.005 ? c + ' deve mostrar ' + brl2(e) + ' no app' : ''; }).filter(Boolean);
       const L = rs.map(([c, r]) => [c.replace(/^Cartão /, ''), r.aberto >= 0.005 ? brl(r.aberto) : 'em dia', r.aberto >= 0.005 ? 'ruim' : 'bom']);
       L.push(['fatura ' + MESES[+mesHoje.slice(5) - 1].slice(0, 3), brl(fat)]);
+      // v0.69 · cartões com dia de fechamento e vencimento: a fatura que vence e o melhor dia de compra
+      const ciclos = seguro(() => Ciclo.doEstado(E.dados, S), {}), melhor = [];
+      Object.keys(ciclos).forEach((c) => {
+        const r = ciclos[c], nm = c.replace(/^Cartão /, '');
+        if (r.fechada && r.fechada.aberto >= 0.005) L.push([nm + ' vence ' + dm(r.fechada.vence), brl(r.fechada.aberto), r.fechada.diasVence <= 3 ? 'ruim' : '']);
+        else L.push([nm + ' fecha ' + dm(r.atual.fecha), 'vence ' + dm(r.atual.vence)]);
+        melhor.push(nm + (r.hojeMelhor ? ' hoje' : ' ' + dm(r.melhorDia)));
+      });
+      if (melhor.length) partes.push('Melhor dia de compra: ' + melhor.join(', '));
       const pago = rs.reduce((s2, [, r]) => s2 + r.pago, 0);
       h += kpi('Cartões', ab >= 0.005 ? brl(ab) : 'Em dia', L, ab >= 0.005, 'cartoes', 'Em aberto = compras no cartão ainda não pagas.' + (partes.length ? ' ' + partes.join('; ') + '.' : '') + ' Toque para pagar e conferir.', fat > 0.5 ? { v: pago / fat, t: 'pago ' + brl(pago) + ' da fatura' } : null);
     } else if (lp) h += kpi('Fatura', brl(lp.faturaEsperada), cartoesDoPainel().map((c) => [c, brl(valorCartao(lp, c))]).filter((x, i) => i < 3), false, 'cartoes', '');
@@ -1067,7 +1076,22 @@
     const chip = (tp, n) => { const forma = (tp === 'cartao' ? 'Cartão ' : 'Débito ') + n, trava = usa(forma); return `<span class="ct-chip">${esc(n)}${trava ? `<small data-tip="Tem lançamentos: não pode remover">🔒</small>` : `<button data-ctcfg="rm:${tp}:${esc(n)}" aria-label="Remover ${esc(n)}">×</button>`}</span>`; };
     return `<div class="ct-cfg"><div class="ct-cg"><b>Cartões de crédito</b><div class="ct-chips">${cf.cartoes.map((n) => chip('cartao', n)).join('')}</div><div class="ct-add"><input id="ctNovoCartao" placeholder="Novo cartão (ex.: Inter)"><button class="btn peq" data-ctcfg="add:cartao">Adicionar</button></div></div>
       <div class="ct-cg"><b>Conta / débito</b><div class="ct-chips">${cf.debito.map((n) => chip('debito', n)).join('') || '<small class="det">nenhum</small>'}</div><div class="ct-add"><input id="ctNovoDebito" placeholder="Nova conta (ex.: Nubank)"><button class="btn peq" data-ctcfg="add:debito">Adicionar</button></div></div>
-      <small class="det">Aparecem como forma de pagamento na nova despesa, na edição e nas caixinhas, e cada cartão ganha a sua coluna no Painel mensal.</small></div>`;
+      <small class="det">Aparecem como forma de pagamento na nova despesa, na edição e nas caixinhas, e cada cartão ganha a sua coluna no Painel mensal.</small>
+      <div class="ct-cg"><b>Fechamento e vencimento${info('Opcional. Com os dois dias preenchidos, o app mostra a fatura atual, a próxima e o melhor dia de compra. Compra feita no dia do fechamento já cai na fatura seguinte. Dia que não existe no mês (31 em abril) vira o último dia.')}</b>${cf.cartoes.map((n) => { const c = ((E.dados.cartoesCiclo || {})[Object.keys(E.dados.cartoesCiclo || {}).find((k) => k.toLowerCase() === n.toLowerCase()) || n]) || {};
+        return `<div class="ct-ciclo"><span>${esc(n)}</span><label>fecha dia <input class="campo" data-ciclo="${esc(n)}|fecha" inputmode="numeric" maxlength="2" placeholder="—" value="${c.fecha || ''}"></label><label>vence dia <input class="campo" data-ciclo="${esc(n)}|vence" inputmode="numeric" maxlength="2" placeholder="—" value="${c.vence || ''}"></label></div>`; }).join('')}</div></div>`;
+  }
+  // v0.69 · ciclo real da fatura (dia de fechamento e de vencimento), só para cartões com os dois dias
+  const dm = (iso) => iso.slice(8, 10) + '/' + iso.slice(5, 7);
+  const emDias = (n) => (n === 0 ? 'hoje' : n === 1 ? 'amanhã' : 'em ' + n + ' dias');
+  function cicloCartao(S, card) {
+    const r = Ciclo.doEstado(E.dados, S)[card]; if (!r) return '';
+    let h = `<div class="ct-fat">`;
+    if (r.fechada && r.fechada.aberto >= 0.005) h += `<div class="ct-fat-l ruim"><span>Fatura fechada · vence ${dm(r.fechada.vence)} (${emDias(r.fechada.diasVence)})</span><b>falta ${brl2(r.fechada.aberto)}</b></div>`;
+    else if (r.fechada) h += `<div class="ct-fat-l"><span>Fatura fechada · vence ${dm(r.fechada.vence)}</span><b>paga ✓</b></div>`;
+    h += `<div class="ct-fat-l"><span>Fatura atual · fecha ${dm(r.atual.fecha)} · vence ${dm(r.atual.vence)}</span><b>${brl2(r.atual.total)}</b></div>`;
+    h += `<div class="ct-fat-l"><span>Próxima · fecha ${dm(r.proxima.fecha)} · vence ${dm(r.proxima.vence)}</span><b>${brl2(r.proxima.total)}</b></div>`;
+    h += `<div class="ct-fat-l bom"><span>Melhor dia de compra</span><b>${r.hojeMelhor ? 'hoje' : dm(r.melhorDia)}</b></div></div>`;
+    return h;
   }
   function telaCartoes() {
     if (!E.ct.aba || E.ct.aba === '#Parcelas') E.ct.aba = seguro(() => Cartoes.config(E.dados).cartoes[0], '');   // v0.61: Parcelas virou tela própria; item 36: abre no 1º cartão configurado
@@ -1117,6 +1141,7 @@
   function corpoCartao(S, card, L) {
     const r = Cartoes.resumo(S, card), op = prefsCt(), mh = E.hoje.slice(0, 7);
     let h = `<div class="det"><b>${MESES[+mh.slice(5) - 1]}:</b> fatura ${brl2(r.fatura)} · pago ${brl2(r.pago)} · em aberto ${brl2(r.aberto)}${r.credito >= 0.005 ? ' · crédito ' + brl2(r.credito) : ''}</div>`;
+    h += cicloCartao(S, card);
     h += `<div class="ct-conf" style="margin-top:8px"><label class="det">O app do ${esc(card)} mostra <input class="campo" id="ctApp" inputmode="decimal" placeholder="crédito com −" value="${esc(E.ct.app[card] || '')}"></label></div><div class="ct-res" id="ctAppRes"></div>`;
     h += `<div class="ct-barra"><button class="pilula${op.ocultar ? ' ativo' : ''}" data-ctop="ocultar">Ocultar pagas</button>
       <span class="duplo"><button class="${!op.tudo ? 'ativo' : ''}" data-ctop="comp">Competência</button><button class="${op.tudo ? 'ativo' : ''}" data-ctop="tudo">Tudo</button></span>
@@ -1968,6 +1993,7 @@
   document.addEventListener('pointerout', (ev) => { const c = ev.target.closest && ev.target.closest('[data-temapick]'); if (c && ev.pointerType === 'mouse' && !(ev.relatedTarget && c.contains(ev.relatedTarget))) aplicarTema(); });
   document.addEventListener('toggle', (ev) => { const d = ev.target; if (!d || !d.dataset) return; if (d.dataset.exnota) E.exNota = d.open ? d.dataset.exnota : ''; if (d.dataset.cfgab) (E.cfgAberto = E.cfgAberto || {})[d.dataset.cfgab] = d.open; }, true);   // v0.62 · blocos que abrem e fecham (nota do mês, Config) ficam como estavam entre um desenho e outro   // v0.62 · nota do mês no Extrato fica aberta entre um desenho e outro
   document.addEventListener('change', (ev) => {
+    if (ev.target.dataset && ev.target.dataset.ciclo) { const [card, campo] = ev.target.dataset.ciclo.split('|'), erro = Ciclo.definir(E.dados, card, campo, ev.target.value); if (erro) { E.ct.msg = erro; render(); return; } E.ct.msg = ''; mudou(); return; }
     if (ev.target.dataset && ev.target.dataset.cxin) { TelaCaixinhas.entrada(ctxVirada(), ev.target); return; }
     if (ev.target.dataset && ev.target.dataset.plin) { TelaPlano.entrada(ctxVirada(), ev.target); return; }
     if (ev.target.dataset && ev.target.dataset.apin) { TelaAporte.entrada(ctxVirada(), ev.target); return; }
