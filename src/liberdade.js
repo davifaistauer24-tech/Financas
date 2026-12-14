@@ -86,7 +86,7 @@
     // Custos (AtualizarCustosLiberdade)
     C.custoPlan = r2(cV.vida - cV.ticket);
     C.custoBas = r2(cV.basico);
-    C.janela = cV.periodo ? periodoTxt(cV.periodo) + ' (' + cV.meses + ' meses fechados)' : '';
+    C.janela = cV.mesesTxt ? 'consumo típico de ' + cV.mesesTxt + ' (' + cV.meses + ' meses fechados)' : cV.periodo ? periodoTxt(cV.periodo) + ' (' + cV.meses + ' meses fechados)' : '';
     C.custoMes = C.custoPlan + extra;
     C.extra = extra;
     C.meta = taxa > 0 ? C.custoMes * 12 / taxa : 0;

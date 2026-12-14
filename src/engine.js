@@ -780,12 +780,18 @@
   }
 
   // ---------- Custo de vida (ModuloCustoVida.CustoVidaCalcular) ----------
+  // v0.69: o consumo do dia a dia é o "consumo típico" (Projecao.consumoTipico: mediana dos meses fechados
+  // da janela, os recentes pesando mais), o mesmo da Projeção e do Planejar %, e não mais a média simples,
+  // que um mês caro e antigo puxava para cima. As parcelas entram pelas que ainda faltam pagar (média dos
+  // próximos meses), não pelas que já foram pagas. O que uma caixinha pagou fica fora: as caixinhas de
+  // gasto já contam pelo aporte e as de patrimônio não são custo de vida.
+  const PJ = () => root.Projecao || (typeof require === 'function' ? require('./projecao.js') : null);
   function custoVida(dados, res) {
     const hoje = res.hoje, cur = mesDe(hoje);
     let meses = Math.trunc(+((dados.premissas || {}).cvMeses) || 6);
     if (meses < 1 || meses > 12) meses = 6;
-    const sel = {}; let n = 0, ini = '', fim = '';
-    for (let k = 1; k <= 36; k++) { const ch = somaMes(cur, -k); if (ch < '2026-02') break; sel[ch] = true; n++; if (!fim) fim = ch; ini = ch; if (n >= meses) break; }
+    const T = PJ().consumoTipico(dados, res, { janela: meses });
+    const sel = {}; T.meses.forEach((m) => { sel[m.mes] = true; });
     const fut = {}, prox12 = {};
     for (let k = 1; k <= meses; k++) fut[somaMes(cur, k)] = true;
     for (let k = 1; k <= 12; k++) prox12[somaMes(cur, k)] = true;
@@ -796,20 +802,11 @@
     (dados.assinaturas || []).forEach((a) => { ess[chAss(a.nome)] = simNao(a.essencial); if (a.ativa && !simNao(a.essencial)) pendAss++; });
     const cxCl = {};
     (dados.caixinhas || []).filter((c) => c.ativa && String(c.nome || '').trim()).forEach((c) => { cxCl[norm(c.nome)] = classe(c.custoVida); if (!classe(c.custoVida)) pendCx++; });
-    const R = { consEss: 0, consEsc: 0, consPend: 0, parcHist: 0, parcFut: 0, assTot: 0, assEss: 0, cxEss: 0, cxEsc: 0 };
+    const R = { consEss: T.partes.ess, consEsc: T.partes.esc, consPend: T.partes.pend, parcHist: 0, parcFut: 0, assTot: 0, assEss: 0, cxEss: 0, cxEsc: 0 };
     res.base.g.forEach((b) => {
       if (!b.ok) return;
       if (b.tipo === 'Consumo') {
-        const clCx = b.cx ? cxCl[norm(b.cx)] || '' : '';
-        if (clCx === 'Gasto essencial' || clCx === 'Gasto escolha') { /* já conta no aporte da caixinha */ }
-        else if (b.parcela) { if (sel[b.mes]) R.parcHist += b.valor; if (fut[b.mes]) R.parcFut += b.valor; }
-        else if (sel[b.mes] && b.status !== 2) {
-          const cx = b.cx, cl = cx ? cxCl[norm(cx)] || '' : '';
-          if (cl !== 'Gasto essencial' && cl !== 'Gasto escolha') {
-            const p = norm(b.precisava);
-            if (p === 'sim') R.consEss += b.valor; else if (p === 'nao') R.consEsc += b.valor; else R.consPend += b.valor;
-          }
-        }
+        if (b.parcela && !b.pagoCx) { if (sel[b.mes]) R.parcHist += b.valor; if (fut[b.mes]) R.parcFut += b.valor; }
       } else if (b.tipo === 'Assinatura' && prox12[b.mes]) {
         R.assTot += b.valor / 12;
         if (ess[chAss(b.desc)] === 'Sim') R.assEss += b.valor / 12;
@@ -821,12 +818,14 @@
       if (cl === 'Gasto essencial') R.cxEss += v; else if (cl === 'Gasto escolha') R.cxEsc += v;
     });
     R.ticket = +((dados.premissas || {}).ticket) || 0;
-    if (n > 0) { R.consEss /= n; R.consEsc /= n; R.consPend /= n; R.parcHist /= n; }
+    const n = T.n;
+    if (n > 0) R.parcHist /= n;                                       // só para comparar: as parcelas já pagas na janela
     R.parcFut /= meses;
-    R.vida = R.consEss + R.consEsc + R.consPend + R.parcHist + R.assTot + R.cxEss + R.cxEsc + R.ticket;
+    R.consumo = T.valor; R.consumoMedia = T.media; R.tipico = T;
+    R.vida = R.consEss + R.consEsc + R.consPend + R.parcFut + R.assTot + R.cxEss + R.cxEsc + R.ticket;
     R.minimo = R.consEss + R.parcFut + R.assEss + R.ticket;
     R.basico = R.consEss + R.assEss + R.cxEss + R.ticket;
-    Object.assign(R, { meses: n, mesesPedidos: meses, periodo: n ? ini + ' a ' + fim : '', pendAss, pendCx });
+    Object.assign(R, { meses: n, mesesPedidos: meses, periodo: n ? T.ini + ' a ' + T.fim : '', mesesTxt: T.texto, pendAss, pendCx });
     return R;
   }
 

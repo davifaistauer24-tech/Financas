@@ -10,7 +10,6 @@
   const somaMes = (k, n) => { let a = +k.slice(0, 4), m = +k.slice(5, 7) - 1 + n; a += Math.floor(m / 12); m = ((m % 12) + 12) % 12; return a + '-' + String(m + 1).padStart(2, '0'); };
   const add = (o, k, v) => { o[k] = (o[k] || 0) + v; };
   const has = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
-  const norm = (s) => String(s || '').trim().toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
 
   // res = Motor.calcular(...); S = Caixinhas.carregar(...). Devolve o estado do Planejar % (PpCarregar)
   function carregar(dados, res, S) {
@@ -22,7 +21,6 @@
     const invLanc = new Array(N).fill(false);
     const nCx = S.itens.length;
     const cxL = S.itens.map(() => z()), cxLanc = S.itens.map(() => new Array(N).fill(false)), cxBase = S.itens.map(() => z());
-    const hist = {}, ess = {};
     const caixinhaDaDesc = (desc) => {                                    // a de nome mais longo contido na descrição
       let melhor = -1, tam = 0; const d = String(desc || '').toLowerCase();
       S.itens.forEach((it, j) => { if (d.includes(it.nome.toLowerCase()) && it.nome.length > tam) { tam = it.nome.length; melhor = j; } });
@@ -30,9 +28,7 @@
     };
     base.g.forEach((b) => {
       if (!b.ok) return;
-      if (b.mes < cur) {
-        if (b.tipo === 'Consumo' && !b.parcela && !b.pagoCx) { add(hist, b.mes, b.valor); if (norm(b.precisava) === 'sim') add(ess, b.mes, b.valor); }
-      } else if (has(idx, b.mes)) {
+      if (has(idx, b.mes)) {
         const m = idx[b.mes];
         switch (b.tipo) {
           case 'Assinatura': assin[m] += b.valor; break;
@@ -76,25 +72,16 @@
     const pl = P().criarPlan(dados);
     const reais = pl.realizadoMeses(base, somaMes(cur, -12), ch[N - 1], false, true);
     for (let m = 0; m < N; m++) plan[m] = pl.compromissoMes(ch[m], reais);
-    Object.keys(hist).forEach((k) => {
-      if (!has(reais, k)) return;
-      hist[k] -= reais[k]; if (hist[k] < 0) hist[k] = 0;
-      if (has(ess, k)) { ess[k] -= reais[k]; if (ess[k] < 0) ess[k] = 0; }
-    });
-    // consumo típico: mediana ponderada dos meses completos (igual à Projeção)
-    const peso = P().pesoMesHist(dados, cur), vals = [], valsE = [], pesos = [];
-    for (let k = 1; k <= 12; k++) {
-      const c = somaMes(cur, -k);
-      if (has(hist, c) && peso(c) > 0) { vals.push(hist[c]); pesos.push(peso(c)); valsE.push(has(ess, c) ? ess[c] : 0); }
-    }
-    const n = vals.length;
+    // consumo típico (v0.69): a mesma função do Custo de vida e da Projeção (Projecao.consumoTipico), sem o que foi
+    // gasto com os planejados (eles entram à parte). Precisa de pelo menos 3 meses fechados.
+    const TP = P().consumoTipico(dados, res, { semPlanejados: true }), n = TP.n;
     let tipico = 0, essencial = 0;
-    if (n >= 3) { tipico = P().percentilPonderado(vals, pesos, n, 0.5); essencial = P().percentilPonderado(valsE, pesos, n, 0.5); if (essencial > tipico) essencial = tipico; }
+    if (n >= 3) { tipico = TP.valor; essencial = TP.essencial; }
 
     const o = C().opcoes(dados), dd = dados.cxOpcoes || {};
     const pct = (j, mesK) => (j === 0 ? renda.pctSalarioVigente(mesK).pct : S.pct(S.itens[j - 1], mesK));
     const PPA = {
-      N, ch, rendaM, sal, assin, parc, plan, tipico, essencial, nHist: n, nCx, op: o, S,
+      N, ch, rendaM, sal, assin, parc, plan, tipico, essencial, nHist: n, tipicoMeses: n >= 3 ? TP.texto : '', nCx, op: o, S,
       pctInvestir: (mesK) => renda.pctSalarioVigente(mesK).pct,
       salarioMedio: () => sal.reduce((s, x) => s + x, 0) / N,
       consumoMeu: () => dd.ppModo === 'meu',

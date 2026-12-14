@@ -107,7 +107,7 @@
     R.falta = Math.max(0, meta * custoEss - total);
     R.metaRS = meta * custoEss;
     R.metaTxt = 'meta: ' + brl0(meta * custoEss) + ' (' + Math.round(meta) + ' meses do mínimo)';
-    R.notaVida = nMesesCusto > 0 ? 'como você vive hoje, ' + nMesesCusto + ' meses fechados' + notaTicket : 'sem meses fechados';
+    R.notaVida = nMesesCusto > 0 ? 'como você vive hoje, consumo típico de ' + (cV.mesesTxt || nMesesCusto + ' meses fechados') + notaTicket : 'sem meses fechados';
     R.notaMin = 'demitido amanhã: essencial + parcelas + assinaturas essenciais, sem investir nem caixinhas' + notaTicket;
     R.n = n;
     if (!R.temRes) { R.txt = SEM; R.det = 'nenhuma caixinha marcada como reserva'; R.alerta = true; }
