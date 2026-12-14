@@ -172,11 +172,11 @@
 
   function acao(C, v) {
     const p = v.split(':'), a = p[0], rest = p.slice(1).join(':'), D = C.E.dados, G = Gr();
-    if (a === 'aba') { st.aba = rest; st.msg = ''; C.E.aba = CAD.includes(rest) ? 'regras' : 'estrat'; C.render(); if (typeof window !== 'undefined') window.scrollTo(0, 0); return true; }
+    if (a === 'aba') { st.aba = rest; st.msg = ''; C.E.aba = CAD.includes(rest) ? 'regras' : 'estrat'; C.render(); if (C.rolarTopo) C.rolarTopo(); else if (typeof window !== 'undefined') window.scrollTo(0, 0); return true; }
     if (a === 'cfg') { st.cfg = !st.cfg; C.render(); return true; }
     if (a === 'vis') { st.vis = rest; C.render(); return true; }
     if (a === 'sg') { st.sg = rest; C.render(); return true; }
-    if (a === 'exp') { st.explGrupo = rest; st.explSel = ''; st.aba = 'explorar'; C.E.aba = 'regras'; C.render(); if (typeof window !== 'undefined') window.scrollTo(0, 0); return true; }
+    if (a === 'exp') { st.explGrupo = rest; st.explSel = ''; st.aba = 'explorar'; C.E.aba = 'regras'; C.render(); if (C.rolarTopo) C.rolarTopo(); else if (typeof window !== 'undefined') window.scrollTo(0, 0); return true; }
     if (a === 'sel') { st.explSel = st.explSel === rest ? '' : rest; C.render(); return true; }
     if (a === 'mover' || a === 'tirar' || a === 'criar') {
       const r = G.explorar(D, C.E.res, st.explGrupo, st.explPer, C.E.hoje), it = r.itens.find((x) => x.chave === st.explSel); if (!it) return true;

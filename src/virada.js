@@ -243,7 +243,7 @@
     if (L.taxa !== null) s += ' (' + pctTxt(L.taxa) + ' da renda)';
     if (L.poupanca !== null) s += '   ·   guardado ao todo ' + pctTxt(L.poupanca);
     if (L.sobra !== null) s += '   ·   sobra ' + rsTxt(L.sobra);
-    if (L.essPlano !== null || L.escPlano !== null) s += '\nDo plano: Essencial ' + (L.essPlano === null ? '-' : pctTxt(L.essPlano)) + '   ·   Escolha ' + (L.escPlano === null ? '-' : pctTxt(L.escPlano));
+    if (L.essPlano !== null || L.escPlano !== null) s += '\nDo orçamento: Essencial ' + (L.essPlano === null ? '-' : pctTxt(L.essPlano)) + '   ·   Escolha ' + (L.escPlano === null ? '-' : pctTxt(L.escPlano));
     if (L.acima) s += '\n\nAcima do típico: ' + L.acima;
     if (L.pend !== '✓') s += '\nPendências: ' + L.pend;
     if (L.patrimonio !== null) s += '\nPatrimônio líquido: ' + rsTxt(L.patrimonio);
@@ -288,11 +288,11 @@
     else P('conta', 1, 'Conferir a conta com o banco', 1, 'nenhuma conferência guardada ainda', 'Conferir');
     // 2. provisões que passaram
     const pv = A().provisoesVencidas(dados, hoje);
-    if (!pv.length) P('provis', 1, 'Gastos planejados que passaram da data', 2, 'nenhum esperando resposta', 'Ver');
+    if (!pv.length) P('provis', 1, 'Gastos programados que passaram da data', 2, 'nenhum esperando resposta', 'Ver');
     else {
       let s = pv[0].desc + ' ' + rsTxt(pv[0].valor) + ' (' + ddmm(pv[0].data) + ')'; if (pv.length > 1) s += ' e mais ' + (pv.length - 1);
       const prazo = pv.map((x) => x.prazo).sort()[0];
-      P('provis', 1, 'Foi gasto? ' + pv.length + (pv.length === 1 ? ' gasto planejado passou' : ' gastos planejados passaram'), 1, s + ' · sem resposta, sai em ' + ddmm(prazo), 'Responder');
+      P('provis', 1, 'Foi gasto? ' + pv.length + (pv.length === 1 ? ' gasto programado passou' : ' gastos programados passaram'), 1, s + ' · sem resposta, sai em ' + ddmm(prazo), 'Responder');
     }
     // 3. fatura dos cartões
     try {
@@ -320,11 +320,11 @@
     }
     // 5 e 6. aportes e investimento do mês (plano futuro)
     const pl = res.plano[fim];
-    if (fim < mesHoje) { P('aportes', 1, 'Aportes das caixinhas', 2, mesExtenso(fim) + ' já virou: o plano não cobra mais', 'Aportes'); P('invest', 1, 'Investimento do mês', 2, mesExtenso(fim) + ' já virou: o plano não cobra mais', 'Carteira'); }
+    if (fim < mesHoje) { P('aportes', 1, 'Depósitos nas caixinhas', 2, mesExtenso(fim) + ' já virou: o plano não cobra mais', 'Depósitos'); P('invest', 1, 'Investimento do mês', 2, mesExtenso(fim) + ' já virou: o plano não cobra mais', 'Aporte do mês'); }
     else {
       const cx = pl ? pl.cx : 0, inv = pl ? pl.inv : 0;
-      P('aportes', 1, 'Aportes das caixinhas', cx < 0.5 ? 2 : 1, cx < 0.5 ? 'todos marcados como transferidos' : rsTxt(cx) + ' ainda não marcados como transferidos', 'Aportes');
-      P('invest', 1, 'Investimento do mês', inv < 0.5 ? 2 : 1, inv < 0.5 ? 'o previsto de ' + mesExtenso(fim) + ' está lançado' : rsTxt(inv) + ' previstos, ainda não lançados', 'Carteira');
+      P('aportes', 1, 'Depósitos nas caixinhas', cx < 0.5 ? 2 : 1, cx < 0.5 ? 'todos marcados como transferidos' : rsTxt(cx) + ' ainda não marcados como transferidos', 'Depósitos');
+      P('invest', 1, 'Investimento do mês', inv < 0.5 ? 2 : 1, inv < 0.5 ? 'o previsto de ' + mesExtenso(fim) + ' está lançado' : rsTxt(inv) + ' previstos, ainda não lançados', 'Aporte do mês');
     }
     // 7. salário do mês que abre como Real
     const tSal = 'Salário de ' + mesExtenso(ini) + ' como Real';
@@ -340,9 +340,9 @@
     else P('fech', 2, tFech, 0, 'feito sozinho no 1º dia de ' + mesExtenso(ini), 'Fechamentos');
     // 9. % das caixinhas do mês que abre cabem na renda
     const tSobra = '% das caixinhas para ' + mesExtenso(ini), lpi = res.painel.find((x) => x.mes === ini);
-    if (!lpi) P('sobra', 2, tSobra, 0, mesExtenso(ini) + ' ainda não está no Painel', 'Planejar %');
-    else if (lpi.sobra >= 0) P('sobra', 2, tSobra, 2, 'cabem na renda · sobra prevista ' + rsTxt(lpi.sobra), 'Planejar %');
-    else P('sobra', 2, tSobra, 1, 'falta ' + rsTxt(-lpi.sobra) + ' no mês: ajuste os % no Planejar %', 'Planejar %');
+    if (!lpi) P('sobra', 2, tSobra, 0, mesExtenso(ini) + ' ainda não está no Painel', 'Divisão da renda');
+    else if (lpi.sobra >= 0) P('sobra', 2, tSobra, 2, 'cabem na renda · sobra prevista ' + rsTxt(lpi.sobra), 'Divisão da renda');
+    else P('sobra', 2, tSobra, 1, 'falta ' + rsTxt(-lpi.sobra) + ' no mês: ajuste os % na Divisão da renda', 'Divisão da renda');
     // 10. assinaturas do mês que abre lançadas
     const nAss = (dados.gastos || []).filter((g) => (g.data || '').slice(0, 7) === ini && String(g.forma).trim() === 'Assinatura').length;
     const tAss = 'Assinaturas de ' + mesExtenso(ini);
@@ -351,11 +351,11 @@
     else P('assin', 2, tAss, 0, 'o app lança a partir do dia 1º', 'Assinaturas');
     // 11. plano do mês congelado (dia 7 a 10)
     const mp = ini <= mesHoje ? ini : mesHoje, est = planoEstado(dados, mp, hoje), dd = dias(dados);
-    const tPl = 'Plano de ' + mesExtenso(mp) + ' congelado';
-    if (est === 'ajustavel') P('plano', 2, tPl, 2, planoEstadoCurto(dados, mp, hoje) + ' · ajusta até o dia ' + dd.limite, 'Plano');
-    else if (est === 'travado') P('plano', 2, tPl, 2, planoEstadoCurto(dados, mp, hoje) + ' · travado', 'Plano');
-    else if (est === 'rascunho') P('plano', 2, tPl, +hoje.slice(8, 10) >= dd.congela && mp === mesHoje ? 1 : 0, 'rascunho · congela sozinho no dia ' + dd.congela, 'Plano');
-    else P('plano', 2, tPl, 0, 'o mês acabou sem plano', 'Plano');
+    const tPl = 'Orçamento de ' + mesExtenso(mp) + ' congelado';
+    if (est === 'ajustavel') P('plano', 2, tPl, 2, planoEstadoCurto(dados, mp, hoje) + ' · ajusta até o dia ' + dd.limite, 'Orçamento');
+    else if (est === 'travado') P('plano', 2, tPl, 2, planoEstadoCurto(dados, mp, hoje) + ' · travado', 'Orçamento');
+    else if (est === 'rascunho') P('plano', 2, tPl, +hoje.slice(8, 10) >= dd.congela && mp === mesHoje ? 1 : 0, 'rascunho · congela sozinho no dia ' + dd.congela, 'Orçamento');
+    else P('plano', 2, tPl, 0, 'o mês acabou sem orçamento', 'Orçamento');
     // 12. modelo do Ritmo
     const mr = dados.modeloRitmo, ultFechado = somaMes(mesHoje, -1);
     if (!mr) P('ritmo', 3, 'Recalibrar o Ritmo', 1, 'o modelo da previsão ainda não foi calibrado', 'Recalibrar');
@@ -364,7 +364,7 @@
     return { fim, ini, itens: it, feitos: it.filter((x) => x.estado === 2).length, janela: naJanela(hoje) };
   }
   function faltaTexto(chk) {
-    const nomes = { conta: 'conferir a conta', provis: 'gastos planejados que passaram', fatura: 'fatura', saldos: 'saldos das caixinhas', aportes: 'aportes', invest: 'investimento', salario: 'salário', fech: 'fechamento', sobra: '% das caixinhas', assin: 'assinaturas', plano: 'plano do mês', ritmo: 'recalibrar o Ritmo' };
+    const nomes = { conta: 'conferir a conta', provis: 'gastos programados que passaram', fatura: 'fatura', saldos: 'saldos das caixinhas', aportes: 'depósitos nas caixinhas', invest: 'investimento', salario: 'salário', fech: 'fechamento', sobra: '% das caixinhas', assin: 'assinaturas', plano: 'orçamento do mês', ritmo: 'recalibrar o Ritmo' };
     const f = chk.itens.filter((x) => x.estado === 1).map((x) => nomes[x.chave]);
     return f.length ? 'falta: ' + f.join(', ') : 'nada para fazer agora';
   }

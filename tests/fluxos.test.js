@@ -123,3 +123,30 @@ test('novo gasto: formas padrão vêm da configuração padrão dos cartões', (
   const app = ler('app.js');
   assert.ok(!/'BTG'|'Cartão BTG'|'Cartão Nubank'|\['BTG'|<th>BTG<\/th>/.test(app), 'app.js sem BTG/Nubank fixos');
 });
+
+// ---------- item 34: links da Virada ----------
+test('virada: Depósitos nas caixinhas abre Caixinhas na aba Depósitos e o investimento abre o Aporte do mês', () => {
+  const TV = src('tela_virada.js');
+  const E = { aba: 'virada', hoje: '2026-12-02', cxTela: { sub: 'caixinhas', sel: 'Casa' } };
+  let desenhou = 0;
+  const C = { E, render: () => { desenhou++; } };
+  assert.equal(TV.acao(C, 'cx:aportes'), true);
+  assert.equal(E.aba, 'caixinhas');
+  assert.equal(E.cxTela.sub, 'aportes');
+  assert.equal(E.cxTela.sel, '');
+  assert.deepEqual(E.veioDe, { de: 'virada', para: 'caixinhas' });
+  assert.equal(desenhou, 1);
+  const t = ler('tela_virada.js');
+  assert.match(t, /aportes: \['vir', 'cx:aportes'\]/);
+  assert.match(t, /invest: \['ir', 'aporte'\]/);
+});
+
+test('virada: o passo do salário abre o formulário de renda direto', () => {
+  const TV = src('tela_virada.js');
+  const E = { aba: 'virada', hoje: '2026-12-02' };
+  let abriu = 0;
+  TV.acao({ E, render: () => {}, abrirRenda: () => { abriu++; } }, 'renda');
+  assert.equal(E.aba, 'lancamentos');
+  assert.equal(E.lista, 'renda');
+  assert.equal(abriu, 1);
+});

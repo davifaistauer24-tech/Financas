@@ -653,8 +653,8 @@
   function acao(C, a, el) {
     const t = T(C), Cx = X(); let S;
     if (a === 'msgfechar') { t.msg = ''; C.render(); return true; }
-    if (a.startsWith('sub:')) { lerAportesDoDom(C); t.sub = a.slice(4); t.msg = ''; t.sel = ''; t.desf = null; if (t.sub === 'aportes') t.ap = null; if (t.sub === 'planejar') t.pp = null; C.render(); window.scrollTo && window.scrollTo(0, 0); return true; }
-    if (a.startsWith('sel:')) { const n = a.slice(4); t.sel = t.sel === n ? '' : n; t.msg = ''; C.render(); window.scrollTo && window.scrollTo(0, 0); return true; }
+    if (a.startsWith('sub:')) { lerAportesDoDom(C); t.sub = a.slice(4); t.msg = ''; t.sel = ''; t.desf = null; if (t.sub === 'aportes') t.ap = null; if (t.sub === 'planejar') t.pp = null; C.render(); if (C.rolarTopo) C.rolarTopo(); else if (window.scrollTo) window.scrollTo(0, 0); return true; }
+    if (a.startsWith('sel:')) { const n = a.slice(4); t.sel = t.sel === n ? '' : n; t.msg = ''; C.render(); if (C.rolarTopo) C.rolarTopo(); else if (window.scrollTo) window.scrollTo(0, 0); return true; }
     if (a.startsWith('pp:')) { ppAcao(C, a.slice(3)); return true; }
     if (a.startsWith('marca:')) { lerAportesDoDom(C); const r = t.ap && t.ap[+a.slice(6)]; if (!r) return true; r.feito = !r.feito; if (r.feito && !r.data) r.data = C.E.hoje; gravarLinha(C, r); return true; }
     if (a.startsWith('ap:salva:')) { lerAportesDoDom(C); const r = t.ap && t.ap[+a.slice(9)]; if (!r) return true; r.feito = true; if (!r.data) r.data = C.E.hoje; gravarLinha(C, r); return true; }

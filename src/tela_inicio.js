@@ -21,7 +21,7 @@
     if (v === 'lancamentos:prec') { E.fPrec = 'vazio'; E.busca = ''; E.aba = 'lancamentos'; }
     else if (v === 'estrat') { mod('TelaEstrat', 'tela_estrat.js').acao(C, 'aba:classificar'); return true; }   // v0.62 · a fila sem grupo mora em Grupos e regras
     else E.aba = v;
-    C.render(); if (typeof window !== 'undefined') window.scrollTo(0, 0); return true;
+    C.render(); if (C.rolarTopo) C.rolarTopo(); else if (typeof window !== 'undefined') window.scrollTo(0, 0); return true;
   }
   // log do que o app fez sozinho (mostrado em Config desde a v0.62)
   function logHtml(C) {

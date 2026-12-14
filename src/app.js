@@ -409,7 +409,11 @@
     if (s === 'hoje') return 'painel';
     return (SECOES.find((x) => x.k === s) || {}).raiz || 'painel';
   }
-  function nomeVoltar() { const v = voltarPara(); return TITULOS[v] || 'Voltar'; }
+  // item 34 · tela aberta a partir de outra (ex.: um passo da Virada): o "voltar" diz e leva para a tela de origem
+  const origem = () => (E.veioDe && E.veioDe.para === E.aba ? E.veioDe.de : '');
+  function nomeVoltar() { const v = origem() || voltarPara(); return TITULOS[v] || 'Voltar'; }
+  // troca de tela sempre começa do topo, sem a rolagem suave do html (senão a tela nova anima no meio da lista e sobe depois)
+  function rolarTopo() { const h = document.documentElement, b = h.style.scrollBehavior; h.style.scrollBehavior = 'auto'; window.scrollTo(0, 0); h.style.scrollBehavior = b; }
 
   // ---------- grupos das seções (hubs) ----------
   // v0.69: no mês que vem, os números da cascata já descontam o resto previsto do consumo deste mês (Motor: previsto)
@@ -536,7 +540,8 @@
       try { if (ultimaAba === null) history.replaceState({ aba: E.aba }, '', h); else if (location.hash !== h) { history.pushState({ aba: E.aba }, '', h); pushes++; } } catch (e) { /* */ }
     } else if (voltando && location.hash !== '#/' + E.aba) { try { history.replaceState({ aba: E.aba }, '', '#/' + E.aba); } catch (e) { /* */ } }
     let anim = '';
-    if (trocou) { anim = voltando ? ' entra-tras' : RAIZES.includes(E.aba) ? (RAIZES.includes(ultimaAba) ? ' entra-lado' : ' entra-tras') : ' entra'; window.scrollTo(0, 0); }
+    if (trocou) { anim = voltando ? ' entra-tras' : RAIZES.includes(E.aba) ? (RAIZES.includes(ultimaAba) ? ' entra-lado' : ' entra-tras') : ' entra'; rolarTopo(); }
+    if (E.veioDe && E.aba !== E.veioDe.para) E.veioDe = null;
     if (trocou || ultimaAba === null) E.animarHero = E.aba === 'painel';
     const fluir = trocou || ultimaAba === null || E.mes !== E.mesAnt || E.dir !== E.dirAnt; E.mesAnt = E.mes; E.dirAnt = E.dir;   // barras e gráficos entram "fluindo" só quando a tela muda de assunto
     ultimaAba = E.aba; voltando = false;
@@ -602,11 +607,11 @@
     if (pushes > 0) pushes--;
     voltando = true; E.aba = a; render();
   });
-  function voltar() { if (pushes > 0) history.back(); else { voltando = true; E.aba = voltarPara(); render(); } }
+  function voltar() { if (pushes > 0) history.back(); else { voltando = true; E.aba = origem() || voltarPara(); render(); } }
 
   // ---------- Consolidado ----------
   function ctxQuadro() { return { E, esc, TITULOS, aviso, ehCel, render, salvar: () => { salvarEEnviar(); } }; }
-  function ctxVirada() { return { abrirPlanejado, E, $, esc, brl, pct, MESES, nomeMes, mesCurto, dataBR, mudou, render }; }
+  function ctxVirada() { return { abrirPlanejado, abrirRenda, abrirGasto, rolarTopo, E, $, esc, brl, pct, MESES, nomeMes, mesCurto, dataBR, mudou, render }; }
   function telaPainel() {
     const R = E.res, mes = E.mes, mesHoje = E.hoje.slice(0, 7), nomeM = MESES[+mes.slice(5) - 1], atual = mes === mesHoje;
     const lp = lpVisto(R.painel.find((x) => x.mes === mes));
@@ -1638,7 +1643,7 @@
       Auto.log(d, 'Importado do xlsm: ' + d.gastos.length + ' gastos, ' + d.renda.length + ' rendas');
       E.dados = d; salvarEEnviar(); aplicarTema(); recalcular();
       avisoTxt = 'Importado: ' + d.gastos.length + ' gastos, ' + d.renda.length + ' rendas.' + (d.avisos.length ? ' ' + d.avisos.join(' ') : '');
-      E.aba = 'painel'; E.mes = E.hoje.slice(0, 7); render(); window.scrollTo(0, 0);
+      E.aba = 'painel'; E.mes = E.hoje.slice(0, 7); render(); rolarTopo();
       impSt('Importado em ' + new Date().toLocaleString('pt-BR') + '.');
     } catch (e) { console.error(e); impSt('Não consegui ler o arquivo: ' + (e && e.message || e)); aviso(E.impStatus); }
   }
@@ -1895,7 +1900,7 @@
     if (t.dataset.irmes) { E.mes = t.dataset.irmes; if (E.aba !== 'painel' && E.aba !== 'lancamentos') E.aba = 'painel'; render(); return; }
     if (t.dataset.ano) { E.mes = (+E.mes.slice(0, 4) + +t.dataset.ano) + E.mes.slice(4); render(); return; }
     if (t.dataset.voltar) { voltar(); return; }
-    if (t.dataset.ir) { ev.preventDefault(); E.aba = t.dataset.ir; if (E.aba === 'proj') { E.aba = 'painel'; E.dir = 'proj'; } render(); window.scrollTo(0, 0); return; }
+    if (t.dataset.ir) { ev.preventDefault(); const de = E.aba; E.aba = t.dataset.ir; if (de === 'virada' && E.aba !== de) E.veioDe = { de, para: E.aba }; if (E.aba === 'proj') { E.aba = 'painel'; E.dir = 'proj'; } render(); rolarTopo(); return; }
     if (t.dataset.mes !== undefined) { const n = +t.dataset.mes; E.mes = n === 0 ? E.hoje.slice(0, 7) : Motor.somaMes(E.mes, n); render(); return; }
     if (t.dataset.lista) { E.lista = t.dataset.lista; render(); return; }
     if (t.dataset.perx) { E.exPer = t.dataset.perx; render(); return; }
@@ -1912,10 +1917,10 @@
     if (t.dataset.ajuste) { editarEntrada('ajuste', t.dataset.ajuste); return; }
     if (t.dataset.pago) { editarEntrada('pago', t.dataset.pago); return; }
     if (t.dataset.acao === 'naconta' && E.mes === E.hoje.slice(0, 7)) { mostrarNaConta(); return; }
-    if (t.dataset.acao === 'cartoes') { E.aba = 'cartoes'; render(); window.scrollTo(0, 0); return; }
+    if (t.dataset.acao === 'cartoes') { E.aba = 'cartoes'; render(); rolarTopo(); return; }
     if (t.dataset.acao === 'custovida') { mostrarCustoVida(); return; }
     if (t.dataset.acao === 'projecao') { mostrarProjecao(); return; }
-    if (t.dataset.acao === 'ritmo') { E.aba = 'lancamentos'; E.lista = 'gastos'; E.filtro = 'consumo'; render(); window.scrollTo(0, 0); return; }
+    if (t.dataset.acao === 'ritmo') { E.aba = 'lancamentos'; E.lista = 'gastos'; E.filtro = 'consumo'; render(); rolarTopo(); return; }
     switch (t.id) {
       case 'fab': case 'btNovoGasto': if (!E.dados) E.dados = dadosVazios(); if (E.aba === 'lancamentos' && E.lista === 'renda') abrirRenda(); else abrirGasto(); break;
       case 'btAssNova': abrirAssinatura(null); break;

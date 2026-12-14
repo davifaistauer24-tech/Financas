@@ -6,7 +6,7 @@
   const V = () => (typeof module !== 'undefined' && module.exports ? require('./virada.js') : root.Virada);
   const A = () => (typeof module !== 'undefined' && module.exports ? require('./auto.js') : root.Auto);
   const MD = () => (typeof module !== 'undefined' && module.exports ? require('./modelo.js') : root.Modelo);
-  const NOME_COL = { renda: 'Renda', gasto: 'Assin. + consumo', xMedia: 'x média 6m', investido: 'Investido', taxa: 'Taxa invest.', caixinhas: 'Caixinhas', poupanca: 'Poupança', sobra: 'Sobra', essPlano: 'Essencial x plano', escPlano: 'Escolha x plano', acima: 'Acima do típico', pend: 'Pendências', patrimonio: 'Patrimônio', liberdade: 'Liberdade', situacao: 'Situação' };
+  const NOME_COL = { renda: 'Renda', gasto: 'Assin. + consumo', xMedia: 'x média 6m', investido: 'Investido', taxa: 'Taxa invest.', caixinhas: 'Caixinhas', poupanca: 'Poupança', sobra: 'Sobra', essPlano: 'Essencial x orçamento', escPlano: 'Escolha x orçamento', acima: 'Acima do típico', pend: 'Pendências', patrimonio: 'Patrimônio', liberdade: 'Liberdade', situacao: 'Situação' };
   const ICONE = { 2: '✓', 1: '●', 0: '○' };
   const BOTAO_IR = { conta: 'cartoes', fatura: 'cartoes' };
 
@@ -38,9 +38,10 @@
     sobra: sv('<path d="M12 3v18M16.5 7.5c0-1.7-2-3-4.5-3s-4.5 1.3-4.5 3.2c0 4.3 9 2.2 9 6.6 0 1.900-2 3.200-4.500 3.200s-4.500-1.300-4.500-3"/>'),
     ritmo: sv('<path d="M4 17a8 8 0 1 1 16 0"/><path d="M12 17l4-5"/><circle cx="12" cy="17" r="1" fill="currentColor"/>'),
   };
-  const CURTO = { conta: 'Conta', provis: 'Planejados', fatura: 'Fatura', saldos: 'Caixinhas', aportes: 'Aportes', invest: 'Investimento', salario: 'Salário', fech: 'Fechamento', assin: 'Assinaturas', sobra: 'Caixinhas %', plano: 'Plano', ritmo: 'Ritmo' };
+  const CURTO = { conta: 'Conta', provis: 'Planejados', fatura: 'Fatura', saldos: 'Caixinhas', aportes: 'Depósitos', invest: 'Investimento', salario: 'Salário', fech: 'Fechamento', assin: 'Assinaturas', sobra: 'Divisão da renda', plano: 'Orçamento', ritmo: 'Ritmo' };
   // cada tópico leva para onde se resolve: ir = tela do app, vir = ação desta tela
-  const LINK = { conta: ['ir', 'cartoes'], fatura: ['ir', 'cartoes'], saldos: ['ir', 'caixinhas'], aportes: ['ir', 'aporte'], invest: ['ir', 'carteira'], assin: ['ir', 'assin'], sobra: ['ir', 'plano'], plano: ['ir', 'plano'], provis: ['vir', 'provis'], salario: ['vir', 'renda'], ritmo: ['vir', 'ritmo'], fech: ['vir', 'aba:fech'] };
+  // item 34: os depósitos levam para Caixinhas › Depósitos, o investimento para o Aporte do mês (carteira) e o % para Caixinhas › Divisão da renda
+  const LINK = { conta: ['ir', 'cartoes'], fatura: ['ir', 'cartoes'], saldos: ['ir', 'caixinhas'], aportes: ['vir', 'cx:aportes'], invest: ['ir', 'aporte'], assin: ['ir', 'assin'], sobra: ['vir', 'cx:planejar'], plano: ['ir', 'plano'], provis: ['vir', 'provis'], salario: ['vir', 'renda'], ritmo: ['vir', 'ritmo'], fech: ['vir', 'aba:fech'] };
   const lk = (x) => { const l = LINK[x.chave]; return l ? `data-${l[0]}="${l[1]}"` : ''; };
   const ESTADO = { 2: 'feito', 1: 'falta', 0: 'aguarda' };
 
@@ -72,8 +73,8 @@
 
   function abaPlano(C) {
     const { E, esc, brl } = C, Vi = V(), mes = E.hoje.slice(0, 7), est = Vi.planoEstado(E.dados, mes, E.hoje), dd = Vi.dias(E.dados), orc = E.res.orcamento(mes), info = Vi.planoInfo(E.dados, mes);
-    const txt = { rascunho: 'Rascunho · congela sozinho no dia ' + dd.congela, ajustavel: 'Congelado ' + (info ? C.dataBR((info.primeiro || '').slice(0, 10)) : '') + ' · ajusta até o dia ' + dd.limite, travado: 'Plano travado' }[est] || '';
-    let h = `<div class="sh-dt"><h2>Plano de ${esc(C.MESES[+mes.slice(5) - 1])}</h2><span class="sh-chip ${est === 'travado' ? 'ok' : ''}">${esc(est === 'rascunho' ? 'rascunho' : est === 'travado' ? 'travado' : 'congelado')}</span></div><p class="sh-nota">${esc(txt)}</p>`;
+    const txt = { rascunho: 'Rascunho · congela sozinho no dia ' + dd.congela, ajustavel: 'Congelado ' + (info ? C.dataBR((info.primeiro || '').slice(0, 10)) : '') + ' · ajusta até o dia ' + dd.limite, travado: 'Orçamento travado' }[est] || '';
+    let h = `<div class="sh-dt"><h2>Orçamento de ${esc(C.MESES[+mes.slice(5) - 1])}</h2><span class="sh-chip ${est === 'travado' ? 'ok' : ''}">${esc(est === 'rascunho' ? 'rascunho' : est === 'travado' ? 'travado' : 'congelado')}</span></div><p class="sh-nota">${esc(txt)}</p>`;
     if (orc.congelado) {
       const mx = Math.max(...orc.linhas.map((l) => Math.max(l.plano || 0, l.gastei || 0)), 1);
       h += '<div class="vr-pl">' + orc.linhas.map((l, i) => {
@@ -130,7 +131,7 @@
     const chk = V().checklist(E.dados, E.res, E.hoje);
     let resumo = '';
     if (E.viradaResumo) { resumo = `<section class="vr-res"><b>Fechamento de ${C.esc(V().mesExtenso(E.viradaResumo.ultimaNova))}</b><div style="white-space:pre-line">${C.esc(E.viradaResumo.resumo)}</div></section>`; E.viradaResumoVisto = true; }
-    const ABAS = [['plano', 'Plano do mês'], ['fech', 'Fechamentos'], ['ritmo', 'Ritmo']];
+    const ABAS = [['plano', 'Orçamento do mês'], ['fech', 'Fechamentos'], ['ritmo', 'Ritmo']];
     return `<div class="virada">${resumo}${secaoHero(C, chk)}${secaoLista(C, chk)}<section class="sh-det" id="viTabs"><div class="ex-vis lb-abas">${ABAS.map(([k, t]) => `<button class="${st.aba === k ? 'ativo' : ''}" data-vir="aba:${k}">${t}</button>`).join('')}</div>${st.aba === 'fech' ? abaFech(C) : st.aba === 'ritmo' ? abaRitmo(C) : abaPlano(C)}</section></div>`;
   }
 
@@ -138,9 +139,9 @@
   function perguntar(C) {
     const { E, $, esc, brl, dataBR } = C, d = $('#dlg'), A_ = A();
     const lista = A_.provisoesVencidas(E.dados, E.hoje);
-    if (!lista.length) { if (d.open) d.close(); E.viradaMsg = 'Nenhum gasto planejado esperando resposta.'; C.render(); return; }
+    if (!lista.length) { if (d.open) d.close(); E.viradaMsg = 'Nenhum gasto programado esperando resposta.'; C.render(); return; }
     d.className = '';
-    d.innerHTML = `<form class="form" method="dialog"><h3>Foi gasto?</h3><p class="det">Gastos planejados cuja data já passou. <b>Sim</b> vira gasto real. <b>Não</b> tira a linha e pula o mês desse item. Sem resposta, saem sozinhos até 5 dias depois do fim do mês.</p>
+    d.innerHTML = `<form class="form" method="dialog"><h3>Foi gasto?</h3><p class="det">Gastos programados cuja data já passou. <b>Sim</b> vira gasto real. <b>Não</b> tira a linha e pula o mês desse item. Sem resposta, saem sozinhos até 5 dias depois do fim do mês.</p>
       ${lista.map((x, k) => `<div class="vi"><div class="d"><div>${esc(x.desc)} · ${brl(x.valor)}</div><div>${dataBR(x.data)} · sai em ${dataBR(x.prazo)}</div></div><button type="button" class="btn peq pri" data-prov="${x.idx}" data-sn="1">Sim</button><button type="button" class="btn peq" data-prov="${x.idx}" data-sn="0">Não</button></div>`).join('')}
       <div class="botoes"><button type="button" class="btn" id="btProvTodasSim">Sim para todos</button><button type="button" class="btn" id="btProvFechar">Fechar</button></div></form>`;
     if (!d.open) d.showModal();
@@ -164,10 +165,12 @@
       C.render(); if (a === 'aba:fech') setTimeout(() => { const el = document.getElementById('viTabs'); if (el && el.scrollIntoView) el.scrollIntoView({ behavior: 'smooth', block: 'start' }); }, 60);
       return true;
     }
-    if (a === 'renda') { E.aba = 'lancamentos'; E.lista = 'renda'; E.mes = Vi.mesesDaVirada(E.hoje).ini; C.render(); return true; }
+    // item 35: o passo do salário abre direto o formulário de renda (por trás fica o Extrato › Renda do mês que abre)
+    if (a === 'renda') { E.aba = 'lancamentos'; E.lista = 'renda'; E.mes = Vi.mesesDaVirada(E.hoje).ini; E.veioDe = { de: 'virada', para: 'lancamentos' }; C.render(); if (C.abrirRenda) C.abrirRenda(); return true; }
+    if (a.startsWith('cx:')) { E.cxTela = Object.assign(E.cxTela || {}, { sub: a.slice(3), sel: '', msg: '', ap: null, pp: null, desf: null }); E.aba = 'caixinhas'; E.veioDe = { de: 'virada', para: 'caixinhas' }; C.render(); return true; }
     if (a === 'congelar') {
       const ok = Vi.planoCongelar(E.dados, E.res, E.hoje.slice(0, 7), 'manual', E.hoje, agoraISO());
-      E.viradaMsg = ok ? 'Plano do mês congelado com os valores de agora.' : 'Não deu para congelar (mês sem renda ou plano já travado).';
+      E.viradaMsg = ok ? 'Orçamento do mês congelado com os valores de agora.' : 'Não deu para congelar (mês sem renda ou plano já travado).';
       C.mudou(); return true;
     }
     if (a === 'ritmo') {
