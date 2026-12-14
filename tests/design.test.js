@@ -292,3 +292,10 @@ test('dicas que só informam usam data-tip (aparecem também no toque)', () => {
   assert.doesNotMatch(ler('tela_caixinhas.js'), /<title>/);
   assert.doesNotMatch(ler('tela_plano.js'), /<i style="flex[^>]*title=/);
 });
+test('"bom" e "ok" usam o verde derivado (--bom, que passa de 4,5:1), não o destaque do tema', () => {
+  const R = regrasCss();
+  assert.ok(R.some((r) => r.sel === '.bom' && /color: var\(--bom\)/.test(r.decl)));
+  assert.ok(R.some((r) => r.sel === '.ok' && /color: var\(--bom\)/.test(r.decl)));
+  const vr = R.filter((r) => r.sel === '.vr-anel b').map((r) => r.decl).join(';');
+  assert.doesNotMatch(vr, /!important/);
+});
