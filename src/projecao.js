@@ -178,7 +178,7 @@
           case 'Aporte': invAp[m] += v; break;
           case 'Resgate': invRes[m] += v; break;
           case 'Caixinha': case 'Resgate de caixinha': cxLanc[m] += v; break;
-          case 'Consumo': if (b.parcela) parc[m] += v; else if (b.pagoCx) pagoCxFut[m] += v; else varLanc[m] += v; break;
+          case 'Consumo': if (b.pagoCx) pagoCxFut[m] += v; else if (b.parcela) parc[m] += v; else varLanc[m] += v; break;
           default:
         }
       }

@@ -154,6 +154,11 @@
       if (dt) { d = dt; marcado = true; }
       (mov[ch] = mov[ch] || []).push({ d, v, mes: x.data.slice(0, 7), marcado, avulso: v > 0 && obsAvulso(x.obs) });
     });
+    (dados.gastos || []).forEach((x) => {                          // gasto pago com a caixinha: sai dela no dia do gasto
+      if (!podeCx(x) || !caixinhaQuePagou(x)) return;
+      const ch = chave(caixinhaQuePagou(x));
+      (mov[ch] = mov[ch] || []).push({ d: x.data, v: -(+x.valor), mes: x.data.slice(0, 7), marcado: false, avulso: false, pago: true });
+    });
     (dados.caixinhasSaldo || []).forEach((x) => {
       if (!/^\d{4}-\d{2}-\d{2}$/.test(x.data || '')) return;
       const ch = chave(x.caixinha), v = +x.valor || 0;
@@ -608,6 +613,7 @@
     cadastro(S, it).nome = novo;
     (dados.caixinhasPct || []).forEach((x) => { if (eqTxt(x.nome, antigo)) x.nome = novo; });
     dados.gastos.forEach((x) => { if (eqTxt(x.forma, 'Reserva') && caixinhaDoTexto(x.desc) === it.chave) x.desc = ((+x.valor || 0) < 0 ? 'Resgate: ' : 'Caixinha: ') + novo; });
+    dados.gastos.forEach((x) => { if (x.cx && chave(x.cx) === it.chave) x.cx = novo; });
     [dados.caixinhasDela, dados.caixinhasSaidas].forEach((l) => (l || []).forEach((x) => { if (chave(x.caixinha) === it.chave) x.caixinha = novo; }));
     (dados.caixinhasSaldo || []).forEach((x) => { if (chave(x.caixinha) === it.chave) x.caixinha = novo; });
     return true;
@@ -656,107 +662,156 @@
     return n;
   }
 
-  // ---------- gasto pago por caixinha (ModuloPagoCaixinha + frm_NovoGasto "Da caixinha") ----------
-  const caixinhaQuePagou = (obs) => {
+  // ---------- gasto pago por caixinha (v0.39: campo próprio "cx" no gasto) ----------
+  // O gasto guarda o nome da caixinha que o pagou em g.cx (a linha inteira saiu dela; pagou só uma parte = duas linhas).
+  // O saldo da caixinha desconta o gasto no dia dele; o motor monta o "Resgate" sozinho, nada a mais é gravado.
+  const okData = (x) => /^\d{4}-\d{2}-\d{2}$/.test(x.data || '');
+  const ehConsumo = (forma) => !['investimento', 'reserva', 'assinatura'].includes(norm(forma));
+  const podeCx = (g) => !!g && okData(g) && (+g.valor || 0) > 0 && ehConsumo(g.forma);
+  const Mo = () => (typeof module !== 'undefined' && module.exports ? require('./engine.js') : root.Motor);
+  const caixinhaQuePagou = (g) => Mo().caixinhaQuePagou(g);           // uma só regra (engine.js)
+  const nomeCadastro = (dados, nome) => { const c = (dados.caixinhas || []).find((x) => chave(x.nome) === chave(nome)); return c ? String(c.nome).trim() : String(nome || '').trim(); };
+  // marca antiga "caixinha: <nome>" nas Observações (planilha e app até a v0.38)
+  const marcaNaObs = (obs) => {
     const s = String(obs || ''), p = s.toLowerCase().indexOf('caixinha:');
     if (p < 0) return '';
     let b = s.slice(p + 9);
     for (const sep of ['\r', '\n', ';']) { const c = b.indexOf(sep); if (c >= 0) b = b.slice(0, c); }
     return b.trim();
   };
-  // Grava a compra normal e o "Resgate: <nome>" (Reserva, negativo) no mesmo dia: só a parte da caixinha leva "caixinha: <nome>" (sai das 5 linhas e se anula com o resgate)
+  const semCodigo = (obs, re) => String(obs || '').replace(re, '').replace(/^\s*;\s*/, '').replace(/;\s*$/, '').trim();
+  const tirarMarcaObs = (obs) => semCodigo(obs, /(^|;\s*)caixinha:[^;\r\n]*/i);
+  const textoCobre = (obs) => { const m = String(obs || '').match(/cobre:\s*([^;\r\n]*)/i); return m ? m[1].trim() : null; };
+  const tirarCobre = (obs) => semCodigo(obs, /(^|;\s*)cobre:[^;\r\n]*/i);
+
+  // Separa o gasto: vCx fica com a caixinha (g.cx), o resto vira outra linha sem caixinha. Devolve o valor da caixinha.
+  function separar(dados, g, nome, valorCx) {
+    const total = +g.valor || 0, vCx = r2(Math.min(Math.abs(+valorCx || 0), total));
+    if (!(vCx > 0)) return 0;
+    const resto = r2(total - vCx);
+    if (resto >= 0.01) { const r = { ...g, valor: resto }; delete r.cx; dados.gastos.push(r); }
+    g.valor = vCx; g.cx = nome;
+    return vCx;
+  }
+
+  // Migração (roda sozinha ao abrir): marca nas Observações vira o campo; o "Resgate" com "cobre:" que pagava o gasto some
+  // (o gasto já desconta); resgate sem gasto da caixinha fica como resgate de verdade. Só na 1ª vez (dados.cxCampo), os resgates
+  // sem "cobre:" que cobriam gasto marcado também somem, como a planilha contava. Devolve o resumo, ou null se nada mudou.
+  function migrarPagosCx(dados) {
+    const g = dados.gastos || [], R = { marcados: 0, resgates: 0, separados: 0, soltos: 0 }, fora = new Set(), usado = new Set(), eraCobre = new Set();
+    // 1. marca -> campo
+    g.slice().forEach((x) => {
+      const m = marcaNaObs(x.obs); if (!m) return;
+      if (!podeCx(x)) return;                                       // reembolso etc.: a marca fica nas Observações, como estava
+      if (!caixinhaQuePagou(x)) { x.cx = nomeCadastro(dados, m); R.marcados++; }
+      x.obs = tirarMarcaObs(x.obs);
+    });
+    const resgates = g.filter((x) => okData(x) && eqTxt(x.forma, 'Reserva') && (+x.valor || 0) < 0 && caixinhaDoTexto(x.desc));
+    const JAN = 31;
+    const pagosDe = (ch, d) => g.filter((y) => !fora.has(y) && !usado.has(y) && podeCx(y) && chave(caixinhaQuePagou(y)) === ch && Math.abs(dn(y.data) - d) <= JAN)
+      .sort((a, b) => Math.abs(dn(a.data) - d) - Math.abs(dn(b.data) - d));
+    // gasto y pagou (parte de) o resgate r: some o que casou; o resto do resgate fica como resgate de verdade
+    const casar = (r, y) => {
+      const vr = -(+r.valor), vy = +y.valor;
+      if (vy > vr + 0.004) { separar(dados, y, y.cx, vr); R.separados++; }
+      usado.add(y);
+      const sobra = r2(vr - Math.min(vr, +y.valor));
+      if (sobra >= 0.01) { r.valor = -sobra; r.obs = tirarCobre(r.obs); R.soltos++; } else { fora.add(r); R.resgates++; }
+    };
+    // 2. resgates com "cobre:"
+    resgates.forEach((r) => {
+      const cobre = textoCobre(r.obs); if (cobre === null) return;
+      eraCobre.add(r);
+      const ch = caixinhaDoTexto(r.desc), d = dn(r.data), vr = -(+r.valor), dc = chave(cobre);
+      const l = pagosDe(ch, d);
+      let y = l.find((z) => chave(z.desc) === dc && Math.abs(+z.valor - vr) < 0.01) || l.find((z) => chave(z.desc) === dc) || l.find((z) => Math.abs(+z.valor - vr) < 0.01);
+      if (!y) {                                                      // gasto sem marca, mas o resgate diz qual é: marca
+        y = g.filter((z) => !fora.has(z) && !usado.has(z) && podeCx(z) && !caixinhaQuePagou(z) && chave(z.desc) === dc && Math.abs(dn(z.data) - d) <= JAN)
+          .sort((a, b) => Math.abs(dn(a.data) - d) - Math.abs(dn(b.data) - d))[0];
+        if (y) { y.cx = nomeCadastro(dados, ch); R.marcados++; }
+      }
+      if (y) casar(r, y); else { r.obs = tirarCobre(r.obs); R.soltos++; }
+    });
+    // 3. 1ª vez: resgates sem "cobre:" que cobriam gasto marcado (pelo valor; senão, gastos que somam até o valor dele)
+    if (!dados.cxCampo) {
+      resgates.forEach((r) => {
+        if (fora.has(r) || eraCobre.has(r)) return;
+        const ch = caixinhaDoTexto(r.desc), d = dn(r.data), l = pagosDe(ch, d);
+        if (!l.length) return;
+        const exato = l.find((z) => Math.abs(+z.valor + (+r.valor)) < 0.01);
+        if (exato) { casar(r, exato); return; }
+        let falta = -(+r.valor);
+        for (const y of l) { if (+y.valor <= falta + 0.004) { usado.add(y); falta = r2(falta - +y.valor); } if (falta < 0.01) break; }
+        if (falta < 0.01) { fora.add(r); R.resgates++; } else if (falta < -(+r.valor) - 0.004) { r.valor = -falta; R.soltos++; }
+      });
+    }
+    const mudou = R.marcados || R.resgates || R.separados || R.soltos || !dados.cxCampo;
+    if (fora.size) dados.gastos = g.filter((x) => !fora.has(x));
+    dados.cxCampo = 1;
+    if (!mudou) return null;
+    ordenaGastos(dados);
+    return R;
+  }
+
+  // Novo gasto "Da caixinha" (tela da caixinha): a parte dela leva o campo, o resto é compra normal
   function gastoDaCaixinha(S, it, f) {      // f = { data, desc, valorTotal, valorCx, forma, precisava, obs }
-    const dados = S.dados, total = Math.abs(+f.valorTotal || 0), vCx = Math.min(Math.abs(+f.valorCx || 0), total);
-    if (!(vCx > 0) || !f.desc) return false;
-    const resto = r2(total - vCx), obsU = String(f.obs || '').trim();
-    dados.gastos.push({ data: f.data, desc: f.desc, valor: r2(vCx), precisava: f.precisava || '', forma: f.forma, obs: 'caixinha: ' + it.nome + (obsU ? '; ' + obsU : ''), idCartao: '' });
-    if (resto >= 0.01) dados.gastos.push({ data: f.data, desc: f.desc, valor: resto, precisava: f.precisava || '', forma: f.forma, obs: obsU, idCartao: '' });
-    dados.gastos.push({ data: f.data, desc: 'Resgate: ' + it.nome, valor: -r2(vCx), precisava: '—', forma: 'Reserva', obs: 'cobre: ' + f.desc.trim(), idCartao: '' });
+    const dados = S.dados, total = Math.abs(+f.valorTotal || 0);
+    if (!(total > 0) || !f.desc) return false;
+    const g = { data: f.data, desc: f.desc, valor: r2(total), precisava: f.precisava || '', forma: f.forma, obs: String(f.obs || '').trim(), idCartao: '' };
+    dados.gastos.push(g);
+    if (!separar(dados, g, it.nome, f.valorCx)) { dados.gastos.pop(); return false; }
     ordenaGastos(dados); return true;
   }
-  // Resgates dos últimos 6 meses ainda sem gasto marcado: para cada um, os gastos sem marca do mesmo valor (até 31 dias antes ou depois). Nada é marcado sem confirmar.
-  function sugestoesPagosPorCaixinha(dados, hoje, tipoMov) {
-    const M = 6, JAN = 31, limite = somaMes(hoje.slice(0, 7), -M) + '-01', hojeN = dn(hoje), g = dados.gastos;
+  // Resgates (sem gasto) dos últimos 6 meses e os gastos sem caixinha do mesmo valor (até 31 dias antes ou depois). Nada muda sem confirmar.
+  function sugestoesPagosPorCaixinha(dados, hoje) {
+    const M = 6, JAN = 31, limite = somaMes(hoje.slice(0, 7), -M) + '-01', g = dados.gastos;
     const r = [], semPar = [];
     g.forEach((x, i) => {
-      if (!/^\d{4}-\d{2}-\d{2}$/.test(x.data || '') || !eqTxt(x.forma, 'Reserva') || (+x.valor || 0) >= 0) return;
-      let desc = String(x.desc || '').trim(), nome;
-      const p = desc.indexOf(':');
-      if (p >= 0) nome = desc.slice(p + 1).trim(); else if (desc.toLowerCase().slice(0, 17) === 'resgate caixinha ') nome = desc.slice(17).trim(); else nome = desc;
-      if (!nome || x.data < limite || x.data > hoje) return;
-      const dR = dn(x.data);
-      let ja = 0;
-      g.forEach((y) => { if (/^\d{4}-\d{2}-\d{2}$/.test(y.data || '') && Math.abs(dn(y.data) - dR) <= JAN && chave(caixinhaQuePagou(y.obs)) === chave(nome)) ja += +y.valor || 0; });
-      const falta = -(+x.valor) - ja;
-      if (falta <= 0.009) return;
+      if (!okData(x) || !eqTxt(x.forma, 'Reserva') || (+x.valor || 0) >= 0) return;
+      const ch = caixinhaDoTexto(x.desc); if (!ch || x.data < limite || x.data > hoje) return;
+      const nome = nomeCadastro(dados, ch), falta = -(+x.valor), dR = dn(x.data);
       const cand = [];
-      g.forEach((y, k) => {
-        if (!/^\d{4}-\d{2}-\d{2}$/.test(y.data || '') || Math.abs(dn(y.data) - dR) > JAN || Math.abs((+y.valor || 0) - falta) > 0.009) return;
-        if (tipoMov(y.forma, +y.valor || 0) !== 'Consumo' || caixinhaQuePagou(y.obs) !== '') return;
-        cand.push(k);
-      });
+      g.forEach((y, k) => { if (podeCx(y) && !caixinhaQuePagou(y) && Math.abs(dn(y.data) - dR) <= JAN && Math.abs((+y.valor || 0) - falta) <= 0.009) cand.push(k); });
       if (cand.length) r.push({ resgate: i, nome, falta, data: x.data, candidatos: cand }); else semPar.push({ resgate: i, nome, falta, data: x.data });
     });
     return { sugestoes: r, semPar };
   }
-  // Gastos que saíram da caixinha sem "Resgate" (v0.35): os marcados "caixinha: <nome>" sem resgate que os cubra (pelo "cobre:" ou pelo valor, até 31 dias)
-  // e, para escolher, os gastos de consumo sem marca dos últimos 62 dias. Só lista: nada é gravado sem confirmar.
-  function gastosSemResgate(dados, hoje, tipoMov, nome) {
-    const g = dados.gastos, ch = chave(nome), JAN = 31, limite = dn(hoje) - 62, ok = (x) => /^\d{4}-\d{2}-\d{2}$/.test(x.data || '');
-    const resg = [];
-    g.forEach((x) => { if (ok(x) && eqTxt(x.forma, 'Reserva') && (+x.valor || 0) < 0 && caixinhaDoTexto(x.desc) === ch) resg.push({ v: -(+x.valor), d: dn(x.data), cobre: chave(String(x.obs || '').replace(/^.*cobre:/i, '')), usado: false }); });
-    const marcados = [], livres = [];
-    g.forEach((y, k) => {
-      if (!ok(y) || eqTxt(y.forma, 'Reserva') || !((+y.valor || 0) > 0)) return;
-      const pagou = caixinhaQuePagou(y.obs);
-      if (pagou === '') { if (dn(y.data) >= limite && dn(y.data) <= dn(hoje) && tipoMov(y.forma, +y.valor) === 'Consumo') livres.push(k); return; }
-      if (chave(pagou) !== ch) return;
-      const v = +y.valor, d = dn(y.data), dc = chave(y.desc);
-      let r = resg.find((z) => !z.usado && z.cobre === dc && Math.abs(z.d - d) <= JAN);
-      if (!r) r = resg.find((z) => !z.usado && Math.abs(z.v - v) < 0.01 && Math.abs(z.d - d) <= JAN);
-      if (r) r.usado = true; else marcados.push(k);
-    });
-    return { marcados, livres };
-  }
-  // Grava, para cada gasto escolhido, o "Resgate: <nome>" (Reserva, negativo, mesmo dia) e a marca "caixinha: <nome>" se faltar
-  function lancarResgates(dados, idxs, nome) {
-    const novos = [];
-    idxs.forEach((k) => {
-      const y = dados.gastos[k]; if (!y || !((+y.valor || 0) > 0)) return;
-      if (caixinhaQuePagou(y.obs) === '') marcarPagoPorCaixinha(dados, k, nome);
-      novos.push({ data: y.data, desc: 'Resgate: ' + nome, valor: -r2(+y.valor), precisava: '—', forma: 'Reserva', obs: 'cobre: ' + String(y.desc || '').trim(), idCartao: '' });
-    });
-    novos.forEach((x) => dados.gastos.push(x));
-    if (novos.length) ordenaGastos(dados);
-    return novos.length;
-  }
-  // Gasto já lançado que foi pago com a caixinha (v0.36): a parte da caixinha leva "caixinha: <nome>", o resto vira uma linha normal,
-  // e entra o "Resgate: <nome>" no mesmo dia, igual ao Novo gasto "Da caixinha". Devolve o valor que saiu da caixinha (0 = nada feito).
-  function pagarComCaixinha(dados, idx, nome, valorCx) {
-    const g = dados.gastos[idx]; if (!g || !nome) return 0;
-    const total = +g.valor || 0; if (!(total > 0)) return 0;
-    const vCx = r2(Math.min(Math.abs(+valorCx || 0), total)); if (!(vCx > 0)) return 0;
-    const pagou = caixinhaQuePagou(g.obs);
-    if (pagou && chave(pagou) !== chave(nome)) return 0;
-    const obsSem = String(g.obs || '').replace(/(^|;\s*)caixinha:[^;\r\n]*/i, '').replace(/^\s*;\s*/, '').trim();
-    const resto = r2(total - vCx);
-    if (resto >= 0.01) dados.gastos.push({ ...g, valor: resto, obs: obsSem });
-    g.valor = vCx; g.obs = 'caixinha: ' + nome + (obsSem ? '; ' + obsSem : '');
-    dados.gastos.push({ data: g.data, desc: 'Resgate: ' + nome, valor: -vCx, precisava: '—', forma: 'Reserva', obs: 'cobre: ' + String(g.desc || '').trim(), idCartao: '' });
-    ordenaGastos(dados);
-    return vCx;
-  }
-  function marcarPagoPorCaixinha(dados, idxGasto, nome) {
-    const g = dados.gastos[idxGasto]; if (!g) return false;
-    const obs = String(g.obs || '').trim();
-    g.obs = (obs === '' ? '' : obs + '; ') + 'caixinha: ' + nome;
+  // "Sim" numa sugestão: o gasto passa a ser da caixinha e o resgate some (senão o saldo desconta duas vezes)
+  function trocarResgatePorGasto(dados, iResgate, iGasto, nome) {
+    const r = dados.gastos[iResgate], y = dados.gastos[iGasto];
+    if (!r || !podeCx(y) || caixinhaQuePagou(y)) return false;
+    y.cx = nomeCadastro(dados, nome);
+    const sobra = r2(-(+r.valor) - (+y.valor));
+    if (sobra >= 0.01) r.valor = -sobra; else dados.gastos.splice(iResgate, 1);
     return true;
   }
+  // Gastos de consumo sem caixinha dos últimos 62 dias (para marcar os que saíram da caixinha)
+  function gastosParaMarcar(dados, hoje) {
+    const lim = dn(hoje) - 62, h = dn(hoje), l = [];
+    (dados.gastos || []).forEach((y, k) => { if (podeCx(y) && !caixinhaQuePagou(y) && dn(y.data) >= lim && dn(y.data) <= h) l.push(k); });
+    return l;
+  }
+  // Marca os gastos escolhidos como pagos (inteiros) pela caixinha
+  function marcarPagos(dados, idxs, nome) {
+    let n = 0; nome = nomeCadastro(dados, nome);
+    idxs.forEach((k) => { const y = dados.gastos[k]; if (podeCx(y) && !caixinhaQuePagou(y)) { y.cx = nome; n++; } });
+    return n;
+  }
+  // Editar gasto: põe ou troca a caixinha (vCx < valor separa o resto como compra normal). Devolve o valor que saiu dela (0 = nada feito).
+  function pagarComCaixinha(dados, idx, nome, valorCx) {
+    const g = dados.gastos[idx]; if (!podeCx(g) || !nome) return 0;
+    const v = separar(dados, g, nomeCadastro(dados, nome), valorCx);
+    if (v) ordenaGastos(dados);
+    return v;
+  }
+  function tirarCaixinha(dados, idx) { const g = dados.gastos[idx]; if (!g || !g.cx) return false; delete g.cx; return true; }
+  // Gastos pagos com a caixinha (para a lista "Pagos com a caixinha")
+  const pagosPor = (dados, nome) => (dados.gastos || []).filter((g) => podeCx(g) && chave(caixinhaQuePagou(g)) === chave(nome));
 
   const api = { carregar, opcoes, T_RES, T_CONS, T_SALDO, D_NAO, D_IGUAL, D_PCT, D_FIXO, HOR, DIAS_VELHO, CLASSES_CV, rotuloMes, rs, rs2, pctTexto, tempoTexto, delaTexto, delaCodigo, tipoNormal, caixinhaDoTexto, dataTransferida,
     salvarSaldo, conferirSaldo, salvarMeta, salvarTipo, salvarEmergencia, salvarSoMinha, salvarTaxa, salvarDela, salvarCustoVida, salvarVisual, definirOpcao, definirRendimento, definirTaxa, definirAlvo,
     definirVisaoConsumo, definirPeriodoGastos, guardarAvulso, moverSaldo, adiantarMeu, salvarDelaMes, apagarDelaMes, adicionarSaida, removerSaida, mover, salvarPct, situacaoNome, criar, renomear,
-    desativar, sincronizarAportes, gastoDaCaixinha, sugestoesPagosPorCaixinha, marcarPagoPorCaixinha, gastosSemResgate, lancarResgates, pagarComCaixinha, caixinhaQuePagou, somaMes };
+    desativar, sincronizarAportes, gastoDaCaixinha, sugestoesPagosPorCaixinha, trocarResgatePorGasto, gastosParaMarcar, marcarPagos, pagarComCaixinha, tirarCaixinha, pagosPor, migrarPagosCx, caixinhaQuePagou, podeCx, somaMes };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.Caixinhas = api;
 })(typeof window !== 'undefined' ? window : globalThis);
