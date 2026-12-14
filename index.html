@@ -1758,7 +1758,7 @@ nav.abas .nb { position: absolute; top: -2px; right: 8px; min-width: 17px; heigh
 <dialog id="dlg"></dialog>
 <script>
 window.addEventListener('DOMContentLoaded', function () {
-window.VERSAO_APP = 'v0.54 · 14/12 03:23';
+window.VERSAO_APP = 'v0.55 · 14/12 04:05';
 // Ferramentas comuns dos gráficos do app: curva suave, linha vertical que segue o mouse/dedo com os valores,
 // dica flutuante (data-tip) e animações de entrada. Sem dependência do resto do app.
 (function (root) {
@@ -6874,16 +6874,21 @@ window.VERSAO_APP = 'v0.54 · 14/12 03:23';
           .sort((a, b) => Math.abs(dn(a.data) - d) - Math.abs(dn(b.data) - d))[0];
         if (y) { y.cx = nomeCadastro(dados, ch); R.marcados++; }
       }
-      if (y) casar(r, y); else { r.obs = tirarCobre(r.obs); R.soltos++; }
+      if (y) casar(r, y);                                            // sem o gasto ainda: o "cobre:" fica e o resgate conta como resgate;
+                                                                     // quando o gasto for marcado (ou voltar), a próxima abertura junta os dois
     });
     // 3. 1ª vez: resgates sem "cobre:" que cobriam gasto marcado (pelo valor; senão, gastos que somam até o valor dele)
     if (!dados.cxCampo) {
-      resgates.forEach((r) => {
-        if (fora.has(r) || eraCobre.has(r)) return;
+      const livres = () => resgates.filter((r) => !fora.has(r) && !eraCobre.has(r));
+      // primeiro os pares de valor exato (o resgate do dia da compra), em todos os resgates; só depois a soma de vários gastos.
+      // Antes, um resgate maior e mais antigo pegava o gasto do par exato que vinha depois (v0.55: Woking 78,90 de 16/06)
+      livres().forEach((r) => {
+        const exato = pagosDe(caixinhaDoTexto(r.desc), dn(r.data)).find((z) => Math.abs(+z.valor + (+r.valor)) < 0.01);
+        if (exato) casar(r, exato);
+      });
+      livres().forEach((r) => {
         const ch = caixinhaDoTexto(r.desc), d = dn(r.data), l = pagosDe(ch, d);
         if (!l.length) return;
-        const exato = l.find((z) => Math.abs(+z.valor + (+r.valor)) < 0.01);
-        if (exato) { casar(r, exato); return; }
         let falta = -(+r.valor);
         for (const y of l) { if (+y.valor <= falta + 0.004) { usado.add(y); falta = r2(falta - +y.valor); } if (falta < 0.01) break; }
         if (falta < 0.01) { fora.add(r); R.resgates++; } else if (falta < -(+r.valor) - 0.004) { r.valor = -falta; R.soltos++; }

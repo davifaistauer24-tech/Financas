@@ -150,3 +150,34 @@ test('exportar para a planilha recria a marca e o resgate', () => {
   assert.ok(linhas.some((l) => l[1] === 'Bless' && /^caixinha: Davi \+ Alice/.test(l[5])));
   assert.ok(linhas.some((l) => l[1] === 'Resgate: ' + CX && l[2] === '-108' && l[5] === 'cobre: Bless'));
 });
+
+// v0.55: casos vindos do diagnóstico do Davi
+test('migração: par de valor exato ganha de um resgate maior e mais antigo (Woking de 16/06)', () => {
+  const d = dadosAntigos();
+  d.gastos = [
+    G('2026-06-01', 'Caixinha: ' + CX, 400, 'Reserva'),
+    G('2026-06-12', 'Resgate caixinha ' + CX, -125.55, 'Reserva'),
+    G('2026-06-16', 'Resgate caixinha ' + CX, -78.9, 'Reserva'),
+    G('2026-06-16', 'Woking', 78.9, 'Cartão BTG', 'caixinha: ' + CX),
+  ];
+  const R = Cx.migrarPagosCx(d);
+  assert.equal(R.soltos, 0);
+  const res = d.gastos.filter((g) => g.forma === 'Reserva' && g.valor < 0);
+  assert.deepEqual(res.map((g) => [g.data, g.valor]), [['2026-06-12', -125.55]], 'o de 16/06 some; o de 12/06 fica inteiro');
+  assert.equal(d.gastos.find((g) => g.desc === 'Woking').cx, CX);
+});
+
+test('migração: resgate "cobre:" sem o gasto fica e conta; quando o gasto é marcado, junta na próxima abertura', () => {
+  const d = migrado();
+  d.gastos.push(G('2026-12-14', 'Lanche da tarde', 40, 'PIX'));                     // ainda sem marca, nome diferente do "cobre:"
+  d.gastos.push(G('2026-12-14', 'Resgate: ' + CX, -40, 'Reserva', 'cobre: Lanche'));
+  assert.equal(Cx.migrarPagosCx(d), null);
+  const r = d.gastos.find((g) => g.forma === 'Reserva' && g.valor === -40);
+  assert.ok(r && /cobre: Lanche/.test(r.obs), 'o "cobre:" continua no resgate');
+  assert.equal(r2(saldo(d).hoje), r2(145.22 - 40));
+  Cx.pagarComCaixinha(d, d.gastos.findIndex((g) => g.desc === 'Lanche da tarde'), CX, 40);
+  const R = Cx.migrarPagosCx(d);
+  assert.equal(R.resgates, 1);
+  assert.ok(!d.gastos.some((g) => g.forma === 'Reserva' && g.valor === -40), 'resgate repetido some');
+  assert.equal(r2(saldo(d).hoje), r2(145.22 - 40), 'sai uma vez só');
+});
