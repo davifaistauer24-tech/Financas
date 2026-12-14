@@ -7,10 +7,10 @@
   const CHAVE_TEMA = 'financas.tema';
   const CHAVE_CT = 'financas.cartoes.opcoes';
   const CHAVE_DIR = 'financas.direita', CHAVE_DIR2 = 'financas.baixo';
-  // gráficos do Hoje em dois grupos: ao lado do Ritmo e embaixo (cada grupo com o seu seletor)
-  const LADO = [['naconta', 'Na conta'], ['grupos', 'Grupos'], ['calor', 'Calor'], ['carteira', 'Carteira'], ['notas', 'Notas']];
-  const BAIXO = ['parcelas', 'plano', 'fluxo', 'proj', 'saude', 'pareto', 'marcos', 'mc', 'risco'];
-  const OPS_BAIXO = [['parcelas', 'Parcelas'], ['plano', 'Plano futuro'], ['fluxo', 'Fluxo'], ['proj', '12 meses'], ['saude', 'Saúde'], ['pareto', 'Pareto'], ['marcos', 'Marcos'], ['mc', 'Monte Carlo'], ['risco', 'Risco']];
+  // v0.62 · gráficos do Hoje num seletor só, embaixo do Ritmo e na largura toda. Pareto virou a linha de 80% do Grupos;
+  // Na conta abre tocando no cartão Gasto do mês; Notas do mês foram para o Extrato
+  const GRAF = [['grupos', 'Grupos'], ['fluxo', 'Fluxo'], ['calor', 'Calor'], ['proj', '12 meses'], ['parcelas', 'Parcelas'], ['plano', 'Plano futuro'], ['carteira', 'Carteira'], ['saude', 'Saúde'], ['marcos', 'Marcos'], ['mc', 'Monte Carlo'], ['risco', 'Risco']];
+  const GRAF_K = GRAF.map((x) => x[0]);
   const MESES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
   const FORMAS = ['PIX', 'Cartão BTG', 'Cartão Nubank', 'Dinheiro', 'Assinatura', 'Reserva', 'Investimento'];
   const formasEd = (atual) => { try { const f = Cartoes.formas(E.dados), ex = ['Assinatura', 'Reserva', 'Investimento']; const l = f.concat(ex); if (atual && !l.includes(atual)) l.push(atual); return l; } catch (e) { return FORMAS; } };
@@ -36,7 +36,7 @@
   const E = {
     dados: null, res: null, hoje: hojeISO(), mes: null, aba: 'painel', lista: 'gastos', filtro: 'tudo', busca: '',
     supa: null, usuario: null, baseRemota: null, pendente: false, statusSync: 'só neste aparelho',
-    ct: { aba: 'BTG', sel: {}, app: {}, conta: '', msg: '' }, dir: (() => { try { const d = localStorage.getItem(CHAVE_DIR); return !d || BAIXO.includes(d) ? 'grupos' : d; } catch (e) { return 'grupos'; } })(), dir2: (() => { try { const d2 = localStorage.getItem(CHAVE_DIR2), d = localStorage.getItem(CHAVE_DIR); return d2 && BAIXO.includes(d2) ? d2 : BAIXO.includes(d) ? d : 'parcelas'; } catch (e) { return 'parcelas'; } })(),
+    ct: { aba: 'BTG', sel: {}, app: {}, conta: '', msg: '' }, dir: (() => { try { const d = localStorage.getItem(CHAVE_DIR), d2 = localStorage.getItem(CHAVE_DIR2); return GRAF_K.includes(d) ? d : GRAF_K.includes(d2) ? d2 : 'grupos'; } catch (e) { return 'grupos'; } })(),
   };
 
   function dadosVazios() {
@@ -325,13 +325,13 @@
     { k: 'extrato', t: 'Extrato', raiz: 'lancamentos', telas: ['lancamentos'] },
     { k: 'planejar', t: 'Planejar', raiz: 'planejar', telas: ['planejar', 'plano', 'cartoes', 'caixinhas', 'virada', 'assin', 'parcelas', 'planej', 'acertos', 'desejos'] },
     { k: 'patrimonio', t: 'Patrimônio', raiz: 'patrimonio', telas: ['patrimonio', 'carteira', 'aporte', 'corr', 'saude', 'liberdade'] },
-    { k: 'analises', t: 'Análises', raiz: 'analises', telas: ['analises', 'mensal', 'calor', 'estrat', 'prev', 'cv'] },
+    { k: 'analises', t: 'Análises', raiz: 'analises', telas: ['analises', 'mensal', 'calor', 'estrat', 'regras', 'prev', 'cv'] },
   ];
   const RAIZES = ['painel', 'lancamentos', 'planejar', 'patrimonio', 'analises', 'mais', 'config'];
   const TITULOS = { painel: 'Hoje', lancamentos: 'Extrato', planejar: 'Planejar', patrimonio: 'Patrimônio', analises: 'Análises', mais: 'Mais', config: 'Configurações',
     plano: 'Plano do mês', cartoes: 'Cartões e conta', caixinhas: 'Caixinhas', virada: 'Virada do mês', assin: 'Assinaturas', parcelas: 'Parcelas', planej: 'Gastos planejados', acertos: 'Acertos e entradas', desejos: 'Desejos',
     carteira: 'Carteira', aporte: 'Aporte do mês', corr: 'Correlação', saude: 'Saúde financeira', liberdade: 'Liberdade financeira',
-    mensal: 'Painel mensal', fluxo: 'Fluxo do dinheiro', calor: 'Mapa de calor', estrat: 'Para onde vai o dinheiro', prev: 'Previsão do mês', proj: 'Projeção de 12 meses', cv: 'Custo de vida', inicio: 'Pendências', quadro: 'Quadro' };
+    mensal: 'Painel mensal', fluxo: 'Fluxo do dinheiro', calor: 'Mapa de calor', estrat: 'Para onde vai o dinheiro', regras: 'Grupos e regras', prev: 'Previsão do mês', proj: 'Projeção de 12 meses', cv: 'Custo de vida', inicio: 'Pendências', quadro: 'Quadro' };
   const secaoDe = (a) => { const s = SECOES.find((x) => x.telas.includes(a)); return s ? s.k : 'mais'; };
   const SEM_TITULO = ['cartoes', 'caixinhas', 'virada', 'mensal', 'assin', 'parcelas', 'quadro'];   // telas que não escrevem o próprio título
   const ehCel = () => window.matchMedia('(max-width: 999px)').matches;
@@ -369,7 +369,7 @@
       patrimonio: [['Investimentos', [['carteira', 'pizza', car], ['aporte', 'moeda', () => ({ v: '', s: 'quanto comprar de cada ativo' })], ['corr', 'rede', () => ({ v: '', s: 'risco e diversificação' })]]],
         ['Metas', [['saude', 'coracao', sau], ['liberdade', 'voo', lib]]]],
       analises: [['Mês a mês', [['mensal', 'tabela', () => ({ v: '', s: 'renda, gastos e sobra de cada mês' })], ['calor', 'calor', () => ({ v: '', s: 'em que dias o dinheiro sai' })]]],
-        ['Hábitos', [['estrat', 'camadas', () => ({ v: '', s: 'grupos, Pareto, carro e regras' })], ['cv', 'casa', cv]]],
+        ['Hábitos', [['estrat', 'camadas', () => ({ v: '', s: 'grupos, itens, natureza, plano e carro' })], ['regras', 'tabela', () => seguro(() => { const n = Grupos.filaSemGrupo(D, R).length; return { v: n ? String(n) : '', ruim: n > 0, s: n ? 'sem grupo · regras e palavras do carro' : 'regras e palavras do carro' }; }, { v: '', s: 'regras e palavras do carro' })], ['cv', 'casa', cv]]],
         ['Futuro', [['prev', 'lupa', prev]]]],
     };
     if (k === 'mais') return [['Patrimônio', G.patrimonio], ['Análises', G.analises], ['App', [['', [['inicio', 'sino', () => { const n = nPend(); return { v: n ? String(n) : '', ruim: n > 0, s: n ? 'pede sua ação' : 'nada pendente' }; }], ['quadro', 'quadro', () => { const n = ((E.dados.quadro || {}).itens || []).filter((x) => x.st !== 'feito').length; return { v: n ? String(n) : '', s: 'bugs e melhorias para o Claude' }; }], ['config', 'config', () => ({ v: '', s: 'dados, nuvem, tema e versão' })]]]]]];
@@ -469,7 +469,7 @@
     let anim = '';
     if (trocou) { anim = voltando ? ' entra-tras' : RAIZES.includes(E.aba) ? (RAIZES.includes(ultimaAba) ? ' entra-lado' : ' entra-tras') : ' entra'; window.scrollTo(0, 0); }
     if (trocou || ultimaAba === null) E.animarHero = E.aba === 'painel';
-    const fluir = trocou || ultimaAba === null || E.mes !== E.mesAnt || E.dir !== E.dirAnt || E.dir2 !== E.dir2Ant; E.mesAnt = E.mes; E.dirAnt = E.dir; E.dir2Ant = E.dir2;   // barras e gráficos entram "fluindo" só quando a tela muda de assunto
+    const fluir = trocou || ultimaAba === null || E.mes !== E.mesAnt || E.dir !== E.dirAnt; E.mesAnt = E.mes; E.dirAnt = E.dir;   // barras e gráficos entram "fluindo" só quando a tela muda de assunto
     ultimaAba = E.aba; voltando = false;
     const sec = secaoDe(E.aba), raiz = RAIZES.includes(E.aba), mh = E.hoje.slice(0, 7);
     let corpo = '';
@@ -494,7 +494,8 @@
     else if (E.aba === 'liberdade') corpo += TelaLiberdade.tela(ctxVirada());
     else if (E.aba === 'carteira') corpo += TelaAnalises.carteira(ctxVirada());
     else if (E.aba === 'calor') corpo += TelaAnalises.calor(ctxVirada());
-    else if (E.aba === 'estrat') corpo += TelaEstrat.tela(ctxVirada());
+    else if (E.aba === 'fluxo') corpo += TelaAnalises.fluxo(ctxVirada());
+    else if (E.aba === 'estrat' || E.aba === 'regras') corpo += TelaEstrat.tela(ctxVirada());
     else if (E.aba === 'prev') corpo += TelaPrevisao.tela(ctxVirada());
     else if (E.aba === 'proj') corpo += TelaProjecao.tela(ctxVirada());
     else if (E.aba === 'acertos') corpo += TelaAcertos.tela(ctxVirada());
@@ -514,7 +515,7 @@
       <main class="principal${anim}${fluir ? ' fluir' : ''}">${corpo}</main>${avisoTxt ? `<div class="toast" id="fecharAviso" role="status">${esc(avisoTxt)}</div>` : ''}<div class="sync rodape-sync" id="sync">${esc(E.statusSync)}${E.res ? ' · hoje ' + dataBR(E.hoje) : ''}</div></div></div>`;
     if (!trocou) roladas.forEach(([cl, ix, sl]) => { const q = [...root.getElementsByClassName(cl)].filter((e) => e.className === cl)[ix]; if (q) q.scrollLeft = sl; });
     $('#abas').innerHTML = barraBaixo(sec);
-    if (E.aba === 'painel' && E.res) { desenharRitmo(); Explorar.depois(ctxVirada(), E.paretoL); if (E.animarHero) { if (ehCel()) contarHero(); E.animarHero = false; } }
+    if (E.aba === 'painel' && E.res) { desenharRitmo(); Explorar.depois(ctxVirada()); if (E.animarHero) { if (ehCel()) contarHero(); E.animarHero = false; } }
   }
   function renderSync() { const s = $('#sync'); if (s) s.textContent = E.statusSync + (E.res ? ' · hoje ' + dataBR(E.hoje) : ''); const l = $('#syncLat'); if (l) l.textContent = E.statusSync; }
   function seletorMes() {
@@ -607,7 +608,7 @@
     h += cartaoProjecao();
     h += '</div>';
     // gráficos lado a lado
-    h += `<div class="hoje-graf${rt || lp ? '' : ' so-dir'}"><div class="g-ritmo">`;
+    h += `<div class="hoje-graf so-dir"><div class="g-ritmo">`;
     if (rt) {
       const diaFim = rt.corrente ? +E.hoje.slice(8, 10) : rt.dias, real = rt.real[diaFim], marco = rt.linhaFase[rt.dias];
       let pil = '';
@@ -622,7 +623,7 @@
         ${rt.corrente ? `<div class="progs"><div class="prog"><span>mês ${pct(pm)}</span><div class="tr"><div style="width:${Math.min(100, pm * 100)}%"></div></div></div>
         <div class="prog${pg - pm > 0.05 ? ' ruim' : ''}"><span>linha da fase ${pct(pg)} · ${brl(real)} de ${brl(marco)}</span><div class="tr"><div style="width:${Math.min(100, pg * 100)}%"></div></div></div></div>` : ''}</div>`;
     } else if (lp) h += painelCascata(lp, nomeM);
-    h += '</div><div class="g-dir">' + areaDireita(mes, lp, rm, orc, 'lado') + '</div></div><div class="g-baixo">' + areaDireita(mes, lp, rm, orc, 'baixo') + '</div>';
+    h += '</div></div><div class="g-baixo g-dir">' + areaDireita(mes, lp, rm, orc) + '</div>';
     h += orcamentoPainel(mes);
     if (R.avisos.length) h += `<div class="msg">${R.avisos.map(esc).join('<br>')}</div>`;
     return h;
@@ -779,37 +780,23 @@
       <div class="cs-cols">${cols}</div>
       <div class="cs-ms"><div><small>Para consumo</small><b>${brl(Math.max(0, lp.paraConsumo))}</b></div><div><small>Por dia</small><b>${brl(pd)}</b></div><div><small>Sobra da renda</small><b>${lp.renda > 0 ? pct(lp.sobra / lp.renda) : '—'}</b></div></div></div>`;
   }
-  // Área da direita com seletor (Na conta | Grupos | Renda | Parcelas | Plano)
-  function areaDireita(mes, lp, rm, orc, grupo) {
-    const R = E.res, mesHoje = E.hoje.slice(0, 7);
-    const ops = grupo === 'lado' ? LADO : OPS_BAIXO, dir = grupo === 'lado' ? E.dir : E.dir2;
-    if (!ops.some((o) => o[0] === dir)) return '';
-    let h = `<div class="painel"><div class="seg-dir">${ops.map(([k, t]) => `<button data-dir="${k}" class="${dir === k ? 'ativo' : ''}">${t}</button>`).join('')}</div>`;
-    if (dir === 'naconta') {
-      const nc = mes === mesHoje ? R.naConta() : null;
-      if (!nc) h += '<p class="det">Só do mês atual.</p>';
-      else {
-        let acc = nc.livre;
-        h += `<h2>Na conta hoje ≈ ${brl(nc.conta)}</h2><div class="decomp" style="margin-top:8px"><div><span>livre do mês</span><span>${brl(nc.livre)}</span></div>`;
-        nc.partes.forEach(([n, v]) => { if (Math.abs(v) < 0.5) return; acc += v; h += `<div><span>${v > 0 ? '+' : '−'} ${esc(n)} ${brl(Math.abs(v))}</span><span>${brl(acc)}</span></div>`; });
-        h += `<div class="total"><span>= na conta</span><span>${brl(nc.conta)}</span></div></div><p class="det">Confira com o banco em <a href="#" data-ir="cartoes">Cartões e conta</a>.</p>`;
-      }
-    } else if (dir === 'notas') {
-      const t = (E.dados.notasMes || {})[mes] || '';
-      h += `<h2>Notas de ${MESES[+mes.slice(5) - 1]}</h2><textarea class="campo" data-nota="${mes}" rows="8" style="width:100%" placeholder="O que aconteceu ou o que planejou neste mês…">${esc(t)}</textarea><p class="det">Salva ao sair do campo.</p>`;
-    } else if (dir === 'pareto' || dir === 'grupos') {
+  // Área dos gráficos do Hoje: um seletor só (v0.62)
+  function areaDireita(mes, lp, rm, orc) {
+    const R = E.res, dir = GRAF_K.includes(E.dir) ? E.dir : 'grupos';
+    let h = `<div class="painel"><div class="seg-dir seg-graf" role="group" aria-label="Gráfico">${GRAF.map(([k, t]) => `<button data-dir="${k}" class="${dir === k ? 'ativo' : ''}" aria-pressed="${dir === k}">${t}</button>`).join('')}</div>`;
+    if (dir === 'grupos') {
       // Consumo do mês por grupo, com a mesma regra dos grupos do Fluxo: sem parcelas e sem pago por caixinha; o arrasto
       // (compra de antes do mês que transbordou para ele) fica fora, e a compra do mês que transbordou para a fatura seguinte entra.
-      // Pareto: 9 + Outros; Grupos: 10 + Outros (como na planilha)
+      // 10 + Outros (como na planilha); a linha de 80% do antigo Pareto fica dentro da lista (v0.62)
       const GR = Virada.criarGrupos(E.dados), pg = {}, it = {}, ini = mes + '-01', fim = mes + '-31';
       const doMes = (x) => { const tr = String(x.desc || '').toLowerCase().includes('(transbordo)'), d = x.data || '';
         if (x.mes === mes) return !(tr && d !== '' && d < ini);
         return x.mes > mes && tr && d >= ini && d <= fim; };
       R.distribuicao.forEach((x) => { if (x.tipo !== 'Consumo' || !doMes(x) || Motor.ehParcela(x.desc)) return; const b = R.base.g[x.origem] || {}; if (b.pagoCx) return; const g = String(GR.grupoDe(b.desc || x.desc, b.obs) || '').trim() || 'Sem grupo'; pg[g] = (pg[g] || 0) + x.valor; (it[g] = it[g] || []).push({ desc: b.desc || x.desc, valor: x.valor, data: b.data || x.data }); });
-      const maxG = dir === 'pareto' ? 9 : 10;
+      const maxG = 10;
       let L = Object.keys(pg).filter((k) => pg[k] > 0.005).map((k) => ({ nome: k, valor: pg[k], itens: it[k], n: 1 })).sort((a, b) => b.valor - a.valor);
       if (L.length > maxG + 1) { const resto = L.slice(maxG); L = L.slice(0, maxG).concat([{ nome: 'Outros', valor: resto.reduce((s, x) => s + x.valor, 0), itens: [].concat(...resto.map((x) => x.itens)), n: resto.length }]); }
-      if (dir === 'pareto') E.paretoL = L; h += Explorar.html(ctxVirada(), dir, { L, mes, renda: lp && lp.renda });
+      h += Explorar.html(ctxVirada(), 'grupos', { L, mes, renda: lp && lp.renda });
     } else if (dir === 'proj') {
       h += TelaProjecao.resumo(ctxVirada());
     } else if (dir === 'calor') {
@@ -1048,7 +1035,7 @@
       });
       return h + `</div></div><p class="det">${l.length} conferências · ${nOk0} bateram${Math.abs(aj0) >= 0.005 ? ' · ajustes somados ' + brl2(aj0) : ''}.</p>`;
     }
-    let h = '<div class="rolar"><table><tr><th>Quando</th><th>Onde</th><th>Banco</th><th>Planilha</th><th>Diferença</th><th>Resultado</th></tr>', ult = '';
+    let h = '<div class="rolar"><table><tr><th>Quando</th><th>Onde</th><th>Banco</th><th>No app</th><th>Diferença</th><th>Resultado</th></tr>', ult = '';
     l.forEach((c) => {
       const em = String(c.em || ''), m = em.slice(0, 7), ok = c.sit === 'Bate' || c.sit === 'Centavos';
       if (m !== ult) { ult = m; h += `<tr><td colspan="6"><b>${esc(nomeMes(m))}</b></td></tr>`; }
@@ -1251,22 +1238,21 @@
   function cartaoProjecao() {
     const P = E.proj;
     if (!P) return kpi('Caixinhas 12m', '—', [['', 'sem projeção']], false, '', E.dados.projecaoPlanilha ? 'Não deu para calcular a projeção.' : 'Faltam meses de consumo para projetar.');
-    const pl = E.dados.projecaoPlanilha, val = P.faltaP50 < 1 ? 'Cabe' : pct(P.pctPlano);
+    const val = P.faltaP50 < 1 ? 'Cabe' : pct(P.pctPlano);   // v0.62 · a dica não compara mais com a planilha
     const L = P.faltaP50 < 1 ? [['plano', 'cabe inteiro', 'bom']] : [['falta (mediana)', brl(P.faltaP50), 'ruim'], ['pior caso', brl(P.faltaP90)]];
     L.push(['faltar dinheiro', pct(P.chanceDeficit), P.chanceDeficit >= 0.1 ? 'ruim' : '']);
-    const dica = 'Simulação de 1.000 cenários até ' + P.fim + ' com o seu consumo real: quanto do plano das caixinhas cabe na renda. Pior caso = 9 em 10 cenários ficam melhores que isso. Faltar dinheiro = chance de algum mês fechar negativo mesmo sem caixinhas.' + (pl ? ' Planilha: ' + (Math.abs((pl.faltaP50 || 0) - P.faltaP50) < 1.5 ? 'igual.' : 'tinha gravado ' + brl(-(pl.faltaP50 || 0)) + '.') : '') + ' Toque para ver mês a mês.';
+    const dica = 'Simulação de 1.000 cenários até ' + P.fim + ' com o seu consumo real: quanto do plano das caixinhas cabe na renda. Pior caso = 9 em 10 cenários ficam melhores que isso. Faltar dinheiro = chance de algum mês fechar negativo mesmo sem caixinhas. Toque para ver mês a mês.';
     return kpi('Caixinhas até ' + P.fim, val, L, P.alerta, 'projecao', dica, { v: P.pctPlano, t: 'do plano cabe', ruim: P.pctPlano < 0.999 });
   }
   function mostrarProjecao() {
     const P = E.proj; if (!P) return;
-    const pl = E.dados.projecaoPlanilha;
-    const dif = (a, b) => (b === null || b === undefined ? '—' : (Math.abs(a - b) < 0.5 ? 'igual' : (a - b > 0 ? '+' : '−') + brl(Math.abs(a - b))));
-    const linhaCmp = (nome, app, plan, fmt) => `<tr><td>${nome}</td><td>${fmt(app)}</td><td>${plan === null || plan === undefined ? '—' : fmt(plan)}</td><td>${dif(app, plan)}</td></tr>`;
+    const pl = null;   // v0.62 · sem a comparação com a planilha antiga: só o número do app
+    const linhaCmp = (nome, app, plan, fmt) => `<tr><td>${nome}</td><td>${fmt(app)}</td></tr>`;
     const f$ = (v) => brl(v), fp = (v) => pct(v);
     const d = $('#dlg'); d.className = '';
     d.innerHTML = `<div class="form"><h3>Caixinhas até ${esc(P.fim)} · 1.000 cenários</h3><div class="det">${esc(P.texto1)}<br>${esc(P.texto2)}</div>
       <div class="det" style="margin-top:6px">Saldo inicial ${brl(P.s0)} (sobra do mês ${brl(P.sobraCur)} − arrasto ${brl(P.arrastoProx)} − resto previsto ${brl(P.restanteCur)}) · histórico ${P.nHist} meses (${esc(P.histIni)} a ${esc(P.histFim)})${P.planTotal >= 0.5 ? ' · inclui ' + brl(P.planTotal) + ' de gastos planejados' : ''}${P.bt ? '<br>Modelo do mês: erro médio ' + brl(P.bt.mae) + ' em ' + P.bt.n + ' meses (mês anterior: ' + brl(P.bt.maeIngenuo) + ') · faixa 10–90% acertou ' + P.bt.dentro + ' de ' + P.bt.n : ''}</div>
-      <div class="rolar" style="margin-top:8px"><table><thead><tr><th></th><th>App</th><th>Planilha</th><th>Diferença</th></tr></thead><tbody>
+      <div class="rolar" style="margin-top:8px"><table><thead><tr><th></th><th>Valor</th></tr></thead><tbody>
       ${linhaCmp('A menos que o plano (mediana)', P.faltaP50, pl && pl.faltaP50, f$)}${linhaCmp('A menos que o plano (P90)', P.faltaP90, pl && pl.faltaP90, f$)}${linhaCmp('% do plano que cabe', P.pctPlano * 100, pl && pl.pctPlano * 100, (v) => nf1.format(v) + '%')}${linhaCmp('Chance de faltar dinheiro', P.chanceDeficit * 100, pl && pl.chanceDeficit * 100, (v) => nf1.format(v) + '%')}
       </tbody></table></div>
       <div class="rolar" style="margin-top:8px"><table><thead><tr><th>Mês</th><th>Renda</th><th>Caixinhas</th><th>Saldo P10</th><th>P50</th><th>P90</th></tr></thead><tbody>
@@ -1292,11 +1278,16 @@
   // ---------- Mensal ----------
   function telaMensal() {
     const R = E.res, mesHoje = E.hoje.slice(0, 7);
-    let h = `<div class="painel"><h2>Cascata mês a mês</h2><div class="det" style="margin-bottom:6px">Toque em Ajuste para editar.${R.cartoes ? ' O Pago vem do painel Cartões e conta.' : ' Toque em Pago para editar.'}</div><div class="rolar"><table><tr><th>Mês</th><th>Renda</th><th>Separado</th><th>Saldo ant.</th><th>Ajuste ✎</th><th>Disponível</th><th>Consumo</th><th>Arrasto</th><th>Sobra</th><th>Assin.</th><th>BTG</th><th>Nubank</th><th>Pago ✎</th><th>Fatura</th><th>Para consumo</th></tr>`;
+    // v0.62 · no celular a tabela de 15 colunas vira uma lista de meses (renda, consumo, sobra); o resto abre ao tocar no mês. No computador fica a tabela.
+    let h = `<div class="painel"><h2>Cascata mês a mês</h2><div class="det" style="margin-bottom:6px">Toque em Ajuste para editar.${R.cartoes ? ' O Pago vem do painel Cartões e conta.' : ' Toque em Pago para editar.'}</div><div class="mm-lista">@@MMLISTA@@</div><div class="rolar mm-tab"><table><tr><th>Mês</th><th>Renda</th><th>Separado</th><th>Saldo ant.</th><th>Ajuste ✎</th><th>Disponível</th><th>Consumo</th><th>Arrasto</th><th>Sobra</th><th>Assin.</th><th>BTG</th><th>Nubank</th><th>Pago ✎</th><th>Fatura</th><th>Para consumo</th></tr>`;
     const fpm = E.fPainel || '', iniF = fpm === 'futuro' ? mesHoje : fpm === '3m' ? Motor.somaMes(mesHoje, -3) : fpm === '6m' ? Motor.somaMes(mesHoje, -6) : fpm === 'ano' ? mesHoje.slice(0, 4) + '-01' : '';
     h = h.replace('<h2>Cascata mês a mês</h2>', '<h2>Cascata mês a mês</h2><div class="filtros">' + [['', 'Tudo'], ['ano', 'Desde jan'], ['6m', '6m atrás'], ['3m', '3m atrás'], ['futuro', 'Daqui em diante']].map(([k, t]) => `<button class="${fpm === k ? 'ativo' : ''}" data-pmf="${k || 'tudo'}">${t}</button>`).join('') + '</div>');
+    let ml = '';
     R.painel.filter((l) => !iniF || l.mes >= iniF).forEach((l) => {
       const cls = l.mes === mesHoje ? 'atual' : l.mes > mesHoje ? 'futuro' : '';
+      const ajB = `<button class="lk" data-ajuste="${l.mes}">${l.ajuste !== null ? brl2(l.ajuste) : 'pôr'}</button>`, pgV = l.pago !== null ? brl2(l.pago) : '·';
+      ml += `<details class="mm-m ${cls}"${l.mes === mesHoje ? ' open' : ''}><summary><b>${mesCurto(l.mes)}</b><span><small>renda</small>${brl(l.renda)}</span><span><small>consumo</small>${brl(l.consumo)}</span><span class="${l.sobra < 0 ? 'ruim' : 'bom'}"><small>sobra</small>${brl(l.sobra)}</span></summary>
+        <div class="mm-det">${[['Separado', brl(l.separado)], ['Saldo anterior', brl(l.saldoAnterior)], ['Ajuste', ajB], ['Disponível', brl(l.disponivel)], ['Arrasto', l.arrasto ? brl(l.arrasto) : '·'], ['Assinaturas', brl(l.assinaturas)], ['Cartão BTG', brl(l.cartaoBTG)], ['Cartão Nubank', brl(l.cartaoNubank)], ['Pago', R.cartoes ? pgV : `<button class="lk" data-pago="${l.mes}">${l.pago !== null ? pgV : 'pôr'}</button>`], ['Fatura esperada', brl(l.faturaEsperada)], ['Para consumo', brl(l.paraConsumo)]].map(([k, v]) => `<div><span>${k}</span><b>${v}</b></div>`).join('')}</div></details>`;
       h += `<tr class="${cls}"><td>${mesCurto(l.mes)}</td><td>${brl(l.renda)}</td><td>${brl(l.separado)}</td><td>${brl(l.saldoAnterior)}</td>
         <td class="clicavel" data-ajuste="${l.mes}" style="cursor:pointer;text-decoration:underline dotted">${l.ajuste !== null ? brl2(l.ajuste) : '·'}</td>
         <td>${brl(l.disponivel)}</td><td>${brl(l.consumo)}</td><td>${l.arrasto ? brl(l.arrasto) : '·'}</td><td class="${l.sobra < 0 ? 'ruim' : ''}">${brl(l.sobra)}</td>
@@ -1304,32 +1295,31 @@
         ${R.cartoes ? `<td title="Vem do painel Cartões e conta">${l.pago !== null ? brl2(l.pago) : '·'}</td>` : `<td class="clicavel" data-pago="${l.mes}" style="cursor:pointer;text-decoration:underline dotted">${l.pago !== null ? brl2(l.pago) : '·'}</td>`}
         <td>${brl(l.faturaEsperada)}</td><td>${brl(l.paraConsumo)}</td></tr>`;
     });
-    h += '</table></div></div>';
+    h = h.replace('@@MMLISTA@@', ml || '<p class="det">Nenhum mês neste filtro.</p>') + '</table></div></div>';
+    const abre = ehCel() ? '' : ' open';   // no celular as duas tabelas de baixo ficam fechadas
     // gastos e receitas do semestre (ModuloGrafico3D: Distribuição pelo mês de impacto × Renda pela data; só meses com lançamento)
     { const a = E.mes.slice(0, 4), s1 = +E.mes.slice(5, 7) <= 6, ms = []; for (let m = s1 ? 1 : 7; m <= (s1 ? 6 : 12); m++) ms.push(a + '-' + String(m).padStart(2, '0'));
       const gs = {}, rc = {}; R.distribuicao.forEach((x) => { if (x.mes) gs[x.mes] = (gs[x.mes] || 0) + x.valor; }); R.base.r.forEach((x) => { if (x.ok) rc[x.mes] = (rc[x.mes] || 0) + x.valor; });
       const lin = ms.filter((m) => gs[m] !== undefined || rc[m] !== undefined), mx = Math.max(1, ...lin.map((m) => Math.max(gs[m] || 0, rc[m] || 0)));
-      if (lin.length) h += `<div class="painel"><h2>Gastos e receitas · ${s1 ? '1º' : '2º'} semestre de ${a}</h2><div class="rolar"><table><tr><th>Mês</th><th>Gasto</th><th>Receita</th><th></th></tr>${lin.map((m) => `<tr><td>${mesCurto(m)}</td><td>${brl(gs[m] || 0)}</td><td>${brl(rc[m] || 0)}</td><td style="min-width:120px"><div style="height:6px;background:var(--gasto,var(--ruim));width:${(100 * (gs[m] || 0) / mx).toFixed(1)}%"></div><div style="height:6px;margin-top:2px;background:var(--bom);width:${(100 * (rc[m] || 0) / mx).toFixed(1)}%"></div></td></tr>`).join('')}</table></div></div>`; }
+      if (lin.length) h += `<details class="painel mm-ext"${abre}><summary><h2>Gastos e receitas · ${s1 ? '1º' : '2º'} semestre de ${a}</h2></summary><div class="rolar"><table><tr><th>Mês</th><th>Gasto</th><th>Receita</th><th></th></tr>${lin.map((m) => `<tr><td>${mesCurto(m)}</td><td>${brl(gs[m] || 0)}</td><td>${brl(rc[m] || 0)}</td><td style="min-width:120px"><div style="height:6px;background:var(--gasto,var(--ruim));width:${(100 * (gs[m] || 0) / mx).toFixed(1)}%"></div><div style="height:6px;margin-top:2px;background:var(--bom);width:${(100 * (rc[m] || 0) / mx).toFixed(1)}%"></div></td></tr>`).join('')}</table></div></details>`; }
     // plano futuro
-    h += '<div class="painel"><h2>Plano futuro (ainda não lançado)</h2><div class="rolar"><table><tr><th>Mês</th><th>Investir previsto</th><th>Caixinhas previstas</th><th>% caixinhas</th></tr>';
+    h += `<details class="painel mm-ext"${abre}><summary><h2>Plano futuro (ainda não lançado)</h2></summary><div class="rolar"><table><tr><th>Mês</th><th>Investir previsto</th><th>Caixinhas previstas</th><th>% caixinhas</th></tr>`;
     Object.keys(R.plano).sort().forEach((k) => {
       const p = R.plano[k];
       h += `<tr><td>${mesCurto(k)}</td><td>${brl(p.inv)}</td><td title="${esc(p.cxLista.map((c) => c.nome + ' ' + brl(c.valor)).join(', '))}">${brl(p.cx)}</td><td>${pct(p.pct)}</td></tr>`;
     });
-    return h + '</table></div></div>';
+    return h + '</table></div></details>';
   }
 
   // ---------- Config ----------
   function telaConfig() {
     const c = configSupa();
     let h = '<div class="config">';
-    h += `<section class="painel"><h2>Dados</h2>${E.dados && E.dados.gastos.length ? `<p>${E.dados.gastos.length} gastos e ${E.dados.renda.length} rendas${E.dados.importadoEm ? ' · importado em ' + dataBR(E.dados.importadoEm.slice(0, 10)) : ''}.</p>` : '<p>Nenhum dado ainda.</p>'}
-      <div class="seg"><button class="btn pri" id="btImportar">Importar Gastos.xlsm</button><button class="btn" id="btBackup">Baixar backup (.json)</button><button class="btn" id="btExportarCsv" title="CSV de cada aba, num .zip, para gravar de volta no Gastos.xlsm">Exportar para a planilha</button><button class="btn" id="btRestaurar">Restaurar backup</button><button class="btn" id="btDiag" data-tip="Arquivo com o que explica o saldo das caixinhas (sem números de cartão ou conta), para mandar ao Claude">Gerar diagnóstico</button></div>
-      <p>Importar substitui todos os dados do app pelos da planilha.</p>
+    // v0.62 · backup e nuvem primeiro; a planilha antiga (importar/exportar) num bloco fechado; diagnóstico continua à mão
+    const temDados = !!(E.dados && E.dados.gastos.length), ab = (k, padrao) => ((E.cfgAberto || {})[k] ?? padrao) ? ' open' : '';
+    h += `<section class="painel"><h2>Seus dados</h2>${temDados ? `<p>${E.dados.gastos.length} gastos e ${E.dados.renda.length} rendas${E.dados.importadoEm ? ' · importado em ' + dataBR(E.dados.importadoEm.slice(0, 10)) : ''}.</p>` : '<p>Nenhum dado ainda. Traga os dados pela nuvem (abaixo) ou pela planilha antiga.</p>'}
+      <div class="seg"><button class="btn pri" id="btBackup">Baixar backup (.json)</button><button class="btn" id="btRestaurar">Restaurar backup</button><button class="btn" id="btDiag" data-tip="Arquivo com o que explica o saldo das caixinhas (sem números de cartão ou conta), para mandar ao Claude">Gerar diagnóstico</button></div>
       <p class="det" id="impStatus" style="font-weight:600">${esc(E.impStatus || '')}</p>
-
-      <p class="det"><button class="btn" data-atualizarapp="1">Atualizar o app</button> ${E.versaoMsg ? esc(E.versaoMsg) : ''}</p>
-      <p class="det">Versão do app: ${esc(window.VERSAO_APP || '?')} · leitor do Excel: ${window.XLSX ? 'carregado' : '<b class="ruim">não carregou</b>'}</p>
       ${(() => { const L = backupsLista(); return L.length ? `<p>Cópias automáticas neste aparelho (1 por dia): <select class="campo" id="selBkp">${L.map((b, i) => `<option value="${i}">${dataBR(b.dia)} · ${b.n} gastos</option>`).join('')}</select> <button class="btn" id="btVoltarBkp">Voltar para esta cópia</button></p>` : ''; })()}
       </section>`;
     h += '<section class="painel"><h2>Nuvem (Supabase)</h2>';
@@ -1346,17 +1336,25 @@
     }
     h += '</section>';
     const tm = temaAtual(), nomesT = Object.keys((E.dados && E.dados.temas) || {});
+    // v0.62 · o tema mostra só o atual; os outros abrem em "Trocar tema"
     if (nomesT.length) h += `<section class="painel tm2"><h2>Tema <small class="det">${esc(tm.nome)} · ${Temas.estiloDe(tm.nome, tm.t || {})}</small></h2>
-      ${Temas.porGrupo(E.dados.temas).map((gr) => `<div class="tm2-gr"><div class="tm2-gt"><b>${gr.tit}</b><span>${gr.nomes.length}</span><i></i></div><div class="tm2-grade">${gr.nomes.map((n) => temaCartao(n, tm.nome)).join('')}</div></div>`).join('')}
-      <details style="margin-top:8px"><summary>Editar cores de "${esc(tm.nome)}"</summary><div class="lado" style="flex-wrap:wrap">${Object.keys(PAPEIS).map((p) => `<label style="min-width:130px">${p.replace('_', ' ')}<input type="color" data-tema="${p}" value="${/^#[0-9a-f]{6}$/i.test((tm.t || {})[p] || '') ? tm.t[p] : '#888888'}"></label>`).join('')}</div>
+      <div class="tm2-atual">${temaCartao(tm.nome, tm.nome)}</div>
+      <details class="cfg-blk" data-cfgab="temas"${ab('temas', false)}><summary>Trocar tema · ${nomesT.length} temas</summary>${Temas.porGrupo(E.dados.temas).map((gr) => `<div class="tm2-gr"><div class="tm2-gt"><b>${gr.tit}</b><span>${gr.nomes.length}</span><i></i></div><div class="tm2-grade">${gr.nomes.map((n) => temaCartao(n, tm.nome)).join('')}</div></div>`).join('')}</details>
+      <details class="cfg-blk" data-cfgab="cores"${ab('cores', false)}><summary>Editar cores de "${esc(tm.nome)}"</summary><div class="lado" style="flex-wrap:wrap">${Object.keys(PAPEIS).map((p) => `<label style="min-width:130px">${p.replace('_', ' ')}<input type="color" data-tema="${p}" value="${/^#[0-9a-f]{6}$/i.test((tm.t || {})[p] || '') ? tm.t[p] : '#888888'}"></label>`).join('')}</div>
       <label>Modo <select data-tema="modo"><option value="claro"${(tm.t || {}).modo !== 'escuro' ? ' selected' : ''}>claro</option><option value="escuro"${(tm.t || {}).modo === 'escuro' ? ' selected' : ''}>escuro</option><option value="pastel"${(tm.t || {}).modo === 'pastel' ? ' selected' : ''}>pastel</option></select></label>
       <label>Estilo <select data-tema="estilo"><option value="">automático (${Temas.estiloDe(tm.nome, tm.t || {})})</option>${Temas.ESTILOS.map((x) => `<option value="${x}"${(tm.t || {}).estilo === x ? ' selected' : ''}>${x}</option>`).join('')}</select></label>
       <div class="seg"><button class="btn" data-temaacao="copiar">Copiar como tema novo</button>${nomesT.length > 1 ? '<button class="btn" data-temaacao="apagar">Apagar este tema</button>' : ''}</div></details></section>`;
     const mr = E.dados && E.dados.modeloRitmo;
     h += Bloqueio.cartao(ctxVirada());
-    h += `<section class="painel"><h2>Sobre o app</h2><p>Porte completo da lógica da planilha, conferido contra o Gastos.xlsm de 07/12/2026 (tools/validar.js): Painel mensal, Distribuição, Ritmo, Projeção, Previsão, Modelo do Ritmo, Pago dos cartões, Fechamentos, Correlação, semestre e o resto, com 0 diferenças.</p>
+    h += `<section class="painel"><details class="cfg-blk" data-cfgab="log"${ab('log', false)}><summary><h2>Log do app</h2><span class="det">o que o app fez sozinho</span></summary>${TelaInicio.logHtml(ctxVirada())}</details></section>`;
+    h += `<section class="painel"><details class="cfg-blk" data-cfgab="planilha"${ab('planilha', !temDados)}><summary><h2>Planilha antiga</h2><span class="det">importar e exportar o Gastos.xlsm</span></summary>
+      <div class="seg"><button class="btn" id="btImportar">Importar Gastos.xlsm</button><button class="btn" id="btExportarCsv" title="CSV de cada aba, num .zip, para gravar de volta no Gastos.xlsm">Exportar para a planilha</button></div>
+      <p>Importar substitui todos os dados do app pelos da planilha.</p>
+      <p class="det">Leitor do Excel: ${window.XLSX ? 'carregado' : '<b class="ruim">não carregou</b>'}. A lógica do app foi conferida contra o Gastos.xlsm de 07/12/2026 (tools/validar.js), com 0 diferenças.</p></details></section>`;
+    h += `<section class="painel"><h2>Sobre o app</h2>
+      <p class="det">Versão do app: ${esc(window.VERSAO_APP || '?')} · <button class="btn" data-atualizarapp="1">Atualizar o app</button> ${E.versaoMsg ? esc(E.versaoMsg) : ''}</p>
       <p>Modelo do Ritmo: ${mr ? 'calibrado em ' + dataBR(mr.calibradoEm) + ' (base ' + esc(mr.baseDe) + ' a ' + esc(mr.baseAte) + '). Recalibra sozinho quando entra mês novo.' : 'sem calibração (importe o xlsm).'}</p>
-      <p>Cotações automáticas: função "cotacoes" do Supabase (README, seção 3). O visual ainda é provisório.</p></section>`;
+      <p>Cotações automáticas: função "cotacoes" do Supabase (README, seção 3).</p></section>`;
     return h + '</div>';
   }
 
@@ -1391,7 +1389,7 @@
     pintar();
   }
   function abrirGasto(i) {
-    if (i === undefined || i === null) { TelaNovoGasto.abrir({ E, $, esc, brl, mudou, classificar: () => { E.aba = 'estrat'; TelaEstrat.acao(ctxVirada(), 'aba:classificar'); render(); } }); return; }
+    if (i === undefined || i === null) { TelaNovoGasto.abrir({ E, $, esc, brl, mudou, classificar: () => { TelaEstrat.acao(ctxVirada(), 'aba:classificar'); render(); } }); return; }
     const g = E.dados.gastos[i];
     const descs = [...new Set(E.dados.gastos.slice(-400).map((x) => x.desc))].slice(-200);
     const d = $('#dlg');
@@ -1784,13 +1782,13 @@
     if (t.dataset.ac) { ev.preventDefault(); if (TelaAcertos.acao(ctxVirada(), t.dataset.ac)) return; }
     if (t.dataset.es) { ev.preventDefault(); if (TelaEstrat.acao(ctxVirada(), t.dataset.es)) return; }
     if (t.dataset.dir) {
-      if (BAIXO.includes(t.dataset.dir)) { E.dir2 = t.dataset.dir; try { localStorage.setItem(CHAVE_DIR2, E.dir2); } catch (e) { /* */ } } else { E.dir = t.dataset.dir; try { localStorage.setItem(CHAVE_DIR, E.dir); } catch (e) { /* */ } } render();
+      E.dir = t.dataset.dir; try { localStorage.setItem(CHAVE_DIR, E.dir); } catch (e) { /* */ } render();
       return;
     }
     if (t.dataset.irmes) { E.mes = t.dataset.irmes; if (E.aba !== 'painel' && E.aba !== 'lancamentos') E.aba = 'painel'; render(); return; }
     if (t.dataset.ano) { E.mes = (+E.mes.slice(0, 4) + +t.dataset.ano) + E.mes.slice(4); render(); return; }
     if (t.dataset.voltar) { voltar(); return; }
-    if (t.dataset.ir) { ev.preventDefault(); E.aba = t.dataset.ir; if (E.aba === 'proj') { E.aba = 'painel'; E.dir2 = 'proj'; } render(); window.scrollTo(0, 0); return; }
+    if (t.dataset.ir) { ev.preventDefault(); E.aba = t.dataset.ir; if (E.aba === 'proj') { E.aba = 'painel'; E.dir = 'proj'; } render(); window.scrollTo(0, 0); return; }
     if (t.dataset.mes !== undefined) { const n = +t.dataset.mes; E.mes = n === 0 ? E.hoje.slice(0, 7) : Motor.somaMes(E.mes, n); render(); return; }
     if (t.dataset.lista) { E.lista = t.dataset.lista; render(); return; }
     if (t.dataset.perx) { E.exPer = t.dataset.perx; render(); return; }
@@ -1864,6 +1862,7 @@
   // passar o mouse num tema mostra o app com aquelas cores; sair volta ao escolhido
   document.addEventListener('pointerover', (ev) => { const c = ev.target.closest && ev.target.closest('[data-temapick]'); if (c && ev.pointerType === 'mouse') aplicarTema(c.dataset.temapick); });
   document.addEventListener('pointerout', (ev) => { const c = ev.target.closest && ev.target.closest('[data-temapick]'); if (c && ev.pointerType === 'mouse' && !(ev.relatedTarget && c.contains(ev.relatedTarget))) aplicarTema(); });
+  document.addEventListener('toggle', (ev) => { const d = ev.target; if (!d || !d.dataset) return; if (d.dataset.exnota) E.exNota = d.open ? d.dataset.exnota : ''; if (d.dataset.cfgab) (E.cfgAberto = E.cfgAberto || {})[d.dataset.cfgab] = d.open; }, true);   // v0.62 · blocos que abrem e fecham (nota do mês, Config) ficam como estavam entre um desenho e outro   // v0.62 · nota do mês no Extrato fica aberta entre um desenho e outro
   document.addEventListener('change', (ev) => {
     if (ev.target.dataset && ev.target.dataset.cxin) { TelaCaixinhas.entrada(ctxVirada(), ev.target); return; }
     if (ev.target.dataset && ev.target.dataset.plin) { TelaPlano.entrada(ctxVirada(), ev.target); return; }
@@ -1923,7 +1922,7 @@
   setTimeout(checarVersao, 3000);
   let tRes = null;
   Graf.dicaGlobal();
-  window.addEventListener('resize', () => { clearTimeout(tRes); tRes = setTimeout(() => { if (E.aba === 'painel' && E.res) { if (mesesOrcamento() !== E.orcN || ehCel() !== E.celAnt) render(); else { desenharRitmo(); Explorar.depois(ctxVirada(), E.paretoL); } } }, 150); });
+  window.addEventListener('resize', () => { clearTimeout(tRes); tRes = setTimeout(() => { if (E.aba === 'painel' && E.res) { if (mesesOrcamento() !== E.orcN || ehCel() !== E.celAnt) render(); else { desenharRitmo(); Explorar.depois(ctxVirada()); } } }, 150); });
   window.addEventListener('scroll', () => { const p = document.getElementById('pop'); if (p && p.classList.contains('pop-dica')) fecharPop(); }, { passive: true });
   iniciarSupa().then(render).catch((e) => console.error(e));
 })();

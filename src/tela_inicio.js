@@ -1,29 +1,33 @@
-// Tela Início: pendências (com atalho para resolver) e o número-chave de cada área (porte de ModuloInicio/ModuloResumo/ModuloVerificar).
+// Tela Início (Pendências): só o que pede ação, cada item com o botão Resolver (v0.62); antes também o número-chave de cada área (porte de ModuloInicio/ModuloResumo/ModuloVerificar).
 (function (root) {
   'use strict';
   const mod = (nome, arq) => (typeof module !== 'undefined' && module.exports ? require('./' + arq) : root[nome]);
   const COR = { erro: 'ruim', aviso: 'ruim', ok: '', info: '' }, ICO = { erro: '✕', aviso: '!', ok: '✓', info: 'i' };
   function tela(C) {
     const E = C.E, esc = C.esc; if (!E.res) return '';
-    const P = mod('Pendencias', 'pendencias.js'), V = P.conferir(E.dados, E.res, E.hoje), R = P.resumo(E.dados, E.res, E.hoje);
-    let h = `<div class="sl"><a href="#" class="so-mobile" data-ir="mais">‹ Mais</a><h1 class="sl-t">Pendências</h1><p class="peq">${new Date(E.hoje + 'T12:00').toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}</p>`;
-    h += `<h3>Pendências ${V.total ? '(' + V.total + ')' : '✓'}</h3>`;
-    h += V.itens.filter((x) => x.tipo !== 'ok').map((x) => `<div class="det ${COR[x.tipo]}">${ICO[x.tipo]} ${esc(x.txt)}${x.ir ? ` <a href="#" data-ini="${x.ir}">resolver ›</a>` : ''}</div>`).join('') || '<div class="det">Tudo classificado ✓</div>';
+    const P = mod('Pendencias', 'pendencias.js'), V = P.conferir(E.dados, E.res, E.hoje);
+    // v0.62 · só o que pede ação, cada item com o seu botão; os números das áreas já estão no Hoje e no Mais, e o log foi para Config
+    let h = `<div class="sl"><a href="#" class="so-mobile" data-ir="mais">‹ Mais</a><h1 class="sl-t">Pendências</h1>`;
+    const pend = V.itens.filter((x) => x.tipo !== 'ok');
+    h += pend.map((x) => { const i = x.txt.indexOf(': '), tit = i > 0 ? x.txt.slice(0, i) : x.txt, sub = i > 0 ? x.txt.slice(i + 2) : '';
+      return `<div class="painel pd-it ${COR[x.tipo]}"><div class="pd-tx"><b>${esc(tit)}</b>${sub ? `<span>${esc(sub)}</span>` : ''}</div>${x.ir ? `<button class="btn pri" data-ini="${x.ir}">Resolver</button>` : ''}</div>`; }).join('') || '<div class="painel pd-it"><div class="pd-tx"><b>Nada pendente</b><span>Tudo classificado e conferido.</span></div></div>';
     const ok = V.itens.filter((x) => x.tipo === 'ok');
-    if (ok.length) h += `<details><summary class="peq">${ok.length} conferências sem problema</summary>${ok.map((x) => `<div class="peq">✓ ${esc(x.txt)}</div>`).join('')}</details>`;
-    const lin = (ir, rot, o) => (o ? `<tr><td><a href="#" data-ir="${ir}">${rot}</a></td><td class="${o.alerta ? 'ruim' : ''}">${esc(o.txt)}</td></tr>` : '');
-    h += '<h3>Áreas</h3><table>' + lin('painel', 'Livre no mês', R.livre) + lin('cv', 'Assinaturas', R.assinaturas) + lin('liberdade', 'Liberdade', R.liberdade) + lin('carteira', 'Carteira', R.carteira) + lin('desejos', 'Desejos', R.desejos) + '</table>';
-    const L = E.dados.log || [];
-    h += `<h3>Log</h3>${L.length ? L.slice(0, 40).map((x) => `<div class="peq">${esc(x.em.replace('T', ' '))} · ${esc(x.txt)}</div>`).join('') : '<p class="peq">Nada registrado ainda.</p>'}</div>`;
+    if (ok.length) h += `<details class="pd-ok"><summary class="peq">✓ ${pend.length ? 'O resto está em dia' : 'Em dia'} · ${ok.length} conferências sem problema</summary>${ok.map((x) => `<div class="peq">✓ ${esc(x.txt)}</div>`).join('')}</details>`;
+    h += '</div>';
     return h;
   }
   function acao(C, v) {
     const E = C.E;
     if (v === 'lancamentos:prec') { E.fPrec = 'vazio'; E.busca = ''; E.aba = 'lancamentos'; }
-    else if (v === 'estrat') { E.aba = 'estrat'; }
+    else if (v === 'estrat') { mod('TelaEstrat', 'tela_estrat.js').acao(C, 'aba:classificar'); return true; }   // v0.62 · a fila sem grupo mora em Grupos e regras
     else E.aba = v;
     C.render(); if (typeof window !== 'undefined') window.scrollTo(0, 0); return true;
   }
-  const api = { tela, acao };
+  // log do que o app fez sozinho (mostrado em Config desde a v0.62)
+  function logHtml(C) {
+    const L = C.E.dados && C.E.dados.log || [], esc = C.esc;
+    return L.length ? L.slice(0, 40).map((x) => `<div class="peq">${esc(x.em.replace('T', ' '))} · ${esc(x.txt)}</div>`).join('') : '<p class="peq">Nada registrado ainda.</p>';
+  }
+  const api = { tela, acao, logHtml };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.TelaInicio = api;
 })(typeof window !== 'undefined' ? window : globalThis);

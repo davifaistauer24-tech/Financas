@@ -1831,3 +1831,51 @@ dialog.perg { z-index: 10; }
 nav.abas button .ic { position: relative; }
 nav.abas .nb { position: absolute; top: -2px; right: 8px; min-width: 17px; height: 17px; padding: 0 4px; border-radius: 999px; background: var(--aviso); color: #fff; font: 800 10.5px/17px system-ui, sans-serif; font-style: normal; text-align: center; box-shadow: 0 0 0 2px var(--card); }
 .ed-cx [hidden] { display: none !important; }
+/* v0.62 · Monte Carlo da Liberdade com os 100 cenários */
+.lb-mcc .mc-c.ok { opacity: .32; } .lb-mcc .mc-c.no { opacity: .34; }
+/* v0.62 · Grupos com a linha de 80% (o antigo Pareto) e o seletor único de gráficos do Hoje */
+.gp-80 { display: flex; align-items: center; gap: 8px; font-size: 11.5px; font-weight: 700; color: var(--aviso); margin: -2px 0; }
+.gp-80::before, .gp-80::after { content: ''; border-top: 1.5px dashed var(--aviso); flex: 1; opacity: .8; } .gp-80::after { flex: 0 0 18px; }
+.seg-dir.seg-graf { flex-wrap: wrap; overflow: visible; margin: 0 0 12px; padding: 0; gap: 6px; }
+@media (max-width: 640px) { .seg-dir.seg-graf button { padding: 6px 11px; font-size: 12.5px; } }
+/* v0.62 · nota do mês no Extrato */
+.ex-nota { margin: 0 0 10px; padding: 12px 14px; }
+.ex-nota summary { display: flex; gap: 10px; align-items: baseline; cursor: pointer; list-style: none; font-size: 14px; }
+.ex-nota summary::-webkit-details-marker { display: none; }
+.ex-nota summary span { color: var(--sub); font-size: 13px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 1; }
+.ex-nota[open] summary span { display: none; }
+.ex-nota textarea { width: 100%; margin-top: 10px; box-sizing: border-box; }
+/* v0.62 · Painel mensal: lista de meses no celular, tabela no computador */
+.mm-lista { display: none; }
+@media (max-width: 999px) {
+  .mm-tab { display: none; }
+  .mm-lista { display: block; }
+}
+.mm-m { border-top: 1px solid var(--fio, var(--linha)); }
+.mm-m:first-child { border-top: 0; }
+.mm-m summary { display: grid; grid-template-columns: 58px repeat(3, minmax(0, 1fr)); gap: 6px; align-items: end; padding: 10px 0; cursor: pointer; list-style: none; }
+.mm-m summary::-webkit-details-marker { display: none; }
+.mm-m summary b { font-size: 14px; } .mm-m.atual summary b { color: var(--acento); } .mm-m.futuro summary { opacity: .75; }
+.mm-m summary span { display: flex; flex-direction: column; text-align: right; font-weight: 750; font-size: 14px; }
+.mm-m summary small { font-size: 11.5px; font-weight: 600; color: var(--sub); }
+.mm-m summary .bom { color: var(--bom); } .mm-m summary .ruim { color: var(--ruim); }
+.mm-det { background: var(--campo); border-radius: var(--r-s, 12px); padding: 8px 12px; margin: 0 0 10px; display: grid; gap: 2px; }
+.mm-det div { display: flex; justify-content: space-between; gap: 10px; font-size: 13px; padding: 3px 0; } .mm-det span { color: var(--sub); }
+.mm-det .lk { border: 0; background: none; padding: 0; font: inherit; font-weight: 700; color: var(--acento); text-decoration: underline dotted; cursor: pointer; }
+.mm-ext > summary { cursor: pointer; list-style: none; } .mm-ext > summary::-webkit-details-marker { display: none; }
+.mm-ext > summary h2 { display: inline; } .mm-ext:not([open]) > summary h2::after { content: ' ▸'; color: var(--sub); }
+.mm-ext[open] > summary { margin-bottom: 10px; }
+/* v0.62 · Pendências: um cartão por item, com o botão */
+.pd-it { display: flex; align-items: center; gap: 12px; margin-bottom: 10px; }
+.pd-tx { display: flex; flex-direction: column; gap: 2px; flex: 1; min-width: 0; }
+.pd-tx b { font-size: 15px; } .pd-tx span { font-size: 13px; color: var(--sub); overflow-wrap: anywhere; }
+.pd-it.ruim .pd-tx b { color: var(--ruim); }
+.pd-it .btn { flex: none; }
+.pd-ok { margin: 4px 4px 0; }
+/* v0.62 · Config: blocos que abrem e fecham, tema atual sozinho */
+.cfg-blk { margin-top: 10px; } .cfg-blk > summary { cursor: pointer; font-weight: 700; color: var(--acento); list-style: none; }
+.cfg-blk > summary::-webkit-details-marker { display: none; }
+.cfg-blk > summary::before { content: '▸ '; } .cfg-blk[open] > summary::before { content: '▾ '; }
+.config section > .cfg-blk:first-child { margin-top: 0; } .config section > .cfg-blk > summary { color: var(--txt); display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
+.config section > .cfg-blk > summary h2 { display: inline; margin: 0; } .config section > .cfg-blk[open] > summary { margin-bottom: 10px; }
+.tm2-atual { width: 128px; margin-top: 8px; }

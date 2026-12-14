@@ -79,13 +79,15 @@
     let sv = grade(g, mx, Y, W);
     for (let a = 0; a <= M.anos; a += Math.max(1, Math.ceil(M.anos / 7))) sv += `<text x="${X(a * 4).toFixed(1)}" y="${H - 6}" text-anchor="middle" font-size="10.5" fill="var(--sub)">${M.ano0 + a}</text>`;
     sv += `<line x1="${g.l}" x2="${W - g.r}" y1="${Y(M.meta).toFixed(1)}" y2="${Y(M.meta).toFixed(1)}" stroke="var(--ruim)" stroke-width="1.6" stroke-dasharray="6 4"/><text x="${g.l + 6}" y="${(Y(M.meta) - 5).toFixed(1)}" font-size="11" font-weight="700" fill="var(--ruim)">meta ${kmil(M.meta)}</text>`;
-    [[1, 'P10', 1.4, '5 4', .55], [2, 'P25', 1.6, '', .7], [4, 'P75', 1.6, '', .7], [5, 'P90', 1.4, '5 4', .55]].forEach(([k, nm, w, da, op]) => {
-      sv += `<path d="${G.suave(B.map((x, i) => [X(i), Y(x.p[k])]))}" fill="none" stroke="var(--acento)" stroke-width="${w}" ${da ? `stroke-dasharray="${da}"` : ''} opacity="${op}" stroke-linecap="round"/><text x="${(W - g.r + 3).toFixed(1)}" y="${(Y(B[n].p[k]) + 3).toFixed(1)}" font-size="10" fill="var(--acento)">${nm}</text>`; });
+    // v0.62 · os 100 cenários desenhados um a um (como no Hoje): na cor do destaque chega à meta, em vermelho não; P10, P50 e P90 por cima
+    sv += `<g class="lb-mcc">${M.caminhos.map((c) => `<path class="mc-c ${c.bateu ? 'ok' : 'no'}" d="${G.suave(c.v.map((v, i) => [X(i), Y(v)]))}"/>`).join('')}</g>`;
+    [[1, 'P10', 1.6, '5 4', .9], [5, 'P90', 1.6, '5 4', .9]].forEach(([k, nm, w, da, op]) => {
+      sv += `<path d="${G.suave(B.map((x, i) => [X(i), Y(x.p[k])]))}" fill="none" stroke="var(--txt)" stroke-width="${w}" ${da ? `stroke-dasharray="${da}"` : ''} opacity="${op}" stroke-linecap="round"/><text x="${(W - g.r + 3).toFixed(1)}" y="${(Y(B[n].p[k]) + 3).toFixed(1)}" font-size="10" fill="var(--txt)">${nm}</text>`; });
     sv += `<path ${draw(0)} d="${G.suave(B.map((x, i) => [X(i), Y(x.p[3])]))}" fill="none" stroke="var(--txt)" stroke-width="2.6" stroke-linecap="round"/><text x="${(W - g.r + 3).toFixed(1)}" y="${(Y(B[n].p[3]) + 3).toFixed(1)}" font-size="10.5" font-weight="700" fill="var(--txt)">P50</text>`;
     alvo.innerHTML = svgBase(W, H, sv, 'Monte Carlo da meta');
     G.cursor({ alvo, W, H, x0: g.l, x1: W - g.r, T: g.t, B: g.b, idx: (xs) => Math.max(0, Math.min(n, Math.round((xs - g.l) / g.w * n))),
       info: (i) => { const x = B[i]; return { x: X(i), pts: [1, 2, 3, 4, 5].map((k) => ({ y: Y(x.p[k]), cor: k === 3 ? 'var(--txt)' : 'var(--acento)' })), html: `<strong>${M.ano0 + Math.floor(i / 4)}</strong><div>mediana<b>${r0(x.p[3])}</b></div><div>P10<b>${r0(x.p[1])}</b></div><div>P25<b>${r0(x.p[2])}</b></div><div>P75<b>${r0(x.p[4])}</b></div><div>P90<b>${r0(x.p[5])}</b></div>` }; } });
-    const ch = document.querySelector('.lb-mc'); if (ch) ch.innerHTML = `<b>${Math.round(M.chega * 100)}%</b> dos ${M.nSim} cenários chegam à meta até ${M.ano0 + M.anos}${M.anoMed ? ' · mediana em ' + M.anoMed : ''}`;
+    const ch = document.querySelector('.lb-mc'); if (ch) ch.innerHTML = `<b>${Math.round(M.chega * 100)}%</b> dos ${M.nSim} cenários chegam à meta até ${M.ano0 + M.anos}${M.anoMed ? ' · mediana em ' + M.anoMed : ''} · cada linha fina é um cenário; as vermelhas não chegam`;
   }
   function gHist(C, L, alvo) {
     const His = L_().historico(C.E.dados).filter((x) => x.lib !== null && x.lib !== undefined);
