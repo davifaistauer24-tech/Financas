@@ -85,3 +85,20 @@ test('Planejar % usa o mesmo consumo típico', () => {
   perto(PPA.tipico, T.valor);
   assert.equal(PPA.tipicoMeses, 'jun/26 a nov/26');
 });
+
+test('Plano × Realizado usa os mesmos números do Orçamento do mês (o que a caixinha pagou volta para Caixinhas)', () => {
+  const Estrat = src('estratificacao.js');
+  const d = dadosBase({
+    renda: [{ data: '2026-12-05', desc: 'Salário', valor: 5000, situacao: 'Real', pctInvestir: 0.2 }],
+    caixinhas: [{ nome: 'Viagem', criada: '2026-01', ativa: true, tipo: 'Reserva' }],
+    planoCongelado: [{ mes: '2026-12', linha: 'Caixinhas', pct: 0.1, rs: 500 }, { mes: '2026-12', linha: 'Essencial', pct: 0.1, rs: 500 }],
+    gastos: [g('2026-12-06', 'Viagem', 500, { forma: 'Reserva', precisava: '' }), g('2026-12-08', 'Hotel', 200, { cx: 'Viagem' }), g('2026-12-09', 'Mercado', 250)],
+  });
+  const res = Motor.calcular(d, HOJE), o = res.orcamento('2026-12');
+  const pr = Estrat.planoRealizado(d, res, HOJE).find((x) => x.mes === '2026-12');
+  const cx = o.linhas.find((x) => x.linha === 'Caixinhas');
+  perto(cx.gastei, 500);
+  perto(pr.pcts[1], cx.gastei / 500);      // antes: 300/500 (sem o que a caixinha pagou)
+  perto(pr.pcts[3], 250 / 500);
+  perto(pr.gastei, o.total);
+});
