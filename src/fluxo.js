@@ -152,11 +152,11 @@
 
   // Itens de um destino (Parcelas, Caixinhas...) para abrir em faixas na 4ª coluna: os 3 maiores + "Outros".
   // Só abre se os itens forem todos positivos e somarem o valor do bloco (senão a faixa não fecharia).
-  function abertura(F, nome, v) {
+  function abertura(F, nome, v, k) {
     const d = F.itens[nome]; if (!d || !(v > 0.005)) return [];
     let soma = 0, neg = false; Object.keys(d).forEach((k) => { soma += d[k]; if (d[k] < -0.005) neg = true; });
     if (neg || Math.abs(soma - v) > 0.5) return [];
-    return maiores(d, 3, 'Outros', v);
+    return maiores(d, k || 3, 'Outros', v);
   }
 
   // Layout das 4 colunas (porte do Desenhar, sem o modo "centralizado"): devolve blocos e faixas em coordenadas do desenho
@@ -190,7 +190,7 @@
     dest.forEach((x) => { const h = Math.max(2, x.v * sc); dy.push({ ...x, y, h }); y += h + GAP; });
     out.dest = dy;
     const gy = []; y = yTop;
-    grupos.forEach((x) => { const h = Math.max(2, x.v * sc); gy.push({ ...x, y, h }); y += h + GAP; });
+    grupos.forEach((x) => { const h = Math.max(x.livre ? 6 : 2, x.v * sc); gy.push({ ...x, y, h }); y += h + GAP; });
     if (sobra) {
       const hSob = Math.max(2, sobV * sc); let ySob = dy[0].y;
       if (ySob + hSob + GAP > rY) ySob = rY - GAP - hSob;
@@ -204,25 +204,88 @@
       if (over > 0) { if (over > gy[0].y - yTop) over = gy[0].y - yTop; gy.forEach((g) => { g.y -= over; }); }
     }
     out.grupos = gy; out.meio = { v: totMeio, y: rY, h: rH };
-    if (!unica) { let off = 0; out.fontes.forEach((f) => { out.faixas.push({ de: 'f', nome: f.nome, cor: f.cor, x1: xc[0] + nW, y1: f.y, x2: xc[1], y2: rY + off, h: f.v * sc }); off += f.v * sc; }); }
+    if (!unica) { let off = 0; out.fontes.forEach((f) => { out.faixas.push({ de: 'f', nome: f.nome, cor: f.cor, x1: xc[0] + nW, y1: f.y, x2: xc[1], y2: rY + off, h: f.v * sc, dn: 'f:' + f.nome }); off += f.v * sc; }); }
     let off = 0;
     dy.forEach((dd, i) => {
       let h = dd.v * sc;
-      if (i === 0 && sobra) { h = (dd.v - sobV) * sc; if (h > 0.01) out.faixas.push({ de: 'd', nome: dd.nome, cor: dd.cor, x1: xc[1] + nW, y1: rY + off, x2: xc[2], y2: dd.y + sobV * sc, h }); }
-      else out.faixas.push({ de: 'd', nome: dd.nome, cor: dd.cor, x1: xc[1] + nW, y1: rY + off, x2: xc[2], y2: dd.y, h });
+      if (i === 0 && sobra) { h = (dd.v - sobV) * sc; if (h > 0.01) out.faixas.push({ de: 'd', nome: dd.nome, cor: dd.cor, x1: xc[1] + nW, y1: rY + off, x2: xc[2], y2: dd.y + sobV * sc, h, dn: dd.nome }); }
+      else out.faixas.push({ de: 'd', nome: dd.nome, cor: dd.cor, x1: xc[1] + nW, y1: rY + off, x2: xc[2], y2: dd.y, h, dn: dd.nome });
       off += h;
     });
-    if (sobra) out.faixas.push({ de: 'f', nome: sobra.nome, cor: 'naousado', x1: xc[1] + nW, y1: out.sobra.y, x2: xc[2], y2: dy[0].y, h: sobV * sc });
-    if (nG > 0 && dVal1 > 0.005) { let o = 0; gy.forEach((g) => { out.faixas.push({ de: 'g', nome: g.nome, cor: g.livre ? 'naousado' : 'consumo', x1: xc[2] + nW, y1: dy[0].y + o, x2: xc[3], y2: g.y, h: g.v * sc }); o += g.v * sc; }); }
+    if (sobra) out.faixas.push({ de: 'f', nome: sobra.nome, cor: 'naousado', x1: xc[1] + nW, y1: out.sobra.y, x2: xc[2], y2: dy[0].y, h: sobV * sc, dn: 'f:' + sobra.nome });
+    if (nG > 0 && dVal1 > 0.005) { let o = 0; gy.forEach((g) => { out.faixas.push({ de: 'g', nome: g.nome, cor: g.livre ? 'livre' : 'consumo', x1: xc[2] + nW, y1: dy[0].y + o, x2: xc[3], y2: g.y, h: g.v * sc, dn: dy[0].nome, gn: g.nome }); o += g.v * sc; }); }
     if (nS) {
       // itens do destino aberto: começam na altura do bloco dele (ou logo abaixo dos grupos do Livre) e nunca passam do fundo
       const dd = dy.find((x) => x.nome === dAb.nome), fimG = nG && dVal1 > 0.005 ? gy[nG - 1].y + gy[nG - 1].h + GAP : yTop;
       const hS = sub.reduce((a, x) => a + Math.max(2, x.v * sc), 0) + (nS - 1) * GAP;
       let ys = Math.max(dd.y, fimG); if (ys + hS > yBot) ys = Math.max(fimG, yBot - hS);
       let o = 0;
-      sub.forEach((x) => { const h = Math.max(2, x.v * sc); out.sub.push({ ...x, cor: dd.cor, de: dd.nome, y: ys, h }); out.faixas.push({ de: 'd', nome: dd.nome, cor: dd.cor, x1: xc[2] + nW, y1: dd.y + o, x2: xc[3], y2: ys, h: x.v * sc }); o += x.v * sc; ys += h + GAP; });
+      sub.forEach((x) => { const h = Math.max(2, x.v * sc); out.sub.push({ ...x, cor: dd.cor, de: dd.nome, y: ys, h }); out.faixas.push({ de: 'd', nome: dd.nome, cor: dd.cor, x1: xc[2] + nW, y1: dd.y + o, x2: xc[3], y2: ys, h: x.v * sc, dn: dd.nome, gn: x.nome }); o += x.v * sc; ys += h + GAP; });
     }
     return out;
+  }
+
+  // Layout largo (computador): a 4ª coluna tem os rótulos numa linha só, à direita, então cabem muito mais blocos.
+  // Testa vários arranjos (quantos grupos do Livre, quantos itens de cada destino, altura do desenho) e fica com o
+  // que mostra mais gastos sem encavalar nenhum rótulo. Os números são os mesmos do calcular(): só muda o desenho.
+  function layoutLargo(F, W, Hmin, Hmax) {
+    const LW = Math.round(Math.min(250, Math.max(170, W * 0.22))), Wp = W - LW, ROW = 15, G4 = 3, GG = 9;
+    const d0 = F.destinos[0], livre = (F.grupos || []).find((g) => g.livre);
+    // grupos do Livre: os G maiores + Outros, só se a soma bater com o bloco (senão fica o que o calcular já deu)
+    let consNet = 0; const gl = F.grupoLista || {}; Object.keys(gl).forEach((k) => { consNet += gl[k]; });
+    const nPos = Object.keys(gl).filter((k) => gl[k] > 0.005).length;
+    const gruposCom = (G) => {
+      const l = maiores(gl, G, 'Outros', consNet), soma = l.reduce((a, x) => a + x.v, 0) + (livre ? livre.v : 0);
+      if (Math.abs(soma - d0.v) > 0.5) return (F.grupos || []).filter((g) => !g.livre);
+      return l;
+    };
+    const abriveis = F.destinos.slice(1).filter((x) => x.v > 0.005 && abertura(F, x.nome, x.v, 1).length);
+    const nItens = (nome) => Object.keys(F.itens[nome] || {}).length;
+    // arranjos: do mais rico para o mais enxuto
+    const cand = [];
+    for (let G = Math.min(12, nPos); G >= Math.min(3, nPos); G--) {
+      for (const K of [6, 5, 4, 3, 2, 0]) {           // K = 1 ("o maior + Outros") não ajuda a ler: pula
+        const score = Math.min(G, nPos) + abriveis.reduce((a, x) => a + Math.min(K, nItens(x.nome)), 0);
+        cand.push({ G, K, score });
+      }
+    }
+    cand.sort((a, b) => b.score - a.score || b.G - a.G);
+    const montar = (G, K, H) => {
+      const base = layout({ ...F, grupos: [] }, Wp, H);
+      const sc = base.sc, rot = base.rot, yTop = rot, yBot = H, nW = base.nW, xc = base.xc;
+      // blocos da 4ª coluna, por destino de origem (na ordem da 3ª coluna)
+      const blocos = [];
+      base.dest.forEach((dd) => {
+        let its;
+        if (dd.nome === d0.nome) { its = gruposCom(G).map((x) => ({ ...x })); if (livre) its.unshift({ nome: livre.nome, v: livre.v, livre: true }); }
+        else its = K > 0 ? abertura(F, dd.nome, dd.v, K) : [];
+        if (!its.length) return;
+        const rows = its.map((x) => { const h = Math.max(x.livre ? 6 : 2.5, x.v * sc); return { ...x, de: dd.nome, cor: x.livre ? 'livre' : dd.nome === d0.nome ? 'consumo' : dd.cor, h, slot: Math.max(h, ROW) }; });
+        const alt = rows.reduce((a, r) => a + r.slot, 0) + (rows.length - 1) * G4;
+        blocos.push({ dd, rows, alt });
+      });
+      const total = blocos.reduce((a, b) => a + b.alt, 0) + Math.max(0, blocos.length - 1) * GG;
+      if (total > yBot - yTop + 0.01) return null;
+      // posição: cada grupo começa na altura do seu bloco de origem; se passar do fundo, sobe o que estiver embaixo
+      let fim = yTop - GG; blocos.forEach((b) => { b.y = Math.max(b.dd.y, fim + GG); fim = b.y + b.alt; });
+      let lim = yBot; for (let i = blocos.length - 1; i >= 0; i--) { const b = blocos[i]; b.y = Math.min(b.y, lim - b.alt); lim = b.y - GG; }
+      const out = { ...base, larga: true, H, LW, grupos: [], sub: [], aberto: '' };
+      out.faixas = base.faixas.slice();
+      blocos.forEach((b) => {
+        let y = b.y, o = 0;
+        b.rows.forEach((r) => {
+          out.grupos.push({ ...r, y, cy: y + Math.max(r.h, ROW) / 2 });
+          out.faixas.push({ de: b.dd.nome === d0.nome ? 'g' : 'd', nome: b.dd.nome === d0.nome ? r.nome : b.dd.nome, cor: r.cor, x1: xc[2] + nW, y1: b.dd.y + o, x2: xc[3], y2: y, h: r.v * sc, dn: b.dd.nome, gn: r.nome });
+          o += r.v * sc; y += r.slot + G4;
+        });
+      });
+      const mostrados = out.grupos.filter((g) => g.nome !== 'Outros' && !g.livre).length;
+      return { out, mostrados };
+    };
+    Hmax = Math.max(Hmin, Hmax);
+    const hs = []; for (let h = Hmin; h < Hmax; h += 40) hs.push(h); hs.push(Hmax);
+    for (const c of cand) for (const H of hs) { const r = montar(c.G, c.K, H); if (r) return r.out; }
+    return null;      // nem o arranjo mais enxuto coube: quem chamou usa o layout de sempre
   }
 
   // Texto da dica de um bloco: "Título · R$ total" + até 8 itens, do maior para o menor
@@ -232,7 +295,7 @@
     return { titulo, linhas: l.slice(0, 8), mais: l.length > 8 ? { n: l.length - 8, v: l.slice(8).reduce((s, x) => s + x[1], 0) } : null, total: l.reduce((s, x) => s + x[1], 0) };
   }
 
-  const api = { calcular, layout, dicaDe, maiores, abertura };
+  const api = { calcular, layout, layoutLargo, dicaDe, maiores, abertura };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.Fluxo = api;
 })(typeof window !== 'undefined' ? window : globalThis);

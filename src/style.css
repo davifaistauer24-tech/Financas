@@ -786,6 +786,10 @@ h2 .info { vertical-align: 2px; }
 @keyframes fxF { from { opacity: 0; transform: translateX(-14px); } }
 .fx-b { animation: fxB .7s cubic-bezier(.3, 1.3, .5, 1) both; transform-box: fill-box; transform-origin: center; } @keyframes fxB { from { opacity: 0; transform: scaleY(.2); } }
 .fx-corre { animation: fxCorre 3.4s linear infinite; } @keyframes fxCorre { to { stroke-dashoffset: -80; } }
+.fx-svg .fx-livre { opacity: .6; }
+.fx-svg.foco .fx-f { opacity: .08; } .fx-svg.foco .fx-f.on { opacity: .66; }
+.fx-rl { font-size: 11px; cursor: pointer; } .fx-rl .n { fill: var(--txt); font-weight: 700; } .fx-rl .v { fill: var(--sub); }
+.fx-rl.livre .n, .fx-rl.livre .v { fill: var(--bom); font-weight: 800; }
 
 /* calor: o calendário acende dia a dia */
 .cal7 .dia { animation: acende .55s cubic-bezier(.3, 1.3, .5, 1) both; animation-delay: calc(var(--i, 0) * 22ms); transition: transform .2s cubic-bezier(.3, 1.6, .5, 1); } .cal7 .dia:hover { transform: scale(1.1); z-index: 2; }
