@@ -167,3 +167,44 @@ test('Extrato e Acertos usam a paleta (e o texto por cima vem de Paleta.sobre)',
   const ac = fs.readFileSync(path.join(__dirname, '..', 'src', 'tela_acertos.js'), 'utf8');
   assert.match(ac, /Pal_\(\)\.sobre/);
 });
+
+// ---------- achados da tela real ----------
+test('Ritmo: rótulos do eixo em "mil" nunca se repetem (passo de 200 virava "1k" duas vezes)', () => {
+  for (const passo of [100, 200, 250, 500, 1000, 2000, 5000]) {
+    const rot = []; for (let v = passo; v <= passo * 12; v += passo) rot.push(Graf.rotuloK(v, passo));
+    assert.equal(new Set(rot).size, rot.length, passo + ': ' + rot.join(' '));
+  }
+  assert.equal(Graf.rotuloK(1200, 200), '1,2k');
+  assert.equal(Graf.rotuloK(1000, 200), '1k');
+  assert.equal(Graf.rotuloK(800, 200), '800');
+  const app = fs.readFileSync(path.join(__dirname, '..', 'src', 'app.js'), 'utf8');
+  assert.match(app, /Graf\.rotuloK\(v, passo\)/);
+});
+
+test('Consumo: rótulo da chance cabe no cartão', () => {
+  const app = fs.readFileSync(path.join(__dirname, '..', 'src', 'app.js'), 'utf8');
+  assert.ok(!/chance de passar da meta/.test(app));
+  assert.match(app, /'chance de estourar'/);
+});
+
+test('Previsão: eixo de "como a previsão foi mudando" segue os dados e mostra a meta', () => {
+  const TP = src('tela_previsao.js');
+  const e = TP.eixoFolgado(3100, 3900);
+  assert.ok(e.min > 0 && e.min <= 3100 && e.max >= 3900, JSON.stringify(e));
+  assert.ok((e.max - e.min) / e.passo >= 3 && (e.max - e.min) / e.passo <= 8, 'de 3 a 8 marcas');
+  assert.ok(Math.abs(e.min / e.passo - Math.round(e.min / e.passo)) < 1e-9);
+  const z = TP.eixoFolgado(20, 900); assert.equal(z.min, 0, 'perto do zero começa no zero');
+  const prev = fs.readFileSync(path.join(__dirname, '..', 'src', 'tela_previsao.js'), 'utf8');
+  // laranja/vermelho só condicionados a passar da meta
+  assert.ok(!/stroke="var\(--aviso\)"/.test(prev) && !/fill="var\(--aviso\)"/.test(prev), 'aviso fixo no gráfico');
+  assert.ok(!/stroke="var\(--ruim\)" stroke-width="2.6"/.test(prev), 'linha do gasto sempre vermelha');
+});
+
+test('barra "voltar" opaca e trilho do Plano do mês sem largura toda', () => {
+  const css = fs.readFileSync(path.join(__dirname, '..', 'src', 'style.css'), 'utf8');
+  const r = css.match(/header\.topo\.com-voltar \{([^}]*)\}/);
+  assert.ok(r, 'regra com-voltar');
+  assert.match(r[1], /background-color: var\(--fundo\)/); assert.match(r[1], /backdrop-filter: none/); assert.match(r[1], /mask-image: none/);
+  assert.match(css, /\.vr-pb \{[^}]*background: transparent/);
+  assert.match(fs.readFileSync(path.join(__dirname, '..', 'src', 'app.js'), 'utf8'), /topo\$\{raiz \? '' : ' com-voltar'\}/);
+});

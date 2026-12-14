@@ -117,6 +117,16 @@
     document.addEventListener('scroll', () => { tipEl.hidden = true; }, { passive: true, capture: true });
   }
 
+  // ---------- rótulo de eixo em "mil" (v0.69) ----------
+  // Com passo de 200 o eixo mostrava "1k" duas vezes (1.000 e 1.200 arredondados). As casas decimais seguem o passo,
+  // então marcas diferentes têm sempre rótulos diferentes: 1k, 1,2k, 1,4k… ou 1k, 1,25k, 1,5k…
+  function rotuloK(v, passo) {
+    const a = Math.abs(v), sinal = v < 0 ? '−' : '';
+    if (a < 1000) return sinal + Math.round(a).toLocaleString('pt-BR');
+    const p = Math.abs(passo) || 1000, casas = p % 1000 < 1e-6 ? 0 : p % 100 < 1e-6 ? 1 : 2;
+    return sinal + (a / 1000).toLocaleString('pt-BR', { minimumFractionDigits: 0, maximumFractionDigits: casas }) + 'k';
+  }
+
   // ---------- paleta única de categorias (v0.69) ----------
   // Uma lista só para todas as telas (grupos, classes, tipos do Extrato, pessoas, partes do patrimônio).
   // Ordem pensada para daltonismo: as 6 primeiras se distinguem também com deuteranopia e protanopia (azul, laranja,
@@ -147,7 +157,7 @@
     contraste: contra,
   };
 
-  const api = { suave, faixa, cursor, dicaGlobal, Paleta };
+  const api = { suave, faixa, cursor, dicaGlobal, rotuloK, Paleta };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else { root.Graf = api; root.Paleta = Paleta; }
 })(typeof window !== 'undefined' ? window : globalThis);

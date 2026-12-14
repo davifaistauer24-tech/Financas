@@ -603,7 +603,7 @@
     const titulo = E.aba === 'painel' ? (E.mes === mh ? 'Hoje' : nomeMes(E.mes)) : TITULOS[E.aba] || '';
     const esq = E.aba === 'painel' && E.mes !== mh ? `<button class="voltar" data-mes="0">${ICN.voltar}Hoje</button>` : raiz ? `<h1>${esc(titulo)}</h1>` : `<button class="voltar" data-voltar="1">${ICN.voltar}${esc(nomeVoltar())}</button>`;
     const dir = (comMes ? seletorMes() : '') + (raiz && E.aba !== 'config' ? `<button class="ic-bt so-cel" data-ir="config" aria-label="Configurações">${ICN.config}</button>` : '');
-    root.innerHTML = `<div class="casca">${lateralApp(sec)}<div class="conteudo"><header class="topo"><div class="topo-tit">${esq}</div>${dir}</header>
+    root.innerHTML = `<div class="casca">${lateralApp(sec)}<div class="conteudo"><header class="topo${raiz ? '' : ' com-voltar'}"><div class="topo-tit">${esq}</div>${dir}</header>
       <main class="principal${anim}${fluir ? ' fluir' : ''}">${corpo}</main>${avisoTxt ? `<div class="toast" id="fecharAviso" role="status">${esc(avisoTxt)}</div>` : toastDesf()}<div class="sync rodape-sync" id="sync">${esc(E.statusSync)}${E.res ? ' · hoje ' + dataBR(E.hoje) : ''}</div></div></div>`;
     if (!trocou) roladas.forEach(([cl, ix, sl]) => { const q = [...root.getElementsByClassName(cl)].filter((e) => e.className === cl)[ix]; if (q) q.scrollLeft = sl; });
     $('#abas').innerHTML = barraBaixo(sec);
@@ -664,7 +664,7 @@
       let d = 'Consumo do dia a dia já pago (sem fixos, parcelas e o que a caixinha pagou).', bar = null;
       if (fimC) {
         L.push(['fim do mês ≈', brl(fimC.p50)]);
-        if (fimC.chance !== null && fimC.chance !== undefined) L.push(['chance de passar da meta', pct(fimC.chance), fimC.chance >= 0.5 ? 'ruim' : '']);
+        if (fimC.chance !== null && fimC.chance !== undefined) L.push(['chance de estourar', pct(fimC.chance), fimC.chance >= 0.5 ? 'ruim' : '']);
         // o modelo dá a faixa de 80% (p10–p90); a previsão típica (meses parecidos) dá a metade do meio (p25–p75), mesmo com os nomes p10/p90
         d += fimC.fonte === 'tipica' ? ' Fim do mês: metade dos meses parecidos terminou entre ' + brl(fimC.p10) + ' e ' + brl(fimC.p90) + '.' : ' Fim do mês: 80% de chance entre ' + brl(fimC.p10) + ' e ' + brl(fimC.p90) + '.';
         d += ' A chance compara com a meta (' + brl(R.ritmo.cartao.dispMeta) + ')' + (rt ? '; o Ritmo compara com o fim da linha da fase (' + brl(rt.linhaFase[rt.dias]) + ')' : '') + '.';
@@ -950,7 +950,7 @@
     for (let v = Math.ceil((min + 1e-9) / passo) * passo; v < max; v += passo) {
       if (min === 0 && v <= 0) continue;
       g += `<path d="M${L} ${y(v).toFixed(1)} H${W - Rr}" stroke="var(--grade)" stroke-width="1" opacity=".55" stroke-dasharray="1 5" stroke-linecap="round"/>`;
-      if (!cel) g += `<text x="${L - 8}" y="${(y(v) + 3.5).toFixed(1)}" text-anchor="end" font-size="10.5">${v >= 1000 ? nf0.format(Math.round(v / 100) / 10).replace(/,0$/, '') + 'k' : nf0.format(v)}</text>`;
+      if (!cel) g += `<text x="${L - 8}" y="${(y(v) + 3.5).toFixed(1)}" text-anchor="end" font-size="11">${Graf.rotuloK(v, passo)}</text>`;
     }
     if (min <= 0) g += `<path d="M${L} ${y(0)} H${W - Rr}" stroke="var(--grade)" stroke-width="1.2"/>`;
     // tudo o que é dado revela da esquerda para a direita

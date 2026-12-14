@@ -615,6 +615,10 @@ h2 .info { vertical-align: 2px; }
 .kpi .kl b { font-weight: 700; white-space: nowrap; flex: none; }
 .kpi .kl .ruim b { color: var(--ruim); }
 .kpi .kl .bom b { color: var(--bom); }
+/* v0.69 · cor nunca sozinha (daltonismo): bom leva ✓, ruim leva ! ao lado do valor */
+.kpi .kl .bom b::before { content: '✓ '; } .kpi .kl .ruim b::before { content: '! '; }
+.kpi .val.ruim::before { content: '!'; display: inline-grid; place-items: center; width: 18px; height: 18px; margin-right: 6px; border-radius: 50%; vertical-align: 3px;
+  font-size: 12px; font-weight: 800; letter-spacing: 0; background: var(--ruim); color: var(--sobre-ruim); }
 .kpi-dia .kl span { color: color-mix(in srgb, var(--acento-txt) 78%, transparent); }
 .kpi .kb { margin: 2px 0 6px; }
 .kb-tr { position: relative; height: 5px; border-radius: 999px; background: var(--campo); overflow: visible; }
@@ -761,7 +765,7 @@ h2 .info { vertical-align: 2px; }
 .ex-chips { display: flex; flex-wrap: wrap; gap: 6px 10px; margin: 0 0 10px; font-size: 12px; color: var(--sub); }
 .ex-chips span { display: inline-flex; align-items: center; gap: 6px; background: var(--campo); padding: 4px 10px; border-radius: 999px; } .ex-chips i { width: 8px; height: 8px; border-radius: 50%; } .ex-chips b { color: var(--txt); }
 .ex-graf { position: relative; min-width: 0; } .ex-graf svg { display: block; overflow: visible; }
-.lg-l { display: inline-block; width: 16px; height: 2px; border-radius: 2px; } .lg-l.tr { background: none; border-top: 2px dashed var(--ref); height: 0; }
+.lg-l { display: inline-block; width: 16px; height: 2px; border-radius: 2px; } .lg-l.tr { background: none; border-top: 2px dashed var(--ref); height: 0; } .lg-p { display: inline-block; width: 8px; height: 8px; border-radius: 50%; border: 1.6px solid var(--txt); background: var(--card); vertical-align: middle; }
 .fl-tr { height: 12px; position: relative; } .fl-tr > i { display: block; height: 100%; --cor: var(--fc, var(--acento)); }
 .fl-tr > i, .fl-tr { transition: width .9s cubic-bezier(.3, 1.2, .5, 1); }
 
@@ -1459,7 +1463,8 @@ html[data-estilo=bolha] .hero { box-shadow: 0 24px 40px -22px var(--acento); }
 .vr-tx { display: grid; gap: 1px; min-width: 0; } .vr-tx b { font-size: 14px; line-height: 1.25; } .vr-tx small { color: var(--sub); font-size: 12.5px; line-height: 1.3; } .vr-t.e2 .vr-tx b { color: color-mix(in srgb, var(--txt) 80%, var(--card)); }
 .vr-go { color: var(--sub); display: grid; place-items: center; transition: transform .2s; } .vr-t:hover .vr-go { transform: translateX(3px); color: var(--acento); }
 .vr-pl { display: grid; gap: 9px; } .vr-p { display: grid; grid-template-columns: minmax(70px, 110px) minmax(0, 1fr) minmax(112px, auto); gap: 10px; align-items: center; font-size: 13px; } .vr-p em { font-style: normal; font-weight: 700; text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; } .vr-p em small { color: var(--sub); font-weight: 600; font-size: 11.5px; } .vr-p em.ruim { color: var(--ruim); }
-.vr-pb { position: relative; height: 14px; border-radius: 7px; background: color-mix(in srgb, var(--txt) 7%, var(--card)); overflow: hidden; } .vr-pb i { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 7px; } .vr-pb .pl { background: color-mix(in srgb, var(--txt) 18%, var(--card)); } .vr-pb .ga { background: var(--acento); transform-origin: left; animation: shW .8s cubic-bezier(.3, 1.1, .4, 1) both; mix-blend-mode: normal; height: 60%; top: 20%; } .vr-pb .ga.ruim { background: var(--ruim); }
+/* v0.69: sem trilho cinza de largura toda (parecia o plano de uma linha só); o cinza de cada linha termina no plano dela, todas na mesma escala */
+.vr-pb { position: relative; height: 14px; border-radius: 7px; background: transparent; overflow: hidden; } .vr-pb i { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 7px; } .vr-pb .pl { background: color-mix(in srgb, var(--txt) 18%, var(--card)); } .vr-pb .ga { background: var(--acento); transform-origin: left; animation: shW .8s cubic-bezier(.3, 1.1, .4, 1) both; mix-blend-mode: normal; height: 60%; top: 20%; } .vr-pb .ga.ruim { background: var(--ruim); }
 .vr-sobra { display: flex; justify-content: space-between; padding: 9px 12px; border-radius: 11px; background: var(--campo); font-size: 13.5px; } .vr-sobra b { font-variant-numeric: tabular-nums; }
 .vr-fc { display: flex; gap: 4px; align-items: stretch; height: 150px; } .vr-fm { flex: 1; min-width: 0; border: 0; background: none; padding: 4px 0 0; border-radius: 10px; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; gap: 4px; cursor: pointer; font: inherit; color: var(--sub); transition: background .2s; } .vr-fm:hover, .vr-fm.sel { background: var(--campo); } .vr-fm.sel { color: var(--acento); font-weight: 800; }
 .vr-fb { flex: 1; width: 100%; display: flex; gap: 2px; align-items: flex-end; justify-content: center; padding: 0 3px; } .vr-fb i { width: 40%; max-width: 14px; border-radius: 4px 4px 1px 1px; transform-origin: bottom; animation: shH .7s cubic-bezier(.3, 1.2, .4, 1) both; } .vr-fb .r { background: var(--bom); } .vr-fb .g { background: var(--gasto); } .vr-fm small { font-size: 10.5px; white-space: nowrap; text-transform: capitalize; }
@@ -1644,6 +1649,9 @@ dialog.qd-ver::before { display: none; }
 /* ---------- ajustes do Quadro de 10/12 (v0.28) ---------- */
 /* #8 faixa escura no cabeçalho: sem tinta de fundo (o fundo da página é degradê), só desfoque com borda que some */
 header.topo { background: transparent; -webkit-mask-image: linear-gradient(#000 78%, transparent); mask-image: linear-gradient(#000 78%, transparent); }
+/* v0.69 · barra "‹ voltar" das telas internas (Previsão, Virada…): fundo opaco, igual ao da página, em vez de desfocar o que passa por baixo */
+header.topo.com-voltar { background-color: var(--fundo); background-image: var(--bg-img, none); background-attachment: fixed; background-repeat: no-repeat;
+  -webkit-backdrop-filter: none; backdrop-filter: none; -webkit-mask-image: none; mask-image: none; box-shadow: 0 1px 0 var(--fio); }
 /* #9 selo "congelado" colado no título do Plano do mês */
 .pm .sl-t { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin: 0; }
 /* #16 número do anel da Virada: estava deslocado para baixo (inset:0 + top:50%) */
