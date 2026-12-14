@@ -1,4 +1,4 @@
-// Tela Estratificação (+ Explorar grupos, Regras de grupos e Classificar) — funcional, sem design final.
+// Tela Estratificação (só os gráficos) e, desde a v0.62, a tela Grupos e regras (Sem grupo, Regras, Explorar, Palavras do carro), em Mais › Análises.
 // Contexto C do app.js: { E, $, esc, brl, pct, MESES, nomeMes, mesCurto, dataBR, mudou, render }.
 (function (root) {
   'use strict';
@@ -16,13 +16,23 @@
   function tabela(cab, linhas) {
     return `<div class="rolagem"><table><tr>${cab.map((c) => `<th>${c}</th>`).join('')}</tr>${linhas.map((l) => `<tr>${l.map((c) => `<td>${c}</td>`).join('')}</tr>`).join('')}</table></div>`;
   }
-  const abas = [['resumo', 'Visão geral'], ['explorar', 'Explorar'], ['classificar', 'Classificar'], ['regras', 'Regras'], ['carro', 'Palavras']];
+  // v0.62 · o cadastro (o que cria ou muda regra) saiu da Estratificação para a tela própria "Grupos e regras" (E.aba = 'regras')
+  const abas = [['classificar', 'Sem grupo'], ['regras', 'Regras'], ['explorar', 'Explorar'], ['carro', 'Palavras do carro']];
+  const CAD = abas.map((a) => a[0]);
 
   function tela(C) {
     const E = C.E, esc = C.esc; if (!E.res) return '';
-    let h = `<div class="sl"><div class="sh-top"><h1 class="sl-t">Estratificação</h1>${st.aba === 'resumo' ? `<button class="sh-gear ${st.cfg ? 'on' : ''}" data-es="cfg" aria-label="Período">${GEAR}</button>` : ''}</div><div class="ex-vis lb-abas es-abas">${abas.map((a) => `<button class="${st.aba === a[0] ? 'ativo' : ''}" data-es="aba:${a[0]}">${a[1]}</button>`).join('')}</div>`;
+    if (E.aba === 'regras') {
+      if (!CAD.includes(st.aba)) st.aba = 'classificar';
+      const n = Gr().filaSemGrupo(E.dados, E.res).length;
+      let h = `<div class="sl">${volta}<h1 class="sl-t">Grupos e regras</h1><div class="ex-vis lb-abas es-abas">${abas.map((a) => `<button class="${st.aba === a[0] ? 'ativo' : ''}" data-es="aba:${a[0]}">${a[1]}${a[0] === 'classificar' && n ? ' <b>' + n + '</b>' : ''}</button>`).join('')}</div>`;
+      if (st.msg) h += `<div class="msg">${esc(st.msg)}</div>`;
+      h += st.aba === 'explorar' ? explorar(C) : st.aba === 'classificar' ? classificar(C) : st.aba === 'carro' ? carroCfg(C) : regras(C);
+      return h + '</div>';
+    }
+    let h = `<div class="sl"><div class="sh-top"><h1 class="sl-t">Estratificação</h1><button class="sh-gear ${st.cfg ? 'on' : ''}" data-es="cfg" aria-label="Período">${GEAR}</button></div>`;
     if (st.msg) h += `<div class="msg">${esc(st.msg)}</div>`;
-    h += st.aba === 'resumo' ? resumo(C) : st.aba === 'explorar' ? explorar(C) : st.aba === 'classificar' ? classificar(C) : st.aba === 'carro' ? carroCfg(C) : regras(C);
+    h += resumo(C);
     return h + '</div>';
   }
 
@@ -91,7 +101,7 @@
 
   function vCarro(C, e) {
     const esc = C.esc, c = e.carro;
-    if (!c.temPalavras) return '<p class="sh-vazio">Sem palavras-chave do carro. Reimporte o Gastos.xlsm ou cadastre em “Palavras do carro”.</p>';
+    if (!c.temPalavras) return '<p class="sh-vazio">Sem palavras-chave do carro. Cadastre em “Palavras do carro” (Grupos e regras).</p>';
     const tmx = Math.max(...c.tipos.map((x) => x.mes), 1), mmx = Math.max(...c.meses.map((x) => x.total), 1);
     let h = `<div class="sh-dt"><h2>Carro</h2><button class="btn peq" data-es="aba:carro">Palavras do carro</button></div><div class="sh-ms"><div class="sh-m"><small>Por mês</small><b>${rs(c.mesMedio)}</b></div><div class="sh-m"><small>12 meses</small><b>${rs(c.total)}</b></div>${c.pctSalario !== null ? `<div class="sh-m"><small>Do salário</small><b>${(c.pctSalario * 100).toFixed(1).replace('.', ',')}%</b></div>` : ''}</div>`;
     h += `<div class="es-gl">${c.tipos.map((x, i) => `<div class="es-g top" style="animation-delay:${i * 40}ms" data-tip="<b>${esc(x.tipo)}</b><br>${x.qtd} lançamentos · 12 meses ${n0(x.total)}"><span class="es-n"><i style="background:${PAL[i % PAL.length]}"></i>${esc(x.tipo)}</span><div class="es-b" style="width:${x.mes / tmx * 100}%"><i class="ess" style="flex:1;background:${PAL[i % PAL.length]}"></i></div><em>${n0(x.mes)}</em><u>${p0(x.pct)}</u></div>`).join('')}</div>`;
@@ -162,11 +172,11 @@
 
   function acao(C, v) {
     const p = v.split(':'), a = p[0], rest = p.slice(1).join(':'), D = C.E.dados, G = Gr();
-    if (a === 'aba') { st.aba = rest; st.msg = ''; C.render(); return true; }
+    if (a === 'aba') { st.aba = rest; st.msg = ''; C.E.aba = CAD.includes(rest) ? 'regras' : 'estrat'; C.render(); if (typeof window !== 'undefined') window.scrollTo(0, 0); return true; }
     if (a === 'cfg') { st.cfg = !st.cfg; C.render(); return true; }
     if (a === 'vis') { st.vis = rest; C.render(); return true; }
     if (a === 'sg') { st.sg = rest; C.render(); return true; }
-    if (a === 'exp') { st.explGrupo = rest; st.explSel = ''; st.aba = 'explorar'; C.render(); return true; }
+    if (a === 'exp') { st.explGrupo = rest; st.explSel = ''; st.aba = 'explorar'; C.E.aba = 'regras'; C.render(); if (typeof window !== 'undefined') window.scrollTo(0, 0); return true; }
     if (a === 'sel') { st.explSel = st.explSel === rest ? '' : rest; C.render(); return true; }
     if (a === 'mover' || a === 'tirar' || a === 'criar') {
       const r = G.explorar(D, C.E.res, st.explGrupo, st.explPer, C.E.hoje), it = r.itens.find((x) => x.chave === st.explSel); if (!it) return true;
