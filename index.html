@@ -1740,6 +1740,10 @@ dialog.perg { z-index: 10; }
 .pc-v small { font-size: 11.5px; font-weight: 500; color: var(--sub); }
 .pc-v.ruim { color: var(--ruim); } .pc-v.bom { color: var(--bom); }
 .perg-b:has(> .btn:nth-child(4)) { flex-direction: column; align-items: stretch; }
+
+/* v0.49 · número de pendências no Mais */
+nav.abas button .ic { position: relative; }
+nav.abas .nb { position: absolute; top: -2px; right: 8px; min-width: 17px; height: 17px; padding: 0 4px; border-radius: 999px; background: var(--aviso); color: #fff; font: 800 10.5px/17px system-ui, sans-serif; font-style: normal; text-align: center; box-shadow: 0 0 0 2px var(--card); }
 </style>
 <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js" defer></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js" defer></script>
@@ -1751,7 +1755,7 @@ dialog.perg { z-index: 10; }
 <dialog id="dlg"></dialog>
 <script>
 window.addEventListener('DOMContentLoaded', function () {
-window.VERSAO_APP = 'v0.48 · 14/12 01:46';
+window.VERSAO_APP = 'v0.49 · 14/12 01:47';
 // Ferramentas comuns dos gráficos do app: curva suave, linha vertical que segue o mouse/dedo com os valores,
 // dica flutuante (data-tip) e animações de entrada. Sem dependência do resto do app.
 (function (root) {
@@ -11430,8 +11434,10 @@ window.VERSAO_APP = 'v0.48 · 14/12 01:46';
     const add = (tipo, txt, ir, n) => itens.push({ tipo, txt, ir: ir || '', n: n || 0 });
     let l = B.filter((b) => b.ok && !FORMAS_OK(b.forma)).map((b) => b.desc + ' ' + br(b.data) + ' (' + b.forma + ')');
     l.length ? add('erro', l.length + ' com forma de pagamento desconhecida: ' + nomes(l), 'lancamentos', l.length) : add('ok', 'Formas de pagamento conhecidas');
-    l = B.filter((b) => !b.ok && (String(b.desc).trim() || b.valor)).map((b) => 'linha ' + (b.idx + 1) + (b.desc ? ' (' + b.desc + ')' : ''));
-    l.length ? add('erro', l.length + ' linha(s) fora de todas as contas (data inválida ou sem descrição): ' + nomes(l), 'lancamentos', l.length) : add('ok', 'Nenhuma linha com data inválida');
+    // v0.49: diz qual é o gasto pela descrição e pelo valor (não "linha 12") e o "resolver" abre o primeiro deles para corrigir
+    const fora = B.filter((b) => !b.ok && (String(b.desc).trim() || b.valor));
+    l = fora.map((b) => (String(b.desc).trim() ? '"' + String(b.desc).trim() + '"' : 'sem descrição') + (b.valor ? ' R$ ' + Math.abs(b.valor).toFixed(2).replace('.', ',') : '') + (/^\d{4}-\d{2}-\d{2}$/.test(b.data || '') ? '' : ' sem data'));
+    l.length ? add('erro', l.length + (l.length === 1 ? ' gasto não entra' : ' gastos não entram') + ' em nenhuma conta (data inválida ou sem descrição): ' + nomes(l), 'gasto:' + fora[0].idx, l.length) : add('ok', 'Nenhum gasto com data inválida');
     const lim = new Date(Date.parse(hoje) - 60 * 864e5).toISOString().slice(0, 10), vis = new Set(); l = [];
     B.forEach((b) => { if (b.ok && b.tipo === 'Consumo' && !b.parcela && b.status !== 2 && b.data >= lim && b.valor > 0) { const k = b.data + '|' + b.desc.trim().toLowerCase() + '|' + b.valor.toFixed(2); if (vis.has(k)) l.push(b.desc + ' ' + br(b.data) + ' R$ ' + b.valor.toFixed(2).replace('.', ',')); else vis.add(k); } });
     const nRep = l.length; nRep ? add('aviso', nRep + ' possível(is) lançamento(s) repetido(s) (mesmo dia, descrição e valor): ' + nomes(l), 'lancamentos', nRep) : add('ok', 'Nenhum lançamento repetido nos últimos 60 dias');
@@ -13732,7 +13738,7 @@ window.VERSAO_APP = 'v0.48 · 14/12 01:46';
         ['Hábitos', [['estrat', 'camadas', () => ({ v: '', s: 'grupos, Pareto, carro e regras' })], ['cv', 'casa', cv]]],
         ['Futuro', [['prev', 'lupa', prev]]]],
     };
-    if (k === 'mais') return [['Patrimônio', G.patrimonio], ['Análises', G.analises], ['App', [['', [['inicio', 'sino', () => ({ v: '', s: 'o que pede sua ação' })], ['quadro', 'quadro', () => { const n = ((E.dados.quadro || {}).itens || []).filter((x) => x.st !== 'feito').length; return { v: n ? String(n) : '', s: 'bugs e melhorias para o Claude' }; }], ['config', 'config', () => ({ v: '', s: 'dados, nuvem, tema e versão' })]]]]]];
+    if (k === 'mais') return [['Patrimônio', G.patrimonio], ['Análises', G.analises], ['App', [['', [['inicio', 'sino', () => { const n = nPend(); return { v: n ? String(n) : '', ruim: n > 0, s: n ? 'pede sua ação' : 'nada pendente' }; }], ['quadro', 'quadro', () => { const n = ((E.dados.quadro || {}).itens || []).filter((x) => x.st !== 'feito').length; return { v: n ? String(n) : '', s: 'bugs e melhorias para o Claude' }; }], ['config', 'config', () => ({ v: '', s: 'dados, nuvem, tema e versão' })]]]]]];
     return G[k] || [];
   }
   function telaHub(k) {
@@ -13798,12 +13804,19 @@ window.VERSAO_APP = 'v0.48 · 14/12 01:46';
       <div class="lat-rodape"><i class="${E.usuario ? '' : 'off'}"></i><span id="syncLat">${esc(E.statusSync)}</span></div></aside>`;
   }
   const nQuadro = () => (((E.dados && E.dados.quadro) || {}).itens || []).filter((x) => x.st !== 'feito').length;
+  // v0.49 · quantas pendências pedem ação (o mesmo número da faixa do Hoje); calcula uma vez por cálculo do motor
+  let pendMemo = { res: null, n: 0 };
+  function nPend() {
+    if (!E.res || !E.dados) return 0;
+    if (pendMemo.res !== E.res) { const p = seguro(() => Pendencias.conferir(E.dados, E.res, E.hoje), null); pendMemo = { res: E.res, n: p ? p.itens.filter((x) => x.tipo !== 'ok').length : 0 }; }
+    return pendMemo.n;
+  }
   function barraBaixo(sec) {
     const b = (k, t, aba, ativo) => `<button data-ir="${aba}" class="${ativo ? 'ativo' : ''}"><span class="ic">${ICN[k]}</span><span>${t}</span></button>`;
     const naMais = !['hoje', 'extrato', 'planejar'].includes(sec);
     return b('hoje', 'Hoje', 'painel', sec === 'hoje') + b('extrato', 'Extrato', 'lancamentos', sec === 'extrato') +
       `<button class="novo" id="fab" aria-label="Novo gasto"><span class="ic">${ICN.mais1}</span><span>Novo</span></button>` +
-      b('planejar', 'Planejar', 'planejar', sec === 'planejar') + b('mais', 'Mais', 'mais', naMais);
+      b('planejar', 'Planejar', 'planejar', sec === 'planejar') + b('mais', 'Mais', 'mais', naMais).replace('</span><span>Mais', (nPend() ? `<i class="nb" aria-label="${nPend()} pendências">${nPend()}</i>` : '') + '</span><span>Mais');
   }
 
   // ---------- render ----------
@@ -15024,7 +15037,7 @@ window.VERSAO_APP = 'v0.48 · 14/12 01:46';
       else if (t.dataset.temaacao === 'apagar' && Object.keys(T).length > 1) Pergunta.confirmar('Apagar o tema "' + tm.nome + '"?', '', 'Apagar tema', 'Voltar', true).then((sim) => { if (!sim) return; delete T[tm.nome]; try { localStorage.removeItem(CHAVE_TEMA); } catch (e) { /* */ } if (E.dados.tema === tm.nome) E.dados.tema = Object.keys(T)[0]; fim(); });
       return;
     }
-    if (t.dataset.ini) { ev.preventDefault(); TelaInicio.acao(ctxVirada(), t.dataset.ini); return; }
+    if (t.dataset.ini) { ev.preventDefault(); if (/^gasto:\d+$/.test(t.dataset.ini)) { abrirGasto(+t.dataset.ini.slice(6)); return; } TelaInicio.acao(ctxVirada(), t.dataset.ini); return; }
     if (t.dataset.pj) { ev.preventDefault(); if (TelaProjecao.acao(ctxVirada(), t.dataset.pj)) return; }
     if (t.dataset.pv) { ev.preventDefault(); if (TelaPrevisao.acao(ctxVirada(), t.dataset.pv)) return; }
     if (t.dataset.cot) { ev.preventDefault(); if (t.dataset.cot === 'hist') E.cot = { hist: true }; atualizarCotacoes(false); return; }
