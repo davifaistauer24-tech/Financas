@@ -211,3 +211,20 @@ test('acertos: só dívidas entre pessoas (sem a aba Outras entradas)', () => {
   assert.match(t, /const abas = \['Me devem', 'Eu devo', 'Pessoas'\];/);
   assert.doesNotMatch(t, /'gadd'|confirm\(/);
 });
+
+// ---------- item 42: a Virada mostra as pendências do mês que fecha ----------
+test('virada: lista as pendências (com Resolver) sem repetir o "Foi gasto?"', () => {
+  const Motor = src('engine.js'); global.Motor = Motor;
+  const TV = src('tela_virada.js');
+  const dados = { versao: 1, gastos: [
+    { data: '2026-11-20', desc: 'Mercado', valor: 100, precisava: '', forma: 'PIX', obs: '' },
+    { data: '2026-11-21', desc: 'Coisa', valor: 10, precisava: 'Sim', forma: 'Boleto estranho', obs: '' },
+  ], renda: [{ data: '2026-11-05', desc: 'Salário', valor: 3000, situacao: 'Real', pctInvestir: 0.2 }, { data: '2026-12-05', desc: 'Salário', valor: 3000, situacao: 'Real', pctInvestir: 0.2 }],
+  entradas: { ajuste: {}, pago: {} }, ganhos: [], caixinhas: [], caixinhasPct: [], planoCongelado: [], percentuais: [], faseProj: '', caixinhasSaldo: [], acertos: [], cartoes: { pagamentos: [], alocacoes: [], conferencias: [] } };
+  const E = { dados, hoje: '2026-12-02', res: Motor.calcular(dados, '2026-12-02') };
+  const C = { E, esc: (s) => String(s), brl: (v) => 'R$ ' + Math.round(v), pct: (v) => Math.round(v * 100) + '%', MESES: ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'], mesCurto: (m) => m, dataBR: (x) => x, nomeMes: (m) => m };
+  const h = TV.tela(C);
+  assert.match(h, /Pendências antes de fechar/);
+  assert.match(h, /data-ini="lancamentos"[^>]*><span class="vr-ic">[\s\S]*?forma de pagamento desconhecida/);
+  assert.doesNotMatch(h, /data-ini="virada"/);
+});

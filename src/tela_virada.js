@@ -71,6 +71,21 @@
     return h;
   }
 
+  // item 42 · as pendências do app (Mais › Pendências) que pedem ação antes de fechar o mês, com o mesmo "Resolver";
+  // a de gastos programados vencidos já é o tópico "Foi gasto?" acima, então não repete
+  const PD = () => (typeof module !== 'undefined' && module.exports ? require('./pendencias.js') : root.Pendencias);
+  function secaoPendencias(C, chk) {
+    const { esc, E } = C;
+    let l = [];
+    try { l = PD().conferir(E.dados, E.res, E.hoje).itens.filter((x) => x.tipo !== 'ok' && x.ir !== 'virada'); } catch (e) { return ''; }
+    if (!l.length) return '';
+    const sino = sv('<path d="M6 16V11a6 6 0 1 1 12 0v5l1.5 2h-15z"/><path d="M10 20a2 2 0 0 0 4 0"/>');
+    return `<section class="vr-gr vr-pend"><div class="vr-gt"><b>Pendências antes de fechar ${esc(V().mesExtenso(chk.fim))}</b><span class="sh-chip">${l.length}</span><i></i></div><div class="vr-tl">${l.map((x) => {
+      const i = x.txt.indexOf(': '), tit = i > 0 ? x.txt.slice(0, i) : x.txt, sub = i > 0 ? x.txt.slice(i + 2) : '';
+      return `<a href="#" class="vr-t e1"${x.ir ? ` data-ini="${esc(x.ir)}"` : ''}><span class="vr-ic">${sino}<em>!</em></span><span class="vr-tx"><b>${esc(tit)}</b><small>${esc(sub)}</small></span><span class="vr-go" data-tip="Resolver"><svg viewBox="0 0 14 14" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 2.5 9.5 7 5 11.5"/></svg></span></a>`;
+    }).join('')}</div></section>`;
+  }
+
   function abaPlano(C) {
     const { E, esc, brl } = C, Vi = V(), mes = E.hoje.slice(0, 7), est = Vi.planoEstado(E.dados, mes, E.hoje), dd = Vi.dias(E.dados), orc = E.res.orcamento(mes), info = Vi.planoInfo(E.dados, mes);
     const txt = { rascunho: 'Rascunho · congela sozinho no dia ' + dd.congela, ajustavel: 'Congelado ' + (info ? C.dataBR((info.primeiro || '').slice(0, 10)) : '') + ' · ajusta até o dia ' + dd.limite, travado: 'Orçamento travado' }[est] || '';
@@ -132,7 +147,7 @@
     let resumo = '';
     if (E.viradaResumo) { resumo = `<section class="vr-res"><b>Fechamento de ${C.esc(V().mesExtenso(E.viradaResumo.ultimaNova))}</b><div style="white-space:pre-line">${C.esc(E.viradaResumo.resumo)}</div></section>`; E.viradaResumoVisto = true; }
     const ABAS = [['plano', 'Orçamento do mês'], ['fech', 'Fechamentos'], ['ritmo', 'Ritmo']];
-    return `<div class="virada">${resumo}${secaoHero(C, chk)}${secaoLista(C, chk)}<section class="sh-det" id="viTabs"><div class="ex-vis lb-abas">${ABAS.map(([k, t]) => `<button class="${st.aba === k ? 'ativo' : ''}" data-vir="aba:${k}">${t}</button>`).join('')}</div>${st.aba === 'fech' ? abaFech(C) : st.aba === 'ritmo' ? abaRitmo(C) : abaPlano(C)}</section></div>`;
+    return `<div class="virada">${resumo}${secaoHero(C, chk)}${secaoLista(C, chk)}${secaoPendencias(C, chk)}<section class="sh-det" id="viTabs"><div class="ex-vis lb-abas">${ABAS.map(([k, t]) => `<button class="${st.aba === k ? 'ativo' : ''}" data-vir="aba:${k}">${t}</button>`).join('')}</div>${st.aba === 'fech' ? abaFech(C) : st.aba === 'ritmo' ? abaRitmo(C) : abaPlano(C)}</section></div>`;
   }
 
   // ---- pergunta Sim/Não das provisões vencidas ----

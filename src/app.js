@@ -442,7 +442,7 @@
       patrimonio: [['Investimentos', [['carteira', 'pizza', car], ['aporte', 'moeda', () => ({ v: '', s: 'quanto comprar de cada ativo' })], ['corr', 'rede', () => ({ v: '', s: 'risco e diversificação' })]]],
         ['Metas', [['saude', 'coracao', sau], ['liberdade', 'voo', lib]]]],
       analises: [['Mês a mês', [['mensal', 'tabela', () => ({ v: '', s: 'renda, gastos e sobra de cada mês' })], ['calor', 'calor', () => ({ v: '', s: 'em que dias o dinheiro sai' })]]],
-        ['Hábitos', [['estrat', 'camadas', () => ({ v: '', s: 'grupos, itens, natureza, plano e carro' })], ['regras', 'tabela', () => seguro(() => { const n = Grupos.filaSemGrupo(D, R).length; return { v: n ? String(n) : '', ruim: n > 0, s: n ? 'sem grupo · regras e palavras do carro' : 'regras e palavras do carro' }; }, { v: '', s: 'regras e palavras do carro' })], ['cv', 'casa', cv]]],
+        ['Hábitos', [['estrat', 'camadas', () => ({ v: '', s: 'grupos, itens, natureza, plano e carro' })], ['regras', 'tabela', () => seguro(() => { const n = Grupos.filaSemGrupo(D, R).length; return { v: n ? String(n) : '', ruim: n > 0, s: n ? 'sem grupo · regras de grupo e palavras do carro' : 'regras de grupo e palavras do carro' }; }, { v: '', s: 'regras de grupo e palavras do carro' })], ['cv', 'casa', cv]]],
         ['Futuro', [['prev', 'lupa', prev]]]],
     };
     if (k === 'mais') return [['Patrimônio', G.patrimonio], ['Análises', G.analises], ['App', [['', [['inicio', 'sino', () => { const n = nPend(); return { v: n ? String(n) : '', ruim: n > 0, s: n ? 'pede sua ação' : 'nada pendente' }; }], ['quadro', 'quadro', () => { const n = ((E.dados.quadro || {}).itens || []).filter((x) => x.st !== 'feito').length; return { v: n ? String(n) : '', s: 'bugs e melhorias para o Claude' }; }], ['config', 'config', () => ({ v: '', s: 'dados, nuvem, tema e versão' })]]]]]];
@@ -1358,9 +1358,11 @@
     d.innerHTML = `<div class="form"><h3>Custo de vida (${cv.meses} meses fechados)</h3><div class="det">consumo típico de ${esc(cv.mesesTxt || cv.periodo)} · R$ por mês</div>
       <div class="decomp">${lin('consumo essencial', cv.consEss)}${lin('consumo de escolha', cv.consEsc)}${cv.consPend >= 0.5 ? lin('consumo sem "Precisava?"', cv.consPend) : ''}${lin('parcelas (próximos meses)', cv.parcFut)}${lin('assinaturas (próx. 12 meses)', cv.assTot)}${lin('caixinhas de gasto essenciais', cv.cxEss)}${lin('caixinhas de gasto escolha', cv.cxEsc)}${lin('ticket e afins', cv.ticket)}<div class="total"><span>= custo de vida</span><span>${brl(cv.vida)}</span></div></div>
       <div class="decomp">${lin('mínimo (demitido amanhã)', cv.minimo)}${lin('básico (liberdade básica)', cv.basico)}</div>
-      ${cv.pendAss + cv.pendCx ? `<div class="det">${cv.pendAss ? cv.pendAss + ' assinatura(s)' : ''}${cv.pendAss && cv.pendCx ? ' e ' : ''}${cv.pendCx ? cv.pendCx + ' caixinha(s)' : ''} sem classificação (classificar na planilha).</div>` : ''}
-      <div class="botoes"><button class="btn pri" id="btCancelar">Fechar</button></div></div>`;
+      ${cv.pendAss + cv.pendCx ? `<div class="det">${cv.pendAss ? cv.pendAss + ' assinatura(s)' : ''}${cv.pendAss && cv.pendCx ? ' e ' : ''}${cv.pendCx ? cv.pendCx + ' caixinha(s)' : ''} sem classificação.</div>` : ''}
+      <div class="botoes">${cv.pendAss + cv.pendCx ? '<button class="btn" id="btCvClass">Classificar</button>' : ''}<button class="btn pri" id="btCancelar">Fechar</button></div></div>`;
     d.showModal(); $('#btCancelar', d).onclick = () => d.close();
+    // item 33 · a classificação já existe no app (Análises › Custo de vida): o botão leva para lá
+    const bc = $('#btCvClass', d); if (bc) bc.onclick = () => { d.close(); E.aba = 'cv'; render(); rolarTopo(); };
   }
 
   // ---------- Lançamentos ----------
