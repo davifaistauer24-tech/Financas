@@ -14,7 +14,6 @@
   const somaDias = (iso, n) => new Date(Date.UTC(+iso.slice(0, 4), +iso.slice(5, 7) - 1, +iso.slice(8, 10) + n)).toISOString().slice(0, 10);
   const somaMes = (k, n) => { let a = +k.slice(0, 4), m = +k.slice(5, 7) - 1 + n; a += Math.floor(m / 12); m = ((m % 12) + 12) % 12; return a + '-' + String(m + 1).padStart(2, '0'); };
   const ehParcela = (d) => /\(\s*\d{1,3}\s*\/\s*\d{1,3}\s*\)/.test(String(d || ''));
-  const pagoPorCaixinha = (obs) => /caixinha\s*:/i.test(String(obs || ''));
   const tagPlanejado = (obs) => { const m = String(obs || '').match(/planejado\s*:\s*(\d+)/i); return m ? +m[1] : 0; };
   const rs = (v) => (v < 0 ? '−R$ ' : 'R$ ') + Math.abs(v).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   const ddmm = (iso) => iso.slice(8, 10) + '/' + iso.slice(5, 7);
@@ -65,7 +64,7 @@
       const tags = [];
       if (eqi(String(g.forma).trim(), 'Assinatura')) tags.push('assinatura');
       if (parcela) tags.push('parcela');
-      if (pagoPorCaixinha(obs)) tags.push('caixinha');
+      if (String(g.cx || '').trim()) tags.push('caixinha');
       if (+g.valor < 0) tags.push('estorno');
       const x = { id: String(g.idCartao).trim(), lin, data: g.data, desc, valor: r2(+g.valor), card, obs, parcela, tag: tags.join(' · '), pago: 0, snap: r2(+g.valor), temAloc: false };
       idx[x.id] = compras.length; compras.push(x);
@@ -270,6 +269,11 @@
       if (!v || mesDe(g.data) !== mh) return;
       if (forma === 'Reserva' || forma === 'Investimento') {
         if (!obs.includes('transferido em')) t.push({ data: g.data, pri: 1, val: v, txt: ddmm(g.data) + ' ' + desc + ' ' + rs(Math.abs(v)) + (v > 0 ? ': ainda não saiu da conta' : ': ainda não entrou na conta') });
+      }
+      if (String(g.cx || '').trim() && v > 0 && forma !== 'Reserva' && forma !== 'Investimento' && forma !== 'Assinatura') {   // pago com caixinha: o resgate dela
+        t.push({ data: g.data, pri: 1, val: -v, txt: ddmm(g.data) + ' Resgate: ' + String(g.cx).trim() + ' (' + desc + ') ' + rs(v) + ': ainda não entrou na conta' });
+      }
+      if (forma === 'Reserva' || forma === 'Investimento') { /* acima */
       } else if ((forma === 'PIX' || forma === 'Dinheiro') && tagPlanejado(obs) === 0) {
         if (g.data > hoje) t.push({ data: g.data, pri: 2, val: -v, txt: ddmm(g.data) + ' ' + desc + ' ' + rs(v) + ': já saiu antes da data' });
         else if (g.data >= limPix) t.push({ data: g.data, pri: 3, val: v, txt: ddmm(g.data) + ' ' + desc + ' ' + rs(v) + ': ainda não saiu da conta' });

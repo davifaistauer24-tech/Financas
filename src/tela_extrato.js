@@ -23,8 +23,8 @@
     if (base.tipo === 'Aporte' || base.tipo === 'Resgate') return 'invest';
     if (base.tipo === 'Caixinha' || base.tipo === 'Resgate de caixinha') return 'caixa';
     if (base.tipo === 'Assinatura') return 'assin';
+    if (base.pagoCx) return 'pagocx';                         // pago com caixinha vence parcela (Motor.natureza)
     if (base.parcela) return 'parcela';
-    if (base.pagoCx) return 'pagocx';
     return 'consumo';
   }
   // Observação sem os códigos que o app/planilha escreve (parc:, grupo:, planejado:, caixinha:, cobre:).
@@ -47,7 +47,7 @@
     const prec = tp === 'consumo' || tp === 'pagocx' || tp === 'parcela' ? (nat === 'Essencial' ? '<span class="ex-pl ess" title="Precisava: sim">essencial</span>' : nat === 'Escolha' ? '<span class="ex-pl esc" title="Precisava: não">escolha</span>' : nat === 'Pendente' ? '<span class="ex-pl pend" title="Sem resposta em Precisava?">precisava?</span>' : '') : '';
     const grupo = it.grupo && (tp === 'consumo' || tp === 'pagocx' || tp === 'parcela') ? `<span class="ex-pl gr">${esc(it.grupo)}</span>` : '';
     const forma = g.forma || 'Dinheiro';
-    const cxNome = tp === 'pagocx' ? root.Motor.caixinhaQuePagou(g.obs) : '';
+    const cxNome = tp === 'pagocx' ? root.Motor.caixinhaQuePagou(g) : '';
     const sub = [forma, cxNome ? 'caixinha ' + cxNome : '', obsLimpa(g.obs)].filter(Boolean).join(' · ');
     const rot = tp === 'invest' ? (saida ? 'resgate' : 'aporte') : tp === 'caixa' ? (saida ? 'resgate' : 'aporte') : '';
     const st = prev ? '<span class="ex-st prev">previsto</span>' : fut && visao === 'tipo' ? '<span class="ex-st fut">agendado</span>' : '';

@@ -1755,7 +1755,7 @@ nav.abas .nb { position: absolute; top: -2px; right: 8px; min-width: 17px; heigh
 <dialog id="dlg"></dialog>
 <script>
 window.addEventListener('DOMContentLoaded', function () {
-window.VERSAO_APP = 'v0.50 · 14/12 01:49';
+window.VERSAO_APP = 'v0.50 · 14/12 02:09';
 // Ferramentas comuns dos gráficos do app: curva suave, linha vertical que segue o mouse/dedo com os valores,
 // dica flutuante (data-tip) e animações de entrada. Sem dependência do resto do app.
 (function (root) {
@@ -1843,7 +1843,8 @@ window.VERSAO_APP = 'v0.50 · 14/12 01:49';
       lei.classList.remove('ocioso'); lei.innerHTML = inf.html;
       if (flut) { dica.innerHTML = inf.html; dica.hidden = false; alvo.classList.add('lendo'); posicionar(inf.x, i); }
     };
-    alvo.onpointermove = move; alvo.onpointerdown = move; alvo.onpointerleave = esconde; alvo.onpointercancel = esconde;
+    // no toque o pointerleave vem logo depois de soltar o dedo: a leitura fica até o próximo toque (só o mouse esconde ao sair)
+    alvo.onpointermove = move; alvo.onpointerdown = move; alvo.onpointerleave = (ev) => { if (!ev.pointerType || ev.pointerType === 'mouse') esconde(); }; alvo.onpointercancel = esconde;
   }
 
   // ---------- dica flutuante: qualquer elemento (HTML ou SVG) com data-tip ----------
@@ -1857,13 +1858,20 @@ window.VERSAO_APP = 'v0.50 · 14/12 01:49';
       if (x + w > vw - 6) x = ev.clientX - w - 14; if (y < 6) y = ev.clientY + 20;
       tipEl.style.left = Math.max(4, x) + 'px'; tipEl.style.top = Math.max(4, y) + 'px';
     };
+    const mostra = (t, ev) => { if (tipEl.dataset.de !== t.getAttribute('data-tip')) { tipEl.dataset.de = t.getAttribute('data-tip'); tipEl.innerHTML = t.getAttribute('data-tip'); } tipEl.hidden = false; pos(ev); };
+    const alvoDe = (ev) => (ev.target && ev.target.closest ? ev.target.closest('[data-tip]') : null);
     document.addEventListener('pointermove', (ev) => {
-      const t = ev.target && ev.target.closest ? ev.target.closest('[data-tip]') : null;
-      if (!t) { tipEl.hidden = true; return; }
-      if (tipEl.dataset.de !== t.getAttribute('data-tip')) { tipEl.dataset.de = t.getAttribute('data-tip'); tipEl.innerHTML = t.getAttribute('data-tip'); }
-      tipEl.hidden = false; pos(ev);
+      if (ev.pointerType && ev.pointerType !== 'mouse') return;
+      const t = alvoDe(ev); if (!t) { tipEl.hidden = true; return; }
+      mostra(t, ev);
     }, { passive: true });
-    document.addEventListener('pointerleave', () => { tipEl.hidden = true; }, true);
+    // toque: tocar num elemento com dica abre a dica ali; tocar fora (ou rolar) fecha
+    document.addEventListener('pointerup', (ev) => {
+      if (!ev.pointerType || ev.pointerType === 'mouse') return;
+      const t = alvoDe(ev); if (!t) { tipEl.hidden = true; return; }
+      mostra(t, ev);
+    }, { passive: true });
+    document.addEventListener('pointerleave', (ev) => { if (!ev.pointerType || ev.pointerType === 'mouse') tipEl.hidden = true; }, true);
     document.addEventListener('scroll', () => { tipEl.hidden = true; }, { passive: true, capture: true });
   }
 
@@ -2551,7 +2559,6 @@ window.VERSAO_APP = 'v0.50 · 14/12 01:49';
   const somaDias = (iso, n) => new Date(Date.UTC(+iso.slice(0, 4), +iso.slice(5, 7) - 1, +iso.slice(8, 10) + n)).toISOString().slice(0, 10);
   const somaMes = (k, n) => { let a = +k.slice(0, 4), m = +k.slice(5, 7) - 1 + n; a += Math.floor(m / 12); m = ((m % 12) + 12) % 12; return a + '-' + String(m + 1).padStart(2, '0'); };
   const ehParcela = (d) => /\(\s*\d{1,3}\s*\/\s*\d{1,3}\s*\)/.test(String(d || ''));
-  const pagoPorCaixinha = (obs) => /caixinha\s*:/i.test(String(obs || ''));
   const tagPlanejado = (obs) => { const m = String(obs || '').match(/planejado\s*:\s*(\d+)/i); return m ? +m[1] : 0; };
   const rs = (v) => (v < 0 ? '−R$ ' : 'R$ ') + Math.abs(v).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   const ddmm = (iso) => iso.slice(8, 10) + '/' + iso.slice(5, 7);
@@ -2602,7 +2609,7 @@ window.VERSAO_APP = 'v0.50 · 14/12 01:49';
       const tags = [];
       if (eqi(String(g.forma).trim(), 'Assinatura')) tags.push('assinatura');
       if (parcela) tags.push('parcela');
-      if (pagoPorCaixinha(obs)) tags.push('caixinha');
+      if (String(g.cx || '').trim()) tags.push('caixinha');
       if (+g.valor < 0) tags.push('estorno');
       const x = { id: String(g.idCartao).trim(), lin, data: g.data, desc, valor: r2(+g.valor), card, obs, parcela, tag: tags.join(' · '), pago: 0, snap: r2(+g.valor), temAloc: false };
       idx[x.id] = compras.length; compras.push(x);
@@ -2807,6 +2814,11 @@ window.VERSAO_APP = 'v0.50 · 14/12 01:49';
       if (!v || mesDe(g.data) !== mh) return;
       if (forma === 'Reserva' || forma === 'Investimento') {
         if (!obs.includes('transferido em')) t.push({ data: g.data, pri: 1, val: v, txt: ddmm(g.data) + ' ' + desc + ' ' + rs(Math.abs(v)) + (v > 0 ? ': ainda não saiu da conta' : ': ainda não entrou na conta') });
+      }
+      if (String(g.cx || '').trim() && v > 0 && forma !== 'Reserva' && forma !== 'Investimento' && forma !== 'Assinatura') {   // pago com caixinha: o resgate dela
+        t.push({ data: g.data, pri: 1, val: -v, txt: ddmm(g.data) + ' Resgate: ' + String(g.cx).trim() + ' (' + desc + ') ' + rs(v) + ': ainda não entrou na conta' });
+      }
+      if (forma === 'Reserva' || forma === 'Investimento') { /* acima */
       } else if ((forma === 'PIX' || forma === 'Dinheiro') && tagPlanejado(obs) === 0) {
         if (g.data > hoje) t.push({ data: g.data, pri: 2, val: -v, txt: ddmm(g.data) + ' ' + desc + ' ' + rs(v) + ': já saiu antes da data' });
         else if (g.data >= limPix) t.push({ data: g.data, pri: 3, val: v, txt: ddmm(g.data) + ' ' + desc + ' ' + rs(v) + ': ainda não saiu da conta' });
@@ -2930,14 +2942,8 @@ window.VERSAO_APP = 'v0.50 · 14/12 01:49';
   }
   const RE_PARC = /\(\s*\d{1,3}\s*\/\s*\d{1,3}\s*\)/;
   const ehParcela = (d) => RE_PARC.test(d || '');
-  function caixinhaQuePagou(obs) {
-    const s = String(obs || '');
-    const p = s.toLowerCase().indexOf('caixinha:');
-    if (p < 0) return '';
-    let b = s.slice(p + 9);
-    for (const sep of ['\r', '\n', ';']) { const c = b.indexOf(sep); if (c >= 0) b = b.slice(0, c); }
-    return b.trim();
-  }
+  // Caixinha que pagou o gasto: campo próprio "cx" (v0.39). A marca "caixinha:" nas Observações é de antes e vira campo na migração.
+  const caixinhaQuePagou = (g) => (g && typeof g === 'object' ? String(g.cx || '').trim() : '');
   function tagPlanejado(obs) {
     const s = String(obs || '');
     const p = s.toLowerCase().indexOf('planejado:');
@@ -2958,20 +2964,30 @@ window.VERSAO_APP = 'v0.50 · 14/12 01:49';
 
   // ---------- Base (ModuloBase) ----------
   function montarBase(dados, hoje) {
-    const g = (dados.gastos || []).map((x, idx) => {
+    const gastos = dados.gastos || [];
+    const linhaBase = (x, idx) => {
       const ok = /^\d{4}-\d{2}-\d{2}$/.test(x.data || '') && String(x.desc || '').trim() !== '';
       const forma = String(x.forma || '').trim();
       const tipo = tipoMovimento(forma, x.valor);
       const parcela = ehParcela(x.desc);
-      const pagoCx = x.obs ? caixinhaQuePagou(x.obs) !== '' : false;
+      const cx = tipo === 'Consumo' ? caixinhaQuePagou(x) : '';
+      const pagoCx = cx !== '';
       const planId = x.obs ? tagPlanejado(x.obs) : 0;
       let status = 0;
       if (planId > 0) status = 2; else if (ok) status = x.data > hoje ? 1 : 0;
       return {
         idx, ok, data: x.data, mes: ok ? mesDe(x.data) : '', desc: x.desc || '', valor: +x.valor || 0,
-        precisava: String(x.precisava || '').trim(), forma, obs: x.obs || '', tipo, parcela, pagoCx, planId, status,
+        precisava: String(x.precisava || '').trim(), forma, obs: x.obs || '', tipo, parcela, pagoCx, cx, planId, status,
         natureza: natureza(tipo, parcela, pagoCx, x.precisava),
       };
+    };
+    const g = gastos.map(linhaBase);
+    // Gasto pago com caixinha: o dinheiro sai da caixinha no dia do gasto. Vira uma linha "Resgate: <caixinha>" só nas contas
+    // (não é gravada; idx depois das linhas reais, "de" = linha do gasto), para o fluxo das caixinhas ficar igual ao de antes.
+    g.slice().forEach((b) => {
+      if (!b.ok || !b.pagoCx || !(b.valor > 0)) return;
+      const v = linhaBase({ data: b.data, desc: 'Resgate: ' + b.cx, valor: -b.valor, precisava: '—', forma: 'Reserva', obs: '' }, g.length);
+      v.virtual = true; v.de = b.idx; g.push(v);
     });
     const r = (dados.renda || []).map((x) => ({
       ok: /^\d{4}-\d{2}-\d{2}$/.test(x.data || ''), data: x.data, mes: (x.data || '').slice(0, 7),
@@ -3126,31 +3142,10 @@ window.VERSAO_APP = 'v0.50 · 14/12 01:49';
     return res;
   }
 
-  // ---------- Resgates que cobrem gasto pago por caixinha ----------
-  function nomeDoResgate(desc) {
-    let s = String(desc || '').trim();
-    const l = s.toLowerCase();
-    if (l.startsWith('resgate:')) s = s.slice(8);
-    else if (l.startsWith('resgate caixinha ')) s = s.slice(17);
-    else if (l.startsWith('resgate ')) s = s.slice(8);
-    return s.trim();
-  }
+  // Dinheiro que saiu da caixinha para pagar gasto: entra como resgate e não é renda do mês (anula o resgate na cascata)
   function neutroCaixinhaPorMes(base) {
-    const d = {}, cobre = {}, semCobre = {}, gastosCx = {};
-    base.g.forEach((b) => {
-      if (!b.ok) return;
-      if (b.tipo === 'Resgate de caixinha') {
-        const k = b.mes + '|' + nomeDoResgate(b.desc).toLowerCase();
-        if (b.obs.toLowerCase().includes('cobre:')) add(cobre, k, Math.abs(b.valor)); else add(semCobre, k, Math.abs(b.valor));
-      } else if (b.tipo === 'Consumo' && caixinhaQuePagou(b.obs) !== '' && !ehParcela(b.desc)) {
-        add(gastosCx, b.mes + '|' + caixinhaQuePagou(b.obs).toLowerCase(), b.valor);
-      }
-    });
-    Object.keys(cobre).forEach((k) => add(d, k.split('|')[0], cobre[k]));
-    Object.keys(semCobre).forEach((k) => {
-      let n = val(gastosCx, k) - val(cobre, k);
-      if (n > 0) { if (n > semCobre[k]) n = semCobre[k]; add(d, k.split('|')[0], n); }
-    });
+    const d = {};
+    base.g.forEach((b) => { if (b.ok && b.virtual) add(d, b.mes, Math.abs(b.valor)); });
     return d;
   }
 
@@ -3180,7 +3175,7 @@ window.VERSAO_APP = 'v0.50 · 14/12 01:49';
         add(obrig, ch, b.valor);
         linha(ch, b.desc, b.valor, b.precisava, forma, b.data, b.idx);
         if (tipo === 'Assinatura' && naFaturaAteHoje(b.data)) add(assinatura, ch, b.valor);
-      } else if (b.pagoCx && !b.parcela) {
+      } else if (b.pagoCx) {                                   // pago com caixinha (parcela também): fora do orçamento
         linha(ch, b.desc, b.valor, b.precisava, forma, b.data, b.idx);
       } else {
         const g = { data: b.data, valor: b.valor, prec: b.precisava, origem: b.idx, transbordo: false };
@@ -3276,12 +3271,12 @@ window.VERSAO_APP = 'v0.50 · 14/12 01:49';
     const distribuicao = resultados.map((x) => {
       const b = base.g[x.origem];
       const tipo = tipoMovimento(x.forma, x.valor);
-      return { ...x, tipo, orcamento: natureza(tipo, ehParcela(b.desc), caixinhaQuePagou(b.obs) !== '' && tipo === 'Consumo', x.prec) };
+      return { ...x, tipo, orcamento: natureza(tipo, ehParcela(b.desc), b.pagoCx && tipo === 'Consumo', x.prec) };
     });
 
     // Painel mensal
     const parcMes = {};
-    base.g.forEach((b) => { if (b.ok && b.parcela && b.tipo === 'Consumo') add(parcMes, b.mes, b.valor); });
+    base.g.forEach((b) => { if (b.ok && b.parcela && !b.pagoCx && b.tipo === 'Consumo') add(parcMes, b.mes, b.valor); });
     const painel = Object.keys(gastoMes).sort().map((k) => {
       const rd = val(rendaFinal, k), ob = val(obrig, k), st = val(saldoCarregado, k);
       const aj = val(ajuste, k), gs = val(gastoMes, k), gn = val(ganho, k);
@@ -3379,7 +3374,7 @@ window.VERSAO_APP = 'v0.50 · 14/12 01:49';
     let mesMin = '';
     res.base.g.forEach((b) => {
       if (!b.ok || b.tipo !== 'Consumo') return;
-      if (b.parcela) add(parcelas, b.mes, b.valor);
+      if (b.parcela && !b.pagoCx) add(parcelas, b.mes, b.valor);
       else if (consumoRitmo(b, hoje)) add(varRitmo, b.data, b.valor);
       if (!mesMin || b.mes < mesMin) mesMin = b.mes;
     });
@@ -3712,9 +3707,11 @@ window.VERSAO_APP = 'v0.50 · 14/12 01:49';
     res.base.g.forEach((b) => {
       if (!b.ok) return;
       if (b.tipo === 'Consumo') {
-        if (b.parcela) { if (sel[b.mes]) R.parcHist += b.valor; if (fut[b.mes]) R.parcFut += b.valor; }
+        const clCx = b.cx ? cxCl[norm(b.cx)] || '' : '';
+        if (clCx === 'Gasto essencial' || clCx === 'Gasto escolha') { /* já conta no aporte da caixinha */ }
+        else if (b.parcela) { if (sel[b.mes]) R.parcHist += b.valor; if (fut[b.mes]) R.parcFut += b.valor; }
         else if (sel[b.mes] && b.status !== 2) {
-          const cx = caixinhaQuePagou(b.obs), cl = cx ? cxCl[norm(cx)] || '' : '';
+          const cx = b.cx, cl = cx ? cxCl[norm(cx)] || '' : '';
           if (cl !== 'Gasto essencial' && cl !== 'Gasto escolha') {
             const p = norm(b.precisava);
             if (p === 'sim') R.consEss += b.valor; else if (p === 'nao') R.consEsc += b.valor; else R.consPend += b.valor;
@@ -3751,8 +3748,8 @@ window.VERSAO_APP = 'v0.50 · 14/12 01:49';
       if (b.tipo === 'Aporte' || b.tipo === 'Resgate') investido += b.valor;
       if (b.tipo === 'Caixinha' || b.tipo === 'Resgate de caixinha') caixinhas += b.valor;
       if (b.tipo === 'Assinatura') assin += b.valor;
-      if (b.tipo === 'Consumo' && b.parcela) parcelasM += b.valor;
-      if (b.tipo === 'Consumo' && b.pagoCx && !b.parcela) pagoCx += b.valor;
+      if (b.tipo === 'Consumo' && b.parcela && !b.pagoCx) parcelasM += b.valor;
+      if (b.tipo === 'Consumo' && b.pagoCx) pagoCx += b.valor;
       if (consumoReal(b, hoje)) cReal += b.valor;
       else if (consumoRitmo(b, hoje)) { if (b.status === 1) cAgendado += b.valor; else cPrevisto += b.valor; }
       add(porNat, b.natureza, b.valor);
@@ -3809,6 +3806,9 @@ window.VERSAO_APP = 'v0.50 · 14/12 01:49';
         if (prefixoCaixinha(x.desc) !== ch || !(+x.valor)) return;
         movs.push({ data: dataTransferida(x.obs) || x.data, v: +x.valor });
       });
+      (dados.gastos || []).forEach((x) => {                     // gasto pago com esta caixinha
+        if (/^\d{4}-\d{2}-\d{2}$/.test(x.data || '') && +x.valor > 0 && chaveTxt(caixinhaQuePagou(x)) === ch && tipoMovimento(x.forma, +x.valor) === 'Consumo') movs.push({ data: x.data, v: -x.valor });
+      });
       (dados.caixinhasSaldo || []).forEach((x) => { if (chaveTxt(x.caixinha) === ch && +x.valor) movs.push({ data: x.data, v: +x.valor }); });
       movs.forEach((m) => { if (m.data > d0 && m.data <= hoje) s += m.v; });
       total += s; nomes.push(c.nome);
@@ -3822,7 +3822,7 @@ window.VERSAO_APP = 'v0.50 · 14/12 01:49';
     let consumoLanc = 0, futuro = 0, assin = 0, rendaF = 0, ganhosF = 0;
     res.base.g.forEach((b) => {
       if (!b.ok || b.mes !== mes) return;
-      if (b.tipo === 'Consumo' && !(b.pagoCx && !b.parcela)) consumoLanc += b.valor;
+      if (b.tipo === 'Consumo' && !b.pagoCx) consumoLanc += b.valor;
       if (b.data > hoje && !b.parcela && (b.forma === 'PIX' || b.forma === 'Dinheiro' || b.forma.slice(0, 6) === 'Cartão')) futuro += b.valor;
       if (b.forma === 'Assinatura' && b.data > hoje) assin += b.valor;
     });
@@ -4210,7 +4210,7 @@ window.VERSAO_APP = 'v0.50 · 14/12 01:49';
           case 'Aporte': invAp[m] += v; break;
           case 'Resgate': invRes[m] += v; break;
           case 'Caixinha': case 'Resgate de caixinha': cxLanc[m] += v; break;
-          case 'Consumo': if (b.parcela) parc[m] += v; else if (b.pagoCx) pagoCxFut[m] += v; else varLanc[m] += v; break;
+          case 'Consumo': if (b.pagoCx) pagoCxFut[m] += v; else if (b.parcela) parc[m] += v; else varLanc[m] += v; break;
           default:
         }
       }
@@ -6294,6 +6294,11 @@ window.VERSAO_APP = 'v0.50 · 14/12 01:49';
       if (dt) { d = dt; marcado = true; }
       (mov[ch] = mov[ch] || []).push({ d, v, mes: x.data.slice(0, 7), marcado, avulso: v > 0 && obsAvulso(x.obs) });
     });
+    (dados.gastos || []).forEach((x) => {                          // gasto pago com a caixinha: sai dela no dia do gasto
+      if (!podeCx(x) || !caixinhaQuePagou(x)) return;
+      const ch = chave(caixinhaQuePagou(x));
+      (mov[ch] = mov[ch] || []).push({ d: x.data, v: -(+x.valor), mes: x.data.slice(0, 7), marcado: false, avulso: false, pago: true });
+    });
     (dados.caixinhasSaldo || []).forEach((x) => {
       if (!/^\d{4}-\d{2}-\d{2}$/.test(x.data || '')) return;
       const ch = chave(x.caixinha), v = +x.valor || 0;
@@ -6748,6 +6753,7 @@ window.VERSAO_APP = 'v0.50 · 14/12 01:49';
     cadastro(S, it).nome = novo;
     (dados.caixinhasPct || []).forEach((x) => { if (eqTxt(x.nome, antigo)) x.nome = novo; });
     dados.gastos.forEach((x) => { if (eqTxt(x.forma, 'Reserva') && caixinhaDoTexto(x.desc) === it.chave) x.desc = ((+x.valor || 0) < 0 ? 'Resgate: ' : 'Caixinha: ') + novo; });
+    dados.gastos.forEach((x) => { if (x.cx && chave(x.cx) === it.chave) x.cx = novo; });
     [dados.caixinhasDela, dados.caixinhasSaidas].forEach((l) => (l || []).forEach((x) => { if (chave(x.caixinha) === it.chave) x.caixinha = novo; }));
     (dados.caixinhasSaldo || []).forEach((x) => { if (chave(x.caixinha) === it.chave) x.caixinha = novo; });
     return true;
@@ -6796,107 +6802,156 @@ window.VERSAO_APP = 'v0.50 · 14/12 01:49';
     return n;
   }
 
-  // ---------- gasto pago por caixinha (ModuloPagoCaixinha + frm_NovoGasto "Da caixinha") ----------
-  const caixinhaQuePagou = (obs) => {
+  // ---------- gasto pago por caixinha (v0.39: campo próprio "cx" no gasto) ----------
+  // O gasto guarda o nome da caixinha que o pagou em g.cx (a linha inteira saiu dela; pagou só uma parte = duas linhas).
+  // O saldo da caixinha desconta o gasto no dia dele; o motor monta o "Resgate" sozinho, nada a mais é gravado.
+  const okData = (x) => /^\d{4}-\d{2}-\d{2}$/.test(x.data || '');
+  const ehConsumo = (forma) => !['investimento', 'reserva', 'assinatura'].includes(norm(forma));
+  const podeCx = (g) => !!g && okData(g) && (+g.valor || 0) > 0 && ehConsumo(g.forma);
+  const Mo = () => (typeof module !== 'undefined' && module.exports ? require('./engine.js') : root.Motor);
+  const caixinhaQuePagou = (g) => Mo().caixinhaQuePagou(g);           // uma só regra (engine.js)
+  const nomeCadastro = (dados, nome) => { const c = (dados.caixinhas || []).find((x) => chave(x.nome) === chave(nome)); return c ? String(c.nome).trim() : String(nome || '').trim(); };
+  // marca antiga "caixinha: <nome>" nas Observações (planilha e app até a v0.38)
+  const marcaNaObs = (obs) => {
     const s = String(obs || ''), p = s.toLowerCase().indexOf('caixinha:');
     if (p < 0) return '';
     let b = s.slice(p + 9);
     for (const sep of ['\r', '\n', ';']) { const c = b.indexOf(sep); if (c >= 0) b = b.slice(0, c); }
     return b.trim();
   };
-  // Grava a compra normal e o "Resgate: <nome>" (Reserva, negativo) no mesmo dia: só a parte da caixinha leva "caixinha: <nome>" (sai das 5 linhas e se anula com o resgate)
+  const semCodigo = (obs, re) => String(obs || '').replace(re, '').replace(/^\s*;\s*/, '').replace(/;\s*$/, '').trim();
+  const tirarMarcaObs = (obs) => semCodigo(obs, /(^|;\s*)caixinha:[^;\r\n]*/i);
+  const textoCobre = (obs) => { const m = String(obs || '').match(/cobre:\s*([^;\r\n]*)/i); return m ? m[1].trim() : null; };
+  const tirarCobre = (obs) => semCodigo(obs, /(^|;\s*)cobre:[^;\r\n]*/i);
+
+  // Separa o gasto: vCx fica com a caixinha (g.cx), o resto vira outra linha sem caixinha. Devolve o valor da caixinha.
+  function separar(dados, g, nome, valorCx) {
+    const total = +g.valor || 0, vCx = r2(Math.min(Math.abs(+valorCx || 0), total));
+    if (!(vCx > 0)) return 0;
+    const resto = r2(total - vCx);
+    if (resto >= 0.01) { const r = { ...g, valor: resto }; delete r.cx; dados.gastos.push(r); }
+    g.valor = vCx; g.cx = nome;
+    return vCx;
+  }
+
+  // Migração (roda sozinha ao abrir): marca nas Observações vira o campo; o "Resgate" com "cobre:" que pagava o gasto some
+  // (o gasto já desconta); resgate sem gasto da caixinha fica como resgate de verdade. Só na 1ª vez (dados.cxCampo), os resgates
+  // sem "cobre:" que cobriam gasto marcado também somem, como a planilha contava. Devolve o resumo, ou null se nada mudou.
+  function migrarPagosCx(dados) {
+    const g = dados.gastos || [], R = { marcados: 0, resgates: 0, separados: 0, soltos: 0 }, fora = new Set(), usado = new Set(), eraCobre = new Set();
+    // 1. marca -> campo
+    g.slice().forEach((x) => {
+      const m = marcaNaObs(x.obs); if (!m) return;
+      if (!podeCx(x)) return;                                       // reembolso etc.: a marca fica nas Observações, como estava
+      if (!caixinhaQuePagou(x)) { x.cx = nomeCadastro(dados, m); R.marcados++; }
+      x.obs = tirarMarcaObs(x.obs);
+    });
+    const resgates = g.filter((x) => okData(x) && eqTxt(x.forma, 'Reserva') && (+x.valor || 0) < 0 && caixinhaDoTexto(x.desc));
+    const JAN = 31;
+    const pagosDe = (ch, d) => g.filter((y) => !fora.has(y) && !usado.has(y) && podeCx(y) && chave(caixinhaQuePagou(y)) === ch && Math.abs(dn(y.data) - d) <= JAN)
+      .sort((a, b) => Math.abs(dn(a.data) - d) - Math.abs(dn(b.data) - d));
+    // gasto y pagou (parte de) o resgate r: some o que casou; o resto do resgate fica como resgate de verdade
+    const casar = (r, y) => {
+      const vr = -(+r.valor), vy = +y.valor;
+      if (vy > vr + 0.004) { separar(dados, y, y.cx, vr); R.separados++; }
+      usado.add(y);
+      const sobra = r2(vr - Math.min(vr, +y.valor));
+      if (sobra >= 0.01) { r.valor = -sobra; r.obs = tirarCobre(r.obs); R.soltos++; } else { fora.add(r); R.resgates++; }
+    };
+    // 2. resgates com "cobre:"
+    resgates.forEach((r) => {
+      const cobre = textoCobre(r.obs); if (cobre === null) return;
+      eraCobre.add(r);
+      const ch = caixinhaDoTexto(r.desc), d = dn(r.data), vr = -(+r.valor), dc = chave(cobre);
+      const l = pagosDe(ch, d);
+      let y = l.find((z) => chave(z.desc) === dc && Math.abs(+z.valor - vr) < 0.01) || l.find((z) => chave(z.desc) === dc) || l.find((z) => Math.abs(+z.valor - vr) < 0.01);
+      if (!y) {                                                      // gasto sem marca, mas o resgate diz qual é: marca
+        y = g.filter((z) => !fora.has(z) && !usado.has(z) && podeCx(z) && !caixinhaQuePagou(z) && chave(z.desc) === dc && Math.abs(dn(z.data) - d) <= JAN)
+          .sort((a, b) => Math.abs(dn(a.data) - d) - Math.abs(dn(b.data) - d))[0];
+        if (y) { y.cx = nomeCadastro(dados, ch); R.marcados++; }
+      }
+      if (y) casar(r, y); else { r.obs = tirarCobre(r.obs); R.soltos++; }
+    });
+    // 3. 1ª vez: resgates sem "cobre:" que cobriam gasto marcado (pelo valor; senão, gastos que somam até o valor dele)
+    if (!dados.cxCampo) {
+      resgates.forEach((r) => {
+        if (fora.has(r) || eraCobre.has(r)) return;
+        const ch = caixinhaDoTexto(r.desc), d = dn(r.data), l = pagosDe(ch, d);
+        if (!l.length) return;
+        const exato = l.find((z) => Math.abs(+z.valor + (+r.valor)) < 0.01);
+        if (exato) { casar(r, exato); return; }
+        let falta = -(+r.valor);
+        for (const y of l) { if (+y.valor <= falta + 0.004) { usado.add(y); falta = r2(falta - +y.valor); } if (falta < 0.01) break; }
+        if (falta < 0.01) { fora.add(r); R.resgates++; } else if (falta < -(+r.valor) - 0.004) { r.valor = -falta; R.soltos++; }
+      });
+    }
+    const mudou = R.marcados || R.resgates || R.separados || R.soltos || !dados.cxCampo;
+    if (fora.size) dados.gastos = g.filter((x) => !fora.has(x));
+    dados.cxCampo = 1;
+    if (!mudou) return null;
+    ordenaGastos(dados);
+    return R;
+  }
+
+  // Novo gasto "Da caixinha" (tela da caixinha): a parte dela leva o campo, o resto é compra normal
   function gastoDaCaixinha(S, it, f) {      // f = { data, desc, valorTotal, valorCx, forma, precisava, obs }
-    const dados = S.dados, total = Math.abs(+f.valorTotal || 0), vCx = Math.min(Math.abs(+f.valorCx || 0), total);
-    if (!(vCx > 0) || !f.desc) return false;
-    const resto = r2(total - vCx), obsU = String(f.obs || '').trim();
-    dados.gastos.push({ data: f.data, desc: f.desc, valor: r2(vCx), precisava: f.precisava || '', forma: f.forma, obs: 'caixinha: ' + it.nome + (obsU ? '; ' + obsU : ''), idCartao: '' });
-    if (resto >= 0.01) dados.gastos.push({ data: f.data, desc: f.desc, valor: resto, precisava: f.precisava || '', forma: f.forma, obs: obsU, idCartao: '' });
-    dados.gastos.push({ data: f.data, desc: 'Resgate: ' + it.nome, valor: -r2(vCx), precisava: '—', forma: 'Reserva', obs: 'cobre: ' + f.desc.trim(), idCartao: '' });
+    const dados = S.dados, total = Math.abs(+f.valorTotal || 0);
+    if (!(total > 0) || !f.desc) return false;
+    const g = { data: f.data, desc: f.desc, valor: r2(total), precisava: f.precisava || '', forma: f.forma, obs: String(f.obs || '').trim(), idCartao: '' };
+    dados.gastos.push(g);
+    if (!separar(dados, g, it.nome, f.valorCx)) { dados.gastos.pop(); return false; }
     ordenaGastos(dados); return true;
   }
-  // Resgates dos últimos 6 meses ainda sem gasto marcado: para cada um, os gastos sem marca do mesmo valor (até 31 dias antes ou depois). Nada é marcado sem confirmar.
-  function sugestoesPagosPorCaixinha(dados, hoje, tipoMov) {
-    const M = 6, JAN = 31, limite = somaMes(hoje.slice(0, 7), -M) + '-01', hojeN = dn(hoje), g = dados.gastos;
+  // Resgates (sem gasto) dos últimos 6 meses e os gastos sem caixinha do mesmo valor (até 31 dias antes ou depois). Nada muda sem confirmar.
+  function sugestoesPagosPorCaixinha(dados, hoje) {
+    const M = 6, JAN = 31, limite = somaMes(hoje.slice(0, 7), -M) + '-01', g = dados.gastos;
     const r = [], semPar = [];
     g.forEach((x, i) => {
-      if (!/^\d{4}-\d{2}-\d{2}$/.test(x.data || '') || !eqTxt(x.forma, 'Reserva') || (+x.valor || 0) >= 0) return;
-      let desc = String(x.desc || '').trim(), nome;
-      const p = desc.indexOf(':');
-      if (p >= 0) nome = desc.slice(p + 1).trim(); else if (desc.toLowerCase().slice(0, 17) === 'resgate caixinha ') nome = desc.slice(17).trim(); else nome = desc;
-      if (!nome || x.data < limite || x.data > hoje) return;
-      const dR = dn(x.data);
-      let ja = 0;
-      g.forEach((y) => { if (/^\d{4}-\d{2}-\d{2}$/.test(y.data || '') && Math.abs(dn(y.data) - dR) <= JAN && chave(caixinhaQuePagou(y.obs)) === chave(nome)) ja += +y.valor || 0; });
-      const falta = -(+x.valor) - ja;
-      if (falta <= 0.009) return;
+      if (!okData(x) || !eqTxt(x.forma, 'Reserva') || (+x.valor || 0) >= 0) return;
+      const ch = caixinhaDoTexto(x.desc); if (!ch || x.data < limite || x.data > hoje) return;
+      const nome = nomeCadastro(dados, ch), falta = -(+x.valor), dR = dn(x.data);
       const cand = [];
-      g.forEach((y, k) => {
-        if (!/^\d{4}-\d{2}-\d{2}$/.test(y.data || '') || Math.abs(dn(y.data) - dR) > JAN || Math.abs((+y.valor || 0) - falta) > 0.009) return;
-        if (tipoMov(y.forma, +y.valor || 0) !== 'Consumo' || caixinhaQuePagou(y.obs) !== '') return;
-        cand.push(k);
-      });
+      g.forEach((y, k) => { if (podeCx(y) && !caixinhaQuePagou(y) && Math.abs(dn(y.data) - dR) <= JAN && Math.abs((+y.valor || 0) - falta) <= 0.009) cand.push(k); });
       if (cand.length) r.push({ resgate: i, nome, falta, data: x.data, candidatos: cand }); else semPar.push({ resgate: i, nome, falta, data: x.data });
     });
     return { sugestoes: r, semPar };
   }
-  // Gastos que saíram da caixinha sem "Resgate" (v0.35): os marcados "caixinha: <nome>" sem resgate que os cubra (pelo "cobre:" ou pelo valor, até 31 dias)
-  // e, para escolher, os gastos de consumo sem marca dos últimos 62 dias. Só lista: nada é gravado sem confirmar.
-  function gastosSemResgate(dados, hoje, tipoMov, nome) {
-    const g = dados.gastos, ch = chave(nome), JAN = 31, limite = dn(hoje) - 62, ok = (x) => /^\d{4}-\d{2}-\d{2}$/.test(x.data || '');
-    const resg = [];
-    g.forEach((x) => { if (ok(x) && eqTxt(x.forma, 'Reserva') && (+x.valor || 0) < 0 && caixinhaDoTexto(x.desc) === ch) resg.push({ v: -(+x.valor), d: dn(x.data), cobre: chave(String(x.obs || '').replace(/^.*cobre:/i, '')), usado: false }); });
-    const marcados = [], livres = [];
-    g.forEach((y, k) => {
-      if (!ok(y) || eqTxt(y.forma, 'Reserva') || !((+y.valor || 0) > 0)) return;
-      const pagou = caixinhaQuePagou(y.obs);
-      if (pagou === '') { if (dn(y.data) >= limite && dn(y.data) <= dn(hoje) && tipoMov(y.forma, +y.valor) === 'Consumo') livres.push(k); return; }
-      if (chave(pagou) !== ch) return;
-      const v = +y.valor, d = dn(y.data), dc = chave(y.desc);
-      let r = resg.find((z) => !z.usado && z.cobre === dc && Math.abs(z.d - d) <= JAN);
-      if (!r) r = resg.find((z) => !z.usado && Math.abs(z.v - v) < 0.01 && Math.abs(z.d - d) <= JAN);
-      if (r) r.usado = true; else marcados.push(k);
-    });
-    return { marcados, livres };
-  }
-  // Grava, para cada gasto escolhido, o "Resgate: <nome>" (Reserva, negativo, mesmo dia) e a marca "caixinha: <nome>" se faltar
-  function lancarResgates(dados, idxs, nome) {
-    const novos = [];
-    idxs.forEach((k) => {
-      const y = dados.gastos[k]; if (!y || !((+y.valor || 0) > 0)) return;
-      if (caixinhaQuePagou(y.obs) === '') marcarPagoPorCaixinha(dados, k, nome);
-      novos.push({ data: y.data, desc: 'Resgate: ' + nome, valor: -r2(+y.valor), precisava: '—', forma: 'Reserva', obs: 'cobre: ' + String(y.desc || '').trim(), idCartao: '' });
-    });
-    novos.forEach((x) => dados.gastos.push(x));
-    if (novos.length) ordenaGastos(dados);
-    return novos.length;
-  }
-  // Gasto já lançado que foi pago com a caixinha (v0.36): a parte da caixinha leva "caixinha: <nome>", o resto vira uma linha normal,
-  // e entra o "Resgate: <nome>" no mesmo dia, igual ao Novo gasto "Da caixinha". Devolve o valor que saiu da caixinha (0 = nada feito).
-  function pagarComCaixinha(dados, idx, nome, valorCx) {
-    const g = dados.gastos[idx]; if (!g || !nome) return 0;
-    const total = +g.valor || 0; if (!(total > 0)) return 0;
-    const vCx = r2(Math.min(Math.abs(+valorCx || 0), total)); if (!(vCx > 0)) return 0;
-    const pagou = caixinhaQuePagou(g.obs);
-    if (pagou && chave(pagou) !== chave(nome)) return 0;
-    const obsSem = String(g.obs || '').replace(/(^|;\s*)caixinha:[^;\r\n]*/i, '').replace(/^\s*;\s*/, '').trim();
-    const resto = r2(total - vCx);
-    if (resto >= 0.01) dados.gastos.push({ ...g, valor: resto, obs: obsSem });
-    g.valor = vCx; g.obs = 'caixinha: ' + nome + (obsSem ? '; ' + obsSem : '');
-    dados.gastos.push({ data: g.data, desc: 'Resgate: ' + nome, valor: -vCx, precisava: '—', forma: 'Reserva', obs: 'cobre: ' + String(g.desc || '').trim(), idCartao: '' });
-    ordenaGastos(dados);
-    return vCx;
-  }
-  function marcarPagoPorCaixinha(dados, idxGasto, nome) {
-    const g = dados.gastos[idxGasto]; if (!g) return false;
-    const obs = String(g.obs || '').trim();
-    g.obs = (obs === '' ? '' : obs + '; ') + 'caixinha: ' + nome;
+  // "Sim" numa sugestão: o gasto passa a ser da caixinha e o resgate some (senão o saldo desconta duas vezes)
+  function trocarResgatePorGasto(dados, iResgate, iGasto, nome) {
+    const r = dados.gastos[iResgate], y = dados.gastos[iGasto];
+    if (!r || !podeCx(y) || caixinhaQuePagou(y)) return false;
+    y.cx = nomeCadastro(dados, nome);
+    const sobra = r2(-(+r.valor) - (+y.valor));
+    if (sobra >= 0.01) r.valor = -sobra; else dados.gastos.splice(iResgate, 1);
     return true;
   }
+  // Gastos de consumo sem caixinha dos últimos 62 dias (para marcar os que saíram da caixinha)
+  function gastosParaMarcar(dados, hoje) {
+    const lim = dn(hoje) - 62, h = dn(hoje), l = [];
+    (dados.gastos || []).forEach((y, k) => { if (podeCx(y) && !caixinhaQuePagou(y) && dn(y.data) >= lim && dn(y.data) <= h) l.push(k); });
+    return l;
+  }
+  // Marca os gastos escolhidos como pagos (inteiros) pela caixinha
+  function marcarPagos(dados, idxs, nome) {
+    let n = 0; nome = nomeCadastro(dados, nome);
+    idxs.forEach((k) => { const y = dados.gastos[k]; if (podeCx(y) && !caixinhaQuePagou(y)) { y.cx = nome; n++; } });
+    return n;
+  }
+  // Editar gasto: põe ou troca a caixinha (vCx < valor separa o resto como compra normal). Devolve o valor que saiu dela (0 = nada feito).
+  function pagarComCaixinha(dados, idx, nome, valorCx) {
+    const g = dados.gastos[idx]; if (!podeCx(g) || !nome) return 0;
+    const v = separar(dados, g, nomeCadastro(dados, nome), valorCx);
+    if (v) ordenaGastos(dados);
+    return v;
+  }
+  function tirarCaixinha(dados, idx) { const g = dados.gastos[idx]; if (!g || !g.cx) return false; delete g.cx; return true; }
+  // Gastos pagos com a caixinha (para a lista "Pagos com a caixinha")
+  const pagosPor = (dados, nome) => (dados.gastos || []).filter((g) => podeCx(g) && chave(caixinhaQuePagou(g)) === chave(nome));
 
   const api = { carregar, opcoes, T_RES, T_CONS, T_SALDO, D_NAO, D_IGUAL, D_PCT, D_FIXO, HOR, DIAS_VELHO, CLASSES_CV, rotuloMes, rs, rs2, pctTexto, tempoTexto, delaTexto, delaCodigo, tipoNormal, caixinhaDoTexto, dataTransferida,
     salvarSaldo, conferirSaldo, salvarMeta, salvarTipo, salvarEmergencia, salvarSoMinha, salvarTaxa, salvarDela, salvarCustoVida, salvarVisual, definirOpcao, definirRendimento, definirTaxa, definirAlvo,
     definirVisaoConsumo, definirPeriodoGastos, guardarAvulso, moverSaldo, adiantarMeu, salvarDelaMes, apagarDelaMes, adicionarSaida, removerSaida, mover, salvarPct, situacaoNome, criar, renomear,
-    desativar, sincronizarAportes, gastoDaCaixinha, sugestoesPagosPorCaixinha, marcarPagoPorCaixinha, gastosSemResgate, lancarResgates, pagarComCaixinha, caixinhaQuePagou, somaMes };
+    desativar, sincronizarAportes, gastoDaCaixinha, sugestoesPagosPorCaixinha, trocarResgatePorGasto, gastosParaMarcar, marcarPagos, pagarComCaixinha, tirarCaixinha, pagosPor, migrarPagosCx, caixinhaQuePagou, podeCx, somaMes };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.Caixinhas = api;
 })(typeof window !== 'undefined' ? window : globalThis);
@@ -6947,7 +7002,7 @@ window.VERSAO_APP = 'v0.50 · 14/12 01:49';
             if (j >= 0) { cxL[j][m] += b.valor; cxLanc[j][m] = true; }
             break;
           }
-          case 'Consumo': if (b.parcela) parc[m] += b.valor; break;
+          case 'Consumo': if (b.parcela && !b.pagoCx) parc[m] += b.valor; break;
           default:
         }
       }
@@ -7192,7 +7247,7 @@ window.VERSAO_APP = 'v0.50 · 14/12 01:49';
   }
   // pílula "Cada compra paga com esta caixinha"
   function comprasDa(C, i) {
-    const l = (C.E.dados.gastos || []).filter((g) => +g.valor > 0 && String(Mo().caixinhaQuePagou(g.obs) || '').toLowerCase() === String(i.nome).toLowerCase()).sort((a, b) => b.data.localeCompare(a.data));
+    const l = X().pagosPor(C.E.dados, i.nome).sort((a, b) => b.data.localeCompare(a.data));
     if (!l.length) return '';
     return `<details style="margin-top:8px"><summary>Compras pagas com ${C.esc(i.nome)} (${l.length}) · ${C.brl(l.reduce((a, g) => a + +g.valor, 0))}</summary><div class="rolar"><table><tr><th>Data</th><th>Descrição</th><th>Valor</th></tr>${l.slice(0, 60).map((g) => `<tr><td>${C.dataBR(g.data)}</td><td>${C.esc(g.desc)}</td><td>${brl2(C, +g.valor)}</td></tr>`).join('')}</table></div></details>`;
   }
@@ -7640,7 +7695,7 @@ window.VERSAO_APP = 'v0.50 · 14/12 01:49';
   }
   function dlgGasto(C, S) {
     const E = C.E, { esc } = C, cands = S.itens.filter((x) => x.tipo !== 'Saldo');
-    dialogo(C, `<form class="form" method="dialog"><h3>Gasto pago por caixinha</h3><p class="det">Grava a compra (a parte da caixinha leva “caixinha: nome”) e um “Resgate: nome” no mesmo dia, que anula a parte da caixinha no orçamento do mês.</p>
+    dialogo(C, `<form class="form" method="dialog"><h3>Gasto pago por caixinha</h3><p class="det">A parte da caixinha sai do saldo dela e fica fora do orçamento do mês. O resto, se houver, é compra normal.</p>
       <label>Caixinha<select name="cx">${cands.map((x) => `<option${x.nome === T(C).sel ? ' selected' : ''}>${esc(x.nome)}</option>`).join('')}</select></label>
       <label>Descrição<input name="desc" required autocomplete="off"></label>
       <div class="lado"><label>Valor total (R$)<input name="vt" inputmode="decimal" required></label><label>Parte da caixinha (R$)<input name="vc" inputmode="decimal" placeholder="vazio = tudo"></label></div>
@@ -7654,46 +7709,42 @@ window.VERSAO_APP = 'v0.50 · 14/12 01:49';
     });
   }
   function dlgPagos(C) {
-    const Cx = X(), { esc } = C, E = C.E, r = Cx.sugestoesPagosPorCaixinha(E.dados, E.hoje, Mo().tipoMovimento);
-    const html = () => {
-      const q = Cx.sugestoesPagosPorCaixinha(E.dados, E.hoje, Mo().tipoMovimento);
-      let h = '<form class="form" method="dialog"><h3>Gasto pago com caixinha</h3><p class="det">Resgates dos últimos 6 meses que ainda não têm gasto marcado. Nada é marcado sem você confirmar: “Sim” grava “caixinha: nome” nas Observações do gasto.</p>';
-      if (!q.sugestoes.length && !q.semPar.length) h += '<p class="det">Nada a marcar: os resgates dos últimos 6 meses já têm gasto marcado.</p>';
-      q.sugestoes.forEach((s) => {
-        h += `<div class="painel"><div class="det">Resgate de “${esc(s.nome)}”: ${brl2(C, s.falta)} em ${C.dataBR(s.data).slice(0, 5)}. Este gasto foi pago com ele?</div>` + s.candidatos.map((k) => { const g = E.dados.gastos[k];
-          return `<div class="vi"><div class="d"><div>${esc(g.desc)} · ${brl2(C, g.valor)}</div><div>${C.dataBR(g.data).slice(0, 5)} · ${esc(g.forma)}</div></div><button type="button" class="btn peq pri" data-marca="${k}" data-nm="${esc(s.nome)}">Sim</button></div>`; }).join('') + '</div>';
-      });
-      if (q.semPar.length) h += '<p class="det">Sem gasto do mesmo valor (marque à mão com “caixinha: nome” nas Observações do gasto):<br>' + q.semPar.map((x) => esc(x.nome) + ': ' + brl2(C, x.falta) + ' em ' + C.dataBR(x.data).slice(0, 5)).join('<br>') + '</p>';
-      h += secSemResgate();
-      return h + '<div class="botoes"><button type="button" class="btn" data-fecha>Fechar</button></div></form>';
-    };
-    // v0.35: gastos que saíram da caixinha sem resgate (o saldo só desconta o "Resgate")
+    const Cx = X(), { esc } = C, E = C.E;
     const nomes = (E.dados.caixinhas || []).filter((c) => c.ativa !== false && String(c.nome || '').trim()).map((c) => String(c.nome).trim());
     let cx = nomes.find((n) => (E.dados.caixinhasDela || []).some((x) => String(x.caixinha || '').trim().toLowerCase() === n.toLowerCase())) || nomes[0] || '';
     const marcar = new Set();
-    let ultimoCx = null;
-    const secSemResgate = () => {
+    // gastos dos últimos 2 meses ainda sem caixinha: marque os que saíram dela
+    const secMarcar = () => {
       if (!cx) return '';
-      const sr = Cx.gastosSemResgate(E.dados, E.hoje, Mo().tipoMovimento, cx);
-      if (ultimoCx !== cx) { marcar.clear(); sr.marcados.forEach((k) => marcar.add(k)); ultimoCx = cx; }
-      const linha = (k, jaMarcado) => { const g = E.dados.gastos[k];
-        return `<label class="vi pg-sr"><input type="checkbox" data-sr="${k}"${marcar.has(k) ? ' checked' : ''}><div class="d"><div>${esc(g.desc)} · ${brl2(C, g.valor)}</div><div>${C.dataBR(g.data).slice(0, 5)} · ${esc(g.forma)}${jaMarcado ? ' · já marcado, falta o resgate' : ''}</div></div></label>`; };
-      const lista = sr.marcados.map((k) => linha(k, true)).concat(sr.livres.slice().reverse().map((k) => linha(k, false))).join('');
+      const linha = (k) => { const g = E.dados.gastos[k];
+        return `<label class="vi pg-sr"><input type="checkbox" data-sr="${k}"${marcar.has(k) ? ' checked' : ''}><div class="d"><div>${esc(g.desc)} · ${brl2(C, g.valor)}</div><div>${C.dataBR(g.data).slice(0, 5)} · ${esc(g.forma)}</div></div></label>`; };
+      const lista = Cx.gastosParaMarcar(E.dados, E.hoje).reverse().map(linha).join('');
       const soma = [...marcar].reduce((t, k) => t + (+(E.dados.gastos[k] || {}).valor || 0), 0);
-      return `<h3 style="margin-top:14px">Saiu da caixinha sem resgate</h3><p class="det">O saldo só desconta o “Resgate”. Marque os gastos pagos com o dinheiro da caixinha: cada um ganha um resgate no mesmo dia e sai dos seus gastos do mês.</p>
+      return `<h3>Saiu da caixinha?</h3><p class="det">Marque os gastos pagos com o dinheiro da caixinha: saem do saldo dela e dos seus gastos do mês.</p>
         <label>Caixinha<select data-srcx>${nomes.map((n) => `<option${n === cx ? ' selected' : ''}>${esc(n)}</option>`).join('')}</select></label>
-        <div class="pg-lista">${lista || '<p class="det">Nenhum gasto nos últimos 2 meses.</p>'}</div>
-        <div class="botoes"><button type="button" class="btn pri" data-srok${marcar.size ? '' : ' disabled'}>Lançar ${marcar.size} resgate(s) · ${brl2(C, soma)}</button></div>`;
+        <div class="pg-lista">${lista || '<p class="det">Nenhum gasto sem caixinha nos últimos 2 meses.</p>'}</div>
+        <div class="botoes"><button type="button" class="btn pri" data-srok${marcar.size ? '' : ' disabled'}>Marcar ${marcar.size} · ${brl2(C, soma)}</button></div>`;
     };
+    // resgates (dinheiro que voltou para a conta) que podem ter pago um gasto do mesmo valor
+    const secResgates = () => {
+      const q = Cx.sugestoesPagosPorCaixinha(E.dados, E.hoje);
+      if (!q.sugestoes.length) return '';
+      let h = '<h3 style="margin-top:14px">Resgates com gasto do mesmo valor</h3><p class="det">“Sim”: o gasto passa a ser da caixinha e o resgate sai (senão o saldo desconta duas vezes).</p>';
+      q.sugestoes.forEach((s) => {
+        h += `<div class="painel"><div class="det">Resgate de “${esc(s.nome)}”: ${brl2(C, s.falta)} em ${C.dataBR(s.data).slice(0, 5)}. Pagou este gasto?</div>` + s.candidatos.map((k) => { const g = E.dados.gastos[k];
+          return `<div class="vi"><div class="d"><div>${esc(g.desc)} · ${brl2(C, g.valor)}</div><div>${C.dataBR(g.data).slice(0, 5)} · ${esc(g.forma)}</div></div><button type="button" class="btn peq pri" data-marca="${k}" data-rg="${s.resgate}" data-nm="${esc(s.nome)}">Sim</button></div>`; }).join('') + '</div>';
+      });
+      return h;
+    };
+    const html = () => '<form class="form" method="dialog">' + secMarcar() + secResgates() + '<div class="botoes"><button type="button" class="btn" data-fecha>Fechar</button></div></form>';
     const d = C.$('#dlg'); d.className = 'largo';
     const pinta = () => { const y = d.querySelector('.pg-lista') ? d.querySelector('.pg-lista').scrollTop : 0; d.innerHTML = html(); d.querySelector('[data-fecha]').onclick = () => d.close();
       const pl = d.querySelector('.pg-lista'); if (pl) pl.scrollTop = y;
-      const sc = d.querySelector('[data-srcx]'); if (sc) sc.onchange = () => { cx = sc.value; pinta(); };
+      const sc = d.querySelector('[data-srcx]'); if (sc) sc.onchange = () => { cx = sc.value; marcar.clear(); pinta(); };
       d.querySelectorAll('[data-sr]').forEach((b) => { b.onchange = () => { const k = +b.dataset.sr; if (b.checked) marcar.add(k); else marcar.delete(k); pinta(); }; });
-      const ok = d.querySelector('[data-srok]'); if (ok) ok.onclick = () => { const n = Cx.lancarResgates(E.dados, [...marcar], cx); E.dados.atualizadoEm = new Date().toISOString(); ultimoCx = null; msg(C, n + ' resgate(s) lançado(s) em ' + cx + '.'); pinta(); };
-      d.querySelectorAll('[data-marca]').forEach((b) => { b.onclick = () => { Cx.marcarPagoPorCaixinha(E.dados, +b.dataset.marca, b.dataset.nm); E.dados.atualizadoEm = new Date().toISOString(); msg(C, 'Gasto marcado como pago por ' + b.dataset.nm + '.'); pinta(); }; }); };
+      const ok = d.querySelector('[data-srok]'); if (ok) ok.onclick = () => { const n = Cx.marcarPagos(E.dados, [...marcar], cx); marcar.clear(); E.dados.atualizadoEm = new Date().toISOString(); msg(C, n + ' gasto(s) marcados como pagos pela ' + cx + '.'); pinta(); };
+      d.querySelectorAll('[data-marca]').forEach((b) => { b.onclick = () => { Cx.trocarResgatePorGasto(E.dados, +b.dataset.rg, +b.dataset.marca, b.dataset.nm); marcar.clear(); E.dados.atualizadoEm = new Date().toISOString(); msg(C, 'Gasto marcado como pago por ' + b.dataset.nm + '.'); pinta(); }; }); };
     pinta(); d.showModal(); d.addEventListener('close', () => { C.mudou(); }, { once: true });
-    void r;
   }
 
   // ================= ações e entradas =================
@@ -8020,7 +8071,7 @@ window.VERSAO_APP = 'v0.50 · 14/12 01:49';
     const add = (o, k, v) => { o[k] = (o[k] || 0) + v; };
     res.base.g.forEach((b) => {
       if (!b.ok || b.status === 2) return;
-      if (b.tipo === 'Consumo' || b.tipo === 'Assinatura') { add(custo, b.mes, b.valor); if (b.tipo === 'Consumo' && b.parcela) add(parc, b.mes, b.valor); }
+      if (b.tipo === 'Consumo' || b.tipo === 'Assinatura') { add(custo, b.mes, b.valor); if (b.tipo === 'Consumo' && b.parcela && !b.pagoCx) add(parc, b.mes, b.valor); }
     });
     res.base.r.forEach((x) => { if (x.ok) add(renda, x.mes, x.valor); });
     return { custo, renda, parc };
@@ -8760,7 +8811,7 @@ window.VERSAO_APP = 'v0.50 · 14/12 01:49';
     const real = {}, vir = {}, venc = {}, itens = {};
     const guarda = (k, o) => (itens[k] = itens[k] || []).push(o);
     base.g.forEach((b) => {
-      if (!b.ok || b.mes < mIni || b.mes > mFim || b.tipo !== 'Consumo' || b.parcela) return;
+      if (!b.ok || b.mes < mIni || b.mes > mFim || b.tipo !== 'Consumo' || (b.parcela && !b.pagoCx)) return;
       const k = b.data, desc = String(b.desc || '').replace(/\n/g, ' ').trim();
       if (b.pagoCx) { guarda(k, { desc, v: b.valor, cx: true }); return; }
       if (!comVir && b.status !== 0) {
@@ -8897,7 +8948,7 @@ window.VERSAO_APP = 'v0.50 · 14/12 01:49';
       const b = base.g[x.origem] || {}, tipo = x.tipo, v = x.valor, desc = x.desc || '';
       let g = String(grp.grupoDe(b.desc || desc, b.obs) || '').trim(); if (g === '') g = 'Sem grupo';
       let pcx = false, ehTr = false;
-      if (tipo === 'Consumo') { pcx = !!b.pagoCx && !Mo.ehParcela(desc); ehTr = desc.toLowerCase().includes('(transbordo)'); }
+      if (tipo === 'Consumo') { pcx = !!b.pagoCx; ehTr = desc.toLowerCase().includes('(transbordo)'); }
       const dOrig = x.data || '';
       if (x.mes > mesFim && tipo === 'Consumo' && ehTr && !pcx) {
         if (dOrig >= iniPer && dOrig <= fimPer) {
@@ -9313,6 +9364,8 @@ window.VERSAO_APP = 'v0.50 · 14/12 01:49';
   // faixas ligadas a um bloco: as que saem dele ou chegam nele (dn = destino ou 'f:'+fonte, gn = item da 4ª coluna)
   const ligada = (fd, fg, tipo, sel, d0) => { const i = sel.indexOf(':'), t = sel.slice(0, i), n = sel.slice(i + 1);
     if (t === 'f') return fd === 'f:' + n; if (t === 'd') return fd === n; if (t === 'g') return fd === d0 && (fg === n || !fg); if (t === 'm') return !fg; return false; };
+  // nome mostrado: "Cartão empurrado p/ setembro" (nome do desenho da planilha, que o validar confere) vira um nome que se explica
+  const nomeVis = (n, curto) => { const m = /^Cartão empurrado p\/ (.+)$/.exec(n); return m ? (curto ? 'Fatura de ' + m[1].slice(0, 3) : 'Vai para a fatura de ' + m[1]) : n; };
   function fluxoSvg(C, F, W) {
     const esc = C.esc, brl = C.brl, sel = est.fluxoSel || '', d0 = F.destinos[0].nome;
     let H = Math.round(Math.max(330, Math.min(480, W * 0.62))), L = null;
@@ -9335,9 +9388,9 @@ window.VERSAO_APP = 'v0.50 · 14/12 01:49';
     const bloco = (x, y, h, c, chave, nome) => `<rect class="fx-b" style="animation-delay:${Math.round((x / W) * 420)}ms" rx="3" data-an="fluxo:${chave}:${esc(nome)}" x="${x}" y="${y}" width="${nW}" height="${h}" fill="${cor(c)}" stroke="var(--txt)" stroke-width="1"/>`;
     const rotLivre = (x, y, nome, v, nch) => `<text x="${x + nW}" y="${y - 14}" text-anchor="end" font-weight="800" style="fill:var(--bom)">${esc(trunc(nome, nch))}</text><text x="${x + nW}" y="${y - 3}" text-anchor="end" font-weight="800" style="fill:var(--bom)">${brl(v)}</text>`;
     const rot = (x, y, nome, v, base, fim, nch) => `<text x="${fim ? x + nW : x}" y="${y - 14}" text-anchor="${fim ? 'end' : 'start'}" font-weight="700" fill="var(--txt)">${esc(trunc(est_ && nch < 16 ? (ABREV[nome] || nome) : nome, nch))}<title>${esc(nome)}</title></text><text x="${fim ? x + nW : x}" y="${y - 3}" text-anchor="${fim ? 'end' : 'start'}" fill="var(--sub)">${brl(v)}${base > 0 ? ' · ' + Math.round(v / base * 100) + '%' : ''}</text>`;
-    if (!L.unica) L.fontes.forEach((f) => { s += bloco(L.xc[0], f.y, f.h, f.cor, 'f', f.nome) + rot(L.xc[0], f.y, f.nome, f.v, tot, false, ncol(W * (est_ ? 0.27 : 0.3) - 6)); });
+    if (!L.unica) L.fontes.forEach((f) => { s += bloco(L.xc[0], f.y, f.h, f.cor, 'f', f.nome) + rot(L.xc[0], f.y, nomeVis(f.nome, est_), f.v, tot, false, ncol(W * (est_ ? 0.27 : 0.3) - 6)); });
     const nomeMeio = (F.mFaltou > 0.005 ? 'Gasto do ' : 'Dinheiro do ') + 'mês';
-    s += bloco(L.xc[1], miolo.y, miolo.h, 'dest', 'm', nomeMeio) + rot(L.xc[1], miolo.y, L.unica ? L.fontes[0].nome : nomeMeio, miolo.v, 0, false, ncol(W * (est_ ? 0.25 : 0.3) - 6));
+    s += bloco(L.xc[1], miolo.y, miolo.h, 'dest', 'm', nomeMeio) + rot(L.xc[1], miolo.y, L.unica ? nomeVis(L.fontes[0].nome, est_) : nomeMeio, miolo.v, 0, false, ncol(W * (est_ ? 0.25 : 0.3) - 6));
     if (L.sobra) s += bloco(L.xc[1], L.sobra.y, L.sobra.h, 'naousado', 'f', L.sobra.nome) + rot(L.xc[1], L.sobra.y, L.sobra.nome, L.sobra.v, tot, false, ncol(W * (est_ ? 0.25 : 0.3) - 6));
     L.dest.forEach((d) => { s += bloco(L.xc[2], d.y, d.h, d.cor, 'd', d.nome) + rot(L.xc[2], d.y, d.nome, d.v, tot, false, ncol(W * (est_ ? 0.24 : 0.3))); });
     if (L.larga) {
@@ -9393,8 +9446,9 @@ window.VERSAO_APP = 'v0.50 · 14/12 01:49';
       'g:Ainda livre': 'o que ainda pode gastar no mês (= Sobra do Painel, que já desconta o investimento e as caixinhas previstos)', 'g:Não usado': 'o que sobrou do livre (= Sobra do Painel mensal)', 'f:Outras entradas': 'presentes, PIX de alguém (Config > Outras entradas)',
       'f:Resgate de investimento': 'resgatou mais do que aportou no período', 'f:Gastou além do disponível': 'PIX/dinheiro que passou do disponível', 'f:Falta no planejado': 'o planejado e o lançado passam do que vai entrar' };
     const alvo = [].concat(F.fontes.map((x) => ['f', x]), F.destinos.map((x) => ['d', x]), F.grupos.map((x) => ['g', x]), [['m', { nome, v: F.total }]]).find((x) => x[0] === tipo && x[1].nome === nome);
-    let h = `<div class="decomp" style="margin-top:8px"><div class="total"><span>${esc(nome)}</span><span>${alvo ? brl(alvo[1].v) : ''}</span></div>`;
+    let h = `<div class="decomp" style="margin-top:8px"><div class="total"><span>${esc(nomeVis(nome))}</span><span>${alvo ? brl(alvo[1].v) : ''}</span></div>`;
     if (d) { h += d.linhas.map((x) => `<div><span>${esc(x[0])}</span><span>${brl(x[1])}</span></div>`).join(''); if (d.mais) h += `<div><span>e mais ${d.mais.n}</span><span>${brl(d.mais.v)}</span></div>`; }
+    if (tipo === 'f' && /^Cartão empurrado/.test(nome)) h += `<div><span style="color:var(--sub);white-space:normal">o que você gastou no cartão além do dinheiro deste mês: entra na fatura do mês seguinte</span><span></span></div>`;
     if (exp[sel]) h += `<div><span style="color:var(--sub);white-space:normal">${esc(exp[sel])}</span><span></span></div>`;
     return h + '</div>';
   }
@@ -9474,12 +9528,14 @@ window.VERSAO_APP = 'v0.50 · 14/12 01:49';
   const normTxt = (s) => String(s || '').trim().toLowerCase().split('').map((c) => { const i = COM.indexOf(c); return i >= 0 ? SEM[i] : c; }).join('');
   const semParcela = (s) => String(s || '').replace(/\s*\(\s*\d{1,3}\s*\/\s*\d{1,3}\s*\)\s*$/, '').trim();
   const PARETO_CORTE = 0.8, PARETO_MIN = 10, PARETO_MAX = 30, TOP_SEM_GRUPO = 15;
-  const NAT = { ESSENCIAL: 'Essencial', ESCOLHA: 'Escolha', FIXO: 'Fixo', PARCELAS: 'Parcelas', PENDENTE: 'Pendente' };
-  const DICA = { Escolha: 'Onde cortar primeiro', Essencial: 'Seu custo mínimo: otimizar, não zerar', Fixo: 'Revisar e cancelar o que não usa', Parcelas: 'Acaba sozinho; evitar novas', Pendente: 'Responder Precisava? na aba Gastos' };
+  const NAT = { ESSENCIAL: 'Essencial', ESCOLHA: 'Escolha', FIXO: 'Fixo', PARCELAS: 'Parcelas', PENDENTE: 'Pendente', CAIXINHA: 'Pago por caixinha' };
+  const DICA = { Escolha: 'Onde cortar primeiro', Essencial: 'Seu custo mínimo: otimizar, não zerar', Fixo: 'Revisar e cancelar o que não usa', Parcelas: 'Acaba sozinho; evitar novas', Pendente: 'Responder Precisava? na aba Gastos', 'Pago por caixinha': 'Saiu de caixinha: não pesa no mês' };
   const safeDiv = (a, b) => (b !== 0 ? a / b : 0);
   const somaMes = (k, n) => { let a = +k.slice(0, 4), m = +k.slice(5, 7) - 1 + n; a += Math.floor(m / 12); m = ((m % 12) + 12) % 12; return a + '-' + String(m + 1).padStart(2, '0'); };
 
-  function naturezaLanc(desc, tipo, precisava, ehParcela) {
+  // pagoCx (v0.39): gasto pago com caixinha vence tudo (mesma regra do orçamento e do Extrato: Motor.natureza)
+  function naturezaLanc(desc, tipo, precisava, ehParcela, pagoCx) {
+    if (tipo === 'Consumo' && pagoCx) return NAT.CAIXINHA;
     if (tipo === 'Assinatura') return NAT.FIXO;
     if (ehParcela) return NAT.PARCELAS;
     const p = normTxt(precisava);
@@ -9516,12 +9572,12 @@ window.VERSAO_APP = 'v0.50 · 14/12 01:49';
       if (!b.ok || b.status === 2) return;
       const mes = b.mes; if (mes < mesIni || mes >= mesFim) return;
       if (b.tipo !== 'Consumo' && b.tipo !== 'Assinatura') return;
-      const desc = String(b.desc).trim(), valor = b.valor, nat = naturezaLanc(desc, b.tipo, b.precisava, b.parcela);
+      const desc = String(b.desc).trim(), valor = b.valor, nat = naturezaLanc(desc, b.tipo, b.precisava, b.parcela, b.pagoCx);
       const grupo = G.grupoDe(desc, b.obs);
       total += valor; qtd++;
       soma(gTot, grupo, valor); soma(gVez, grupo, 1); soma(nTot, nat, valor);
       if (nat === NAT.ESSENCIAL) soma(gEss, grupo, valor); else if (nat === NAT.ESCOLHA) soma(gEsc, grupo, valor);
-      else if (nat === NAT.FIXO || nat === NAT.PARCELAS) soma(gFix, grupo, valor); else { pendQ++; pendV += valor; }
+      else if (nat === NAT.FIXO || nat === NAT.PARCELAS) soma(gFix, grupo, valor); else if (nat === NAT.PENDENTE) { pendQ++; pendV += valor; }
       if (mes < mesMeio) soma(gT1, grupo, valor); else soma(gT2, grupo, valor);
       const sd = semParcela(desc), ch = normTxt(sd);
       soma(dsTot, ch, valor); soma(dsVez, ch, 1); dsNome.set(ch, sd); dsGrupo.set(ch, grupo);
@@ -9560,7 +9616,7 @@ window.VERSAO_APP = 'v0.50 · 14/12 01:49';
         ticket: safeDiv(dsTot.get(k), dsVez.get(k)), pct: safeDiv(dsTot.get(k), total), acum: safeDiv(ac, total) });
     }
 
-    const naturezas = [NAT.ESCOLHA, NAT.ESSENCIAL, NAT.FIXO, NAT.PARCELAS, NAT.PENDENTE].filter((k) => nTot.has(k))
+    const naturezas = [NAT.ESCOLHA, NAT.ESSENCIAL, NAT.FIXO, NAT.PARCELAS, NAT.PENDENTE, NAT.CAIXINHA].filter((k) => nTot.has(k))
       .map((k) => ({ natureza: k, mes: nTot.get(k) / nMeses, pct: safeDiv(nTot.get(k), total), dica: DICA[k] }));
     const somaFx = fxV.reduce((s, x) => s + x, 0);
     const faixas = ['Até R$ 30', 'R$ 30 a 100', 'R$ 100 a 300', 'Acima de R$ 300'].map((r, i) => ({ faixa: r, qtd: fxQ[i], total: fxV[i], pct: safeDiv(fxV[i], somaFx) }));
@@ -11697,12 +11753,15 @@ window.VERSAO_APP = 'v0.50 · 14/12 01:49';
   function gravar(dados, f, hoje, opc) {
     const confirmar = (opc && opc.confirmar) || (() => false);
     const erro = (msg, campo) => ({ erro: msg, campo });
-    const tipo = f.tipo || T.VISTA, cx = tipo.startsWith(PREF_CX) ? tipo.slice(PREF_CX.length) : '';
+    // caixinha: f.cx (v0.39); "Da caixinha: X" no Tipo ainda vale (versões antigas da tela)
+    const t0 = f.tipo || T.VISTA, cx = t0.startsWith(PREF_CX) ? t0.slice(PREF_CX.length).trim() : String(f.cx || '').trim();
+    const tipo = t0.startsWith(PREF_CX) ? T.VISTA : t0;
     const acerto = tipo === T.DIVIDIDO || tipo === T.DEVO, inv = f.prec === 'Inv', desc = String(f.desc || '').trim();
     const r2 = M().r2;
     if (!dataOk(f.data)) return erro('Data inválida.', 'data');
     if (!desc) return erro('Preencha a descrição.', 'desc');
     if (!f.prec && tipo !== T.GANHO) return erro('Responda o Precisava?: Sim, Não ou Investimento.');
+    if (cx && tipo !== T.VISTA) return erro('Pago com caixinha: só para compra à vista.');
     if ((tipo === T.REEMB || cx || acerto) && inv) return erro('Reembolso, compra da caixinha e acertos não são investimento: responda Sim ou Não.');
     if (tipo === T.PARC && !String(f.forma).startsWith('Cartão')) return erro('Compra parcelada: escolha Cartão BTG ou Cartão Nubank.');
     let valor = lerValor(f.valor);
@@ -11753,11 +11812,10 @@ window.VERSAO_APP = 'v0.50 · 14/12 01:49';
     const parcelado = n > 1;
     let obs = obsUsuario;
     if (tipo === T.REEMB) obs = ('reembolso ' + obs).trim();
-    else if (cx) obs = 'caixinha: ' + cx + (obsUsuario ? '; ' + obsUsuario : '');
     if (parcelado) obs = Pa().obsComCodigo(obs, Pa().proximoCodigo(dados));
 
     let plan = null;
-    if (tipo === T.VISTA && valor > 0 && !inv) {
+    if (tipo === T.VISTA && valor > 0 && !inv && !cx) {
       plan = provisaoPelaDescricao(dados, desc, f.data);
       if (!plan) {
         const c = provisaoCandidata(dados, preparar(dados), desc, f.data, valor, obs);
@@ -11767,18 +11825,16 @@ window.VERSAO_APP = 'v0.50 · 14/12 01:49';
     }
 
     // GravarLancamento: Assinatura, Reserva e Investimento gravam "—" no Precisava?
-    const grava = (data, d, v, prec, fm, o) => dados.gastos.push({ data, desc: String(d).trim(), valor: r2(v), precisava: ['Assinatura', 'Reserva', 'Investimento'].includes(fm) ? '—' : prec === 'Sim' || prec === 'Não' ? prec : '', forma: fm, obs: o, idCartao: '' });
+    const grava = (data, d, v, prec, fm, o, c) => { const g = { data, desc: String(d).trim(), valor: r2(v), precisava: ['Assinatura', 'Reserva', 'Investimento'].includes(fm) ? '—' : prec === 'Sim' || prec === 'Não' ? prec : '', forma: fm, obs: o, idCartao: '' }; if (c) g.cx = c; dados.gastos.push(g); };
+    const nomeCx = cx ? ((dados.caixinhas || []).find((c) => String(c.nome || '').trim().toLowerCase() === cx.toLowerCase()) || { nome: cx }).nome.trim() : '';
     const principal = cx ? valorCx : valor;
     const cada = r2(principal / n);
     for (let i = 1; i <= n; i++) {
       const mes = M().somaMes(f.data.slice(0, 7), i - 1), dia = Math.min(+f.data.slice(8), M().diasNoMes(mes));
       grava(mes + '-' + String(dia).padStart(2, '0'), parcelado ? desc + ' (' + i + '/' + n + ')' : desc,
-        parcelado && i === n ? principal - cada * (n - 1) : cada, f.prec, forma, obs);
+        parcelado && i === n ? principal - cada * (n - 1) : cada, f.prec, forma, obs, nomeCx);
     }
-    if (cx) {
-      if (resto >= 0.01) grava(f.data, desc, resto, f.prec, forma, obsUsuario);
-      grava(f.data, 'Resgate: ' + cx, -valorCx, '', 'Reserva', 'cobre: ' + desc);
-    }
+    if (cx && resto >= 0.01) grava(f.data, desc, resto, f.prec, forma, obs);
     let msgAcerto = '';
     if (comAcerto) msgAcerto = Ac().novo(dados, tipo === T.DEVO ? Ac().PAGAR : Ac().RECEBER, f.data, desc, quem, parte, f.prec, pagouEm, hoje);
     dados.gastos.sort((a, b) => (a.data || '').localeCompare(b.data || ''));
@@ -11808,18 +11864,18 @@ window.VERSAO_APP = 'v0.50 · 14/12 01:49';
     const E = C.E, esc = C.esc, X = N(), T = X.T, d = C.$('#dlg');
     let H = X.preparar(E.dados);
     try { X.FORMAS.splice(0, X.FORMAS.length, ...root.Cartoes.formas(E.dados)); } catch (e) { /* mantém padrão */ }
-    const st = { data: E.hoje, forma: X.FORMAS[0], prec: '', auto: false };
-    const cxs = (E.dados.caixinhas || []).filter((c) => c.ativa && String(c.nome || '').trim()).map((c) => X.PREF_CX + String(c.nome).trim());
+    const st = { data: E.hoje, forma: X.FORMAS[0], prec: '', auto: false, cx: '' };
+    const cxs = (E.dados.caixinhas || []).filter((c) => c.ativa && String(c.nome || '').trim()).map((c) => String(c.nome).trim());
     const pessoas = [...new Set((E.dados.acertos || []).map((a) => String(a.pessoa || '').trim()).filter(Boolean))];
     d.innerHTML = `<form class="form ng" id="fmNovo" autocomplete="off" novalidate><h3>Novo gasto</h3>
       <div class="ng-alt">Recebeu salário ou outra renda? <button type="button" class="lnk" data-acao="novarenda">Lançar renda</button></div>
-      <label>Tipo<select name="tipo">${Object.values(T).concat(cxs).map((t) => `<option>${esc(t)}</option>`).join('')}</select></label>
+      <label>Tipo<select name="tipo">${Object.values(T).map((t) => `<option>${esc(t)}</option>`).join('')}</select></label>
       <label>Descrição<input name="desc" enterkeyhint="next"></label>
       <div class="ng-sug" id="ngSug" hidden></div><div class="ng-info" id="ngGrupo"></div>
       <div id="ngReemb" hidden><div class="ng-cap">De qual compra?</div><div class="ng-rlist" id="ngRList"></div></div>
       <div class="lado"><label>Valor (R$)<input name="valor" inputmode="decimal"></label>
         <label id="ngParcL" hidden>Parcelas<select name="parcelas">${Array.from({ length: 47 }, (_, i) => `<option value="${i + 2}">${i + 2}x</option>`).join('')}</select></label></div>
-      ${cxs.length ? `<div id="ngCxB"><div class="ng-cap">Pago com caixinha?</div><div class="seg-dir ng-cx"><button type="button" data-cxsel="">Não</button>${cxs.map((t) => `<button type="button" data-cxsel="${esc(t)}">${esc(t.slice(X.PREF_CX.length))}</button>`).join('')}</div></div>` : ''}
+      ${cxs.length ? `<div id="ngCxB"><div class="ng-cap">Pago com caixinha?</div><div class="seg-dir ng-cx"><button type="button" data-cxsel="">Não</button>${cxs.map((t) => `<button type="button" data-cxsel="${esc(t)}">${esc(t)}</button>`).join('')}</div></div>` : ''}
       <div id="ngCxL" hidden><label>Quanto saiu da caixinha<input name="saiuCx" inputmode="decimal"></label><div class="seg ng-cxq"><button type="button" class="btn peq" data-cxtudo>Tudo</button></div><div class="ng-info" id="ngCxInfo"></div></div>
       <label id="ngRestoL" class="ng-check" hidden><input type="checkbox" name="restoDevolvem">O resto é de alguém que vai devolver (ou já devolveu)</label>
       <div id="ngAcerto" hidden><div class="lado"><label><span id="ngQuemT">Quem te deve</span><input name="quem" list="ngPessoas"></label><label><span id="ngParteT">Parte dela</span><input name="parte" inputmode="decimal"></label></div>
@@ -11838,10 +11894,11 @@ window.VERSAO_APP = 'v0.50 · 14/12 01:49';
       const inv = st.prec === 'Inv';
       d.querySelectorAll('[data-prec]').forEach((b) => b.classList.toggle('pri', b.dataset.prec === st.prec));
       d.querySelectorAll('[data-forma]').forEach((b) => { b.classList.toggle('pri', !inv && b.dataset.forma === st.forma); b.disabled = inv || el('tipo').value === T.DEVO; });
-      d.querySelectorAll('[data-cxsel]').forEach((b) => { const t = el('tipo').value; b.classList.toggle('on', b.dataset.cxsel === '' ? !t.startsWith(X.PREF_CX) : b.dataset.cxsel === t); });
+      d.querySelectorAll('[data-cxsel]').forEach((b) => b.classList.toggle('on', b.dataset.cxsel === st.cx));
     }
     function campos() {
-      const t = el('tipo').value, cx = t.startsWith(X.PREF_CX), v = X.lerValor(el('valor').value), s = el('saiuCx').value.trim();
+      const t = el('tipo').value, cx = !!st.cx && t === T.VISTA, v = X.lerValor(el('valor').value), s = el('saiuCx').value.trim();
+      if (q('#ngCxB')) q('#ngCxB').hidden = t !== T.VISTA;
       const sobra = cx && s !== '' && v - X.lerValor(s) >= 0.01;
       const acerto = t === T.DIVIDIDO || t === T.DEVO || (sobra && el('restoDevolvem').checked);
       q('#ngParcL').hidden = t !== T.PARC;
@@ -11852,7 +11909,7 @@ window.VERSAO_APP = 'v0.50 · 14/12 01:49';
       q('#ngParteT').textContent = t === T.DEVO ? 'Sua parte' : 'Parte dela';
       const rs = (x) => 'R$ ' + x.toFixed(2).replace('.', ',');
       if (cx) {                                     // v0.36: deixa claro quanto sai da caixinha e quanto é compra normal
-        const vc = s === '' ? v : X.lerValor(s), nm = t.slice(X.PREF_CX.length);
+        const vc = s === '' ? v : X.lerValor(s), nm = st.cx;
         el('saiuCx').placeholder = v > 0 ? 'tudo: ' + v.toFixed(2).replace('.', ',') : 'tudo';
         q('#ngCxInfo').textContent = !(v > 0) ? 'Digite o valor da compra.' : !(vc > 0 && vc <= v + 0.004) ? 'Digite entre 0,01 e ' + v.toFixed(2).replace('.', ',') + '.'
           : 'Sai ' + rs(Math.min(vc, v)) + ' da caixinha ' + nm + (v - vc >= 0.01 ? ' · ' + rs(v - vc) + ' é compra normal' : ' · paga inteira pela caixinha');
@@ -11888,7 +11945,7 @@ window.VERSAO_APP = 'v0.50 · 14/12 01:49';
       if (t === T.DEVO) st.forma = 'PIX';
       reembSel = null; compras();
       status(t === T.REEMB ? 'Reembolso: toque na compra abaixo e digite quanto voltou. PIX = alguém te pagou · Cartão = estorno.'
-        : t.startsWith(X.PREF_CX) ? 'Da caixinha: grava a compra + o resgate. Não pesa no orçamento do mês.'
+        : t === T.VISTA && st.cx ? 'Pago com caixinha: sai do saldo dela e não pesa no orçamento do mês.'
         : t === T.DIVIDIDO ? 'Dividido: digite o valor CHEIO da compra (o que voltar é lucro).'
         : t === T.DEVO ? 'Alguém pagou por você: digite a SUA parte. Fica "a pagar" em Acertos.'
         : t === T.GANHO ? 'Entrada: dinheiro que alguém te deu. Não é renda nem gasto: soma só no dinheiro livre do mês.' : '');
@@ -11957,7 +12014,7 @@ window.VERSAO_APP = 'v0.50 · 14/12 01:49';
       else if (b.dataset.reemb !== undefined) escolherCompra(+b.dataset.reemb);
       else if (b.dataset.prec) { st.prec = b.dataset.prec; st.auto = false; q('#ngDica').textContent = ''; pintar(); }
       else if (b.dataset.forma) { st.forma = b.dataset.forma; pintar(); }
-      else if (b.dataset.cxsel !== undefined) { const t = el('tipo').value; if (b.dataset.cxsel) el('tipo').value = b.dataset.cxsel; else if (t.startsWith(X.PREF_CX)) el('tipo').value = T.VISTA; el('saiuCx').value = ''; tipoMudou(); }
+      else if (b.dataset.cxsel !== undefined) { st.cx = b.dataset.cxsel; el('saiuCx').value = ''; tipoMudou(); }
       else if (b.dataset.cxtudo !== undefined) { el('saiuCx').value = ''; campos(); }
       else if (b.dataset.dia !== undefined) {
         const n = +b.dataset.dia, atual = el('data').value || E.hoje;
@@ -11968,7 +12025,7 @@ window.VERSAO_APP = 'v0.50 · 14/12 01:49';
       ev.preventDefault();
       fecharSugestoes();
       const dd = {};
-      ['tipo', 'data', 'desc', 'valor', 'parcelas', 'obs', 'quem', 'parte', 'pagouEm', 'saiuCx'].forEach((n) => { dd[n] = el(n).value; });
+      ['tipo', 'data', 'desc', 'valor', 'parcelas', 'obs', 'quem', 'parte', 'pagouEm', 'saiuCx'].forEach((n) => { dd[n] = el(n).value; }); dd.cx = el('tipo').value === T.VISTA ? st.cx : '';
       dd.restoDevolvem = el('restoDevolvem').checked; dd.prec = st.prec; dd.forma = st.forma;
       gravarPerguntando(dd).then((r) => { if (r) depois(r); });
     });
@@ -12000,7 +12057,7 @@ window.VERSAO_APP = 'v0.50 · 14/12 01:49';
       C.mudou();
       // limpa para o próximo; data e forma ficam
       ['desc', 'valor', 'obs', 'quem', 'parte', 'pagouEm', 'saiuCx'].forEach((n) => { el(n).value = ''; });
-      el('restoDevolvem').checked = false; el('tipo').selectedIndex = 0; reembSel = null;
+      el('restoDevolvem').checked = false; el('tipo').selectedIndex = 0; st.cx = ''; reembSel = null;
       st.prec = ''; st.auto = false; H = X.preparar(E.dados);
       campos(); pintar(); grupo(); q('#ngDica').textContent = '';
       status('✓ Salvo: ' + r.resumo, 'bom');
@@ -12040,7 +12097,13 @@ window.VERSAO_APP = 'v0.50 · 14/12 01:49';
   function tabelas(d) {
     const T = [], add = (arquivo, aba, onde, cab, linhas) => T.push({ arquivo, aba, onde, cab, linhas });
     add('Gastos', 'Gastos', 'Tabela1 (A:G), substitui todas as linhas', ['Data', 'Descrição', 'Valor [R$]', 'Precisava?', 'Forma de pagamento', 'Observações', 'ID cartão'],
-      (d.gastos || []).map((g) => [txt(g.data), txt(g.desc), num(g.valor), txt(g.precisava), txt(g.forma), txt(g.obs), txt(g.idCartao)]));
+      // pago com caixinha (campo do app): na planilha volta a ser "caixinha: nome" nas Observações + a linha "Resgate: nome"
+      (d.gastos || []).flatMap((g) => {
+        const cx = String(g.cx || '').trim(), obs = cx ? 'caixinha: ' + cx + (txt(g.obs) ? '; ' + txt(g.obs) : '') : txt(g.obs);
+        const l = [[txt(g.data), txt(g.desc), num(g.valor), txt(g.precisava), txt(g.forma), obs, txt(g.idCartao)]];
+        if (cx) l.push([txt(g.data), 'Resgate: ' + cx, num(-(+g.valor || 0)), '—', 'Reserva', 'cobre: ' + String(g.desc || '').trim(), '']);
+        return l;
+      }));
     add('Renda', 'Renda', 'Tabela2 (A:E)', ['Data', 'Descrição', 'Renda', 'Situação', '% investir'],
       (d.renda || []).map((r) => [txt(r.data), txt(r.desc), num(r.valor), txt(r.situacao), num(r.pctInvestir)]));
     add('Outras_entradas', 'Outras entradas', 'A:D a partir da linha 2', ['Data', 'Descrição', 'Valor (R$)', 'Observações'],
@@ -12192,8 +12255,8 @@ window.VERSAO_APP = 'v0.50 · 14/12 01:49';
     if (base.tipo === 'Aporte' || base.tipo === 'Resgate') return 'invest';
     if (base.tipo === 'Caixinha' || base.tipo === 'Resgate de caixinha') return 'caixa';
     if (base.tipo === 'Assinatura') return 'assin';
+    if (base.pagoCx) return 'pagocx';                         // pago com caixinha vence parcela (Motor.natureza)
     if (base.parcela) return 'parcela';
-    if (base.pagoCx) return 'pagocx';
     return 'consumo';
   }
   // Observação sem os códigos que o app/planilha escreve (parc:, grupo:, planejado:, caixinha:, cobre:).
@@ -12216,7 +12279,7 @@ window.VERSAO_APP = 'v0.50 · 14/12 01:49';
     const prec = tp === 'consumo' || tp === 'pagocx' || tp === 'parcela' ? (nat === 'Essencial' ? '<span class="ex-pl ess" title="Precisava: sim">essencial</span>' : nat === 'Escolha' ? '<span class="ex-pl esc" title="Precisava: não">escolha</span>' : nat === 'Pendente' ? '<span class="ex-pl pend" title="Sem resposta em Precisava?">precisava?</span>' : '') : '';
     const grupo = it.grupo && (tp === 'consumo' || tp === 'pagocx' || tp === 'parcela') ? `<span class="ex-pl gr">${esc(it.grupo)}</span>` : '';
     const forma = g.forma || 'Dinheiro';
-    const cxNome = tp === 'pagocx' ? root.Motor.caixinhaQuePagou(g.obs) : '';
+    const cxNome = tp === 'pagocx' ? root.Motor.caixinhaQuePagou(g) : '';
     const sub = [forma, cxNome ? 'caixinha ' + cxNome : '', obsLimpa(g.obs)].filter(Boolean).join(' · ');
     const rot = tp === 'invest' ? (saida ? 'resgate' : 'aporte') : tp === 'caixa' ? (saida ? 'resgate' : 'aporte') : '';
     const st = prev ? '<span class="ex-st prev">previsto</span>' : fut && visao === 'tipo' ? '<span class="ex-st fut">agendado</span>' : '';
@@ -12578,7 +12641,9 @@ window.VERSAO_APP = 'v0.50 · 14/12 01:49';
     }).filter((o) => o.fim >= mh).sort((a, b) => a.fim.localeCompare(b.fim) || a.p.nome.localeCompare(b.p.nome));
     if (!L.length) return vazio(C, 'Parcelas', 'Nenhuma parcela daqui para a frente.');
     const tot = meses.map((_, j) => L.reduce((s, o) => s + (o.cel[j] ? o.cel[j].v : 0), 0));
-    const falta = L.reduce((s, o) => s + o.p.restante, 0);
+    // falta pagar = parcelas dos próximos meses + o que ainda não foi pago da parcela deste mês
+    const desteMes = L.reduce((s, o) => s + o.p.ids.reduce((a, id) => { const x = porId[id]; return x && x.data.slice(0, 7) === mh ? a + Math.max(0, x.valor - (x.pago || 0)) : a; }, 0), 0);
+    const falta = L.reduce((s, o) => s + o.p.restante, 0) + desteMes;
     const nm = (k) => C.MESES[+k.slice(5) - 1].slice(0, 3);
     let g = `<div class="pc-grade" style="--n:${N}"><i class="pc-hoje" style="grid-column:2;grid-row:1 / ${L.length + 3}"></i><span class="pc-cab pc-nome"></span>`;
     meses.forEach((k, j) => { g += `<span class="pc-cab${j === 0 ? ' atual' : ''}" style="grid-column:${j + 2};grid-row:1">${k.slice(5) === '01' || j === 0 ? `<small>${k.slice(0, 4)}</small>` : ''}${nm(k)}</span>`; });
@@ -12623,7 +12688,7 @@ window.VERSAO_APP = 'v0.50 · 14/12 01:49';
     };
     const leg = `<span><i style="background:var(--bom)"></i>Investir</span>` + nomes.map((n, i) => `<span><i style="background:${cor(i + 1)}"></i>${esc(n)}</span>`).join('');
     return `<div class="ex-cab"><div><h2>Plano futuro ${info(C, 'O que você já decidiu guardar nos próximos meses e ainda não lançou: % de investir da aba Renda e % de cada caixinha. Quando você lança o aporte, o previsto vira real e sai daqui.')}</h2><div class="sub">guardado previsto · ${ks.length} meses</div></div><div class="ex-num"><b>${C.brl(somaInv + somaCx)}</b><small>no total</small></div></div>
-      <div class="ex-chips"><span><i style="background:var(--bom)"></i>investir <b>${C.brl(somaInv)}</b></span><span><i style="background:${cor(1)}"></i>caixinhas <b>${C.brl(somaCx)}</b></span></div>
+      <div class="ex-chips"><span><i style="background:var(--bom)"></i>investir <b>${C.brl(somaInv)}</b></span><span><i style="background:${nomes.length > 1 ? `linear-gradient(90deg,${nomes.map((_, i) => cor(i + 1)).join(',')})` : cor(1)}"></i>caixinhas <b>${C.brl(somaCx)}</b></span></div>
       <div class="pf-bars" style="--n:${ks.length}">${ks.map(col).join('')}</div><div class="orc-leg">${leg}</div>`;
   }
 
@@ -12652,12 +12717,14 @@ window.VERSAO_APP = 'v0.50 · 14/12 01:49';
     if (!L.length) return vazio(C, 'Pareto do consumo', 'Sem consumo lançado neste mês.');
     const tot = L.reduce((s, x) => s + x.valor, 0);
     let ac = 0, ate80 = 0; L.forEach(({ valor: v }, i) => { ac += v; if (ac / tot - v / tot < 0.8) ate80 = i + 1; });
-    return `<div class="ex-cab"><div><h2>Pareto do consumo ${info(C, 'Os grupos que mais pesam, do maior para o menor. A linha é o acumulado: onde ela cruza 80% estão os poucos grupos que explicam a maior parte do gasto. Sem parcelas e sem o que a caixinha pagou.')}</h2><div class="sub">${C.nomeMes(mes)} · ${ate80} ${ate80 === 1 ? 'grupo explica' : 'grupos explicam'} 80%</div></div><div class="ex-num"><b>${C.brl(tot)}</b><small>consumo</small></div></div>
+    return `<div class="ex-cab"><div><h2>Pareto do consumo ${info(C, 'Os grupos que mais pesam, do maior para o menor. A linha é o acumulado: onde ela cruza 80% estão os poucos grupos que explicam a maior parte do gasto. Sem parcelas, sem o que a caixinha pagou e sem o arrasto do mês anterior; o que passou para a fatura seguinte conta aqui, como no Fluxo.')}</h2><div class="sub">${C.nomeMes(mes)} · ${ate80} ${ate80 === 1 ? 'grupo explica' : 'grupos explicam'} 80%</div></div><div class="ex-num"><b>${C.brl(tot)}</b><small>consumo</small></div></div>
       <div class="ex-graf" data-ex="pareto"></div>`;
   }
   function paretoSvg(C, alvo) {
-    const L = alvo._dados || [], esc = C.esc, W = Math.max(300, alvo.clientWidth || 600), H = Math.round(Math.min(330, Math.max(230, W * 0.5)));
-    const l = 44, r = 40, t = 16, b = 40, n = L.length, tot = L.reduce((s, x) => s + x.valor, 0), mx = Math.max(...L.map((x) => x.valor)) * 1.12;
+    const L = alvo._dados || [], esc = C.esc, W = Math.max(300, alvo.clientWidth || 600); let H = Math.round(Math.min(330, Math.max(230, W * 0.5)));
+    // celular: barras estreitas demais para o nome deitado; o nome vai inclinado e o % sobe para cima da barra
+    const giro = (W - 84) / Math.max(1, L.length) < 58; if (giro) H = Math.max(H, 290);
+    const l = 44, r = 40, t = 16, b = giro ? 84 : 40, n = L.length, tot = L.reduce((s, x) => s + x.valor, 0), mx = Math.max(...L.map((x) => x.valor)) * 1.12;
     const bw = (W - l - r) / n, x = (i) => l + bw * (i + 0.5), y = (v) => t + (H - t - b) * (1 - v / mx), yp = (f) => t + (H - t - b) * (1 - f);
     let g = '', ac = 0; const pts = [];
     for (let k = 0; k <= 4; k++) { const v = mx * k / 4; g += `<path d="M${l} ${y(v).toFixed(1)}H${W - r}" stroke="var(--grade)" opacity=".5" stroke-dasharray="1 5" stroke-linecap="round"/><text x="${l - 6}" y="${(y(v) + 3.5).toFixed(1)}" text-anchor="end" font-size="10.5">${kc(v)}</text>`; }
@@ -12669,6 +12736,11 @@ window.VERSAO_APP = 'v0.50 · 14/12 01:49';
       const dentro = antes / tot < 0.8, h = Math.max(2, y(0) - y(v)), w = Math.min(70, bw * 0.6);
       const tip = dicaGrupo(C, gg, tot, 5) + `<div class="gx-s">acumulado ${p1(ac / tot)}</div>`;
       bars += `<g class="pr-b" style="animation-delay:${i * 55}ms" data-tip="${esc(tip)}"><rect x="${(x(i) - bw / 2).toFixed(1)}" y="${t}" width="${bw.toFixed(1)}" height="${H - t - b}" fill="transparent"/><rect x="${(x(i) - w / 2).toFixed(1)}" y="${(y(v)).toFixed(1)}" width="${w.toFixed(1)}" height="${h.toFixed(1)}" rx="6" fill="${dentro ? 'url(#prG)' : 'url(#prM)'}"/></g>`;
+      if (giro) {
+        const nm = nome.length > 15 ? nome.slice(0, 14) + '…' : nome, xl = x(i) + 3, yl = H - b + 12;
+        lab += `<text transform="rotate(-42 ${xl.toFixed(1)} ${yl})" x="${xl.toFixed(1)}" y="${yl}" text-anchor="end" font-size="10.5" style="fill:var(--txt)">${esc(nm)}<title>${esc(nome)}</title></text><text x="${x(i).toFixed(1)}" y="${(y(v) - 5).toFixed(1)}" text-anchor="middle" font-size="9.5">${p0(v / tot)}</text>`;
+        return;
+      }
       const nm = nome.length > Math.max(6, Math.floor(bw / 6.4)) ? nome.slice(0, Math.max(5, Math.floor(bw / 6.4) - 1)) + '…' : nome;
       lab += `<text x="${x(i).toFixed(1)}" y="${H - b + 15}" text-anchor="middle" font-size="10.5" style="fill:var(--txt)">${esc(nm)}</text><text x="${x(i).toFixed(1)}" y="${H - b + 28}" text-anchor="middle" font-size="10">${p0(v / tot)}</text>`;
     });
@@ -12685,7 +12757,7 @@ window.VERSAO_APP = 'v0.50 · 14/12 01:49';
     const pilha = L.map((g, i) => `<i style="flex:${g.valor};background:${cor(i)};animation-delay:${i * 55}ms" data-tip="${esc(dicaGrupo(C, g, tot, 8))}"></i>`).join('');
     const lin = L.map((g, i) => `<div class="gp-l" style="--c:${cor(i)};--i:${i}" data-tip="${esc(dicaGrupo(C, g, tot, 8))}">
       <span class="gp-n"><i></i>${esc(g.nome)}</span><div class="fl-tr gp-tr"><i style="width:${(g.valor / mx * 100).toFixed(1)}%"></i></div><b>${C.brl(g.valor)}</b><small>${p0(g.valor / tot)}</small></div>`).join('');
-    return `<div class="ex-cab"><div><h2>Gasto por grupo ${info(C, 'Consumo do dia a dia do mês por grupo, sem parcelas e sem o que a caixinha pagou. Passe o mouse (ou toque) para ver as maiores compras de cada grupo.')}</h2><div class="sub">${C.nomeMes(mes)}${renda > 0 ? ' · ' + p0(tot / renda) + ' da renda' : ''}</div></div><div class="ex-num"><b>${C.brl(tot)}</b><small>consumo</small></div></div>
+    return `<div class="ex-cab"><div><h2>Gasto por grupo ${info(C, 'Consumo do dia a dia do mês por grupo, sem parcelas, sem o que a caixinha pagou e sem o arrasto do mês anterior (os mesmos grupos do Fluxo). Passe o mouse (ou toque) para ver as maiores compras de cada grupo.')}</h2><div class="sub">${C.nomeMes(mes)}${renda > 0 ? ' · ' + p0(tot / renda) + ' da renda' : ''}</div></div><div class="ex-num"><b>${C.brl(tot)}</b><small>consumo</small></div></div>
       <div class="cr-pilha">${pilha}</div><div class="gp-lista">${lin}</div>`;
   }
 
@@ -12750,7 +12822,7 @@ window.VERSAO_APP = 'v0.50 · 14/12 01:49';
   }
   function mcHtml(C) {
     const M = mcDados(C); if (!M) return vazio(C, 'Monte Carlo', 'Preencha a meta na Liberdade (patrimônio, aporte, retorno e custo de vida) para simular.', ['liberdade', 'Abrir a Liberdade']);
-    return `<div class="ex-cab"><div><h2>Monte Carlo da meta ${info(C, 'Mil futuros possíveis para o seu patrimônio: cada mês o retorno sorteia dentro do risco da carteira e entra o aporte. Aqui estão 100 deles. Verde chega na meta até ' + (M.ano0 + M.anos) + ', vermelho não. A linha escura grossa é o que já aconteceu; a fina, a mediana. Passe o mouse para ver os valores.')}</h2><div class="sub">${Math.round(M.chega * 100)}% dos ${nf0.format(M.nSim)} cenários chegam a ${C.brl(M.meta)} até ${M.ano0 + M.anos}${M.anoMed ? ' · mediana chega em ' + M.anoMed : ''}</div></div><div class="ex-num"><b>${Math.round(M.chega * 100)}%</b><small>chegam</small></div></div>
+    return `<div class="ex-cab"><div><h2>Monte Carlo da meta ${info(C, 'Mil futuros possíveis para o seu patrimônio: cada mês o retorno sorteia dentro do risco da carteira e entra o aporte. Aqui estão 100 deles. Azul chega na meta até ' + (M.ano0 + M.anos) + ', vermelho não. A linha escura grossa é o que já aconteceu; a fina, a mediana. Passe o mouse para ver os valores.')}</h2><div class="sub">${Math.round(M.chega * 100)}% dos ${nf0.format(M.nSim)} cenários chegam a ${C.brl(M.meta)} até ${M.ano0 + M.anos}${M.anoMed ? ' · mediana chega em ' + M.anoMed : ''}</div></div><div class="ex-num"><b>${Math.round(M.chega * 100)}%</b><small>chegam</small></div></div>
       <div class="ex-graf" data-ex="mc"></div><div class="legenda"><span><i class="lg-l" style="background:var(--acento)"></i>chega na meta</span><span><i class="lg-l" style="background:var(--ruim)"></i>não chega</span><span><i class="lg-l" style="background:var(--txt);height:3px"></i>histórico</span><span><i class="lg-l" style="background:var(--txt);opacity:.55"></i>mediana</span><span><i class="lg-l tr" ></i>meta</span></div>`;
   }
   function mcSvg(C, alvo) {
@@ -13444,6 +13516,10 @@ window.VERSAO_APP = 'v0.50 · 14/12 01:49';
     try {
       const au = Auto.atualizar(E.dados, E.hoje);              // assinaturas e planejados do Atualizar (começo da cascata)
       if (au.mudou) { const x = au.assinaturas || {}; if (x.criadas) Auto.log(E.dados, x.criadas + ' assinatura(s) lançada(s) sozinha(s)'); if (au.planejados) Auto.log(E.dados, au.planejados + ' mudança(s) nas provisões dos planejados'); salvarLocal(); agendarEnvio(); }
+      try {                                                   // v0.39: "pago com caixinha" vira campo do gasto (marca nas Observações e resgate "cobre:" saem)
+        const mg = Caixinhas.migrarPagosCx(E.dados);
+        if (mg) { if (mg.marcados || mg.resgates || mg.separados || mg.soltos) Auto.log(E.dados, 'Pago com caixinha: ' + mg.marcados + ' gasto(s) marcados, ' + mg.resgates + ' resgate(s) absorvidos' + (mg.separados ? ', ' + mg.separados + ' gasto(s) separados' : '') + (mg.soltos ? ', ' + mg.soltos + ' resgate(s) ficaram como resgate' : '')); salvarLocal(); agendarEnvio(); }
+      } catch (e) { console.error(e); }
       if (Cartoes.atribuirIDs(E.dados)) salvarLocal();       // compra nova no cartão ganha ID (AtribuirIDs)
       try {                                                   // Virada: mês novo recalibra o Modelo do Ritmo (RecalibrarModeloRitmo)
         const rc = Modelo.recalibrarSeMesNovo(E.dados, E.hoje);
@@ -13933,8 +14009,10 @@ window.VERSAO_APP = 'v0.50 · 14/12 01:49';
       let d = 'Consumo do dia a dia já pago (sem fixos, parcelas e o que a caixinha pagou).', bar = null;
       if (fimC) {
         L.push(['fim do mês ≈', brl(fimC.p50)]);
-        if (fimC.chance !== null && fimC.chance !== undefined) L.push(['chance de estourar', pct(fimC.chance), fimC.chance >= 0.5 ? 'ruim' : '']);
-        d += ' Fim do mês: 80% de chance entre ' + brl(fimC.p10) + ' e ' + brl(fimC.p90) + '; estourar = passar da meta.';
+        if (fimC.chance !== null && fimC.chance !== undefined) L.push(['chance de passar da meta', pct(fimC.chance), fimC.chance >= 0.5 ? 'ruim' : '']);
+        // o modelo dá a faixa de 80% (p10–p90); a previsão típica (meses parecidos) dá a metade do meio (p25–p75), mesmo com os nomes p10/p90
+        d += fimC.fonte === 'tipica' ? ' Fim do mês: metade dos meses parecidos terminou entre ' + brl(fimC.p10) + ' e ' + brl(fimC.p90) + '.' : ' Fim do mês: 80% de chance entre ' + brl(fimC.p10) + ' e ' + brl(fimC.p90) + '.';
+        d += ' A chance compara com a meta (' + brl(R.ritmo.cartao.dispMeta) + ')' + (rt ? '; o Ritmo compara com o fim da linha da fase (' + brl(rt.linhaFase[rt.dias]) + ')' : '') + '.';
       } else if (rt) {
         const dias = rt.corrente ? +E.hoje.slice(8, 10) : rt.dias;
         L.push(['média', brl(rm.consumoReal / Math.max(1, dias)) + '/dia']);
@@ -13977,13 +14055,13 @@ window.VERSAO_APP = 'v0.50 · 14/12 01:49';
       const fimP = rt.corrente ? (rt.faixa ? rt.faixa.fim : rt.projecao ? rt.projecao[rt.dias] : null) : real;
       if (fimP !== null && fimP !== undefined) {
         const desv = Math.round(fimP - marco);
-        if (desv !== 0) pil = `<span class="pil ${desv > 0 ? 'ruim' : 'bom'}"><b>${desv > 0 ? '+' : '−'}${brl(Math.abs(desv)).replace('−', '')}</b>${rt.corrente ? 'no fim do mês' : desv > 0 ? 'acima' : 'abaixo'}</span>`;
+        if (desv !== 0) pil = `<span class="pil ${desv > 0 ? 'ruim' : 'bom'}"><b>${desv > 0 ? '+' : '−'}${brl(Math.abs(desv)).replace('−', '')}</b>${desv > 0 ? 'acima' : 'abaixo'} da linha da fase${rt.corrente ? ' no fim do mês' : ''}</span>`;
       }
       const pm = diaFim / rt.dias, pg = marco > 0 ? real / marco : 0;
-      h += `<div class="painel"><div class="cab"><div><h2>Ritmo ${info('Consumo do dia a dia somado ao longo do mês. A linha tracejada é a referência da fase (Sustentável − Sobra → Sustentável → Meta); os pontinhos são a projeção até o fim do mês e o colchete, a faixa de 80%. ' + (rt.corrente ? 'Toque no ponto de hoje para ampliar os dias em volta.' : ''))}</h2><div class="sub">${rt.corrente ? 'dia ' + diaFim + ' de ' + rt.dias : 'mês fechado'}${rt.marcos.length > 1 ? ' · fase ' + (rt.faseFim + 1) + ' de ' + rt.marcos.length : ''}</div></div>${pil}</div>
+      h += `<div class="painel"><div class="cab"><div><h2>Ritmo ${info('Consumo do dia a dia somado ao longo do mês. A linha tracejada é a linha da fase: ela sobe por Sustentável − Sobra, depois Sustentável, e termina na Meta; os pontinhos são a projeção até o fim do mês e o colchete, a faixa de 80%. ' + (rt.corrente ? 'Toque no ponto de hoje para ampliar os dias em volta.' : ''))}</h2><div class="sub">${rt.corrente ? 'dia ' + diaFim + ' de ' + rt.dias : 'mês fechado'}${rt.marcos.length > 1 ? ' · fase ' + (rt.faseFim + 1) + ' de ' + rt.marcos.length : ''}</div></div>${pil}</div>
         <div class="legenda" id="legRitmo"></div><div id="grafRitmo"></div>
         ${rt.corrente ? `<div class="progs"><div class="prog"><span>mês ${pct(pm)}</span><div class="tr"><div style="width:${Math.min(100, pm * 100)}%"></div></div></div>
-        <div class="prog${pg - pm > 0.05 ? ' ruim' : ''}"><span>linha ${pct(pg)} · ${brl(real)} de ${brl(marco)}</span><div class="tr"><div style="width:${Math.min(100, pg * 100)}%"></div></div></div></div>` : ''}</div>`;
+        <div class="prog${pg - pm > 0.05 ? ' ruim' : ''}"><span>linha da fase ${pct(pg)} · ${brl(real)} de ${brl(marco)}</span><div class="tr"><div style="width:${Math.min(100, pg * 100)}%"></div></div></div></div>` : ''}</div>`;
     } else if (lp) h += painelCascata(lp, nomeM);
     h += '</div><div class="g-dir">' + areaDireita(mes, lp, rm, orc, 'lado') + '</div></div><div class="g-baixo">' + areaDireita(mes, lp, rm, orc, 'baixo') + '</div>';
     h += orcamentoPainel(mes);
@@ -14163,9 +14241,14 @@ window.VERSAO_APP = 'v0.50 · 14/12 01:49';
       const t = (E.dados.notasMes || {})[mes] || '';
       h += `<h2>Notas de ${MESES[+mes.slice(5) - 1]}</h2><textarea class="campo" data-nota="${mes}" rows="8" style="width:100%" placeholder="O que aconteceu ou o que planejou neste mês…">${esc(t)}</textarea><p class="det">Salva ao sair do campo.</p>`;
     } else if (dir === 'pareto' || dir === 'grupos') {
-      // Consumo do mês por grupo (Distribuição pelo mês de impacto), sem parcelas e sem pago por caixinha. Pareto: 9 + Outros; Grupos: 10 + Outros (como na planilha)
-      const GR = Virada.criarGrupos(E.dados), pg = {}, it = {};
-      R.distribuicao.forEach((x) => { if (x.mes !== mes || x.tipo !== 'Consumo' || Motor.ehParcela(x.desc)) return; const b = R.base.g[x.origem] || {}; if (b.pagoCx) return; const g = String(GR.grupoDe(b.desc || x.desc, b.obs) || '').trim() || 'Sem grupo'; pg[g] = (pg[g] || 0) + x.valor; (it[g] = it[g] || []).push({ desc: b.desc || x.desc, valor: x.valor, data: b.data || x.data }); });
+      // Consumo do mês por grupo, com a mesma regra dos grupos do Fluxo: sem parcelas e sem pago por caixinha; o arrasto
+      // (compra de antes do mês que transbordou para ele) fica fora, e a compra do mês que transbordou para a fatura seguinte entra.
+      // Pareto: 9 + Outros; Grupos: 10 + Outros (como na planilha)
+      const GR = Virada.criarGrupos(E.dados), pg = {}, it = {}, ini = mes + '-01', fim = mes + '-31';
+      const doMes = (x) => { const tr = String(x.desc || '').toLowerCase().includes('(transbordo)'), d = x.data || '';
+        if (x.mes === mes) return !(tr && d !== '' && d < ini);
+        return x.mes > mes && tr && d >= ini && d <= fim; };
+      R.distribuicao.forEach((x) => { if (x.tipo !== 'Consumo' || !doMes(x) || Motor.ehParcela(x.desc)) return; const b = R.base.g[x.origem] || {}; if (b.pagoCx) return; const g = String(GR.grupoDe(b.desc || x.desc, b.obs) || '').trim() || 'Sem grupo'; pg[g] = (pg[g] || 0) + x.valor; (it[g] = it[g] || []).push({ desc: b.desc || x.desc, valor: x.valor, data: b.data || x.data }); });
       const maxG = dir === 'pareto' ? 9 : 10;
       let L = Object.keys(pg).filter((k) => pg[k] > 0.005).map((k) => ({ nome: k, valor: pg[k], itens: it[k], n: 1 })).sort((a, b) => b.valor - a.valor);
       if (L.length > maxG + 1) { const resto = L.slice(maxG); L = L.slice(0, maxG).concat([{ nome: 'Outros', valor: resto.reduce((s, x) => s + x.valor, 0), itens: [].concat(...resto.map((x) => x.itens)), n: resto.length }]); }
@@ -14773,26 +14856,22 @@ window.VERSAO_APP = 'v0.50 · 14/12 01:49';
       const cxNome = String(f.get('cxNome') || ''), cxV = String(f.get('cxValor') || '').trim(), vCx = cxV === '' ? valor : lerNum(cxV);
       if (cxNome && !(vCx > 0 && vCx <= valor + 0.004)) { alert('Quanto saiu da caixinha: entre 0,01 e ' + String(valor).replace('.', ',') + '.'); return; }
       E.dados.gastos[i] = item;
+      if (cxNome && !Caixinhas.podeCx(item)) { alert('Pago com caixinha: só gasto de consumo com valor positivo.'); E.dados.gastos[i] = g; return; }
       E.dados.gastos.sort((a, c) => (a.data || '').localeCompare(c.data || ''));
       if (cxNome) Caixinhas.pagarComCaixinha(E.dados, E.dados.gastos.indexOf(item), cxNome, vCx);
       d.close(); mudou();
     };
   }
-  // v0.36: no Editar gasto, mostra se ele saiu da caixinha e deixa marcar "pago pela caixinha" (lança o resgate ao salvar)
+  // Editar gasto: "Pago com caixinha?" (campo do gasto; trocar para "Não" tira; valor menor separa o resto como compra normal)
   function blocoCaixinhaGasto(i, g) {
-    if (!(+g.valor > 0) || Motor.tipoMovimento(g.forma, +g.valor) !== 'Consumo') return '';
+    if (!Caixinhas.podeCx(g)) return '';
+    const atual = Caixinhas.caixinhaQuePagou(g);
     const nomes = (E.dados.caixinhas || []).filter((c) => c.ativa !== false && String(c.nome || '').trim()).map((c) => String(c.nome).trim());
+    if (atual && !nomes.some((n) => n.toLowerCase() === atual.toLowerCase())) nomes.push(atual);
     if (!nomes.length) return '';
-    const pagou = Caixinhas.caixinhaQuePagou(g.obs), v = brl2(+g.valor);
-    if (pagou) {
-      const sem = Caixinhas.gastosSemResgate(E.dados, E.hoje, Motor.tipoMovimento, pagou).marcados.includes(i);
-      if (!sem) return `<div class="ng-info">Pago pela caixinha ${esc(pagou)}: o resgate já está lançado.</div>`;
-      const nm = nomes.find((n) => n.toLowerCase() === pagou.toLowerCase()) || pagou;
-      return `<div class="ed-cx"><div class="ng-cap">Pago com caixinha</div><div class="ng-info ruim">Marcado como da caixinha ${esc(nm)}, mas sem resgate: o saldo dela não desconta.</div>
-        <input type="hidden" name="cxNome" value="${esc(nm)}"><label>Quanto saiu da caixinha<input name="cxValor" inputmode="decimal" placeholder="tudo: ${v}"></label><div class="det">Ao salvar, lança o resgate.</div></div>`;
-    }
-    return `<div class="ed-cx"><div class="ng-cap">Pago com caixinha?</div><div class="lado"><label>Caixinha<select name="cxNome"><option value="">Não</option>${nomes.map((n) => `<option>${esc(n)}</option>`).join('')}</select></label>
-      <label>Quanto saiu dela<input name="cxValor" inputmode="decimal" placeholder="tudo: ${v}"></label></div><div class="det">Ao salvar, lança o resgate e o gasto sai dos seus gastos do mês.</div></div>`;
+    const v = brl2(+g.valor);
+    return `<div class="ed-cx"><div class="ng-cap">Pago com caixinha?</div><div class="lado"><label>Caixinha<select name="cxNome"><option value="">Não</option>${nomes.map((n) => `<option${atual && n.toLowerCase() === atual.toLowerCase() ? ' selected' : ''}>${esc(n)}</option>`).join('')}</select></label>
+      <label>Quanto saiu dela<input name="cxValor" inputmode="decimal" placeholder="tudo: ${v}"></label></div><div class="det">${atual ? 'Sai do saldo da ' + esc(atual) + ' e fica fora dos seus gastos do mês.' : 'Com caixinha, sai do saldo dela e fica fora dos seus gastos do mês.'}</div></div>`;
   }
   function abrirRenda(i) {
     const novo = i === undefined || i === null;

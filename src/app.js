@@ -73,6 +73,10 @@
     try {
       const au = Auto.atualizar(E.dados, E.hoje);              // assinaturas e planejados do Atualizar (começo da cascata)
       if (au.mudou) { const x = au.assinaturas || {}; if (x.criadas) Auto.log(E.dados, x.criadas + ' assinatura(s) lançada(s) sozinha(s)'); if (au.planejados) Auto.log(E.dados, au.planejados + ' mudança(s) nas provisões dos planejados'); salvarLocal(); agendarEnvio(); }
+      try {                                                   // v0.39: "pago com caixinha" vira campo do gasto (marca nas Observações e resgate "cobre:" saem)
+        const mg = Caixinhas.migrarPagosCx(E.dados);
+        if (mg) { if (mg.marcados || mg.resgates || mg.separados || mg.soltos) Auto.log(E.dados, 'Pago com caixinha: ' + mg.marcados + ' gasto(s) marcados, ' + mg.resgates + ' resgate(s) absorvidos' + (mg.separados ? ', ' + mg.separados + ' gasto(s) separados' : '') + (mg.soltos ? ', ' + mg.soltos + ' resgate(s) ficaram como resgate' : '')); salvarLocal(); agendarEnvio(); }
+      } catch (e) { console.error(e); }
       if (Cartoes.atribuirIDs(E.dados)) salvarLocal();       // compra nova no cartão ganha ID (AtribuirIDs)
       try {                                                   // Virada: mês novo recalibra o Modelo do Ritmo (RecalibrarModeloRitmo)
         const rc = Modelo.recalibrarSeMesNovo(E.dados, E.hoje);
@@ -562,8 +566,10 @@
       let d = 'Consumo do dia a dia já pago (sem fixos, parcelas e o que a caixinha pagou).', bar = null;
       if (fimC) {
         L.push(['fim do mês ≈', brl(fimC.p50)]);
-        if (fimC.chance !== null && fimC.chance !== undefined) L.push(['chance de estourar', pct(fimC.chance), fimC.chance >= 0.5 ? 'ruim' : '']);
-        d += ' Fim do mês: 80% de chance entre ' + brl(fimC.p10) + ' e ' + brl(fimC.p90) + '; estourar = passar da meta.';
+        if (fimC.chance !== null && fimC.chance !== undefined) L.push(['chance de passar da meta', pct(fimC.chance), fimC.chance >= 0.5 ? 'ruim' : '']);
+        // o modelo dá a faixa de 80% (p10–p90); a previsão típica (meses parecidos) dá a metade do meio (p25–p75), mesmo com os nomes p10/p90
+        d += fimC.fonte === 'tipica' ? ' Fim do mês: metade dos meses parecidos terminou entre ' + brl(fimC.p10) + ' e ' + brl(fimC.p90) + '.' : ' Fim do mês: 80% de chance entre ' + brl(fimC.p10) + ' e ' + brl(fimC.p90) + '.';
+        d += ' A chance compara com a meta (' + brl(R.ritmo.cartao.dispMeta) + ')' + (rt ? '; o Ritmo compara com o fim da linha da fase (' + brl(rt.linhaFase[rt.dias]) + ')' : '') + '.';
       } else if (rt) {
         const dias = rt.corrente ? +E.hoje.slice(8, 10) : rt.dias;
         L.push(['média', brl(rm.consumoReal / Math.max(1, dias)) + '/dia']);
@@ -606,13 +612,13 @@
       const fimP = rt.corrente ? (rt.faixa ? rt.faixa.fim : rt.projecao ? rt.projecao[rt.dias] : null) : real;
       if (fimP !== null && fimP !== undefined) {
         const desv = Math.round(fimP - marco);
-        if (desv !== 0) pil = `<span class="pil ${desv > 0 ? 'ruim' : 'bom'}"><b>${desv > 0 ? '+' : '−'}${brl(Math.abs(desv)).replace('−', '')}</b>${rt.corrente ? 'no fim do mês' : desv > 0 ? 'acima' : 'abaixo'}</span>`;
+        if (desv !== 0) pil = `<span class="pil ${desv > 0 ? 'ruim' : 'bom'}"><b>${desv > 0 ? '+' : '−'}${brl(Math.abs(desv)).replace('−', '')}</b>${desv > 0 ? 'acima' : 'abaixo'} da linha da fase${rt.corrente ? ' no fim do mês' : ''}</span>`;
       }
       const pm = diaFim / rt.dias, pg = marco > 0 ? real / marco : 0;
-      h += `<div class="painel"><div class="cab"><div><h2>Ritmo ${info('Consumo do dia a dia somado ao longo do mês. A linha tracejada é a referência da fase (Sustentável − Sobra → Sustentável → Meta); os pontinhos são a projeção até o fim do mês e o colchete, a faixa de 80%. ' + (rt.corrente ? 'Toque no ponto de hoje para ampliar os dias em volta.' : ''))}</h2><div class="sub">${rt.corrente ? 'dia ' + diaFim + ' de ' + rt.dias : 'mês fechado'}${rt.marcos.length > 1 ? ' · fase ' + (rt.faseFim + 1) + ' de ' + rt.marcos.length : ''}</div></div>${pil}</div>
+      h += `<div class="painel"><div class="cab"><div><h2>Ritmo ${info('Consumo do dia a dia somado ao longo do mês. A linha tracejada é a linha da fase: ela sobe por Sustentável − Sobra, depois Sustentável, e termina na Meta; os pontinhos são a projeção até o fim do mês e o colchete, a faixa de 80%. ' + (rt.corrente ? 'Toque no ponto de hoje para ampliar os dias em volta.' : ''))}</h2><div class="sub">${rt.corrente ? 'dia ' + diaFim + ' de ' + rt.dias : 'mês fechado'}${rt.marcos.length > 1 ? ' · fase ' + (rt.faseFim + 1) + ' de ' + rt.marcos.length : ''}</div></div>${pil}</div>
         <div class="legenda" id="legRitmo"></div><div id="grafRitmo"></div>
         ${rt.corrente ? `<div class="progs"><div class="prog"><span>mês ${pct(pm)}</span><div class="tr"><div style="width:${Math.min(100, pm * 100)}%"></div></div></div>
-        <div class="prog${pg - pm > 0.05 ? ' ruim' : ''}"><span>linha ${pct(pg)} · ${brl(real)} de ${brl(marco)}</span><div class="tr"><div style="width:${Math.min(100, pg * 100)}%"></div></div></div></div>` : ''}</div>`;
+        <div class="prog${pg - pm > 0.05 ? ' ruim' : ''}"><span>linha da fase ${pct(pg)} · ${brl(real)} de ${brl(marco)}</span><div class="tr"><div style="width:${Math.min(100, pg * 100)}%"></div></div></div></div>` : ''}</div>`;
     } else if (lp) h += painelCascata(lp, nomeM);
     h += '</div><div class="g-dir">' + areaDireita(mes, lp, rm, orc, 'lado') + '</div></div><div class="g-baixo">' + areaDireita(mes, lp, rm, orc, 'baixo') + '</div>';
     h += orcamentoPainel(mes);
@@ -792,9 +798,14 @@
       const t = (E.dados.notasMes || {})[mes] || '';
       h += `<h2>Notas de ${MESES[+mes.slice(5) - 1]}</h2><textarea class="campo" data-nota="${mes}" rows="8" style="width:100%" placeholder="O que aconteceu ou o que planejou neste mês…">${esc(t)}</textarea><p class="det">Salva ao sair do campo.</p>`;
     } else if (dir === 'pareto' || dir === 'grupos') {
-      // Consumo do mês por grupo (Distribuição pelo mês de impacto), sem parcelas e sem pago por caixinha. Pareto: 9 + Outros; Grupos: 10 + Outros (como na planilha)
-      const GR = Virada.criarGrupos(E.dados), pg = {}, it = {};
-      R.distribuicao.forEach((x) => { if (x.mes !== mes || x.tipo !== 'Consumo' || Motor.ehParcela(x.desc)) return; const b = R.base.g[x.origem] || {}; if (b.pagoCx) return; const g = String(GR.grupoDe(b.desc || x.desc, b.obs) || '').trim() || 'Sem grupo'; pg[g] = (pg[g] || 0) + x.valor; (it[g] = it[g] || []).push({ desc: b.desc || x.desc, valor: x.valor, data: b.data || x.data }); });
+      // Consumo do mês por grupo, com a mesma regra dos grupos do Fluxo: sem parcelas e sem pago por caixinha; o arrasto
+      // (compra de antes do mês que transbordou para ele) fica fora, e a compra do mês que transbordou para a fatura seguinte entra.
+      // Pareto: 9 + Outros; Grupos: 10 + Outros (como na planilha)
+      const GR = Virada.criarGrupos(E.dados), pg = {}, it = {}, ini = mes + '-01', fim = mes + '-31';
+      const doMes = (x) => { const tr = String(x.desc || '').toLowerCase().includes('(transbordo)'), d = x.data || '';
+        if (x.mes === mes) return !(tr && d !== '' && d < ini);
+        return x.mes > mes && tr && d >= ini && d <= fim; };
+      R.distribuicao.forEach((x) => { if (x.tipo !== 'Consumo' || !doMes(x) || Motor.ehParcela(x.desc)) return; const b = R.base.g[x.origem] || {}; if (b.pagoCx) return; const g = String(GR.grupoDe(b.desc || x.desc, b.obs) || '').trim() || 'Sem grupo'; pg[g] = (pg[g] || 0) + x.valor; (it[g] = it[g] || []).push({ desc: b.desc || x.desc, valor: x.valor, data: b.data || x.data }); });
       const maxG = dir === 'pareto' ? 9 : 10;
       let L = Object.keys(pg).filter((k) => pg[k] > 0.005).map((k) => ({ nome: k, valor: pg[k], itens: it[k], n: 1 })).sort((a, b) => b.valor - a.valor);
       if (L.length > maxG + 1) { const resto = L.slice(maxG); L = L.slice(0, maxG).concat([{ nome: 'Outros', valor: resto.reduce((s, x) => s + x.valor, 0), itens: [].concat(...resto.map((x) => x.itens)), n: resto.length }]); }
@@ -1402,26 +1413,22 @@
       const cxNome = String(f.get('cxNome') || ''), cxV = String(f.get('cxValor') || '').trim(), vCx = cxV === '' ? valor : lerNum(cxV);
       if (cxNome && !(vCx > 0 && vCx <= valor + 0.004)) { alert('Quanto saiu da caixinha: entre 0,01 e ' + String(valor).replace('.', ',') + '.'); return; }
       E.dados.gastos[i] = item;
+      if (cxNome && !Caixinhas.podeCx(item)) { alert('Pago com caixinha: só gasto de consumo com valor positivo.'); E.dados.gastos[i] = g; return; }
       E.dados.gastos.sort((a, c) => (a.data || '').localeCompare(c.data || ''));
       if (cxNome) Caixinhas.pagarComCaixinha(E.dados, E.dados.gastos.indexOf(item), cxNome, vCx);
       d.close(); mudou();
     };
   }
-  // v0.36: no Editar gasto, mostra se ele saiu da caixinha e deixa marcar "pago pela caixinha" (lança o resgate ao salvar)
+  // Editar gasto: "Pago com caixinha?" (campo do gasto; trocar para "Não" tira; valor menor separa o resto como compra normal)
   function blocoCaixinhaGasto(i, g) {
-    if (!(+g.valor > 0) || Motor.tipoMovimento(g.forma, +g.valor) !== 'Consumo') return '';
+    if (!Caixinhas.podeCx(g)) return '';
+    const atual = Caixinhas.caixinhaQuePagou(g);
     const nomes = (E.dados.caixinhas || []).filter((c) => c.ativa !== false && String(c.nome || '').trim()).map((c) => String(c.nome).trim());
+    if (atual && !nomes.some((n) => n.toLowerCase() === atual.toLowerCase())) nomes.push(atual);
     if (!nomes.length) return '';
-    const pagou = Caixinhas.caixinhaQuePagou(g.obs), v = brl2(+g.valor);
-    if (pagou) {
-      const sem = Caixinhas.gastosSemResgate(E.dados, E.hoje, Motor.tipoMovimento, pagou).marcados.includes(i);
-      if (!sem) return `<div class="ng-info">Pago pela caixinha ${esc(pagou)}: o resgate já está lançado.</div>`;
-      const nm = nomes.find((n) => n.toLowerCase() === pagou.toLowerCase()) || pagou;
-      return `<div class="ed-cx"><div class="ng-cap">Pago com caixinha</div><div class="ng-info ruim">Marcado como da caixinha ${esc(nm)}, mas sem resgate: o saldo dela não desconta.</div>
-        <input type="hidden" name="cxNome" value="${esc(nm)}"><label>Quanto saiu da caixinha<input name="cxValor" inputmode="decimal" placeholder="tudo: ${v}"></label><div class="det">Ao salvar, lança o resgate.</div></div>`;
-    }
-    return `<div class="ed-cx"><div class="ng-cap">Pago com caixinha?</div><div class="lado"><label>Caixinha<select name="cxNome"><option value="">Não</option>${nomes.map((n) => `<option>${esc(n)}</option>`).join('')}</select></label>
-      <label>Quanto saiu dela<input name="cxValor" inputmode="decimal" placeholder="tudo: ${v}"></label></div><div class="det">Ao salvar, lança o resgate e o gasto sai dos seus gastos do mês.</div></div>`;
+    const v = brl2(+g.valor);
+    return `<div class="ed-cx"><div class="ng-cap">Pago com caixinha?</div><div class="lado"><label>Caixinha<select name="cxNome"><option value="">Não</option>${nomes.map((n) => `<option${atual && n.toLowerCase() === atual.toLowerCase() ? ' selected' : ''}>${esc(n)}</option>`).join('')}</select></label>
+      <label>Quanto saiu dela<input name="cxValor" inputmode="decimal" placeholder="tudo: ${v}"></label></div><div class="det">${atual ? 'Sai do saldo da ' + esc(atual) + ' e fica fora dos seus gastos do mês.' : 'Com caixinha, sai do saldo dela e fica fora dos seus gastos do mês.'}</div></div>`;
   }
   function abrirRenda(i) {
     const novo = i === undefined || i === null;
