@@ -634,7 +634,7 @@
     const R = E.res, mes = E.mes, mesHoje = E.hoje.slice(0, 7), nomeM = MESES[+mes.slice(5) - 1], atual = mes === mesHoje;
     const lp = lpVisto(R.painel.find((x) => x.mes === mes));
     const orc = R.orcamento(mes), tx = R.taxa(mes), rm = R.resumoMes(mes), cv = R.custoVida(), rt = R.ritmo.meses[mes];
-    const pend = atual ? seguro(() => Pendencias.conferir(E.dados, R, E.hoje), null) : null, pAlerta = pend ? pend.itens.filter((x) => x.tipo !== 'ok' && x.chave !== 'virada') : [];   // a virada já tem a faixa própria no Hoje
+    const pend = atual ? seguro(() => Pendencias.conferir(E.dados, R, E.hoje), null) : null, pAlerta = pend ? pend.itens.filter((x) => x.tipo !== 'ok' && x.chave !== 'virada').sort((a, b) => (b.tipo === 'lembrete') - (a.tipo === 'lembrete')) : [];   // v0.69 · lembretes (com data) primeiro; a virada já tem a faixa própria no Hoje
     // v0.69 · aviso pequeno quando um grupo com limite passa de 80% no mês
     const limA = atual ? seguro(() => Limites.alertas(E.dados, R, mesHoje), []) : [];
     const faixaLim = limA.length ? `<button class="lim-av${limA.some((x) => x.nivel === 2) ? ' ruim' : ''}" data-ir="estrat"><span>${limA.slice(0, 2).map((x) => `${esc(x.grupo)} <b>${x.nivel === 2 ? 'passou do limite' : pct(x.pct) + ' do limite'}</b>`).join(' · ')}${limA.length > 2 ? ' e mais ' + (limA.length - 2) : ''}</span>${ICN.seta}</button>` : '';
