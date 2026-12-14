@@ -14,7 +14,7 @@
     const E = C.E, esc = C.esc; if (!E.res) return '';
     const D = E.dados, f = cfg(D, E), P = D.carteiraPlano, pl = planejado(E);
     const gear = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>';
-    let h = `<div class="sl apo"><a href="#" class="so-mobile" data-ir="mais">‹ Mais</a><div class="sh-top"><h1 class="sl-t">Aporte do mês</h1><button class="sh-gear ${st.cfg ? 'on' : ''}" data-ap="cfg" aria-label="Ajustes, remessas e notas" data-tip="Ajustes, remessas e notas">${gear}</button></div>`;
+    let h = `<div class="sl apo"><div class="sh-top"><h1 class="sl-t">Aporte do mês</h1><button class="sh-gear ${st.cfg ? 'on' : ''}" data-ap="cfg" aria-label="Ajustes, remessas e notas" data-tip="Ajustes, remessas e notas">${gear}</button></div>`;
     if (!D.carteira) return h + '<p>A carteira ainda está vazia.</p></div>';
     const cor = {}; try { root.Carteira.calcular(D).classes.forEach((c, i) => { cor[c.classe] = PALC[i % PALC.length]; }); } catch (e) { /* sem cores */ }
     if (st.msg) h += `<div class="apo-msg">${esc(st.msg)}</div>`;
@@ -62,9 +62,12 @@
   }
   function acao(C, v) {
     const p = v.split(':'), a = p[0], r = p.slice(1).join(':'), E = C.E, D = E.dados, A = Ap(), f = cfg(D);
-    if (a === 'calc') {
+    if (a === 'calc' || a === 'calcnovo') {
       const par = { aporte: ler(f.aporte) || 0, minimo: ler(f.minimo) || 0, rendBR: ler(f.rendBR) || 0, rendUS: ler(f.rendUS) || 0, minRem: ler(f.minRem) || 0, minBTC: ler(f.minBTC) || 0 };
-      if (A.pendentes(D) > 0 && !confirm('Há um aporte em andamento. Descartar o que falta e calcular um novo?')) return true;
+      if (a === 'calc' && A.pendentes(D) > 0) {
+        root.Pergunta.confirmar('Há um aporte em andamento', 'Descartar o que falta e calcular um novo?', 'Descartar e calcular', 'Voltar', true).then((sim) => { if (sim) acao(C, 'calcnovo'); });
+        return true;
+      }
       const res = A.calcular(D, par);
       if (res.erro) { st.msg = res.erro; C.render(); return true; }
       A.guardarPlano(D, res, par, E.hoje); D.carteira.cfg = { ...par }; st.q = {};

@@ -1,4 +1,4 @@
-// Painéis do "Explorar" do Consolidado (a área da direita): Parcelas, Plano futuro, Carteira, Saúde, Pareto,
+// Painéis do "Explorar" do Consolidado (a área da direita): Parcelas, Previsto dos próximos meses, Carteira, Saúde,
 // Marcos, Monte Carlo e Risco. Cada painel devolve HTML; os que precisam da largura real do painel (SVG) deixam
 // um <div class="ex-graf" data-ex="..."> e são desenhados por depois(C), que o app chama depois de montar a página.
 // Contexto C do app.js: { E, $, esc, brl, pct, MESES, nomeMes, mesCurto, dataBR, mudou, render }.
@@ -78,7 +78,7 @@
   // Colunas empilhadas: o que já está decidido guardar (investir + cada caixinha) nos próximos meses.
   function plano(C) {
     const R = C.E.res, esc = C.esc, ks = Object.keys(R.plano).sort();
-    if (!ks.length) return vazio(C, 'Plano futuro', 'Nada previsto para os próximos meses.');
+    if (!ks.length) return vazio(C, 'Previsto dos próximos meses', 'Nada previsto para os próximos meses.');
     const nomes = []; ks.forEach((k) => R.plano[k].cxLista.forEach((c) => { if (!nomes.includes(c.nome)) nomes.push(c.nome); }));
     const tot = (k) => R.plano[k].inv + R.plano[k].cx, max = Math.max(1, ...ks.map(tot));
     const somaInv = ks.reduce((s, k) => s + R.plano[k].inv, 0), somaCx = ks.reduce((s, k) => s + R.plano[k].cx, 0);
@@ -92,7 +92,7 @@
       return `<div class="pf-col" style="--i:${i}" data-tip="${esc(tip)}"><b class="pf-v">${t > 0.5 ? kc(t) : ''}</b><div class="pf-area"><div class="pf-pilha" style="height:${(t / max * 100).toFixed(1)}%">${s}</div></div><span>${C.MESES[+k.slice(5) - 1].slice(0, 3)}${k.slice(5) === '01' ? '<small>' + k.slice(2, 4) + '</small>' : ''}</span></div>`;
     };
     const leg = `<span><i style="background:var(--bom)"></i>Investir</span>` + nomes.map((n, i) => `<span><i style="background:${cor(i + 1)}"></i>${esc(n)}</span>`).join('');
-    return `<div class="ex-cab"><div><h2>Plano futuro ${info(C, 'O que você já decidiu guardar nos próximos meses e ainda não lançou: % de investir da aba Renda e % de cada caixinha. Quando você lança o aporte, o previsto vira real e sai daqui.')}</h2><div class="sub">guardado previsto · ${ks.length} meses</div></div><div class="ex-num"><b>${C.brl(somaInv + somaCx)}</b><small>no total</small></div></div>
+    return `<div class="ex-cab"><div><h2>Previsto dos próximos meses ${info(C, 'O que você já decidiu guardar nos próximos meses e ainda não lançou: % de investir da aba Renda e % de cada caixinha. Quando você lança o aporte, o previsto vira real e sai daqui.')}</h2><div class="sub">guardado previsto · ${ks.length} meses</div></div><div class="ex-num"><b>${C.brl(somaInv + somaCx)}</b><small>no total</small></div></div>
       <div class="ex-chips"><span><i style="background:var(--bom)"></i>investir <b>${C.brl(somaInv)}</b></span><span><i style="background:${nomes.length > 1 ? `linear-gradient(90deg,${nomes.map((_, i) => cor(i + 1)).join(',')})` : cor(1)}"></i>caixinhas <b>${C.brl(somaCx)}</b></span></div>
       <div class="pf-bars" style="--n:${ks.length}">${ks.map(col).join('')}</div><div class="orc-leg">${leg}</div>`;
   }
@@ -109,50 +109,12 @@
       const d = c.dif, cc = idx(c), chip = Math.abs(d) < 0.005 ? 'ok' : Math.abs(d) > 0.03 ? 'ruim' : 'aviso';
       return `<div class="cr-l" style="--c:${cor(cc)}">
         <div class="cr-t"><i></i><b>${esc(c.classe)}</b><span class="cr-p">${p1(c.pct)}</span><em class="${chip}">${d >= 0 ? '+' : '−'}${(Math.abs(d) * 100).toFixed(1).replace('.', ',')} pp</em></div>
-        <div class="fl-tr cr-tr"><i style="width:${(c.pct / max * 100).toFixed(1)}%"></i>${c.meta > 0 ? `<u style="left:${(c.meta / max * 100).toFixed(1)}%" title="meta ${p1(c.meta)}"></u>` : ''}</div>
+        <div class="fl-tr cr-tr"><i style="width:${(c.pct / max * 100).toFixed(1)}%"></i>${c.meta > 0 ? `<u style="left:${(c.meta / max * 100).toFixed(1)}%" data-tip="meta ${p1(c.meta)}"></u>` : ''}</div>
         <small>${C.brl(c.atual)} · meta ${p1(c.meta)}${Math.abs(c.falta) >= 1 ? ' · ' + (c.falta > 0 ? 'comprar ' : 'passou ') + C.brl(Math.abs(c.falta)) : ''}</small></div>`;
     }).join('');
     return `<div class="ex-cab"><div><h2>Carteira ${info(C, 'Como o patrimônio investido está dividido por classe. A barra é o peso atual; o traço, a meta. O chip mostra a diferença em pontos percentuais; "comprar" é quanto falta para chegar na meta com o patrimônio de hoje.')}</h2><div class="sub">peso atual × meta</div></div><div class="ex-num"><b>${C.brl(K.total)}</b><small>investido</small></div></div>
       <div class="cr-pilha">${pilha}</div><div class="cr-lista">${linhas}</div>
       <p class="det" style="margin-top:8px"><a href="#" data-ir="carteira">Abrir a Carteira completa</a> · <a href="#" data-ir="saude">Retorno na Saúde</a></p>`;
-  }
-
-  // ====================================================================== PARETO (SVG medido)
-  function paretoHtml(C, L, mes) {
-    if (!L.length) return vazio(C, 'Pareto do consumo', 'Sem consumo lançado neste mês.');
-    const tot = L.reduce((s, x) => s + x.valor, 0);
-    let ac = 0, ate80 = 0; L.forEach(({ valor: v }, i) => { ac += v; if (ac / tot - v / tot < 0.8) ate80 = i + 1; });
-    return `<div class="ex-cab"><div><h2>Pareto do consumo ${info(C, 'Os grupos que mais pesam, do maior para o menor. A linha é o acumulado: onde ela cruza 80% estão os poucos grupos que explicam a maior parte do gasto. Sem parcelas, sem o que a caixinha pagou e sem o arrasto do mês anterior; o que passou para a fatura seguinte conta aqui, como no Fluxo.')}</h2><div class="sub">${C.nomeMes(mes)} · ${ate80} ${ate80 === 1 ? 'grupo explica' : 'grupos explicam'} 80%</div></div><div class="ex-num"><b>${C.brl(tot)}</b><small>consumo</small></div></div>
-      <div class="ex-graf" data-ex="pareto"></div>`;
-  }
-  function paretoSvg(C, alvo) {
-    const L = alvo._dados || [], esc = C.esc, W = Math.max(300, alvo.clientWidth || 600); let H = Math.round(Math.min(330, Math.max(230, W * 0.5)));
-    // celular: barras estreitas demais para o nome deitado; o nome vai inclinado e o % sobe para cima da barra
-    const giro = (W - 84) / Math.max(1, L.length) < 58; if (giro) H = Math.max(H, 290);
-    const l = 44, r = 40, t = 16, b = giro ? 84 : 40, n = L.length, tot = L.reduce((s, x) => s + x.valor, 0), mx = Math.max(...L.map((x) => x.valor)) * 1.12;
-    const bw = (W - l - r) / n, x = (i) => l + bw * (i + 0.5), y = (v) => t + (H - t - b) * (1 - v / mx), yp = (f) => t + (H - t - b) * (1 - f);
-    let g = '', ac = 0; const pts = [];
-    for (let k = 0; k <= 4; k++) { const v = mx * k / 4; g += `<path d="M${l} ${y(v).toFixed(1)}H${W - r}" stroke="var(--grade)" opacity=".5" stroke-dasharray="1 5" stroke-linecap="round"/><text x="${l - 6}" y="${(y(v) + 3.5).toFixed(1)}" text-anchor="end" font-size="10.5">${kc(v)}</text>`; }
-    [0, 0.5, 1].forEach((f) => { g += `<text x="${W - r + 6}" y="${(yp(f) + 3.5).toFixed(1)}" font-size="10.5">${Math.round(f * 100)}%</text>`; });
-    g += `<path d="M${l} ${yp(0.8)} H${W - r}" stroke="var(--aviso)" stroke-width="1.5" stroke-dasharray="6 5"/><text x="${W - r - 2}" y="${yp(0.8) - 5}" text-anchor="end" font-size="10.5" style="fill:var(--aviso);font-weight:700">80%</text>`;
-    let bars = '', lab = '';
-    L.forEach((gg, i) => {
-      const nome = gg.nome, v = gg.valor, antes = ac; ac += v; pts.push([x(i), yp(ac / tot)]);
-      const dentro = antes / tot < 0.8, h = Math.max(2, y(0) - y(v)), w = Math.min(70, bw * 0.6);
-      const tip = dicaGrupo(C, gg, tot, 5) + `<div class="gx-s">acumulado ${p1(ac / tot)}</div>`;
-      bars += `<g class="pr-b" style="animation-delay:${i * 55}ms" data-tip="${esc(tip)}"><rect x="${(x(i) - bw / 2).toFixed(1)}" y="${t}" width="${bw.toFixed(1)}" height="${H - t - b}" fill="transparent"/><rect x="${(x(i) - w / 2).toFixed(1)}" y="${(y(v)).toFixed(1)}" width="${w.toFixed(1)}" height="${h.toFixed(1)}" rx="6" fill="${dentro ? 'url(#prG)' : 'url(#prM)'}"/></g>`;
-      if (giro) {
-        const nm = nome.length > 15 ? nome.slice(0, 14) + '…' : nome, xl = x(i) + 3, yl = H - b + 12;
-        lab += `<text transform="rotate(-42 ${xl.toFixed(1)} ${yl})" x="${xl.toFixed(1)}" y="${yl}" text-anchor="end" font-size="10.5" style="fill:var(--txt)">${esc(nm)}<title>${esc(nome)}</title></text><text x="${x(i).toFixed(1)}" y="${(y(v) - 5).toFixed(1)}" text-anchor="middle" font-size="9.5">${p0(v / tot)}</text>`;
-        return;
-      }
-      const nm = nome.length > Math.max(6, Math.floor(bw / 6.4)) ? nome.slice(0, Math.max(5, Math.floor(bw / 6.4) - 1)) + '…' : nome;
-      lab += `<text x="${x(i).toFixed(1)}" y="${H - b + 15}" text-anchor="middle" font-size="10.5" style="fill:var(--txt)">${esc(nm)}</text><text x="${x(i).toFixed(1)}" y="${H - b + 28}" text-anchor="middle" font-size="10">${p0(v / tot)}</text>`;
-    });
-    const Gf_ = Gf();
-    g = `<defs><linearGradient id="prG" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="var(--acento)"/><stop offset="1" stop-color="var(--acento)" stop-opacity=".55"/></linearGradient><linearGradient id="prM" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="var(--ref)" stop-opacity=".75"/><stop offset="1" stop-color="var(--ref)" stop-opacity=".3"/></linearGradient><clipPath id="prRev"><rect class="gx-rev" x="0" y="0" width="${W}" height="${H}"/></clipPath></defs>` + g + bars +
-      `<g clip-path="url(#prRev)"><path d="${Gf_.suave(pts)}" fill="none" stroke="var(--txt)" stroke-width="2.6" stroke-linecap="round" opacity=".8"/>${pts.map((p) => `<circle cx="${p[0].toFixed(1)}" cy="${p[1].toFixed(1)}" r="4" fill="var(--card)" stroke="var(--txt)" stroke-width="2.2"/>`).join('')}</g>` + lab;
-    alvo.innerHTML = `<svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="Pareto do consumo por grupo" style="display:block;overflow:visible">${g}</svg>`;
   }
 
   // ====================================================================== GRUPOS (como na planilha: consumo por grupo, dica com as maiores compras)
@@ -360,7 +322,6 @@
       case 'plano': return plano(C);
       case 'carteira': return carteira(C);
       case 'saude': return saude(C);
-      case 'pareto': return paretoHtml(C, extra.L, extra.mes);
       case 'grupos': return grupos(C, extra.L, extra.mes, extra.renda);
       case 'marcos': return marcosHtml(C);
       case 'mc': return mcHtml(C);
@@ -369,13 +330,12 @@
     }
   }
   // chamado pelo app depois de montar a página (e ao redimensionar): desenha os gráficos que precisam da largura real
-  function depois(C, pareto) {
+  function depois(C) {
     const doc = typeof document !== 'undefined' ? document : null; if (!doc) return;
     doc.querySelectorAll('.ex-graf[data-ex]').forEach((alvo) => {
       const k = alvo.getAttribute('data-ex');
       try {
         if (k === 'fluxo') alvo.innerHTML = root.TelaAnalises.fluxoDesenho(C, Math.max(300, alvo.clientWidth || 600));
-        else if (k === 'pareto') { alvo._dados = pareto || []; paretoSvg(C, alvo); }
         else if (k === 'marcos') marcosSvg(C, alvo);
         else if (k === 'mc') mcSvg(C, alvo);
         else if (k === 'risco') riscoSvg(C, alvo);

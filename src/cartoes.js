@@ -219,6 +219,17 @@
     }
     return { itens, sel, inicio, nOcultas, nPagas };
   }
+  // Fatura do mês de uma vez: as compras em aberto do mês m na lista (quantas, quanto falta e se já estão todas marcadas).
+  // marcarMes devolve uma cópia da seleção com todas elas marcadas (ou desmarcadas, se já estavam todas).
+  function abertosDoMes(itens, m, sel) {
+    const l = (itens || []).filter((x) => mesDe(x.data) === m && !quitada(x));
+    return { ids: l.map((x) => x.id), n: l.length, total: r2(l.reduce((s, x) => s + aberto(x), 0)), todas: l.length > 0 && l.every((x) => !!(sel && sel[x.id])) };
+  }
+  function marcarMes(itens, m, sel) {
+    const a = abertosDoMes(itens, m, sel), novo = Object.assign({}, sel || {});
+    a.ids.forEach((id) => { novo[id] = !a.todas; });
+    return novo;
+  }
   // Totais do rodapé: novos (marcados agora), volta (desmarcados), crédito usado e "saiu"
   function totais(S, card, itens, sel) {
     let novos = 0, volta = 0, nN = 0, nV = 0;
@@ -238,7 +249,7 @@
     if (t.nN === 0 && t.nV === 0 && !(saiu >= 0.005)) return { S, ok: false, msg: 'Nada para salvar.' };
     itens.forEach((x) => { if (!sel[x.id] && quitada(x)) S = desmarcar(S, x.id); });
     const ids = itens.filter((x) => { const y = S.compras[S.idx[x.id]]; return sel[x.id] && y && !quitada(y); })
-      .map((x) => S.compras[S.idx[x.id]]).sort((a, b) => (a.data < b.data ? -1 : a.data > b.data ? 1 : a.lin - b.lin)).map((x) => x.id);
+      .map((x) => S.compras[S.idx[x.id]]).sort((a, b) => ((aberto(a) < 0) !== (aberto(b) < 0) ? (aberto(a) < 0 ? -1 : 1) : a.data < b.data ? -1 : a.data > b.data ? 1 : a.lin - b.lin)).map((x) => x.id);   // estornos primeiro: o crédito deles ajuda a pagar as compras da mesma fatura
     const r = pagar(S, card, saiu, ids);
     if (!r.ok) return { S, ok: false, msg: r.msg };
     S = carregar(S.dados, S.hoje);
@@ -358,7 +369,7 @@
 
   const api = { config, formas,
     cartaoDaForma, atribuirIDs, carregar, aberto, quitada, temDiferenca, cobrada, credito, esperadoApp, resumo, pagoPorMes,
-    pagar, desmarcar, atualizarValor, voltarValor, desfazerPagamento, comprasDoPagamento, listaCartao, totais, salvar,
+    pagar, desmarcar, atualizarValor, voltarValor, desfazerPagamento, comprasDoPagamento, listaCartao, abertosDoMes, marcarMes, totais, salvar,
     candidatosApp, candidatosConta, combinar, veredito, ultimaVezQueBateu, ultimaConferencia, gravarConferencia, parcelas, faltaParcelas, rs,
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;

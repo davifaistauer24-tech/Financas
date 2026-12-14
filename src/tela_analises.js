@@ -11,7 +11,6 @@
   const p1 = (x) => (x * 100).toFixed(1).replace('.', ',') + '%';
   const ler = (s) => root.Motor.lerValor(s), lerQ = (s) => root.Motor.lerQtd(s);   // quantidade: "8.775" = 8,775 cotas
   const tinta = (t) => `background:color-mix(in srgb,var(--acento) ${Math.round(t * 100)}%,var(--card));${t > 0.6 ? 'color:var(--acento-txt)' : ''}`;
-  const volta = '<a href="#" class="so-mobile" data-ir="mais">‹ Mais</a>';
   const DOW3 = ['seg', 'ter', 'qua', 'qui', 'sex', 'sáb', 'dom'];
 
   // ====================== CARTEIRA ======================
@@ -21,7 +20,7 @@
     const E = C.E, esc = C.esc, brl = C.brl, D = E.dados;
     if (!E.res) return '';
     const K = Ca().calcular(D);
-    let h = `<div class="sl sh cr">${volta}`;
+    let h = `<div class="sl sh cr">`;
     if (!K.ok) return h + `<h1 class="sl-t">Carteira</h1><p class="det">${esc(K.sem)}</p></div>`;
     const S = Sa().calcular(D, E.res, E.hoje), CA = S.carteira, st = E.cot || {}, cq = D.carteira.cotEm;
     const cls = K.classes.map((c, i) => ({ ...c, cor: PALC[i % PALC.length] }));
@@ -385,7 +384,7 @@
   const larguraFluxo = (cheia) => { const w = typeof window !== 'undefined' ? window.innerWidth : 700; return w <= 900 ? Math.max(330, w - 40) : cheia ? Math.min(1400, w - 330) : 470; };
   function fluxo(C) {
     if (!C.E.res) return '';
-    return `<div class="sl">${volta}<h1 class="sl-t">Fluxo do dinheiro</h1><div class="det">Mês escolhido em cima. Mesmas regras da cascata: pago por caixinha fica fora, "(transbordo)" de compra de antes do mês = Arrasto, "(n/m)" = Parcelas.</div><section class="painel">${fluxoCorpo(C, larguraFluxo(true))}</section></div>`;
+    return `<div class="sl"><h1 class="sl-t">Fluxo do dinheiro</h1><div class="det">Mês escolhido em cima. Mesmas regras da cascata: pago por caixinha fica fora, "(transbordo)" de compra de antes do mês = Arrasto, "(n/m)" = Parcelas.</div><section class="painel">${fluxoCorpo(C, larguraFluxo(true))}</section></div>`;
   }
   // desenho do fluxo na largura real do painel (o Consolidado chama depois de montar a página)
   function fluxoDesenho(C, W) {
@@ -401,7 +400,7 @@
     if (a === 'cart' && b === 'sel') { est.cartSel = rest; C.render(); return true; }
     if (a === 'cart' && b === 'compra') { est.cartCompra = !est.cartCompra; return true; }
     if (a === 'cart' && b === 'zerados') { est.semZerados = !est.semZerados; C.render(); return true; }
-    if (a === 'cart' && b === 'rm') { if (confirm('Tirar ' + rest + ' da carteira? (as compras registradas ficam)')) { Ca().removerAtivo(C.E.dados, rest); est.cartMsg = rest + ' removido.'; C.mudou(); } return true; }
+    if (a === 'cart' && b === 'rm') { root.Pergunta.confirmar('Tirar ' + rest + ' da carteira?', 'As compras registradas ficam.', 'Tirar da carteira', 'Voltar', true).then((sim) => { if (!sim) return; Ca().removerAtivo(C.E.dados, rest); est.cartMsg = rest + ' removido.'; C.mudou(); }); return true; }
     if (a === 'cart' && b === 'rmcl') { const m = Ca().removerClasse(C.E.dados, rest); est.cartMsg = m || 'Classe ' + rest + ' removida.'; m ? C.render() : C.mudou(); return true; }
     if (a === 'cart' && b === 'novo') {
       const D = C.E.dados, cl = C.$('#naCl').value.trim(), tk = C.$('#naTk').value.trim(), mt = ler(C.$('#naMt').value);

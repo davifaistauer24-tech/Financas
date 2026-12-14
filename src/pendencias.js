@@ -20,7 +20,7 @@
     B.forEach((b) => { if (b.ok && b.tipo === 'Consumo' && !b.parcela && b.status !== 2 && b.data >= lim && b.valor > 0) { const k = b.data + '|' + b.desc.trim().toLowerCase() + '|' + b.valor.toFixed(2); if (vis.has(k)) l.push(b.desc + ' ' + br(b.data) + ' R$ ' + b.valor.toFixed(2).replace('.', ',')); else vis.add(k); } });
     const nRep = l.length; nRep ? add('aviso', nRep + ' possível(is) lançamento(s) repetido(s) (mesmo dia, descrição e valor): ' + nomes(l), 'lancamentos', nRep) : add('ok', 'Nenhum lançamento repetido nos últimos 60 dias');
     l = B.filter((b) => b.ok && b.status === 2 && b.data < hoje).map((b) => b.desc + ' ' + br(b.data));
-    const nProv = l.length; nProv ? add('aviso', nProv + (nProv === 1 ? ' gasto planejado passou' : ' gastos planejados passaram') + ' da data (foi gasto?): ' + nomes(l), 'virada', nProv) : add('ok', 'Nenhuma provisão vencida');
+    const nProv = l.length; nProv ? add('aviso', nProv + (nProv === 1 ? ' gasto programado passou' : ' gastos programados passaram') + ' da data (foi gasto?): ' + nomes(l), 'virada', nProv) : add('ok', 'Nenhuma provisão vencida');
     const sg = [], sp = [];
     B.forEach((b) => { if (b.ok && (b.mes === mesA || b.mes === mesP) && b.status !== 2 && (b.tipo === 'Consumo' || b.tipo === 'Assinatura')) { const g = G.grupoDe(b.desc, b.obs); if (!g || g === 'Sem grupo') sg.push(b.desc); if (b.natureza === 'Pendente') sp.push(b.desc + ' ' + br(b.data)); } });
     sg.length ? add('aviso', sg.length + ' sem grupo: ' + nomes(sg), 'estrat', sg.length) : add('ok', 'Todo consumo de ' + mesP + ' e ' + mesA + ' tem grupo');

@@ -16,7 +16,7 @@
     const ordP = { Alta: 0, 'Média': 1, Media: 1, Baixa: 2 };
     vis.sort((p, q) => (ordP[p.prioridade] ?? 1) - (ordP[q.prioridade] ?? 1) || q.valor - p.valor);
     const chip = (k, t, n) => `<button class="${filtro === k ? 'sel' : ''}" data-ds="filtro:${k}">${t}${n !== undefined ? ` <em>${n}</em>` : ''}</button>`;
-    let h = `<div class="sl ds"><a href="#" class="so-mobile" data-ir="mais">‹ Mais</a><h1 class="sl-t">Desejos</h1>
+    let h = `<div class="sl ds"><h1 class="sl-t">Desejos</h1>
       <section class="ds-hero"><div class="ds-k"><span class="rot">Sobra do mês</span><b>${rs(x.sobra)}</b></div>
         <div class="ds-km"><span data-tip="Itens esperando liberar"><b>${x.nEsperando}</b>esperando</span><span data-tip="Itens que já cabem"><b>${x.nLiberados}</b>liberados</span><span data-tip="Valor liberado"><b>${rs(+x.valLiberados || 0).replace(',00', '')}</b>liberado</span><span data-tip="Economizado desistindo"><b>${rs(+x.economizado || 0).replace(',00', '')}</b>poupado</span></div></section>`;
     if (st.msg) h += `<div class="msg">${esc(st.msg)}</div>`;
@@ -30,7 +30,7 @@
         ${l.obs ? `<small class="ds-obs">${esc(l.obs)}</small>` : ''}
         <div class="ds-ac">${d ? `<button class="btn peq" data-ds="dec:${l.i}:">Reabrir</button>` : `<button class="btn peq pri" data-ds="dec:${l.i}:Comprado">Comprei</button><button class="btn peq" data-ds="dec:${l.i}:Desisti">Desisti</button>`}<button class="ac-x" data-ds="del:${l.i}" aria-label="Apagar">×</button></div></article>`;
     }).join('') || '<p class="det" style="text-align:center">Nada aqui.</p>';
-    return h + '</div><p class="peq">"Comprei" não lança gasto: lance em Lançamentos.</p></div>';
+    return h + '</div><p class="peq">"Comprei" abre o Novo gasto já preenchido com o item e o valor.</p></div>';
   }
   function entrada(C, el) { st.f[el.dataset.dsin] = el.value; }
   function acao(C, v) {
@@ -43,8 +43,18 @@
     if (a === 'filtro') { st.filtro = p[1]; C.render(); return true; }
     if (a === 'prio') { st.f.prio = p[1]; st.novoAberto = true; C.render(); return true; }
     if (a === 'novoabre') { st.novoAberto = !st.novoAberto; return false; }
-    if (a === 'dec') { D.desejos[+p[1]].decisao = p[2] || ''; st.msg = ''; C.mudou(); return true; }
-    if (a === 'del') { if (!confirm('Apagar este desejo?')) return true; D.desejos.splice(+p[1], 1); C.mudou(); return true; }
+    if (a === 'dec') {
+      const x = D.desejos[+p[1]]; if (!x) return true;
+      x.decisao = p[2] || ''; st.msg = ''; C.mudou();
+      // item 24 · "Comprei" já abre o Novo gasto com o item e o valor (a forma, a data e o essencial ficam para conferir)
+      if (p[2] === 'Comprado' && C.abrirGasto) C.abrirGasto(null, { desc: String(x.item || ''), valor: +x.valor || 0, aviso: 'Desejo marcado como comprado. Confira o valor, a forma e a data, e salve o gasto.' });
+      return true;
+    }
+    if (a === 'del') {
+      const x = D.desejos[+p[1]]; if (!x) return true;
+      root.Pergunta.confirmar('Apagar este desejo?', String(x.item || '') + (+x.valor > 0 ? ' · ' + rs(+x.valor) : ''), 'Apagar', 'Voltar', true).then((sim) => { if (sim && D.desejos[+p[1]] === x) { D.desejos.splice(+p[1], 1); C.mudou(); } });
+      return true;
+    }
     return false;
   }
   const api = { tela, acao, entrada };

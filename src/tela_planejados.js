@@ -41,14 +41,14 @@
     const totMes = meses.map((_, k) => lin.reduce((s, x) => s + val(x, k), 0)), totAno = totMes.reduce((a, b) => a + b, 0);
     const nSug = PA().sugestoes(D, E.hoje, 15).length;
     const cont = (t) => its.filter((i) => !t || i.tipo === t).length;
-    let h = `<div class="sl pj"><a href="#" class="so-mobile" data-ir="mais">‹ Mais</a>
-      <div class="pj-cab"><h1 class="sl-t">Gastos planejados</h1>
+    let h = `<div class="sl pj">
+      <div class="pj-cab"><h1 class="sl-t">Gastos programados</h1>
         <div class="pj-ctl"><div class="pj-ano"><button data-pa="ano:-1" aria-label="Ano anterior">‹</button><b>${st.ano}</b><button data-pa="ano:1" aria-label="Próximo ano">›</button></div>
-        <div class="ex-vis" role="group" aria-label="Valores"><button class="${st.real ? '' : 'ativo'}" data-pa="ver:plan">Planejado</button><button class="${st.real ? 'ativo' : ''}" data-pa="ver:real" title="O que foi gasto de verdade em cada mês (aba Gastos, pela palavra do item)">Realizado</button></div></div></div>
+        <div class="ex-vis" role="group" aria-label="Valores"><button class="${st.real ? '' : 'ativo'}" data-pa="ver:plan">Programado</button><button class="${st.real ? 'ativo' : ''}" data-pa="ver:real" data-tip="O que foi gasto de verdade em cada mês (aba Gastos, pela palavra do item)">Realizado</button></div></div></div>
       <div class="filtros pj-fil">${FILTROS.map(([k, t]) => `<button class="${st.filtro === k ? 'ativo' : ''}" data-pa="filtro:${k}">${t} <em>${cont(k)}</em></button>`).join('')}</div>`;
     if (st.msg) h += `<div class="pq-msg">${esc(st.msg)}</div>`;
     const prox = meses.findIndex((x) => x >= mesHoje);
-    h += `<div class="pj-res"><div><small>${st.real ? 'gasto no ano' : 'planejado no ano'}</small><b>${C.brl(totAno)}</b></div><div><small>média por mês</small><b>${C.brl(totAno / 12)}</b></div>${prox >= 0 ? `<div><small>${C.mesCurto(meses[prox])}</small><b>${C.brl(totMes[prox])}</b></div>` : ''}<div><small>itens</small><b>${lin.length}</b></div></div>`;
+    h += `<div class="pj-res"><div><small>${st.real ? 'gasto no ano' : 'programado no ano'}</small><b>${C.brl(totAno)}</b></div><div><small>média por mês</small><b>${C.brl(totAno / 12)}</b></div>${prox >= 0 ? `<div><small>${C.mesCurto(meses[prox])}</small><b>${C.brl(totMes[prox])}</b></div>` : ''}<div><small>itens</small><b>${lin.length}</b></div></div>`;
     if (!lin.length) {
       h += `<div class="pj-vazio"><b>Nenhum item em ${st.ano}${st.filtro ? ' neste filtro' : ''}.</b><span>Crie um item ou veja as sugestões do histórico.</span></div>`;
     } else {
@@ -65,7 +65,7 @@
             if (plan > 0.5 && v < 0.5) { txt = passado ? '?' : '·'; cls += passado ? ' nao' : ' vazio'; }
             else if (v >= 0.5) { cls += v <= plan + 0.5 ? ' ok' : plan > 0.5 ? ' mais' : ' extra'; sty = `--k:${(v / maxV).toFixed(3)}`; }
             else cls += ' vazio';
-            tip = `<strong>${esc(it.nome)} · ${C.mesCurto(mm)}</strong><div>planejado<b>${C.brl(plan)}</b></div><div>gasto<b>${v >= 0.5 ? C.brl(v) : '—'}</b></div>${plan > 0.5 && v >= 0.5 ? `<div class="gx-s">${v <= plan + 0.5 ? 'dentro do planejado' : 'passou ' + C.brl(v - plan)}</div>` : plan > 0.5 && passado ? '<div class="gx-s">não achei gasto com a palavra do item</div>' : ''}`;
+            tip = `<strong>${esc(it.nome)} · ${C.mesCurto(mm)}</strong><div>programado<b>${C.brl(plan)}</b></div><div>gasto<b>${v >= 0.5 ? C.brl(v) : '—'}</b></div>${plan > 0.5 && v >= 0.5 ? `<div class="gx-s">${v <= plan + 0.5 ? 'dentro do planejado' : 'passou ' + C.brl(v - plan)}</div>` : plan > 0.5 && passado ? '<div class="gx-s">não achei gasto com a palavra do item</div>' : ''}`;
           } else {
             if (v >= 0.5) sty = `--k:${(v / maxV).toFixed(3)}`; else cls += ' vazio';
             if (cel.mudado) cls += ' mu';
@@ -78,7 +78,7 @@
         h += `<b class="pj-tt">${tot >= 0.5 ? C.brl(tot) : '·'}</b></div>`;
       });
       h += `<div class="pj-f"><span>Total</span>${totMes.map((v, k) => `<span class="${meses[k] === mesHoje ? 'hj' : ''}">${v >= 0.5 ? curto(v) : '·'}</span>`).join('')}<b>${C.brl(totAno)}</b></div></div></div>`;
-      h += `<p class="pj-leg">${st.real ? '<i class="ok"></i>dentro do planejado <i class="mais"></i>passou <i class="nao"></i>planejado e não achado' : '<i class="k1"></i>menor <i class="k3"></i>maior <i class="mu"></i>mês mudado à mão'}</p>`;
+      h += `<p class="pj-leg">${st.real ? '<i class="ok"></i>dentro do programado <i class="mais"></i>passou <i class="nao"></i>programado e não achado' : '<i class="k1"></i>menor <i class="k3"></i>maior <i class="mu"></i>mês mudado à mão'}</p>`;
     }
     h += `<div class="pj-acoes"><button class="btn pri" data-pa="novo">+ Novo item</button><button class="btn${st.modo === 'sug' ? ' sel' : ''}" data-pa="sug">Sugestões${nSug ? ` <em>${nSug}</em>` : ''}</button><button class="btn${st.modo === 'copia' ? ' sel' : ''}" data-pa="copia">Copiar ${st.ano}</button></div>`;
     h += painel(C, lin);
@@ -115,7 +115,7 @@
     if (a === 'sug') {
       if (r === '') { st.modo = st.modo === 'sug' ? '' : 'sug'; st.edit = ''; C.render(); return true; }
       const s = PA().sugestoes(D, E.hoje, 15)[+r];
-      if (s) { const q = PA().aceitarSugestao(D, s); Au().sincronizarPlanejados(D, E.hoje, {}); st.msg = q && q.ok === false ? 'Não criou: ' + (q.erro || '') : 'Planejado criado: ' + s.nome + '.'; C.mudou(); }
+      if (s) { const q = PA().aceitarSugestao(D, s); Au().sincronizarPlanejados(D, E.hoje, {}); st.msg = q && q.ok === false ? 'Não criou: ' + (q.erro || '') : 'Gasto programado criado: ' + s.nome + '.'; C.mudou(); }
       return true;
     }
     if (a === 'copia') { st.modo = st.modo === 'copia' ? '' : 'copia'; st.edit = ''; C.render(); return true; }

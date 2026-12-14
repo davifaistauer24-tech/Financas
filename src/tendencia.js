@@ -162,7 +162,7 @@
   }
   function cartao(c, chave, dica) {
     const barra = c.barra >= 0 ? `<div class="td-barra"><div style="width:${Math.max(3, Math.min(1, c.barra / c.meta) * 100).toFixed(1)}%"></div><i></i></div>` : '';
-    return `<div class="td-cartao" data-tcard="${chave}" title="${esc(dica)}"><div class="td-rot"><span>${c.rot}</span><b class="${c.corDir}">${esc(c.dir)}</b></div>
+    return `<div class="td-cartao" data-tcard="${chave}" data-tip="${esc(esc(dica))}"><div class="td-rot"><span>${c.rot}</span><b class="${c.corDir}">${esc(c.dir)}</b></div>
       <div class="td-val"><b>${esc(c.val)}</b>${c.un ? `<small>${esc(c.un)}</small>` : ''}${barra}</div><div class="td-sub">${esc(c.sub)}</div></div>`;
   }
   function legenda() {

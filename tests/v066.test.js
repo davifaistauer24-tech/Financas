@@ -31,6 +31,6 @@ for (const tipo of ['Consumo', 'Reserva']) {
     const C = ctx(tipo);
     TC.acao(C, 'sel:Davi + Alice');
     const t = texto(TC.tela(C));
-    assert.match(t, /Próximo aporte: R\$ 336 em dez\/26 \(você R\$ 216 · Alice R\$ 120\)/);
+    assert.match(t, /Próximo depósito: R\$ 336 em dez\/26 \(você R\$ 216 · Alice R\$ 120\)/);
   });
 }

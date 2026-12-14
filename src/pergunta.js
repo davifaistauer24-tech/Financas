@@ -53,6 +53,19 @@
       d.showModal(); inp.focus(); try { inp.select(); } catch (e) { /* */ }
     });
   }
-  const api = { escolher, confirmar, texto };
+  // aviso(titulo, texto) → Promise: no lugar do alert, um botão só ("Entendi")
+  function aviso(titulo, texto) { return escolher({ titulo, texto, fechar: true, botoes: [{ v: true, t: 'Entendi', tipo: 'pri' }] }); }
+  // erro(form, texto): mensagem no próprio formulário (o .ng-status do Novo gasto), antes dos botões; sem form, usa o do diálogo aberto.
+  // Texto vazio apaga. Sem formulário nenhum, vira aviso. Devolve false, para "return Pergunta.erro(...)" manter o diálogo aberto.
+  function erro(alvo, t) {
+    const dlg = typeof document !== 'undefined' ? document.getElementById('dlg') : null;
+    const f = alvo && alvo.tagName === 'FORM' ? alvo : (alvo && alvo.querySelector && alvo.querySelector('form')) || (dlg && dlg.open && dlg.querySelector('form'));
+    if (!f) { if (t) aviso(t); return false; }
+    let s = f.querySelector('.ng-status');
+    if (!s) { s = document.createElement('div'); s.setAttribute('role', 'status'); const b = f.querySelector('.botoes'); if (b) b.parentNode.insertBefore(s, b); else f.appendChild(s); }
+    s.textContent = t || ''; s.className = 'ng-status' + (t ? ' ruim' : '');
+    return false;
+  }
+  const api = { escolher, confirmar, texto, aviso, erro };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Pergunta = api;
 })(typeof window !== 'undefined' ? window : globalThis);

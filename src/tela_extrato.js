@@ -44,7 +44,7 @@
     const esc = C.esc, { g, idx, base, tp } = it, T = POR_K[tp], p = tp === 'parcela' ? parcelaDe(g.desc) : null;
     const prev = base.status === 2, fut = base.status === 1 && !prev, saida = g.valor < 0;
     const nat = base.natureza;
-    const prec = tp === 'consumo' || tp === 'pagocx' || tp === 'parcela' ? (nat === 'Essencial' ? '<span class="ex-pl ess" title="Precisava: sim">essencial</span>' : nat === 'Escolha' ? '<span class="ex-pl esc" title="Precisava: não">escolha</span>' : nat === 'Pendente' ? '<span class="ex-pl pend" title="Sem resposta em Precisava?">precisava?</span>' : '') : '';
+    const prec = tp === 'consumo' || tp === 'pagocx' || tp === 'parcela' ? (nat === 'Essencial' ? '<span class="ex-pl ess" data-tip="Precisava: sim">essencial</span>' : nat === 'Escolha' ? '<span class="ex-pl esc" data-tip="Precisava: não">escolha</span>' : nat === 'Pendente' ? '<span class="ex-pl pend" data-tip="Sem resposta em Precisava?">precisava?</span>' : '') : '';
     const grupo = it.grupo && (tp === 'consumo' || tp === 'pagocx' || tp === 'parcela') ? `<span class="ex-pl gr">${esc(it.grupo)}</span>` : '';
     const forma = g.forma || 'Dinheiro';
     const cxNome = tp === 'pagocx' ? root.Motor.caixinhaQuePagou(g) : '';
@@ -52,7 +52,7 @@
     const rot = tp === 'invest' ? (saida ? 'resgate' : 'aporte') : tp === 'caixa' ? (saida ? 'resgate' : 'aporte') : '';
     const st = prev ? '<span class="ex-st prev">previsto</span>' : '';
     const titulo = p ? p.base : g.desc;
-    const prog = p ? `<span class="ex-pg" title="${p.n} de ${p.t}"><i style="width:${Math.min(100, p.n / p.t * 100).toFixed(1)}%"></i></span><span class="ex-pn"><b>${p.n}</b>/${p.t}${p.t > p.n ? ' · faltam ' + (p.t - p.n) : ' · última'}</span>` : '';
+    const prog = p ? `<span class="ex-pg" data-tip="${p.n} de ${p.t}"><i style="width:${Math.min(100, p.n / p.t * 100).toFixed(1)}%"></i></span><span class="ex-pn"><b>${p.n}</b>/${p.t}${p.t > p.n ? ' · faltam ' + (p.t - p.n) : ' · última'}</span>` : '';
     return `<div class="ex-l tp-${tp}${prev ? ' prev' : ''}${fut ? ' fut' : ''}" style="--tp:${T.cor};--i:${i}" data-gasto="${idx}">
       <span class="ex-ic">${T.ic}</span>
       <div class="ex-m"><div class="ex-t"><span class="ex-nome">${esc(titulo)}</span>${rot ? `<span class="ex-pl rot">${rot}</span>` : ''}${st}</div>
@@ -71,7 +71,7 @@
     const pos = TIPOS.map((x) => (FORA[x.k] ? 0 : Math.max(0, soma[x.k]))), tot = pos.reduce((a, b) => a + b, 0) || 1;
     const barra = TIPOS.map((x, i) => (pos[i] > 0.5 ? `<i style="flex:${pos[i]};background:${x.cor};--i:${i}" data-tip="${esc(`<strong>${x.t}</strong><div>${rs2(soma[x.k])}<b>${Math.round(pos[i] / tot * 100)}%</b></div><div>${cont[x.k]} lançamento${cont[x.k] === 1 ? '' : 's'}</div>`)}"></i>` : '')).join('');
     const chips = `<button class="ex-ch${filtro === 'tudo' ? ' ativo' : ''}" style="--tp:var(--txt)" data-filtro="tudo"><span class="ex-chn">Tudo</span><b>${itens.length}</b></button>` + TIPOS.filter((x) => cont[x.k] || filtro === x.k).map((x) =>
-      `<button class="ex-ch${filtro === x.k ? ' ativo' : ''}" style="--tp:${x.cor}" data-filtro="${x.k}"${FORA[x.k] ? ' title="Fora da barra: o dinheiro já saiu como aporte na caixinha"' : ''}><span class="ex-chi">${x.ic}</span><span class="ex-chn">${x.t}</span><b>${rs0(soma[x.k])}</b><em>${cont[x.k]}</em></button>`).join('');
+      `<button class="ex-ch${filtro === x.k ? ' ativo' : ''}" style="--tp:${x.cor}" data-filtro="${x.k}"${FORA[x.k] ? ' data-tip="Fora da barra: o dinheiro já saiu como aporte na caixinha"' : ''}><span class="ex-chi">${x.ic}</span><span class="ex-chn">${x.t}</span><b>${rs0(soma[x.k])}</b><em>${cont[x.k]}</em></button>`).join('');
     return `<div class="ex-comp"><div class="ex-barra">${barra || '<i style="flex:1;background:var(--fio)"></i>'}</div><div class="ex-chs">${chips}</div></div>`;
   }
 
@@ -138,13 +138,13 @@
   // Renda: por padrão do mês atual para frente (crescente); filtros Mês, Ano, Todo o tempo e "só salário"
   function renda(C) {
     const E = C.E, esc = C.esc, b = E.busca.trim().toLowerCase(), mesH = E.hoje.slice(0, 7), ano = E.mes.slice(0, 4);
-    const per = ['prox', 'mes', 'ano', 'tudo'].includes(E.rPer) ? E.rPer : 'prox', soSal = !!E.rSal, ehSal = (r) => /^sal[aá]rio/i.test(r.desc.trim());
-    let h = `<div class="ex-topo"><div class="filtros"><button data-lista="gastos">Gastos</button><button class="ativo" data-lista="renda">Renda</button></div><div class="ex-novos"><button class="btn" data-acao="novarenda">+ Renda</button><button class="btn" data-ganho="">+ Outra entrada</button></div></div>`;
+    const per = ['prox', 'mes', 'ano', 'tudo'].includes(E.rPer) ? E.rPer : 'prox', soSal = !!E.rSal, Rd = typeof module !== 'undefined' && module.exports ? require('./rendas.js') : root.Rendas, ehSal = (r) => Rd.tipoDaRenda(r) === 'Salário';
+    let h = `<div class="ex-topo"><div class="filtros"><button data-lista="gastos">Gastos</button><button class="ativo" data-lista="renda">Renda</button></div><div class="ex-novos"><button class="btn" data-acao="novarenda">+ Lançar renda</button><button class="btn" data-ganho="">+ Outra entrada</button></div></div>`;
     h += `<input class="busca" id="busca" placeholder="Buscar em todos os meses…" value="${esc(E.busca)}">`;
     h += `<div class="ex-per"><div class="seg-dir" role="group" aria-label="Período">${[['prox', 'A partir de hoje'], ['mes', 'Mês'], ['ano', 'Ano ' + ano], ['tudo', 'Tudo']].map(([k, t]) => `<button class="${per === k ? 'ativo' : ''}" data-rper="${k}">${t}</button>`).join('')}</div><button class="ex-ch ex-sal${soSal ? ' ativo' : ''}" style="--tp:var(--acento)" data-rsal="1" aria-pressed="${soSal}"><span class="ex-chn">Só salário</span></button></div>`;
     const noPer = (d) => (per === 'tudo' ? true : per === 'ano' ? d.slice(0, 4) === ano : per === 'mes' ? d.slice(0, 7) === E.mes : d.slice(0, 7) >= mesH);
     // v0.45: as outras entradas (dados.ganhos) aparecem junto da renda; tocar abre para editar ou apagar
-    const ganhos = soSal ? [] : (E.dados.ganhos || []).map((g, gi) => ({ r: { data: g.data || '', desc: String(g.desc || ''), valor: +g.valor || 0, obs: g.obs || '' }, gi }));
+    const ganhos = soSal ? [] : (E.dados.ganhos || []).map((g, gi) => ({ r: { data: g.data || '', desc: String(g.desc || ''), valor: +g.valor || 0, obs: g.obs || '', tipo: g.tipo }, gi }));
     let itens = E.dados.renda.map((r, i) => ({ r, i })).concat(ganhos).filter(({ r }) => (b ? (r.desc + ' ' + (r.obs || '')).toLowerCase().includes(b) : noPer(r.data || '9999')) && (!soSal || ehSal(r)));
     const asc = per === 'prox' && !b; itens.sort((a, c) => (asc ? 1 : -1) * (a.r.data || '').localeCompare(c.r.data || ''));
     if (!itens.length) return h + '<div class="lista painel"><div class="vazio">Nada aqui.</div></div>';
@@ -155,7 +155,7 @@
       h += `<section class="ex-dia"><header><b>${m.k ? C.nomeMes(m.k) : 'Sem data'}</b><span>${m.l.length} entrada${m.l.length === 1 ? '' : 's'}${m.k === mesH ? ' · mês atual' : ''}</span><em>${rs2(tm)}</em></header><div class="ex-card">`;
       m.l.forEach(({ r, i, gi }) => {
         if (gi !== undefined) {
-          const t = r.desc.toLowerCase(), rot = /rendimento/.test(t) ? 'rendimento' : /acerto|devolvid/.test(t) ? 'acerto' : 'entrada', fut = r.data > E.hoje;
+          const rot = Rd.rotulo(r, true), fut = r.data > E.hoje;
           h += `<div class="ex-l${fut ? ' fut' : ''}" style="--tp:var(--bom);--i:${n++}" data-ganho="${gi}"><span class="ex-ic">${ICO_RENDA}</span>
           <div class="ex-m"><div class="ex-t"><span class="ex-nome">${esc(r.desc)}</span><span class="ex-pl rot">${rot}</span>${fut ? '<span class="ex-st fut">futura</span>' : ''}</div><div class="ex-sub">${r.data ? C.dataBR(r.data) : 'sem data'}${r.obs ? ' · ' + esc(r.obs) : ''}</div></div>
           <div class="ex-meta"></div><div class="ex-v"><b>${rs2(r.valor)}</b></div></div>`;
@@ -164,8 +164,8 @@
         const sal = ehSal(r), cor = sal ? 'var(--acento)' : 'var(--bom)', fut = r.data > E.hoje;
         const pi = r.pctInvestir !== null && r.pctInvestir !== undefined ? (r.pctInvestir > 1 ? r.pctInvestir / 100 : r.pctInvestir) : null;
         h += `<div class="ex-l${fut ? ' fut' : ''}" style="--tp:${cor};--i:${n++}" data-renda="${i}"><span class="ex-ic">${ICO_RENDA}</span>
-          <div class="ex-m"><div class="ex-t"><span class="ex-nome">${esc(r.desc)}</span>${sal ? '' : '<span class="ex-pl rot">extra</span>'}${fut ? '<span class="ex-st fut">futura</span>' : ''}</div><div class="ex-sub">${r.data ? C.dataBR(r.data) : 'sem data'}</div></div>
-          <div class="ex-meta">${pi !== null ? `<span class="ex-pl inv" title="Parte desta renda que vai para investimento">investir ${Math.round(pi * 100)}%</span>` : ''}</div>
+          <div class="ex-m"><div class="ex-t"><span class="ex-nome">${esc(r.desc)}</span>${sal ? '' : `<span class="ex-pl rot">${Rd.rotulo(r, false)}</span>`}${fut ? '<span class="ex-st fut">futura</span>' : ''}</div><div class="ex-sub">${r.data ? C.dataBR(r.data) : 'sem data'}</div></div>
+          <div class="ex-meta">${pi !== null ? `<span class="ex-pl inv" data-tip="Parte desta renda que vai para investimento">investir ${Math.round(pi * 100)}%</span>` : ''}</div>
           <div class="ex-v"><b>${rs2(r.valor)}</b></div></div>`;
       });
       h += '</div></section>';

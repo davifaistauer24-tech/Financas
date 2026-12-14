@@ -49,7 +49,7 @@
     if (valor > fl + 0.004) { extra = r2(valor - fl); if (!extraOk) return 'EXTRA:' + extra; valor = fl; }
     if (a.tipo === RECEBER) {
       if (valor > 0.004) inserirGasto(d, { data: quando, desc: a.desc, valor: -valor, precisava: a.prec, forma: 'PIX', obs: 'reembolso de ' + a.pessoa + ' (acerto ' + a.id + ')', idCartao: '' });
-      if (extra > 0) (d.ganhos = d.ganhos || []).push({ data: quando, desc: 'A mais no acerto: ' + a.desc, valor: extra, obs: 'devolvido a mais por ' + a.pessoa + ' (acerto ' + a.id + ')' });
+      if (extra > 0) (d.ganhos = d.ganhos || []).push({ data: quando, desc: 'A mais no acerto: ' + a.desc, tipo: 'Reembolso', valor: extra, obs: 'devolvido a mais por ' + a.pessoa + ' (acerto ' + a.id + ')' });
     } else if (extra > 0) inserirGasto(d, { data: quando, desc: a.desc + ' (a mais no acerto)', valor: extra, precisava: a.prec, forma: 'PIX', obs: 'pago a mais para ' + a.pessoa + ' (acerto ' + a.id + ')', idCartao: '' });
     a.acertado = r2(a.acertado + valor);
     a.hist = (a.hist || '') + ' ' + br(quando) + (a.tipo === RECEBER ? ' recebido ' : ' pago ') + 'R$ ' + (valor + extra).toFixed(2).replace('.', ',') + (extra > 0 ? ' (R$ ' + extra.toFixed(2).replace('.', ',') + ' a mais)' : '') + ';';

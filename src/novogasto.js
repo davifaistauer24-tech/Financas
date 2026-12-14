@@ -11,7 +11,8 @@
 
   const T = { VISTA: 'À vista', PARC: 'Parcelado no cartão', REEMB: 'Reembolso recebido', DIVIDIDO: 'Dividido (me devem uma parte)', DEVO: 'Alguém pagou por mim (devo)', GANHO: 'Entrada (ganhei)' };
   const PREF_CX = 'Da caixinha: ';
-  const FORMAS = ['Cartão BTG', 'Cartão Nubank', 'PIX', 'Dinheiro'];
+  // padrão = os cartões padrão da configuração; a tela troca pelos cartões configurados (Cartoes.formas)
+  const FORMAS = (() => { try { const C = no ? require('./cartoes.js') : root.Cartoes; return C.config({}).cartoes.map((c) => 'Cartão ' + c).concat(['PIX', 'Dinheiro']); } catch (e) { return ['PIX', 'Dinheiro']; } })();
   const PESO = 0.8, PESO_GRUPO = 0.9, PCT_GRUPO = 0.75, SEM_GRUPO = 'Sem grupo';
 
   const norm = (s) => String(s || '').trim().toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
@@ -168,7 +169,7 @@
     if (!f.prec && tipo !== T.GANHO) return erro('Escolha Essencial ou Escolha (ou Investimento, em Mais opções).');
     if (cx && tipo !== T.VISTA) return erro('Pago com caixinha: só para compra à vista.');
     if ((tipo === T.REEMB || cx || acerto) && inv) return erro('Reembolso, compra da caixinha e acertos não são investimento: responda Sim ou Não.');
-    if (tipo === T.PARC && !String(f.forma).startsWith('Cartão')) return erro('Compra parcelada: escolha Cartão BTG ou Cartão Nubank.');
+    if (tipo === T.PARC && !String(f.forma).startsWith('Cartão')) return erro('Compra parcelada: escolha um cartão de crédito.');
     let valor = lerValor(f.valor);
     if (!isFinite(valor)) return erro('Valor inválido.', 'valor');
     valor = r2(valor);
@@ -177,7 +178,7 @@
 
     if (tipo === T.GANHO) {
       if (valor < 0) return erro('Entrada: digite o valor positivo (quanto você recebeu).', 'valor');
-      (dados.ganhos = dados.ganhos || []).push({ data: f.data, desc, valor, obs: obsUsuario });
+      (dados.ganhos = dados.ganhos || []).push({ data: f.data, desc, valor, obs: obsUsuario, tipo: 'Outra entrada' });
       return { ok: true, resumo: desc + ' · ' + brl(valor) + ' · ' + ddmm(f.data) + ' · entrada (fora da renda e dos gastos)' };
     }
     if (tipo === T.REEMB) valor = -Math.abs(valor);
@@ -224,7 +225,7 @@
       plan = provisaoPelaDescricao(dados, desc, f.data);
       if (!plan) {
         const c = provisaoCandidata(dados, preparar(dados), desc, f.data, valor, obs);
-        if (c && confirmar('Este gasto é o planejado "' + c.nome + '" (' + brl(c.valor) + ' em ' + ddmm(c.data) + ')?\n\nOK: a provisão sai e o gasto conta como realizado.')) plan = c;
+        if (c && confirmar('Este gasto é o programado "' + c.nome + '" (' + brl(c.valor) + ' em ' + ddmm(c.data) + ')?\n\nOK: a provisão sai e o gasto conta como realizado.')) plan = c;
       }
       if (plan) obs = (obs ? obs + '; ' : '') + 'planejado #' + plan.id;
     }

@@ -235,7 +235,7 @@
     d.querySelector('#qeSt').onclick = (ev) => { const b = ev.target.closest('[data-qe]'); if (!b) return; st.ed.st = b.dataset.qe.split(':')[1]; d.querySelector('#qeSt').innerHTML = segSt(); };
     d.querySelector('#qePri').onclick = (ev) => { st.ed.pri = !st.ed.pri; const b = ev.currentTarget; b.classList.toggle('ativo', st.ed.pri); b.setAttribute('aria-pressed', st.ed.pri); b.querySelector('span').textContent = st.ed.pri ? 'Sim' : 'Não'; };
     d.querySelector('#qeX').onclick = () => d.close();
-    d.querySelector('#qeDel').onclick = () => { if (!confirm('Apagar o #' + x.id + '?')) return; const q = Q(C.E); q.itens = q.itens.filter((y) => y !== x); Fo().apagar(C.E, nomesFotos([x]).concat(st.ed.novas)); st.ed.salvou = true; d.close(); C.salvar(); redesenhar(C); C.aviso('#' + x.id + ' apagado.'); };
+    d.querySelector('#qeDel').onclick = async () => { if (!(await root.Pergunta.confirmar('Apagar o #' + x.id + '?', x.t || '', 'Apagar', 'Voltar', true))) return; const q = Q(C.E); q.itens = q.itens.filter((y) => y !== x); Fo().apagar(C.E, nomesFotos([x]).concat(st.ed.novas)); st.ed.salvou = true; d.close(); C.salvar(); redesenhar(C); C.aviso('#' + x.id + ' apagado.'); };
     d.querySelector('#qeOk').onclick = () => {
       const t = d.querySelector('#qeT').value.trim(); if (!t) { d.querySelector('#qeT').focus(); return; }
       x.t = t; x.nota = d.querySelector('#qeN').value.trim(); x.tipo = st.ed.tipo; x.onde = d.querySelector('#qeO').value; x.pri = st.ed.pri;
@@ -257,7 +257,7 @@
     d.showModal();
     d.querySelector('#qoOk').onclick = () => { cfg.soNovos = d.querySelector('#qoNovos').checked; cfg.verFeito = d.querySelector('#qoFeito').checked; d.close(); C.salvar(); redesenhar(C); };
     d.querySelector('#qoMd').onclick = () => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([texto(C, false).txt], { type: 'text/markdown' })); a.download = 'quadro-' + hojeISO() + '.md'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); };
-    d.querySelector('#qoLimpar').onclick = () => { if (!confirm('Apagar os ' + nFeito + ' itens feitos? Não dá para desfazer.')) return; Fo().apagar(C.E, nomesFotos(q.itens.filter((x) => x.st === 'feito'))); q.itens = q.itens.filter((x) => x.st !== 'feito'); d.close(); C.salvar(); redesenhar(C); };
+    d.querySelector('#qoLimpar').onclick = async () => { if (!(await root.Pergunta.confirmar('Apagar os ' + nFeito + ' itens feitos?', 'Não dá para desfazer.', 'Apagar feitos', 'Voltar', true))) return; Fo().apagar(C.E, nomesFotos(q.itens.filter((x) => x.st === 'feito'))); q.itens = q.itens.filter((x) => x.st !== 'feito'); d.close(); C.salvar(); redesenhar(C); };
   }
 
   // ---------- texto para o Claude ----------

@@ -11,7 +11,6 @@
   const ler = (s) => root.Motor.lerValor(s);
   const mm = (k) => ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'][+k.slice(5, 7) - 1] + '/' + k.slice(2, 4);
   const ultimo = (k) => { let a = +k.slice(0, 4), m = +k.slice(5, 7) - 1; if (m < 1) { m = 12; a--; } return a + '-' + String(m).padStart(2, '0'); };
-  const volta = '<a href="#" class="so-mobile" data-ir="mais">‹ Mais</a>';
 
   function tabela(cab, linhas) {
     return `<div class="rolagem"><table><tr>${cab.map((c) => `<th>${c}</th>`).join('')}</tr>${linhas.map((l) => `<tr>${l.map((c) => `<td>${c}</td>`).join('')}</tr>`).join('')}</table></div>`;
@@ -25,7 +24,7 @@
     if (E.aba === 'regras') {
       if (!CAD.includes(st.aba)) st.aba = 'classificar';
       const n = Gr().filaSemGrupo(E.dados, E.res).length;
-      let h = `<div class="sl">${volta}<h1 class="sl-t">Grupos e regras</h1><div class="ex-vis lb-abas es-abas">${abas.map((a) => `<button class="${st.aba === a[0] ? 'ativo' : ''}" data-es="aba:${a[0]}">${a[1]}${a[0] === 'classificar' && n ? ' <b>' + n + '</b>' : ''}</button>`).join('')}</div>`;
+      let h = `<div class="sl"><h1 class="sl-t">Grupos e regras</h1><div class="ex-vis lb-abas es-abas">${abas.map((a) => `<button class="${st.aba === a[0] ? 'ativo' : ''}" data-es="aba:${a[0]}">${a[1]}${a[0] === 'classificar' && n ? ' <b>' + n + '</b>' : ''}</button>`).join('')}</div>`;
       if (st.msg) h += `<div class="msg">${esc(st.msg)}</div>`;
       h += st.aba === 'explorar' ? explorar(C) : st.aba === 'classificar' ? classificar(C) : st.aba === 'carro' ? carroCfg(C) : regras(C);
       return h + '</div>';
@@ -143,7 +142,7 @@
     h += `<section class="es-form"><b>Nova regra</b><div class="es-fl"><input class="campo" data-esin="clschave" value="${esc(chave)}" placeholder="Palavra-chave">
       <label><input type="checkbox" data-esin="clsexata"${st.clsExata ? ' checked' : ''}> Exata</label>
       <input class="campo" list="gruposLista2" data-esin="clsgrupo" placeholder="Grupo" value="${esc(st.clsGrupo || '')}"><datalist id="gruposLista2">${grupos.map((g) => `<option value="${esc(g)}">`).join('')}</datalist>
-      <button class="btn pri" data-es="clssalvar">Salvar regra</button><button class="btn" data-es="clsso" title="Grava &quot;grupo: X&quot; nas Observações só dos lançamentos desta descrição, sem criar regra">Só nestes</button><button class="btn" data-es="clspular" title="Vai para a próxima descrição sem mudar nada">Pular</button></div>
+      <button class="btn pri" data-es="clssalvar">Salvar regra</button><button class="btn" data-es="clsso" data-tip="Grava &quot;grupo: X&quot; nas Observações só dos lançamentos desta descrição, sem criar regra">Só nestes</button><button class="btn" data-es="clspular" data-tip="Vai para a próxima descrição sem mudar nada">Pular</button></div>
       <div class="det">${pv.itens.length ? `Pegaria ${pv.itens.length} descrição(ões), ${pv.qtd} lançamento(s), R$ ${n0(pv.total)}: ${pv.itens.slice(0, 6).map((x) => esc(x.descricao) + ' (' + esc(x.grupoAtual) + ')').join(', ')}` : 'Nenhuma descrição casa com essa palavra.'}</div>
       ${st.clsMsg ? `<div class="det ruim">${esc(st.clsMsg)}</div>` : ''}</section>`;
     return h;
@@ -172,11 +171,11 @@
 
   function acao(C, v) {
     const p = v.split(':'), a = p[0], rest = p.slice(1).join(':'), D = C.E.dados, G = Gr();
-    if (a === 'aba') { st.aba = rest; st.msg = ''; C.E.aba = CAD.includes(rest) ? 'regras' : 'estrat'; C.render(); if (typeof window !== 'undefined') window.scrollTo(0, 0); return true; }
+    if (a === 'aba') { st.aba = rest; st.msg = ''; C.E.aba = CAD.includes(rest) ? 'regras' : 'estrat'; C.render(); if (C.rolarTopo) C.rolarTopo(); else if (typeof window !== 'undefined') window.scrollTo(0, 0); return true; }
     if (a === 'cfg') { st.cfg = !st.cfg; C.render(); return true; }
     if (a === 'vis') { st.vis = rest; C.render(); return true; }
     if (a === 'sg') { st.sg = rest; C.render(); return true; }
-    if (a === 'exp') { st.explGrupo = rest; st.explSel = ''; st.aba = 'explorar'; C.E.aba = 'regras'; C.render(); if (typeof window !== 'undefined') window.scrollTo(0, 0); return true; }
+    if (a === 'exp') { st.explGrupo = rest; st.explSel = ''; st.aba = 'explorar'; C.E.aba = 'regras'; C.render(); if (C.rolarTopo) C.rolarTopo(); else if (typeof window !== 'undefined') window.scrollTo(0, 0); return true; }
     if (a === 'sel') { st.explSel = st.explSel === rest ? '' : rest; C.render(); return true; }
     if (a === 'mover' || a === 'tirar' || a === 'criar') {
       const r = G.explorar(D, C.E.res, st.explGrupo, st.explPer, C.E.hoje), it = r.itens.find((x) => x.chave === st.explSel); if (!it) return true;
