@@ -18,7 +18,7 @@
     const real = {}, vir = {}, venc = {}, itens = {};
     const guarda = (k, o) => (itens[k] = itens[k] || []).push(o);
     base.g.forEach((b) => {
-      if (!b.ok || b.mes < mIni || b.mes > mFim || b.tipo !== 'Consumo' || b.parcela) return;
+      if (!b.ok || b.mes < mIni || b.mes > mFim || b.tipo !== 'Consumo' || (b.parcela && !b.pagoCx)) return;
       const k = b.data, desc = String(b.desc || '').replace(/\n/g, ' ').trim();
       if (b.pagoCx) { guarda(k, { desc, v: b.valor, cx: true }); return; }
       if (!comVir && b.status !== 0) {

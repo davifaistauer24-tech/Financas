@@ -15,7 +15,13 @@
   function tabelas(d) {
     const T = [], add = (arquivo, aba, onde, cab, linhas) => T.push({ arquivo, aba, onde, cab, linhas });
     add('Gastos', 'Gastos', 'Tabela1 (A:G), substitui todas as linhas', ['Data', 'Descrição', 'Valor [R$]', 'Precisava?', 'Forma de pagamento', 'Observações', 'ID cartão'],
-      (d.gastos || []).map((g) => [txt(g.data), txt(g.desc), num(g.valor), txt(g.precisava), txt(g.forma), txt(g.obs), txt(g.idCartao)]));
+      // pago com caixinha (campo do app): na planilha volta a ser "caixinha: nome" nas Observações + a linha "Resgate: nome"
+      (d.gastos || []).flatMap((g) => {
+        const cx = String(g.cx || '').trim(), obs = cx ? 'caixinha: ' + cx + (txt(g.obs) ? '; ' + txt(g.obs) : '') : txt(g.obs);
+        const l = [[txt(g.data), txt(g.desc), num(g.valor), txt(g.precisava), txt(g.forma), obs, txt(g.idCartao)]];
+        if (cx) l.push([txt(g.data), 'Resgate: ' + cx, num(-(+g.valor || 0)), '—', 'Reserva', 'cobre: ' + String(g.desc || '').trim(), '']);
+        return l;
+      }));
     add('Renda', 'Renda', 'Tabela2 (A:E)', ['Data', 'Descrição', 'Renda', 'Situação', '% investir'],
       (d.renda || []).map((r) => [txt(r.data), txt(r.desc), num(r.valor), txt(r.situacao), num(r.pctInvestir)]));
     add('Outras_entradas', 'Outras entradas', 'A:D a partir da linha 2', ['Data', 'Descrição', 'Valor (R$)', 'Observações'],
