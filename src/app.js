@@ -42,29 +42,83 @@
   function dadosVazios() {
     return { versao: 1, gastos: [], renda: [], entradas: { ajuste: {}, pago: {} }, ganhos: [], caixinhas: [], caixinhasPct: [], planoCongelado: [], percentuais: [], faseProj: '', caixinhasSaldo: [], acertos: [], cartoes: { pagamentos: [], alocacoes: [], conferencias: [] } };
   }
+  // o texto do localStorage que esta aba leu ou gravou por último (undefined = ainda não leu): é como ela percebe que outra aba gravou
+  let ultimoLS;
   function carregarLocal() {
-    try { const s = localStorage.getItem(CHAVE_LOCAL); if (s) return JSON.parse(s); } catch (e) { /* sem storage */ }
+    try { const s = localStorage.getItem(CHAVE_LOCAL); ultimoLS = s; if (s) return JSON.parse(s); } catch (e) { /* sem storage */ }
     return null;
   }
-  function salvarLocal() {
+  // Grava E.dados neste navegador. Devolve false quando outra aba gravou antes e esta não pode passar por cima
+  // (aí esta aba carrega a versão de lá e avisa; quem chamou não segue com o envio).
+  // auto = a mudança é só automática (recalcular): num conflito ela se refaz sobre a versão da outra aba, sem cópia nem alarme.
+  function salvarLocal(auto) {
     let antes = null; try { antes = localStorage.getItem(CHAVE_LOCAL); } catch (e) { /* */ }
+    const dec = Sincro.decidirGravarAba(antes, ultimoLS, E.dados);
+    if (dec !== 'gravar') { usarDadosDeOutraAba(antes, dec === 'conflito' && !auto); return false; }
     backupDiario(antes);                                       // guarda como estava ANTES da 1ª mudança do dia
-    try { localStorage.setItem(CHAVE_LOCAL, JSON.stringify(E.dados)); } catch (e) { aviso('Não deu para salvar neste navegador: ' + e.message); }
+    try { const s = JSON.stringify(E.dados); localStorage.setItem(CHAVE_LOCAL, s); ultimoLS = s; } catch (e) { aviso('Não deu para salvar neste navegador: ' + e.message); }
+    return true;
   }
-  // Backup automático (ModuloSeguranca): 1 cópia por dia neste navegador, guarda as 5 mais recentes
+  // Backup automático (ModuloSeguranca): 1 cópia por dia neste navegador, guarda as 5 mais recentes.
+  // Desde a v0.69 também guarda cópias de segurança (até 3) antes de trocar uma versão dos dados por outra (nuvem, outra aba).
   const CHAVE_BKP = 'financas.backups';
   function backupsLista() { try { return JSON.parse(localStorage.getItem(CHAVE_BKP) || '[]'); } catch (e) { return []; } }
+  function gravarBackups(L) { while (L.length) { try { localStorage.setItem(CHAVE_BKP, JSON.stringify(L)); return true; } catch (e) { L.pop(); } } return false; }
   function backupDiario(antes) {
-    const dia = hojeISO(); let L = backupsLista(); if (L.length && L[0].dia === dia) return;
+    const dia = hojeISO(), L = backupsLista(); if (Sincro.temDiaria(L, dia)) return;
     let d = null; try { d = antes ? JSON.parse(antes) : null; } catch (e) { d = null; } if (!d || !d.gastos || !d.gastos.length) return;
-    L.unshift({ dia, n: d.gastos.length, dados: d }); L = L.slice(0, 5);
-    while (L.length) { try { localStorage.setItem(CHAVE_BKP, JSON.stringify(L)); return; } catch (e) { L.pop(); } }
+    gravarBackups(Sincro.comCopia(L, d, dia));
+  }
+  function guardarCopia(dados, motivo) {
+    const h = new Date(), hora = String(h.getHours()).padStart(2, '0') + ':' + String(h.getMinutes()).padStart(2, '0');
+    gravarBackups(Sincro.comCopia(backupsLista(), dados, hojeISO(), motivo, hora));
+  }
+  // ---------- outra aba deste navegador ----------
+  // texto = o que está no localStorage agora; conflito = esta aba também tinha mudado (a versão dela vai para as cópias)
+  function usarDadosDeOutraAba(texto, conflito) {
+    let d = null; try { d = JSON.parse(texto); } catch (e) { d = null; }
+    if (!d) return;
+    if (conflito) guardarCopia(E.dados, 'versão desta aba antes de carregar a de outra aba');
+    E.dados = d; ultimoLS = texto; E.outraAbaEspera = false;
+    const st = estadoSync(); E.baseRemota = st.base; E.pendente = st.pendente;
+    aplicarTema(); recalcular();
+    aviso(conflito ? 'Os dados foram mudados em outra aba deste navegador. Esta aba carregou a versão de lá e a sua última mudança não foi salva (ficou nas cópias automáticas, em Config). Refaça a mudança aqui.' : 'Dados atualizados com o que mudou em outra aba.');
+  }
+  const algumDialogoAberto = () => [...document.querySelectorAll('dialog')].some((d) => d.open);
+  // outra aba gravou: carrega já, ou espera o diálogo aberto fechar (o diálogo mexe nos objetos de agora)
+  function recarregarDeOutraAba() {
+    let s = null; try { s = localStorage.getItem(CHAVE_LOCAL); } catch (e) { return; }
+    if (s === null || s === ultimoLS) { E.outraAbaEspera = false; return; }
+    const dec = Sincro.decidirGravarAba(s, ultimoLS, E.dados);
+    if (dec === 'gravar') { ultimoLS = s; E.outraAbaEspera = false; return; }   // mesmo conteúdo
+    usarDadosDeOutraAba(s, dec === 'conflito');
+  }
+  // antes de gravar o que um diálogo editou: se outra aba gravou enquanto ele estava aberto, carrega a versão de lá primeiro
+  function dadosFrescos() { if (E.outraAbaEspera) recarregarDeOutraAba(); }
+  // ---------- estado da sincronização (base e pendente ficam guardados neste navegador) ----------
+  function estadoSync() { let s = null; try { s = localStorage.getItem(Sincro.CHAVE_SYNC); } catch (e) { /* */ } return Sincro.lerEstado(s, E.usuario && E.usuario.id); }
+  function gravarSync() {
+    const u = (E.usuario && E.usuario.id) || estadoSync().u;
+    try { localStorage.setItem(Sincro.CHAVE_SYNC, Sincro.gravarEstado(u, E.baseRemota, E.pendente)); } catch (e) { /* */ }
+  }
+  let seqMudanca = 0;
+  function marcarPendente(tipo) { seqMudanca++; E.pendente = Sincro.juntarPendente(E.pendente, tipo === 'auto' ? 'auto' : true); gravarSync(); }
+  // Todo caminho que grava passa por aqui: carimba atualizadoEm, grava neste navegador, marca "falta subir" (guardado) e agenda o envio.
+  // tipo 'auto' = mudança automática do recalcular (assinaturas, virada…), que se refaz sozinha em qualquer aparelho.
+  function salvarEEnviar(tipo) {
+    E.dados.atualizadoEm = new Date().toISOString();
+    if (!salvarLocal(tipo === 'auto')) return false;
+    marcarPendente(tipo);
+    agendarEnvio();
+    return true;
   }
   function mudou() {
     E.dados.atualizadoEm = new Date().toISOString();
-    salvarLocal();
-    recalcular();
-    agendarEnvio();
+    if (salvarLocal()) {
+      marcarPendente();
+      recalcular();
+      agendarEnvio();
+    }
     render();
   }
   function recalcular() {
@@ -72,32 +126,32 @@
     if (!E.dados || !E.dados.gastos.length) { E.res = null; return; }
     try {
       const au = Auto.atualizar(E.dados, E.hoje);              // assinaturas e planejados do Atualizar (começo da cascata)
-      if (au.mudou) { const x = au.assinaturas || {}; if (x.criadas) Auto.log(E.dados, x.criadas + ' assinatura(s) lançada(s) sozinha(s)'); if (au.planejados) Auto.log(E.dados, au.planejados + ' mudança(s) nas provisões dos planejados'); salvarLocal(); agendarEnvio(); }
+      if (au.mudou) { const x = au.assinaturas || {}; if (x.criadas) Auto.log(E.dados, x.criadas + ' assinatura(s) lançada(s) sozinha(s)'); if (au.planejados) Auto.log(E.dados, au.planejados + ' mudança(s) nas provisões dos planejados'); salvarEEnviar('auto'); }
       try {                                                   // v0.39: "pago com caixinha" vira campo do gasto (marca nas Observações e resgate "cobre:" saem)
         const mg = Caixinhas.migrarPagosCx(E.dados);
-        if (mg) { if (mg.marcados || mg.resgates || mg.separados || mg.soltos) Auto.log(E.dados, 'Pago com caixinha: ' + mg.marcados + ' gasto(s) marcados, ' + mg.resgates + ' resgate(s) absorvidos' + (mg.separados ? ', ' + mg.separados + ' gasto(s) separados' : '') + (mg.soltos ? ', ' + mg.soltos + ' resgate(s) ficaram como resgate' : '')); salvarLocal(); agendarEnvio(); }
+        if (mg) { if (mg.marcados || mg.resgates || mg.separados || mg.soltos) Auto.log(E.dados, 'Pago com caixinha: ' + mg.marcados + ' gasto(s) marcados, ' + mg.resgates + ' resgate(s) absorvidos' + (mg.separados ? ', ' + mg.separados + ' gasto(s) separados' : '') + (mg.soltos ? ', ' + mg.soltos + ' resgate(s) ficaram como resgate' : '')); salvarEEnviar('auto'); }
       } catch (e) { console.error(e); }
-      if (Cartoes.atribuirIDs(E.dados)) salvarLocal();       // compra nova no cartão ganha ID (AtribuirIDs)
+      if (Cartoes.atribuirIDs(E.dados)) salvarEEnviar('auto');       // compra nova no cartão ganha ID (AtribuirIDs)
       try {                                                   // Virada: mês novo recalibra o Modelo do Ritmo (RecalibrarModeloRitmo)
         const rc = Modelo.recalibrarSeMesNovo(E.dados, E.hoje);
-        if (rc.feito) { salvarLocal(); agendarEnvio(); E.viradaMsg = 'Modelo do Ritmo recalibrado com ' + rc.meses + ' meses.'; Auto.log(E.dados, E.viradaMsg); }
+        if (rc.feito) { E.viradaMsg = 'Modelo do Ritmo recalibrado com ' + rc.meses + ' meses.'; Auto.log(E.dados, E.viradaMsg); salvarEEnviar('auto'); }
       } catch (e) { console.error(e); }
       E.res = Motor.calcular(E.dados, E.hoje);
       try {                                                   // Atualizar: aportes de caixinha ainda não transferidos voltam a % x base (CxSincronizarAportes)
-        if (Caixinhas.sincronizarAportes(E.dados, E.res.renda, E.hoje)) { salvarLocal(); agendarEnvio(); E.res = Motor.calcular(E.dados, E.hoje); }
+        if (Caixinhas.sincronizarAportes(E.dados, E.res.renda, E.hoje)) { salvarEEnviar('auto'); E.res = Motor.calcular(E.dados, E.hoje); }
       } catch (e) { console.error(e); }
       try {                                                   // Liberdade: foto do mês (RegistrarMes), só se os dados já trazem a Liberdade
-        if (E.dados.liberdade && Liberdade.registrarMes(E.dados, Liberdade.calcular(E.dados, E.res, E.hoje), E.hoje)) { salvarLocal(); agendarEnvio(); }
+        if (E.dados.liberdade && Liberdade.registrarMes(E.dados, Liberdade.calcular(E.dados, E.res, E.hoje), E.hoje)) salvarEEnviar('auto');
       } catch (e) { console.error(e); }
       try {                                                   // Virada: plano do mês congela sozinho (dia 7) e o mês anterior fecha
         const vr = Virada.aoAtualizar(E.dados, E.res, E.hoje, TelaVirada.agoraISO());
-        if (vr.mudou) { if (vr.plano) Auto.log(E.dados, 'Plano do mês congelado'); if (vr.fechamento && vr.fechamento.mudou) Auto.log(E.dados, 'Fechamentos atualizados'); salvarLocal(); agendarEnvio(); }
+        if (vr.mudou) { if (vr.plano) Auto.log(E.dados, 'Plano do mês congelado'); if (vr.fechamento && vr.fechamento.mudou) Auto.log(E.dados, 'Fechamentos atualizados'); salvarEEnviar('auto'); }
         if (vr.fechamento && vr.fechamento.resumo) E.viradaResumo = vr.fechamento;
       } catch (e) { console.error(e); }
       try { E.proj = Projecao.calcular(E.dados, E.res); } catch (e) { console.error(e); E.proj = null; }
       // trocas de fase do Ritmo pela previsão ficam guardadas (bd_FaseProj da planilha)
       const fp = E.res.ritmo && E.res.ritmo.faseProjNovo;
-      if (fp !== undefined && fp !== (E.dados.faseProj || '')) { E.dados.faseProj = fp; salvarLocal(); agendarEnvio(); }
+      if (fp !== undefined && fp !== (E.dados.faseProj || '')) { E.dados.faseProj = fp; salvarEEnviar('auto'); }
     } catch (e) { console.error(e); E.res = null; avisoTxt = 'Erro no cálculo: ' + e.message; }
   }
 
@@ -114,7 +168,8 @@
     E.supa = window.supabase.createClient(c.url, c.key, { auth: { persistSession: true, autoRefreshToken: true } });
     const { data } = await E.supa.auth.getSession();
     E.usuario = data.session ? data.session.user : null;
-    E.supa.auth.onAuthStateChange((_ev, sess) => { const u = sess ? sess.user : null; if ((u && u.id) === (E.usuario && E.usuario.id)) { E.usuario = u; return; } E.usuario = u; render(); });
+    E.supa.auth.onAuthStateChange((_ev, sess) => { const u = sess ? sess.user : null; if ((u && u.id) === (E.usuario && E.usuario.id)) { E.usuario = u; return; } E.usuario = u; lerSyncGuardado(); render(); });
+    lerSyncGuardado();
     if (E.usuario) await sincronizar(true);
     if (E.usuario && E.dados && E.dados.carteira && (!E.dados.carteira.cotEm || Date.now() - Date.parse(E.dados.carteira.cotEm) > 4 * 3600e3)) atualizarCotacoes(true);
   }
@@ -149,7 +204,7 @@
       if (!data || data.erro) throw new Error((data && data.erro) || 'resposta vazia');
       const r = Cotacoes.aplicar(E.dados, data, E.hoje);
       Auto.log(E.dados, 'Cotações: ' + r.n + ' ativo(s)' + (r.corr ? ', correlação recalculada' : '') + (r.sem.length ? ', sem cotação: ' + r.sem.join(', ') : '') + (r.erros.length ? ', avisos: ' + r.erros.slice(0, 3).join('; ') : ''));
-      salvarLocal(); recalcular(); agendarEnvio();
+      if (salvarEEnviar('auto')) recalcular();
       E.cot = { msg: r.n + ' ativo(s) atualizado(s)' + (r.corr ? ', correlação recalculada' : '') + (r.sem.length ? '. Sem cotação: ' + r.sem.join(', ') : '') + (r.erros.length ? '. Avisos: ' + r.erros.slice(0, 3).join('; ') : '') };
     } catch (e) {
       console.error(e);
@@ -158,11 +213,15 @@
     }
     render();
   }
+  // base e pendente guardados neste navegador (a base só vale para o mesmo usuário)
+  function lerSyncGuardado() { const st = estadoSync(); E.baseRemota = st.base; E.pendente = st.pendente; }
   async function baixarRemoto() {
     const { data, error } = await E.supa.from('financas').select('dados, atualizado_em').eq('user_id', E.usuario.id).maybeSingle();
     if (error) throw error;
     return data;
   }
+  // Ao abrir e ao voltar ao app. Decide pela base guardada (o atualizado_em da nuvem na última sincronização) e pelo
+  // "falta subir" guardado, não pelos relógios dos aparelhos (Sincro.decidirSincronizar).
   async function sincronizar(inicio) {
     if (!E.supa || !E.usuario) return;
     try {
@@ -170,24 +229,31 @@
       if (!inicio && E.baseRemota && !E.pendente) {           // nada mudou na nuvem: não baixa o JSON
         const q = await E.supa.from('financas').select('atualizado_em').eq('user_id', E.usuario.id).maybeSingle();
         if (q.error) throw q.error;
-        if (q.data && q.data.atualizado_em === E.baseRemota) { E.statusSync = 'salvo na nuvem'; renderSync(); return; }
+        if (q.data && Sincro.mesmoInstante(q.data.atualizado_em, E.baseRemota)) { E.statusSync = 'salvo na nuvem'; renderSync(); return; }
       }
       const r = await baixarRemoto();
-      const localT = E.dados && E.dados.atualizadoEm;
-      if (!r) { if (E.dados && E.dados.gastos.length) await enviar(true); }
-      else if (!localT || !E.dados.gastos.length || (r.dados.atualizadoEm || '') > localT) {
-        const qual = E.pendente && !inicio ? await qualVersao(r) : 'nuvem';
-        if (qual === '') { E.statusSync = 'escolha qual versão fica'; renderSync(); return; }
-        if (qual === 'local') {
-          await enviar(true);
-        } else {
-          E.dados = r.dados; E.baseRemota = r.atualizado_em; E.pendente = false; salvarLocal(); aplicarTema(); recalcular();
-        }
-      } else if ((r.dados.atualizadoEm || '') < localT) { E.baseRemota = r.atualizado_em; await enviar(true); }
-      else E.baseRemota = r.atualizado_em;
-      E.statusSync = 'salvo na nuvem';
+      await aplicarDecisao(Sincro.decidirSincronizar({ local: E.dados, remoto: r, baseRemota: E.baseRemota, pendente: E.pendente }), r);
     } catch (e) { E.statusSync = 'erro na nuvem'; console.error(e); aviso('Sincronização: ' + (e.message || e)); }
     render();
+  }
+  // r = { dados, atualizado_em } da nuvem. Nenhuma versão é trocada por outra sem ficar uma cópia (exceto quando
+  // a nuvem é a continuação do que está aqui).
+  async function aplicarDecisao(dec, r) {
+    if (dec === 'nada') { E.statusSync = 'salvo na nuvem'; return; }
+    if (dec === 'base') { E.baseRemota = r.atualizado_em; E.pendente = false; gravarSync(); E.statusSync = 'salvo na nuvem'; return; }
+    if (dec === 'enviar') { await enviar(true); return; }
+    if (dec === 'baixarComCopia') { guardarCopia(E.dados, 'deste aparelho antes de baixar da nuvem'); usarRemoto(r); return; }
+    if (dec === 'baixar') { usarRemoto(r); return; }
+    if (dec === 'perguntar') {
+      const qual = await qualVersao(r);
+      if (qual === '') { E.statusSync = 'não salvou: escolha qual versão fica'; return; }
+      if (qual === 'local') { guardarCopia(r.dados, 'da nuvem, trocada pela deste aparelho'); await enviar(true); }
+      else { guardarCopia(E.dados, 'deste aparelho, trocada pela da nuvem'); usarRemoto(r); }
+    }
+  }
+  function usarRemoto(r) {
+    E.dados = r.dados; E.baseRemota = r.atualizado_em; E.pendente = false; gravarSync();
+    salvarLocal(); aplicarTema(); recalcular(); E.statusSync = 'salvo na nuvem';
   }
   // conflito: a nuvem mudou em outro aparelho e este tem mudanças que não subiram. Devolve 'nuvem', 'local' ou '' (decidir depois)
   let perguntandoVersao = null;
@@ -196,7 +262,7 @@
     const quando = (iso) => { const d = new Date(iso || ''); return isNaN(d) ? 'sem data' : d.toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }); };
     perguntandoVersao = Pergunta.escolher({
       titulo: 'Os dados mudaram em outro aparelho',
-      texto: 'A nuvem tem dados de ' + quando(r.dados && r.dados.atualizadoEm) + ', e este aparelho tem mudanças de ' + quando(E.dados && E.dados.atualizadoEm) + ' que ainda não subiram.\nSó uma das duas versões fica. A outra se perde.',
+      texto: 'A nuvem tem dados de ' + quando(r.dados && r.dados.atualizadoEm) + ', e este aparelho tem mudanças de ' + quando(E.dados && E.dados.atualizadoEm) + ' que ainda não subiram.\nSó uma das duas versões fica em uso. A outra fica guardada nas cópias automáticas deste aparelho (Config).',
       fechar: '',
       botoes: [{ v: '', t: 'Decidir depois' }, { v: 'local', t: 'Ficar com este aparelho' }, { v: 'nuvem', t: 'Ficar com a nuvem', tipo: 'pri' }],
     }).then((v) => { perguntandoVersao = null; return v; });
@@ -205,30 +271,28 @@
   let timerEnvio = null;
   function agendarEnvio() {
     if (!E.supa || !E.usuario) return;
-    E.pendente = true; E.statusSync = 'salvando…'; renderSync();
+    E.statusSync = 'salvando…'; renderSync();
     clearTimeout(timerEnvio);
     timerEnvio = setTimeout(() => enviar(false), 1200);
   }
   async function enviar(forcar) {
     if (!E.supa || !E.usuario) return;
     try {
-      if (!forcar && E.baseRemota) {
-        // só a data (não o JSON inteiro): economiza tráfego do Supabase; baixa tudo só se mudou
+      if (!forcar) {
+        // só a data (não o JSON inteiro): economiza tráfego do Supabase; baixa tudo só se a nuvem mudou desde a base
         const q = await E.supa.from('financas').select('atualizado_em').eq('user_id', E.usuario.id).maybeSingle();
         if (q.error) throw q.error;
-        const r = q.data && q.data.atualizado_em > E.baseRemota ? await baixarRemoto() : null;
-        if (r && r.atualizado_em > E.baseRemota) {
-          const qual = await qualVersao(r);
-          if (qual === '') { E.statusSync = 'não salvou: escolha qual versão fica'; renderSync(); return; }
-          if (qual === 'nuvem') {
-            E.dados = r.dados; E.baseRemota = r.atualizado_em; E.pendente = false; salvarLocal(); aplicarTema(); recalcular(); E.statusSync = 'salvo na nuvem'; render(); return;
-          }
+        if (Sincro.decidirEnviar({ existeRemoto: !!q.data, remotoEm: q.data && q.data.atualizado_em, baseRemota: E.baseRemota }) === 'conferir') {
+          const r = await baixarRemoto();
+          const dec = Sincro.decidirSincronizar({ local: E.dados, remoto: r, baseRemota: E.baseRemota, pendente: E.pendente || true });
+          if (dec !== 'enviar') { await aplicarDecisao(dec, r); render(); return; }
         }
       }
-      const agora = new Date().toISOString();
+      const agora = new Date().toISOString(), seq = seqMudanca;
       const { error } = await E.supa.from('financas').upsert({ user_id: E.usuario.id, dados: E.dados, atualizado_em: agora });
       if (error) throw error;
-      E.baseRemota = agora; E.pendente = false; E.statusSync = 'salvo na nuvem';
+      E.baseRemota = agora; if (seq === seqMudanca) E.pendente = false;   // mudou algo durante o envio: continua pendente (o timer já está agendado)
+      gravarSync(); E.statusSync = 'salvo na nuvem';
     } catch (e) { E.statusSync = 'não salvou na nuvem'; aviso('Não salvou na nuvem: ' + (e.message || e)); }
     renderSync();
   }
@@ -536,7 +600,7 @@
   function voltar() { if (pushes > 0) history.back(); else { voltando = true; E.aba = voltarPara(); render(); } }
 
   // ---------- Consolidado ----------
-  function ctxQuadro() { return { E, esc, TITULOS, aviso, ehCel, render, salvar: () => { E.dados.atualizadoEm = new Date().toISOString(); salvarLocal(); agendarEnvio(); } }; }
+  function ctxQuadro() { return { E, esc, TITULOS, aviso, ehCel, render, salvar: () => { salvarEEnviar(); } }; }
   function ctxVirada() { return { abrirPlanejado, E, $, esc, brl, pct, MESES, nomeMes, mesCurto, dataBR, mudou, render }; }
   function telaPainel() {
     const R = E.res, mes = E.mes, mesHoje = E.hoje.slice(0, 7), nomeM = MESES[+mes.slice(5) - 1], atual = mes === mesHoje;
@@ -1205,7 +1269,7 @@
     el.textContent = vr.txt; el.className = 'ct-res ' + (vr.sit === 'Bate' || vr.sit === 'Centavos' ? 'ok' : vr.sit === 'Explicada' ? '' : 'ruim');
     E.ct.difConta = vr.sit === 'Sem explicação' && Math.abs(vr.dif) <= 5 ? vr.dif : 0;
     if (E.ct.difConta) { bt.textContent = 'Ajustar ' + brl2(E.ct.difConta); bt.style.display = ''; }
-    if (gravar) { Cartoes.gravarConferencia(E.dados, 'Conta', v, nc.conta, vr.sit, vr.exp); salvarLocal(); agendarEnvio(); }
+    if (gravar) { Cartoes.gravarConferencia(E.dados, 'Conta', v, nc.conta, vr.sit, vr.exp); salvarEEnviar(); }
   }
   function conferirApp(gravar) {
     const el = $('#ctAppRes'); if (!el) return;
@@ -1216,7 +1280,7 @@
     const esp = Cartoes.esperadoApp(S, card);
     const vr = Cartoes.veredito(v, esp, Cartoes.candidatosApp(S, card), 'planilha', Cartoes.ultimaVezQueBateu(E.dados, card));
     el.textContent = vr.txt; el.className = 'ct-res ' + (vr.sit === 'Bate' || vr.sit === 'Centavos' ? 'ok' : vr.sit === 'Explicada' ? '' : 'ruim');
-    if (gravar) { Cartoes.gravarConferencia(E.dados, card, v, esp, vr.sit, vr.exp); salvarLocal(); agendarEnvio(); }
+    if (gravar) { Cartoes.gravarConferencia(E.dados, card, v, esp, vr.sit, vr.exp); salvarEEnviar(); }
   }
   async function ajustarConta() {
     const dif = E.ct.difConta, mes = E.hoje.slice(0, 7); if (!dif) return;
@@ -1324,7 +1388,7 @@
     h += `<section class="painel"><h2>Seus dados</h2>${temDados ? `<p>${E.dados.gastos.length} gastos e ${E.dados.renda.length} rendas${E.dados.importadoEm ? ' · importado em ' + dataBR(E.dados.importadoEm.slice(0, 10)) : ''}.</p>` : '<p>Nenhum dado ainda. Traga os dados pela nuvem (abaixo) ou pela planilha antiga.</p>'}
       <div class="seg"><button class="btn pri" id="btBackup">Baixar backup (.json)</button><button class="btn" id="btRestaurar">Restaurar backup</button><button class="btn" id="btDiag" data-tip="Arquivo com o que explica o saldo das caixinhas (sem números de cartão ou conta), para mandar ao Claude">Gerar diagnóstico</button></div>
       <p class="det" id="impStatus" style="font-weight:600">${esc(E.impStatus || '')}</p>
-      ${(() => { const L = backupsLista(); return L.length ? `<p>Cópias automáticas neste aparelho (1 por dia): <select class="campo" id="selBkp">${L.map((b, i) => `<option value="${i}">${dataBR(b.dia)} · ${b.n} gastos</option>`).join('')}</select> <button class="btn" id="btVoltarBkp">Voltar para esta cópia</button></p>` : ''; })()}
+      ${(() => { const L = backupsLista(); return L.length ? `<p>Cópias automáticas neste aparelho (1 por dia, e uma antes de trocar uma versão dos dados por outra): <select class="campo" id="selBkp">${L.map((b, i) => `<option value="${i}">${dataBR(b.dia)}${b.hora ? ' ' + esc(b.hora) : ''} · ${b.n} gastos${b.motivo ? ' · ' + esc(b.motivo) : ''}</option>`).join('')}</select> <button class="btn" id="btVoltarBkp">Voltar para esta cópia</button></p>` : ''; })()}
       </section>`;
     h += '<section class="painel"><h2>Nuvem (Supabase)</h2>';
     if (!c) {
@@ -1392,9 +1456,11 @@
     TelaNovoGasto.ligarData(fm, E.hoje);
     pintar();
   }
+  const MSG_MUDOU = 'Este lançamento mudou ou sumiu enquanto estava aberto (sincronização ou outra aba). Nada foi gravado: abra de novo para editar.';
   function abrirGasto(i) {
     if (i === undefined || i === null) { TelaNovoGasto.abrir({ E, $, esc, brl, mudou, classificar: () => { TelaEstrat.acao(ctxVirada(), 'aba:classificar'); render(); } }); return; }
-    const g = E.dados.gastos[i];
+    const g = E.dados.gastos[i]; if (!g) return;
+    const foto = JSON.stringify(g);   // para achar o mesmo lançamento ao gravar, mesmo que a lista mude com o diálogo aberto
     const descs = [...new Set(E.dados.gastos.slice(-400).map((x) => x.desc))].slice(-200);
     const d = $('#dlg');
     const inv0 = g.forma === 'Investimento', cxBloco = blocoCaixinhaGasto(i, g);
@@ -1420,7 +1486,7 @@
       if (!n) l.querySelector('input').value = '';
     });
     $('#btCancelar', d).onclick = () => d.close();
-    $('#btApagar', d).onclick = async () => { if (await Pergunta.confirmar('Apagar "' + g.desc + '"?', brl2(+g.valor || 0) + ' em ' + dataBR(g.data) + '.', 'Apagar', 'Voltar', true)) { E.dados.gastos.splice(i, 1); d.close(); mudou(); } };
+    $('#btApagar', d).onclick = async () => { if (await Pergunta.confirmar('Apagar "' + g.desc + '"?', brl2(+g.valor || 0) + ' em ' + dataBR(g.data) + '.', 'Apagar', 'Voltar', true)) { dadosFrescos(); const j = Sincro.acharRegistro(E.dados.gastos, g, foto, i); d.close(); if (j < 0) { aviso(MSG_MUDOU); return; } E.dados.gastos.splice(j, 1); mudou(); } };
     $('#fmGasto', d).onsubmit = (ev) => {
       ev.preventDefault();
       const f = new FormData(ev.target);
@@ -1429,8 +1495,11 @@
       const item = { data: f.get('data'), desc: String(f.get('desc')).trim(), valor, precisava: f.get('precisava'), forma: f.get('forma'), obs: String(f.get('obs') || ''), idCartao: g.idCartao || '' };
       const cxNome = String(f.get('cxNome') || ''), cxV = String(f.get('cxValor') || '').trim(), vCx = cxV === '' ? valor : lerNum(cxV);
       if (cxNome && !(vCx > 0 && vCx <= valor + 0.004)) { alert('Quanto saiu da caixinha: entre 0,01 e ' + String(valor).replace('.', ',') + '.'); return; }
-      E.dados.gastos[i] = item;
-      if (cxNome && !Caixinhas.podeCx(item)) { alert('Pago com caixinha: só gasto de consumo com valor positivo.'); E.dados.gastos[i] = g; return; }
+      dadosFrescos();
+      const j = Sincro.acharRegistro(E.dados.gastos, g, foto, i);
+      if (j < 0) { d.close(); aviso(MSG_MUDOU); return; }
+      E.dados.gastos[j] = item;
+      if (cxNome && !Caixinhas.podeCx(item)) { alert('Pago com caixinha: só gasto de consumo com valor positivo.'); E.dados.gastos[j] = g; return; }
       E.dados.gastos.sort((a, c) => (a.data || '').localeCompare(c.data || ''));
       if (cxNome) Caixinhas.pagarComCaixinha(E.dados, E.dados.gastos.indexOf(item), cxNome, vCx);
       d.close(); mudou();
@@ -1450,6 +1519,8 @@
   function abrirRenda(i) {
     const novo = i === undefined || i === null;
     const r = novo ? { data: E.mes + '-01', desc: 'Salário', valor: '', pctInvestir: null, situacao: 'Real' } : E.dados.renda[i];
+    if (!r) return;
+    const foto = JSON.stringify(r);
     const d = $('#dlg');
     d.innerHTML = `<form class="form" id="fmRenda"><h3>${novo ? 'Nova renda' : 'Editar renda'}</h3>
       <label>Descrição<input name="desc" required value="${esc(r.desc)}"></label>
@@ -1459,7 +1530,7 @@
       <div class="botoes">${novo ? '' : '<button type="button" class="btn perigo" id="btApagar">Apagar</button>'}<button type="button" class="btn" id="btCancelar">Cancelar</button><button class="btn pri">Salvar</button></div></form>`;
     if (!d.open) d.showModal();
     $('#btCancelar', d).onclick = () => d.close();
-    if (!novo) $('#btApagar', d).onclick = async () => { if (await Pergunta.confirmar('Apagar esta renda?', r.desc + ' · ' + brl2(+r.valor || 0) + ' em ' + dataBR(r.data) + '.', 'Apagar', 'Voltar', true)) { E.dados.renda.splice(i, 1); d.close(); mudou(); } };
+    if (!novo) $('#btApagar', d).onclick = async () => { if (await Pergunta.confirmar('Apagar esta renda?', r.desc + ' · ' + brl2(+r.valor || 0) + ' em ' + dataBR(r.data) + '.', 'Apagar', 'Voltar', true)) { dadosFrescos(); const j = Sincro.acharRegistro(E.dados.renda, r, foto, i); d.close(); if (j < 0) { aviso(MSG_MUDOU); return; } E.dados.renda.splice(j, 1); mudou(); } };
     $('#fmRenda', d).onsubmit = (ev) => {
       ev.preventDefault();
       const f = new FormData(ev.target);
@@ -1468,7 +1539,9 @@
       const p = String(f.get('pct')).trim();
       const pv = p === '' ? null : lerNum(p) / 100;
       const item = { data: f.get('data'), desc: String(f.get('desc')).trim(), valor, situacao: r.situacao || 'Real', pctInvestir: p === '' || !isFinite(pv) ? null : pv };
-      if (novo) E.dados.renda.push(item); else E.dados.renda[i] = item;
+      dadosFrescos();
+      if (novo) E.dados.renda.push(item);
+      else { const j = Sincro.acharRegistro(E.dados.renda, r, foto, i); if (j < 0) { d.close(); aviso(MSG_MUDOU); return; } E.dados.renda[j] = item; }
       E.dados.renda.sort((a, c) => (a.data || '').localeCompare(c.data || ''));
       d.close(); mudou();
     };
@@ -1476,9 +1549,10 @@
   // v0.45 · outras entradas (dados.ganhos) editáveis a partir do Extrato > Renda
   function abrirGanho(i) {
     const novo = i === undefined || i === null;
-    const lst = E.dados.ganhos = E.dados.ganhos || [];
-    const g = novo ? { data: E.hoje, desc: '', valor: '', obs: '' } : lst[i];
+    const lst = () => (E.dados.ganhos = E.dados.ganhos || []);   // lida na hora de gravar: E.dados pode ter sido trocado
+    const g = novo ? { data: E.hoje, desc: '', valor: '', obs: '' } : lst()[i];
     if (!g) return;
+    const foto = JSON.stringify(g);
     const d = $('#dlg');
     d.innerHTML = `<form class="form" id="fmGanho"><h3>${novo ? 'Nova entrada' : 'Editar entrada'}</h3>
       <p class="det">Dinheiro que entrou fora do salário: rendimento, presente, venda, devolução. Soma no dinheiro livre do mês.</p>
@@ -1489,14 +1563,16 @@
       <div class="botoes">${novo ? '' : '<button type="button" class="btn perigo" id="btApagar">Apagar</button>'}<button type="button" class="btn" id="btCancelar">Cancelar</button><button class="btn pri">Salvar</button></div></form>`;
     if (!d.open) d.showModal();
     $('#btCancelar', d).onclick = () => d.close();
-    if (!novo) $('#btApagar', d).onclick = async () => { if (await Pergunta.confirmar('Apagar esta entrada?', g.desc + ' · ' + brl2(+g.valor || 0) + ' em ' + dataBR(g.data) + '.', 'Apagar', 'Voltar', true)) { lst.splice(i, 1); d.close(); mudou(); } };
+    if (!novo) $('#btApagar', d).onclick = async () => { if (await Pergunta.confirmar('Apagar esta entrada?', g.desc + ' · ' + brl2(+g.valor || 0) + ' em ' + dataBR(g.data) + '.', 'Apagar', 'Voltar', true)) { dadosFrescos(); const j = Sincro.acharRegistro(lst(), g, foto, i); d.close(); if (j < 0) { aviso(MSG_MUDOU); return; } lst().splice(j, 1); mudou(); } };
     $('#fmGanho', d).onsubmit = (ev) => {
       ev.preventDefault();
       const f = new FormData(ev.target);
       const valor = lerNum(f.get('valor'));
       if (!(valor > 0)) { alert('Valor inválido'); return; }
       const item = Object.assign({}, novo ? {} : g, { data: f.get('data'), desc: String(f.get('desc')).trim(), valor, obs: String(f.get('obs') || '').trim() });
-      if (novo) lst.push(item); else lst[i] = item;
+      dadosFrescos();
+      if (novo) lst().push(item);
+      else { const j = Sincro.acharRegistro(lst(), g, foto, i); if (j < 0) { d.close(); aviso(MSG_MUDOU); return; } lst()[j] = item; }
       d.close(); mudou();
     };
   }
@@ -1504,6 +1580,7 @@
     const atual = E.dados.entradas[tipo][mes];
     const s = await Pergunta.texto({ titulo: (tipo === 'ajuste' ? 'Ajuste do saldo' : 'Pago da fatura') + ' de ' + nomeMes(mes), rotulo: 'Valor (vazio apaga)', inputmode: 'decimal', valor: atual === undefined ? '' : String(atual).replace('.', ',') });
     if (s === null) return;
+    dadosFrescos();                                            // outra aba gravou com a pergunta aberta: grava sobre a versão de lá
     if (s.trim() === '') delete E.dados.entradas[tipo][mes];
     else { const v = lerNum(s); if (!isFinite(v)) { alert('Valor inválido'); return; } E.dados.entradas[tipo][mes] = v; }
     mudou();
@@ -1534,7 +1611,7 @@
       d.atualizadoEm = new Date().toISOString();
       if (E.dados && E.dados.quadro) d.quadro = E.dados.quadro;   // o quadro não existe na planilha: importar não apaga
       Auto.log(d, 'Importado do xlsm: ' + d.gastos.length + ' gastos, ' + d.renda.length + ' rendas');
-      E.dados = d; salvarLocal(); aplicarTema(); recalcular(); agendarEnvio();
+      E.dados = d; salvarEEnviar(); aplicarTema(); recalcular();
       avisoTxt = 'Importado: ' + d.gastos.length + ' gastos, ' + d.renda.length + ' rendas.' + (d.avisos.length ? ' ' + d.avisos.join(' ') : '');
       E.aba = 'painel'; E.mes = E.hoje.slice(0, 7); render(); window.scrollTo(0, 0);
       impSt('Importado em ' + new Date().toLocaleString('pt-BR') + '.');
@@ -1740,7 +1817,7 @@
     if (t.dataset.temapick) { ev.preventDefault(); try { localStorage.setItem(CHAVE_TEMA, t.dataset.temapick); } catch (e) { /* */ } aplicarTema(); render(); return; }
     if (t.dataset.temaacao) {
       ev.preventDefault(); const tm = temaAtual(), T = E.dados.temas;
-      const fim = () => { salvarLocal(); agendarEnvio(); aplicarTema(); render(); };
+      const fim = () => { salvarEEnviar(); aplicarTema(); render(); };
       if (t.dataset.temaacao === 'copiar') Pergunta.texto({ titulo: 'Tema novo', rotulo: 'Nome', valor: tm.nome + ' (meu)', ok: 'Criar tema' }).then((nome) => { nome = String(nome || '').trim(); if (nome && !T[nome]) { T[nome] = JSON.parse(JSON.stringify(tm.t || {})); try { localStorage.setItem(CHAVE_TEMA, nome); } catch (e) { /* */ } fim(); } });
       else if (t.dataset.temaacao === 'apagar' && Object.keys(T).length > 1) Pergunta.confirmar('Apagar o tema "' + tm.nome + '"?', '', 'Apagar tema', 'Voltar', true).then((sim) => { if (!sim) return; delete T[tm.nome]; try { localStorage.removeItem(CHAVE_TEMA); } catch (e) { /* */ } if (E.dados.tema === tm.nome) E.dados.tema = Object.keys(T)[0]; fim(); });
       return;
@@ -1830,7 +1907,7 @@
       case 'btBackup': baixarBackup(); break;
       case 'btDiag': abrirDiagnostico(); break;
       case 'btRestaurar': $('#arqJson').click(); break;
-      case 'btVoltarBkp': { const b = backupsLista()[+$('#selBkp').value]; if (b) Pergunta.confirmar('Voltar para a cópia de ' + dataBR(b.dia) + '?', 'O que mudou depois dela se perde. Se quiser guardar, baixe um backup antes.', 'Voltar para a cópia', 'Cancelar', true).then((sim) => { if (!sim) return; E.dados = b.dados; Auto.log(E.dados, 'Voltou para a cópia automática de ' + b.dia); mudou(); aplicarTema(); }); break; }
+      case 'btVoltarBkp': { const b = backupsLista()[+$('#selBkp').value]; if (b) Pergunta.confirmar('Voltar para a cópia de ' + dataBR(b.dia) + '?', 'Os dados de agora ficam guardados como mais uma cópia automática. Se quiser guardar fora do aparelho, baixe um backup antes.', 'Voltar para a cópia', 'Cancelar', true).then((sim) => { if (!sim) return; guardarCopia(E.dados, 'antes de voltar para uma cópia'); E.dados = b.dados; Auto.log(E.dados, 'Voltou para a cópia automática de ' + b.dia); mudou(); aplicarTema(); }); break; }
       case 'btSupaSalvar': {
         let url = $('#supaUrl').value.trim(), key = $('#supaKey').value.trim();
         try { url = new URL(url).origin; } catch (e) { url = ''; }
@@ -1844,7 +1921,7 @@
         const r = t.id === 'btEntrar' ? await E.supa.auth.signInWithPassword({ email, password }) : await E.supa.auth.signUp({ email, password });
         if (r.error) { aviso(r.error.message); return; }
         if (t.id === 'btCriarConta' && !r.data.session) { aviso('Conta criada. Confirme o e-mail (se o Supabase pedir) e depois entre.'); return; }
-        E.usuario = r.data.user; await sincronizar(true); break;
+        E.usuario = r.data.user; lerSyncGuardado(); await sincronizar(true); break;
       }
       case 'btSincronizar': await sincronizar(false); break;
       case 'btSair': await E.supa.auth.signOut(); E.usuario = null; E.statusSync = 'desconectado'; render(); break;
@@ -1874,7 +1951,7 @@
     if (ev.target.dataset && ev.target.dataset.dsin) { TelaDesejos.entrada(ctxVirada(), ev.target); return; }
     if (ev.target.dataset && ev.target.dataset.exd) { E['ex' + ev.target.dataset.exd] = ev.target.value; render(); return; }
     if (ev.target.dataset && ev.target.dataset.fl && ev.target.dataset.fl !== 'Min') { E['f' + ev.target.dataset.fl] = ev.target.value; render(); return; }
-    if (ev.target.dataset && ev.target.dataset.nota) { const k = ev.target.dataset.nota, v = ev.target.value.trim(); E.dados.notasMes = E.dados.notasMes || {}; if (v) E.dados.notasMes[k] = v; else delete E.dados.notasMes[k]; salvarLocal(); agendarEnvio(); return; }
+    if (ev.target.dataset && ev.target.dataset.nota) { const k = ev.target.dataset.nota, v = ev.target.value.trim(); E.dados.notasMes = E.dados.notasMes || {}; if (v) E.dados.notasMes[k] = v; else delete E.dados.notasMes[k]; salvarEEnviar(); return; }
     if (ev.target.dataset && ev.target.dataset.pvin) { TelaPrevisao.entrada(ctxVirada(), ev.target); return; }
     if (ev.target.dataset && ev.target.dataset.coin) { TelaCorrelacao.entrada(ctxVirada(), ev.target); return; }
     if (ev.target.dataset && ev.target.dataset.pain) { TelaPlanejados.entrada(ctxVirada(), ev.target); return; }
@@ -1885,25 +1962,60 @@
     if (ev.target.dataset && ev.target.dataset.lbin) { TelaLiberdade.entrada(ctxVirada(), ev.target); return; }
     if (ev.target.id === 'ctConta' && ev.target.value.trim()) conferirConta(true);
     if (ev.target.id === 'ctApp' && ev.target.value.trim()) conferirApp(true);
-    if (ev.target.dataset && ev.target.dataset.tema) { const tm = temaAtual(); if (tm.t) { tm.t[ev.target.dataset.tema] = ev.target.value; salvarLocal(); agendarEnvio(); aplicarTema(); render(); } return; }
+    if (ev.target.dataset && ev.target.dataset.tema) { const tm = temaAtual(); if (tm.t) { tm.t[ev.target.dataset.tema] = ev.target.value; salvarEEnviar(); aplicarTema(); render(); } return; }
     if (ev.target.id === 'selTema') { try { localStorage.setItem(CHAVE_TEMA, ev.target.value); } catch (e) { /* */ } aplicarTema(); render(); }
     if (ev.target.id === 'arqXlsm' && ev.target.files[0]) { const f = ev.target.files[0]; ev.target.value = ''; importarXlsm(f); }
     if (ev.target.id === 'arqJson' && ev.target.files[0]) restaurarBackup(ev.target.files[0]);
   });
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState !== 'visible') return;
-    if (hojeISO() !== E.hoje) { recalcular(); render(); }
-    if (E.usuario && !E.pendente) sincronizar(false);
+    conferirDia();
+    if (E.usuario) { if (E.pendente) enviar(false); else sincronizar(false); }   // falta subir: sobe (conferindo a nuvem antes)
     checarVersao();
   });
+  // virada de dia (ou de mês) com o app aberto: sem isso, depois da meia-noite o app seguia com a data de ontem
+  function conferirDia() {
+    const v = Sincro.viradaDia(E.hoje, hojeISO(), E.mes);
+    if (!v.mudou) return false;
+    E.mes = v.mes; recalcular(); render();
+    return true;
+  }
+  setInterval(conferirDia, 60e3);
+  // outra aba deste navegador gravou os dados ou o estado da sincronização
+  window.addEventListener('storage', (ev) => {
+    if (ev.key === Sincro.CHAVE_SYNC) { lerSyncGuardado(); renderSync(); return; }
+    if (ev.key !== CHAVE_LOCAL) return;
+    if (algumDialogoAberto()) { E.outraAbaEspera = true; return; }   // carrega quando o diálogo fechar (ou antes de ele gravar)
+    recarregarDeOutraAba();
+  });
+  document.addEventListener('close', () => { if (E.outraAbaEspera) setTimeout(() => { if (E.outraAbaEspera && !algumDialogoAberto()) recarregarDeOutraAba(); }, 0); }, true);
 
   // ---------- versão do app (GitHub Pages guarda a página em cache: busca a publicada sem cache e recarrega por um endereço novo) ----------
   async function versaoPublicada() {
     const r = await fetch(location.pathname + '?checar=' + Date.now(), { cache: 'no-store' });
-    const m = (await r.text()).match(/window\.VERSAO_APP = '([^']*)'/); return m ? m[1] : '';
+    const m = (await r.text()).match(/window\.VERSAO_APP = '([^']*)'/), v = m ? m[1] : '';
+    const marca = Sincro.marcaDaPagina(r.headers);
+    if (marca && v) try { localStorage.setItem(CHAVE_VERPUB, JSON.stringify({ marca, versao: v })); } catch (e) { /* */ }
+    return v;
   }
+  // Checagem automática leve: no máximo 1 a cada 30 min, e só um HEAD (sem baixar a página de 1,4 MB) quando o servidor
+  // manda ETag/Last-Modified igual ao da última página baixada.
+  const CHAVE_VERPUB = 'financas.versaoPublicada', INTERVALO_VERSAO = 30 * 60e3;
+  let ultimaChecagem = 0;
   async function checarVersao() {
-    try { const v = await versaoPublicada(); E.versaoNova = v && v !== window.VERSAO_APP ? v : ''; if (E.versaoNova) render(); } catch (e) { /* sem rede */ }
+    if (!Sincro.podeChecar(Date.now(), ultimaChecagem, INTERVALO_VERSAO)) return;
+    ultimaChecagem = Date.now();
+    try {
+      let conhecida = null; try { conhecida = JSON.parse(localStorage.getItem(CHAVE_VERPUB) || 'null'); } catch (e) { /* */ }
+      let v = '';
+      try {
+        const h = await fetch(location.pathname + '?checar=' + Date.now(), { method: 'HEAD', cache: 'no-store' });
+        const marca = h.ok ? Sincro.marcaDaPagina(h.headers) : '';
+        if (!Sincro.precisaBaixarPagina(marca, conhecida)) v = conhecida.versao;
+      } catch (e) { /* sem HEAD: baixa a página */ }
+      if (!v) v = await versaoPublicada();
+      E.versaoNova = v && v !== window.VERSAO_APP ? v : ''; if (E.versaoNova) render();
+    } catch (e) { /* sem rede */ }
   }
   async function atualizarApp() {
     E.versaoMsg = 'Procurando versão nova…'; render();
@@ -1918,6 +2030,7 @@
   // com o seletor aberto e, na volta, um render (ex.: evento do login do Supabase) apagava o campo antes do "change".
   if (!document.getElementById('arqXlsm')) document.body.insertAdjacentHTML('beforeend', '<input type="file" id="arqXlsm" hidden><input type="file" id="arqJson" accept=".json,application/json" hidden>');
   E.dados = carregarLocal() || dadosVazios();
+  lerSyncGuardado();
   Bloqueio.iniciar({ render, esc, sair: async () => { if (E.supa) await E.supa.auth.signOut(); } });
   { const a = (location.hash.match(/^#\/(\w+)/) || [])[1]; if (a && (TITULOS[a] || a === 'painel')) E.aba = a; }
   aplicarTema();
