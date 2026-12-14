@@ -168,3 +168,16 @@ test('Investido: a meta é o % de investir das rendas do mês, pesado pelo valor
   perto(sem.meta, 0.25);
   assert.equal(sem.metaPadrao, true);
 });
+
+test('Extrato: a barra de composição não soma de novo o que a caixinha pagou', () => {
+  global.window = global.window || { scrollTo() {} };
+  const TE = src('tela_extrato.js');
+  const C = { esc: (s) => String(s) };
+  const it = (tp, v) => ({ tp, g: { valor: v } });
+  const h = TE.faixa(C, [it('consumo', 300), it('pagocx', 200), it('caixa', 500)], 'tudo');
+  const barra = h.slice(h.indexOf('ex-barra'), h.indexOf('ex-chs'));
+  assert.match(barra, /Consumo<\/strong><div>R\$ 300,00<b>38%<\/b>/);       // 300 de 800 (antes: de 1.000)
+  assert.match(barra, /Caixinhas<\/strong><div>R\$ 500,00<b>63%<\/b>/);
+  assert.doesNotMatch(barra, /Pago por caixinha/);
+  assert.match(h, /data-filtro="pagocx"/);                                   // o filtro continua
+});

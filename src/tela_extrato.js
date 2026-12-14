@@ -66,10 +66,12 @@
     const esc = C.esc, soma = {}, cont = {};
     TIPOS.forEach((x) => { soma[x.k] = 0; cont[x.k] = 0; });
     itens.forEach((it) => { soma[it.tp] += it.g.valor; cont[it.tp]++; });
-    const pos = TIPOS.map((x) => Math.max(0, soma[x.k])), tot = pos.reduce((a, b) => a + b, 0) || 1;
+    // v0.69: o que a caixinha pagou fica fora da barra (o dinheiro já saiu como aporte na caixinha; somar os dois contava duas vezes)
+    const FORA = { pagocx: true };
+    const pos = TIPOS.map((x) => (FORA[x.k] ? 0 : Math.max(0, soma[x.k]))), tot = pos.reduce((a, b) => a + b, 0) || 1;
     const barra = TIPOS.map((x, i) => (pos[i] > 0.5 ? `<i style="flex:${pos[i]};background:${x.cor};--i:${i}" data-tip="${esc(`<strong>${x.t}</strong><div>${rs2(soma[x.k])}<b>${Math.round(pos[i] / tot * 100)}%</b></div><div>${cont[x.k]} lançamento${cont[x.k] === 1 ? '' : 's'}</div>`)}"></i>` : '')).join('');
     const chips = `<button class="ex-ch${filtro === 'tudo' ? ' ativo' : ''}" style="--tp:var(--txt)" data-filtro="tudo"><span class="ex-chn">Tudo</span><b>${itens.length}</b></button>` + TIPOS.filter((x) => cont[x.k] || filtro === x.k).map((x) =>
-      `<button class="ex-ch${filtro === x.k ? ' ativo' : ''}" style="--tp:${x.cor}" data-filtro="${x.k}"><span class="ex-chi">${x.ic}</span><span class="ex-chn">${x.t}</span><b>${rs0(soma[x.k])}</b><em>${cont[x.k]}</em></button>`).join('');
+      `<button class="ex-ch${filtro === x.k ? ' ativo' : ''}" style="--tp:${x.cor}" data-filtro="${x.k}"${FORA[x.k] ? ' title="Fora da barra: o dinheiro já saiu como aporte na caixinha"' : ''}><span class="ex-chi">${x.ic}</span><span class="ex-chn">${x.t}</span><b>${rs0(soma[x.k])}</b><em>${cont[x.k]}</em></button>`).join('');
     return `<div class="ex-comp"><div class="ex-barra">${barra || '<i style="flex:1;background:var(--fio)"></i>'}</div><div class="ex-chs">${chips}</div></div>`;
   }
 
@@ -173,6 +175,6 @@
 
   function html(C) { return C.E.lista === 'renda' ? renda(C) : gastos(C); }
 
-  const api = { html, tipoDe, obsLimpa, parcelaDe, TIPOS };
+  const api = { html, tipoDe, obsLimpa, parcelaDe, TIPOS, faixa };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.TelaExtrato = api;
 })(typeof window !== 'undefined' ? window : globalThis);
