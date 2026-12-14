@@ -1413,6 +1413,15 @@ html[data-estilo=bolha] .hero { box-shadow: 0 24px 40px -22px var(--acento); }
 .es-b { display: flex; height: 14px; border-radius: 7px; overflow: hidden; transform-origin: left; animation: shW .8s cubic-bezier(.3, 1.1, .4, 1) both; min-width: 3px; } .es-b i { display: block; } .es-b .ess { background: var(--acento); } .es-b .esc { background: var(--aviso); } .es-b .fix { background: color-mix(in srgb, var(--txt) 40%, var(--card)); }
 .es-g em { font-style: normal; font-weight: 700; text-align: right; font-variant-numeric: tabular-nums; } .es-g u { text-decoration: none; font-size: 11.5px; color: var(--sub); text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; } .es-g u.sobe { color: var(--ruim); } .es-g u.cai { color: var(--bom); }
 .es-corte { display: flex; align-items: center; gap: 8px; font-size: 11px; color: var(--aviso); font-weight: 800; } .es-corte::before, .es-corte::after { content: ''; flex: 1; border-top: 1.5px dashed var(--aviso); opacity: .6; } .es-corte span { white-space: nowrap; }
+/* Estratificação: formulários de regra (Classificar, Regras, Explorar) quebram linha; nada fica escondido no celular */
+.es-form { display: grid; gap: 10px; padding: 14px 16px; margin: 6px 0 14px; border-radius: 16px; background: var(--card); box-shadow: var(--sombra); animation: exEntra .35s cubic-bezier(.3, 1.1, .4, 1) both; }
+.es-form > b { font-size: 15px; }
+.es-form .det { margin: 0; }
+.es-fl { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; min-width: 0; }
+.es-fl .campo { flex: 1 1 170px; min-width: 0; width: auto; }
+.es-fl label { display: inline-flex; align-items: center; gap: 6px; font-size: 13.5px; font-weight: 600; white-space: nowrap; }
+.es-fl .btn { flex: none; }
+@media (max-width: 600px) { .es-fl .btn { flex: 1 1 auto; } .es-fl .btn.pri { flex-basis: 100%; } }
 .es-curva { width: 100%; height: 74px; display: block; background: var(--campo); border-radius: 11px; }
 .es-nat { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; } .es-nc { position: relative; display: grid; gap: 2px; padding: 12px 12px 12px 18px; border-radius: 13px; background: var(--campo); animation: exEntra .4s both; overflow: hidden; } .es-nc > i { position: absolute; left: 0; top: 0; bottom: 0; width: 6px; } .es-nc span { font-size: 12.5px; color: var(--sub); font-weight: 700; } .es-nc b { font-size: 21px; letter-spacing: -.02em; } .es-nc small { color: var(--sub); font-size: 12px; }
 .es-pc .vr-fb .pl { opacity: .9; } .es-pc { height: 140px; }
@@ -1687,7 +1696,7 @@ header.topo { background: transparent; -webkit-mask-image: linear-gradient(#000 
 <dialog id="dlg"></dialog>
 <script>
 window.addEventListener('DOMContentLoaded', function () {
-window.VERSAO_APP = 'v0.32 · 10/12 06:41';
+window.VERSAO_APP = 'v0.33 · 14/12 00:33';
 // Ferramentas comuns dos gráficos do app: curva suave, linha vertical que segue o mouse/dedo com os valores,
 // dica flutuante (data-tip) e animações de entrada. Sem dependência do resto do app.
 (function (root) {
@@ -9541,11 +9550,11 @@ window.VERSAO_APP = 'v0.32 · 10/12 06:41';
     h += tabela(['Descrição', 'Vezes', 'Total', 'Motivo'], r.itens.map((x) => [`<a href="#" data-es="sel:${esc(x.chave)}">${esc(x.descricao)}</a>`, x.vezes, rs(x.total), esc(x.origem)]));
     const sel = r.itens.find((x) => x.chave === st.explSel);
     if (sel) {
-      h += `<div class="msg" style="cursor:default"><b>${esc(sel.descricao)}</b> · ${sel.vezes} lançamento(s)<br>${sel.detalhe.slice(0, 12).map((d) => C.dataBR(d.data) + ' ' + nf2.format(d.valor)).join(' · ')}
-        <div class="filtros" style="margin-top:6px"><input class="campo" list="gruposLista" placeholder="Mover para…" data-esin="destino" value="${esc(st.destino || '')}"><datalist id="gruposLista">${grupos.map((g) => `<option value="${esc(g)}">`).join('')}</datalist>
+      h += `<section class="es-form"><b>${esc(sel.descricao)} · ${sel.vezes} lançamento(s)</b><div class="det">${sel.detalhe.slice(0, 12).map((d) => C.dataBR(d.data) + ' ' + nf2.format(d.valor)).join(' · ')}</div>
+        <div class="es-fl"><input class="campo" list="gruposLista" placeholder="Mover para…" data-esin="destino" value="${esc(st.destino || '')}"><datalist id="gruposLista">${grupos.map((g) => `<option value="${esc(g)}">`).join('')}</datalist>
         <button class="btn peq" data-es="mover">Mover só estes</button><button class="btn peq" data-es="tirar">Voltar a seguir as regras</button></div>
-        <div class="filtros"><input class="campo" placeholder="Palavra-chave da regra" data-esin="chave" value="${esc(st.previaChave || '')}">
-        <label><input type="checkbox" data-esin="exata"${st.previaExata ? ' checked' : ''}> Exata</label><button class="btn peq" data-es="criar">Criar regra para o destino</button></div></div>`;
+        <div class="es-fl"><input class="campo" placeholder="Palavra-chave da regra" data-esin="chave" value="${esc(st.previaChave || '')}">
+        <label><input type="checkbox" data-esin="exata"${st.previaExata ? ' checked' : ''}> Exata</label><button class="btn peq" data-es="criar">Criar regra para o destino</button></div></section>`;
     }
     return h;
   }
@@ -9560,12 +9569,12 @@ window.VERSAO_APP = 'v0.32 · 10/12 06:41';
     h += tabela(['Descrição', 'Vezes', 'R$ total'], fila.slice(0, 40).map((x) => [`<a href="#" data-es="cls:${esc(x.descricao)}">${esc(x.descricao)}</a>`, x.vezes, rs(x.total)]));
     const chave = st.clsChave !== undefined && st.clsChave !== null ? st.clsChave : (sel ? Es().normTxt(sel.descricao) : '');
     const pv = G.previa(D, E.res, chave, st.clsExata);
-    h += `<div class="msg" style="cursor:default"><b>Nova regra</b><div class="filtros"><input class="campo" data-esin="clschave" value="${esc(chave)}" placeholder="Palavra-chave">
+    h += `<section class="es-form"><b>Nova regra</b><div class="es-fl"><input class="campo" data-esin="clschave" value="${esc(chave)}" placeholder="Palavra-chave">
       <label><input type="checkbox" data-esin="clsexata"${st.clsExata ? ' checked' : ''}> Exata</label>
       <input class="campo" list="gruposLista2" data-esin="clsgrupo" placeholder="Grupo" value="${esc(st.clsGrupo || '')}"><datalist id="gruposLista2">${grupos.map((g) => `<option value="${esc(g)}">`).join('')}</datalist>
       <button class="btn pri" data-es="clssalvar">Salvar regra</button><button class="btn" data-es="clsso" title="Grava &quot;grupo: X&quot; nas Observações só dos lançamentos desta descrição, sem criar regra">Só nestes</button><button class="btn" data-es="clspular" title="Vai para a próxima descrição sem mudar nada">Pular</button></div>
       <div class="det">${pv.itens.length ? `Pegaria ${pv.itens.length} descrição(ões), ${pv.qtd} lançamento(s), R$ ${n0(pv.total)}: ${pv.itens.slice(0, 6).map((x) => esc(x.descricao) + ' (' + esc(x.grupoAtual) + ')').join(', ')}` : 'Nenhuma descrição casa com essa palavra.'}</div>
-      ${st.clsMsg ? `<div class="det ruim">${esc(st.clsMsg)}</div>` : ''}</div>`;
+      ${st.clsMsg ? `<div class="det ruim">${esc(st.clsMsg)}</div>` : ''}</section>`;
     return h;
   }
 
@@ -9580,9 +9589,9 @@ window.VERSAO_APP = 'v0.32 · 10/12 06:41';
   function regras(C) {
     const E = C.E, esc = C.esc, D = E.dados, G = Gr(), lista = D.regrasGrupos || [], grupos = G.listaDeGrupos(D);
     let h = `<div class="det">${lista.length} regra(s). "Contém" pega toda descrição com a palavra (a mais longa vale primeiro); "Exata" só a igual. A regra vale também para os lançamentos já feitos; "grupo: X" nas Observações vence a regra.</div>
-      <div class="msg" style="cursor:default"><b>Nova regra</b><div class="filtros"><input class="campo" data-esin="rchave" placeholder="Palavra-chave" value="${esc(st.rChave || '')}">
+      <section class="es-form"><b>Nova regra</b><div class="es-fl"><input class="campo" data-esin="rchave" placeholder="Palavra-chave" value="${esc(st.rChave || '')}">
       <input class="campo" list="gruposLista3" data-esin="rgrupo" placeholder="Grupo" value="${esc(st.rGrupo || '')}"><datalist id="gruposLista3">${grupos.map((g) => `<option value="${esc(g)}">`).join('')}</datalist>
-      <label><input type="checkbox" data-esin="rexata"${st.rExata ? ' checked' : ''}> Exata</label><button class="btn pri" data-es="rnova">Adicionar</button></div></div>`;
+      <label><input type="checkbox" data-esin="rexata"${st.rExata ? ' checked' : ''}> Exata</label><button class="btn pri" data-es="rnova">Adicionar</button></div></section>`;
     const usos = G.usosDasRegras(D), nUso = (r) => usos.get(Es().normTxt(r.chave)) || 0;
     h += `<div class="filtros"><button class="${st.rSemUso ? '' : 'ativo'}" data-es="rver">Todas</button><button class="${st.rSemUso ? 'ativo' : ''}" data-es="rver">Sem uso (${lista.filter((r) => !nUso(r)).length})</button></div>`;
     const ord = lista.map((r, i) => ({ r, i })).filter((x) => !st.rSemUso || !nUso(x.r)).sort((a, b) => a.r.grupo.localeCompare(b.r.grupo, 'pt') || a.r.chave.localeCompare(b.r.chave, 'pt'));
