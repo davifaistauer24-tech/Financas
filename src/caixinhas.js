@@ -699,6 +699,37 @@
     });
     return { sugestoes: r, semPar };
   }
+  // Gastos que saíram da caixinha sem "Resgate" (v0.35): os marcados "caixinha: <nome>" sem resgate que os cubra (pelo "cobre:" ou pelo valor, até 31 dias)
+  // e, para escolher, os gastos de consumo sem marca dos últimos 62 dias. Só lista: nada é gravado sem confirmar.
+  function gastosSemResgate(dados, hoje, tipoMov, nome) {
+    const g = dados.gastos, ch = chave(nome), JAN = 31, limite = dn(hoje) - 62, ok = (x) => /^\d{4}-\d{2}-\d{2}$/.test(x.data || '');
+    const resg = [];
+    g.forEach((x) => { if (ok(x) && eqTxt(x.forma, 'Reserva') && (+x.valor || 0) < 0 && caixinhaDoTexto(x.desc) === ch) resg.push({ v: -(+x.valor), d: dn(x.data), cobre: chave(String(x.obs || '').replace(/^.*cobre:/i, '')), usado: false }); });
+    const marcados = [], livres = [];
+    g.forEach((y, k) => {
+      if (!ok(y) || eqTxt(y.forma, 'Reserva') || !((+y.valor || 0) > 0)) return;
+      const pagou = caixinhaQuePagou(y.obs);
+      if (pagou === '') { if (dn(y.data) >= limite && dn(y.data) <= dn(hoje) && tipoMov(y.forma, +y.valor) === 'Consumo') livres.push(k); return; }
+      if (chave(pagou) !== ch) return;
+      const v = +y.valor, d = dn(y.data), dc = chave(y.desc);
+      let r = resg.find((z) => !z.usado && z.cobre === dc && Math.abs(z.d - d) <= JAN);
+      if (!r) r = resg.find((z) => !z.usado && Math.abs(z.v - v) < 0.01 && Math.abs(z.d - d) <= JAN);
+      if (r) r.usado = true; else marcados.push(k);
+    });
+    return { marcados, livres };
+  }
+  // Grava, para cada gasto escolhido, o "Resgate: <nome>" (Reserva, negativo, mesmo dia) e a marca "caixinha: <nome>" se faltar
+  function lancarResgates(dados, idxs, nome) {
+    const novos = [];
+    idxs.forEach((k) => {
+      const y = dados.gastos[k]; if (!y || !((+y.valor || 0) > 0)) return;
+      if (caixinhaQuePagou(y.obs) === '') marcarPagoPorCaixinha(dados, k, nome);
+      novos.push({ data: y.data, desc: 'Resgate: ' + nome, valor: -r2(+y.valor), precisava: '—', forma: 'Reserva', obs: 'cobre: ' + String(y.desc || '').trim(), idCartao: '' });
+    });
+    novos.forEach((x) => dados.gastos.push(x));
+    if (novos.length) ordenaGastos(dados);
+    return novos.length;
+  }
   function marcarPagoPorCaixinha(dados, idxGasto, nome) {
     const g = dados.gastos[idxGasto]; if (!g) return false;
     const obs = String(g.obs || '').trim();
@@ -709,7 +740,7 @@
   const api = { carregar, opcoes, T_RES, T_CONS, T_SALDO, D_NAO, D_IGUAL, D_PCT, D_FIXO, HOR, DIAS_VELHO, CLASSES_CV, rotuloMes, rs, rs2, pctTexto, tempoTexto, delaTexto, delaCodigo, tipoNormal, caixinhaDoTexto, dataTransferida,
     salvarSaldo, conferirSaldo, salvarMeta, salvarTipo, salvarEmergencia, salvarSoMinha, salvarTaxa, salvarDela, salvarCustoVida, salvarVisual, definirOpcao, definirRendimento, definirTaxa, definirAlvo,
     definirVisaoConsumo, definirPeriodoGastos, guardarAvulso, moverSaldo, adiantarMeu, salvarDelaMes, apagarDelaMes, adicionarSaida, removerSaida, mover, salvarPct, situacaoNome, criar, renomear,
-    desativar, sincronizarAportes, gastoDaCaixinha, sugestoesPagosPorCaixinha, marcarPagoPorCaixinha, caixinhaQuePagou, somaMes };
+    desativar, sincronizarAportes, gastoDaCaixinha, sugestoesPagosPorCaixinha, marcarPagoPorCaixinha, gastosSemResgate, lancarResgates, caixinhaQuePagou, somaMes };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.Caixinhas = api;
 })(typeof window !== 'undefined' ? window : globalThis);

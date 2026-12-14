@@ -83,8 +83,9 @@
       const consumo = i.tipo === 'Consumo', saldo = i.tipo === 'Saldo', st = S.statusMeta(i), dias = S.diasDoSaldo(i);
       const sel = t.sel === i.nome ? ' sel' : '', hojeV = S.parte(i, i.hoje, i.hojeDela), vi = Icones.caixinha((C.E.dados.caixinhas || []).find((x) => x.nome === i.nome) || { nome: i.nome, tipo: i.tipo, meta: i.meta });
       const pm = i.meta > 0 ? Math.max(0, Math.min(100, hojeV / i.meta * 100)) : null, vel = i.temSaldo && dias > Cx.DIAS_VELHO;
-      const tip = [i.tipo || 'Reserva', i.temSaldo ? (i.soGuardado ? 'só o guardado' : 'saldo do app em ' + C.dataBR(i.saldoEm).slice(0, 5) + ' (' + dias + ' d)') : 'sem saldo do app', i.hojeDela > 0.5 ? 'parte da Alice ' + brl(i.hojeDela) : '', i.emerg ? 'reserva de emergência' : ''].filter(Boolean).join(' · ');
-      const aporte = saldo ? 'livre guardado' : (i.aporte[0] > 0.5 ? '+' + brl(i.aporte[0]) + ' em ' + C.mesCurto(mes0) + (i.aporteProj[0] ? '' : ' ✓') : 'sem aporte em ' + C.mesCurto(mes0));
+      const tip = [i.tipo || 'Reserva', i.temSaldo ? (i.soGuardado ? 'só o guardado' : 'saldo do app em ' + C.dataBR(i.saldoEm).slice(0, 5) + ' (' + dias + ' d)') : 'sem saldo do app', i.hojeDela > 0.5 ? 'parte da Alice ' + brl(i.hojeDela) : '', i.delaMes[0] > 0.5 ? 'aporte de ' + C.mesCurto(mes0) + ': você ' + brl(i.aporte[0]) + ', Alice ' + brl(i.delaMes[0]) : '', i.emerg ? 'reserva de emergência' : ''].filter(Boolean).join(' · ');
+      const apT = i.aporte[0] + (i.delaMes[0] || 0);       // v0.35: o aporte do mês conta o dela também
+      const aporte = saldo ? 'livre guardado' : (apT > 0.5 ? '+' + brl(apT) + ' em ' + C.mesCurto(mes0) + (i.aporteProj[0] || i.delaProj[0] ? '' : ' ✓') : 'sem aporte em ' + C.mesCurto(mes0));
       return `<div class="cx-card${sel}" data-cx="sel:${esc(i.nome)}" data-tip="${esc(tip)}" style="--cor:${vi.cor};animation-delay:${Math.min(n, 12) * 45}ms"><div class="cx-n"><span class="cx-ic">${vi.icone}</span><b>${esc(i.nome)}</b>${vel ? '<span class="cx-av" data-tip="Saldo antigo: atualize">⚠</span>' : ''}${st ? `<span class="cx-st s${st}">${['', 'meta batida', 'no ritmo', 'atrasada'][st]}</span>` : ''}</div>
         <div class="cx-v">${i.temSaldo ? brl(hojeV) : '<span class="ruim">sem saldo</span>'}</div>
         ${pm !== null ? `<div class="cx-pm"><div class="pp-tr"><i style="width:${pm}%;background:var(--cor)"></i></div><small>${Math.round(pm)}% de ${brl(i.meta)}</small></div>` : spark(S, i)}
@@ -527,10 +528,33 @@
           return `<div class="vi"><div class="d"><div>${esc(g.desc)} · ${brl2(C, g.valor)}</div><div>${C.dataBR(g.data).slice(0, 5)} · ${esc(g.forma)}</div></div><button type="button" class="btn peq pri" data-marca="${k}" data-nm="${esc(s.nome)}">Sim</button></div>`; }).join('') + '</div>';
       });
       if (q.semPar.length) h += '<p class="det">Sem gasto do mesmo valor (marque à mão com “caixinha: nome” nas Observações do gasto):<br>' + q.semPar.map((x) => esc(x.nome) + ': ' + brl2(C, x.falta) + ' em ' + C.dataBR(x.data).slice(0, 5)).join('<br>') + '</p>';
+      h += secSemResgate();
       return h + '<div class="botoes"><button type="button" class="btn" data-fecha>Fechar</button></div></form>';
     };
+    // v0.35: gastos que saíram da caixinha sem resgate (o saldo só desconta o "Resgate")
+    const nomes = (E.dados.caixinhas || []).filter((c) => c.ativa !== false && String(c.nome || '').trim()).map((c) => String(c.nome).trim());
+    let cx = nomes.find((n) => (E.dados.caixinhasDela || []).some((x) => String(x.caixinha || '').trim().toLowerCase() === n.toLowerCase())) || nomes[0] || '';
+    const marcar = new Set();
+    let ultimoCx = null;
+    const secSemResgate = () => {
+      if (!cx) return '';
+      const sr = Cx.gastosSemResgate(E.dados, E.hoje, Mo().tipoMovimento, cx);
+      if (ultimoCx !== cx) { marcar.clear(); sr.marcados.forEach((k) => marcar.add(k)); ultimoCx = cx; }
+      const linha = (k, jaMarcado) => { const g = E.dados.gastos[k];
+        return `<label class="vi pg-sr"><input type="checkbox" data-sr="${k}"${marcar.has(k) ? ' checked' : ''}><div class="d"><div>${esc(g.desc)} · ${brl2(C, g.valor)}</div><div>${C.dataBR(g.data).slice(0, 5)} · ${esc(g.forma)}${jaMarcado ? ' · já marcado, falta o resgate' : ''}</div></div></label>`; };
+      const lista = sr.marcados.map((k) => linha(k, true)).concat(sr.livres.slice().reverse().map((k) => linha(k, false))).join('');
+      const soma = [...marcar].reduce((t, k) => t + (+(E.dados.gastos[k] || {}).valor || 0), 0);
+      return `<h3 style="margin-top:14px">Saiu da caixinha sem resgate</h3><p class="det">O saldo só desconta o “Resgate”. Marque os gastos pagos com o dinheiro da caixinha: cada um ganha um resgate no mesmo dia e sai dos seus gastos do mês.</p>
+        <label>Caixinha<select data-srcx>${nomes.map((n) => `<option${n === cx ? ' selected' : ''}>${esc(n)}</option>`).join('')}</select></label>
+        <div class="pg-lista">${lista || '<p class="det">Nenhum gasto nos últimos 2 meses.</p>'}</div>
+        <div class="botoes"><button type="button" class="btn pri" data-srok${marcar.size ? '' : ' disabled'}>Lançar ${marcar.size} resgate(s) · ${brl2(C, soma)}</button></div>`;
+    };
     const d = C.$('#dlg'); d.className = 'largo';
-    const pinta = () => { d.innerHTML = html(); d.querySelector('[data-fecha]').onclick = () => d.close();
+    const pinta = () => { const y = d.querySelector('.pg-lista') ? d.querySelector('.pg-lista').scrollTop : 0; d.innerHTML = html(); d.querySelector('[data-fecha]').onclick = () => d.close();
+      const pl = d.querySelector('.pg-lista'); if (pl) pl.scrollTop = y;
+      const sc = d.querySelector('[data-srcx]'); if (sc) sc.onchange = () => { cx = sc.value; pinta(); };
+      d.querySelectorAll('[data-sr]').forEach((b) => { b.onchange = () => { const k = +b.dataset.sr; if (b.checked) marcar.add(k); else marcar.delete(k); pinta(); }; });
+      const ok = d.querySelector('[data-srok]'); if (ok) ok.onclick = () => { const n = Cx.lancarResgates(E.dados, [...marcar], cx); E.dados.atualizadoEm = new Date().toISOString(); ultimoCx = null; msg(C, n + ' resgate(s) lançado(s) em ' + cx + '.'); pinta(); };
       d.querySelectorAll('[data-marca]').forEach((b) => { b.onclick = () => { Cx.marcarPagoPorCaixinha(E.dados, +b.dataset.marca, b.dataset.nm); E.dados.atualizadoEm = new Date().toISOString(); msg(C, 'Gasto marcado como pago por ' + b.dataset.nm + '.'); pinta(); }; }); };
     pinta(); d.showModal(); d.addEventListener('close', () => { C.mudou(); }, { once: true });
     void r;
