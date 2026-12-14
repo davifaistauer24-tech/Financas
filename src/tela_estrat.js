@@ -111,11 +111,11 @@
     h += tabela(['Descrição', 'Vezes', 'Total', 'Motivo'], r.itens.map((x) => [`<a href="#" data-es="sel:${esc(x.chave)}">${esc(x.descricao)}</a>`, x.vezes, rs(x.total), esc(x.origem)]));
     const sel = r.itens.find((x) => x.chave === st.explSel);
     if (sel) {
-      h += `<div class="msg" style="cursor:default"><b>${esc(sel.descricao)}</b> · ${sel.vezes} lançamento(s)<br>${sel.detalhe.slice(0, 12).map((d) => C.dataBR(d.data) + ' ' + nf2.format(d.valor)).join(' · ')}
-        <div class="filtros" style="margin-top:6px"><input class="campo" list="gruposLista" placeholder="Mover para…" data-esin="destino" value="${esc(st.destino || '')}"><datalist id="gruposLista">${grupos.map((g) => `<option value="${esc(g)}">`).join('')}</datalist>
+      h += `<section class="es-form"><b>${esc(sel.descricao)} · ${sel.vezes} lançamento(s)</b><div class="det">${sel.detalhe.slice(0, 12).map((d) => C.dataBR(d.data) + ' ' + nf2.format(d.valor)).join(' · ')}</div>
+        <div class="es-fl"><input class="campo" list="gruposLista" placeholder="Mover para…" data-esin="destino" value="${esc(st.destino || '')}"><datalist id="gruposLista">${grupos.map((g) => `<option value="${esc(g)}">`).join('')}</datalist>
         <button class="btn peq" data-es="mover">Mover só estes</button><button class="btn peq" data-es="tirar">Voltar a seguir as regras</button></div>
-        <div class="filtros"><input class="campo" placeholder="Palavra-chave da regra" data-esin="chave" value="${esc(st.previaChave || '')}">
-        <label><input type="checkbox" data-esin="exata"${st.previaExata ? ' checked' : ''}> Exata</label><button class="btn peq" data-es="criar">Criar regra para o destino</button></div></div>`;
+        <div class="es-fl"><input class="campo" placeholder="Palavra-chave da regra" data-esin="chave" value="${esc(st.previaChave || '')}">
+        <label><input type="checkbox" data-esin="exata"${st.previaExata ? ' checked' : ''}> Exata</label><button class="btn peq" data-es="criar">Criar regra para o destino</button></div></section>`;
     }
     return h;
   }
@@ -130,12 +130,12 @@
     h += tabela(['Descrição', 'Vezes', 'R$ total'], fila.slice(0, 40).map((x) => [`<a href="#" data-es="cls:${esc(x.descricao)}">${esc(x.descricao)}</a>`, x.vezes, rs(x.total)]));
     const chave = st.clsChave !== undefined && st.clsChave !== null ? st.clsChave : (sel ? Es().normTxt(sel.descricao) : '');
     const pv = G.previa(D, E.res, chave, st.clsExata);
-    h += `<div class="msg" style="cursor:default"><b>Nova regra</b><div class="filtros"><input class="campo" data-esin="clschave" value="${esc(chave)}" placeholder="Palavra-chave">
+    h += `<section class="es-form"><b>Nova regra</b><div class="es-fl"><input class="campo" data-esin="clschave" value="${esc(chave)}" placeholder="Palavra-chave">
       <label><input type="checkbox" data-esin="clsexata"${st.clsExata ? ' checked' : ''}> Exata</label>
       <input class="campo" list="gruposLista2" data-esin="clsgrupo" placeholder="Grupo" value="${esc(st.clsGrupo || '')}"><datalist id="gruposLista2">${grupos.map((g) => `<option value="${esc(g)}">`).join('')}</datalist>
       <button class="btn pri" data-es="clssalvar">Salvar regra</button><button class="btn" data-es="clsso" title="Grava &quot;grupo: X&quot; nas Observações só dos lançamentos desta descrição, sem criar regra">Só nestes</button><button class="btn" data-es="clspular" title="Vai para a próxima descrição sem mudar nada">Pular</button></div>
       <div class="det">${pv.itens.length ? `Pegaria ${pv.itens.length} descrição(ões), ${pv.qtd} lançamento(s), R$ ${n0(pv.total)}: ${pv.itens.slice(0, 6).map((x) => esc(x.descricao) + ' (' + esc(x.grupoAtual) + ')').join(', ')}` : 'Nenhuma descrição casa com essa palavra.'}</div>
-      ${st.clsMsg ? `<div class="det ruim">${esc(st.clsMsg)}</div>` : ''}</div>`;
+      ${st.clsMsg ? `<div class="det ruim">${esc(st.clsMsg)}</div>` : ''}</section>`;
     return h;
   }
 
@@ -150,9 +150,9 @@
   function regras(C) {
     const E = C.E, esc = C.esc, D = E.dados, G = Gr(), lista = D.regrasGrupos || [], grupos = G.listaDeGrupos(D);
     let h = `<div class="det">${lista.length} regra(s). "Contém" pega toda descrição com a palavra (a mais longa vale primeiro); "Exata" só a igual. A regra vale também para os lançamentos já feitos; "grupo: X" nas Observações vence a regra.</div>
-      <div class="msg" style="cursor:default"><b>Nova regra</b><div class="filtros"><input class="campo" data-esin="rchave" placeholder="Palavra-chave" value="${esc(st.rChave || '')}">
+      <section class="es-form"><b>Nova regra</b><div class="es-fl"><input class="campo" data-esin="rchave" placeholder="Palavra-chave" value="${esc(st.rChave || '')}">
       <input class="campo" list="gruposLista3" data-esin="rgrupo" placeholder="Grupo" value="${esc(st.rGrupo || '')}"><datalist id="gruposLista3">${grupos.map((g) => `<option value="${esc(g)}">`).join('')}</datalist>
-      <label><input type="checkbox" data-esin="rexata"${st.rExata ? ' checked' : ''}> Exata</label><button class="btn pri" data-es="rnova">Adicionar</button></div></div>`;
+      <label><input type="checkbox" data-esin="rexata"${st.rExata ? ' checked' : ''}> Exata</label><button class="btn pri" data-es="rnova">Adicionar</button></div></section>`;
     const usos = G.usosDasRegras(D), nUso = (r) => usos.get(Es().normTxt(r.chave)) || 0;
     h += `<div class="filtros"><button class="${st.rSemUso ? '' : 'ativo'}" data-es="rver">Todas</button><button class="${st.rSemUso ? 'ativo' : ''}" data-es="rver">Sem uso (${lista.filter((r) => !nUso(r)).length})</button></div>`;
     const ord = lista.map((r, i) => ({ r, i })).filter((x) => !st.rSemUso || !nUso(x.r)).sort((a, b) => a.r.grupo.localeCompare(b.r.grupo, 'pt') || a.r.chave.localeCompare(b.r.chave, 'pt'));
