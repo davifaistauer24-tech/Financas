@@ -215,3 +215,15 @@ test('Calor (calendário): o previsto da semana conta também os dias que já t�
   const h = TA.resumoCalor(C, {});
   assert.match(h, /Dias 7 a 13: R\$ 20,00 · previsto R\$ 40,00/);      // antes: o previsto do dia com gasto real ficava de fora
 });
+
+test('Tendência e Orçamento avisam quando Essencial/Escolha incluem arrasto do mês anterior', () => {
+  const Tend = src('tendencia.js');
+  const d = dadosBase({
+    renda: [{ data: '2026-10-05', desc: 'Salário', valor: 1000, situacao: 'Real', pctInvestir: 0 }, { data: '2026-11-05', desc: 'Salário', valor: 2000, situacao: 'Real', pctInvestir: 0 }],
+    gastos: [g('2026-10-10', 'Mercado', 1500, { forma: 'Cartão' })],
+  });
+  const res = Motor.calcular(d, HOJE), nov = res.painel.find((l) => l.mes === '2026-11');
+  perto(nov.arrasto, 500);
+  const T = Tend.calcular(d, res, HOJE, '2026-11');
+  assert.match(T.dicas.meses['2026-11'], /incluem R\$ 500 de cartão que veio do mês anterior/);
+});

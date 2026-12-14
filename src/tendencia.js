@@ -107,6 +107,8 @@
       if (m.R > vMax + 0.5) d += '\nA renda passa do maior salário dos últimos 12 meses: a coluna continua para cima';
       if (!m.ok) d += '\nIncompleto (mês em itálico): o gasto pago por caixinha ainda não era lançado (fica fora das médias)';
       if (m.andamento) d += '\nMês em andamento: até hoje';
+      const arrM = painel[m.ch] ? painel[m.ch].arrasto || 0 : 0;                       // v0.69: diz que o Essencial/Escolha inclui o arrasto
+      if (arrM >= 0.5) d += '\nEssencial e Escolha incluem R$ ' + f0(arrM) + ' de cartão que veio do mês anterior';
       dicas.meses[m.ch] = d + '\nsem ticket alimentação';
     });
     const LF = longo(fim);

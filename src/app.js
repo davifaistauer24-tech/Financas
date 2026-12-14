@@ -816,7 +816,9 @@
     });
     if (o.pendente) h += `<tr><td>Pendente</td><td>—</td><td>—</td><td>${brl(o.pendente)}</td><td></td><td></td></tr>`;
     h += `<tr class="total"><td>Total</td><td></td><td>${o.totalPlano ? brl(o.totalPlano) : '—'}</td><td>${brl(o.total)}</td><td>${o.totalPlano ? pct(o.total / o.totalPlano) : ''}</td><td>${pct(o.rendaPainel ? o.total / o.rendaPainel : null)}</td></tr></tbody></table></div>`;
-    h += `<div class="det" style="margin-top:6px">Renda: ${brl(o.rendaPainel)}${o.sobraPlanejada ? ' · sobra planejada ' + brl(o.sobraPlanejada) : ''}${o.pagoPorCaixinha >= 0.5 ? ' · pago pelas caixinhas: ' + brl(o.pagoPorCaixinha) : ''}</div>`;
+    // v0.69: diz de que jeito o mês foi somado (outras telas contam pela data da compra e sem o que a caixinha pagou)
+    const arrO = seguro(() => (E.res.painel.find((x) => x.mes === o.mes) || {}).arrasto || 0, 0);
+    h += `<div class="det" style="margin-top:6px">Renda: ${brl(o.rendaPainel)}${o.sobraPlanejada ? ' · sobra planejada ' + brl(o.sobraPlanejada) : ''}${o.pagoPorCaixinha >= 0.5 ? ' · Caixinhas inclui ' + brl(o.pagoPorCaixinha) + ' pagos pelas caixinhas' : ''}${arrO >= 0.5 ? ' · Essencial e Escolha incluem ' + brl(arrO) + ' de arrasto do mês anterior' : ''}</div>`;
     return h;
   }
   // Mês futuro: a cascata (waterfall vertical) no lugar do Ritmo: primeiro as receitas, depois as despesas; cada coluna flutua do saldo corrente até o novo saldo
