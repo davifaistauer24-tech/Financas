@@ -102,3 +102,23 @@ test('Plano × Realizado usa os mesmos números do Orçamento do mês (o que a c
   perto(pr.pcts[3], 250 / 500);
   perto(pr.gastei, o.total);
 });
+
+test('caixinha de Consumo: o que ela paga sai também da parte da Alice (pro rata)', () => {
+  const Cx = src('caixinhas.js');
+  const mk = (tipo) => dadosBase({
+    renda: [{ data: '2026-10-05', desc: 'Salário', valor: 5000, situacao: 'Real', pctInvestir: 0.2 }],
+    cxOpcoes: { renda: '5000', dia: '6' },
+    caixinhas: [{ nome: 'Casal', criada: '2026-10', ativa: true, saldoApp: 0, saldoEm: '2026-10-01', tipo, taxa: 0, delaModo: 'Mesmo %', delaValor: null, delaDesde: '2026-10' }],
+    caixinhasPct: [{ nome: 'Casal', mes: '2026-10', pct: 0.02 }],
+    caixinhasDela: [{ caixinha: 'Casal', mes: '2026-10', valor: 100, obs: '', depositado: '2026-10-06' }],
+    gastos: [g('2026-10-05', 'Caixinha: Casal', 100, { forma: 'Reserva', precisava: '' }), g('2026-10-20', 'Jantar', 150, { cx: 'Casal' })],
+  });
+  const d = mk('Consumo'), res = Motor.calcular(d, HOJE), S = Cx.carregar(d, res.renda, HOJE), it = S.itens[0];
+  perto(it.hoje, 50);
+  perto(it.hojeDela, 25);                       // antes: 100 (a parte dela nunca diminuía)
+  perto(S.hojeDe(it) - it.hojeDela, 25);        // a parte dele não fica negativa
+  // Reserva (sem resgates) continua como antes: a parte dela é a soma dos aportes dela
+  const d2 = mk('Reserva'); d2.gastos.pop();
+  const r2 = Motor.calcular(d2, HOJE), S2 = Cx.carregar(d2, r2.renda, HOJE);
+  perto(S2.itens[0].hojeDela, 100);
+});

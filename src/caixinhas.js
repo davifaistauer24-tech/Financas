@@ -247,11 +247,28 @@
         return cresce(b, tFim - tAnt);
       };
 
+      // v0.69: na caixinha de Consumo o dinheiro sai (gastos pagos por ela, resgates). Cada saída leva das duas partes
+      // na proporção de cada uma naquele dia (regra pro rata), então a parte dela também diminui. Fração dela numa
+      // data = o que sobra dos depósitos dela ÷ o que sobra de todos os depósitos, em ordem de data; a parte dela é
+      // essa fração × o saldo. Sem depósito dela, fração 0. Nas outras caixinhas a parte dela continua a soma dos aportes dela.
+      const consumo = it.tipo === T_CONS;
+      const fracDela = (tFim) => {
+        const l = fl.filter((f) => f.dn <= tFim).sort((x, y) => x.dn - y.dn || y.v - x.v);
+        let tot = 0, dl = 0;
+        l.forEach((f) => {
+          if (f.v > 0) { tot += f.v; if (f.dela) dl += f.v; }
+          else if (tot > 0) { const sai = Math.min(-f.v, tot); dl -= sai * (dl / tot); tot -= sai; }
+        });
+        return tot > 0.005 ? Math.max(0, Math.min(1, dl / tot)) : 0;
+      };
+      const parteDela = (saldo, t) => (saldo > 0 ? saldo * fracDela(t) : 0);
+
       // 2. hoje e a parte dela hoje
       let b = 0, h = 0;
       if (it.temSaldo) {
         b = saldoNaData(hojeN);
-        fl.forEach((f) => { if (f.dela && f.dn <= hojeN) h += f.v * fator(hojeN - f.dn); });
+        if (consumo) h = parteDela(b, hojeN);
+        else fl.forEach((f) => { if (f.dela && f.dn <= hojeN) h += f.v * fator(hojeN - f.dn); });
       }
       it.hoje = b; it.hojeDela = h;
 
@@ -268,7 +285,8 @@
             if (s > 0) s = s / fator(saldoEmN - t);
           }
           it.hist[j] = s; it.histOk[j] = true;
-          fl.forEach((f) => { if (f.dela && f.dn <= t) it.histDela[j] += f.v * fator(t - f.dn); });
+          if (consumo) it.histDela[j] = parteDela(s, t);
+          else fl.forEach((f) => { if (f.dela && f.dn <= t) it.histDela[j] += f.v * fator(t - f.dn); });
         }
       }
 
