@@ -121,7 +121,7 @@
     const totP = doMes.reduce((a, r) => a + (r.prev || r.valor), 0), totF = doMes.filter((r) => r.feito).reduce((a, r) => a + r.valor, 0);
     const pc = totP > 0 ? Math.min(100, totF / totP * 100) : (doMes.length && feitos === doMes.length ? 100 : 0);
     let h = `<div class="cx-hero"><div class="cx-hv" data-tip="${esc(S.itens.filter((x) => x.temSaldo && S.noTotal(x)).length + ' caixinhas com saldo do app' + alicia)}"><small>Guardado hoje</small><b>${brl(hojeT)}</b></div>
-      <div class="cx-hbt"><button class="cx-ib" data-cx="nova" aria-label="Nova caixinha" data-tip="Nova caixinha">+</button><button class="cx-ib" data-cx="geral" aria-label="Opções das caixinhas" data-tip="Opções das caixinhas">⚙</button></div>
+      <div class="cx-hbt">${root.Conjunta && root.Conjunta.resumo(S).length ? '<button class="cx-ib cx-copiar" data-cx="copiar" aria-label="Copiar resumo com a Alice" data-tip="Copiar resumo (sua parte, a da Alice e a meta)">⧉</button>' : ''}<button class="cx-ib" data-cx="nova" aria-label="Nova caixinha" data-tip="Nova caixinha">+</button><button class="cx-ib" data-cx="geral" aria-label="Opções das caixinhas" data-tip="Opções das caixinhas">⚙</button></div>
       ${doMes.length ? `<button class="cx-hap" data-cx="sub:aportes"><span>Depósito de ${C.mesCurto(mes0)}: <b>${brl(totF)}</b> de ${brl(totP)} · ${feitos} de ${doMes.length} ${doMes.length === 1 ? 'feito' : 'feitos'}</span><i class="cx-hbar"><u style="width:${pc.toFixed(1)}%"></u></i></button>` : ''}</div>`;
     if (S.pctAcimaDoLimite(mes0)) h += `<div class="msg" data-cx="geral">Os % somam ${Cx.pctTexto(S.pct(null, mes0))} do salário: passou do limite de ${op.limite}%.</div>`;
     if (pend.n) h += `<div class="msg" data-cx="geral">${pend.semSaldo ? 'Sem saldo do app: ' + esc(pend.semSaldo) + '. ' : ''}${pend.velhos ? 'Saldo antigo: ' + esc(pend.velhos) + '.' : ''}</div>`;
@@ -678,6 +678,13 @@
     if (a === 'nova') { dlgNova(C, S); return true; }
     if (a === 'geral') { dlgGeral(C, S); return true; }
     if (a === 'pagos') { dlgPagos(C); return true; }
+    // v0.69 · resumo das caixinhas com a Alice em texto simples, para a área de transferência (nada é enviado)
+    if (a === 'copiar') {
+      const txt = (root.Conjunta || require('./conjunta.js')).resumoTexto(S, C.E.hoje); if (!txt) return true;
+      const mostrar = () => root.Pergunta.escolher({ titulo: 'Resumo das caixinhas', texto: txt + '\n\nNão deu para copiar sozinho: selecione o texto acima e copie.', fechar: '', botoes: [{ v: '', t: 'Fechar', tipo: 'pri' }] });
+      try { navigator.clipboard.writeText(txt).then(() => { msg(C, 'Resumo copiado: ' + txt.split('\n').length + ' linhas, pronto para colar.'); C.render(); }, mostrar); } catch (e) { mostrar(); }
+      return true;
+    }
     const i = itemSel(C, S); if (!i) return false;
     if (a === 'saldo') dlgSaldo(C, S, i);
     else if (a === 'avulso') dlgValor(C, S, i, 'Quanto você guardou a mais hoje? (R$)', 'Sai do livre e entra no saldo. Não conta como o depósito do mês.', 'Guardar', (v) => { if (v <= 0) return erroForm('Digite um valor positivo.'); Cx.guardarAvulso(S, i, v); msg(C, i.nome + ': guardou ' + brl2(C, v) + ' a mais (avulso).'); C.mudou(); });

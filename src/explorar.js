@@ -80,20 +80,25 @@
     const R = C.E.res, esc = C.esc, ks = Object.keys(R.plano).sort();
     if (!ks.length) return vazio(C, 'Previsto dos próximos meses', 'Nada previsto para os próximos meses.');
     const nomes = []; ks.forEach((k) => R.plano[k].cxLista.forEach((c) => { if (!nomes.includes(c.nome)) nomes.push(c.nome); }));
-    const tot = (k) => R.plano[k].inv + R.plano[k].cx, max = Math.max(1, ...ks.map(tot));
-    const somaInv = ks.reduce((s, k) => s + R.plano[k].inv, 0), somaCx = ks.reduce((s, k) => s + R.plano[k].cx, 0);
+    // v0.69 · caixinhas com a Alice: a parte dela nos aportes previstos entra empilhada ("meu + Alice"), com botão para tirar
+    let DM = {}; try { const Cj = root.Conjunta, S = root.Caixinhas.carregar(C.E.dados, R.renda, C.E.hoje); DM = Cj.delaPorMes(S, root.TelaCaixinhas && root.TelaCaixinhas._graf.delaFutura); } catch (e) { DM = {}; }
+    const temAlice = ks.some((k) => DM[k] && DM[k].v > 0.5), comAlice = temAlice && C.E.pfAlice !== false, ela = (k) => (comAlice && DM[k] ? DM[k].v : 0);
+    const tot = (k) => R.plano[k].inv + R.plano[k].cx + ela(k), max = Math.max(1, ...ks.map(tot));
+    const somaInv = ks.reduce((s, k) => s + R.plano[k].inv, 0), somaCx = ks.reduce((s, k) => s + R.plano[k].cx, 0), somaEla = ks.reduce((s, k) => s + ela(k), 0);
     const lpDe = (k) => R.painel.find((l) => l.mes === k);
     const col = (k, i) => {
       const p = R.plano[k], t = tot(k), lp = lpDe(k);
       const seg = (v, c, n) => (v > 0.5 ? `<i style="flex:${v};background:${c}" data-tip="${esc(`<strong>${n}</strong><div>${C.mesCurto(k)}<b>${C.brl(v)}</b></div>`)}"></i>` : '');
       let s = seg(p.inv, 'var(--bom)', 'Investir');
       p.cxLista.forEach((c) => { s += seg(c.valor, cor(nomes.indexOf(c.nome) + 1), c.nome); });
-      const tip = `<strong>${C.mesCurto(k)}</strong><div>Investir<b>${C.brl(p.inv)}</b></div>${p.cxLista.map((c) => `<div>${esc(c.nome)}<b>${C.brl(c.valor)}</b></div>`).join('')}<div class="gx-s">${lp && lp.renda > 0 ? p0(t / lp.renda) + ' da renda prevista' : ''}</div>`;
+      if (ela(k) > 0.5) s += seg(ela(k), 'var(--ela, color-mix(in srgb, var(--acento) 35%, var(--card)))', 'Alice');
+      const dEla = ela(k) > 0.5 ? DM[k].lista.map((x) => `<div>Alice · ${esc(x.nome)}<b>${C.brl(x.v)}${x.est ? ' (estimado)' : ''}</b></div>`).join('') : '';
+      const tip = `<strong>${C.mesCurto(k)}</strong><div>Investir<b>${C.brl(p.inv)}</b></div>${p.cxLista.map((c) => `<div>${esc(c.nome)}<b>${C.brl(c.valor)}</b></div>`).join('')}${dEla}<div class="gx-s">${lp && lp.renda > 0 ? p0((t - ela(k)) / lp.renda) + ' da renda prevista' + (ela(k) > 0.5 ? ' (sem a parte da Alice)' : '') : ''}</div>`;
       return `<div class="pf-col" style="--i:${i}" data-tip="${esc(tip)}"><b class="pf-v">${t > 0.5 ? kc(t) : ''}</b><div class="pf-area"><div class="pf-pilha" style="height:${(t / max * 100).toFixed(1)}%">${s}</div></div><span>${C.MESES[+k.slice(5) - 1].slice(0, 3)}${k.slice(5) === '01' ? '<small>' + k.slice(2, 4) + '</small>' : ''}</span></div>`;
     };
-    const leg = `<span><i style="background:var(--bom)"></i>Investir</span>` + nomes.map((n, i) => `<span><i style="background:${cor(i + 1)}"></i>${esc(n)}</span>`).join('');
-    return `<div class="ex-cab"><div><h2>Previsto dos próximos meses ${info(C, 'O que você já decidiu guardar nos próximos meses e ainda não lançou: % de investir da aba Renda e % de cada caixinha. Quando você lança o aporte, o previsto vira real e sai daqui.')}</h2><div class="sub">guardado previsto · ${ks.length} meses</div></div><div class="ex-num"><b>${C.brl(somaInv + somaCx)}</b><small>no total</small></div></div>
-      <div class="ex-chips"><span><i style="background:var(--bom)"></i>investir <b>${C.brl(somaInv)}</b></span><span><i style="background:${nomes.length > 1 ? `linear-gradient(90deg,${nomes.map((_, i) => cor(i + 1)).join(',')})` : cor(1)}"></i>caixinhas <b>${C.brl(somaCx)}</b></span></div>
+    const leg = `<span><i style="background:var(--bom)"></i>Investir</span>` + nomes.map((n, i) => `<span><i style="background:${cor(i + 1)}"></i>${esc(n)}</span>`).join('') + (comAlice ? `<span><i style="background:var(--ela, color-mix(in srgb, var(--acento) 35%, var(--card)))"></i>Alice</span>` : '');
+    return `<div class="ex-cab"><div><h2>Previsto dos próximos meses ${info(C, 'O que você já decidiu guardar nos próximos meses e ainda não lançou: % de investir da aba Renda e % de cada caixinha. Quando você lança o aporte, o previsto vira real e sai daqui.')}</h2><div class="sub">guardado previsto · ${ks.length} meses</div></div><div class="ex-num"><b>${C.brl(somaInv + somaCx + somaEla)}</b><small>${comAlice ? 'com a Alice' : 'no total'}</small></div></div>
+      <div class="ex-chips"><span><i style="background:var(--bom)"></i>investir <b>${C.brl(somaInv)}</b></span><span><i style="background:${nomes.length > 1 ? `linear-gradient(90deg,${nomes.map((_, i) => cor(i + 1)).join(',')})` : cor(1)}"></i>caixinhas <b>${C.brl(somaCx)}</b></span>${temAlice ? `<button type="button" class="pf-alice${comAlice ? ' on' : ''}" data-pfalice="1" aria-pressed="${comAlice}">${comAlice ? `<i style="background:var(--ela, color-mix(in srgb, var(--acento) 35%, var(--card)))"></i>Alice <b>${C.brl(somaEla)}</b>` : '+ Alice'}</button>` : ''}</div>
       <div class="pf-bars" style="--n:${ks.length}">${ks.map(col).join('')}</div><div class="orc-leg">${leg}</div>`;
   }
 

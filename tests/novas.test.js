@@ -124,3 +124,87 @@ test('limite: passou de 100% é nível 2; 80% exato já avisa; apagar volta ao n
   Limites.definir(d, 'Delivery', ''); Limites.definir(d, 'Mercado', '');
   assert.equal(d.limitesGrupo, undefined);
 });
+
+// ---------------------------------------------------------------- 45 · visão conjunta com a Alice
+const Cx = src('caixinhas.js'), Conjunta = src('conjunta.js');
+function dadosCx(extra) {
+  return Object.assign({
+    versao: 1, faseProj: '', ganhos: [], acertos: [], planoCongelado: [], percentuais: [], entradas: { ajuste: {}, pago: {} }, cartoes: { pagamentos: [], alocacoes: [], conferencias: [] },
+    renda: [{ data: '2026-11-05', desc: 'Salário', valor: 5000, situacao: 'Real', pctInvestir: 0.2 }, { data: '2026-12-05', desc: 'Salário', valor: 5000, situacao: 'Real', pctInvestir: 0.2 }],
+    cxOpcoes: { renda: '3000' },
+    caixinhas: [
+      { nome: 'Casa', criada: '2026-10', ativa: true, saldoApp: 2000, saldoEm: '2026-12-01', tipo: 'Reserva', meta: 10000, delaModo: 'Mesmo %', delaValor: null, delaDesde: '2026-11' },
+      { nome: 'Viagem', criada: '2026-10', ativa: true, saldoApp: 500, saldoEm: '2026-12-01', tipo: 'Reserva', delaModo: '', delaValor: null, delaDesde: '' },
+    ],
+    caixinhasPct: [{ nome: 'Casa', mes: '2026-10', pct: 0.05 }, { nome: 'Viagem', mes: '2026-10', pct: 0.02 }], caixinhasSaldo: [], caixinhasSaidas: [],
+    caixinhasDela: [{ caixinha: 'Casa', mes: '2026-11', valor: 150, obs: '', depositado: '2026-11-16' }],
+    gastos: [],
+  }, extra || {});
+}
+const carregarCx = (d, hoje) => Cx.carregar(d, Motor.calcular(d, hoje).renda, hoje);
+
+test('conjunta: só a caixinha com a Alice entra no resumo, com a parte de cada um e a meta', () => {
+  const S = carregarCx(dadosCx(), '2026-12-14'), L = Conjunta.resumo(S);
+  assert.deepEqual(L.map((x) => x.nome), ['Casa']);
+  assert.ok(L[0].ela > 0, 'a parte dela vem do depósito registrado');
+  assert.ok(Math.abs(L[0].eu + L[0].ela - L[0].total) < 0.01);
+  const t = Conjunta.resumoTexto(S, '2026-12-14');
+  assert.match(t, /^Caixinhas · 14\/12\/2026\nCasa: eu R\$ [\d.,]+ · Alice R\$ [\d.,]+ · total R\$ [\d.,]+ · meta R\$ 10\.000,00 \(\d+%\)$/);
+  assert.doesNotMatch(t, /Viagem/);
+});
+test('conjunta: sem caixinha com a Alice, resumo vazio e nenhuma parte dela por mês', () => {
+  const d = dadosCx({ caixinhasDela: [] }); d.caixinhas[0].delaModo = ''; d.caixinhas[0].delaDesde = '';
+  const S = carregarCx(d, '2026-12-14');
+  assert.equal(Conjunta.resumoTexto(S, '2026-12-14'), '');
+  assert.deepEqual(Conjunta.delaPorMes(S), {});
+});
+test('conjunta: parte dela por mês soma as caixinhas e marca o estimado', () => {
+  const S = { meses: ['2026-12', '2027-01'], itens: [
+    { nome: 'Casa', criada: '2026-01', delaModo: 1, hojeDela: 0, delaMes: [100, 120] },
+    { nome: 'Carro', criada: '2027-01', delaModo: 3, hojeDela: 0, delaMes: [50, 50] },
+    { nome: 'Minha', criada: '2026-01', delaModo: 1, soMinha: true, hojeDela: 0, delaMes: [999, 999] }] };
+  const df = (s, i) => ({ v: i.delaMes, est: i.nome === 'Casa' ? [false, true] : [] });
+  const M = Conjunta.delaPorMes(S, df);
+  assert.equal(M['2026-12'].v, 100);                                   // Carro ainda não existia
+  assert.equal(M['2027-01'].v, 170);
+  assert.deepEqual(M['2027-01'].lista.map((x) => [x.nome, x.est]), [['Casa', true], ['Carro', false]]);
+});
+
+// ---------------------------------------------------------------- 49 · lembretes
+const Lembretes = src('lembretes.js');
+test('lembrete do depósito da Alice: só com o dia preenchido, perto do dia e sem o depósito do mês', () => {
+  const semDia = dadosCx();
+  assert.deepEqual(Lembretes.deposito(semDia, Motor.calcular(semDia, '2026-12-16'), '2026-12-16'), []);
+  const d = dadosCx({ cxOpcoes: { renda: '3000', dia: '16' } }), r = (h) => Lembretes.deposito(d, Motor.calcular(d, h), h);
+  assert.deepEqual(r('2026-12-10'), []);
+  assert.match(r('2026-12-15')[0].txt, /^Alice deposita amanhã \(dia 16\): Casa ainda sem o depósito de dezembro$/);
+  assert.match(r('2026-12-16')[0].txt, /deposita hoje/);
+  assert.match(r('2026-12-19')[0].txt, /não registrado/);
+  assert.deepEqual(r('2026-12-20'), []);
+  d.caixinhasDela.push({ caixinha: 'Casa', mes: '2026-12', valor: 150, obs: '', depositado: '2026-12-16' });
+  assert.deepEqual(r('2026-12-16'), [], 'depósito registrado: sem lembrete');
+});
+test('lembrete do depósito: dia 31 em fevereiro vira o último dia', () => {
+  const d = dadosCx({ cxOpcoes: { renda: '3000', dia: '31' } });
+  d.renda.push({ data: '2027-02-05', desc: 'Salário', valor: 5000, situacao: 'Real', pctInvestir: 0.2 });
+  const l = Lembretes.deposito(d, Motor.calcular(d, '2027-02-28'), '2027-02-28');
+  assert.match(l[0].txt, /deposita hoje \(dia 28\)/);
+});
+test('lembrete da fatura: só cartão com ciclo, fatura fechada em aberto, até 5 dias antes de vencer', () => {
+  const d = dadosCx({ gastos: [{ data: '2026-11-20', desc: 'Mercado', valor: 80, precisava: 'Sim', forma: 'Cartão BTG', obs: '', idCartao: 'C000001' }] });
+  const l = (h) => Lembretes.fatura(d, Motor.calcular(d, h), h);
+  assert.deepEqual(l('2026-12-08'), [], 'sem ciclo, nada');
+  d.cartoesCiclo = { BTG: { fecha: 5, vence: 12 } };
+  assert.deepEqual(l('2026-12-06'), [], '6 dias antes ainda não');
+  assert.match(l('2026-12-07')[0].txt, /^Fatura do BTG vence em 5 dias \(12\/12\): falta pagar R\$ 80,00$/);
+  assert.match(l('2026-12-12')[0].txt, /vence hoje/);
+  assert.deepEqual(l('2026-12-13'), [], 'depois do vencimento a fatura fechada sai');
+});
+test('lembretes entram nas Pendências sem mexer na contagem de erros', () => {
+  const P = src('pendencias.js');
+  const d = dadosCx({ cxOpcoes: { renda: '3000', dia: '16' } }), res = Motor.calcular(d, '2026-12-16');
+  const V = P.conferir(d, res, '2026-12-16');
+  const lb = V.itens.filter((x) => x.tipo === 'lembrete');
+  assert.ok(lb.some((x) => x.chave === 'deposito' && x.ir === 'caixinhas'));
+  assert.equal(V.nErros, V.itens.filter((x) => x.tipo === 'erro').length);
+});

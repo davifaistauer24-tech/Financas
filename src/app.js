@@ -602,7 +602,7 @@
     const R = E.res, mes = E.mes, mesHoje = E.hoje.slice(0, 7), nomeM = MESES[+mes.slice(5) - 1], atual = mes === mesHoje;
     const lp = lpVisto(R.painel.find((x) => x.mes === mes));
     const orc = R.orcamento(mes), tx = R.taxa(mes), rm = R.resumoMes(mes), cv = R.custoVida(), rt = R.ritmo.meses[mes];
-    const pend = atual ? seguro(() => Pendencias.conferir(E.dados, R, E.hoje), null) : null, pAlerta = pend ? pend.itens.filter((x) => x.tipo !== 'ok') : [];
+    const pend = atual ? seguro(() => Pendencias.conferir(E.dados, R, E.hoje), null) : null, pAlerta = pend ? pend.itens.filter((x) => x.tipo !== 'ok' && x.chave !== 'virada') : [];   // a virada já tem a faixa própria no Hoje
     // v0.69 · aviso pequeno quando um grupo com limite passa de 80% no mês
     const limA = atual ? seguro(() => Limites.alertas(E.dados, R, mesHoje), []) : [];
     const faixaLim = limA.length ? `<button class="lim-av${limA.some((x) => x.nivel === 2) ? ' ruim' : ''}" data-ir="estrat"><span>${limA.slice(0, 2).map((x) => `${esc(x.grupo)} <b>${x.nivel === 2 ? 'passou do limite' : pct(x.pct) + ' do limite'}</b>`).join(' · ')}${limA.length > 2 ? ' e mais ' + (limA.length - 2) : ''}</span>${ICN.seta}</button>` : '';
@@ -1872,6 +1872,7 @@
       else if (t.dataset.temaacao === 'apagar' && Object.keys(T).length > 1) Pergunta.confirmar('Apagar o tema "' + tm.nome + '"?', '', 'Apagar tema', 'Voltar', true).then((sim) => { if (!sim) return; delete T[tm.nome]; try { localStorage.removeItem(CHAVE_TEMA); } catch (e) { /* */ } if (E.dados.tema === tm.nome) E.dados.tema = Object.keys(T)[0]; fim(); });
       return;
     }
+    if (t.dataset.pfalice) { ev.preventDefault(); E.pfAlice = E.pfAlice === false; render(); return; }
     if (t.dataset.ini) { ev.preventDefault(); if (/^gasto:\d+$/.test(t.dataset.ini)) { abrirGasto(+t.dataset.ini.slice(6)); return; } TelaInicio.acao(ctxVirada(), t.dataset.ini); return; }
     if (t.dataset.pj) { ev.preventDefault(); if (TelaProjecao.acao(ctxVirada(), t.dataset.pj)) return; }
     if (t.dataset.pv) { ev.preventDefault(); if (TelaPrevisao.acao(ctxVirada(), t.dataset.pv)) return; }

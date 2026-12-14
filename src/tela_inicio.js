@@ -2,7 +2,7 @@
 (function (root) {
   'use strict';
   const mod = (nome, arq) => (typeof module !== 'undefined' && module.exports ? require('./' + arq) : root[nome]);
-  const COR = { erro: 'ruim', aviso: 'ruim', ok: '', info: '' }, ICO = { erro: '✕', aviso: '!', ok: '✓', info: 'i' };
+  const COR = { erro: 'ruim', aviso: 'ruim', ok: '', info: '', lembrete: 'lembrete' }, ICO = { erro: '✕', aviso: '!', ok: '✓', info: 'i', lembrete: '◷' };
   function tela(C) {
     const E = C.E, esc = C.esc; if (!E.res) return '';
     const P = mod('Pendencias', 'pendencias.js'), V = P.conferir(E.dados, E.res, E.hoje);
@@ -10,7 +10,7 @@
     let h = `<div class="sl"><h1 class="sl-t">Pendências</h1>`;
     const pend = V.itens.filter((x) => x.tipo !== 'ok');
     h += pend.map((x) => { const i = x.txt.indexOf(': '), tit = i > 0 ? x.txt.slice(0, i) : x.txt, sub = i > 0 ? x.txt.slice(i + 2) : '';
-      return `<div class="painel pd-it ${COR[x.tipo]}"><div class="pd-tx"><b>${esc(tit)}</b>${sub ? `<span>${esc(sub)}</span>` : ''}</div>${x.ir ? `<button class="btn pri" data-ini="${x.ir}">Resolver</button>` : ''}</div>`; }).join('') || '<div class="painel pd-it"><div class="pd-tx"><b>Nada pendente</b><span>Tudo classificado e conferido.</span></div></div>';
+      return `<div class="painel pd-it ${COR[x.tipo] || ''}"><div class="pd-tx"><b>${x.tipo === 'lembrete' ? '<span class="pd-lb">Lembrete</span>' : ''}${esc(tit)}</b>${sub ? `<span>${esc(sub)}</span>` : ''}</div>${x.ir ? `<button class="btn pri" data-ini="${x.ir}">${x.tipo === 'lembrete' ? 'Abrir' : 'Resolver'}</button>` : ''}</div>`; }).join('') || '<div class="painel pd-it"><div class="pd-tx"><b>Nada pendente</b><span>Tudo classificado e conferido.</span></div></div>';
     const ok = V.itens.filter((x) => x.tipo === 'ok');
     if (ok.length) h += `<details class="pd-ok"><summary class="peq">✓ ${pend.length ? 'O resto está em dia' : 'Em dia'} · ${ok.length} conferências sem problema</summary>${ok.map((x) => `<div class="peq">✓ ${esc(x.txt)}</div>`).join('')}</details>`;
     h += '</div>';
