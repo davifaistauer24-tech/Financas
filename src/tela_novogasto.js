@@ -12,6 +12,7 @@
     const cxs = (E.dados.caixinhas || []).filter((c) => c.ativa && String(c.nome || '').trim()).map((c) => X.PREF_CX + String(c.nome).trim());
     const pessoas = [...new Set((E.dados.acertos || []).map((a) => String(a.pessoa || '').trim()).filter(Boolean))];
     d.innerHTML = `<form class="form ng" id="fmNovo" autocomplete="off" novalidate><h3>Novo gasto</h3>
+      <div class="ng-alt">Recebeu salário ou outra renda? <button type="button" class="lnk" data-acao="novarenda">Lançar renda</button></div>
       <label>Tipo<select name="tipo">${Object.values(T).concat(cxs).map((t) => `<option>${esc(t)}</option>`).join('')}</select></label>
       <label>Descrição<input name="desc" enterkeyhint="next"></label>
       <div class="ng-sug" id="ngSug" hidden></div><div class="ng-info" id="ngGrupo"></div>

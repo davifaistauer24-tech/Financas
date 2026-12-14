@@ -1378,7 +1378,7 @@
       <label>Data<input name="data" type="date" required value="${r.data}"></label></div>
       <label>% investir (vazio = Salário repete o último; extra = 100%)<input name="pct" inputmode="decimal" value="${r.pctInvestir === null || r.pctInvestir === undefined ? '' : String(r.pctInvestir > 1 ? r.pctInvestir : r.pctInvestir * 100).replace('.', ',')}"></label>
       <div class="botoes">${novo ? '' : '<button type="button" class="btn perigo" id="btApagar">Apagar</button>'}<button type="button" class="btn" id="btCancelar">Cancelar</button><button class="btn pri">Salvar</button></div></form>`;
-    d.showModal();
+    if (!d.open) d.showModal();
     $('#btCancelar', d).onclick = () => d.close();
     if (!novo) $('#btApagar', d).onclick = async () => { if (await Pergunta.confirmar('Apagar esta renda?', r.desc + ' · ' + brl2(+r.valor || 0) + ' em ' + dataBR(r.data) + '.', 'Apagar', 'Voltar', true)) { E.dados.renda.splice(i, 1); d.close(); mudou(); } };
     $('#fmRenda', d).onsubmit = (ev) => {
@@ -1391,6 +1391,33 @@
       const item = { data: f.get('data'), desc: String(f.get('desc')).trim(), valor, situacao: r.situacao || 'Real', pctInvestir: p === '' || !isFinite(pv) ? null : pv };
       if (novo) E.dados.renda.push(item); else E.dados.renda[i] = item;
       E.dados.renda.sort((a, c) => (a.data || '').localeCompare(c.data || ''));
+      d.close(); mudou();
+    };
+  }
+  // v0.45 · outras entradas (dados.ganhos) editáveis a partir do Extrato > Renda
+  function abrirGanho(i) {
+    const novo = i === undefined || i === null;
+    const lst = E.dados.ganhos = E.dados.ganhos || [];
+    const g = novo ? { data: E.hoje, desc: '', valor: '', obs: '' } : lst[i];
+    if (!g) return;
+    const d = $('#dlg');
+    d.innerHTML = `<form class="form" id="fmGanho"><h3>${novo ? 'Nova entrada' : 'Editar entrada'}</h3>
+      <p class="det">Dinheiro que entrou fora do salário: rendimento, presente, venda, devolução. Soma no dinheiro livre do mês.</p>
+      <label>Descrição<input name="desc" required value="${esc(g.desc)}"></label>
+      <div class="lado"><label>Valor (R$)<input name="valor" inputmode="decimal" required value="${g.valor === '' ? '' : String(g.valor).replace('.', ',')}"></label>
+      <label>Data<input name="data" type="date" required value="${esc(g.data || E.hoje)}"></label></div>
+      <label>Obs.<input name="obs" value="${esc(g.obs || '')}"></label>
+      <div class="botoes">${novo ? '' : '<button type="button" class="btn perigo" id="btApagar">Apagar</button>'}<button type="button" class="btn" id="btCancelar">Cancelar</button><button class="btn pri">Salvar</button></div></form>`;
+    if (!d.open) d.showModal();
+    $('#btCancelar', d).onclick = () => d.close();
+    if (!novo) $('#btApagar', d).onclick = async () => { if (await Pergunta.confirmar('Apagar esta entrada?', g.desc + ' · ' + brl2(+g.valor || 0) + ' em ' + dataBR(g.data) + '.', 'Apagar', 'Voltar', true)) { lst.splice(i, 1); d.close(); mudou(); } };
+    $('#fmGanho', d).onsubmit = (ev) => {
+      ev.preventDefault();
+      const f = new FormData(ev.target);
+      const valor = lerNum(f.get('valor'));
+      if (!(valor > 0)) { alert('Valor inválido'); return; }
+      const item = Object.assign({}, novo ? {} : g, { data: f.get('data'), desc: String(f.get('desc')).trim(), valor, obs: String(f.get('obs') || '').trim() });
+      if (novo) lst.push(item); else lst[i] = item;
       d.close(); mudou();
     };
   }
@@ -1590,7 +1617,7 @@
     fecharPop();
     const tt = ev.target.closest('[data-tmes],[data-tcard]');
     if (tt) { E.tendSel = tt.dataset.tmes || tt.dataset.tcard; render(); return; }
-    const t = ev.target.closest('[data-voltar],[data-pj],[data-cx],[data-assmes],[data-assord],[data-ass],[data-plan],[data-ctdif],[data-selp],[data-pacao],[data-ct],[data-ctcfg],[data-ctaba],[data-ctop],[data-pg],[data-dir],[data-an],[data-es],[data-pa],[data-atualizarapp],[data-pmf],[data-temaacao],[data-co],[data-cot],[data-pv],[data-ini],[data-ac],[data-sa],[data-lb],[data-ds],[data-ap],[data-pl],[data-cv],[data-irmes],[data-ano],[data-ir],[data-vir],[data-mes],[data-lista],[data-perx],[data-rper],[data-rsal],[data-filtro],[data-visao],[data-gasto],[data-renda],[data-ajuste],[data-pago],[data-acao],#fecharAviso,#ctMsg,button');
+    const t = ev.target.closest('[data-voltar],[data-pj],[data-cx],[data-assmes],[data-assord],[data-ass],[data-plan],[data-ctdif],[data-selp],[data-pacao],[data-ct],[data-ctcfg],[data-ctaba],[data-ctop],[data-pg],[data-dir],[data-an],[data-es],[data-pa],[data-atualizarapp],[data-pmf],[data-temaacao],[data-co],[data-cot],[data-pv],[data-ini],[data-ac],[data-sa],[data-lb],[data-ds],[data-ap],[data-pl],[data-cv],[data-irmes],[data-ano],[data-ir],[data-vir],[data-mes],[data-lista],[data-perx],[data-rper],[data-rsal],[data-filtro],[data-visao],[data-gasto],[data-renda],[data-ganho],[data-ajuste],[data-pago],[data-acao],#fecharAviso,#ctMsg,button');
     if (!t) return;
     if (t.id === 'fecharAviso') { avisoTxt = ''; render(); return; }
     if (t.id === 'ctMsg') { E.ct.msg = ''; render(); return; }
@@ -1665,6 +1692,8 @@
     if (t.dataset.visao) { E.visao = t.dataset.visao; render(); return; }
     if (t.dataset.gasto !== undefined) { abrirGasto(+t.dataset.gasto); return; }
     if (t.dataset.renda !== undefined) { abrirRenda(+t.dataset.renda); return; }
+    if (t.dataset.ganho !== undefined) { if (!E.dados) E.dados = dadosVazios(); abrirGanho(t.dataset.ganho === '' ? null : +t.dataset.ganho); return; }
+    if (t.dataset.acao === 'novarenda') { if (!E.dados) E.dados = dadosVazios(); abrirRenda(); return; }
     if (t.dataset.ajuste) { editarEntrada('ajuste', t.dataset.ajuste); return; }
     if (t.dataset.pago) { editarEntrada('pago', t.dataset.pago); return; }
     if (t.dataset.acao === 'naconta' && E.mes === E.hoje.slice(0, 7)) { mostrarNaConta(); return; }

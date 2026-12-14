@@ -1697,3 +1697,9 @@ dialog.perg { z-index: 10; }
 .btn.perigo-pri { background: var(--ruim); color: #fff; box-shadow: none; margin-right: 0; }
 .btn.perigo-pri:hover { background: color-mix(in srgb, var(--ruim) 88%, var(--txt)); }
 @media (min-width: 1000px) { dialog.perg { max-width: 460px; } .perg-b .btn { flex: 0 0 auto; } }
+
+/* v0.45 · renda e outras entradas à vista */
+.ex-novos { display: flex; gap: 8px; margin-bottom: 10px; }
+.ex-novos .btn { padding: 7px 12px; font-size: 13px; }
+.ng-alt { font-size: 13px; color: var(--sub, inherit); opacity: .85; margin: -4px 0 6px; }
+.lnk { background: none; border: 0; padding: 0; color: var(--acento); font: inherit; font-weight: 600; text-decoration: underline; cursor: pointer; }

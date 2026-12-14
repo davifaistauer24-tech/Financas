@@ -104,7 +104,11 @@
       if (!(val > 0) || !String(g.desc).trim()) { st.msg = 'Preencha descrição e valor.'; C.render(); return true; }
       (D.ganhos = D.ganhos || []).push({ data: dataOk(g.data) ? g.data : E.hoje, desc: g.desc.trim(), valor: val, obs: g.obs || '' }); st.g = { data: '', desc: '', valor: '', obs: '' }; st.msg = 'Entrada registrada.'; C.mudou(); return true;
     }
-    if (a === 'gdel') { D.ganhos.splice(+r, 1); st.msg = 'Entrada apagada.'; C.mudou(); return true; }
+    if (a === 'gdel') {
+      const g = D.ganhos[+r]; if (!g) return true;
+      root.Pergunta.confirmar('Apagar esta entrada?', [g.desc, g.data ? g.data.split('-').reverse().join('/') : ''].filter(Boolean).join(' · '), 'Apagar', 'Voltar', true).then((ok) => { if (ok && D.ganhos[+r] === g) { D.ganhos.splice(+r, 1); st.msg = 'Entrada apagada.'; C.mudou(); } });
+      return true;
+    }
     return false;
   }
   const api = { tela, acao, entrada, st };
