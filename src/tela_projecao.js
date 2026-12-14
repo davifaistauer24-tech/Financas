@@ -32,8 +32,8 @@
     let mx = Math.max(...vals), mn = Math.min(...vals); const pad = (mx - mn) * 0.06 || 1; mx += pad; if (mn < 0) mn -= pad;
     const X = (i) => l0 + (i + 0.5) / n * (W - l0 - r0), Y = (v) => t0 + (mx - v) / (mx - mn) * (H - t0 - b0), bw = (W - l0 - r0) / n;
     const nice = (mx - mn) > 40000 ? 10000 : (mx - mn) > 16000 ? 5000 : (mx - mn) > 6000 ? 2000 : (mx - mn) > 2500 ? 1000 : 500;
-    let sv = ''; for (let v = Math.ceil(mn / nice) * nice; v <= mx; v += nice) sv += `<line x1="${l0}" x2="${W - r0}" y1="${Y(v).toFixed(1)}" y2="${Y(v).toFixed(1)}" stroke="${v === 0 ? 'var(--fio-forte)' : 'var(--fio)'}"/><text x="${l0 - 6}" y="${(Y(v) + 3.5).toFixed(1)}" text-anchor="end" font-size="10.5" fill="var(--sub)">${v === 0 ? '0' : (Math.abs(v) >= 1000 ? (v / 1000).toString().replace('.', ',') + ' mil' : v)}</text>`;
-    T.forEach((l, i) => { if (W > 520 || i % 2 === 0) sv += `<text x="${X(i).toFixed(1)}" y="${H - 7}" text-anchor="middle" font-size="10.5" fill="var(--sub)">${m3(l.mes)}</text>`; });
+    let sv = ''; for (let v = Math.ceil(mn / nice) * nice; v <= mx; v += nice) sv += `<line x1="${l0}" x2="${W - r0}" y1="${Y(v).toFixed(1)}" y2="${Y(v).toFixed(1)}" stroke="${v === 0 ? 'var(--fio-forte)' : 'var(--fio)'}"/><text x="${l0 - 6}" y="${(Y(v) + 3.5).toFixed(1)}" text-anchor="end" font-size="11" fill="var(--sub)">${v === 0 ? '0' : (Math.abs(v) >= 1000 ? (v / 1000).toString().replace('.', ',') + ' mil' : v)}</text>`;
+    T.forEach((l, i) => { if (W > 520 || i % 2 === 0) sv += `<text x="${X(i).toFixed(1)}" y="${H - 7}" text-anchor="middle" font-size="11" fill="var(--sub)">${m3(l.mes)}</text>`; });
     let info;
     if (st.vis === 'compr') {
       const bwid = Math.min(40, bw * 0.62);

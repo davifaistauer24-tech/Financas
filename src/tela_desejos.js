@@ -7,7 +7,7 @@
   const dBR = (iso) => (iso ? iso.slice(8, 10) + '/' + iso.slice(5, 7) + '/' + iso.slice(2, 4) : '');
   const st = { f: { item: '', valor: '', prio: 'Média', obs: '' }, msg: '' };
   const ler = (s) => root.Motor.lerValor(s);
-  const COR = { Alta: '#C0392B', 'Média': '#C77C12', Media: '#C77C12', Baixa: '#2E8B57' };
+  const COR = { Alta: 'var(--ruim)', 'Média': 'var(--aviso)', Media: 'var(--aviso)', Baixa: 'var(--bom)' };
   function tela(C) {
     const E = C.E, esc = C.esc; if (!E.res) return '';
     const x = De().calcular(E.dados, E.res, E.hoje), f = st.f, filtro = st.filtro || 'abertos';
@@ -21,10 +21,10 @@
         <div class="ds-km"><span data-tip="Itens esperando liberar"><b>${x.nEsperando}</b>esperando</span><span data-tip="Itens que já cabem"><b>${x.nLiberados}</b>liberados</span><span data-tip="Valor liberado"><b>${rs(+x.valLiberados || 0).replace(',00', '')}</b>liberado</span><span data-tip="Economizado desistindo"><b>${rs(+x.economizado || 0).replace(',00', '')}</b>poupado</span></div></section>`;
     if (st.msg) h += `<div class="msg">${esc(st.msg)}</div>`;
     h += `<details class="ds-novo"${st.novoAberto ? ' open' : ''}><summary data-ds="novoabre">+ Novo desejo</summary><div class="ds-form"><input placeholder="O que você quer?" data-dsin="item" value="${esc(f.item)}"><input placeholder="Valor" inputmode="decimal" data-dsin="valor" value="${esc(f.valor)}">
-      <div class="ds-pr">${De().PRI.map((p) => `<button type="button" class="${f.prio === p ? 'sel' : ''}" style="--c:${COR[p] || '#888'}" data-ds="prio:${p}">${p}</button>`).join('')}</div><input placeholder="Obs. (opcional)" data-dsin="obs" value="${esc(f.obs)}"><button class="btn pri" data-ds="novo">Adicionar</button></div></details>
+      <div class="ds-pr">${De().PRI.map((p) => `<button type="button" class="${f.prio === p ? 'sel' : ''}" style="--c:${COR[p] || 'var(--sub)'}" data-ds="prio:${p}">${p}</button>`).join('')}</div><input placeholder="Obs. (opcional)" data-dsin="obs" value="${esc(f.obs)}"><button class="btn pri" data-ds="novo">Adicionar</button></div></details>
       <div class="ds-chips">${chip('abertos', 'Em aberto', aberto.length)}${chip('liberados', 'Liberados', x.nLiberados)}${chip('decididos', 'Decididos', x.linhas.length - aberto.length)}${chip('todos', 'Todos')}</div><div class="ds-lista">`;
     h += vis.map((l, k) => {
-      const c = COR[l.prioridade] || '#888', pc = l.valor > 0 ? Math.max(0, Math.min(100, x.sobra / l.valor * 100)) : 0, lib = l.situacao === 'Liberado', d = dec(l);
+      const c = COR[l.prioridade] || 'var(--sub)', pc = l.valor > 0 ? Math.max(0, Math.min(100, x.sobra / l.valor * 100)) : 0, lib = l.situacao === 'Liberado', d = dec(l);
       return `<article class="ds-c${d ? ' dec' : ''}${lib && !d ? ' lib' : ''}" style="--c:${c};animation-delay:${Math.min(k, 12) * 40}ms"><div class="ds-ct"><div class="ds-nm"><b>${esc(l.item)}</b><small><i class="ds-pri">${esc(l.prioridade)}</i> · desde ${dBR(l.adicionado)}${l.liberado ? ' · liberado ' + dBR(l.liberado) : ''}</small></div><div class="ds-vl"><b>${rs(l.valor)}</b><span class="ds-sit ${d ? 'd' : lib ? 'ok' : ''}">${esc(d ? l.decisao === 'Desisti' ? 'Desisti' : l.decisao : l.situacao)}</span></div></div>
         ${d ? '' : `<div class="ds-bar" data-tip="Sobra do mês cobre ${pc.toFixed(0)}% deste item"><i style="width:${pc.toFixed(0)}%"></i></div><small class="ds-cabe">${esc(l.cabe || '')}${l.faltam != null && l.faltam !== '' ? ' · faltam ' + esc(String(l.faltam)) : ''}</small>`}
         ${l.obs ? `<small class="ds-obs">${esc(l.obs)}</small>` : ''}

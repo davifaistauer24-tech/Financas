@@ -117,7 +117,51 @@
     document.addEventListener('scroll', () => { tipEl.hidden = true; }, { passive: true, capture: true });
   }
 
-  const api = { suave, faixa, cursor, dicaGlobal };
+  // ---------- rótulo de eixo em "mil" (v0.69) ----------
+  // Com passo de 200 o eixo mostrava "1k" duas vezes (1.000 e 1.200 arredondados). As casas decimais seguem o passo,
+  // então marcas diferentes têm sempre rótulos diferentes: 1k, 1,2k, 1,4k… ou 1k, 1,25k, 1,5k…
+  function rotuloK(v, passo) {
+    const a = Math.abs(v), sinal = v < 0 ? '−' : '';
+    if (a < 1000) return sinal + Math.round(a).toLocaleString('pt-BR');
+    const p = Math.abs(passo) || 1000, casas = p % 1000 < 1e-6 ? 0 : p % 100 < 1e-6 ? 1 : 2;
+    return sinal + (a / 1000).toLocaleString('pt-BR', { minimumFractionDigits: 0, maximumFractionDigits: casas }) + 'k';
+  }
+
+  // de quantas em quantas marcas pôr rótulo para n rótulos de ~px de largura caberem em `largura` sem encostar
+  // (em vez de diminuir a letra abaixo de 11px)
+  function passoRotulo(n, largura, px) { return Math.max(1, Math.ceil((n * (px + 6)) / Math.max(1, largura))); }
+
+  // ---------- paleta única de categorias (v0.69) ----------
+  // Uma lista só para todas as telas (grupos, classes, tipos do Extrato, pessoas, partes do patrimônio).
+  // Ordem pensada para daltonismo: as 6 primeiras se distinguem também com deuteranopia e protanopia (azul, laranja,
+  // roxo, ciano, grafite, magenta); verde e vermelho não entram como categoria (são "bom" e "ruim").
+  // Claros e pastéis: cores escuras o bastante para 3:1 contra o fundo e 4,5:1 com texto branco por cima.
+  // Escuros: as mesmas famílias, claras o bastante para 3:1 contra cartões escuros.
+  const CAT = {
+    claro: ['#2F6FD0', '#B85400', '#5B3FA8', '#0E7C8C', '#3F4852', '#C0418A', '#7A5C3E', '#8A6A00', '#24447A', '#557A1C'],
+    escuro: ['#6FA3F0', '#F08A3C', '#9A72F0', '#3FC1CF', '#D5DBE2', '#EE7FB8', '#B98A63', '#E3C34D', '#C7B3FF', '#A9C25A'],
+  };
+  // tema: 'claro' | 'pastel' | 'escuro', um objeto de tema ({ modo, fundo }) ou nada (lê o tema aplicado na página)
+  function grupoDe(tema) {
+    if (typeof tema === 'string') return tema === 'escuro' ? 'escuro' : 'claro';
+    if (tema && typeof tema === 'object') {
+      if (tema.modo) return tema.modo === 'escuro' ? 'escuro' : 'claro';
+      if (/^#[0-9a-f]{6}$/i.test(tema.fundo || '')) return luz(tema.fundo) < 0.18 ? 'escuro' : 'claro';
+    }
+    const d = typeof document !== 'undefined' && document.documentElement ? document.documentElement.dataset.grupo : '';
+    return d === 'escuro' ? 'escuro' : 'claro';
+  }
+  function luz(h) { const c = [1, 3, 5].map((i) => { const v = parseInt(h.slice(i, i + 2), 16) / 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); }); return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]; }
+  const contra = (a, b) => { const x = luz(a), y = luz(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); };
+  const Paleta = {
+    categorias: (tema) => CAT[grupoDe(tema)].slice(),
+    cor: (i, tema) => { const p = CAT[grupoDe(tema)]; return p[((i % p.length) + p.length) % p.length]; },
+    // texto (ou ícone) por cima de uma cor de categoria: branco ou quase preto, o que tiver mais contraste
+    sobre: (cor) => (/^#[0-9a-f]{6}$/i.test(cor || '') && contra(cor, '#111418') > contra(cor, '#FFFFFF') ? '#111418' : '#FFFFFF'),
+    contraste: contra,
+  };
+
+  const api = { suave, faixa, cursor, dicaGlobal, rotuloK, passoRotulo, Paleta };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
-  else root.Graf = api;
+  else { root.Graf = api; root.Paleta = Paleta; }
 })(typeof window !== 'undefined' ? window : globalThis);

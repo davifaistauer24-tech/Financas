@@ -20,6 +20,31 @@
   const mix = (a, b, p) => { const A = rgb(a), B = rgb(b); return hex(A[0] + (B[0] - A[0]) * p, A[1] + (B[1] - A[1]) * p, A[2] + (B[2] - A[2]) * p); };
   const rgba = (h, a) => { const [r, g, b] = rgb(h); return `rgba(${r},${g},${b},${a})`; };
   const lum = (h) => { const [r, g, b] = rgb(h).map((v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); }); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
+  // contraste WCAG entre duas cores (1 a 21)
+  const contraste = (a, b) => { const x = lum(a), y = lum(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); };
+  const pior = (cor, fundos) => Math.min(...fundos.map((f) => contraste(cor, f)));
+  // leva a cor em passos de 5% na direção de `alvo` até ter `min` de contraste contra todos os fundos
+  function ajustar(cor, alvo, fundos, min) {
+    for (let p = 0; p <= 1.0001; p += 0.05) { const c = p ? mix(cor, alvo, p) : cor; if (pior(c, fundos) >= min) return c; }
+    const ext = lum(fundos[0]) > 0.18 ? '#000000' : '#ffffff';
+    for (let p = 0.05; p <= 1.0001; p += 0.05) { const c = mix(alvo, ext, p); if (pior(c, fundos) >= min) return c; }
+    return ext;
+  }
+  // entre as candidatas, a primeira que passa de `min` contra todos os fundos; senão a de maior contraste
+  const melhor = (cands, fundos, min) => cands.find((c) => pior(c, fundos) >= min) || cands.slice().sort((a, b) => pior(b, fundos) - pior(a, fundos))[0];
+  const MIN_TXT = 4.5, MIN_BR = 1.25;
+  function separar(v, sup, esc) {
+    const card = sup[0], b0 = v['--bom'], r0 = v['--ruim'];
+    if (contraste(b0, r0) >= MIN_BR) return;
+    const bLonge = contraste(b0, card) >= contraste(r0, card), longe0 = bLonge ? b0 : r0, perto0 = bLonge ? r0 : b0;
+    const [H1, S1] = hsl(longe0), [H2, S2] = hsl(perto0), fora = fromHsl(H1, Math.min(1, S1), esc ? 0.94 : 0.1), dentro = fromHsl(H2, Math.min(1, S2), esc ? 0.2 : 0.8);
+    let longe = longe0, perto = perto0;
+    for (let p = 0.05; p <= 1.0001 && contraste(longe, perto) < MIN_BR; p += 0.05) {
+      const q = mix(perto0, dentro, p);
+      if (pior(q, sup) >= MIN_TXT) perto = q; else longe = mix(longe0, fora, p);
+    }
+    v[bLonge ? '--bom' : '--ruim'] = longe; v[bLonge ? '--ruim' : '--bom'] = perto;
+  }
 
   // estilo de cada tema da planilha (os temas novos caem no padrão do grupo)
   const ESTILO = {
@@ -36,7 +61,8 @@
   const estiloDe = (nome, t) => (t && ESTILOS.includes(t.estilo) ? t.estilo : ESTILO[nome] || (grupo(t) === 'escuro' ? 'neon' : grupo(t) === 'pastel' ? 'bolha' : 'suave'));
 
   // chaves que derivar() grava no :root (para limpar ao trocar de tema)
-  const CHAVES = ['--bg-img', '--card-bg', '--card-img', '--blur', '--hero-img', '--btn-img', '--lat-img', '--sombra', '--r-l', '--r-xl', '--r-m'];
+  const CHAVES = ['--bg-img', '--card-bg', '--card-img', '--blur', '--hero-img', '--btn-img', '--lat-img', '--sombra', '--r-l', '--r-xl', '--r-m',
+    '--sub', '--acento-txt', '--bom', '--ruim', '--aviso', '--sobre-bom', '--sobre-ruim', '--sobre-aviso'];
 
   // devolve { estilo, grupo, vars } a partir dos papéis de cor do tema
   function derivar(nome, t) {
@@ -85,7 +111,47 @@
       v['--btn-img'] = `linear-gradient(150deg, ${acc}, ${seg})`;
       v['--lat-img'] = `linear-gradient(180deg, ${mix(campo, acc, 0.14)}, ${mix(campo, seg, 0.14)})`;
     }
-    return { estilo: est, grupo: g, vars: v, seg };
+    // v0.69 · contraste: as cores salvas do tema não mudam; só as variáveis derivadas abaixo são escurecidas
+    // (ou clareadas, nos escuros) até 4,5:1 contra as superfícies de cartão do estilo
+    const sup = superficies(est, esc, fundo, campo, txt, acc, seg);
+    v['--sub'] = ajustar(col('suave', mix(txt, campo, 0.45)), txt, sup, MIN_TXT);
+    // "bom" = verde semântico: papel positivo, se houver; a cor de receita só quando já é verde; senão um verde padrão
+    const rec = col('receita', ''), hr = rec ? hsl(rec) : null, verde = hr && hr[0] >= 75 && hr[0] <= 185 && hr[1] >= 0.2;
+    // cores com sentido (bom, ruim, aviso) andam na direção de um tom bem escuro (ou bem claro) do próprio matiz, para não acinzentar
+    const semantica = (c) => { const [H, S] = hsl(c); return ajustar(c, fromHsl(H, Math.min(1, S), esc ? 0.9 : 0.14), sup, MIN_TXT); };
+    v['--bom'] = semantica(col('positivo', verde ? rec : (esc ? '#4CB782' : '#2E7D5B')));
+    v['--ruim'] = semantica(col('negativo', esc ? '#F07167' : '#B3261E'));
+    v['--aviso'] = semantica(col('aviso', esc ? '#E0A64B' : '#B7791F'));
+    // daltonismo: "bom" e "ruim" com a mesma luminosidade ficam iguais para quem não distingue verde de vermelho.
+    // Se a diferença for menor que MIN_BR, o que já está mais longe do cartão vai mais longe e o outro chega mais perto
+    // (sem passar de 4,5:1), em passos de 5%, até separar.
+    separar(v, sup, esc);
+    const sobre = (c) => melhor(['#ffffff', campo, txt, '#000000'], [c], MIN_TXT);
+    v['--sobre-bom'] = sobre(v['--bom']); v['--sobre-ruim'] = sobre(v['--ruim']); v['--sobre-aviso'] = sobre(v['--aviso']);
+    // texto do botão: confere as duas pontas do degradê; se nenhuma cor passa nas duas, a ponta fraca chega perto do destaque
+    let fim = est === 'neon' ? mix(acc, '#000000', 0.28) : seg;
+    const cands = [col('texto_botao', '#ffffff'), '#ffffff', txt, mix(txt, esc ? '#ffffff' : '#000000', 0.5), campo, '#000000'];
+    let at = melhor(cands, [acc, fim], MIN_TXT);
+    if (pior(at, [acc, fim]) < MIN_TXT) {
+      at = melhor(cands, [acc], MIN_TXT);
+      for (let p = 0.1; p <= 1.0001 && contraste(at, fim) < MIN_TXT; p += 0.1) fim = mix(est === 'neon' ? mix(acc, '#000000', 0.28) : seg, acc, p);
+      ['--btn-img', '--hero-img'].forEach((k) => { if (v[k]) v[k] = v[k].split(est === 'neon' ? mix(acc, '#000000', k === '--btn-img' ? 0.28 : 0.32) : seg).join(fim); });
+    }
+    v['--acento-txt'] = at;
+    return { estilo: est, grupo: g, vars: v, seg, fim, superficies: sup };
+  }
+
+  // cores sobre as quais fica o texto dos cartões, por estilo (o "vidro" é o cartão translúcido já misturado ao fundo)
+  function superficies(est, esc, fundo, campo, txt, acc, seg) {
+    const base = esc ? mix(fundo, '#000000', 0.12) : mix(fundo, txt, 0.07);
+    if (est === 'vidro') {
+      const a = esc ? 0.58 : 0.62, a1 = esc ? 0.55 : 0.3, a2 = esc ? 0.42 : 0.24;
+      return [base, mix(base, acc, a1), mix(base, seg, a2)].map((b) => mix(b, campo, a)).concat([base]);
+    }
+    if (est === 'suave') return [campo, mix(campo, acc, esc ? 0.07 : 0.05), base];
+    if (est === 'neon') return [campo, mix(campo, acc, 0.08), base];
+    if (est === 'bolha') return [campo, mix(campo, seg, 0.1), base];
+    return [campo, base];
   }
 
   // ordem por gradiente: neutros primeiro (do mais claro ao mais escuro), depois pelo matiz do destaque (rosa → laranja → verde → azul → roxo)
@@ -98,6 +164,6 @@
     return GRUPOS.map(([k, tit]) => ({ k, tit, nomes: ordenar(nomes.filter((n) => grupo(temas[n]) === k), temas) })).filter((x) => x.nomes.length);
   }
 
-  const api = { derivar, grupo, estiloDe, ordenar, porGrupo, CHAVES, ESTILOS, GRUPOS };
+  const api = { derivar, grupo, estiloDe, ordenar, porGrupo, contraste, CHAVES, ESTILOS, GRUPOS, MIN_TXT, MIN_BR };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Temas = api;
 })(typeof window !== 'undefined' ? window : globalThis);

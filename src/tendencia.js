@@ -146,15 +146,15 @@
       const v = [m.F, m.E, m.S, m.C]; let topo = 0; v.forEach((x, k) => { if (x > 0.5) topo = k; });
       let yT = plotBot;
       v.forEach((x, k) => { if (x > 0.5) { const h = x * kY; s += `<rect data-seg="${k + 1}" x="${x0}" y="${(yT - h).toFixed(1)}" width="${barW}" height="${h.toFixed(1)}" fill="${COR[k + 1]}" opacity="${a}" rx="${k === topo ? 2.5 : 0}"/>`; yT -= h; } });
-      if (cortado) s += `<text x="${xc}" y="${plotTop - 6}" text-anchor="middle" font-size="9.5" style="fill:var(--sub)" opacity="${a}">${f0(m.R)} ↑</text>`;
+      if (cortado) s += `<text x="${xc}" y="${plotTop - 6}" text-anchor="middle" font-size="11" style="fill:var(--sub)" opacity="${a}">${f0(m.R)} ↑</text>`;
       else if (m.R > 0) {
         s += `<rect x="${x0 - 4}" y="${(yR - 1).toFixed(1)}" width="${barW + 8}" height="2" style="fill:var(--txt)" opacity="${a}"/>`;
-        if (YG - yR >= 13) s += `<text x="${xc}" y="${(yR - 3).toFixed(1)}" text-anchor="middle" font-size="9.5" style="fill:var(--sub)" opacity="${a}">${f0(m.R)}</text>`;
+        if (YG - yR >= 13) s += `<text x="${xc}" y="${(yR - 3).toFixed(1)}" text-anchor="middle" font-size="11" style="fill:var(--sub)" opacity="${a}">${f0(m.R)}</text>`;
       }
-      if (m.g > 0.5) s += `<text x="${xc}" y="${(YG - 3).toFixed(1)}" text-anchor="middle" font-size="10" font-weight="700" style="fill:var(--txt)" opacity="${a}">${f0(m.g)}</text>`;
+      if (m.g > 0.5) s += `<text x="${xc}" y="${(YG - 3).toFixed(1)}" text-anchor="middle" font-size="11" font-weight="700" style="fill:var(--txt)" opacity="${a}">${f0(m.g)}</text>`;
       const sel1 = m.ch === sel;
       const rot = !m.ok ? curto(m.ch) : m.R > 0 ? curto(m.ch) + ' · ' + pc0(m.g / m.R) : curto(m.ch);
-      s += `<text x="${xc}" y="${labY}" text-anchor="middle" font-size="10" ${sel1 ? 'font-weight="700"' : ''} ${!m.ok ? 'font-style="italic"' : ''} style="fill:${sel1 ? 'var(--txt)' : 'var(--sub)'}" opacity="${m.ok ? 1 : 0.5}">${rot}</text>`;
+      s += `<text x="${xc}" y="${labY}" text-anchor="middle" font-size="11" ${sel1 ? 'font-weight="700"' : ''} ${!m.ok ? 'font-style="italic"' : ''} style="fill:${sel1 ? 'var(--txt)' : 'var(--sub)'}" opacity="${m.ok ? 1 : 0.5}">${rot}</text>`;
       g += `<g data-tmes="${m.ch}" style="cursor:pointer"><rect x="${(xc - slot / 2).toFixed(1)}" y="0" width="${slot.toFixed(1)}" height="${H}" fill="${sel1 ? 'var(--acento)' : 'transparent'}" opacity=".06"/>${s}<title>${esc(T.dicas.meses[m.ch])}</title></g>`;
     });
     if (primOk > 1) { const xd = 4 + slot * (primOk - 1); g += `<path d="M${xd.toFixed(1)} ${plotTop} V${labY + 4}" stroke="var(--borda)" stroke-dasharray="3 3"/>`; }

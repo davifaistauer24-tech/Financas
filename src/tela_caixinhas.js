@@ -50,8 +50,8 @@
     let g = '';
     cols.forEach((c, k) => {
       const x = k * bw, he = c.e / mx * (H / 2 - 6), hs = c.s / mx * (H / 2 - 6);
-      g += `<rect x="${(x + bw * 0.2).toFixed(1)}" y="${(H / 2 - he).toFixed(1)}" width="${(bw * 0.6).toFixed(1)}" height="${he.toFixed(1)}" fill="var(--bom)"><title>${C.mesCurto(c.m)}: entrou ${C.esc(brl2(C, c.e))}</title></rect>`;
-      g += `<rect x="${(x + bw * 0.2).toFixed(1)}" y="${(H / 2).toFixed(1)}" width="${(bw * 0.6).toFixed(1)}" height="${hs.toFixed(1)}" fill="var(--ruim)"><title>${C.mesCurto(c.m)}: saiu ${C.esc(brl2(C, c.s))}</title></rect>`;
+      g += `<rect x="${(x + bw * 0.2).toFixed(1)}" y="${(H / 2 - he).toFixed(1)}" width="${(bw * 0.6).toFixed(1)}" height="${he.toFixed(1)}" fill="var(--bom)" data-tip="${C.mesCurto(c.m)}: entrou ${C.esc(brl2(C, c.e))}"></rect>`;
+      g += `<rect x="${(x + bw * 0.2).toFixed(1)}" y="${(H / 2).toFixed(1)}" width="${(bw * 0.6).toFixed(1)}" height="${hs.toFixed(1)}" fill="var(--ruim)" data-tip="${C.mesCurto(c.m)}: saiu ${C.esc(brl2(C, c.s))}"></rect>`;
     });
     return `<h2 style="margin-top:10px">Entrou × saiu</h2><svg viewBox="0 0 ${W} ${H}" style="width:100%;max-width:520px;height:90px">${g}<line x1="0" x2="${W}" y1="${H / 2}" y2="${H / 2}" stroke="var(--borda)"/></svg>
       <div class="rolar"><table><tr><th>Mês</th>${cols.map((c) => `<th>${C.mesCurto(c.m)}</th>`).join('')}</tr><tr><td>Entrou</td>${cols.map((c) => `<td>${c.e > 0.5 ? C.brl(c.e) : '—'}</td>`).join('')}</tr><tr><td>Saiu</td>${cols.map((c) => `<td>${c.s > 0.5 ? C.brl(c.s) : '—'}</td>`).join('')}</tr></table></div>`;
@@ -213,10 +213,10 @@
       + `<pattern id="cxdHach" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="6" height="6" fill="var(--ela)"/><rect width="2.4" height="6" fill="var(--cor)" opacity=".35"/></pattern>`
       + `<pattern id="cxdFut" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="7" height="7" fill="transparent"/><rect width="2" height="7" fill="var(--txt)" opacity=".05"/></pattern></defs>`;
     // fundo do futuro
-    sv += `<rect x="${f(X(hk))}" y="${t0}" width="${f(W - r0 - X(hk))}" height="${f(H - t0 - b0)}" fill="url(#cxdFut)"/><text x="${f(X(hk) + 6)}" y="${f(H - b0 - 6)}" font-size="10" fill="var(--sub)">previsto →</text>`;
-    for (let v = Math.ceil(mnv / nice) * nice; v <= mxv; v += nice) sv += `<line x1="${l0}" x2="${W - r0}" y1="${f(Y(v))}" y2="${f(Y(v))}" stroke="var(--fio)"/><text x="${l0 - 6}" y="${f(Y(v) + 3.5)}" text-anchor="end" font-size="10.5" fill="var(--sub)">${v === 0 ? '0' : Math.abs(v) >= 1000 ? (v / 1000).toString().replace('.', ',') + ' mil' : v}</text>`;
+    sv += `<rect x="${f(X(hk))}" y="${t0}" width="${f(W - r0 - X(hk))}" height="${f(H - t0 - b0)}" fill="url(#cxdFut)"/><text x="${f(X(hk) + 6)}" y="${f(H - b0 - 6)}" font-size="11" fill="var(--sub)">previsto →</text>`;
+    for (let v = Math.ceil(mnv / nice) * nice; v <= mxv; v += nice) sv += `<line x1="${l0}" x2="${W - r0}" y1="${f(Y(v))}" y2="${f(Y(v))}" stroke="var(--fio)"/><text x="${l0 - 6}" y="${f(Y(v) + 3.5)}" text-anchor="end" font-size="11" fill="var(--sub)">${v === 0 ? '0' : Math.abs(v) >= 1000 ? (v / 1000).toString().replace('.', ',') + ' mil' : v}</text>`;
     const passo = Math.max(1, Math.ceil(n / (cel ? 5 : 9)));
-    pts.forEach((p, k) => { if (k === 0 || k === n - 1 || p.hoje || (k % passo === 0 && Math.abs(k - hk) > 1 && k < n - 2)) sv += `<text x="${f(X(k))}" y="${H - 6}" text-anchor="middle" font-size="10.5" ${p.hoje ? 'font-weight="800" fill="var(--txt)"' : 'fill="var(--sub)"'}>${p.l}</text>`; });
+    pts.forEach((p, k) => { if (k === 0 || k === n - 1 || p.hoje || (k % passo === 0 && Math.abs(k - hk) > 1 && k < n - 2)) sv += `<text x="${f(X(k))}" y="${H - 6}" text-anchor="middle" font-size="11" ${p.hoje ? 'font-weight="800" fill="var(--txt)"' : 'fill="var(--sub)"'}>${p.l}</text>`; });
     const xy = (fn) => pts.map((p, k) => [X(k), Y(fn(p))]);
     const topo = xy((p) => p.v), meio = xy((p) => p.eu), base = pts.map((p, k) => [X(k), y0]);
     // áreas: sua parte (de 0 até a sua) e a da Alice (da sua até o total)
@@ -238,7 +238,7 @@
     sv += `<circle class="pv-pop" cx="${f(X(hk))}" cy="${f(Y(pts[hk].v))}" r="5" fill="var(--card)" stroke="var(--cor)" stroke-width="3"/>`;
     // ponta: valor final
     const ul = pts[n - 1], yu = Y(ul.v);
-    sv += `<circle class="pv-pop" cx="${f(X(n - 1))}" cy="${f(yu)}" r="4" fill="var(--cor)"/><g class="pv-fade"><rect x="${f(X(n - 1) + 6)}" y="${f(yu - 10)}" width="${r0 - 8}" height="20" rx="10" fill="var(--cor)"/><text x="${f(X(n - 1) + 6 + (r0 - 8) / 2)}" y="${f(yu + 4)}" text-anchor="middle" font-size="10.5" font-weight="800" fill="var(--card)">${C.brl(ul.v).replace('R$ ', '')}</text></g>`;
+    sv += `<circle class="pv-pop" cx="${f(X(n - 1))}" cy="${f(yu)}" r="4" fill="var(--cor)"/><g class="pv-fade"><rect x="${f(X(n - 1) + 6)}" y="${f(yu - 10)}" width="${r0 - 8}" height="20" rx="10" fill="var(--cor)"/><text x="${f(X(n - 1) + 6 + (r0 - 8) / 2)}" y="${f(yu + 4)}" text-anchor="middle" font-size="11" font-weight="800" fill="var(--card)">${C.brl(ul.v).replace('R$ ', '')}</text></g>`;
     svgSaldo.ult = { H, l0, r0, t0, b0, X, Y, duo };
     const leg = duo ? `<div class="cx-leg cx-leg-g"><span><i class="eu"></i>Você ${C.brl(ul.eu)}</span><span><i class="ela"></i>Alice ${C.brl(ul.ela)}</span><span><i class="tot"></i>Total</span></div>` : '';
     return `<svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="Saldo projetado" style="display:block;overflow:visible;cursor:crosshair">${sv}</svg>${leg}`;

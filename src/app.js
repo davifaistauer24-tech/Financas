@@ -335,10 +335,10 @@
   }
   // cartão de prévia de um tema: fundo, destaque e cartão no estilo dele
   function temaCartao(n, atual) {
-    const x = E.dados.temas[n] || {}, c = (k, d) => (/^#[0-9a-f]{6}$/i.test(x[k] || '') ? x[k] : d), dv = Temas.derivar(n, x), v = dv.vars, fundo = c('fundo', '#eee'), campo = c('campo', '#fff'), acc = c('destaque', '#2F5D8A');
+    const x = E.dados.temas[n] || {}, c = (k, d) => (/^#[0-9a-f]{6}$/i.test(x[k] || '') ? x[k] : d), dv = Temas.derivar(n, x), v = dv.vars, fundo = c('fundo', 'var(--bg)'), campo = c('campo', 'var(--card)'), acc = c('destaque', 'var(--acento)');
     const bg = (v['--bg-img'] ? v['--bg-img'] + ', ' : '') + fundo, rad = (v['--r-m'] || '12px').replace('px', '') * 0.6 + 'px';
     const q = `background-color:${v['--card-bg'] || campo};${v['--card-img'] ? 'background-image:' + v['--card-img'] + ';' : ''}border-radius:${rad};box-shadow:${v['--sombra'] ? v['--sombra'].replace(/(\d+)px/g, (m, a) => Math.max(1, Math.round(a * 0.4)) + 'px') : '0 0 0 1px rgba(0,0,0,.1)'}`;
-    return `<button class="tm2-card${n === atual ? ' sel' : ''}" data-temapick="${esc(n)}" aria-label="Tema ${esc(n)}"><span class="tm2-pv" style="background:${bg}"><i class="tm2-h" style="background:${v['--hero-img'] || acc};border-radius:${rad}"><u style="background:${c('texto_botao', '#fff')}"></u></i><span class="tm2-q" style="${q}"><b style="background:${c('texto', '#222')}"></b><b style="background:${c('suave', '#888')};width:58%"></b><span class="tm2-pts"><em style="background:${c('receita', '#2a8')}"></em><em style="background:${c('negativo', '#c33')}"></em><em style="background:${c('caixinha', '#96a')}"></em><em style="background:${c('assinatura', '#d83')}"></em></span></span></span><span class="tm2-n">${esc(n)}${n === atual ? '<svg viewBox="0 0 14 14" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 7.5 5.5 10.5 11.5 3.5"/></svg>' : ''}</span><span class="tm2-e">${dv.estilo}</span></button>`;
+    return `<button class="tm2-card${n === atual ? ' sel' : ''}" data-temapick="${esc(n)}" aria-label="Tema ${esc(n)}"><span class="tm2-pv" style="background:${bg}"><i class="tm2-h" style="background:${v['--hero-img'] || acc};border-radius:${rad}"><u style="background:${v['--acento-txt']}"></u></i><span class="tm2-q" style="${q}"><b style="background:${c('texto', 'var(--txt)')}"></b><b style="background:${v['--sub']};width:58%"></b><span class="tm2-pts"><em style="background:${v['--bom']}"></em><em style="background:${v['--ruim']}"></em><em style="background:${c('caixinha', 'var(--caixinha)')}"></em><em style="background:${c('assinatura', 'var(--assin)')}"></em></span></span></span><span class="tm2-n">${esc(n)}${n === atual ? '<svg viewBox="0 0 14 14" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 7.5 5.5 10.5 11.5 3.5"/></svg>' : ''}</span><span class="tm2-e">${dv.estilo}</span></button>`;
   }
   function aplicarTema(previa) {
     const nome = previa && E.dados.temas && E.dados.temas[previa] ? previa : temaAtual().nome, t = E.dados && E.dados.temas && E.dados.temas[nome] ? E.dados.temas[nome] : null, st = document.documentElement.style;
@@ -603,7 +603,7 @@
     const titulo = E.aba === 'painel' ? (E.mes === mh ? 'Hoje' : nomeMes(E.mes)) : TITULOS[E.aba] || '';
     const esq = E.aba === 'painel' && E.mes !== mh ? `<button class="voltar" data-mes="0">${ICN.voltar}Hoje</button>` : raiz ? `<h1>${esc(titulo)}</h1>` : `<button class="voltar" data-voltar="1">${ICN.voltar}${esc(nomeVoltar())}</button>`;
     const dir = (comMes ? seletorMes() : '') + (raiz && E.aba !== 'config' ? `<button class="ic-bt so-cel" data-ir="config" aria-label="Configurações">${ICN.config}</button>` : '');
-    root.innerHTML = `<div class="casca">${lateralApp(sec)}<div class="conteudo"><header class="topo"><div class="topo-tit">${esq}</div>${dir}</header>
+    root.innerHTML = `<div class="casca">${lateralApp(sec)}<div class="conteudo"><header class="topo${raiz ? '' : ' com-voltar'}"><div class="topo-tit">${esq}</div>${dir}</header>
       <main class="principal${anim}${fluir ? ' fluir' : ''}">${corpo}</main>${avisoTxt ? `<div class="toast" id="fecharAviso" role="status">${esc(avisoTxt)}</div>` : toastDesf()}<div class="sync rodape-sync" id="sync">${esc(E.statusSync)}${E.res ? ' · hoje ' + dataBR(E.hoje) : ''}</div></div></div>`;
     if (!trocou) roladas.forEach(([cl, ix, sl]) => { const q = [...root.getElementsByClassName(cl)].filter((e) => e.className === cl)[ix]; if (q) q.scrollLeft = sl; });
     $('#abas').innerHTML = barraBaixo(sec);
@@ -664,7 +664,7 @@
       let d = 'Consumo do dia a dia já pago (sem fixos, parcelas e o que a caixinha pagou).', bar = null;
       if (fimC) {
         L.push(['fim do mês ≈', brl(fimC.p50)]);
-        if (fimC.chance !== null && fimC.chance !== undefined) L.push(['chance de passar da meta', pct(fimC.chance), fimC.chance >= 0.5 ? 'ruim' : '']);
+        if (fimC.chance !== null && fimC.chance !== undefined) L.push(['chance de estourar', pct(fimC.chance), fimC.chance >= 0.5 ? 'ruim' : '']);
         // o modelo dá a faixa de 80% (p10–p90); a previsão típica (meses parecidos) dá a metade do meio (p25–p75), mesmo com os nomes p10/p90
         d += fimC.fonte === 'tipica' ? ' Fim do mês: metade dos meses parecidos terminou entre ' + brl(fimC.p10) + ' e ' + brl(fimC.p90) + '.' : ' Fim do mês: 80% de chance entre ' + brl(fimC.p10) + ' e ' + brl(fimC.p90) + '.';
         d += ' A chance compara com a meta (' + brl(R.ritmo.cartao.dispMeta) + ')' + (rt ? '; o Ritmo compara com o fim da linha da fase (' + brl(rt.linhaFase[rt.dias]) + ')' : '') + '.';
@@ -950,7 +950,7 @@
     for (let v = Math.ceil((min + 1e-9) / passo) * passo; v < max; v += passo) {
       if (min === 0 && v <= 0) continue;
       g += `<path d="M${L} ${y(v).toFixed(1)} H${W - Rr}" stroke="var(--grade)" stroke-width="1" opacity=".55" stroke-dasharray="1 5" stroke-linecap="round"/>`;
-      if (!cel) g += `<text x="${L - 8}" y="${(y(v) + 3.5).toFixed(1)}" text-anchor="end" font-size="10.5">${v >= 1000 ? nf0.format(Math.round(v / 100) / 10).replace(/,0$/, '') + 'k' : nf0.format(v)}</text>`;
+      if (!cel) g += `<text x="${L - 8}" y="${(y(v) + 3.5).toFixed(1)}" text-anchor="end" font-size="11">${Graf.rotuloK(v, passo)}</text>`;
     }
     if (min <= 0) g += `<path d="M${L} ${y(0)} H${W - Rr}" stroke="var(--grade)" stroke-width="1.2"/>`;
     // tudo o que é dado revela da esquerda para a direita
@@ -988,7 +988,7 @@
     if (cel) {
       const tx = x(diaFim) > W / 2 ? 'end' : 'start', dx = tx === 'end' ? -10 : 10;
       g += `<text x="${x(diaFim) + dx}" y="${y(m.real[diaFim]) + 18}" text-anchor="${tx}" style="fill:var(--txt);font-weight:800">${brl(m.real[diaFim])}</text>`;
-      if (m.corrente) g += `<text x="${x(diaFim) + dx}" y="${Math.max(12, y(m.linhaFase[diaFim]) - 8)}" text-anchor="${tx}" font-size="10.5">linha hoje ${brl(m.linhaFase[diaFim])}</text>`;
+      if (m.corrente) g += `<text x="${x(diaFim) + dx}" y="${Math.max(12, y(m.linhaFase[diaFim]) - 8)}" text-anchor="${tx}" font-size="11">linha hoje ${brl(m.linhaFase[diaFim])}</text>`;
     } else {
       // computador: rótulos em pílula, só sobre o gasto real (+ hoje e a linha de hoje); cada um procura um canto livre,
       // sem encostar em nenhuma curva nem em outro rótulo, e some se não houver espaço
@@ -1006,7 +1006,7 @@
         const w = Math.round(txt.length * (forte ? 6.6 : 6.1) + 14), h = 19, c = [[cx - 4, cy + 7], [cx - w + 4, cy - 7 - h], [cx - w / 2, cy + 7], [cx - w / 2, cy - 7 - h], [cx - w + 4, cy + 7], [cx - 4, cy - 7 - h], [cx + 10, cy - h / 2], [cx - 10 - w, cy - h / 2], [cx - w + 4, cy - 24 - h], [cx - 4, cy - 24 - h], [cx - w / 2, cy - 24 - h], [cx - w - 14, cy + 7], [cx - w - 14, cy - 7 - h]];
         for (const [x0, y0] of c) {
           const b = { x0, y0, x1: x0 + w, y1: y0 + h };
-          if (livre(b)) { caixas.push(b); return `<rect x="${x0.toFixed(1)}" y="${y0.toFixed(1)}" width="${w}" height="${h}" rx="6" style="fill:var(--card);fill-opacity:.92;stroke:var(--fio-forte)" stroke-width="1"/><text x="${(x0 + w / 2).toFixed(1)}" y="${(y0 + 13).toFixed(1)}" text-anchor="middle" font-size="10.5" style="fill:var(--txt);font-weight:${forte ? 800 : 650}">${txt}</text>`; }
+          if (livre(b)) { caixas.push(b); return `<rect x="${x0.toFixed(1)}" y="${y0.toFixed(1)}" width="${w}" height="${h}" rx="6" style="fill:var(--card);fill-opacity:.92;stroke:var(--fio-forte)" stroke-width="1"/><text x="${(x0 + w / 2).toFixed(1)}" y="${(y0 + 13).toFixed(1)}" text-anchor="middle" font-size="11" style="fill:var(--txt);font-weight:${forte ? 800 : 650}">${txt}</text>`; }
         }
         return '';
       };

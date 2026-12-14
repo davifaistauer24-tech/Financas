@@ -9,12 +9,18 @@
   // Tipos na ordem em que aparecem na faixa.
   const TIPOS = [
     { k: 'consumo', t: 'Consumo', cor: 'var(--acento)', ic: sv('<path d="M5 8h14l-1 12H6z"/><path d="M9 8V6a3 3 0 0 1 6 0v2"/>') },
-    { k: 'assin', t: 'Assinaturas', cor: '#8E6BBF', ic: sv('<path d="m17 3 3 3-3 3"/><path d="M4 11V9a3 3 0 0 1 3-3h13"/><path d="m7 21-3-3 3-3"/><path d="M20 13v2a3 3 0 0 1-3 3H4"/>') },
-    { k: 'parcela', t: 'Parcelas', cor: '#E07A5F', ic: sv('<path d="M12 3a9 9 0 1 0 9 9h-9z"/><path d="M15 3.5A9 9 0 0 1 20.5 9H15z"/>') },
-    { k: 'pagocx', t: 'Pago por caixinha', cor: '#7A8798', ic: sv('<path d="M4 7h14a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2z"/><path d="m4 7 11-3v3"/><circle cx="16" cy="13.5" r="1"/>') },
-    { k: 'caixa', t: 'Caixinhas', cor: '#D99A2B', ic: sv('<path d="M4 9h16v10a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1z"/><path d="M3 5h18v4H3z"/><path d="M10 13h4"/>') },
-    { k: 'invest', t: 'Investimentos', cor: '#3E7CB1', ic: sv('<path d="m4 18 5.5-6 3.5 3 7-8"/><path d="M15 7h5v5"/>') },
+    { k: 'assin', t: 'Assinaturas', cat: 2, ic: sv('<path d="m17 3 3 3-3 3"/><path d="M4 11V9a3 3 0 0 1 3-3h13"/><path d="m7 21-3-3 3-3"/><path d="M20 13v2a3 3 0 0 1-3 3H4"/>') },
+    { k: 'parcela', t: 'Parcelas', cat: 1, ic: sv('<path d="M12 3a9 9 0 1 0 9 9h-9z"/><path d="M15 3.5A9 9 0 0 1 20.5 9H15z"/>') },
+    { k: 'pagocx', t: 'Pago por caixinha', cat: 4, ic: sv('<path d="M4 7h14a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2z"/><path d="m4 7 11-3v3"/><circle cx="16" cy="13.5" r="1"/>') },
+    { k: 'caixa', t: 'Caixinhas', cat: 3, ic: sv('<path d="M4 9h16v10a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1z"/><path d="M3 5h18v4H3z"/><path d="M10 13h4"/>') },
+    { k: 'invest', t: 'Investimentos', cat: 5, ic: sv('<path d="m4 18 5.5-6 3.5 3 7-8"/><path d="M15 7h5v5"/>') },
   ];
+  // v0.69: as cores vêm da paleta única de categorias (graf.js), clara ou escura conforme o tema; consumo fica com o destaque
+  const Pal_ = () => root.Paleta || (typeof require !== 'undefined' ? require('./graf.js').Paleta : null);
+  TIPOS.forEach((x) => {
+    Object.defineProperty(x, 'cor', { get: () => (x.cat === undefined ? 'var(--acento)' : Pal_().cor(x.cat)), enumerable: true });
+    Object.defineProperty(x, 'sobre', { get: () => (x.cat === undefined ? 'var(--acento-txt)' : Pal_().sobre(Pal_().cor(x.cat))), enumerable: true });
+  });
   const POR_K = {}; TIPOS.forEach((x) => { POR_K[x.k] = x; });
   const ICO_RENDA = sv('<path d="M12 4v12"/><path d="m7 11 5 5 5-5"/><path d="M5 20h14"/>');
 
@@ -71,7 +77,7 @@
     const pos = TIPOS.map((x) => (FORA[x.k] ? 0 : Math.max(0, soma[x.k]))), tot = pos.reduce((a, b) => a + b, 0) || 1;
     const barra = TIPOS.map((x, i) => (pos[i] > 0.5 ? `<i style="flex:${pos[i]};background:${x.cor};--i:${i}" data-tip="${esc(`<strong>${x.t}</strong><div>${rs2(soma[x.k])}<b>${Math.round(pos[i] / tot * 100)}%</b></div><div>${cont[x.k]} lançamento${cont[x.k] === 1 ? '' : 's'}</div>`)}"></i>` : '')).join('');
     const chips = `<button class="ex-ch${filtro === 'tudo' ? ' ativo' : ''}" style="--tp:var(--txt)" data-filtro="tudo"><span class="ex-chn">Tudo</span><b>${itens.length}</b></button>` + TIPOS.filter((x) => cont[x.k] || filtro === x.k).map((x) =>
-      `<button class="ex-ch${filtro === x.k ? ' ativo' : ''}" style="--tp:${x.cor}" data-filtro="${x.k}"${FORA[x.k] ? ' data-tip="Fora da barra: o dinheiro já saiu como aporte na caixinha"' : ''}><span class="ex-chi">${x.ic}</span><span class="ex-chn">${x.t}</span><b>${rs0(soma[x.k])}</b><em>${cont[x.k]}</em></button>`).join('');
+      `<button class="ex-ch${filtro === x.k ? ' ativo' : ''}" style="--tp:${x.cor};--tp-txt:${x.sobre}" data-filtro="${x.k}"${FORA[x.k] ? ' data-tip="Fora da barra: o dinheiro já saiu como aporte na caixinha"' : ''}><span class="ex-chi">${x.ic}</span><span class="ex-chn">${x.t}</span><b>${rs0(soma[x.k])}</b><em>${cont[x.k]}</em></button>`).join('');
     return `<div class="ex-comp"><div class="ex-barra">${barra || '<i style="flex:1;background:var(--fio)"></i>'}</div><div class="ex-chs">${chips}</div></div>`;
   }
 

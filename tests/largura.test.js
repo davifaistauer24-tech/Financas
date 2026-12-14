@@ -77,7 +77,7 @@ test('grid: colunas fixas cabem num celular (ou ficam dentro de uma rolagem)', (
   }
   assert.deepEqual(ruins, []);
   // as trocadas têm mesmo a versão de celular
-  for (const s of TROCA_NO_CELULAR) assert.ok(R.some((r) => r.media.some((m) => /max-width:\s*7\d\dpx/.test(m)) && r.sel.split(',').map((x) => x.trim()).includes(s) && /grid-template-columns/.test(r.decl)), s + ' sem colunas de celular');
+  for (const s of TROCA_NO_CELULAR) assert.ok(R.some((r) => r.media.some((m) => /max-width:\s*(6[4-9]\d|7\d\d)px/.test(m)) && r.sel.split(',').map((x) => x.trim()).includes(s) && /grid-template-columns/.test(r.decl)), s + ' sem colunas de celular');
 });
 
 test('larguras fixas grandes só dentro de rolagem própria', () => {

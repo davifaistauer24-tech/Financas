@@ -8,8 +8,10 @@
   const dBR = (iso) => (iso ? iso.slice(8, 10) + '/' + iso.slice(5, 7) + '/' + iso.slice(2, 4) : '');
   const ler = (s) => root.Motor.lerValor(s);
   const abas = ['Me devem', 'Eu devo', 'Pessoas'];
-  const COR_AV = ['#2F5D8A', '#2E8B57', '#C2553A', '#8E6BBF', '#D68A2E', '#1F8A8A', '#B83A5E', '#5B7083'];
-  const corDe = (n) => { let h = 0; for (const c of String(n)) h = (h * 31 + c.charCodeAt(0)) >>> 0; return COR_AV[h % COR_AV.length]; };
+  // v0.69: cor do avatar = paleta única de categorias (graf.js), com o texto em branco ou escuro conforme o contraste
+  const Pal_ = () => root.Paleta || (typeof require !== 'undefined' ? require('./graf.js').Paleta : null);
+  const corDe = (n) => { let h = 0; for (const c of String(n)) h = (h * 31 + c.charCodeAt(0)) >>> 0; return Pal_().cor(h % 10); };
+  const avStyle = (n) => { const c = corDe(n); return `background:${c};color:${Pal_().sobre(c)}`; };
   const ini = (n) => String(n).trim().split(/\s+/).slice(0, 2).map((x) => x[0]).join('').toUpperCase() || '?';
   const r0 = (v) => (v < 0 ? '−R$ ' : 'R$ ') + new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 0 }).format(Math.abs(v));
   function tela(C) {
@@ -26,7 +28,7 @@
     if (st.aba === 'Pessoas') {
       const P = A.pessoas(D).sort((x, y) => (y.aberto + y.deve) - (x.aberto + x.deve) || y.emprestado - x.emprestado);
       h += `<div class="ac-grade">${P.map((p, i) => { const base = Math.max(p.emprestado, 0.01), pr = Math.min(100, p.recebido / base * 100), pd = Math.min(100 - pr, p.perdoado / base * 100), pa = Math.min(100 - pr - pd, p.aberto / base * 100);
-        return `<div class="ac-p" style="animation-delay:${Math.min(i, 12) * 40}ms"><div class="ac-pt"><span class="ac-av" style="background:${corDe(p.nome)}">${esc(ini(p.nome))}</span><b>${esc(p.nome)}</b><span class="ac-v ${p.aberto > 0.5 ? 'ok' : ''}">${p.aberto > 0.5 ? rs(p.aberto) : p.deve > 0.5 ? '−' + rs(p.deve) : '✓ em dia'}</span></div>
+        return `<div class="ac-p" style="animation-delay:${Math.min(i, 12) * 40}ms"><div class="ac-pt"><span class="ac-av" style="${avStyle(p.nome)}">${esc(ini(p.nome))}</span><b>${esc(p.nome)}</b><span class="ac-v ${p.aberto > 0.5 ? 'ok' : ''}">${p.aberto > 0.5 ? rs(p.aberto) : p.deve > 0.5 ? '−' + rs(p.deve) : '✓ em dia'}</span></div>
           ${p.emprestado > 0 ? `<div class="ac-bar sm" data-tip="Emprestei ${rs(p.emprestado)} · recebi ${rs(p.recebido)} · perdoado ${rs(p.perdoado)} · falta ${rs(p.aberto)}"><i class="rec" style="width:${pr}%"></i><i class="per" style="width:${pd}%"></i><i class="abe" style="width:${pa}%"></i></div><small>recebi ${r0(p.recebido)} de ${r0(p.emprestado)}${p.perdoado > 0.5 ? ' · perdoado ' + r0(p.perdoado) : ''}</small>` : ''}${p.deve > 0.5 ? `<small class="ruim">você deve ${rs(p.deve)}</small>` : ''}</div>`; }).join('')}</div>`;
       return h + `<p class="det">Perdoado no total: ${rs(A.perdoadoTotal(D))}</p></div>`;
     }
@@ -49,7 +51,7 @@
       return r + '</div>';
     };
     h += `<div class="ac-grade">${ordem.map((nm2, i) => { const L = grupos[nm2], falta = L.reduce((q, z) => q + A.falta(z), 0), vt = L.reduce((q, z) => q + z.valor, 0), velho = Math.max(...L.map((z) => dias(z.data)));
-      return `<section class="ac-p aberto" style="animation-delay:${Math.min(i, 10) * 50}ms"><div class="ac-pt"><span class="ac-av" style="background:${corDe(nm2)}">${esc(ini(nm2))}</span><div class="ac-pn"><b>${esc(nm2)}</b><small>${L.length} ${L.length === 1 ? 'acerto' : 'acertos'} · mais antigo ${idade(L.reduce((m2, z) => (z.data < m2 ? z.data : m2), L[0].data))}${velho > 60 ? ' ⚠' : ''}</small></div><span class="ac-v ${st.aba === 'Me devem' ? 'ok' : 'ruim'}">${rs(falta)}</span></div>${L.map(linha).join('')}</section>`; }).join('') || `<p class="ac-vazio">${st.aba === 'Me devem' ? 'Ninguém te deve nada.' : 'Você não deve nada a ninguém.'}</p>`}</div>`;
+      return `<section class="ac-p aberto" style="animation-delay:${Math.min(i, 10) * 50}ms"><div class="ac-pt"><span class="ac-av" style="${avStyle(nm2)}">${esc(ini(nm2))}</span><div class="ac-pn"><b>${esc(nm2)}</b><small>${L.length} ${L.length === 1 ? 'acerto' : 'acertos'} · mais antigo ${idade(L.reduce((m2, z) => (z.data < m2 ? z.data : m2), L[0].data))}${velho > 60 ? ' ⚠' : ''}</small></div><span class="ac-v ${st.aba === 'Me devem' ? 'ok' : 'ruim'}">${rs(falta)}</span></div>${L.map(linha).join('')}</section>`; }).join('') || `<p class="ac-vazio">${st.aba === 'Me devem' ? 'Ninguém te deve nada.' : 'Você não deve nada a ninguém.'}</p>`}</div>`;
     if (fe.length) h += `<details class="ac-enc"><summary>Encerrados (${fe.length})</summary><div class="ac-lista">${fe.map((x) => `<div class="ac-l"><span class="ac-dt">${dBR(x.data)}</span><span class="ac-ds">${esc(x.desc)}<small>${esc(x.pessoa)} · ${esc(x.situacao)}</small></span><b>${rs(x.valor)}</b><button class="ac-x" data-ac="excluir:${x.id}" aria-label="Apagar">×</button></div>`).join('')}</div></details>`;
     return h + '<p class="det">Dinheiro que entrou fora do salário (reembolso, presente, rendimento) fica no <a href="#" data-ac="renda">Extrato › Renda</a>.</p></div>';
   }

@@ -3,7 +3,7 @@
 // risco × retorno, e os ativos (lista ordenável ou matriz). Configurações (anos, recalcular, quais ativos usar) na engrenagem.
 (function (root) {
   'use strict';
-  const PAL = ['#2F6FD0', '#2E8B57', '#C77C12', '#6A4CB8', '#1C8C93', '#C93A64', '#4B6170', '#B8860B', '#7A5C3E', '#5C8A2E'];
+  const Pal_ = () => root.Paleta || (typeof require !== 'undefined' ? require('./graf.js').Paleta : null);
   const GIF = 'data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==';
   const pc = (v, d) => (v === null || v === undefined ? '–' : (v * 100).toFixed(d === undefined ? 0 : d).replace('.', ',') + '%');
   const n2 = (v) => (v === null || v === undefined ? '–' : v.toFixed(2).replace('.', ','));
@@ -27,7 +27,7 @@
     if (st.sel >= c.classes.length) st.sel = 0;
     const R = (re) => { const x = c.resumo.find((r) => re.test(r.k)); return x ? x.v : null; };
     const volC = R(/Volatilidade da carteira/), volA = R(/Volatilidade média/), razao = R(/Razão/), queda = R(/Maior queda/), pior = R(/Pior/), ret = R(/Retorno médio/), cCls = R(/entre classes/), cAt = R(/entre ativos/);
-    const cores = c.classes.map((_, i) => PAL[i % PAL.length]);
+    const cores = c.classes.map((_, i) => Pal_().cor(i));
     let h = `<div class="sl">${topo(refresh)}`;
     if (cot.msg) h += `<div class="msg">${esc(cot.msg)}</div>`;
     if (st.cfg) {
@@ -103,7 +103,7 @@
   function depois() {
     if (!CT) return; const E = CT.E, c = E.dados.carteira && E.dados.carteira.correlacao; if (!c || typeof document === 'undefined') return;
     const alvo = document.querySelector('[data-cog]'); if (!alvo) return;
-    const cores = c.classes.map((_, i) => PAL[i % PAL.length]), esc = CT.esc;
+    const cores = c.classes.map((_, i) => Pal_().cor(i)), esc = CT.esc;
     if (alvo.dataset.cog === 'risco') {
       const W = Math.max(280, alvo.clientWidth || 600), H = W < 480 ? 240 : 280, l = 38, b = 24, t = 10, r = 14;
       const ok = c.classes.map((_, i) => i).filter((i) => c.volCls[i] !== null && c.retCls[i] !== null);
@@ -111,12 +111,12 @@
       const xs = ok.map((i) => c.volCls[i]), ys = ok.map((i) => c.retCls[i]), xm = Math.max(...xs, 0.05) * 1.15, y0 = Math.min(0, ...ys) * 1.1, y1 = Math.max(...ys, 0.05) * 1.15;
       const px = (v) => l + (W - l - r) * v / xm, py = (v) => t + (H - t - b) * (1 - (v - y0) / (y1 - y0)), pm = Math.max(...c.pesoCls, 0.01);
       let g = '';
-      for (let k = 0; k <= 4; k++) { const vx = xm * k / 4, vy = y0 + (y1 - y0) * k / 4; g += `<line x1="${l}" x2="${W - r}" y1="${py(vy).toFixed(1)}" y2="${py(vy).toFixed(1)}" stroke="var(--fio)"/><text x="${px(vx).toFixed(1)}" y="${H - 7}" font-size="10.5" fill="var(--sub)" text-anchor="middle">${pc(vx)}</text><text x="${l - 6}" y="${(py(vy) + 3).toFixed(1)}" font-size="10.5" fill="var(--sub)" text-anchor="end">${pc(vy)}</text>`; }
+      for (let k = 0; k <= 4; k++) { const vx = xm * k / 4, vy = y0 + (y1 - y0) * k / 4; g += `<line x1="${l}" x2="${W - r}" y1="${py(vy).toFixed(1)}" y2="${py(vy).toFixed(1)}" stroke="var(--fio)"/><text x="${px(vx).toFixed(1)}" y="${H - 7}" font-size="11" fill="var(--sub)" text-anchor="middle">${pc(vx)}</text><text x="${l - 6}" y="${(py(vy) + 3).toFixed(1)}" font-size="11" fill="var(--sub)" text-anchor="end">${pc(vy)}</text>`; }
       if (y0 < 0) g += `<line x1="${l}" x2="${W - r}" y1="${py(0).toFixed(1)}" y2="${py(0).toFixed(1)}" stroke="var(--sub)" stroke-dasharray="3 3" opacity=".6"/>`;
       ok.slice().sort((a, z) => c.pesoCls[z] - c.pesoCls[a]).forEach((i, k) => {
         const rr = 6 + 15 * Math.sqrt(c.pesoCls[i] / pm), cx = px(c.volCls[i]), cy = py(c.retCls[i]), sel = i === st.sel;
         g += `<g data-co="sel:${i}" data-tip="<b>${esc(c.classes[i])}</b><br>risco ${pc(c.volCls[i], 1)} · retorno ${pc(c.retCls[i], 1)}<br>peso ${pc(c.pesoCls[i], 1)}" style="cursor:pointer"><circle class="co-bol" cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="${rr.toFixed(1)}" fill="${cores[i]}" opacity="${sel ? '.9' : '.6'}" stroke="${sel ? 'var(--txt)' : 'var(--card)'}" stroke-width="${sel ? 2 : 1.5}" style="animation-delay:${k * 70}ms"/>`;
-        g += `<text x="${cx.toFixed(1)}" y="${(cy - rr - 4).toFixed(1)}" font-size="10.5" font-weight="700" fill="var(--txt)" text-anchor="${cx > W - 80 ? 'end' : cx < l + 40 ? 'start' : 'middle'}" pointer-events="none">${esc(curto(c.classes[i], 18))}</text></g>`;
+        g += `<text x="${cx.toFixed(1)}" y="${(cy - rr - 4).toFixed(1)}" font-size="11" font-weight="700" fill="var(--txt)" text-anchor="${cx > W - 80 ? 'end' : cx < l + 40 ? 'start' : 'middle'}" pointer-events="none">${esc(curto(c.classes[i], 18))}</text></g>`;
       });
       alvo.innerHTML = `<svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="Risco por retorno das classes" style="display:block;overflow:visible">${g}</svg>`;
     } else if (alvo.dataset.cog === 'mat') {
