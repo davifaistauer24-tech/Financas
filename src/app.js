@@ -1402,6 +1402,12 @@
       <div class="botoes"><button type="button" class="btn perigo" id="btApagar">Apagar</button><button type="button" class="btn" id="btCancelar">Cancelar</button><button class="btn pri" value="ok">Salvar</button></div></form>`;
     d.showModal();
     edGastoBotoes(d);
+    const cxSel = $('#fmGasto', d).elements.namedItem('cxNome');   // v0.53: "Quanto saiu dela" só aparece com uma caixinha escolhida
+    if (cxSel) cxSel.addEventListener('change', () => {
+      const n = cxSel.value, l = $('#edCxV', d), det = $('#edCxDet', d);
+      l.hidden = !n; det.hidden = !n; det.textContent = n ? 'Sai do saldo da ' + n + ' e fica fora dos seus gastos do mês.' : '';
+      if (!n) l.querySelector('input').value = '';
+    });
     $('#btCancelar', d).onclick = () => d.close();
     $('#btApagar', d).onclick = async () => { if (await Pergunta.confirmar('Apagar "' + g.desc + '"?', brl2(+g.valor || 0) + ' em ' + dataBR(g.data) + '.', 'Apagar', 'Voltar', true)) { E.dados.gastos.splice(i, 1); d.close(); mudou(); } };
     $('#fmGasto', d).onsubmit = (ev) => {
@@ -1428,7 +1434,7 @@
     if (!nomes.length) return '';
     const v = brl2(+g.valor);
     return `<div class="ed-cx"><div class="ng-cap">Pago com caixinha?</div><div class="lado"><label>Caixinha<select name="cxNome"><option value="">Não</option>${nomes.map((n) => `<option${atual && n.toLowerCase() === atual.toLowerCase() ? ' selected' : ''}>${esc(n)}</option>`).join('')}</select></label>
-      <label>Quanto saiu dela<input name="cxValor" inputmode="decimal" placeholder="tudo: ${v}"></label></div><div class="det">${atual ? 'Sai do saldo da ' + esc(atual) + ' e fica fora dos seus gastos do mês.' : 'Com caixinha, sai do saldo dela e fica fora dos seus gastos do mês.'}</div></div>`;
+      <label id="edCxV"${atual ? '' : ' hidden'}>Quanto saiu dela<input name="cxValor" inputmode="decimal" placeholder="tudo: ${v}"></label></div><div class="det" id="edCxDet"${atual ? '' : ' hidden'}>${atual ? 'Sai do saldo da ' + esc(atual) + ' e fica fora dos seus gastos do mês.' : ''}</div></div>`;
   }
   function abrirRenda(i) {
     const novo = i === undefined || i === null;

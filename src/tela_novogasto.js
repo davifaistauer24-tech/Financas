@@ -13,13 +13,12 @@
     const pessoas = [...new Set((E.dados.acertos || []).map((a) => String(a.pessoa || '').trim()).filter(Boolean))];
     d.innerHTML = `<form class="form ng" id="fmNovo" autocomplete="off" novalidate><h3>Novo gasto</h3>
       <div class="ng-alt">Recebeu salário ou outra renda? <button type="button" class="lnk" data-acao="novarenda">Lançar renda</button></div>
-      <label>Tipo<select name="tipo">${Object.values(T).map((t) => `<option>${esc(t)}</option>`).join('')}</select></label>
+      <label>Tipo<select name="tipo">${Object.values(T).map((t) => `<option>${esc(t)}</option>`).join('')}${cxs.map((c) => `<option value="${esc(X.PREF_CX + c)}">${esc(X.PREF_CX + c)}</option>`).join('')}</select></label>
       <label>Descrição<input name="desc" enterkeyhint="next"></label>
       <div class="ng-sug" id="ngSug" hidden></div><div class="ng-info" id="ngGrupo"></div>
       <div id="ngReemb" hidden><div class="ng-cap">De qual compra?</div><div class="ng-rlist" id="ngRList"></div></div>
       <div class="lado"><label>Valor (R$)<input name="valor" inputmode="decimal"></label>
         <label id="ngParcL" hidden>Parcelas<select name="parcelas">${Array.from({ length: 47 }, (_, i) => `<option value="${i + 2}">${i + 2}x</option>`).join('')}</select></label></div>
-      ${cxs.length ? `<div id="ngCxB"><div class="ng-cap">Pago com caixinha?</div><div class="seg-dir ng-cx"><button type="button" data-cxsel="">Não</button>${cxs.map((t) => `<button type="button" data-cxsel="${esc(t)}">${esc(t)}</button>`).join('')}</div></div>` : ''}
       <div id="ngCxL" hidden><label>Quanto saiu da caixinha<input name="saiuCx" inputmode="decimal"></label><div class="seg ng-cxq"><button type="button" class="btn peq" data-cxtudo>Tudo</button></div><div class="ng-info" id="ngCxInfo"></div></div>
       <label id="ngRestoL" class="ng-check" hidden><input type="checkbox" name="restoDevolvem">O resto é de alguém que vai devolver (ou já devolveu)</label>
       <div id="ngAcerto" hidden><div class="lado"><label><span id="ngQuemT">Quem te deve</span><input name="quem" list="ngPessoas"></label><label><span id="ngParteT">Parte dela</span><input name="parte" inputmode="decimal"></label></div>
@@ -32,17 +31,18 @@
       <div class="ng-status" id="ngStatus" role="status"></div>
       <div class="botoes"><button type="button" class="btn" id="ngFechar">Fechar</button><button class="btn pri">Salvar</button></div></form>`;
     const f = C.$('#fmNovo', d), q = (s) => C.$(s, d), el = (n) => f.elements[n];
+    // v0.53 · a caixinha volta para a lista do Tipo ("Da caixinha: X"); por baixo grava À vista + g.cx (modelo da v0.42)
+    const tipo = () => { const v = el('tipo').value; return v.startsWith(X.PREF_CX) ? T.VISTA : v; };
+    const cxDoTipo = () => { const v = el('tipo').value; return v.startsWith(X.PREF_CX) ? v.slice(X.PREF_CX.length).trim() : ''; };
     const status = (txt, classe) => { const s = q('#ngStatus'); s.textContent = txt; s.className = 'ng-status ' + (classe || ''); };
 
     function pintar() {
       const inv = st.prec === 'Inv';
       d.querySelectorAll('[data-prec]').forEach((b) => b.classList.toggle('pri', b.dataset.prec === st.prec));
-      d.querySelectorAll('[data-forma]').forEach((b) => { b.classList.toggle('pri', !inv && b.dataset.forma === st.forma); b.disabled = inv || el('tipo').value === T.DEVO; });
-      d.querySelectorAll('[data-cxsel]').forEach((b) => b.classList.toggle('on', b.dataset.cxsel === st.cx));
+      d.querySelectorAll('[data-forma]').forEach((b) => { b.classList.toggle('pri', !inv && b.dataset.forma === st.forma); b.disabled = inv || tipo() === T.DEVO; });
     }
     function campos() {
-      const t = el('tipo').value, cx = !!st.cx && t === T.VISTA, v = X.lerValor(el('valor').value), s = el('saiuCx').value.trim();
-      if (q('#ngCxB')) q('#ngCxB').hidden = t !== T.VISTA;
+      const t = tipo(), cx = !!st.cx && t === T.VISTA, v = X.lerValor(el('valor').value), s = el('saiuCx').value.trim();
       const sobra = cx && s !== '' && v - X.lerValor(s) >= 0.01;
       const acerto = t === T.DIVIDIDO || t === T.DEVO || (sobra && el('restoDevolvem').checked);
       q('#ngParcL').hidden = t !== T.PARC;
@@ -64,7 +64,7 @@
     // v0.45 · Reembolso: escolher a compra numa lista, em vez de redigitar a descrição igual
     let reembSel = null;
     function compras() {
-      if (el('tipo').value !== T.REEMB) { q('#ngReemb').hidden = true; return; }
+      if (tipo() !== T.REEMB) { q('#ngReemb').hidden = true; return; }
       const de = new Date(Date.parse(E.hoje) - 120 * 86400000).toISOString().slice(0, 10), t = el('desc').value.trim().toLowerCase();
       const l = (E.dados.gastos || []).map((g, i) => ({ g, i })).filter(({ g }) => +g.valor > 0 && g.data >= de && g.data <= E.hoje && !/reembolso/i.test(g.obs || '') && (!t || String(g.desc || '').toLowerCase().includes(t)))
         .sort((a, b) => (b.g.data || '').localeCompare(a.g.data || '') || b.i - a.i).slice(0, 6);
@@ -83,7 +83,8 @@
       el('valor').focus();
     }
     function tipoMudou() {
-      const t = el('tipo').value;
+      const t = tipo(), c = cxDoTipo();
+      if (c !== st.cx) { st.cx = c; el('saiuCx').value = ''; }
       if (t === T.PARC && !st.forma.startsWith('Cartão')) st.forma = X.FORMAS[0];
       if (t === T.REEMB && st.forma.startsWith('Cartão')) st.forma = 'PIX';
       if (t === T.DEVO) st.forma = 'PIX';
@@ -119,7 +120,7 @@
     function fecharSugestoes() { lista = []; q('#ngSug').hidden = true; }
     function aplicar(desc) {
       el('desc').value = desc;
-      const h = H.hist.get(desc.toLowerCase()), t = el('tipo').value;
+      const h = H.hist.get(desc.toLowerCase()), t = tipo();
       if (h && X.FORMAS.includes(h.forma) && t !== T.DEVO && (t !== T.PARC || h.forma.startsWith('Cartão'))) st.forma = h.forma;
       fecharSugestoes(); grupo(); sugerir(); pintar(); anteriores(); campos();
       el('valor').focus();
@@ -131,7 +132,7 @@
       status(a.texto, 'suave');
     }
 
-    el('desc').addEventListener('input', () => { grupo(); sugerir(); if (el('tipo').value === T.REEMB) { reembSel = null; compras(); } else mostrarSugestoes(); });
+    el('desc').addEventListener('input', () => { grupo(); sugerir(); if (tipo() === T.REEMB) { reembSel = null; compras(); } else mostrarSugestoes(); });
     el('desc').addEventListener('keydown', (ev) => {
       if ((ev.key === 'ArrowDown' || ev.key === 'ArrowUp') && lista.length) { ev.preventDefault(); idx = (idx + (ev.key === 'ArrowDown' ? 1 : lista.length - 1)) % lista.length; marcar(); }
       else if (ev.key === 'Enter') { ev.preventDefault(); if (lista.length) aplicar(lista[idx] || lista[0]); else el('valor').focus(); }
@@ -158,7 +159,6 @@
       else if (b.dataset.reemb !== undefined) escolherCompra(+b.dataset.reemb);
       else if (b.dataset.prec) { st.prec = b.dataset.prec; st.auto = false; q('#ngDica').textContent = ''; pintar(); }
       else if (b.dataset.forma) { st.forma = b.dataset.forma; pintar(); }
-      else if (b.dataset.cxsel !== undefined) { st.cx = b.dataset.cxsel; el('saiuCx').value = ''; tipoMudou(); }
       else if (b.dataset.cxtudo !== undefined) { el('saiuCx').value = ''; campos(); }
       else if (b.dataset.dia !== undefined) {
         const n = +b.dataset.dia, atual = el('data').value || E.hoje;
@@ -169,7 +169,7 @@
       ev.preventDefault();
       fecharSugestoes();
       const dd = {};
-      ['tipo', 'data', 'desc', 'valor', 'parcelas', 'obs', 'quem', 'parte', 'pagouEm', 'saiuCx'].forEach((n) => { dd[n] = el(n).value; }); dd.cx = el('tipo').value === T.VISTA ? st.cx : '';
+      ['tipo', 'data', 'desc', 'valor', 'parcelas', 'obs', 'quem', 'parte', 'pagouEm', 'saiuCx'].forEach((n) => { dd[n] = el(n).value; }); dd.tipo = tipo(); dd.cx = dd.tipo === T.VISTA ? st.cx : '';
       dd.restoDevolvem = el('restoDevolvem').checked; dd.prec = st.prec; dd.forma = st.forma;
       gravarPerguntando(dd).then((r) => { if (r) depois(r); });
     });
