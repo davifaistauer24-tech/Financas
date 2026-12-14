@@ -1724,6 +1724,22 @@ dialog.perg { z-index: 10; }
 .moeda-par { display: flex; align-items: stretch; gap: 6px; min-width: 0; }
 .moeda-par > input { flex: 1 1 auto; min-width: 0; }
 .moeda-par > .moeda-sinal { margin-left: 0; height: auto; min-height: 36px; flex: 0 0 auto; }
+
+/* v0.48 · Parcelas e Conferências em cartões no celular */
+.pc-lista { display: grid; gap: 10px; }
+.pc-mes { font-weight: 750; font-size: 13px; color: var(--sub); margin: 4px 2px -2px; }
+.pc-grupo { background: var(--card); border-radius: var(--r-l); box-shadow: var(--sombra); overflow: hidden; }
+.pc-item { display: flex; align-items: center; gap: 12px; padding: 11px 14px; }
+.pc-item + .pc-item { border-top: 1px solid var(--fio); }
+.pc-item.clicavel { cursor: pointer; }
+.pc-item.clicavel:active { background: var(--campo); }
+.pc-m { flex: 1 1 auto; min-width: 0; display: grid; gap: 2px; }
+.pc-m b { font-size: 15px; color: var(--txt); overflow-wrap: anywhere; }
+.pc-m small { font-size: 12.5px; color: var(--sub); }
+.pc-v { flex: 0 0 auto; text-align: right; font-weight: 750; font-variant-numeric: tabular-nums; display: grid; }
+.pc-v small { font-size: 11.5px; font-weight: 500; color: var(--sub); }
+.pc-v.ruim { color: var(--ruim); } .pc-v.bom { color: var(--bom); }
+.perg-b:has(> .btn:nth-child(4)) { flex-direction: column; align-items: stretch; }
 </style>
 <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js" defer></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js" defer></script>
@@ -1735,7 +1751,7 @@ dialog.perg { z-index: 10; }
 <dialog id="dlg"></dialog>
 <script>
 window.addEventListener('DOMContentLoaded', function () {
-window.VERSAO_APP = 'v0.47 · 14/12 01:44';
+window.VERSAO_APP = 'v0.48 · 14/12 01:46';
 // Ferramentas comuns dos gráficos do app: curva suave, linha vertical que segue o mouse/dedo com os valores,
 // dica flutuante (data-tip) e animações de entrada. Sem dependência do resto do app.
 (function (root) {
@@ -14368,6 +14384,18 @@ window.VERSAO_APP = 'v0.47 · 14/12 01:44';
     const l = ((E.dados.cartoes || {}).conferencias || []).slice().reverse();
     if (!l.length) return '<div class="det">Nenhuma conferência ainda. Elas são gravadas quando você digita o saldo do banco ou o valor do app do cartão.</div>';
     const nomeSit = { Bate: 'bateu', Centavos: 'bateu (centavos)', Explicada: 'explicada', Ajustada: 'ajustada' };
+    const nOk0 = l.filter((c) => c.sit === 'Bate' || c.sit === 'Centavos').length, aj0 = l.filter((c) => c.sit === 'Ajustada').reduce((a, c) => a + +c.dif, 0);
+    if (ehCel()) {                                   // v0.48 · no celular, um cartão por conferência em vez da tabela de 6 colunas
+      let h = '<div class="pc-lista">', ult = '';
+      l.forEach((c) => {
+        const em = String(c.em || ''), m = em.slice(0, 7), ok = c.sit === 'Bate' || c.sit === 'Centavos', semEx = !ok && !nomeSit[c.sit];
+        if (m !== ult) { if (ult) h += '</div>'; ult = m; h += `<div class="pc-mes">${esc(nomeMes(m))}</div><div class="pc-grupo">`; }
+        const d = new Date(em), q = isNaN(d) ? esc(em) : d.toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
+        h += `<div class="pc-item"><div class="pc-m"><b>${c.onde === 'Conta' ? 'Conta' : 'Cartão ' + esc(c.onde)}</b><small>${q} · no banco ${brl2(+c.banco)} · aqui ${brl2(+c.plan)}</small><small>${esc((nomeSit[c.sit] || 'sem explicação') + (c.exp ? ': ' + c.exp : ''))}</small></div>
+          <div class="pc-v${semEx ? ' ruim' : ok ? ' bom' : ''}">${Math.abs(+c.dif) < 0.005 ? '✓' : brl2(+c.dif)}</div></div>`;
+      });
+      return h + `</div></div><p class="det">${l.length} conferências · ${nOk0} bateram${Math.abs(aj0) >= 0.005 ? ' · ajustes somados ' + brl2(aj0) : ''}.</p>`;
+    }
     let h = '<div class="rolar"><table><tr><th>Quando</th><th>Onde</th><th>Banco</th><th>Planilha</th><th>Diferença</th><th>Resultado</th></tr>', ult = '';
     l.forEach((c) => {
       const em = String(c.em || ''), m = em.slice(0, 7), ok = c.sit === 'Bate' || c.sit === 'Centavos';
@@ -14429,6 +14457,12 @@ window.VERSAO_APP = 'v0.47 · 14/12 01:44';
     const ps = Cartoes.parcelas(S), tot = ps.reduce((s, p) => s + p.restante, 0);
     const chave = (p) => p.cod || p.ids[0];
     if (E.ct.selP && !ps.some((p) => chave(p) === E.ct.selP)) E.ct.selP = '';
+    if (ehCel()) {                                   // v0.48 · no celular: cartões; tocar numa compra abre as ações dela
+      return `<div class="det">${ps.length} compra(s) parcelada(s) em andamento · falta pagar ${brl2(tot)} depois deste mês. Toque numa compra para antecipar, trocar o cartão, renomear ou cancelar.</div>
+        <div class="pc-lista" style="margin-top:8px"><div class="pc-grupo">${ps.map((p) => `<div class="pc-item clicavel" data-pcel="${esc(chave(p))}" role="button" tabindex="0">
+          <div class="pc-m"><b>${esc(p.nome)}${p.adiant ? ' <span class="etq">' + p.adiant + ' adiantada</span>' : ''}</b><small>${esc(p.card)} · parcela ${p.atual} de ${brl2(p.valor)}</small><small>${p.faltam ? 'faltam ' + p.faltam : 'última'} · até ${mesCurto(p.fim.slice(0, 7))}</small></div>
+          <div class="pc-v">${brl2(p.restante)}<small>restante</small></div></div>`).join('') || '<div class="pc-item"><div class="pc-m">Nenhuma compra parcelada em andamento.</div></div>'}</div></div>`;
+    }
     const sel = !!E.ct.selP, b = (a, t, dica) => `<button class="btn peq" data-pacao="${a}" title="${esc(dica)}"${sel ? '' : ' disabled'}>${t}</button>`;
     return `<div class="det">${ps.length} compra(s) parcelada(s) em andamento · falta pagar ${brl2(tot)} depois deste mês. Toque numa compra e use os botões.</div>
       <div class="rolar" style="margin-top:8px"><table id="tbParcelas"><thead><tr><th></th><th>Compra</th><th>Cartão</th><th>Parcela</th><th>Valor</th><th>Faltam</th><th>Restante</th><th>Até</th></tr></thead><tbody>
@@ -14966,7 +15000,7 @@ window.VERSAO_APP = 'v0.47 · 14/12 01:44';
     fecharPop();
     const tt = ev.target.closest('[data-tmes],[data-tcard]');
     if (tt) { E.tendSel = tt.dataset.tmes || tt.dataset.tcard; render(); return; }
-    const t = ev.target.closest('[data-voltar],[data-pj],[data-cx],[data-assmes],[data-assord],[data-ass],[data-plan],[data-ctdif],[data-selp],[data-pacao],[data-ct],[data-ctcfg],[data-ctaba],[data-ctop],[data-pg],[data-dir],[data-an],[data-es],[data-pa],[data-atualizarapp],[data-pmf],[data-temaacao],[data-co],[data-cot],[data-pv],[data-ini],[data-ac],[data-sa],[data-lb],[data-ds],[data-ap],[data-pl],[data-cv],[data-irmes],[data-ano],[data-ir],[data-vir],[data-mes],[data-lista],[data-perx],[data-rper],[data-rsal],[data-filtro],[data-visao],[data-gasto],[data-renda],[data-ganho],[data-ajuste],[data-pago],[data-acao],#fecharAviso,#ctMsg,button');
+    const t = ev.target.closest('[data-voltar],[data-pj],[data-cx],[data-assmes],[data-assord],[data-ass],[data-plan],[data-ctdif],[data-selp],[data-pcel],[data-pacao],[data-ct],[data-ctcfg],[data-ctaba],[data-ctop],[data-pg],[data-dir],[data-an],[data-es],[data-pa],[data-atualizarapp],[data-pmf],[data-temaacao],[data-co],[data-cot],[data-pv],[data-ini],[data-ac],[data-sa],[data-lb],[data-ds],[data-ap],[data-pl],[data-cv],[data-irmes],[data-ano],[data-ir],[data-vir],[data-mes],[data-lista],[data-perx],[data-rper],[data-rsal],[data-filtro],[data-visao],[data-gasto],[data-renda],[data-ganho],[data-ajuste],[data-pago],[data-acao],#fecharAviso,#ctMsg,button');
     if (!t) return;
     if (t.id === 'fecharAviso') { avisoTxt = ''; render(); return; }
     if (t.id === 'ctMsg') { E.ct.msg = ''; render(); return; }
@@ -14998,6 +15032,12 @@ window.VERSAO_APP = 'v0.47 · 14/12 01:44';
     if (t.dataset.pa) { ev.preventDefault(); if (TelaPlanejados.acao(ctxVirada(), t.dataset.pa)) return; }
     if (t.dataset.plan !== undefined) { ev.preventDefault(); abrirPlanejado(+t.dataset.plan); return; }
     if (t.dataset.selp) { E.ct.selP = t.dataset.selp; render(); return; }
+    if (t.dataset.pcel) {
+      E.ct.selP = t.dataset.pcel; const p = parcelaSelecionada(); if (!p) return;
+      const a = await Pergunta.escolher({ titulo: p.nome, texto: p.card + ' · parcela ' + p.atual + ' · restante ' + brl2(p.restante), fechar: '',
+        botoes: [{ v: 'ant', t: 'Antecipar parcelas' }, { v: 'tro', t: 'Trocar cartão' }, { v: 'ren', t: 'Renomear' }, { v: 'can', t: 'Cancelar compra', tipo: 'perigo' }, { v: '', t: 'Fechar' }] });
+      if (a) acaoParcela(a); return;
+    }
     if (t.dataset.pacao) { acaoParcela(t.dataset.pacao); return; }
     if (t.dataset.ct) { E.ct.sel[t.dataset.ct] = !E.ct.sel[t.dataset.ct]; render(); return; }
     if (t.dataset.ctcfg) {
