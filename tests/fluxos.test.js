@@ -150,3 +150,15 @@ test('virada: o passo do salário abre o formulário de renda direto', () => {
   assert.equal(E.lista, 'renda');
   assert.equal(abriu, 1);
 });
+
+// ---------- itens 38 e 39: nomes novos só na tela (chaves e rotas iguais) ----------
+test('nomes: Orçamento do mês, Gastos programados, Depósitos e Divisão da renda, com as mesmas rotas', () => {
+  const app = ler('app.js'), cx = ler('tela_caixinhas.js');
+  assert.match(app, /plano: 'Orçamento do mês'/);
+  assert.match(app, /planej: 'Gastos programados'/);
+  assert.match(app, /\['plano', 'Previsto'\]/);
+  assert.match(cx, /aba\('aportes', 'Depósitos'\)/);
+  assert.match(cx, /aba\('planejar', 'Divisão da renda'\)/);
+  assert.doesNotMatch(app + cx, /'Plano do mês'|'Gastos planejados'|'Planejar %'|'Plano futuro'/);
+  assert.match(app, /planejar: 'Planejar'/);               // o hub continua Planejar
+});

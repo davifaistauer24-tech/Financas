@@ -32,7 +32,7 @@
     // v0.61: a caixinha tocada abre numa tela própria, com volta para a lista
     if (aberta) return `<div class="cx"><button class="cx-volta" data-cx="sel:">‹ Caixinhas</button>${msgH}${detalhe(C, S, aberta, Cx)}</div>`;
     const aba = (k, n) => `<button data-cx="sub:${k}" class="${t.sub === k ? 'ativo' : ''}">${n}</button>`;
-    let h = `<div class="cx"><div class="ct-abas">${aba('caixinhas', 'Caixinhas')}${aba('aportes', 'Aportes')}${aba('planejar', 'Planejar %')}</div><div class="ct-corpo">` + msgH;
+    let h = `<div class="cx"><div class="ct-abas">${aba('caixinhas', 'Caixinhas')}${aba('aportes', 'Depósitos')}${aba('planejar', 'Divisão da renda')}</div><div class="ct-corpo">` + msgH;
     if (t.sub === 'aportes') h += abaAportes(C, S);
     else if (t.sub === 'planejar') h += abaPlanejar(C, S);
     else h += abaCaixinhas(C, S, Cx);
@@ -89,7 +89,7 @@
     const pc = (v) => (v / mx * 100).toFixed(1);
     const leg = temDela ? `<div class="cx-leg"><span><i class="eu"></i>Você</span><span><i class="ela"></i>Alice</span><span><i class="prev"></i>hachurado = previsto</span></div>` : '';
     const nota = DF.usou ? `<p class="det cx-nota">A parte da Alice nos próximos meses é estimada pelo último depósito dela. Para projetar certo, preencha a renda dela em Opções.</p>` : '';
-    return !bars.length ? '' : `<div class="cx-gb"><h3>Próximos aportes</h3>${leg}<div class="cx-ab">${bars.map((x, j) => `<div class="cx-abc${x.euFeito ? ' feito' : ''}" data-tip="${esc(dicaBar(x))}"><b>${x.v > 0.5 ? brl(x.v).replace('R$ ', '') : '—'}</b><span class="cx-abt" style="--d:${j * 60}ms">${x.ela > 0.5 ? `<i class="ela${x.elaFeita ? ' feito' : ''}" style="height:${pc(x.v)}%"></i>` : ''}<i class="eu${x.euFeito ? ' feito' : ''}" style="height:${x.eu > 0.5 ? Math.max(3, +pc(x.eu)) : 0}%"></i></span><small>${C.mesCurto(x.mk).slice(0, 3)}${x.euFeito ? ' ✓' : ''}</small></div>`).join('')}</div>${nota}</div>`;
+    return !bars.length ? '' : `<div class="cx-gb"><h3>Próximos depósitos</h3>${leg}<div class="cx-ab">${bars.map((x, j) => `<div class="cx-abc${x.euFeito ? ' feito' : ''}" data-tip="${esc(dicaBar(x))}"><b>${x.v > 0.5 ? brl(x.v).replace('R$ ', '') : '—'}</b><span class="cx-abt" style="--d:${j * 60}ms">${x.ela > 0.5 ? `<i class="ela${x.elaFeita ? ' feito' : ''}" style="height:${pc(x.v)}%"></i>` : ''}<i class="eu${x.euFeito ? ' feito' : ''}" style="height:${x.eu > 0.5 ? Math.max(3, +pc(x.eu)) : 0}%"></i></span><small>${C.mesCurto(x.mk).slice(0, 3)}${x.euFeito ? ' ✓' : ''}</small></div>`).join('')}</div>${nota}</div>`;
   }
   // pílula "Cada compra paga com esta caixinha"
   function comprasDa(C, i) {
@@ -121,7 +121,7 @@
     const pc = totP > 0 ? Math.min(100, totF / totP * 100) : (doMes.length && feitos === doMes.length ? 100 : 0);
     let h = `<div class="cx-hero"><div class="cx-hv" data-tip="${esc(S.itens.filter((x) => x.temSaldo && S.noTotal(x)).length + ' caixinhas com saldo do app' + alicia)}"><small>Guardado hoje</small><b>${brl(hojeT)}</b></div>
       <div class="cx-hbt"><button class="cx-ib" data-cx="nova" aria-label="Nova caixinha" data-tip="Nova caixinha">+</button><button class="cx-ib" data-cx="geral" aria-label="Opções das caixinhas" data-tip="Opções das caixinhas">⚙</button></div>
-      ${doMes.length ? `<button class="cx-hap" data-cx="sub:aportes"><span>Aporte de ${C.mesCurto(mes0)}: <b>${brl(totF)}</b> de ${brl(totP)} · ${feitos} de ${doMes.length} ${doMes.length === 1 ? 'feito' : 'feitos'}</span><i class="cx-hbar"><u style="width:${pc.toFixed(1)}%"></u></i></button>` : ''}</div>`;
+      ${doMes.length ? `<button class="cx-hap" data-cx="sub:aportes"><span>Depósito de ${C.mesCurto(mes0)}: <b>${brl(totF)}</b> de ${brl(totP)} · ${feitos} de ${doMes.length} ${doMes.length === 1 ? 'feito' : 'feitos'}</span><i class="cx-hbar"><u style="width:${pc.toFixed(1)}%"></u></i></button>` : ''}</div>`;
     if (S.pctAcimaDoLimite(mes0)) h += `<div class="msg" data-cx="geral">Os % somam ${Cx.pctTexto(S.pct(null, mes0))} do salário: passou do limite de ${op.limite}%.</div>`;
     if (pend.n) h += `<div class="msg" data-cx="geral">${pend.semSaldo ? 'Sem saldo do app: ' + esc(pend.semSaldo) + '. ' : ''}${pend.velhos ? 'Saldo antigo: ' + esc(pend.velhos) + '.' : ''}</div>`;
     // "Marcar gastos pagos" só aparece quando um resgate bate com um gasto do mesmo valor
@@ -138,7 +138,7 @@
     }).join('') + '</div>';
     return h;
   }
-  // "Próximo aporte: R$ X em jan · Y% do salário" (o deste mês, se ainda falta; senão o do mês que vem)
+  // "Próximo depósito: R$ X em jan · Y% do salário" (o deste mês, se ainda falta; senão o do mês que vem)
   function proximoAporte(C, S, i, Cx) {
     const DF = delaFutura(S, i), temDela = !i.soMinha && (!!i.delaModo || DF.v.some((v) => v > 0.5));
     let feitoAgora = false;
@@ -149,9 +149,9 @@
       const falta = (eu > 0.5 && i.aporteProj[k]) || (ela > 0.5 && (i.delaProj[k] || DF.est[k]));
       if (k === 0 && !falta) { feitoAgora = true; continue; }
       const partes = ela > 0.5 ? ` (você ${C.brl(eu)} · Alice ${C.brl(ela)}${DF.est[k] ? ', estimado' : ''})` : '';
-      return `<div class="cx-prox">${feitoAgora ? C.mesCurto(S.meses[0]) + ' ✓ feito · ' : ''}Próximo aporte: <b>${C.brl(eu + ela)}</b> em ${C.mesCurto(mk)}${partes} · ${Cx.pctTexto(S.pct(i, mk))} do salário</div>`;
+      return `<div class="cx-prox">${feitoAgora ? C.mesCurto(S.meses[0]) + ' ✓ feito · ' : ''}Próximo depósito: <b>${C.brl(eu + ela)}</b> em ${C.mesCurto(mk)}${partes} · ${Cx.pctTexto(S.pct(i, mk))} do salário</div>`;
     }
-    return `<div class="cx-prox">${feitoAgora ? C.mesCurto(S.meses[0]) + ' ✓ feito · ' : ''}Sem aporte previsto nos próximos meses.</div>`;
+    return `<div class="cx-prox">${feitoAgora ? C.mesCurto(S.meses[0]) + ' ✓ feito · ' : ''}Sem depósito previsto nos próximos meses.</div>`;
   }
   function detalhe(C, S, i, Cx) {
     const { esc, brl } = C, mes0 = S.cur, alvo = S.alvoDe(i, S.alvo()), ana = S.analiseMeta(i), consumo = i.tipo === 'Consumo', saldoT = i.tipo === 'Saldo';
@@ -185,7 +185,7 @@
     const g = svgSaldo.ult, duo = g.duo;
     Graf_().cursor({ alvo: alvoEl, W, H: g.H, x0: g.l0, x1: W - g.r0, T: g.t0, B: g.b0, idx: (xs) => Math.max(0, Math.min(pts.length - 1, Math.round((xs - g.l0) / (W - g.l0 - g.r0) * (pts.length - 1)))),
       info: (k) => { const p = pts[k]; return { x: g.X(k), pts: duo ? [{ y: g.Y(p.v), cor: 'var(--cor)' }, { y: g.Y(p.eu), cor: 'var(--cor)' }] : [{ y: g.Y(p.v), cor: 'var(--cor)' }],
-        html: `<strong>${p.l}${p.proj ? ' (previsto)' : ''}</strong>${duo ? `<div>você<b>${C.brl(p.eu)}</b></div><div>Alice<b>${C.brl(p.ela)}</b></div>` : ''}<div>${duo ? 'total' : 'saldo'}<b>${C.brl(p.v)}</b></div>${p.proj && p.ap > 0.5 ? `<div>aporte do mês<b>${C.brl(p.ap)}</b></div>` : ''}${i.meta > 0 ? `<div>da meta<b>${Math.round(p.v / i.meta * 100)}%</b></div>` : ''}` }; } });
+        html: `<strong>${p.l}${p.proj ? ' (previsto)' : ''}</strong>${duo ? `<div>você<b>${C.brl(p.eu)}</b></div><div>Alice<b>${C.brl(p.ela)}</b></div>` : ''}<div>${duo ? 'total' : 'saldo'}<b>${C.brl(p.v)}</b></div>${p.proj && p.ap > 0.5 ? `<div>depósito do mês<b>${C.brl(p.ap)}</b></div>` : ''}${i.meta > 0 ? `<div>da meta<b>${Math.round(p.v / i.meta * 100)}%</b></div>` : ''}` }; } });
   }
   // pontos do gráfico: meses passados, hoje e os próximos até o alvo; v = o que a caixinha mostra, eu/ela = as partes
   function pontosSaldo(C, S, i) {
@@ -302,13 +302,13 @@
     const totP = doMes.reduce((a, r) => a + (r.prev || r.valor), 0), totF = doMes.filter((r) => r.feito).reduce((a, r) => a + r.valor, 0);
     const pctF = totP > 0 ? Math.min(100, totF / totP * 100) : (doMes.length && feitos === doMes.length ? 100 : 0);
     const pill = (k, tx, extra) => `<button class="${vis === k ? 'sel' : ''}" data-cx="ap:vis:${k}">${tx}${extra || ''}</button>`;
-    let h = `<div class="ap"><div class="ap-hero"><div><span class="rot">Aportes de ${C.mesCurto(cur)}</span><b class="ap-big"><span data-ppid="apf" data-ppn="${Math.round(totF * 100) / 100}">${brl(totF)}</span><small> de ${brl(totP)}</small></b></div>
+    let h = `<div class="ap"><div class="ap-hero"><div><span class="rot">Depósitos de ${C.mesCurto(cur)}</span><b class="ap-big"><span data-ppid="apf" data-ppn="${Math.round(totF * 100) / 100}">${brl(totF)}</span><small> de ${brl(totP)}</small></b></div>
       <div class="ap-cont ${doMes.length && feitos === doMes.length ? 'ok' : ''}">${feitos}/${doMes.length}<small>${feitos === doMes.length && doMes.length ? 'tudo feito' : 'feitos'}</small></div>
       <div class="ap-prog"><i ${'style="width:' + ppAnt('apb') + '%" data-ppid="apb" data-ppv="width:' + Math.round(pctF * 10) / 10 + '"'}></i></div></div>
       <div class="ap-pills">${pill('atual', 'Mês atual')}${pill('prox', 'Próximos', prox ? ` <em>${prox}</em>` : '')}${pill('hist', 'Histórico', atras ? ` <em class="ruim">${atras}</em>` : '')}</div>`;
     if (t.desf) h += `<div class="msg ap-desf"><span>${esc(t.desf.txt)}</span><button class="btn peq" data-cx="ap:desf">Desfazer</button></div>`;
     const sel = t.ap.map((r, n) => ({ r, n })).filter(({ r }) => (vis === 'atual' ? r.mes === cur : vis === 'prox' ? r.mes > cur : r.mes < cur));
-    if (!sel.length) h += `<p class="ap-vazio">${vis === 'atual' ? 'Nenhum aporte previsto neste mês.' : vis === 'prox' ? 'Nada previsto adiante.' : 'Sem aportes anteriores.'}</p>`;
+    if (!sel.length) h += `<p class="ap-vazio">${vis === 'atual' ? 'Nenhum depósito previsto neste mês.' : vis === 'prox' ? 'Nada previsto adiante.' : 'Sem depósitos anteriores.'}</p>`;
     else {
       const meses = [...new Set(sel.map(({ r }) => r.mes))].sort((a, b) => (vis === 'hist' ? b.localeCompare(a) : a.localeCompare(b)));
       meses.forEach((m) => {
@@ -463,11 +463,11 @@
     const Cx = X(), { esc } = C, rec = S.aportesRecentes(i);
     dialogo(C, `<form class="form" method="dialog"><h3>${esc(i.nome)} · saldo do app</h3><p class="det">${i.temSaldo ? 'Último: ' + brl2(C, i.saldo) + ' em ' + C.dataBR(i.saldoEm) + '. Pelas contas, hoje ≈ ' + brl2(C, i.hoje) + '.' : 'Digite o saldo que aparece no app do banco para esta caixinha.'}</p>
       <label>Saldo hoje (R$)<input name="v" inputmode="decimal" required value="${i.temSaldo ? txtNum(i.saldo) : ''}"></label>
-      ${rec.tem ? `<label>O aporte de ${rec.quando} (${brl2(C, rec.total)}) já aparece nesse saldo do app?<select name="ja"><option value="s">Sim, já está no saldo</option><option value="n">Não, ainda vai entrar (eu somo ao saldo)</option></select></label>` : ''}${botoes()}</form>`, (f) => {
+      ${rec.tem ? `<label>O depósito de ${rec.quando} (${brl2(C, rec.total)}) já aparece nesse saldo do app?<select name="ja"><option value="s">Sim, já está no saldo</option><option value="n">Não, ainda vai entrar (eu somo ao saldo)</option></select></label>` : ''}${botoes()}</form>`, (f) => {
       let v = ler(f.get('v'));
       if (!isFinite(v) || v < 0) { alert('Digite o saldo em reais, ex.: 1.234,56'); return false; }
       let obs = '';
-      if (rec.tem && f.get('ja') === 'n') { v += rec.total; obs = 'inclui ' + brl2(C, rec.total) + ' do aporte de ' + rec.quando + ' que ainda ia entrar'; }
+      if (rec.tem && f.get('ja') === 'n') { v += rec.total; obs = 'inclui ' + brl2(C, rec.total) + ' do depósito de ' + rec.quando + ' que ainda ia entrar'; }
       const conf = Cx.conferirSaldo(S, i, v), r = Cx.salvarSaldo(S, i, v, obs, conf.dif);
       let m = i.nome + ': ' + brl2(C, v) + ' salvo.';
       if (i.tipo === 'Saldo' && i.temSaldo) m += r.rendimento >= 0.01 ? ' Rendimento ' + brl2(C, r.rendimento) + ' entrou no livre (Outras entradas).' : (r.rendimento <= -0.01 ? ' Ficou ' + brl2(C, -r.rendimento) + ' abaixo do guardado: faltou registrar uma retirada?' : '');
@@ -476,7 +476,7 @@
     });
   }
   function dlgValor(C, S, i, titulo, nota, ok, fn) {
-    dialogo(C, `<form class="form" method="dialog"><h3>${C.esc(i.nome)}</h3><p class="det">Saldo hoje ${brl2(C, i.hoje)}${i.aporte[0] > 0.5 ? ' · aporte do mês ' + brl2(C, i.aporte[0]) + ' (continua previsto)' : ''}.<br>${C.esc(nota)}</p><label>${C.esc(titulo)}<input name="v" inputmode="decimal" required></label>${botoes(ok)}</form>`, (f) => {
+    dialogo(C, `<form class="form" method="dialog"><h3>${C.esc(i.nome)}</h3><p class="det">Saldo hoje ${brl2(C, i.hoje)}${i.aporte[0] > 0.5 ? ' · depósito do mês ' + brl2(C, i.aporte[0]) + ' (continua previsto)' : ''}.<br>${C.esc(nota)}</p><label>${C.esc(titulo)}<input name="v" inputmode="decimal" required></label>${botoes(ok)}</form>`, (f) => {
       const v = Math.round(ler(f.get('v')) * 100) / 100;
       if (!isFinite(v) || v === 0) { alert('Valor inválido.'); return false; }
       return fn(v);
@@ -510,7 +510,7 @@
       const modo = +f.get('dm'); let dv = 0;
       if (modo === 2) { dv = ler(f.get('dv')); if (!isFinite(dv) || dv <= 0 || dv > 100) { alert('Digite o % da renda dela, ex.: 10'); return false; } dv /= 100; }
       if (modo === 3) { dv = ler(f.get('dv')); if (!isFinite(dv) || dv <= 0) { alert('Digite quanto ela põe por mês, ex.: 600'); return false; } }
-      if (modo !== 0 && !f.get('dd')) { alert('Escolha desde que mês ela aporta.'); return false; }
+      if (modo !== 0 && !f.get('dd')) { alert('Escolha desde que mês ela deposita.'); return false; }
       Cx.salvarTipo(S, i, f.get('tipo')); Cx.salvarCustoVida(S, i, f.get('cv')); Cx.salvarEmergencia(S, i, f.get('em') === 'on'); Cx.salvarSoMinha(S, i, f.get('sm') === 'on'); Cx.salvarTaxa(S, i, tem, tx);
       if (tem && !o.rendimento) { Cx.definirTaxa(C.E.dados, 0); Cx.definirRendimento(C.E.dados, true); }        // taxa própria só vale com o rendimento ligado
       Cx.salvarDela(S, i, modo, dv, f.get('dd') || '');
@@ -559,7 +559,7 @@
       if (!isFinite(p) || p < 0 || p > 100) { alert('Digite o % do salário, ex.: 4 ou 4,5'); return false; }
       if (p > 0 && S.salario(mes) <= 0) { alert('Não achei salário na aba Renda até ' + Cx.rotuloMes(mes) + '.'); return false; }
       const ex = S.mesesParaCopiar(i, mes, p / 100); let extras = ex.meses;
-      if (extras.length && !confirm('Usar ' + Cx.pctTexto(p / 100) + ' também em ' + ex.rotulos + '?\n\nEsses meses repetiam o valor antigo (' + Cx.pctTexto(ex.pctAntigo) + ') ou já tinham aporte lançado com ele.\nCancelar = muda só ' + Cx.rotuloMes(mes) + '.')) extras = [];
+      if (extras.length && !confirm('Usar ' + Cx.pctTexto(p / 100) + ' também em ' + ex.rotulos + '?\n\nEsses meses repetiam o valor antigo (' + Cx.pctTexto(ex.pctAntigo) + ') ou já tinham depósito lançado com ele.\nCancelar = muda só ' + Cx.rotuloMes(mes) + '.')) extras = [];
       let m = Cx.salvarPct(S, i, mes, p / 100, extras);
       const S2 = X().carregar(C.E.dados, C.E.res.renda, C.E.hoje);
       if (S2.pctAcimaDoLimite(mes)) m += ' Atenção: a soma dos % (' + Cx.pctTexto(S2.pct(null, mes)) + ') passou do limite de ' + S2.op.limite + '%.';
@@ -604,8 +604,8 @@
   }
   function dlgDesativar(C, S, i) {
     const Cx = X(), mes = S.cur, rs = S.resumoDesativar(i, mes), jaFeitos = S.aportesJaFeitos(i, mes);
-    dialogo(C, `<form class="form" method="dialog"><h3>Desativar ${C.esc(i.nome)}</h3><p class="det">A partir de ${C.mesCurto(mes)}: tira os % e apaga ${rs.n} aporte(s) lançado(s) (${brl2(C, rs.soma)}). Meses anteriores ficam intactos. O saldo do app não some: reative quando quiser.</p>
-      ${jaFeitos.length ? '<p class="det">Estes aportes têm data até hoje e podem já ter sido feitos. Marque os que já foram (ficam lançados):</p>' + jaFeitos.map((x, n) => `<label style="display:flex;gap:8px;align-items:center"><input type="checkbox" name="m${n}" style="width:auto"> ${C.mesCurto(x.mes)} · ${brl2(C, x.valor)} em ${C.dataBR(x.d).slice(0, 5)}</label>`).join('') : ''}${botoes('Desativar')}</form>`, (f) => {
+    dialogo(C, `<form class="form" method="dialog"><h3>Desativar ${C.esc(i.nome)}</h3><p class="det">A partir de ${C.mesCurto(mes)}: tira os % e apaga ${rs.n} depósito(s) lançado(s) (${brl2(C, rs.soma)}). Meses anteriores ficam intactos. O saldo do app não some: reative quando quiser.</p>
+      ${jaFeitos.length ? '<p class="det">Estes depósitos têm data até hoje e podem já ter sido feitos. Marque os que já foram (ficam lançados):</p>' + jaFeitos.map((x, n) => `<label style="display:flex;gap:8px;align-items:center"><input type="checkbox" name="m${n}" style="width:auto"> ${C.mesCurto(x.mes)} · ${brl2(C, x.valor)} em ${C.dataBR(x.d).slice(0, 5)}</label>`).join('') : ''}${botoes('Desativar')}</form>`, (f) => {
       const manter = {}; jaFeitos.forEach((x, n) => { if (f.get('m' + n) === 'on') manter[x.mes] = true; });
       const m = Cx.desativar(S, i, mes, manter); T(C).sel = ''; msg(C, m); C.mudou();
     });
@@ -666,7 +666,7 @@
     if (a === 'pagos') { dlgPagos(C); return true; }
     const i = itemSel(C, S); if (!i) return false;
     if (a === 'saldo') dlgSaldo(C, S, i);
-    else if (a === 'avulso') dlgValor(C, S, i, 'Quanto você guardou a mais hoje? (R$)', 'Sai do livre e entra no saldo. Não conta como o aporte do mês.', 'Guardar', (v) => { if (v <= 0) { alert('Digite um valor positivo.'); return false; } Cx.guardarAvulso(S, i, v); msg(C, i.nome + ': guardou ' + brl2(C, v) + ' a mais (avulso).'); C.mudou(); });
+    else if (a === 'avulso') dlgValor(C, S, i, 'Quanto você guardou a mais hoje? (R$)', 'Sai do livre e entra no saldo. Não conta como o depósito do mês.', 'Guardar', (v) => { if (v <= 0) { alert('Digite um valor positivo.'); return false; } Cx.guardarAvulso(S, i, v); msg(C, i.nome + ': guardou ' + brl2(C, v) + ' a mais (avulso).'); C.mudou(); });
     else if (a === 'moversaldo') dlgValor(C, S, i, 'Quanto você guardou? (tirou = negativo)', 'Continua no livre: só muda o “na conta”.', 'Salvar', (v) => { Cx.moverSaldo(S, i, v); msg(C, i.nome + ': ' + (v > 0 ? 'guardou ' : 'tirou ') + brl2(C, Math.abs(v)) + '.'); C.mudou(); });
     else if (a === 'meta') dlgMeta(C, S, i);
     else if (a === 'ajustes') dlgAjustes(C, S, i);

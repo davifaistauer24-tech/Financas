@@ -9,7 +9,7 @@
   const CHAVE_DIR = 'financas.direita', CHAVE_DIR2 = 'financas.baixo';
   // v0.62 · gráficos do Hoje num seletor só, embaixo do Ritmo e na largura toda. Pareto virou a linha de 80% do Grupos;
   // Na conta abre tocando no cartão Gasto do mês; Notas do mês foram para o Extrato
-  const GRAF = [['grupos', 'Grupos'], ['fluxo', 'Fluxo'], ['calor', 'Calor'], ['proj', '12 meses'], ['parcelas', 'Parcelas'], ['plano', 'Plano futuro'], ['carteira', 'Carteira'], ['saude', 'Saúde'], ['marcos', 'Marcos'], ['mc', 'Monte Carlo'], ['risco', 'Risco']];
+  const GRAF = [['grupos', 'Grupos'], ['fluxo', 'Fluxo'], ['calor', 'Calor'], ['proj', '12 meses'], ['parcelas', 'Parcelas'], ['plano', 'Previsto'], ['carteira', 'Carteira'], ['saude', 'Saúde'], ['marcos', 'Marcos'], ['mc', 'Monte Carlo'], ['risco', 'Risco']];
   const GRAF_K = GRAF.map((x) => x[0]);
   const MESES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
   // formas de pagamento vêm dos cartões e contas configurados (Cartoes.formas); item 36: sem BTG/Nubank fixos aqui
@@ -145,7 +145,7 @@
       } catch (e) { console.error(e); }
       try {                                                   // Virada: plano do mês congela sozinho (dia 7) e o mês anterior fecha
         const vr = Virada.aoAtualizar(E.dados, E.res, E.hoje, TelaVirada.agoraISO());
-        if (vr.mudou) { if (vr.plano) Auto.log(E.dados, 'Plano do mês congelado'); if (vr.fechamento && vr.fechamento.mudou) Auto.log(E.dados, 'Fechamentos atualizados'); salvarEEnviar('auto'); }
+        if (vr.mudou) { if (vr.plano) Auto.log(E.dados, 'Orçamento do mês congelado'); if (vr.fechamento && vr.fechamento.mudou) Auto.log(E.dados, 'Fechamentos atualizados'); salvarEEnviar('auto'); }
         if (vr.fechamento && vr.fechamento.resumo) E.viradaResumo = vr.fechamento;
       } catch (e) { console.error(e); }
       try { E.proj = Projecao.calcular(E.dados, E.res); } catch (e) { console.error(e); E.proj = null; }
@@ -396,7 +396,7 @@
   ];
   const RAIZES = ['painel', 'lancamentos', 'planejar', 'patrimonio', 'analises', 'mais', 'config'];
   const TITULOS = { painel: 'Hoje', lancamentos: 'Extrato', planejar: 'Planejar', patrimonio: 'Patrimônio', analises: 'Análises', mais: 'Mais', config: 'Configurações',
-    plano: 'Plano do mês', cartoes: 'Cartões e conta', caixinhas: 'Caixinhas', virada: 'Virada do mês', assin: 'Assinaturas', parcelas: 'Parcelas', planej: 'Gastos planejados', acertos: 'Acertos e entradas', desejos: 'Desejos',
+    plano: 'Orçamento do mês', cartoes: 'Cartões e conta', caixinhas: 'Caixinhas', virada: 'Virada do mês', assin: 'Assinaturas', parcelas: 'Parcelas', planej: 'Gastos programados', acertos: 'Acertos e entradas', desejos: 'Desejos',
     carteira: 'Carteira', aporte: 'Aporte do mês', corr: 'Correlação', saude: 'Saúde financeira', liberdade: 'Liberdade financeira',
     mensal: 'Painel mensal', fluxo: 'Fluxo do dinheiro', calor: 'Mapa de calor', estrat: 'Para onde vai o dinheiro', regras: 'Grupos e regras', prev: 'Previsão do mês', proj: 'Projeção de 12 meses', cv: 'Custo de vida', inicio: 'Pendências', quadro: 'Quadro' };
   const secaoDe = (a) => { const s = SECOES.find((x) => x.telas.includes(a)); return s ? s.k : 'mais'; };
@@ -421,9 +421,9 @@
   const seguro = (f, padrao) => { try { const v = f(); return v === undefined || v === null ? padrao : v; } catch (e) { return padrao; } };
   function linhasHub(k) {
     const R = E.res, D = E.dados, mh = E.hoje.slice(0, 7);
-    const plano = () => seguro(() => { const o = R.orcamento(mh); return o.congelado ? { v: pct(o.total / o.totalPlano), s: 'gasto ' + brl(o.total) + ' de ' + brl(o.totalPlano) } : { v: '', s: 'sem plano congelado neste mês' }; }, { v: '', s: '' });
+    const plano = () => seguro(() => { const o = R.orcamento(mh); return o.congelado ? { v: pct(o.total / o.totalPlano), s: 'gasto ' + brl(o.total) + ' de ' + brl(o.totalPlano) } : { v: '', s: 'sem orçamento congelado neste mês' }; }, { v: '', s: '' });
     const cart = () => seguro(() => { const S = R.cartoes; if (!S) return { v: '', s: 'pagar e conferir' }; const ab = S.cartoes.reduce((s, c) => s + Cartoes.resumo(S, c).aberto, 0); return { v: ab >= 0.005 ? brl(ab) : 'em dia', s: ab >= 0.005 ? 'em aberto nos cartões' : 'nada em aberto', ruim: ab >= 0.005 }; }, { v: '', s: '' });
-    const cx = () => seguro(() => { const S = Caixinhas.carregar(D, R.renda, E.hoje); return { v: brl(S.hojeDe(null)), s: S.itens.length + ' caixinhas · saldo de hoje' }; }, { v: '', s: 'saldo, metas e aportes' });
+    const cx = () => seguro(() => { const S = Caixinhas.carregar(D, R.renda, E.hoje); return { v: brl(S.hojeDe(null)), s: S.itens.length + ' caixinhas · saldo de hoje' }; }, { v: '', s: 'saldo, metas e depósitos' });
     const ass = () => seguro(() => { const V = Auto.visaoMes(D, mh, E.hoje); return { v: brl(V.total), s: V.nAtivas + ' ativas · cobranças do mês' }; }, { v: '', s: '' });
     const par = () => seguro(() => { const S = R.cartoes || Cartoes.carregar(D, E.hoje); if (!S) return { v: '', s: 'compras parceladas' }; const n = Cartoes.parcelas(S).length, f = Cartoes.faltaParcelas(S); return { v: f >= 0.5 ? brl(f) : '', s: n ? n + (n === 1 ? ' compra · falta pagar' : ' compras · falta pagar') : 'nenhuma em andamento' }; }, { v: '', s: 'compras parceladas' });
     const pla = () => seguro(() => { const n = Auto.lista(D).filter((x) => x.ativo).length; return { v: n ? String(n) : '', s: 'dentista, IPVA, presentes, viagens' }; }, { v: '', s: '' });
@@ -778,7 +778,7 @@
     }).join('');
     const T = seguro(() => Tendencia.calcular(E.dados, R, E.hoje, mesFim), null), C = T && T.cartoes;
     const stat = (c, d) => (c ? `<div class="ost"><span>${esc(c.rot)}${info(String(d || '').replace(/\n/g, '. ').replace(/\.\. /g, '. '))}</span><b>${esc(c.val)}<small> ${esc(c.un || '')}</small></b></div>` : '');
-    const estado = o.congelado ? `plano congelado · ${pct(o.total / o.totalPlano)} usado` : 'sem plano congelado';
+    const estado = o.congelado ? `orçamento congelado · ${pct(o.total / o.totalPlano)} usado` : 'sem orçamento congelado';
     return `<section class="painel orc"><div class="orc-cab"><div><h2>Orçamento ${info('Cada coluna é um mês: o quanto da renda foi para fixos, essencial, escolha e o que a caixinha pagou; em cima, mais claro, o que foi guardado (caixinhas e investimento). O traço é a renda do mês. Toque num mês para ver as linhas do plano.')}</h2><div class="sub">${esc(nomeSel)} · ${esc(estado)}</div></div>
       <div class="orc-stats">${C ? stat(C.gasto, T.dicas.gasto) + stat(C.rig, T.dicas.rig) + stat(C.dias, T.dicas.dias) : ''}</div></div>
       <div class="orc-corpo"><div class="orc-graf"><div class="orc-cols" style="--n:${dados.length}">${dados.map((d, i) => col(d, i)).join('')}</div>
@@ -808,12 +808,12 @@
     try { return Tendencia.html(Tendencia.calcular(E.dados, E.res, E.hoje, E.mes), E.tendSel); } catch (e) { return ''; }
   }
   function textoPlano(o) {
-    if (!o.congelado) return 'Sem plano congelado neste mês · gasto ' + brl(o.total);
+    if (!o.congelado) return 'Sem orçamento congelado neste mês · gasto ' + brl(o.total);
     const fora = o.linhas.filter((l) => l.plano && l.gastei > l.plano + 0.5).map((l) => l.linha);
-    return 'Plano do mês: gasto ' + nf0.format(Math.round(o.total)) + ' de ' + nf0.format(Math.round(o.totalPlano)) + ' (' + pct(o.total / o.totalPlano) + ') · ' + (fora.length ? 'passou: ' + fora.join(', ') : 'tudo dentro');
+    return 'Orçamento do mês: gasto ' + nf0.format(Math.round(o.total)) + ' de ' + nf0.format(Math.round(o.totalPlano)) + ' (' + pct(o.total / o.totalPlano) + ') · ' + (fora.length ? 'passou: ' + fora.join(', ') : 'tudo dentro');
   }
   function tabelaOrcamento(o) {
-    let h = '<div class="rolar" style="margin-top:8px"><table><thead><tr><th>Linha</th><th>Plano %</th><th>Devo gastar</th><th>Gastei</th><th>Utilizado</th><th>% da renda</th></tr></thead><tbody>';
+    let h = '<div class="rolar" style="margin-top:8px"><table><thead><tr><th>Linha</th><th>Orçamento %</th><th>Devo gastar</th><th>Gastei</th><th>Utilizado</th><th>% da renda</th></tr></thead><tbody>';
     o.linhas.forEach((l) => {
       const u = l.plano ? l.gastei / l.plano : null;
       h += `<tr><td>${l.linha}</td><td>${l.pct !== null ? nf1.format(l.pct) + '%' : '—'}</td><td>${l.plano !== null ? brl(l.plano) : '—'}</td><td>${brl(l.gastei)}</td>
@@ -1401,7 +1401,7 @@
       const lin = ms.filter((m) => gs[m] !== undefined || rc[m] !== undefined), mx = Math.max(1, ...lin.map((m) => Math.max(gs[m] || 0, rc[m] || 0)));
       if (lin.length) h += `<details class="painel mm-ext"${abre}><summary><h2>Gastos e receitas · ${s1 ? '1º' : '2º'} semestre de ${a}</h2></summary><div class="rolar"><table><tr><th>Mês</th><th>Gasto</th><th>Receita</th><th></th></tr>${lin.map((m) => `<tr><td>${mesCurto(m)}</td><td>${brl(gs[m] || 0)}</td><td>${brl(rc[m] || 0)}</td><td style="min-width:120px"><div style="height:6px;background:var(--gasto,var(--ruim));width:${(100 * (gs[m] || 0) / mx).toFixed(1)}%"></div><div style="height:6px;margin-top:2px;background:var(--bom);width:${(100 * (rc[m] || 0) / mx).toFixed(1)}%"></div></td></tr>`).join('')}</table></div></details>`; }
     // plano futuro
-    h += `<details class="painel mm-ext"${abre}><summary><h2>Plano futuro (ainda não lançado)</h2></summary><div class="rolar"><table><tr><th>Mês</th><th>Investir previsto</th><th>Caixinhas previstas</th><th>% caixinhas</th></tr>`;
+    h += `<details class="painel mm-ext"${abre}><summary><h2>Previsto dos próximos meses (ainda não lançado)</h2></summary><div class="rolar"><table><tr><th>Mês</th><th>Investir previsto</th><th>Caixinhas previstas</th><th>% caixinhas</th></tr>`;
     Object.keys(R.plano).sort().forEach((k) => {
       const p = R.plano[k];
       h += `<tr><td>${mesCurto(k)}</td><td>${brl(p.inv)}</td><td title="${esc(p.cxLista.map((c) => c.nome + ' ' + brl(c.valor)).join(', '))}">${brl(p.cx)}</td><td>${pct(p.pct)}</td></tr>`;
@@ -1775,16 +1775,16 @@
     const its = Auto.lista(E.dados), mes0 = E.hoje.slice(0, 7);
     const prox = (it) => { for (let k = 0; k <= 36; k++) { const m = Motor.somaMes(mes0, k), v = Auto.valorMes(E.dados, it, m).valor; if (v > 0) return { m, v }; } return null; };
     const linha = (it) => { const p = prox(it); return `<div class="item" data-plan="${it.id}"><div class="d"><div>${esc(it.nome)}${it.ativo ? '' : '<span class="etq">inativo</span>'}${it.lancar ? `<span class="etq">lança · ${it.lancar}</span>` : ''}${it.caixinha ? `<span class="etq">${esc(it.caixinha)} paga</span>` : ''}</div><div>${esc(descPlan(it))}${p ? ' · próximo ' + mesBR(p.m) : ''}</div></div><div class="v">${brl2(it.valor)}</div></div>`; };
-    return `<section class="painel"><h2>Gastos planejados</h2><p>Itens com "Lançar" viram provisões (<code>planejado: N</code>) nos próximos 12 meses, sozinhas a cada recálculo. Com caixinha que paga, o dinheiro sai dos aportes dela e nada é lançado.</p>
-      <div class="lista" style="padding:0 4px">${its.length ? its.map(linha).join('') : '<div class="det" style="padding:8px 0">Nenhum planejado.</div>'}</div>
-      <div class="seg" style="margin-top:8px"><button class="btn pri" id="btPlanNovo">+ Novo planejado</button></div></section>`;
+    return `<section class="painel"><h2>Gastos programados</h2><p>Itens com "Lançar" viram provisões (<code>planejado: N</code>) nos próximos 12 meses, sozinhas a cada recálculo. Com caixinha que paga, o dinheiro sai dos aportes dela e nada é lançado.</p>
+      <div class="lista" style="padding:0 4px">${its.length ? its.map(linha).join('') : '<div class="det" style="padding:8px 0">Nenhum gasto programado.</div>'}</div>
+      <div class="seg" style="margin-top:8px"><button class="btn pri" id="btPlanNovo">+ Novo gasto programado</button></div></section>`;
   }
   function abrirPlanejado(id) {
     const novo = id === null, d = $('#dlg'); d.className = '';
     const it = novo ? { id: 0, nome: '', tipo: 'Recorrente', valor: '', cada: 6, ini: E.hoje.slice(0, 7), fim: '', grupo: '', caixinha: '', reajuste: 0, palavra: '', ativo: true, obs: '', lancar: 'Essencial', dia: 0 } : Auto.lista(E.dados).find((x) => x.id === id);
     if (!it) return;
     const caixas = [...new Set([...(E.dados.caixinhas || []).map((x) => x.nome || x.caixinha).filter(Boolean), it.caixinha].filter(Boolean))];
-    d.innerHTML = `<form class="form" id="fmPlan"><h3>${novo ? 'Novo planejado' : 'Editar planejado'}</h3>
+    d.innerHTML = `<form class="form" id="fmPlan"><h3>${novo ? 'Novo gasto programado' : 'Editar gasto programado'}</h3>
       <label>Nome<input name="nome" required value="${esc(it.nome)}"></label>
       <div class="lado"><label>Tipo<select name="tipo">${Auto.TIPOS.map((t) => `<option${t === it.tipo ? ' selected' : ''}>${t}</option>`).join('')}</select></label>
       <label>Valor (R$)<input name="valor" inputmode="decimal" required value="${it.valor === '' ? '' : String(it.valor).replace('.', ',')}"></label></div>

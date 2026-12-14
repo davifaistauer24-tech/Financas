@@ -342,7 +342,7 @@
   // Log (aba Log da planilha): o que o app fez sozinho. Guarda os 300 últimos.
   function log(dados, txt) { const d = new Date(); (dados.log = dados.log || []).unshift({ em: new Date(d - d.getTimezoneOffset() * 6e4).toISOString().slice(0, 16), txt: String(txt) }); if (dados.log.length > 300) dados.log.length = 300; }
   function guardarSemResposta(dados, desc, v, d) {
-    log(dados, 'Gasto planejado tirado sem resposta: ' + desc + ' R$ ' + (Math.round(v * 100) / 100).toFixed(2).replace('.', ',') + ' (' + d + ')');
+    log(dados, 'Gasto programado tirado sem resposta: ' + desc + ' R$ ' + (Math.round(v * 100) / 100).toFixed(2).replace('.', ',') + ' (' + d + ')');
     const item = { desc: String(desc).slice(0, 24).replace(/[|;]/g, ' '), valor: Math.round(v * 100) / 100, data: d };
     dados.provSemResposta = [item].concat(dados.provSemResposta || []).slice(0, 10);
   }
@@ -351,9 +351,9 @@
     if (dif > -1 || !(dados.provSemResposta || []).length) return '';
     const lim = somaDias(hoje, -60), L = dados.provSemResposta.filter((x) => x.data >= lim);
     const f = (x) => x.desc + ' R$ ' + x.valor.toFixed(2).replace('.', ',') + ' (' + x.data.slice(8) + '/' + x.data.slice(5, 7) + ')';
-    for (const x of L) if (Math.abs(Math.abs(dif) - x.valor) <= 1) return ' Pode ser: ' + f(x) + ', gasto planejado tirado por falta de resposta. Se foi gasto, lance no Novo gasto.';
+    for (const x of L) if (Math.abs(Math.abs(dif) - x.valor) <= 1) return ' Pode ser: ' + f(x) + ', gasto programado tirado por falta de resposta. Se foi gasto, lance no Novo gasto.';
     const soma = L.reduce((s, x) => s + x.valor, 0);
-    if (soma > 0 && Math.abs(Math.abs(dif) - soma) <= 1) return ' Pode ser: ' + L.map(f).join(', ') + ', gastos planejados tirados por falta de resposta.';
+    if (soma > 0 && Math.abs(Math.abs(dif) - soma) <= 1) return ' Pode ser: ' + L.map(f).join(', ') + ', gastos programados tirados por falta de resposta.';
     return '';
   }
 

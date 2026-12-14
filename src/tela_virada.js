@@ -38,7 +38,7 @@
     sobra: sv('<path d="M12 3v18M16.5 7.5c0-1.7-2-3-4.5-3s-4.5 1.3-4.5 3.2c0 4.3 9 2.2 9 6.6 0 1.900-2 3.200-4.500 3.200s-4.500-1.300-4.500-3"/>'),
     ritmo: sv('<path d="M4 17a8 8 0 1 1 16 0"/><path d="M12 17l4-5"/><circle cx="12" cy="17" r="1" fill="currentColor"/>'),
   };
-  const CURTO = { conta: 'Conta', provis: 'Planejados', fatura: 'Fatura', saldos: 'Caixinhas', aportes: 'Depósitos', invest: 'Investimento', salario: 'Salário', fech: 'Fechamento', assin: 'Assinaturas', sobra: 'Divisão da renda', plano: 'Orçamento', ritmo: 'Ritmo' };
+  const CURTO = { conta: 'Conta', provis: 'Programados', fatura: 'Fatura', saldos: 'Caixinhas', aportes: 'Depósitos', invest: 'Investimento', salario: 'Salário', fech: 'Fechamento', assin: 'Assinaturas', sobra: 'Divisão da renda', plano: 'Orçamento', ritmo: 'Ritmo' };
   // cada tópico leva para onde se resolve: ir = tela do app, vir = ação desta tela
   // item 34: os depósitos levam para Caixinhas › Depósitos, o investimento para o Aporte do mês (carteira) e o % para Caixinhas › Divisão da renda
   const LINK = { conta: ['ir', 'cartoes'], fatura: ['ir', 'cartoes'], saldos: ['ir', 'caixinhas'], aportes: ['vir', 'cx:aportes'], invest: ['ir', 'aporte'], assin: ['ir', 'assin'], sobra: ['vir', 'cx:planejar'], plano: ['ir', 'plano'], provis: ['vir', 'provis'], salario: ['vir', 'renda'], ritmo: ['vir', 'ritmo'], fech: ['vir', 'aba:fech'] };

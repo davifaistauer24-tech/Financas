@@ -126,7 +126,7 @@
   function planoEstadoCurto(dados, mes, hoje) {
     const e = planoEstado(dados, mes, hoje);
     if (e === 'rascunho') return 'rascunho';
-    if (e === 'semplano') return 'sem plano';
+    if (e === 'semplano') return 'sem orçamento';
     const i = planoInfo(dados, mes); return 'congelado ' + ddmm((i.primeiro || '').slice(0, 10) || mes + '-01');
   }
   // Congela (ou, dentro do prazo, atualiza) com os valores de agora. como = "manual" | "automático" | "ajuste"

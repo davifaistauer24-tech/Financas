@@ -225,7 +225,7 @@
       plan = provisaoPelaDescricao(dados, desc, f.data);
       if (!plan) {
         const c = provisaoCandidata(dados, preparar(dados), desc, f.data, valor, obs);
-        if (c && confirmar('Este gasto é o planejado "' + c.nome + '" (' + brl(c.valor) + ' em ' + ddmm(c.data) + ')?\n\nOK: a provisão sai e o gasto conta como realizado.')) plan = c;
+        if (c && confirmar('Este gasto é o programado "' + c.nome + '" (' + brl(c.valor) + ' em ' + ddmm(c.data) + ')?\n\nOK: a provisão sai e o gasto conta como realizado.')) plan = c;
       }
       if (plan) obs = (obs ? obs + '; ' : '') + 'planejado #' + plan.id;
     }

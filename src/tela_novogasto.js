@@ -196,9 +196,9 @@
       const [tit, ...resto] = m.split('\n\n'), txt = resto.join('\n\n');
       const bt = /^Valor negativo/.test(m) ? [{ v: false, t: 'Voltar' }, { v: true, t: 'Gravar negativo', tipo: 'pri' }]
         : /^A assinatura/.test(m) ? [{ v: false, t: 'Voltar' }, { v: true, t: 'Lançar mesmo assim', tipo: 'pri' }]
-        : /planejado/.test(m) ? [{ v: false, t: 'Não, é outro gasto' }, { v: true, t: 'Sim, é o planejado', tipo: 'pri' }]
+        : /programado/.test(m) ? [{ v: false, t: 'Não, é outro gasto' }, { v: true, t: 'Sim, é o programado', tipo: 'pri' }]
         : [{ v: false, t: 'Não' }, { v: true, t: 'Sim', tipo: 'pri' }];
-      const txt2 = /planejado/.test(m) ? 'Se for, a provisão sai e o gasto conta como realizado.' : txt;
+      const txt2 = /programado/.test(m) ? 'Se for, a provisão sai e o gasto conta como realizado.' : txt;
       return root.Pergunta.escolher({ titulo: tit, texto: txt2, botoes: bt, fechar: false }).then((v) => !!v);
     }
     function depois(r) {

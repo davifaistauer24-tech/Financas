@@ -78,7 +78,7 @@
   // Colunas empilhadas: o que já está decidido guardar (investir + cada caixinha) nos próximos meses.
   function plano(C) {
     const R = C.E.res, esc = C.esc, ks = Object.keys(R.plano).sort();
-    if (!ks.length) return vazio(C, 'Plano futuro', 'Nada previsto para os próximos meses.');
+    if (!ks.length) return vazio(C, 'Previsto dos próximos meses', 'Nada previsto para os próximos meses.');
     const nomes = []; ks.forEach((k) => R.plano[k].cxLista.forEach((c) => { if (!nomes.includes(c.nome)) nomes.push(c.nome); }));
     const tot = (k) => R.plano[k].inv + R.plano[k].cx, max = Math.max(1, ...ks.map(tot));
     const somaInv = ks.reduce((s, k) => s + R.plano[k].inv, 0), somaCx = ks.reduce((s, k) => s + R.plano[k].cx, 0);
@@ -92,7 +92,7 @@
       return `<div class="pf-col" style="--i:${i}" data-tip="${esc(tip)}"><b class="pf-v">${t > 0.5 ? kc(t) : ''}</b><div class="pf-area"><div class="pf-pilha" style="height:${(t / max * 100).toFixed(1)}%">${s}</div></div><span>${C.MESES[+k.slice(5) - 1].slice(0, 3)}${k.slice(5) === '01' ? '<small>' + k.slice(2, 4) + '</small>' : ''}</span></div>`;
     };
     const leg = `<span><i style="background:var(--bom)"></i>Investir</span>` + nomes.map((n, i) => `<span><i style="background:${cor(i + 1)}"></i>${esc(n)}</span>`).join('');
-    return `<div class="ex-cab"><div><h2>Plano futuro ${info(C, 'O que você já decidiu guardar nos próximos meses e ainda não lançou: % de investir da aba Renda e % de cada caixinha. Quando você lança o aporte, o previsto vira real e sai daqui.')}</h2><div class="sub">guardado previsto · ${ks.length} meses</div></div><div class="ex-num"><b>${C.brl(somaInv + somaCx)}</b><small>no total</small></div></div>
+    return `<div class="ex-cab"><div><h2>Previsto dos próximos meses ${info(C, 'O que você já decidiu guardar nos próximos meses e ainda não lançou: % de investir da aba Renda e % de cada caixinha. Quando você lança o aporte, o previsto vira real e sai daqui.')}</h2><div class="sub">guardado previsto · ${ks.length} meses</div></div><div class="ex-num"><b>${C.brl(somaInv + somaCx)}</b><small>no total</small></div></div>
       <div class="ex-chips"><span><i style="background:var(--bom)"></i>investir <b>${C.brl(somaInv)}</b></span><span><i style="background:${nomes.length > 1 ? `linear-gradient(90deg,${nomes.map((_, i) => cor(i + 1)).join(',')})` : cor(1)}"></i>caixinhas <b>${C.brl(somaCx)}</b></span></div>
       <div class="pf-bars" style="--n:${ks.length}">${ks.map(col).join('')}</div><div class="orc-leg">${leg}</div>`;
   }

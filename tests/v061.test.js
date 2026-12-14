@@ -35,7 +35,7 @@ test('lista: sem a aba Planejados, sem o botão de gasto, com o aporte do mês n
   assert.doesNotMatch(h, /Planejados/);
   assert.doesNotMatch(h, /Gasto pago por caixinha/);
   assert.doesNotMatch(h, /Importe o Gastos/);
-  assert.match(h, /Aporte de dez\/26: <b>R\$ 420<\/b> de R\$ 582 · 2 de 3 feitos/);
+  assert.match(h, /Depósito de dez\/26: <b>R\$ 420<\/b> de R\$ 582 · 2 de 3 feitos/);
   assert.doesNotMatch(h, /class="cx-ap"/, 'o cartão não repete o aporte');
 });
 
@@ -44,7 +44,7 @@ test('detalhe abre numa tela própria, com Mais e uma linha de próximo aporte',
   assert.match(h, /‹ Caixinhas/);
   assert.match(h, /data-cx="mais"/);
   assert.doesNotMatch(h, /data-cx="sobe"|data-cx="desce"|class="cx-grade"/);
-  assert.match(h, /Próximo aporte: <b>R\$ 420<\/b> em jan\/27 \(você R\$ 270 · Alice R\$ 150\)/);
+  assert.match(h, /Próximo depósito: <b>R\$ 420<\/b> em jan\/27 \(você R\$ 270 · Alice R\$ 150\)/);
   TC.acao(C, 'sel:'); assert.match(TC.tela(C), /class="cx-grade"/, 'a volta mostra a lista');
 });
 

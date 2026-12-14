@@ -28,13 +28,13 @@
     const E = C.E, esc = C.esc; if (!E.res) return '';
     inicia(C);
     const V = Vi(), p = V.planoDoMes(E.dados, E.res, st.mes, { ess: ler(st.ess), esc: ler(st.esc), sob: ler(st.sob), editouEsc: false });
-    const est = V.planoEstado(E.dados, st.mes, E.hoje), chip = { rascunho: 'rascunho', ajustavel: 'congelado', travado: 'travado', semplano: 'sem plano' }[est];
+    const est = V.planoEstado(E.dados, st.mes, E.hoje), chip = { rascunho: 'rascunho', ajustavel: 'congelado', travado: 'travado', semplano: 'sem orçamento' }[est];
     const ehHoje = st.mes === E.hoje.slice(0, 7);
     let h = `<div class="sl pm"><a href="#" class="so-mobile" data-ir="mais">‹ Mais</a>
-      <div class="pq-cab"><h1 class="sl-t">Plano do mês<span class="pq-chip ${est}">${chip}</span></h1>
+      <div class="pq-cab"><h1 class="sl-t">Orçamento do mês<span class="pq-chip ${est}">${chip}</span></h1>
       <div class="pq-mes"><button data-pl="mes:-1" aria-label="Mês anterior">‹</button><button data-pl="mes:0" class="pq-nome" title="Voltar ao mês atual">${esc(C.nomeMes ? C.nomeMes(st.mes) : st.mes)}</button><button data-pl="mes:1" aria-label="Próximo mês">›</button></div></div>`;
     if (st.msg) h += `<div class="pq-msg">${esc(st.msg)}</div>`;
-    if (!p) return h + '<p>Sem renda neste mês: lance o salário para montar o plano.</p></div>';
+    if (!p) return h + '<p>Sem renda neste mês: lance o salário para montar o orçamento.</p></div>';
     const ed = est === 'rascunho' || est === 'ajustavel';
     const inp = (k) => `<span class="pq-in"><input inputmode="decimal" data-moeda="nao" data-plin="${k}" value="${esc(nf1.format(+st[k] || 0).replace('.', ''))}"${ed ? '' : ' disabled'} aria-label="Percentual"><i>%</i></span>`;
     const totPct = p.pct.slice(1).reduce((a, b) => a + b, 0), totRs = p.rs.slice(1).reduce((a, b) => a + b, 0);
@@ -48,7 +48,7 @@
     h += `<div class="pq-grade"><section class="pq-card pq-plano"><div class="pq-barra">${barra}</div><div class="pq-lin">${linhas}</div>
       <div class="pq-tot"><span>Total</span><span>${nf1.format(totPct)}%</span><b>${rs(totRs)}</b></div>
       <p class="pq-nota">Base ${rs(p.base)} (renda ${rs(p.renda)}). Essencial + Escolha + Sobra = ${nf1.format(p.pct[4] + p.pct[5] + p.pct[6])}%: o que Investir, Caixinhas e Fixos deixam.</p>
-      ${ed ? `<div class="pq-acoes"><button class="btn pri" data-pl="salvar">${est === 'rascunho' ? 'Salvar rascunho' : 'Salvar no congelado'}</button>${est === 'rascunho' && ehHoje ? '<button class="btn" data-pl="congelar">Congelar agora</button>' : ''}</div>` : '<p class="pq-nota">Plano travado: não dá mais para ajustar este mês.</p>'}</section>
+      ${ed ? `<div class="pq-acoes"><button class="btn pri" data-pl="salvar">${est === 'rascunho' ? 'Salvar rascunho' : 'Salvar no congelado'}</button>${est === 'rascunho' && ehHoje ? '<button class="btn" data-pl="congelar">Congelar agora</button>' : ''}</div>` : '<p class="pq-nota">Orçamento travado: não dá mais para ajustar este mês.</p>'}</section>
       <div class="pq-lado"><section class="pq-card"><h3>Congelamento</h3><div class="pq-dias"><label>Congela no dia<input inputmode="numeric" data-moeda="nao" data-plin="d1" value="${esc(st.d1)}"></label><label>Ajusta até o dia<input inputmode="numeric" data-moeda="nao" data-plin="d2" value="${esc(st.d2)}"></label><button class="btn" data-pl="dias">Salvar</button></div></section>
       ${indicadores(C)}</div></div>`;
     return h + '</div>';
@@ -92,7 +92,7 @@
       const est = V.planoEstado(D, st.mes, E.hoje);
       if (est === 'ajustavel') V.planoCongelar(D, E.res, st.mes, 'ajuste', E.hoje);
       else if (est === 'rascunho' && v === 'congelar') V.planoCongelar(D, E.res, st.mes, 'manual', E.hoje);
-      st.msg = 'Plano salvo.'; st.ess = ''; st.carregado = ''; C.mudou(); return true;
+      st.msg = 'Orçamento salvo.'; st.ess = ''; st.carregado = ''; C.mudou(); return true;
     }
     return false;
   }
