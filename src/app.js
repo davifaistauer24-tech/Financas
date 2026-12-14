@@ -1320,7 +1320,7 @@
     const c = configSupa();
     let h = '<div class="config">';
     h += `<section class="painel"><h2>Dados</h2>${E.dados && E.dados.gastos.length ? `<p>${E.dados.gastos.length} gastos e ${E.dados.renda.length} rendas${E.dados.importadoEm ? ' · importado em ' + dataBR(E.dados.importadoEm.slice(0, 10)) : ''}.</p>` : '<p>Nenhum dado ainda.</p>'}
-      <div class="seg"><button class="btn pri" id="btImportar">Importar Gastos.xlsm</button><button class="btn" id="btBackup">Baixar backup (.json)</button><button class="btn" id="btExportarCsv" title="CSV de cada aba, num .zip, para gravar de volta no Gastos.xlsm">Exportar para a planilha</button><button class="btn" id="btRestaurar">Restaurar backup</button></div>
+      <div class="seg"><button class="btn pri" id="btImportar">Importar Gastos.xlsm</button><button class="btn" id="btBackup">Baixar backup (.json)</button><button class="btn" id="btExportarCsv" title="CSV de cada aba, num .zip, para gravar de volta no Gastos.xlsm">Exportar para a planilha</button><button class="btn" id="btRestaurar">Restaurar backup</button><button class="btn" id="btDiag" data-tip="Arquivo com o que explica o saldo das caixinhas (sem números de cartão ou conta), para mandar ao Claude">Gerar diagnóstico</button></div>
       <p>Importar substitui todos os dados do app pelos da planilha.</p>
       <p class="det" id="impStatus" style="font-weight:600">${esc(E.impStatus || '')}</p>
 
@@ -1530,6 +1530,31 @@
     const a = document.createElement('a');
     a.href = URL.createObjectURL(blob); a.download = 'financas-backup-' + E.hoje + '.json'; a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+  }
+  // Config → Gerar diagnóstico: mostra de onde vem o saldo de cada caixinha e baixa/copia o JSON para mandar ao Claude
+  function abrirDiagnostico() {
+    if (!E.dados || !E.res) { alert('Sem dados para o diagnóstico.'); return; }
+    let r;
+    try {
+      r = Diagnostico.gerar({ dados: E.dados, res: E.res, hoje: E.hoje, versao: window.VERSAO_APP || '', backups: backupsLista(),
+        sync: { nuvem: !!E.supa, logado: !!E.usuario, status: E.statusSync || '', pendente: !!E.pendente, baseRemota: E.baseRemota || '' } });
+    } catch (e) { alert('Não consegui gerar o diagnóstico: ' + (e.message || e)); return; }
+    const txt = JSON.stringify(r.json, null, 1), nome = 'financas-diagnostico-' + E.hoje + '.json';
+    const d = $('#dlg'); d.className = 'largo';
+    d.innerHTML = `<form class="form" method="dialog"><h3>Diagnóstico das caixinhas</h3>
+      <p class="det">✓ entra no saldo de hoje · ✗ fica de fora. Baixe ou copie e mande na conversa com o Claude.</p>
+      <pre style="white-space:pre-wrap;font-size:12px;max-height:45vh;overflow:auto;background:var(--fundo2,rgba(0,0,0,.04));padding:10px;border-radius:12px">${esc(r.resumo || 'Nenhuma caixinha com movimento.')}</pre>
+      <p class="det" id="diagMsg"></p>
+      <div class="botoes"><button type="button" class="btn" id="diagCopiar">Copiar</button><button type="button" class="btn pri" id="diagBaixar">Baixar arquivo</button><button class="btn" value="x">Fechar</button></div></form>`;
+    d.showModal();
+    $('#diagBaixar', d).onclick = () => {
+      const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([txt], { type: 'application/json' })); a.download = nome; a.click();
+      setTimeout(() => URL.revokeObjectURL(a.href), 5000); $('#diagMsg', d).textContent = 'Baixado: ' + nome;
+    };
+    $('#diagCopiar', d).onclick = async () => {
+      try { await navigator.clipboard.writeText(txt); $('#diagMsg', d).textContent = 'Copiado. Cole na conversa com o Claude.'; }
+      catch (e) { $('#diagMsg', d).textContent = 'Não deu para copiar aqui: use Baixar arquivo.'; }
+    };
   }
   async function restaurarBackup(arq) {
     try {
@@ -1784,6 +1809,7 @@
         break;
       }
       case 'btBackup': baixarBackup(); break;
+      case 'btDiag': abrirDiagnostico(); break;
       case 'btRestaurar': $('#arqJson').click(); break;
       case 'btVoltarBkp': { const b = backupsLista()[+$('#selBkp').value]; if (b) Pergunta.confirmar('Voltar para a cópia de ' + dataBR(b.dia) + '?', 'O que mudou depois dela se perde. Se quiser guardar, baixe um backup antes.', 'Voltar para a cópia', 'Cancelar', true).then((sim) => { if (!sim) return; E.dados = b.dados; Auto.log(E.dados, 'Voltou para a cópia automática de ' + b.dia); mudou(); aplicarTema(); }); break; }
       case 'btSupaSalvar': {
