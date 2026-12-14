@@ -273,3 +273,22 @@ test('componentes: abas e filtro com uma regra só; raios por variável', () => 
   R.forEach((r) => { for (const m of r.decl.matchAll(/border-radius:\s*([^;]+)/g)) for (const n of m[1].matchAll(/(\d+)px/g)) if (+n[1] >= 8 && +n[1] <= 22) ruins.push(r.sel + ' ' + m[1]); });
   assert.deepEqual(ruins, []);
 });
+test('toque: alvos de 40px no celular e gráficos do Hoje numa linha que rola', () => {
+  const R = regrasCss();
+  const cel = R.filter((r) => r.media.some((m) => /max-width:\s*640px/.test(m)));
+  for (const s of ['.btn.peq', '.duplo button', '.seg-dir button', '.filtros button', '.pilula', '.ex-vis button', '.ct-abas button', '.qd-seg button', '.pp-meses button', '.cv-seg button', '.ds-chips button', '.ex-ch'])
+    assert.ok(cel.some((r) => r.sel.split(',').map((x) => x.trim()).includes(s) && /min-height: 40px/.test(r.decl)), s);
+  assert.ok(cel.some((r) => r.sel === '.seletor button::before' && /inset: -4px/.test(r.decl)), 'setas do mês');   // 32 + 2×4
+  assert.ok(cel.some((r) => r.sel === '.info::before' && /inset: -12px/.test(r.decl)), '(i)');                   // 17 + 2×12
+  const g = cel.find((r) => r.sel === '.seg-dir.seg-graf');
+  assert.ok(g && /flex-wrap: nowrap/.test(g.decl) && /overflow-x: auto/.test(g.decl));
+  const app = fs.readFileSync(path.join(__dirname, '..', 'src', 'app.js'), 'utf8');
+  assert.equal((app.match(/const GRAF = \[[\s\S]*?\];/) || [''])[0].match(/\['/g).length, 11, 'os 11 gráficos continuam');
+});
+test('dicas que só informam usam data-tip (aparecem também no toque)', () => {
+  const ler = (f) => fs.readFileSync(path.join(__dirname, '..', 'src', f), 'utf8');
+  assert.match(ler('app.js'), /<td data-tip="Vem do painel Cartões e conta">/);
+  assert.match(ler('app.js'), /<td data-tip="\$\{esc\(esc\(p\.cxLista/);   // nome de caixinha escapado duas vezes: a dica usa innerHTML
+  assert.doesNotMatch(ler('tela_caixinhas.js'), /<title>/);
+  assert.doesNotMatch(ler('tela_plano.js'), /<i style="flex[^>]*title=/);
+});

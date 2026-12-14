@@ -50,8 +50,8 @@
     let g = '';
     cols.forEach((c, k) => {
       const x = k * bw, he = c.e / mx * (H / 2 - 6), hs = c.s / mx * (H / 2 - 6);
-      g += `<rect x="${(x + bw * 0.2).toFixed(1)}" y="${(H / 2 - he).toFixed(1)}" width="${(bw * 0.6).toFixed(1)}" height="${he.toFixed(1)}" fill="var(--bom)"><title>${C.mesCurto(c.m)}: entrou ${C.esc(brl2(C, c.e))}</title></rect>`;
-      g += `<rect x="${(x + bw * 0.2).toFixed(1)}" y="${(H / 2).toFixed(1)}" width="${(bw * 0.6).toFixed(1)}" height="${hs.toFixed(1)}" fill="var(--ruim)"><title>${C.mesCurto(c.m)}: saiu ${C.esc(brl2(C, c.s))}</title></rect>`;
+      g += `<rect x="${(x + bw * 0.2).toFixed(1)}" y="${(H / 2 - he).toFixed(1)}" width="${(bw * 0.6).toFixed(1)}" height="${he.toFixed(1)}" fill="var(--bom)" data-tip="${C.mesCurto(c.m)}: entrou ${C.esc(brl2(C, c.e))}"></rect>`;
+      g += `<rect x="${(x + bw * 0.2).toFixed(1)}" y="${(H / 2).toFixed(1)}" width="${(bw * 0.6).toFixed(1)}" height="${hs.toFixed(1)}" fill="var(--ruim)" data-tip="${C.mesCurto(c.m)}: saiu ${C.esc(brl2(C, c.s))}"></rect>`;
     });
     return `<h2 style="margin-top:10px">Entrou × saiu</h2><svg viewBox="0 0 ${W} ${H}" style="width:100%;max-width:520px;height:90px">${g}<line x1="0" x2="${W}" y1="${H / 2}" y2="${H / 2}" stroke="var(--borda)"/></svg>
       <div class="rolar"><table><tr><th>Mês</th>${cols.map((c) => `<th>${C.mesCurto(c.m)}</th>`).join('')}</tr><tr><td>Entrou</td>${cols.map((c) => `<td>${c.e > 0.5 ? C.brl(c.e) : '—'}</td>`).join('')}</tr><tr><td>Saiu</td>${cols.map((c) => `<td>${c.s > 0.5 ? C.brl(c.s) : '—'}</td>`).join('')}</tr></table></div>`;

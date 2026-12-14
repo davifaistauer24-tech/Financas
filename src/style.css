@@ -1871,7 +1871,11 @@ nav.abas .nb { position: absolute; top: -2px; right: 8px; min-width: 17px; heigh
 .gp-80 { display: flex; align-items: center; gap: 8px; font-size: var(--fs-xs); font-weight: 700; color: var(--aviso); margin: -2px 0; }
 .gp-80::before, .gp-80::after { content: ''; border-top: 1.5px dashed var(--aviso); flex: 1; opacity: .8; } .gp-80::after { flex: 0 0 18px; }
 .seg-dir.seg-graf { flex-wrap: wrap; overflow: visible; margin: 0 0 12px; padding: 0; gap: 6px; }
-@media (max-width: 640px) { .seg-dir.seg-graf button { padding: 6px 11px; font-size: 12.5px; } }
+/* v0.69 · no celular os 11 gráficos ficam numa linha que rola de lado (sem quebrar em três linhas) */
+@media (max-width: 640px) {
+  .seg-dir.seg-graf { flex-wrap: nowrap; overflow-x: auto; margin: 0 -16px 12px; padding: 0 16px 2px; }
+  .seg-dir.seg-graf button { padding: 6px 13px; font-size: var(--fs-s); }
+}
 /* v0.62 · nota do mês no Extrato */
 .ex-nota { margin: 0 0 10px; padding: 12px 14px; }
 .ex-nota summary { display: flex; gap: 10px; align-items: baseline; cursor: pointer; list-style: none; font-size: 14px; }
@@ -1989,3 +1993,12 @@ nav.abas .nb { position: absolute; top: -2px; right: 8px; min-width: 17px; heigh
 /* v0.69 · Apagado · Desfazer */
 .toast-desf { display: flex; align-items: center; gap: 14px; } .toast-desf span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .toast-desf button { flex: none; border: 0; background: none; color: inherit; font: inherit; font-weight: 800; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; padding: 6px 2px; }
+/* v0.69 · alvo de toque de 40px no celular: setas do mês, (i), botões pequenos, segmentos, filtros e etiquetas clicáveis */
+@media (max-width: 640px) {
+  .seletor button { position: relative; } .seletor button::before { content: ''; position: absolute; inset: -4px; }
+  .info::before { inset: -12px; }
+  .btn.peq, .duplo button, .seg-dir button, .filtros button, .filtros select, .pilula, .ex-vis button, .ct-abas button, .qd-seg button, .qd-filtro button,
+  .pp-meses button, .pp-seg2 button, .ap-pills button, .cv-seg button, .ds-chips button, .ng-cx button, .ex-ch { min-height: 40px; }
+  .ct-eng { width: 40px; height: 40px; }
+  .qd-tirar::before { content: ''; position: absolute; inset: -9px; }
+}
