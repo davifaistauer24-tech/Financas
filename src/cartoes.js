@@ -350,11 +350,16 @@
     });
     return lista.filter((p) => p.faltam > 0 || mesDe(p.fim) === mh);
   }
+  // v0.61 · falta pagar de todas as compras parceladas: as parcelas dos próximos meses + o que ainda não foi pago da deste mês
+  function faltaParcelas(S) {
+    const mh = mesDe(S.hoje), porId = {}; S.compras.forEach((x) => { porId[x.id] = x; });
+    return r2(parcelas(S).reduce((s, p) => s + p.restante + p.ids.reduce((a, id) => { const x = porId[id]; return x && mesDe(x.data) === mh ? a + Math.max(0, x.valor - (x.pago || 0)) : a; }, 0), 0));
+  }
 
   const api = { config, formas,
     cartaoDaForma, atribuirIDs, carregar, aberto, quitada, temDiferenca, cobrada, credito, esperadoApp, resumo, pagoPorMes,
     pagar, desmarcar, atualizarValor, voltarValor, desfazerPagamento, comprasDoPagamento, listaCartao, totais, salvar,
-    candidatosApp, candidatosConta, combinar, veredito, ultimaVezQueBateu, ultimaConferencia, gravarConferencia, parcelas, rs,
+    candidatosApp, candidatosConta, combinar, veredito, ultimaVezQueBateu, ultimaConferencia, gravarConferencia, parcelas, faltaParcelas, rs,
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.Cartoes = api;

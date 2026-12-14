@@ -8,7 +8,7 @@
   // Classes: as da tabela da planilha (ordem e meta); classe que só aparece nos ativos entra no fim com meta 0
   function calcular(dados) {
     const C = dados && dados.carteira;
-    if (!C || !(C.ativos || []).length) return { ok: false, sem: 'A aba Carteira ainda não foi importada: importe o Gastos.xlsm de novo (Config).' };
+    if (!C || !(C.ativos || []).length) return { ok: false, sem: 'A carteira ainda está vazia.' };
     const ativos = C.ativos.filter((a) => String(a.ticker || '').trim() !== '');
     const tabela = (C.classes || []).map((c) => ({ ...c }));
     const temTabela = tabela.length > 0;
