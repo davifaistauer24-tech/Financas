@@ -323,17 +323,17 @@
   const SECOES = [
     { k: 'hoje', t: 'Hoje', raiz: 'painel', telas: ['painel', 'inicio'] },
     { k: 'extrato', t: 'Extrato', raiz: 'lancamentos', telas: ['lancamentos'] },
-    { k: 'planejar', t: 'Planejar', raiz: 'planejar', telas: ['planejar', 'plano', 'cartoes', 'caixinhas', 'virada', 'assin', 'planej', 'acertos', 'desejos'] },
+    { k: 'planejar', t: 'Planejar', raiz: 'planejar', telas: ['planejar', 'plano', 'cartoes', 'caixinhas', 'virada', 'assin', 'parcelas', 'planej', 'acertos', 'desejos'] },
     { k: 'patrimonio', t: 'Patrimônio', raiz: 'patrimonio', telas: ['patrimonio', 'carteira', 'aporte', 'corr', 'saude', 'liberdade'] },
     { k: 'analises', t: 'Análises', raiz: 'analises', telas: ['analises', 'mensal', 'calor', 'estrat', 'prev', 'cv'] },
   ];
   const RAIZES = ['painel', 'lancamentos', 'planejar', 'patrimonio', 'analises', 'mais', 'config'];
   const TITULOS = { painel: 'Hoje', lancamentos: 'Extrato', planejar: 'Planejar', patrimonio: 'Patrimônio', analises: 'Análises', mais: 'Mais', config: 'Configurações',
-    plano: 'Plano do mês', cartoes: 'Cartões e conta', caixinhas: 'Caixinhas', virada: 'Virada do mês', assin: 'Assinaturas', planej: 'Gastos planejados', acertos: 'Acertos e entradas', desejos: 'Desejos',
+    plano: 'Plano do mês', cartoes: 'Cartões e conta', caixinhas: 'Caixinhas', virada: 'Virada do mês', assin: 'Assinaturas', parcelas: 'Parcelas', planej: 'Gastos planejados', acertos: 'Acertos e entradas', desejos: 'Desejos',
     carteira: 'Carteira', aporte: 'Aporte do mês', corr: 'Correlação', saude: 'Saúde financeira', liberdade: 'Liberdade financeira',
     mensal: 'Painel mensal', fluxo: 'Fluxo do dinheiro', calor: 'Mapa de calor', estrat: 'Para onde vai o dinheiro', prev: 'Previsão do mês', proj: 'Projeção de 12 meses', cv: 'Custo de vida', inicio: 'Pendências', quadro: 'Quadro' };
   const secaoDe = (a) => { const s = SECOES.find((x) => x.telas.includes(a)); return s ? s.k : 'mais'; };
-  const SEM_TITULO = ['cartoes', 'caixinhas', 'virada', 'mensal', 'assin', 'quadro'];   // telas que não escrevem o próprio título
+  const SEM_TITULO = ['cartoes', 'caixinhas', 'virada', 'mensal', 'assin', 'parcelas', 'quadro'];   // telas que não escrevem o próprio título
   const ehCel = () => window.matchMedia('(max-width: 999px)').matches;
   function voltarPara() {
     const s = secaoDe(E.aba);
@@ -352,10 +352,11 @@
     const cart = () => seguro(() => { const S = R.cartoes; if (!S) return { v: '', s: 'pagar e conferir' }; const ab = S.cartoes.reduce((s, c) => s + Cartoes.resumo(S, c).aberto, 0); return { v: ab >= 0.005 ? brl(ab) : 'em dia', s: ab >= 0.005 ? 'em aberto nos cartões' : 'nada em aberto', ruim: ab >= 0.005 }; }, { v: '', s: '' });
     const cx = () => seguro(() => { const S = Caixinhas.carregar(D, R.renda, E.hoje); return { v: brl(S.hojeDe(null)), s: S.itens.length + ' caixinhas · saldo de hoje' }; }, { v: '', s: 'saldo, metas e aportes' });
     const ass = () => seguro(() => { const V = Auto.visaoMes(D, mh, E.hoje); return { v: brl(V.total), s: V.nAtivas + ' ativas · cobranças do mês' }; }, { v: '', s: '' });
+    const par = () => seguro(() => { const S = R.cartoes || Cartoes.carregar(D, E.hoje); if (!S) return { v: '', s: 'compras parceladas' }; const n = Cartoes.parcelas(S).length, f = Cartoes.faltaParcelas(S); return { v: f >= 0.5 ? brl(f) : '', s: n ? n + (n === 1 ? ' compra · falta pagar' : ' compras · falta pagar') : 'nenhuma em andamento' }; }, { v: '', s: 'compras parceladas' });
     const pla = () => seguro(() => { const n = Auto.lista(D).filter((x) => x.ativo).length; return { v: n ? String(n) : '', s: 'dentista, IPVA, presentes, viagens' }; }, { v: '', s: '' });
     const ac = () => seguro(() => { const r = Acertos.aberto(D, 'Me devem').valor, p = Acertos.aberto(D, 'Eu devo').valor; return { v: r >= 0.5 ? brl(r) : p >= 0.5 ? '−' + brl(p).replace('R$', 'R$') : '', s: r >= 0.5 ? 'a receber' + (p >= 0.5 ? ' · ' + brl(p) + ' a pagar' : '') : p >= 0.5 ? 'a pagar' : 'quem te deve, quem você deve' }; }, { v: '', s: '' });
     const des = () => seguro(() => { const n = (D.desejos || []).filter((x) => !String(x.decisao || '').trim()).length; return { v: n ? String(n) : '', s: 'espera antes de comprar' }; }, { v: '', s: '' });
-    const car = () => seguro(() => { const K = Carteira.calcular(D); return K.ok ? { v: brl(K.total), s: K.nAtivos + ' ativos em ' + K.classes.length + ' classes' } : { v: '', s: 'importe a planilha' }; }, { v: '', s: '' });
+    const car = () => seguro(() => { const K = Carteira.calcular(D); return K.ok ? { v: brl(K.total), s: K.nAtivos + ' ativos em ' + K.classes.length + ' classes' } : { v: '', s: 'nenhum ativo ainda' }; }, { v: '', s: '' });
     const sau = () => seguro(() => { const S = Saude.calcular(D, R, E.hoje); return { v: '', s: S.resumo || 'reserva, parcelas, carteira × CDI', ruim: S.alerta }; }, { v: '', s: 'reserva, parcelas, carteira × CDI' });
     const lib = () => seguro(() => { const L = Liberdade.calcular(D, R, E.hoje); return { v: pct(L.pct), s: 'do caminho até viver de renda' }; }, { v: '', s: 'meta, marcos e projeção' });
     const cv = () => seguro(() => { const c = R.custoVida(); return { v: c.meses ? brl(c.vida) : '', s: 'por mês · média de ' + c.meses + ' meses' }; }, { v: '', s: '' });
@@ -364,7 +365,7 @@
     const vir = () => seguro(() => { const b = TelaVirada.resumoBanner(ctxVirada()); return { v: '', s: b ? 'tem coisa para fechar' : 'fechamento e abertura do mês', ruim: !!b }; }, { v: '', s: '' });
     const G = {
       planejar: [['Este mês', [['plano', 'alvo', plano], ['cartoes', 'cartao', cart], ['caixinhas', 'cx', cx], ['virada', 'virada', vir]]],
-        ['Compromissos', [['assin', 'repetir', ass], ['planej', 'cal', pla], ['acertos', 'pessoas', ac], ['desejos', 'estrela', des]]]],
+        ['Compromissos', [['assin', 'repetir', ass], ['parcelas', 'cartao', par], ['planej', 'cal', pla], ['acertos', 'pessoas', ac], ['desejos', 'estrela', des]]]],
       patrimonio: [['Investimentos', [['carteira', 'pizza', car], ['aporte', 'moeda', () => ({ v: '', s: 'quanto comprar de cada ativo' })], ['corr', 'rede', () => ({ v: '', s: 'risco e diversificação' })]]],
         ['Metas', [['saude', 'coracao', sau], ['liberdade', 'voo', lib]]]],
       analises: [['Mês a mês', [['mensal', 'tabela', () => ({ v: '', s: 'renda, gastos e sobra de cada mês' })], ['calor', 'calor', () => ({ v: '', s: 'em que dias o dinheiro sai' })]]],
@@ -485,6 +486,7 @@
     else if (E.aba === 'mensal') corpo += telaMensal();
     else if (E.aba === 'config') corpo += telaConfig();
     else if (E.aba === 'assin') corpo += secaoAssinaturas();
+    else if (E.aba === 'parcelas') corpo += telaParcelas();
     else if (E.aba === 'planejar' || E.aba === 'patrimonio' || E.aba === 'analises' || E.aba === 'mais') corpo += telaHub(E.aba);
     else if (E.aba === 'virada') corpo += TelaVirada.tela(ctxVirada());
     else if (E.aba === 'caixinhas') corpo += TelaCaixinhas.tela(ctxVirada());
@@ -1014,7 +1016,7 @@
       <small class="det">Aparecem como forma de pagamento na nova despesa, na edição e nas caixinhas. Painel mensal e fatura somam só BTG e Nubank por enquanto.</small></div>`;
   }
   function telaCartoes() {
-    if (!E.ct.aba) E.ct.aba = 'BTG';
+    if (!E.ct.aba || E.ct.aba === '#Parcelas') E.ct.aba = 'BTG';                // v0.61: Parcelas virou tela própria (Planejar › Compromissos)
     const { S, card, L } = estadoCt();
     const nc = E.res.naConta();
     let h = `<div class="painel ct-topo"><div class="cab"><div><h2>Conta corrente${info('Digite o saldo que o app do banco mostra: a conferência sai enquanto você digita.')}</h2></div><button class="ct-eng${E.ct.cfg ? ' on' : ''}" data-ctcfg="abre" aria-label="Personalizar cartões" data-tip="Personalizar cartões">⚙</button></div>`;
@@ -1022,9 +1024,8 @@
     h += `<div class="ct-conf"><label class="det">Saldo da conta no app do banco <input class="campo" id="ctConta" inputmode="decimal" placeholder="0,00" value="${esc(E.ct.conta || '')}"></label>
       <button class="btn peq" id="btAjustar" style="display:none"></button></div>
       <div class="ct-res" id="ctContaRes">${nc ? '' : 'O mês atual ainda não está no Painel mensal.'}</div></div>`;
-    h += `<div class="ct-abas">${S.cartoes.map((c) => `<button data-ctaba="${esc(c)}" class="${E.ct.aba === c ? 'ativo' : ''}">${esc(c)}</button>`).join('')}<button data-ctaba="#Parcelas" class="${E.ct.aba === '#Parcelas' ? 'ativo' : ''}">Parcelas</button><button data-ctaba="#Pagos" class="${E.ct.aba === '#Pagos' ? 'ativo' : ''}">Pagos</button><button data-ctaba="#Hist" class="${E.ct.aba === '#Hist' ? 'ativo' : ''}">Conferências</button></div><div class="ct-corpo">`;
+    h += `<div class="ct-abas">${S.cartoes.map((c) => `<button data-ctaba="${esc(c)}" class="${E.ct.aba === c ? 'ativo' : ''}">${esc(c)}</button>`).join('')}<button data-ir="parcelas">Parcelas ›</button><button data-ctaba="#Pagos" class="${E.ct.aba === '#Pagos' ? 'ativo' : ''}">Pagos</button><button data-ctaba="#Hist" class="${E.ct.aba === '#Hist' ? 'ativo' : ''}">Conferências</button></div><div class="ct-corpo">`;
     if (card) h += corpoCartao(S, card, L);
-    else if (E.ct.aba === '#Parcelas') h += corpoParcelas(S);
     else if (E.ct.aba === '#Hist') h += corpoConferencias();
     else h += corpoPagos(S);
     h += '</div>';
@@ -1106,18 +1107,23 @@
     const el = $('#ctRodape'); if (el) el.textContent = s;
     const inp = $('#ctSaiu'); if (inp && !E.ct.saiuManual) inp.value = nf2.format(t.saiu);
   }
+  // v0.61 · Parcelas numa tela só: a linha do tempo (com o falta pagar total) em cima e a lista com as ações embaixo
+  function telaParcelas() {
+    const { S } = estadoCt();
+    return `<section class="painel pc-tela">${Explorar.html(ctxVirada(), 'parcelas')}</section>${E.ct.msg ? `<div class="msg" style="margin-top:8px">${esc(E.ct.msg)}</div>` : ''}<section class="painel" style="margin-top:12px">${corpoParcelas(S)}</section>`;
+  }
   function corpoParcelas(S) {
-    const ps = Cartoes.parcelas(S), tot = ps.reduce((s, p) => s + p.restante, 0);
+    const ps = Cartoes.parcelas(S);
     const chave = (p) => p.cod || p.ids[0];
     if (E.ct.selP && !ps.some((p) => chave(p) === E.ct.selP)) E.ct.selP = '';
     if (ehCel()) {                                   // v0.48 · no celular: cartões; tocar numa compra abre as ações dela
-      return `<div class="det">${ps.length} compra(s) parcelada(s) em andamento · falta pagar ${brl2(tot)} depois deste mês. Toque numa compra para antecipar, trocar o cartão, renomear ou cancelar.</div>
+      return `<div class="det">Toque numa compra para antecipar, trocar o cartão, renomear ou cancelar.</div>
         <div class="pc-lista" style="margin-top:8px"><div class="pc-grupo">${ps.map((p) => `<div class="pc-item clicavel" data-pcel="${esc(chave(p))}" role="button" tabindex="0">
           <div class="pc-m"><b>${esc(p.nome)}${p.adiant ? ' <span class="etq">' + p.adiant + ' adiantada</span>' : ''}</b><small>${esc(p.card)} · parcela ${p.atual} de ${brl2(p.valor)}</small><small>${p.faltam ? 'faltam ' + p.faltam : 'última'} · até ${mesCurto(p.fim.slice(0, 7))}</small></div>
           <div class="pc-v">${brl2(p.restante)}<small>restante</small></div></div>`).join('') || '<div class="pc-item"><div class="pc-m">Nenhuma compra parcelada em andamento.</div></div>'}</div></div>`;
     }
     const sel = !!E.ct.selP, b = (a, t, dica) => `<button class="btn peq" data-pacao="${a}" title="${esc(dica)}"${sel ? '' : ' disabled'}>${t}</button>`;
-    return `<div class="det">${ps.length} compra(s) parcelada(s) em andamento · falta pagar ${brl2(tot)} depois deste mês. Toque numa compra e use os botões.</div>
+    return `<div class="det">Toque numa compra e use os botões para antecipar, trocar o cartão, renomear ou cancelar.</div>
       <div class="rolar" style="margin-top:8px"><table id="tbParcelas"><thead><tr><th></th><th>Compra</th><th>Cartão</th><th>Parcela</th><th>Valor</th><th>Faltam</th><th>Restante</th><th>Até</th></tr></thead><tbody>
       ${ps.map((p) => `<tr class="clicavel${chave(p) === E.ct.selP ? ' sel' : ''}" data-selp="${esc(chave(p))}"><td>${chave(p) === E.ct.selP ? '●' : '○'}</td><td>${esc(p.nome)}${p.adiant ? ' <span class="etq">' + p.adiant + ' adiantada</span>' : ''}</td><td>${esc(p.card)}</td><td>${p.atual}</td><td>${brl2(p.valor)}</td><td>${p.faltam || 'última'}</td><td>${brl2(p.restante)}</td><td>${mesCurto(p.fim.slice(0, 7))}</td></tr>`).join('') || '<tr><td colspan="8">Nenhuma compra parcelada em andamento.</td></tr>'}</tbody></table></div>
       <div class="ct-barra" style="margin-top:8px">${b('ant', 'Antecipar', 'Traz as últimas parcelas para a data do pagamento (com desconto, se houver)')}${b('tro', 'Trocar cartão', 'Move todas as parcelas para o outro cartão')}${b('ren', 'Renomear', 'Troca a descrição de todas as parcelas')}${b('can', 'Cancelar compra', 'Apaga as parcelas que ainda não venceram')}</div>`;
@@ -1575,7 +1581,7 @@
   const mesBR = (k) => (k ? k.slice(5, 7) + '/' + k.slice(0, 4) : '—');
   const FREQS = ['Mensal', 'Trimestral', 'Semestral', 'Anual'];
   function secaoAssinaturas() {
-    if (!Array.isArray(E.dados.assinaturasConfig)) return '<section class="painel"><h2>Assinaturas</h2><p>Importe o Gastos.xlsm de novo para trazer os preços das assinaturas.</p></section>';
+    if (!Array.isArray(E.dados.assinaturasConfig)) return '<section class="painel"><h2>Assinaturas</h2><p>Nenhuma assinatura cadastrada ainda.</p></section>';
     const mes = E.assMes || E.hoje.slice(0, 7), V = Auto.visaoMes(E.dados, mes, E.hoje), sal = E.res ? E.res.renda.ultimoSalarioAte(E.hoje.slice(0, 7)) : 0;
     const inat = Auto.listarAssinaturas(E.dados, E.hoje).filter((x) => !x.ativa && !V.linhas.some((l) => l.idx === x.idx));
     const ord = E.assOrd || 'valor', diaDe = (x) => { const m = /dia (\d+)/.exec(x.quando); return m ? +m[1] : 99; };
