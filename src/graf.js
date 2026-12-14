@@ -85,7 +85,8 @@
       lei.classList.remove('ocioso'); lei.innerHTML = inf.html;
       if (flut) { dica.innerHTML = inf.html; dica.hidden = false; alvo.classList.add('lendo'); posicionar(inf.x, i); }
     };
-    alvo.onpointermove = move; alvo.onpointerdown = move; alvo.onpointerleave = esconde; alvo.onpointercancel = esconde;
+    // no toque o pointerleave vem logo depois de soltar o dedo: a leitura fica até o próximo toque (só o mouse esconde ao sair)
+    alvo.onpointermove = move; alvo.onpointerdown = move; alvo.onpointerleave = (ev) => { if (!ev.pointerType || ev.pointerType === 'mouse') esconde(); }; alvo.onpointercancel = esconde;
   }
 
   // ---------- dica flutuante: qualquer elemento (HTML ou SVG) com data-tip ----------
@@ -99,13 +100,20 @@
       if (x + w > vw - 6) x = ev.clientX - w - 14; if (y < 6) y = ev.clientY + 20;
       tipEl.style.left = Math.max(4, x) + 'px'; tipEl.style.top = Math.max(4, y) + 'px';
     };
+    const mostra = (t, ev) => { if (tipEl.dataset.de !== t.getAttribute('data-tip')) { tipEl.dataset.de = t.getAttribute('data-tip'); tipEl.innerHTML = t.getAttribute('data-tip'); } tipEl.hidden = false; pos(ev); };
+    const alvoDe = (ev) => (ev.target && ev.target.closest ? ev.target.closest('[data-tip]') : null);
     document.addEventListener('pointermove', (ev) => {
-      const t = ev.target && ev.target.closest ? ev.target.closest('[data-tip]') : null;
-      if (!t) { tipEl.hidden = true; return; }
-      if (tipEl.dataset.de !== t.getAttribute('data-tip')) { tipEl.dataset.de = t.getAttribute('data-tip'); tipEl.innerHTML = t.getAttribute('data-tip'); }
-      tipEl.hidden = false; pos(ev);
+      if (ev.pointerType && ev.pointerType !== 'mouse') return;
+      const t = alvoDe(ev); if (!t) { tipEl.hidden = true; return; }
+      mostra(t, ev);
     }, { passive: true });
-    document.addEventListener('pointerleave', () => { tipEl.hidden = true; }, true);
+    // toque: tocar num elemento com dica abre a dica ali; tocar fora (ou rolar) fecha
+    document.addEventListener('pointerup', (ev) => {
+      if (!ev.pointerType || ev.pointerType === 'mouse') return;
+      const t = alvoDe(ev); if (!t) { tipEl.hidden = true; return; }
+      mostra(t, ev);
+    }, { passive: true });
+    document.addEventListener('pointerleave', (ev) => { if (!ev.pointerType || ev.pointerType === 'mouse') tipEl.hidden = true; }, true);
     document.addEventListener('scroll', () => { tipEl.hidden = true; }, { passive: true, capture: true });
   }
 

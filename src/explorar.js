@@ -47,7 +47,9 @@
     }).filter((o) => o.fim >= mh).sort((a, b) => a.fim.localeCompare(b.fim) || a.p.nome.localeCompare(b.p.nome));
     if (!L.length) return vazio(C, 'Parcelas', 'Nenhuma parcela daqui para a frente.');
     const tot = meses.map((_, j) => L.reduce((s, o) => s + (o.cel[j] ? o.cel[j].v : 0), 0));
-    const falta = L.reduce((s, o) => s + o.p.restante, 0);
+    // falta pagar = parcelas dos próximos meses + o que ainda não foi pago da parcela deste mês
+    const desteMes = L.reduce((s, o) => s + o.p.ids.reduce((a, id) => { const x = porId[id]; return x && x.data.slice(0, 7) === mh ? a + Math.max(0, x.valor - (x.pago || 0)) : a; }, 0), 0);
+    const falta = L.reduce((s, o) => s + o.p.restante, 0) + desteMes;
     const nm = (k) => C.MESES[+k.slice(5) - 1].slice(0, 3);
     let g = `<div class="pc-grade" style="--n:${N}"><i class="pc-hoje" style="grid-column:2;grid-row:1 / ${L.length + 3}"></i><span class="pc-cab pc-nome"></span>`;
     meses.forEach((k, j) => { g += `<span class="pc-cab${j === 0 ? ' atual' : ''}" style="grid-column:${j + 2};grid-row:1">${k.slice(5) === '01' || j === 0 ? `<small>${k.slice(0, 4)}</small>` : ''}${nm(k)}</span>`; });
@@ -92,7 +94,7 @@
     };
     const leg = `<span><i style="background:var(--bom)"></i>Investir</span>` + nomes.map((n, i) => `<span><i style="background:${cor(i + 1)}"></i>${esc(n)}</span>`).join('');
     return `<div class="ex-cab"><div><h2>Plano futuro ${info(C, 'O que você já decidiu guardar nos próximos meses e ainda não lançou: % de investir da aba Renda e % de cada caixinha. Quando você lança o aporte, o previsto vira real e sai daqui.')}</h2><div class="sub">guardado previsto · ${ks.length} meses</div></div><div class="ex-num"><b>${C.brl(somaInv + somaCx)}</b><small>no total</small></div></div>
-      <div class="ex-chips"><span><i style="background:var(--bom)"></i>investir <b>${C.brl(somaInv)}</b></span><span><i style="background:${cor(1)}"></i>caixinhas <b>${C.brl(somaCx)}</b></span></div>
+      <div class="ex-chips"><span><i style="background:var(--bom)"></i>investir <b>${C.brl(somaInv)}</b></span><span><i style="background:${nomes.length > 1 ? `linear-gradient(90deg,${nomes.map((_, i) => cor(i + 1)).join(',')})` : cor(1)}"></i>caixinhas <b>${C.brl(somaCx)}</b></span></div>
       <div class="pf-bars" style="--n:${ks.length}">${ks.map(col).join('')}</div><div class="orc-leg">${leg}</div>`;
   }
 
@@ -125,8 +127,10 @@
       <div class="ex-graf" data-ex="pareto"></div>`;
   }
   function paretoSvg(C, alvo) {
-    const L = alvo._dados || [], esc = C.esc, W = Math.max(300, alvo.clientWidth || 600), H = Math.round(Math.min(330, Math.max(230, W * 0.5)));
-    const l = 44, r = 40, t = 16, b = 40, n = L.length, tot = L.reduce((s, x) => s + x.valor, 0), mx = Math.max(...L.map((x) => x.valor)) * 1.12;
+    const L = alvo._dados || [], esc = C.esc, W = Math.max(300, alvo.clientWidth || 600); let H = Math.round(Math.min(330, Math.max(230, W * 0.5)));
+    // celular: barras estreitas demais para o nome deitado; o nome vai inclinado e o % sobe para cima da barra
+    const giro = (W - 84) / Math.max(1, L.length) < 58; if (giro) H = Math.max(H, 290);
+    const l = 44, r = 40, t = 16, b = giro ? 84 : 40, n = L.length, tot = L.reduce((s, x) => s + x.valor, 0), mx = Math.max(...L.map((x) => x.valor)) * 1.12;
     const bw = (W - l - r) / n, x = (i) => l + bw * (i + 0.5), y = (v) => t + (H - t - b) * (1 - v / mx), yp = (f) => t + (H - t - b) * (1 - f);
     let g = '', ac = 0; const pts = [];
     for (let k = 0; k <= 4; k++) { const v = mx * k / 4; g += `<path d="M${l} ${y(v).toFixed(1)}H${W - r}" stroke="var(--grade)" opacity=".5" stroke-dasharray="1 5" stroke-linecap="round"/><text x="${l - 6}" y="${(y(v) + 3.5).toFixed(1)}" text-anchor="end" font-size="10.5">${kc(v)}</text>`; }
@@ -138,6 +142,11 @@
       const dentro = antes / tot < 0.8, h = Math.max(2, y(0) - y(v)), w = Math.min(70, bw * 0.6);
       const tip = dicaGrupo(C, gg, tot, 5) + `<div class="gx-s">acumulado ${p1(ac / tot)}</div>`;
       bars += `<g class="pr-b" style="animation-delay:${i * 55}ms" data-tip="${esc(tip)}"><rect x="${(x(i) - bw / 2).toFixed(1)}" y="${t}" width="${bw.toFixed(1)}" height="${H - t - b}" fill="transparent"/><rect x="${(x(i) - w / 2).toFixed(1)}" y="${(y(v)).toFixed(1)}" width="${w.toFixed(1)}" height="${h.toFixed(1)}" rx="6" fill="${dentro ? 'url(#prG)' : 'url(#prM)'}"/></g>`;
+      if (giro) {
+        const nm = nome.length > 15 ? nome.slice(0, 14) + '…' : nome, xl = x(i) + 3, yl = H - b + 12;
+        lab += `<text transform="rotate(-42 ${xl.toFixed(1)} ${yl})" x="${xl.toFixed(1)}" y="${yl}" text-anchor="end" font-size="10.5" style="fill:var(--txt)">${esc(nm)}<title>${esc(nome)}</title></text><text x="${x(i).toFixed(1)}" y="${(y(v) - 5).toFixed(1)}" text-anchor="middle" font-size="9.5">${p0(v / tot)}</text>`;
+        return;
+      }
       const nm = nome.length > Math.max(6, Math.floor(bw / 6.4)) ? nome.slice(0, Math.max(5, Math.floor(bw / 6.4) - 1)) + '…' : nome;
       lab += `<text x="${x(i).toFixed(1)}" y="${H - b + 15}" text-anchor="middle" font-size="10.5" style="fill:var(--txt)">${esc(nm)}</text><text x="${x(i).toFixed(1)}" y="${H - b + 28}" text-anchor="middle" font-size="10">${p0(v / tot)}</text>`;
     });
@@ -219,7 +228,7 @@
   }
   function mcHtml(C) {
     const M = mcDados(C); if (!M) return vazio(C, 'Monte Carlo', 'Preencha a meta na Liberdade (patrimônio, aporte, retorno e custo de vida) para simular.', ['liberdade', 'Abrir a Liberdade']);
-    return `<div class="ex-cab"><div><h2>Monte Carlo da meta ${info(C, 'Mil futuros possíveis para o seu patrimônio: cada mês o retorno sorteia dentro do risco da carteira e entra o aporte. Aqui estão 100 deles. Verde chega na meta até ' + (M.ano0 + M.anos) + ', vermelho não. A linha escura grossa é o que já aconteceu; a fina, a mediana. Passe o mouse para ver os valores.')}</h2><div class="sub">${Math.round(M.chega * 100)}% dos ${nf0.format(M.nSim)} cenários chegam a ${C.brl(M.meta)} até ${M.ano0 + M.anos}${M.anoMed ? ' · mediana chega em ' + M.anoMed : ''}</div></div><div class="ex-num"><b>${Math.round(M.chega * 100)}%</b><small>chegam</small></div></div>
+    return `<div class="ex-cab"><div><h2>Monte Carlo da meta ${info(C, 'Mil futuros possíveis para o seu patrimônio: cada mês o retorno sorteia dentro do risco da carteira e entra o aporte. Aqui estão 100 deles. Azul chega na meta até ' + (M.ano0 + M.anos) + ', vermelho não. A linha escura grossa é o que já aconteceu; a fina, a mediana. Passe o mouse para ver os valores.')}</h2><div class="sub">${Math.round(M.chega * 100)}% dos ${nf0.format(M.nSim)} cenários chegam a ${C.brl(M.meta)} até ${M.ano0 + M.anos}${M.anoMed ? ' · mediana chega em ' + M.anoMed : ''}</div></div><div class="ex-num"><b>${Math.round(M.chega * 100)}%</b><small>chegam</small></div></div>
       <div class="ex-graf" data-ex="mc"></div><div class="legenda"><span><i class="lg-l" style="background:var(--acento)"></i>chega na meta</span><span><i class="lg-l" style="background:var(--ruim)"></i>não chega</span><span><i class="lg-l" style="background:var(--txt);height:3px"></i>histórico</span><span><i class="lg-l" style="background:var(--txt);opacity:.55"></i>mediana</span><span><i class="lg-l tr" ></i>meta</span></div>`;
   }
   function mcSvg(C, alvo) {
