@@ -155,8 +155,10 @@
   }
 
   // ====================== FLUXO ======================
-  const COR = { dest: 'var(--acento)', naousado: 'var(--naousado)', livre: 'color-mix(in srgb,var(--bom) 62%,var(--card))', cx: 'var(--caixinha)', inv: 'var(--bom)', reemb: 'color-mix(in srgb,var(--gasto) 35%,var(--card))', neg: 'var(--ruim)', negp: 'color-mix(in srgb,var(--ruim) 55%,var(--card))',
-    consumo: 'var(--gasto)', ref: 'var(--ref)', assin: 'var(--assin)', cxp: 'color-mix(in srgb,var(--caixinha) 55%,var(--card))', invp: 'color-mix(in srgb,var(--bom) 55%,var(--card))', ajm: 'color-mix(in srgb,var(--ruim) 50%,var(--sub))' };
+  // cores do Fluxo: cada destino num tom bem diferente; o que é só previsto leva listras da cor do real
+  const FXC = { cx: '#8256C4', inv: 'var(--bom)', neg: 'var(--ruim)' };
+  const COR = { dest: 'var(--acento)', naousado: 'color-mix(in srgb,var(--txt) 40%,var(--card))', livre: 'color-mix(in srgb,var(--gasto) 35%,color-mix(in srgb,var(--txt) 45%,var(--card)))', cx: FXC.cx, inv: FXC.inv, reemb: 'color-mix(in srgb,var(--gasto) 35%,var(--card))', neg: FXC.neg, negp: 'url(#fxPneg)',
+    consumo: 'var(--gasto)', ref: 'var(--ref)', assin: 'var(--assin)', cxp: 'url(#fxPcx)', invp: 'url(#fxPinv)', ajm: 'color-mix(in srgb,var(--ruim) 50%,var(--sub))' };
   // computador (largura >= 700): layout largo, rótulos de lado e o máximo de gastos que couber na tela; celular: o de sempre
   const altMax = () => (typeof window !== 'undefined' && window.innerHeight ? Math.max(480, Math.min(900, window.innerHeight - 170)) : 640);
   // faixas ligadas a um bloco: as que saem dele ou chegam nele (dn = destino ou 'f:'+fonte, gn = item da 4ª coluna)
@@ -165,45 +167,97 @@
   // nome mostrado: "Cartão empurrado p/ setembro" (nome do desenho da planilha, que o validar confere) vira um nome que se explica
   const nomeVis = (n, curto) => { const m = /^Cartão empurrado p\/ (.+)$/.exec(n); return m ? (curto ? 'Fatura de ' + m[1].slice(0, 3) : 'Vai para a fatura de ' + m[1]) : n; };
   function fluxoSvg(C, F, W) {
-    const esc = C.esc, brl = C.brl, sel = est.fluxoSel || '', d0 = F.destinos[0].nome;
+    const esc = C.esc, brl = C.brl, sel = est.fluxoSel || '', d0 = F.destinos[0].nome, abrir = sel.slice(0, 2) === 'd:' ? sel.slice(2) : '';
     let H = Math.round(Math.max(330, Math.min(480, W * 0.62))), L = null;
-    if (W >= 700 && Fx().layoutLargo) { L = Fx().layoutLargo(F, W, H - 26, altMax() - 26); if (L) H = L.H + 26; }
-    if (!L) L = Fx().layout(F, W, H - 26, sel.slice(0, 2) === 'd:' ? sel.slice(2) : '');
+    if (W >= 700 && Fx().layoutLargo) { L = Fx().layoutLargo(F, W, H - 26, altMax() - 26, abrir); if (L) H = L.H + 26; }
+    if (!L) L = Fx().layout(F, W, H - 26, abrir);
     instalarFoco();
     const nW = L.nW, tot = F.total, miolo = L.meio;
     const cor = (c) => COR[c] || c || 'var(--acento)';
     const trunc = (s, n) => (s.length > n ? s.slice(0, n - 1) + '…' : s);
-    const pequeno = false, est_ = W < 520, ncol = (f) => Math.max(8, Math.floor(f / 5.6));
+    const est_ = W < 520, ncol = (f) => Math.max(8, Math.floor(f / 5.6));
     const ABREV = { 'Investir previsto': 'Investir prev.', 'Caixinhas previstas': 'Caixinhas prev.', 'Arrasto previsto': 'Arrasto prev.', 'Livre para o mês': 'Livre p/ o mês' };
-    let s = `<svg class="fx-svg${sel ? ' foco' : ''}" data-d0="${esc(d0)}" viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="Fluxo do dinheiro" style="display:block;font-size:10.5px">`;
-    let k_ = 0;
-    const faixa = (f) => { if (f.h <= 0.01) return ''; f = { ...f, h: Math.max(f.h, f.cor === 'livre' ? 3 : 1.2) }; const xm = (f.x1 + f.x2) / 2, i = k_++, yc = f.h / 2;
-      const on = sel && ligada(f.dn || '', f.gn || '', f.de, sel, d0);
-      let r = `<path class="fx-f${f.cor === 'livre' ? ' fx-livre' : ''}${on ? ' on' : ''}" style="animation-delay:${i * 45}ms" data-an="fluxo:${f.de}:${esc(f.nome)}" data-fd="${esc(f.dn || '')}" data-fg="${esc(f.gn || '')}" d="M${f.x1},${f.y1} C${xm},${f.y1} ${xm},${f.y2} ${f.x2},${f.y2} L${f.x2},${f.y2 + f.h} C${xm},${f.y2 + f.h} ${xm},${f.y1 + f.h} ${f.x1},${f.y1 + f.h} Z" fill="${cor(f.cor)}" opacity=".38"><title>${esc(f.nome)}</title></path>`;
-      if (f.h >= 3 && !pequeno) r += `<path class="fx-corre" style="animation-delay:${(i * 37) % 700}ms;stroke-width:${Math.min(3.4, Math.max(1.4, f.h * 0.28)).toFixed(1)}" pointer-events="none" d="M${f.x1},${f.y1 + yc} C${xm},${f.y1 + yc} ${xm},${f.y2 + yc} ${f.x2},${f.y2 + yc}" fill="none" stroke="#fff" stroke-linecap="round" stroke-dasharray="0.1 20"/>`;
-      return r; };
-    L.faixas.forEach((f) => { s += faixa(f); });
-    const bloco = (x, y, h, c, chave, nome) => `<rect class="fx-b" style="animation-delay:${Math.round((x / W) * 420)}ms" rx="3" data-an="fluxo:${chave}:${esc(nome)}" x="${x}" y="${y}" width="${nW}" height="${h}" fill="${cor(c)}" stroke="var(--txt)" stroke-width="1"/>`;
-    const rotLivre = (x, y, nome, v, nch) => `<text x="${x + nW}" y="${y - 14}" text-anchor="end" font-weight="800" style="fill:var(--bom)">${esc(trunc(nome, nch))}</text><text x="${x + nW}" y="${y - 3}" text-anchor="end" font-weight="800" style="fill:var(--bom)">${brl(v)}</text>`;
-    const rot = (x, y, nome, v, base, fim, nch) => `<text x="${fim ? x + nW : x}" y="${y - 14}" text-anchor="${fim ? 'end' : 'start'}" font-weight="700" fill="var(--txt)">${esc(trunc(est_ && nch < 16 ? (ABREV[nome] || nome) : nome, nch))}<title>${esc(nome)}</title></text><text x="${fim ? x + nW : x}" y="${y - 3}" text-anchor="${fim ? 'end' : 'start'}" fill="var(--sub)">${brl(v)}${base > 0 ? ' · ' + Math.round(v / base * 100) + '%' : ''}</text>`;
-    if (!L.unica) L.fontes.forEach((f) => { s += bloco(L.xc[0], f.y, f.h, f.cor, 'f', f.nome) + rot(L.xc[0], f.y, nomeVis(f.nome, est_), f.v, tot, false, ncol(W * (est_ ? 0.27 : 0.3) - 6)); });
+    const n2 = (v) => Math.round(v * 10) / 10;
+    // cada peça leva uma chave (data-k): ao clicar, o desenho novo é comparado com o atual e só o que mudou se mexe
+    let gf = '', gc = '', gb = '', gt = '', k_ = 0;
+    const faixa = (f) => { if (f.h <= 0.01) return; f = { ...f, h: Math.max(f.h, f.cor === 'livre' ? 3 : 1.2) }; const xm = n2((f.x1 + f.x2) / 2), i = k_++, yc = f.h / 2;
+      const x1 = n2(f.x1), x2 = n2(f.x2), y1 = n2(f.y1), y2 = n2(f.y2), h = n2(f.h), on = sel && ligada(f.dn || '', f.gn || '', f.de, sel, d0);
+      const k = `f|${Math.round(f.x1)}|${f.de}|${f.dn || ''}|${f.gn || ''}|${f.nome}`;
+      const d = `M${x1},${y1} C${xm},${y1} ${xm},${y2} ${x2},${y2} L${x2},${n2(y2 + h)} C${xm},${n2(y2 + h)} ${xm},${n2(y1 + h)} ${x1},${n2(y1 + h)} Z`;
+      gf += `<path class="fx-f${f.cor === 'livre' ? ' fx-livre' : ''}${on ? ' on' : ''}" data-k="${esc(k)}" style="animation-delay:${i * 45}ms;d:path('${d}')" data-an="fluxo:${f.de}:${esc(f.nome)}" data-fd="${esc(f.dn || '')}" data-fg="${esc(f.gn || '')}" d="${d}" fill="${cor(f.cor)}"><title>${esc(f.nome)}</title></path>`;
+      if (f.h >= 3) { const dc = `M${x1},${n2(y1 + yc)} C${xm},${n2(y1 + yc)} ${xm},${n2(y2 + yc)} ${x2},${n2(y2 + yc)}`;
+        gc += `<path class="fx-corre" data-k="c${esc(k)}" style="animation-delay:${(i * 37) % 700}ms;stroke-width:${Math.min(3.4, Math.max(1.4, f.h * 0.28)).toFixed(1)};d:path('${dc}')" pointer-events="none" d="${dc}" fill="none" stroke="#fff" stroke-linecap="round" stroke-dasharray="0.1 20"/>`; } };
+    L.faixas.forEach(faixa);
+    const bloco = (x, y, h, c, chave, nome, sub) => { y = n2(y); h = n2(h);
+      gb += `<rect class="fx-b" data-k="${esc('b|' + Math.round(x) + '|' + chave + '|' + nome + '|' + (sub || ''))}" style="animation-delay:${Math.round((x / W) * 420)}ms;y:${y}px;height:${h}px" rx="3" data-an="fluxo:${chave}:${esc(nome)}" x="${x}" y="${y}" width="${nW}" height="${h}" fill="${cor(c)}" stroke="var(--txt)" stroke-width="1"/>`; };
+    const texto = (k, attrs, corpo) => { gt += `<text data-k="${esc(k)}" ${attrs}>${corpo}</text>`; };
+    const rot = (x, y, nome, v, base, fim, nch, forte) => {
+      const xa = fim ? x + nW : x, anc = fim ? 'end' : 'start', nm = esc(trunc(est_ && nch < 16 ? (ABREV[nome] || nome) : nome, nch));
+      texto(`t|${Math.round(x)}|${nome}|${y}`, `x="${xa}" y="${n2(y - 14)}" text-anchor="${anc}" font-weight="${forte ? 800 : 700}" fill="var(--txt)"`, `${nm}<title>${esc(nome)}</title>`);
+      texto(`v|${Math.round(x)}|${nome}|${y}|${v}`, `x="${xa}" y="${n2(y - 3)}" text-anchor="${anc}" fill="var(--sub)"`, `${brl(v)}${base > 0 ? ' · ' + Math.round(v / base * 100) + '%' : ''}`);
+    };
+    if (!L.unica) L.fontes.forEach((f) => { bloco(L.xc[0], f.y, f.h, f.cor, 'f', f.nome); rot(L.xc[0], f.y, nomeVis(f.nome, est_), f.v, tot, false, ncol(W * (est_ ? 0.27 : 0.3) - 6)); });
     const nomeMeio = (F.mFaltou > 0.005 ? 'Gasto do ' : 'Dinheiro do ') + 'mês';
-    s += bloco(L.xc[1], miolo.y, miolo.h, 'dest', 'm', nomeMeio) + rot(L.xc[1], miolo.y, L.unica ? nomeVis(L.fontes[0].nome, est_) : nomeMeio, miolo.v, 0, false, ncol(W * (est_ ? 0.25 : 0.3) - 6));
-    if (L.sobra) s += bloco(L.xc[1], L.sobra.y, L.sobra.h, 'naousado', 'f', L.sobra.nome) + rot(L.xc[1], L.sobra.y, L.sobra.nome, L.sobra.v, tot, false, ncol(W * (est_ ? 0.25 : 0.3) - 6));
-    L.dest.forEach((d) => { s += bloco(L.xc[2], d.y, d.h, d.cor, 'd', d.nome) + rot(L.xc[2], d.y, d.nome, d.v, tot, false, ncol(W * (est_ ? 0.24 : 0.3))); });
+    bloco(L.xc[1], miolo.y, miolo.h, 'dest', 'm', nomeMeio); rot(L.xc[1], miolo.y, L.unica ? nomeVis(L.fontes[0].nome, est_) : nomeMeio, miolo.v, 0, false, ncol(W * (est_ ? 0.25 : 0.3) - 6));
+    if (L.sobra) { bloco(L.xc[1], L.sobra.y, L.sobra.h, 'naousado', 'f', L.sobra.nome); rot(L.xc[1], L.sobra.y, L.sobra.nome, L.sobra.v, tot, false, ncol(W * (est_ ? 0.25 : 0.3) - 6)); }
+    L.dest.forEach((d) => { bloco(L.xc[2], d.y, d.h, d.cor, 'd', d.nome); rot(L.xc[2], d.y, d.nome, d.v, tot, false, ncol(W * (est_ ? 0.24 : 0.3)), d.nome === L.aberto); });
     if (L.larga) {
       // rótulo numa linha, à direita do bloco: nome + valor + % do destino de onde veio
       const nc = ncol(L.LW - 70), vDe = {}; F.destinos.forEach((d) => { vDe[d.nome] = d.v; });
       L.grupos.forEach((g) => {
         const ch = g.de === d0 ? 'g' : 'd', nm = ch === 'g' ? g.nome : g.de, base = vDe[g.de] || 0;
-        s += bloco(L.xc[3], g.y, g.h, g.cor, ch, nm);
-        s += `<text class="fx-rl${g.livre ? ' livre' : ''}" x="${L.xc[3] + nW + 7}" y="${(g.cy + 3.8).toFixed(1)}" data-an="fluxo:${ch}:${esc(nm)}"><tspan class="n">${esc(trunc(g.nome, nc))}</tspan><tspan class="v" dx="6">${brl(g.v)}${!g.livre && base > 0 ? ' · ' + Math.round(g.v / base * 100) + '%' : ''}</tspan><title>${esc(g.de === d0 ? g.nome : g.de + ' · ' + g.nome)}</title></text>`;
+        bloco(L.xc[3], g.y, g.h, g.cor, ch, nm, g.nome);
+        texto(`r|${g.de}|${g.nome}|${n2(g.cy)}|${g.v}`, `class="fx-rl${g.livre ? ' livre' : ''}" x="${L.xc[3] + nW + 7}" y="${n2(g.cy + 3.8)}" data-an="fluxo:${ch}:${esc(nm)}"`,
+          `<tspan class="n">${esc(trunc(g.nome, nc))}</tspan><tspan class="v" dx="6">${brl(g.v)}${!g.livre && base > 0 ? ' · ' + Math.round(g.v / base * 100) + '%' : ''}</tspan><title>${esc(g.de === d0 ? g.nome : g.de + ' · ' + g.nome)}</title>`);
       });
-    } else L.grupos.forEach((g) => { s += bloco(L.xc[3], g.y, g.h, g.livre ? 'livre' : 'consumo', 'g', g.nome) + (g.livre ? rotLivre(L.xc[3], g.y, g.nome, g.v, ncol(W * (est_ ? 0.24 : 0.3))) : rot(L.xc[3], g.y, g.nome, g.v, F.destinos[0].v, true, ncol(W * (est_ ? 0.24 : 0.3)))); });
+    } else L.grupos.forEach((g) => { bloco(L.xc[3], g.y, g.h, g.livre ? 'livre' : 'consumo', 'g', g.nome); rot(L.xc[3], g.y, g.nome, g.v, g.livre ? 0 : F.destinos[0].v, true, ncol(W * (est_ ? 0.24 : 0.3)), g.livre); });
     const vAb = L.aberto ? (F.destinos.find((x) => x.nome === L.aberto) || {}).v : 0;
-    L.sub.forEach((g) => { s += bloco(L.xc[3], g.y, g.h, g.cor, 'd', g.de) + rot(L.xc[3], g.y, g.nome, g.v, vAb, true, ncol(W * (est_ ? 0.24 : 0.3))); });
-    return s + '</svg>';
+    L.sub.forEach((g) => { bloco(L.xc[3], g.y, g.h, g.cor, 'd', g.de, g.nome); rot(L.xc[3], g.y, g.nome, g.v, vAb, true, ncol(W * (est_ ? 0.24 : 0.3))); });
+    const P = (id, c) => `<pattern id="${id}" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="6" height="6" fill="color-mix(in srgb,${c} 30%,var(--card))"/><rect width="3" height="6" fill="${c}"/></pattern>`;
+    return `<svg class="fx-svg${sel ? ' foco' : ''}" data-d0="${esc(d0)}" data-w="${W}" viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="Fluxo do dinheiro" style="display:block;font-size:10.5px">`
+      + `<defs>${P('fxPinv', FXC.inv)}${P('fxPcx', FXC.cx)}${P('fxPneg', FXC.neg)}</defs>`
+      + `<g class="fx-gf">${gf}</g><g class="fx-gc">${gc}</g><g class="fx-gb">${gb}</g><g class="fx-gt">${gt}</g></svg>`;
   }
+  // ao clicar: em vez de refazer a página, compara o desenho novo com o atual. O que continua se move até o lugar novo,
+  // o que é novo escorre da esquerda para a direita e o que saiu some devagar.
+  function morfar(velho, novo) {
+    velho.setAttribute('viewBox', novo.getAttribute('viewBox')); velho.setAttribute('class', novo.getAttribute('class'));
+    ['fx-gf', 'fx-gc', 'fx-gb', 'fx-gt'].forEach((gcl) => {
+      const og = velho.querySelector('.' + gcl), ng = novo.querySelector('.' + gcl); if (!og || !ng) return;
+      const antes = {}; Array.from(og.children).forEach((el) => { if (!el.classList.contains('fx-sai')) antes[el.getAttribute('data-k')] = el; });
+      Array.from(ng.children).forEach((el) => {
+        const k = el.getAttribute('data-k'), o = antes[k];
+        if (o && gcl === 'fx-gt' && o.innerHTML === el.innerHTML && o.getAttribute('x') === el.getAttribute('x') && o.getAttribute('y') === el.getAttribute('y')) { o.setAttribute('class', el.getAttribute('class') || ''); delete antes[k]; return; }
+        if (o && gcl !== 'fx-gt') {
+          delete antes[k];
+          o.setAttribute('class', (el.getAttribute('class') || '') + (o.classList.contains('fx-novo') ? ' fx-novo' : ''));   // sem trocar a animação (não repete)
+          ['fill', 'data-an', 'data-fd', 'data-fg', 'x', 'width'].forEach((a) => { if (el.hasAttribute(a)) o.setAttribute(a, el.getAttribute(a)); });
+          if (el.tagName.toLowerCase() === 'path') { o.style.d = el.style.d; o.setAttribute('d', el.getAttribute('d')); if (el.style.strokeWidth) o.style.strokeWidth = el.style.strokeWidth; }
+          else { o.style.y = el.style.y; o.style.height = el.style.height; o.setAttribute('y', el.getAttribute('y')); o.setAttribute('height', el.getAttribute('height')); }
+          return;
+        }
+        el.classList.add('fx-novo'); el.style.animationDelay = ''; og.appendChild(el);
+      });
+      Object.keys(antes).forEach((k) => { const el = antes[k]; el.classList.add('fx-sai'); setTimeout(() => { if (el.parentNode) el.parentNode.removeChild(el); }, 420); });
+    });
+  }
+  function fluxoF(C) {
+    const E = C.E, ano = E.mes.slice(0, 4), per = est.fluxoPer || 'mes', ini = per === 's1' ? ano + '-01' : per === 's2' ? ano + '-07' : E.mes, fim = per === 's1' ? ano + '-06' : per === 's2' ? ano + '-12' : E.mes;
+    let F; try { F = Fx().calcular(E.dados, E.res, E.hoje, ini, fim); } catch (e) { return null; }
+    return F && F.total > 0.005 && F.fontes.length ? F : null;
+  }
+  function atualizarFluxo(C) {
+    if (typeof document === 'undefined') return false;
+    const svs = document.querySelectorAll('svg.fx-svg[data-w]'); if (!svs.length) return false;
+    const F = fluxoF(C); if (!F) return false;
+    try {
+      svs.forEach((sv) => { const box = document.createElement('div'); box.innerHTML = fluxoSvg(C, F, +sv.getAttribute('data-w')); morfar(sv, box.firstElementChild); });
+      document.querySelectorAll('.fx-dica-w').forEach((w) => { w.innerHTML = fluxoDicaOuTexto(C, F, +w.getAttribute('data-w') || 0); });
+      return true;
+    } catch (e) { if (typeof console !== 'undefined') console.error(e); return false; }
+  }
+  const fluxoDicaOuTexto = (C, F, W) => (est.fluxoSel ? fluxoDica(C, F, est.fluxoSel)
+    : `<p class="det">${W >= 700 ? 'Mostra os gastos. Clique em Parcelas, Caixinhas, Investimentos ou outro destino para abrir os itens dele; passe o mouse para seguir um caminho.' : 'Mostra os gastos. Toque em Parcelas, Caixinhas, Investimentos ou outro destino para abrir os itens dele.'}</p>`);
   // mouse numa faixa, bloco ou rótulo: acende o caminho dele e apaga o resto (no toque, a seleção faz o mesmo ao redesenhar)
   let focoOk = false;
   function instalarFoco() {
@@ -231,8 +285,7 @@
     if (!(F.total > 0.005) || !F.fontes.length) return `<h2>Fluxo do dinheiro</h2>${segP}<p class="det">Sem entradas em ${nomeP}.</p>`;
     let h = `<h2>Fluxo do dinheiro</h2>${segP}<div class="sub">${nomeP} · de onde veio e para onde foi${F.mFaltou > 0.005 ? ` · <b class="ruim">gastou ${brl(F.mFaltou)} a mais do que tinha</b>` : ''}${F.aviso ? ` · <b class="ruim">${esc(F.aviso)}</b>` : ''}</div>
       <div style="margin:4px 0"><b style="font-size:22px">${rs2(F.entrou)}</b> <small>entrou no período</small></div>${W ? fluxoSvg(C, F, W) : '<div class="ex-graf ex-fluxo" data-ex="fluxo"></div>'}`;
-    if (est.fluxoSel) h += fluxoDica(C, F, est.fluxoSel);
-    else h += `<p class="det">${W >= 700 ? 'Passe o mouse para seguir um caminho; clique num bloco, faixa ou nome para ver o que o compõe.' : 'Toque num bloco ou faixa para ver o que o compõe. Parcelas, Caixinhas, Investimentos e os outros destinos também abrem em faixas.'}</p>`;
+    h += `<div class="fx-dica-w" data-w="${W || 0}">${fluxoDicaOuTexto(C, F, W)}</div>`;
     return h;
   }
   function fluxoDica(C, F, sel) {
@@ -257,10 +310,7 @@
   }
   // desenho do fluxo na largura real do painel (o Consolidado chama depois de montar a página)
   function fluxoDesenho(C, W) {
-    const E = C.E, ano = E.mes.slice(0, 4), per = est.fluxoPer || 'mes', ini = per === 's1' ? ano + '-01' : per === 's2' ? ano + '-07' : E.mes, fim = per === 's1' ? ano + '-06' : per === 's2' ? ano + '-12' : E.mes;
-    let F; try { F = Fx().calcular(E.dados, E.res, E.hoje, ini, fim); } catch (e) { return ''; }
-    if (!(F.total > 0.005) || !F.fontes.length) return '';
-    return fluxoSvg(C, F, W);
+    const F = fluxoF(C); return F ? fluxoSvg(C, F, W) : '';
   }
   const resumoFluxo = (C) => fluxoCorpo(C, 0) + '<p class="det" style="margin-top:8px"><a href="#" data-ir="fluxo">Abrir o Fluxo em tela cheia</a></p>';
 
@@ -297,7 +347,7 @@
     if (a === 'calor' && b === 'dia') { est.calorSel = est.calorSel === rest ? '' : rest; C.render(); return true; }
     if (a === 'calor' && b === 'esc') { est.calorEsc = rest === 'mes' ? 'mes' : 'hist'; try { localStorage.setItem('calorEscala', est.calorEsc); } catch (e) { /* */ } C.render(); return true; }
     if (a === 'fluxo' && b === 'per') { est.fluxoPer = rest; est.fluxoSel = ''; C.render(); return true; }
-    if (a === 'fluxo') { const k = b + ':' + rest; est.fluxoSel = est.fluxoSel === k ? '' : k; C.render(); return true; }
+    if (a === 'fluxo') { const k = b + ':' + rest; est.fluxoSel = est.fluxoSel === k ? '' : k; if (!atualizarFluxo(C)) C.render(); return true; }
     return false;
   }
   function entrada(C, el) {
