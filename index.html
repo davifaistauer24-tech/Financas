@@ -1655,6 +1655,11 @@ header.topo { background: transparent; -webkit-mask-image: linear-gradient(#000 
 .pq .pp-rod { justify-content: flex-start; } .pq-ef { margin-right: auto; display: grid; line-height: 1.15; } .pq-ef small { font-size: 12px; color: var(--sub); font-weight: 600; }
 .pq-ef b { font-size: 20px; font-weight: 800; font-variant-numeric: tabular-nums; } .pq-ef b.ok { color: var(--bom); } .pq-ef b.ruim { color: var(--ruim); }
 @media (min-width: 900px) { .pq-meses { grid-template-columns: repeat(12, minmax(0, 1fr)); } }
+.pq-mini { position: relative; display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 4px; height: 64px; margin-top: 8px; }
+.pq-mini u { position: absolute; left: 0; right: 0; height: 0; border-top: 1px solid var(--fio-forte); pointer-events: none; }
+.pq-mini button { position: relative; border: 0; padding: 0; background: transparent; border-radius: 5px; cursor: pointer; }
+.pq-mini button.sel { background: color-mix(in srgb, var(--acento) 14%, transparent); }
+.pq-mini i { position: absolute; left: 18%; right: 18%; border-radius: 3px; background: var(--bom); opacity: .7; } .pq-mini .neg i { background: var(--ruim); } .pq-mini .sel i { opacity: 1; }
 @media (max-width: 640px) { .pq-lista { grid-template-columns: 1fr; } .pq-meses { grid-template-columns: repeat(4, minmax(0, 1fr)); } .pq-meses button b { font-size: 12px; } .pq-rs { font-size: 20px; } .pq-leg { grid-template-columns: 1fr 1fr; gap: 6px 10px; } .pq-leg span { grid-template-columns: 10px 1fr auto; } .pq-leg small { display: none; } }
 
 /* Aportes: cartão compacto, bater o olho (#15) */
@@ -1800,7 +1805,7 @@ nav.abas .nb { position: absolute; top: -2px; right: 8px; min-width: 17px; heigh
 <dialog id="dlg"></dialog>
 <script>
 window.addEventListener('DOMContentLoaded', function () {
-window.VERSAO_APP = 'v0.58 · 14/12 04:38';
+window.VERSAO_APP = 'v0.59 · 14/12 04:58';
 // Ferramentas comuns dos gráficos do app: curva suave, linha vertical que segue o mouse/dedo com os valores,
 // dica flutuante (data-tip) e animações de entrada. Sem dependência do resto do app.
 (function (root) {
@@ -7727,6 +7732,11 @@ window.VERSAO_APP = 'v0.58 · 14/12 04:38';
       <div class="pp-divide">${vals.map((v, i) => `<i class="pp-seg" ${bar('seg' + i, 'width', v / TT * 100, ';background:' + PP_COR[i])} data-tip="${nome[i]}: ${brl(v)} · ${rp(v)} da renda"></i>`).join('')}${sob > 0.5 ? `<i class="pp-seg sob" ${bar('segS', 'width', sob / TT * 100)} data-tip="Sobra: ${brl(sob)}"></i>` : ''}${TT > renda + 0.5 ? `<u class="pp-lim" style="left:${renda / TT * 100}%" data-tip="Renda ${brl(renda)}"></u>` : ''}</div>
       <div class="pq-leg">${vals.map((v, i) => `<span><i style="background:${PP_COR[i]}"></i>${nome[i]}<b>${brl(v)}</b><small>${rp(v)}</small></span>`).join('')}<span class="${sob < -0.5 ? 'ruim' : 'ok'}"><i class="sob"></i>${sob < -0.5 ? 'Falta' : 'Sobra'}<b>${brl(Math.abs(sob))}</b><small>${rp(Math.abs(sob))}</small></span></div>
       <div class="pq-tt pq-12"><h3>Sobra nos próximos 12 meses</h3><span class="pp-chip ${neg ? 'ruim' : 'ok'}">${neg ? neg + (neg === 1 ? ' mês falta' : ' meses faltam') : 'todos sobram'}</span></div>
+      <div class="pq-mini" aria-label="Sobra mês a mês: acima da linha sobra, abaixo falta">${(() => {
+        const mx = Math.max(0, ...sobM), mn = Math.max(0, ...sobM.map((x) => -x)), sp = mx + mn || 1, z = mx / sp * 100;
+        return `<u style="top:${z}%"></u>` + P.ch.map((m, i) => { const x = sobM[i], ng = x < -0.5, hh = Math.max(Math.abs(x) / sp * 100, 2);
+          return `<button class="${m === e.inicio ? 'sel' : ''}${ng ? ' neg' : ''}" data-cx="pp:ini:${m}" data-tip="${esc(C.mesCurto(m))}: sobra ${brl(x)}" aria-label="${esc(C.mesCurto(m))}: sobra ${brl(x)}"><i style="${ng ? 'top:' + z : 'bottom:' + (100 - z)}%;height:${hh}%"></i></button>`; }).join('');
+      })()}</div>
       <div class="pq-meses">${P.ch.map((m, i) => `<button class="${m === e.inicio ? 'sel' : ''}${sobM[i] < -0.5 ? ' neg' : ''}" data-cx="pp:ini:${m}" data-tip="${esc(C.mesCurto(m))}: renda ${brl(P.rendaM[i])} · sobra ${brl(sobM[i])}"><small>${esc(C.mesCurto(m))}</small><b>${brl(sobM[i])}</b></button>`).join('')}</div></section>`;
     // 3. já comprometido + consumo
     const tip = P.tipico, ess = P.essencial;

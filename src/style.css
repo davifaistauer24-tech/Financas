@@ -1646,6 +1646,11 @@ header.topo { background: transparent; -webkit-mask-image: linear-gradient(#000 
 .pq .pp-rod { justify-content: flex-start; } .pq-ef { margin-right: auto; display: grid; line-height: 1.15; } .pq-ef small { font-size: 12px; color: var(--sub); font-weight: 600; }
 .pq-ef b { font-size: 20px; font-weight: 800; font-variant-numeric: tabular-nums; } .pq-ef b.ok { color: var(--bom); } .pq-ef b.ruim { color: var(--ruim); }
 @media (min-width: 900px) { .pq-meses { grid-template-columns: repeat(12, minmax(0, 1fr)); } }
+.pq-mini { position: relative; display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 4px; height: 64px; margin-top: 8px; }
+.pq-mini u { position: absolute; left: 0; right: 0; height: 0; border-top: 1px solid var(--fio-forte); pointer-events: none; }
+.pq-mini button { position: relative; border: 0; padding: 0; background: transparent; border-radius: 5px; cursor: pointer; }
+.pq-mini button.sel { background: color-mix(in srgb, var(--acento) 14%, transparent); }
+.pq-mini i { position: absolute; left: 18%; right: 18%; border-radius: 3px; background: var(--bom); opacity: .7; } .pq-mini .neg i { background: var(--ruim); } .pq-mini .sel i { opacity: 1; }
 @media (max-width: 640px) { .pq-lista { grid-template-columns: 1fr; } .pq-meses { grid-template-columns: repeat(4, minmax(0, 1fr)); } .pq-meses button b { font-size: 12px; } .pq-rs { font-size: 20px; } .pq-leg { grid-template-columns: 1fr 1fr; gap: 6px 10px; } .pq-leg span { grid-template-columns: 10px 1fr auto; } .pq-leg small { display: none; } }
 
 /* Aportes: cartão compacto, bater o olho (#15) */

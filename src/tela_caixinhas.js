@@ -395,6 +395,11 @@
       <div class="pp-divide">${vals.map((v, i) => `<i class="pp-seg" ${bar('seg' + i, 'width', v / TT * 100, ';background:' + PP_COR[i])} data-tip="${nome[i]}: ${brl(v)} · ${rp(v)} da renda"></i>`).join('')}${sob > 0.5 ? `<i class="pp-seg sob" ${bar('segS', 'width', sob / TT * 100)} data-tip="Sobra: ${brl(sob)}"></i>` : ''}${TT > renda + 0.5 ? `<u class="pp-lim" style="left:${renda / TT * 100}%" data-tip="Renda ${brl(renda)}"></u>` : ''}</div>
       <div class="pq-leg">${vals.map((v, i) => `<span><i style="background:${PP_COR[i]}"></i>${nome[i]}<b>${brl(v)}</b><small>${rp(v)}</small></span>`).join('')}<span class="${sob < -0.5 ? 'ruim' : 'ok'}"><i class="sob"></i>${sob < -0.5 ? 'Falta' : 'Sobra'}<b>${brl(Math.abs(sob))}</b><small>${rp(Math.abs(sob))}</small></span></div>
       <div class="pq-tt pq-12"><h3>Sobra nos próximos 12 meses</h3><span class="pp-chip ${neg ? 'ruim' : 'ok'}">${neg ? neg + (neg === 1 ? ' mês falta' : ' meses faltam') : 'todos sobram'}</span></div>
+      <div class="pq-mini" aria-label="Sobra mês a mês: acima da linha sobra, abaixo falta">${(() => {
+        const mx = Math.max(0, ...sobM), mn = Math.max(0, ...sobM.map((x) => -x)), sp = mx + mn || 1, z = mx / sp * 100;
+        return `<u style="top:${z}%"></u>` + P.ch.map((m, i) => { const x = sobM[i], ng = x < -0.5, hh = Math.max(Math.abs(x) / sp * 100, 2);
+          return `<button class="${m === e.inicio ? 'sel' : ''}${ng ? ' neg' : ''}" data-cx="pp:ini:${m}" data-tip="${esc(C.mesCurto(m))}: sobra ${brl(x)}" aria-label="${esc(C.mesCurto(m))}: sobra ${brl(x)}"><i style="${ng ? 'top:' + z : 'bottom:' + (100 - z)}%;height:${hh}%"></i></button>`; }).join('');
+      })()}</div>
       <div class="pq-meses">${P.ch.map((m, i) => `<button class="${m === e.inicio ? 'sel' : ''}${sobM[i] < -0.5 ? ' neg' : ''}" data-cx="pp:ini:${m}" data-tip="${esc(C.mesCurto(m))}: renda ${brl(P.rendaM[i])} · sobra ${brl(sobM[i])}"><small>${esc(C.mesCurto(m))}</small><b>${brl(sobM[i])}</b></button>`).join('')}</div></section>`;
     // 3. já comprometido + consumo
     const tip = P.tipico, ess = P.essencial;
