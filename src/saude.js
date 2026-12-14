@@ -26,7 +26,7 @@
     const add = (o, k, v) => { o[k] = (o[k] || 0) + v; };
     res.base.g.forEach((b) => {
       if (!b.ok || b.status === 2) return;
-      if (b.tipo === 'Consumo' || b.tipo === 'Assinatura') { add(custo, b.mes, b.valor); if (b.tipo === 'Consumo' && b.parcela) add(parc, b.mes, b.valor); }
+      if (b.tipo === 'Consumo' || b.tipo === 'Assinatura') { add(custo, b.mes, b.valor); if (b.tipo === 'Consumo' && b.parcela && !b.pagoCx) add(parc, b.mes, b.valor); }
     });
     res.base.r.forEach((x) => { if (x.ok) add(renda, x.mes, x.valor); });
     return { custo, renda, parc };

@@ -86,7 +86,7 @@
     if (a === 'edsalvar') { const m = A.editar(D, st.ed, { ...st.ef, valor: ler(st.ef.valor) }, E.hoje); st.msg = m || 'Acerto editado.'; if (!m) st.ed = 0; m ? C.render() : C.mudou(); return true; }
     if (a === 'quitar' || a === 'perdoar' || a === 'excluir') {
       const ac = D.acertos.find((x) => String(x.id) === r); if (!ac) return true;
-      if (a === 'excluir') { if (!confirm('Apagar este acerto?')) return true; A.excluir(D, ac.id); st.msg = 'Acerto apagado.'; C.mudou(); return true; }
+      if (a === 'excluir') { root.Pergunta.confirmar('Apagar este acerto?', [ac.desc, ac.pessoa].filter(Boolean).join(' · '), 'Apagar', 'Voltar', true).then((sim) => { if (!sim) return; A.excluir(D, ac.id); st.msg = 'Acerto apagado.'; C.mudou(); }); return true; }
       if (a === 'perdoar') {
         const fl = 'R$ ' + nf.format(A.falta(ac));
         if (!confirm(ac.tipo === 'Me devem' ? 'Perdoar ' + fl + ' de ' + ac.pessoa + '?\n\nFica como perda (o gasto já está lançado) e marcado como não pago no histórico dela.' : ac.pessoa + ' disse que você não precisa pagar ' + fl + '?\n\nO valor volta como lançamento negativo hoje (o dinheiro não saiu da sua conta).')) return true;
