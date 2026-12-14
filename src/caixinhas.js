@@ -152,18 +152,18 @@
       let d = x.data, marcado = false;
       const dt = dataTransferida(x.obs);
       if (dt) { d = dt; marcado = true; }
-      (mov[ch] = mov[ch] || []).push({ d, v, mes: x.data.slice(0, 7), marcado, avulso: v > 0 && obsAvulso(x.obs) });
+      (mov[ch] = mov[ch] || []).push({ d, v, mes: x.data.slice(0, 7), marcado, avulso: v > 0 && obsAvulso(x.obs), o: v > 0 ? 'aporte' : 'resgate', desc: x.desc });
     });
     (dados.gastos || []).forEach((x) => {                          // gasto pago com a caixinha: sai dela no dia do gasto
       if (!podeCx(x) || !caixinhaQuePagou(x)) return;
       const ch = chave(caixinhaQuePagou(x));
-      (mov[ch] = mov[ch] || []).push({ d: x.data, v: -(+x.valor), mes: x.data.slice(0, 7), marcado: false, avulso: false, pago: true });
+      (mov[ch] = mov[ch] || []).push({ d: x.data, v: -(+x.valor), mes: x.data.slice(0, 7), marcado: false, avulso: false, pago: true, o: 'pago com caixinha', desc: x.desc });
     });
     (dados.caixinhasSaldo || []).forEach((x) => {
       if (!/^\d{4}-\d{2}-\d{2}$/.test(x.data || '')) return;
       const ch = chave(x.caixinha), v = +x.valor || 0;
       if (!ch || v === 0) return;
-      (mov[ch] = mov[ch] || []).push({ d: x.data, v, mes: x.data.slice(0, 7), marcado: false, avulso: false });
+      (mov[ch] = mov[ch] || []).push({ d: x.data, v, mes: x.data.slice(0, 7), marcado: false, avulso: false, o: 'guardar/tirar', desc: x.desc || '' });
     });
     // aporte dela (Caixinhas_Dela); linha "previsto (...)" feita sozinha em versões antigas não conta
     const dela = {}, delaLinha = {};
@@ -211,8 +211,9 @@
       const cresce = (v, dias) => (v <= 0 ? v : v * fator(dias));
       // fluxos: { dn (data real), v, dela?, mes (competência), avulso? }
       const fl = [];
-      (mov[it.chave] || []).forEach((m) => fl.push({ dn: dn(m.d), v: m.v, dela: false, mes: m.mes, avulso: m.avulso }));
-      (dela[it.chave] || []).forEach((m) => fl.push({ dn: m.dReal ? dn(m.dReal) : dataDela(m.mes), v: m.v, dela: true, mes: m.mes, avulso: false }));
+      (mov[it.chave] || []).forEach((m) => fl.push({ dn: dn(m.d), v: m.v, dela: false, mes: m.mes, avulso: m.avulso, o: m.o, desc: m.desc }));
+      (dela[it.chave] || []).forEach((m) => fl.push({ dn: m.dReal ? dn(m.dReal) : dataDela(m.mes), v: m.v, dela: true, mes: m.mes, avulso: false, o: 'aporte da Alice' + (m.dReal ? '' : ' (data prevista)'), desc: '' }));
+      it.fluxos = fl;                                              // diagnóstico: de onde vem o saldo
       for (let k = 0; k <= HOR; k++) {
         it.aporte[k] = 0; it.aporteProj[k] = false; it.delaMes[k] = 0; it.delaProj[k] = false; it.delaReg[k] = false; it.temResg[k] = false; it.saidaPlan[k] = 0;
         it.contrib[k] = 0; it.contribDela[k] = 0; it.serie[k] = 0; it.serieDela[k] = 0;
