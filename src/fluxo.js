@@ -48,7 +48,7 @@
       const b = base.g[x.origem] || {}, tipo = x.tipo, v = x.valor, desc = x.desc || '';
       let g = String(grp.grupoDe(b.desc || desc, b.obs) || '').trim(); if (g === '') g = 'Sem grupo';
       let pcx = false, ehTr = false;
-      if (tipo === 'Consumo') { pcx = !!b.pagoCx && !Mo.ehParcela(desc); ehTr = desc.toLowerCase().includes('(transbordo)'); }
+      if (tipo === 'Consumo') { pcx = !!b.pagoCx; ehTr = desc.toLowerCase().includes('(transbordo)'); }
       const dOrig = x.data || '';
       if (x.mes > mesFim && tipo === 'Consumo' && ehTr && !pcx) {
         if (dOrig >= iniPer && dOrig <= fimPer) {
