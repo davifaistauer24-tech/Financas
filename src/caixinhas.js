@@ -117,7 +117,7 @@
         soGuardado: false, ultGuardar: '', meta: typeof c.meta === 'number' && c.meta > 0 ? c.meta : 0, metaAte: c.metaAte || '', tipo: tipoNormal(c.tipo), proj: c.proj || '',
         temTaxa: typeof c.taxa === 'number', taxaCx: typeof c.taxa === 'number' ? c.taxa : 0, delaModo: delaCodigo(c.delaModo), delaValor: typeof c.delaValor === 'number' ? c.delaValor : 0,
         delaDesde: c.delaDesde || '', temDif: typeof c.dif === 'number', dif: typeof c.dif === 'number' ? c.dif : 0, emerg: String(c.emerg || '').trim().toLowerCase() === 'sim',
-        icone: c.icone || '', cor: typeof c.cor === 'number' ? c.cor : 0, custoVida: c.custoVida || '',
+        soMinha: c.soMinha === true, icone: c.icone || '', cor: typeof c.cor === 'number' ? c.cor : 0, custoVida: c.custoVida || '',
         hoje: 0, hojeDela: 0, serie: [], serieDela: [], aporte: [], aporteProj: [], delaMes: [], delaProj: [], delaReg: [], temResg: [], saidaPlan: [], contrib: [], contribDela: [],
         hist: [], histDela: [], histOk: [], entrou: [], saiu: [],
       };
@@ -304,22 +304,22 @@
 
     // ---------- consultas ----------
     const noTotal = (it) => it.tipo !== T_CONS || op.consNoTotal;
-    const parte = (total, d) => (op.soMinha ? total - d : total);
+    const parte = (it, total, d) => (it && it.soMinha ? total - d : total);   // "só a minha parte" é por caixinha (v0.34)
     const S = { dados, hoje, cur, op, itens, meses, mov, dela, delaLinha, saidas, pctDe, pctMes, salario, base, baseExtra: (mesK) => baseObj(mesK).extra, mesRel, idxPorChave,
       noTotal, parte, taxaDe, valorDela, ehSaldoNome };
     S.indiceDoNome = (nome) => { const i = idxPorChave[chave(nome)]; return i === undefined ? -1 : i; };
     S.diasDoSaldo = (it) => (it.soGuardado ? hojeN - dn(it.ultGuardar) : it.temSaldo ? hojeN - dn(it.saldoEm) : 0);
     // Hoje: it = null soma só as caixinhas com saldo do app (e que entram no Total)
-    S.hojeDe = (it) => (it ? parte(it.hoje, it.hojeDela) : itens.reduce((s, x) => s + (x.temSaldo && noTotal(x) ? parte(x.hoje, x.hojeDela) : 0), 0));
+    S.hojeDe = (it) => (it ? parte(it, it.hoje, it.hojeDela) : itens.reduce((s, x) => s + (x.temSaldo && noTotal(x) ? parte(x, x.hoje, x.hojeDela) : 0), 0));
     S.hojeDelaDe = (it) => (it ? it.hojeDela : itens.reduce((s, x) => s + (x.temSaldo && noTotal(x) ? x.hojeDela : 0), 0));
-    S.noMes = (it, k) => (k < 0 || k > HOR ? 0 : it ? parte(it.serie[k], it.serieDela[k]) : itens.reduce((s, x) => s + (noTotal(x) ? parte(x.serie[k], x.serieDela[k]) : 0), 0));
+    S.noMes = (it, k) => (k < 0 || k > HOR ? 0 : it ? parte(it, it.serie[k], it.serieDela[k]) : itens.reduce((s, x) => s + (noTotal(x) ? parte(x, x.serie[k], x.serieDela[k]) : 0), 0));
     S.noMesDela = (it, k) => (k < 0 || k > HOR ? 0 : it ? it.serieDela[k] : itens.reduce((s, x) => s + (noTotal(x) ? x.serieDela[k] : 0), 0));
     S.aporteMes = (it, k) => (k < 0 || k > HOR ? 0 : it ? it.aporte[k] : itens.reduce((s, x) => s + x.aporte[k], 0));       // todas, inclusive Consumo: é o que sai do salário
     S.aporteDelaMes = (it, k) => (k < 0 || k > HOR ? 0 : it ? it.delaMes[k] : itens.reduce((s, x) => s + x.delaMes[k], 0));
     S.rendimentoAte = (it, k) => {
       if (k < 0 || k > HOR) return 0;
       let t = 0;
-      itens.forEach((x) => { if ((!it && noTotal(x)) || it === x) t += parte(x.serie[k] - x.hoje - x.contrib[k], x.serieDela[k] - x.hojeDela - x.contribDela[k]); });
+      itens.forEach((x) => { if ((!it && noTotal(x)) || it === x) t += parte(x, x.serie[k] - x.hoje - x.contrib[k], x.serieDela[k] - x.hojeDela - x.contribDela[k]); });
       return t;
     };
     S.pct = (it, mesK) => (it ? pctMes(it, mesK) : itens.reduce((s, x) => s + (mesK >= x.criada ? pctMes(x, mesK) : 0), 0));
@@ -488,6 +488,7 @@
   function salvarMeta(S, it, valor, mesAte) { const c = cadastro(S, it); if (valor > 0) { c.meta = r2(valor); c.metaAte = mesAte || ''; } else { c.meta = null; c.metaAte = ''; } }
   function salvarTipo(S, it, tipo) { cadastro(S, it).tipo = tipo || ''; }
   function salvarEmergencia(S, it, sim) { cadastro(S, it).emerg = sim ? 'Sim' : ''; }
+  function salvarSoMinha(S, it, sim) { const c = cadastro(S, it); if (sim) c.soMinha = true; else delete c.soMinha; }
   function salvarTaxa(S, it, tem, pctAno) { cadastro(S, it).taxa = tem ? pctAno : null; }
   function salvarDela(S, it, modo, valor, desde) {
     const c = cadastro(S, it);
@@ -706,7 +707,7 @@
   }
 
   const api = { carregar, opcoes, T_RES, T_CONS, T_SALDO, D_NAO, D_IGUAL, D_PCT, D_FIXO, HOR, DIAS_VELHO, CLASSES_CV, rotuloMes, rs, rs2, pctTexto, tempoTexto, delaTexto, delaCodigo, tipoNormal, caixinhaDoTexto, dataTransferida,
-    salvarSaldo, conferirSaldo, salvarMeta, salvarTipo, salvarEmergencia, salvarTaxa, salvarDela, salvarCustoVida, salvarVisual, definirOpcao, definirRendimento, definirTaxa, definirAlvo,
+    salvarSaldo, conferirSaldo, salvarMeta, salvarTipo, salvarEmergencia, salvarSoMinha, salvarTaxa, salvarDela, salvarCustoVida, salvarVisual, definirOpcao, definirRendimento, definirTaxa, definirAlvo,
     definirVisaoConsumo, definirPeriodoGastos, guardarAvulso, moverSaldo, adiantarMeu, salvarDelaMes, apagarDelaMes, adicionarSaida, removerSaida, mover, salvarPct, situacaoNome, criar, renomear,
     desativar, sincronizarAportes, gastoDaCaixinha, sugestoesPagosPorCaixinha, marcarPagoPorCaixinha, caixinhaQuePagou, somaMes };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;

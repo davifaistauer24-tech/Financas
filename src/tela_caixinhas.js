@@ -63,7 +63,7 @@
   // mini gráfico do cartão: saldo projetado (curva suave com área), sem esticar o traço
   function spark(S, i) {
     if (i.tipo === 'Consumo' || i.tipo === 'Saldo') return '';
-    const alvo = S.alvoDe(i, S.alvo()), pts = [S.parte(i.hoje, i.hojeDela)]; for (let k = 0; k <= alvo; k++) pts.push(S.parte(i.serie[k], i.serieDela[k]));
+    const alvo = S.alvoDe(i, S.alvo()), pts = [S.parte(i, i.hoje, i.hojeDela)]; for (let k = 0; k <= alvo; k++) pts.push(S.parte(i, i.serie[k], i.serieDela[k]));
     if (pts.length < 3) return '';
     const W = 200, H = 40, mx = Math.max(...pts, 1), mn = Math.min(...pts, 0), sx = W / (pts.length - 1), y = (v) => H - 3 - (v - mn) / ((mx - mn) || 1) * (H - 8);
     const xy = pts.map((p, k) => [k * sx, y(p)]), d = Graf_().suave(xy);
@@ -81,7 +81,7 @@
     h += '<div class="cx-acoes"><button class="btn peq pri" data-cx="nova">+ Nova caixinha</button><button class="btn peq" data-cx="gasto">Gasto pago por caixinha</button><button class="btn peq" data-cx="pagos">Marcar gastos pagos</button><button class="btn peq" data-cx="geral">Opções</button></div>';
     h += '<div class="cx-grade">' + S.itens.map((i, n) => {
       const consumo = i.tipo === 'Consumo', saldo = i.tipo === 'Saldo', st = S.statusMeta(i), dias = S.diasDoSaldo(i);
-      const sel = t.sel === i.nome ? ' sel' : '', hojeV = S.parte(i.hoje, i.hojeDela), vi = Icones.caixinha((C.E.dados.caixinhas || []).find((x) => x.nome === i.nome) || { nome: i.nome, tipo: i.tipo, meta: i.meta });
+      const sel = t.sel === i.nome ? ' sel' : '', hojeV = S.parte(i, i.hoje, i.hojeDela), vi = Icones.caixinha((C.E.dados.caixinhas || []).find((x) => x.nome === i.nome) || { nome: i.nome, tipo: i.tipo, meta: i.meta });
       const pm = i.meta > 0 ? Math.max(0, Math.min(100, hojeV / i.meta * 100)) : null, vel = i.temSaldo && dias > Cx.DIAS_VELHO;
       const tip = [i.tipo || 'Reserva', i.temSaldo ? (i.soGuardado ? 'só o guardado' : 'saldo do app em ' + C.dataBR(i.saldoEm).slice(0, 5) + ' (' + dias + ' d)') : 'sem saldo do app', i.hojeDela > 0.5 ? 'parte da Alice ' + brl(i.hojeDela) : '', i.emerg ? 'reserva de emergência' : ''].filter(Boolean).join(' · ');
       const aporte = saldo ? 'livre guardado' : (i.aporte[0] > 0.5 ? '+' + brl(i.aporte[0]) + ' em ' + C.mesCurto(mes0) + (i.aporteProj[0] ? '' : ' ✓') : 'sem aporte em ' + C.mesCurto(mes0));
@@ -100,8 +100,8 @@
     const vi = Icones.caixinha((C.E.dados.caixinhas || []).find((x) => x.nome === i.nome) || { nome: i.nome, tipo: i.tipo, meta: i.meta });
     const kp = (r, v, tip) => `<div class="cx-k" ${tip ? `data-tip="${esc(tip)}"` : ''}><span>${r}</span><b>${v}</b></div>`;
     let h = `<section class="cx-det" style="--cor:${vi.cor}"><div class="cx-dt"><span class="cx-ic">${vi.icone}</span><h2>${esc(i.nome)}</h2><span class="cx-tipo">${esc(i.tipo || 'Reserva')}</span><button class="cx-x" data-cx="sel:${esc(i.nome)}" aria-label="Fechar">×</button></div>`;
-    h += `<div class="cx-kp">${kp('Saldo hoje', i.temSaldo ? brl(S.parte(i.hoje, i.hojeDela)) : '—', i.temSaldo ? (i.soGuardado ? 'só o guardado' : 'saldo do app ' + brl2(C, i.saldo) + ' em ' + C.dataBR(i.saldoEm) + ' (' + S.diasDoSaldo(i) + ' d)') + (i.hojeDela > 0.5 ? ' · parte da Alice ' + brl2(C, i.hojeDela) : '') : 'digite o saldo do app')}`
-      + (!consumo && i.temSaldo ? kp('Em ' + C.mesCurto(S.meses[alvo]), brl(S.parte(i.serie[alvo], i.serieDela[alvo])), S.rendimentoAte(i, alvo) > 0.5 ? 'rende ' + brl(S.rendimentoAte(i, alvo)) : '') : '')
+    h += `<div class="cx-kp">${kp('Saldo hoje', i.temSaldo ? brl(S.parte(i, i.hoje, i.hojeDela)) : '—', i.temSaldo ? (i.soGuardado ? 'só o guardado' : 'saldo do app ' + brl2(C, i.saldo) + ' em ' + C.dataBR(i.saldoEm) + ' (' + S.diasDoSaldo(i) + ' d)') + (i.hojeDela > 0.5 ? ' · parte da Alice ' + brl2(C, i.hojeDela) : '') + (i.soMinha ? ' · mostrando só a sua parte' : '') : 'digite o saldo do app')}`
+      + (!consumo && i.temSaldo ? kp('Em ' + C.mesCurto(S.meses[alvo]), brl(S.parte(i, i.serie[alvo], i.serieDela[alvo])), S.rendimentoAte(i, alvo) > 0.5 ? 'rende ' + brl(S.rendimentoAte(i, alvo)) : '') : '')
       + (i.temDif ? kp('Conferência', Math.abs(i.dif) < 1 ? '✓ bateu' : (i.dif > 0 ? '+' : '−') + brl(Math.abs(i.dif)), 'diferença do saldo do app na última conferência') : '') + '</div>';
     if (ana.tem) h += `<div class="cx-meta ${ana.estado === 1 ? 'ok' : ana.estado === -1 ? 'ruim' : ''}" data-tip="${esc((ana.linha2 || '').replace(/\n/g, ' · '))}"><b>Meta ${brl(i.meta)}${i.metaAte ? ' até ' + C.mesCurto(i.metaAte) : ''}</b> · ${esc(ana.linha1)}</div>`;
     if (!consumo && !saldoT) h += `<div class="cx-gb"><h3>Saldo projetado</h3><div class="pv-g" data-cxg></div></div>`;
@@ -123,9 +123,9 @@
     const alvoEl = document.querySelector('[data-cxg]'); if (!alvoEl || !ctxAtual) return;
     const C = ctxAtual, S = carregar(C), i = itemSel(C, S); if (!i) return;
     const G = Graf_(), alvo = S.alvoDe(i, S.alvo()), pts = [];
-    for (let j = S.op.hist; j >= 1; j--) if (i.histOk[j]) pts.push({ l: C.mesCurto(somaMes(S.cur, -j)), v: S.parte(i.hist[j], i.histDela[j]), h: true });
-    pts.push({ l: 'hoje', v: S.parte(i.hoje, i.hojeDela), h: true, hoje: true });
-    for (let k = 0; k <= alvo; k++) pts.push({ l: C.mesCurto(S.meses[k]), v: S.parte(i.serie[k], i.serieDela[k]), ap: i.aporte[k], proj: true });
+    for (let j = S.op.hist; j >= 1; j--) if (i.histOk[j]) pts.push({ l: C.mesCurto(somaMes(S.cur, -j)), v: S.parte(i, i.hist[j], i.histDela[j]), h: true });
+    pts.push({ l: 'hoje', v: S.parte(i, i.hoje, i.hojeDela), h: true, hoje: true });
+    for (let k = 0; k <= alvo; k++) pts.push({ l: C.mesCurto(S.meses[k]), v: S.parte(i, i.serie[k], i.serieDela[k]), ap: i.aporte[k], proj: true });
     if (pts.length < 3) { alvoEl.innerHTML = ''; return; }
     const W = Math.max(300, alvoEl.clientWidth || 600), H = W < 480 ? 180 : 220, l0 = 50, r0 = 12, t0 = 10, b0 = 24, n = pts.length;
     const mxv = Math.max(...pts.map((p) => p.v), i.meta || 0, 1) * 1.08, mnv = Math.min(0, ...pts.map((p) => p.v));
@@ -401,6 +401,7 @@
       <label>Tipo<select name="tipo">${opt('', 'Não definido (vale Reserva)', !i.tipo)}${TIPOS.map(([v, t]) => opt(v, t, i.tipo === v)).join('')}</select></label>
       <label>Custo de vida<select name="cv">${opt('', 'Patrimônio (pendente, se vazio)', !i.custoVida)}${Cx.CLASSES_CV.map((c) => opt(c, c, i.custoVida === c)).join('')}</select></label>
       <label style="display:flex;gap:8px;align-items:center"><input type="checkbox" name="em"${i.emerg ? ' checked' : ''} style="width:auto"> Reserva de emergência (conta na Saúde)</label>
+      <label style="display:flex;gap:8px;align-items:center" data-tip="Desligado: mostra o total, igual ao banco. Ligue só se a caixinha conta como seu patrimônio e a parte da Alice não é sua."><input type="checkbox" name="sm"${i.soMinha ? ' checked' : ''} style="width:auto"> Mostrar só a minha parte</label>
       <label>Rende % ao ano (líquido, vazio = o geral)<input name="taxa" inputmode="decimal" value="${i.temTaxa ? txtNum(i.taxaCx) : ''}"> <button type="button" class="btn peq" data-cdi>Pelo % do CDI</button></label><div class="det" data-cdinota></div>
       <h2 style="margin-top:4px">Parte da Alice</h2>
       <div class="lado"><label>Como ela aporta<select name="dm">${opt(0, 'Não tem', i.delaModo === 0)}${opt(1, 'Mesmo % que o meu', i.delaModo === 1)}${opt(2, '% próprio da renda dela', i.delaModo === 2)}${opt(3, 'R$ fixo por mês', i.delaModo === 3)}</select></label>
@@ -413,7 +414,7 @@
       if (modo === 2) { dv = ler(f.get('dv')); if (!isFinite(dv) || dv <= 0 || dv > 100) { alert('Digite o % da renda dela, ex.: 10'); return false; } dv /= 100; }
       if (modo === 3) { dv = ler(f.get('dv')); if (!isFinite(dv) || dv <= 0) { alert('Digite quanto ela põe por mês, ex.: 600'); return false; } }
       if (modo !== 0 && !f.get('dd')) { alert('Escolha desde que mês ela aporta.'); return false; }
-      Cx.salvarTipo(S, i, f.get('tipo')); Cx.salvarCustoVida(S, i, f.get('cv')); Cx.salvarEmergencia(S, i, f.get('em') === 'on'); Cx.salvarTaxa(S, i, tem, tx);
+      Cx.salvarTipo(S, i, f.get('tipo')); Cx.salvarCustoVida(S, i, f.get('cv')); Cx.salvarEmergencia(S, i, f.get('em') === 'on'); Cx.salvarSoMinha(S, i, f.get('sm') === 'on'); Cx.salvarTaxa(S, i, tem, tx);
       if (tem && !o.rendimento) { Cx.definirTaxa(C.E.dados, 0); Cx.definirRendimento(C.E.dados, true); }        // taxa própria só vale com o rendimento ligado
       Cx.salvarDela(S, i, modo, dv, f.get('dd') || '');
       { const r = (C.E.dados.caixinhas || []).find((x) => x.nome === i.nome); if (r) { r.icone = String(f.get('ic') || ''); r.cor = +f.get('co') || null; } }
@@ -425,14 +426,14 @@
     dialogo(C, `<form class="form" method="dialog"><h3>Opções gerais das caixinhas</h3>
       <div class="lado"><label>Rendimento geral (% ao ano líquido, vazio = não rende)<input name="taxa" inputmode="decimal" value="${o.rendimento && o.taxa ? txtNum(o.taxa) : ''}"> <button type="button" class="btn peq" data-cdi>Pelo % do CDI</button><span class="det" data-cdinota></span></label><label>Aviso: soma dos % do salário acima de (0 = sem aviso)<input name="lim" inputmode="decimal" value="${o.limite}"></label></div>
       <div class="lado"><label>Renda dela (R$/mês, só para projetar)<input name="renda" inputmode="decimal" value="${o.rendaDela ? txtNum(o.rendaDela) : ''}"></label><label>Dia em que ela deposita (1 a 31)<input name="dia" inputmode="numeric" value="${o.diaDela}"></label></div>
-      <div class="lado"><label>Valores<select name="parte">${opt('Total', 'Total (o que o app do banco mostra)', !o.soMinha)}${opt('Minha', 'Só a minha parte', o.soMinha)}</select></label><label>Consumo no Total<select name="cons">${opt('Não', 'Não', !o.consNoTotal)}${opt('Sim', 'Sim', o.consNoTotal)}</select></label></div>
+      <div class="lado"><label>Consumo no Total<select name="cons">${opt('Não', 'Não', !o.consNoTotal)}${opt('Sim', 'Sim', o.consNoTotal)}</select></label></div>
       <div class="lado"><label>Meses de histórico<select name="hist">${[0, 3, 6, 12].map((x) => opt(x, x + (x === 1 ? ' mês' : ' meses'), o.hist === x)).join('')}</select></label><label>Projetar até (geral)<input name="alvo" type="month" value="${o.alvo || ''}"></label></div>${botoes()}</form>`, (f) => {
       let taxa = f.get('taxa').trim() === '' ? 0 : ler(f.get('taxa')), renda = f.get('renda').trim() === '' ? 0 : ler(f.get('renda')), dia = ler(f.get('dia')), lim = f.get('lim').trim() === '' ? 0 : ler(f.get('lim'));
       if (!isFinite(taxa) || taxa < 0 || taxa >= 50) { alert('Rendimento: % ao ano já sem IR, ex.: 11,5 (vazio = não rende).'); return false; }
       if (!isFinite(renda) || renda < 0) { alert('Renda dela: em reais, ex.: 3.500'); return false; }
       if (!isFinite(dia) || dia < 1 || dia > 31 || dia !== Math.floor(dia)) { alert('Dia que ela deposita: de 1 a 31.'); return false; }
       if (!isFinite(lim) || lim < 0 || lim > 100) { alert('Aviso: % do salário de 0 a 100 (0 = sem aviso).'); return false; }
-      ['parte', 'cons', 'hist'].forEach((k) => Cx.definirOpcao(dd, k, f.get(k)));
+      ['cons', 'hist'].forEach((k) => Cx.definirOpcao(dd, k, f.get(k)));
       Cx.definirOpcao(dd, 'renda', String(renda).replace(',', '.')); Cx.definirOpcao(dd, 'dia', String(dia)); Cx.definirOpcao(dd, 'limite', String(lim).replace(',', '.'));
       Cx.definirAlvo(dd, f.get('alvo') || ''); Cx.definirTaxa(dd, taxa);
       Cx.definirRendimento(dd, taxa > 0 || S.itens.some((x) => x.temTaxa));                                       // taxa própria só vale com o rendimento ligado
