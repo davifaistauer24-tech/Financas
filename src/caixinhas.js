@@ -279,6 +279,13 @@
           if (v > 0) { it.aporte[k] = v; it.aporteProj[k] = true; }
         }
       }
+      // 4b. aporte previsto dela nos meses sem lançamento (v0.64: antes só era calculado na projeção, e a Consumo, que não projeta, ficava sem)
+      for (let k = 0; k <= HOR; k++) {
+        if (!it.delaReg[k] && it.delaModo !== D_NAO && it.delaDesde !== '' && meses[k] >= it.delaDesde) {
+          const v = valorDela(it, meses[k]);
+          if (v !== 0) { it.delaMes[k] = v; it.delaProj[k] = true; }
+        }
+      }
       if (it.tipo === T_CONS) {                                   // Consumo não é projetada: fica no saldo de hoje
         for (let k = 0; k <= HOR; k++) { it.serie[k] = b; it.serieDela[k] = h; }
         return;
@@ -286,10 +293,6 @@
       // 5. fim de cada mês
       let tAnt = hojeN, soma = 0, somaDela = 0;
       for (let k = 0; k <= HOR; k++) {
-        if (!it.delaReg[k] && it.delaModo !== D_NAO && it.delaDesde !== '' && meses[k] >= it.delaDesde) {
-          const v = valorDela(it, meses[k]);
-          if (v !== 0) { it.delaMes[k] = v; it.delaProj[k] = true; }
-        }
         if (!it.temResg[k]) it.saidaPlan[k] = saidaPlanejada(it, meses[k]);
         const dIni = k === 0 ? hojeN : dn(meses[k] + '-01');
         b = cresce(b, fim[k] - tAnt); h = cresce(h, fim[k] - tAnt);
