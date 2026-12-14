@@ -1255,6 +1255,20 @@ html.travado, html.travado body { overflow: hidden; } html.travado #app { visibi
 .cx-esp { flex: 1; min-width: 6px; }
 .cx-k b { white-space: nowrap; }
 @media (max-width: 640px) { .cx-ab { grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 4px; } .cx-abc b { font-size: 10.5px; } .cx-det .cx-k b { font-size: 15px; } .cx-abt { height: 56px; } }
+/* v0.61 · caixinhas mais enxutas: topo de uma linha, detalhe em tela própria, menu Mais; aportes com Desfazer; parcelas e carteira */
+.cx-volta { border: 0; background: none; color: var(--acento); font: inherit; font-weight: 700; font-size: 14px; padding: 4px 0; cursor: pointer; }
+.cx-hero { display: grid; grid-template-columns: 1fr auto; gap: 10px 12px; align-items: center; background: var(--card); border: 1px solid var(--borda-quadro); border-radius: 14px; padding: 12px 14px; box-shadow: var(--sombra); margin-bottom: 10px; }
+.cx-hv small { display: block; color: var(--sub); font-size: 12px; } .cx-hv b { font-size: 24px; }
+.cx-hbt { display: flex; gap: 6px; }
+.cx-ib { width: 36px; height: 36px; border-radius: 50%; border: 1px solid var(--borda-campo); background: var(--campo); color: var(--txt); font-size: 18px; line-height: 1; cursor: pointer; }
+.cx-hap { grid-column: 1 / -1; display: grid; gap: 6px; border: 0; background: none; padding: 0; text-align: left; font: inherit; font-size: 13px; color: var(--sub); cursor: pointer; }
+.cx-hap b { color: var(--txt); }
+.cx-hbar { display: block; height: 6px; border-radius: 3px; background: var(--campo); overflow: hidden; } .cx-hbar u { display: block; height: 100%; border-radius: 3px; background: var(--bom); text-decoration: none; transition: width .6s; }
+.cx-prox { font-size: 13.5px; background: var(--campo); border-radius: 10px; padding: 9px 12px; }
+.cx-maisd { min-width: min(360px, 86vw); } .cx-mi { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; width: 100%; text-align: left; border: 0; border-bottom: 1px solid var(--fio); background: none; padding: 11px 4px; font: inherit; color: var(--txt); cursor: pointer; }
+.cx-mi small { color: var(--sub); font-size: 12.5px; } .cx-mi.perigo b { color: var(--ruim); }
+.ap-desf { display: flex; align-items: center; justify-content: space-between; gap: 10px; } .ap-m .btn { align-self: end; } .ap-ed .ap-m .btn { grid-column: 1 / -1; }
+.ca-calc { margin-top: 12px; width: 100%; } .pc-tela .pc-rol { overflow-x: auto; }
 
 /* ===== v0.22 Acertos ===== */
 .ac { display: grid; gap: 12px; grid-template-columns: minmax(0, 1fr); } .ac > * { min-width: 0; } .ac .sl-t { margin: 0; }
@@ -1885,7 +1899,7 @@ nav.abas .nb { position: absolute; top: -2px; right: 8px; min-width: 17px; heigh
 <dialog id="dlg"></dialog>
 <script>
 window.addEventListener('DOMContentLoaded', function () {
-window.VERSAO_APP = 'v0.62 · 14/12 05:52';
+window.VERSAO_APP = 'v0.62 · 14/12 05:56';
 // Ferramentas comuns dos gráficos do app: curva suave, linha vertical que segue o mouse/dedo com os valores,
 // dica flutuante (data-tip) e animações de entrada. Sem dependência do resto do app.
 (function (root) {
@@ -3025,11 +3039,16 @@ window.VERSAO_APP = 'v0.62 · 14/12 05:52';
     });
     return lista.filter((p) => p.faltam > 0 || mesDe(p.fim) === mh);
   }
+  // v0.61 · falta pagar de todas as compras parceladas: as parcelas dos próximos meses + o que ainda não foi pago da deste mês
+  function faltaParcelas(S) {
+    const mh = mesDe(S.hoje), porId = {}; S.compras.forEach((x) => { porId[x.id] = x; });
+    return r2(parcelas(S).reduce((s, p) => s + p.restante + p.ids.reduce((a, id) => { const x = porId[id]; return x && mesDe(x.data) === mh ? a + Math.max(0, x.valor - (x.pago || 0)) : a; }, 0), 0));
+  }
 
   const api = { config, formas,
     cartaoDaForma, atribuirIDs, carregar, aberto, quitada, temDiferenca, cobrada, credito, esperadoApp, resumo, pagoPorMes,
     pagar, desmarcar, atualizarValor, voltarValor, desfazerPagamento, comprasDoPagamento, listaCartao, totais, salvar,
-    candidatosApp, candidatosConta, combinar, veredito, ultimaVezQueBateu, ultimaConferencia, gravarConferencia, parcelas, rs,
+    candidatosApp, candidatosConta, combinar, veredito, ultimaVezQueBateu, ultimaConferencia, gravarConferencia, parcelas, faltaParcelas, rs,
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.Cartoes = api;
@@ -7415,7 +7434,8 @@ window.VERSAO_APP = 'v0.62 · 14/12 05:52';
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Icones = api;
 })(typeof window !== 'undefined' ? window : globalThis);
 
-// Tela de Caixinhas: abas Caixinhas (cadastro, saldo, meta, ajustes), Aportes (marcar a transferência dela e a sua), Planejar % e o gasto pago por caixinha.
+// Tela de Caixinhas: abas Caixinhas (lista e, ao tocar, o detalhe numa tela própria), Aportes (marcar a transferência dela e a sua) e Planejar %.
+// v0.61: lista mais enxuta, detalhe com Atualizar saldo + Guardar + Mais, aportes gravados a cada toque (com Desfazer).
 // Porte da parte de operação do frm_GerenciarCaixinhas (clsPaginaCaixinhas, clsAjustesCaixinhas, clsQuadroAportes, clsPlanejarPct).
 // Recebe o contexto C do app.js: { E, $, esc, brl, pct, MESES, nomeMes, mesCurto, dataBR, mudou, render }.
 (function (root) {
@@ -7424,7 +7444,6 @@ window.VERSAO_APP = 'v0.62 · 14/12 05:52';
   const PPm = () => (typeof module !== 'undefined' && module.exports ? require('./planejarpct.js') : root.PlanejarPct);
   const Mo = () => (typeof module !== 'undefined' && module.exports ? require('./engine.js') : root.Motor);
   const AP_ANTES = 3, AP_DEPOIS = 6;
-  const FORMAS_PAGTO = ['PIX', 'Cartão BTG', 'Cartão Nubank', 'Dinheiro'];
   const TIPOS = [['Reserva', 'Reserva (guarda e é projetada)'], ['Consumo', 'Consumo (entra e sai no mês)'], ['Saldo', 'Saldo (parte do livre guardada para render)']];
   const somaMes = (k, n) => { let a = +k.slice(0, 4), m = +k.slice(5, 7) - 1 + n; a += Math.floor(m / 12); m = ((m % 12) + 12) % 12; return a + '-' + String(m + 1).padStart(2, '0'); };
 
@@ -7442,15 +7461,16 @@ window.VERSAO_APP = 'v0.62 · 14/12 05:52';
     ctxAtual = C;
     const E = C.E; if (!E.res) return '';
     const t = T(C), Cx = X();
-    if (!(E.dados.caixinhas || []).length) return '<div class="vazio painel"><p>Nenhuma caixinha nos dados.</p><p>Importe o Gastos.xlsm em Configurações (aba Caixinhas_Cadastro) ou crie uma nova.</p><button class="btn pri" data-cx="nova">Nova caixinha</button></div>';
-    const S = carregar(C);
+    if (t.sub === 'planej') t.sub = 'caixinhas';                       // a aba Planejados saiu daqui (fica em Planejar › Compromissos)
+    if (!(E.dados.caixinhas || []).length) return '<div class="vazio painel"><p>Nenhuma caixinha ainda.</p><button class="btn pri" data-cx="nova">Nova caixinha</button></div>';
+    const S = carregar(C), aberta = t.sub !== 'aportes' && t.sub !== 'planejar' ? itemSel(C, S) : null;
+    const msgH = t.msg ? `<div class="msg" data-cx="msgfechar">${C.esc(t.msg)} <small>(toque para fechar)</small></div>` : '';
+    // v0.61: a caixinha tocada abre numa tela própria, com volta para a lista
+    if (aberta) return `<div class="cx"><button class="cx-volta" data-cx="sel:">‹ Caixinhas</button>${msgH}${detalhe(C, S, aberta, Cx)}</div>`;
     const aba = (k, n) => `<button data-cx="sub:${k}" class="${t.sub === k ? 'ativo' : ''}">${n}</button>`;
-    let h = `<div class="cx"><div class="ct-abas">${aba('caixinhas', 'Caixinhas')}${aba('aportes', 'Aportes')}${aba('planejar', 'Planejar %')}${aba('planej', 'Planejados')}</div><div class="ct-corpo">`;
-    if (t.msg) h += `<div class="msg" data-cx="msgfechar">${C.esc(t.msg)} <small>(toque para fechar)</small></div>`;
-    if (!(E.dados.cxOpcoes && Object.keys(E.dados.cxOpcoes).length)) h += '<div class="msg" data-ir="config">Dados importados antes das Caixinhas: importe o Gastos.xlsm de novo (Config) para trazer rendimento, parte da Alice e opções.</div>';
+    let h = `<div class="cx"><div class="ct-abas">${aba('caixinhas', 'Caixinhas')}${aba('aportes', 'Aportes')}${aba('planejar', 'Planejar %')}</div><div class="ct-corpo">` + msgH;
     if (t.sub === 'aportes') h += abaAportes(C, S);
     else if (t.sub === 'planejar') h += abaPlanejar(C, S);
-    else if (t.sub === 'planej') h += (typeof TelaPlanejados !== 'undefined' ? TelaPlanejados.tela(C) : '');
     else h += abaCaixinhas(C, S, Cx);
     return h + '</div></div>';
   }
@@ -7528,49 +7548,65 @@ window.VERSAO_APP = 'v0.62 · 14/12 05:52';
   }
   const Graf_ = () => (typeof module !== 'undefined' && module.exports ? require('./graf.js') : root.Graf);
   function abaCaixinhas(C, S, Cx) {
-    const { esc, brl, E } = C, t = T(C), op = S.op, mes0 = S.cur;
-    const pend = S.pendencias(), hojeT = S.hojeDe(null), ap0 = S.aporteMes(null, 0);
+    const { esc, brl, E } = C, op = S.op, mes0 = S.cur;
+    const pend = S.pendencias(), hojeT = S.hojeDe(null);
     const alicia = S.hojeDelaDe(null) > 0.5 ? ' · inclui parte da Alice ' + brl(S.hojeDelaDe(null)) : '';
-    const kp = (r, v, tip) => `<div class="cx-k" data-tip="${esc(tip)}"><span>${r}</span><b>${v}</b></div>`;
-    let h = `<div class="cx-kp">${kp('Guardado hoje', brl(hojeT), S.itens.filter((x) => x.temSaldo && S.noTotal(x)).length + ' caixinhas com saldo do app' + alicia)}${kp('Aporte de ' + C.mesCurto(mes0), brl(ap0), (S.pct(null, mes0) ? Cx.pctTexto(S.pct(null, mes0)) + ' do salário' : 'sem %') + ' · limite ' + (op.limite ? op.limite + '%' : 'sem aviso'))}${kp('Em ' + S.alvo() + ' meses', brl(S.noMes(null, S.alvo())), op.rendimento ? 'rendimento ligado' + (op.taxa ? ' (' + String(op.taxa).replace('.', ',') + '% ao ano)' : '') : 'sem rendimento')}</div>`;
+    // v0.61: uma linha no topo (guardado hoje + aporte do mês feito/previsto); + e ⚙ no lugar dos 4 botões
+    const doMes = linhasAportes(C, S).filter((r) => r.mes === mes0), feitos = doMes.filter((r) => r.feito).length;
+    const totP = doMes.reduce((a, r) => a + (r.prev || r.valor), 0), totF = doMes.filter((r) => r.feito).reduce((a, r) => a + r.valor, 0);
+    const pc = totP > 0 ? Math.min(100, totF / totP * 100) : (doMes.length && feitos === doMes.length ? 100 : 0);
+    let h = `<div class="cx-hero"><div class="cx-hv" data-tip="${esc(S.itens.filter((x) => x.temSaldo && S.noTotal(x)).length + ' caixinhas com saldo do app' + alicia)}"><small>Guardado hoje</small><b>${brl(hojeT)}</b></div>
+      <div class="cx-hbt"><button class="cx-ib" data-cx="nova" aria-label="Nova caixinha" data-tip="Nova caixinha">+</button><button class="cx-ib" data-cx="geral" aria-label="Opções das caixinhas" data-tip="Opções das caixinhas">⚙</button></div>
+      ${doMes.length ? `<button class="cx-hap" data-cx="sub:aportes"><span>Aporte de ${C.mesCurto(mes0)}: <b>${brl(totF)}</b> de ${brl(totP)} · ${feitos} de ${doMes.length} ${doMes.length === 1 ? 'feito' : 'feitos'}</span><i class="cx-hbar"><u style="width:${pc.toFixed(1)}%"></u></i></button>` : ''}</div>`;
     if (S.pctAcimaDoLimite(mes0)) h += `<div class="msg" data-cx="geral">Os % somam ${Cx.pctTexto(S.pct(null, mes0))} do salário: passou do limite de ${op.limite}%.</div>`;
     if (pend.n) h += `<div class="msg" data-cx="geral">${pend.semSaldo ? 'Sem saldo do app: ' + esc(pend.semSaldo) + '. ' : ''}${pend.velhos ? 'Saldo antigo: ' + esc(pend.velhos) + '.' : ''}</div>`;
-    h += '<div class="cx-acoes"><button class="btn peq pri" data-cx="nova">+ Nova caixinha</button><button class="btn peq" data-cx="gasto">Gasto pago por caixinha</button><button class="btn peq" data-cx="pagos">Marcar gastos pagos</button><button class="btn peq" data-cx="geral">Opções</button></div>';
+    // "Marcar gastos pagos" só aparece quando um resgate bate com um gasto do mesmo valor
+    let nRg = 0; try { nRg = Cx.sugestoesPagosPorCaixinha(E.dados, E.hoje).sugestoes.length; } catch (e) { nRg = 0; }
+    if (nRg) h += `<div class="msg" data-cx="pagos">${nRg === 1 ? 'Um resgate tem' : nRg + ' resgates têm'} um gasto do mesmo valor: toque para conferir se a caixinha pagou.</div>`;
     h += '<div class="cx-grade">' + S.itens.map((i, n) => {
-      const consumo = i.tipo === 'Consumo', saldo = i.tipo === 'Saldo', st = S.statusMeta(i), dias = S.diasDoSaldo(i);
-      const sel = t.sel === i.nome ? ' sel' : '', hojeV = S.parte(i, i.hoje, i.hojeDela), vi = Icones.caixinha((C.E.dados.caixinhas || []).find((x) => x.nome === i.nome) || { nome: i.nome, tipo: i.tipo, meta: i.meta });
+      const st = S.statusMeta(i), dias = S.diasDoSaldo(i);
+      const hojeV = S.parte(i, i.hoje, i.hojeDela), vi = Icones.caixinha((C.E.dados.caixinhas || []).find((x) => x.nome === i.nome) || { nome: i.nome, tipo: i.tipo, meta: i.meta });
       const pm = i.meta > 0 ? Math.max(0, Math.min(100, hojeV / i.meta * 100)) : null, vel = i.temSaldo && dias > Cx.DIAS_VELHO;
-      const tip = [i.tipo || 'Reserva', i.temSaldo ? (i.soGuardado ? 'só o guardado' : 'saldo do app em ' + C.dataBR(i.saldoEm).slice(0, 5) + ' (' + dias + ' d)') : 'sem saldo do app', i.hojeDela > 0.5 ? 'parte da Alice ' + brl(i.hojeDela) : '', i.delaMes[0] > 0.5 ? 'aporte de ' + C.mesCurto(mes0) + ': você ' + brl(i.aporte[0]) + ', Alice ' + brl(i.delaMes[0]) : '', i.emerg ? 'reserva de emergência' : ''].filter(Boolean).join(' · ');
-      const apT = i.aporte[0] + (i.delaMes[0] || 0);       // v0.35: o aporte do mês conta o dela também
-      const aporte = saldo ? 'livre guardado' : (apT > 0.5 ? '+' + brl(apT) + ' em ' + C.mesCurto(mes0) + (i.aporteProj[0] || i.delaProj[0] ? '' : ' ✓') : 'sem aporte em ' + C.mesCurto(mes0));
-      return `<div class="cx-card${sel}" data-cx="sel:${esc(i.nome)}" data-tip="${esc(tip)}" style="--cor:${vi.cor};animation-delay:${Math.min(n, 12) * 45}ms"><div class="cx-n"><span class="cx-ic">${vi.icone}</span><b>${esc(i.nome)}</b>${vel ? '<span class="cx-av" data-tip="Saldo antigo: atualize">⚠</span>' : ''}${st ? `<span class="cx-st s${st}">${['', 'meta batida', 'no ritmo', 'atrasada'][st]}</span>` : ''}</div>
+      const tip = [i.tipo || 'Reserva', i.temSaldo ? (i.soGuardado ? 'só o guardado' : 'saldo do app em ' + C.dataBR(i.saldoEm).slice(0, 5) + ' (' + dias + ' d)') : 'sem saldo do app', i.hojeDela > 0.5 ? 'parte da Alice ' + brl(i.hojeDela) : ''].filter(Boolean).join(' · ');
+      return `<div class="cx-card" data-cx="sel:${esc(i.nome)}" data-tip="${esc(tip)}" style="--cor:${vi.cor};animation-delay:${Math.min(n, 12) * 45}ms"><div class="cx-n"><span class="cx-ic">${vi.icone}</span><b>${esc(i.nome)}</b>${vel ? '<span class="cx-av" data-tip="Saldo antigo: atualize">⚠</span>' : ''}${st ? `<span class="cx-st s${st}">${['', 'meta batida', 'no ritmo', 'atrasada'][st]}</span>` : ''}</div>
         <div class="cx-v">${i.temSaldo ? brl(hojeV) : '<span class="ruim">sem saldo</span>'}</div>
-        ${pm !== null ? `<div class="cx-pm"><div class="pp-tr"><i style="width:${pm}%;background:var(--cor)"></i></div><small>${Math.round(pm)}% de ${brl(i.meta)}</small></div>` : spark(S, i)}
-        <div class="cx-ap">${aporte}</div></div>`;
+        ${pm !== null ? `<div class="cx-pm"><div class="pp-tr"><i style="width:${pm}%;background:var(--cor)"></i></div><small>${Math.round(pm)}% de ${brl(i.meta)}</small></div>` : ''}</div>`;
     }).join('') + '</div>';
-    const i = itemSel(C, S);
-    if (i) h += detalhe(C, S, i, Cx);
-    else h += '<p class="det" style="margin-top:8px">Toque numa caixinha para ver o saldo, os próximos aportes e as ações.</p>';
     return h;
+  }
+  // "Próximo aporte: R$ X em jan · Y% do salário" (o deste mês, se ainda falta; senão o do mês que vem)
+  function proximoAporte(C, S, i, Cx) {
+    const DF = delaFutura(S, i), temDela = !i.soMinha && (!!i.delaModo || DF.v.some((v) => v > 0.5));
+    let feitoAgora = false;
+    for (let k = 0; k < Math.min(13, S.meses.length); k++) {
+      const mk = S.meses[k]; if (mk < i.criada) continue;
+      const eu = Math.max(0, i.aporte[k] || 0), ela = temDela ? Math.max(0, DF.v[k] || 0) : 0;
+      if (eu + ela <= 0.5) continue;
+      const falta = (eu > 0.5 && i.aporteProj[k]) || (ela > 0.5 && (i.delaProj[k] || DF.est[k]));
+      if (k === 0 && !falta) { feitoAgora = true; continue; }
+      const partes = ela > 0.5 ? ` (você ${C.brl(eu)} · Alice ${C.brl(ela)}${DF.est[k] ? ', estimado' : ''})` : '';
+      return `<div class="cx-prox">${feitoAgora ? C.mesCurto(S.meses[0]) + ' ✓ feito · ' : ''}Próximo aporte: <b>${C.brl(eu + ela)}</b> em ${C.mesCurto(mk)}${partes} · ${Cx.pctTexto(S.pct(i, mk))} do salário</div>`;
+    }
+    return `<div class="cx-prox">${feitoAgora ? C.mesCurto(S.meses[0]) + ' ✓ feito · ' : ''}Sem aporte previsto nos próximos meses.</div>`;
   }
   function detalhe(C, S, i, Cx) {
     const { esc, brl } = C, mes0 = S.cur, alvo = S.alvoDe(i, S.alvo()), ana = S.analiseMeta(i), consumo = i.tipo === 'Consumo', saldoT = i.tipo === 'Saldo';
     const vi = Icones.caixinha((C.E.dados.caixinhas || []).find((x) => x.nome === i.nome) || { nome: i.nome, tipo: i.tipo, meta: i.meta });
     const kp = (r, v, tip) => `<div class="cx-k" ${tip ? `data-tip="${esc(tip)}"` : ''}><span>${r}</span><b>${v}</b></div>`;
-    let h = `<section class="cx-det" style="--cor:${vi.cor}"><div class="cx-dt"><span class="cx-ic">${vi.icone}</span><h2>${esc(i.nome)}</h2><span class="cx-tipo">${esc(i.tipo || 'Reserva')}</span><button class="cx-x" data-cx="sel:${esc(i.nome)}" aria-label="Fechar">×</button></div>`;
+    let h = `<section class="cx-det" style="--cor:${vi.cor}"><div class="cx-dt"><span class="cx-ic">${vi.icone}</span><h2>${esc(i.nome)}</h2><span class="cx-tipo">${esc(i.tipo || 'Reserva')}</span></div>`;
     h += `<div class="cx-kp">${kp('Saldo hoje', i.temSaldo ? brl(S.parte(i, i.hoje, i.hojeDela)) : '—', i.temSaldo ? (i.soGuardado ? 'só o guardado' : 'saldo do app ' + brl2(C, i.saldo) + ' em ' + C.dataBR(i.saldoEm) + ' (' + S.diasDoSaldo(i) + ' d)') + (i.hojeDela > 0.5 ? ' · parte da Alice ' + brl2(C, i.hojeDela) : '') + (i.soMinha ? ' · mostrando só a sua parte' : '') : 'digite o saldo do app')}`
       + (!consumo && i.temSaldo ? kp('Em ' + C.mesCurto(S.meses[alvo]), brl(S.parte(i, i.serie[alvo], i.serieDela[alvo])), S.rendimentoAte(i, alvo) > 0.5 ? 'rende ' + brl(S.rendimentoAte(i, alvo)) : '') : '')
       + (i.temDif ? kp('Conferência', Math.abs(i.dif) < 1 ? '✓ bateu' : (i.dif > 0 ? '+' : '−') + brl(Math.abs(i.dif)), 'diferença do saldo do app na última conferência') : '') + '</div>';
     if (ana.tem) h += `<div class="cx-meta ${ana.estado === 1 ? 'ok' : ana.estado === -1 ? 'ruim' : ''}" data-tip="${esc((ana.linha2 || '').replace(/\n/g, ' · '))}"><b>Meta ${brl(i.meta)}${i.metaAte ? ' até ' + C.mesCurto(i.metaAte) : ''}</b> · ${esc(ana.linha1)}</div>`;
     if (!consumo && !saldoT) h += `<div class="cx-gb"><h3>Saldo projetado</h3><div class="pv-g" data-cxg></div></div>`;
     if (!saldoT) {
-      h += barrasAportes(C, S, i, X());
+      h += proximoAporte(C, S, i, Cx);                           // v0.61: uma linha no lugar das 6 barras (as barras ficam no Histórico)
       const sd = S.saidasDe(i);
       if (sd.length) h += `<div class="cx-sd">Saídas planejadas: ${sd.map((x) => C.mesCurto(x.mes) + ' ' + brl(x.v) + (x.desc ? ' (' + esc(x.desc) + ')' : '')).join(' · ')}</div>`;
     }
-    const es = entrouSaiu(C, S, i), cp = comprasDa(C, i);
-    if (es || cp) h += `<details class="cx-mais"><summary>Histórico de entradas e compras</summary>${es}${cp}</details>`;
-    h += `<div class="cx-acoes"><button class="btn peq pri" data-cx="saldo">Atualizar saldo</button>${saldoT ? '<button class="btn peq" data-cx="moversaldo">Guardar / tirar</button>' : '<button class="btn peq" data-cx="avulso">Guardar mais</button>'}${saldoT ? '' : '<button class="btn peq" data-cx="pct">% do salário</button><button class="btn peq" data-cx="meta">Meta</button>'}<button class="btn peq" data-cx="ajustes">Ajustes</button>${saldoT ? '' : '<button class="btn peq" data-cx="saidas">Saídas planejadas</button>'}<span class="cx-esp"></span><button class="btn peq" data-cx="sobe" aria-label="Subir">↑</button><button class="btn peq" data-cx="desce" aria-label="Descer">↓</button><button class="btn peq" data-cx="renomear">Renomear</button><button class="btn peq perigo" data-cx="desativar">Desativar</button></div>`;
+    const es = entrouSaiu(C, S, i), cp = comprasDa(C, i), ba = saldoT ? '' : barrasAportes(C, S, i, Cx);
+    if (es || cp || ba) h += `<details class="cx-mais"><summary>Histórico e próximos meses</summary>${ba}${es}${cp}</details>`;
+    h += `<div class="cx-acoes"><button class="btn peq pri" data-cx="saldo">Atualizar saldo</button>${saldoT ? '<button class="btn peq" data-cx="moversaldo">Guardar / tirar</button>' : '<button class="btn peq" data-cx="avulso">Guardar mais</button>'}<button class="btn peq" data-cx="mais">Mais</button></div>`;
     return h + `</section><img class="pp-gancho" alt="" src="${PP_GIF}" onload="TelaCaixinhas.cxDepois()">`;
   }
   // gráfico do saldo projetado da caixinha selecionada (histórico + projeção), com leitura por cursor.
@@ -7673,10 +7709,9 @@ window.VERSAO_APP = 'v0.62 · 14/12 05:52';
   function lerAportesDoDom(C) {
     const t = T(C); if (!t.ap) return;
     t.ap.forEach((r, n) => {
-      const v = document.querySelector(`[data-cxin="apv:${n}"]`), d = document.querySelector(`[data-cxin="apd:${n}"]`), p = document.querySelector(`[data-cxin="app:${n}"]`);
+      const v = document.querySelector(`[data-cxin="apv:${n}"]`), d = document.querySelector(`[data-cxin="apd:${n}"]`);
       if (v) { const x = ler(v.value); if (isFinite(x)) r.valor = x; }
       if (d) r.data = d.value;
-      if (p) { const x = ler(p.value); if (isFinite(x) && Math.abs(x - Math.round(r.pct * 1000) / 10) > 0.0001) { r.pct = x / 100; r.pctEd = true; } }
     });
   }
   function apCard(C, S, Cx, r, n) {
@@ -7684,15 +7719,16 @@ window.VERSAO_APP = 'v0.62 · 14/12 05:52';
     const it = S.itens.find((x) => x.nome === r.nome), vi = Icones.caixinha((C.E.dados.caixinhas || []).find((x) => x.nome === r.nome) || { nome: r.nome, tipo: it && it.tipo, meta: it && it.meta });
     const rd = (S.op && S.op.rendaDela) || 0, pv = eu ? r.pct : (rd > 0 ? r.valor / rd : null);
     const pctTxt = pv == null ? '' : (Math.round(pv * 1000) / 10 + '%').replace('.', ',');
-    const pctEd = eu && r.mes >= S.cur ? `<label class="ap-pct ed"><input class="campo" size="3" inputmode="decimal" data-cxin="app:${n}" value="${String(Math.round(r.pct * 1000) / 10).replace('.', ',')}">%</label>` : (pctTxt ? `<span class="ap-pct" data-tip="${eu ? 'Sua parte' : 'Parte da Alice'}: ${pctTxt} da renda">${pctTxt}</span>` : '');
+    // v0.61: o % só muda em Planejar %; aqui ele só aparece
+    const pctEd = pctTxt ? `<span class="ap-pct" data-tip="${eu ? 'Sua parte' : 'Parte da Alice'}: ${pctTxt} da renda">${pctTxt}</span>` : '';
     const dt = r.data ? r.data.split('-').reverse().slice(0, 2).join('/') : 'sem data';
     const ok = r.feito ? '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8.5l3.2 3.2L13 4.8" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>' : '';
     return `<div class="ap-c${r.feito ? ' feito' : ''}${atras ? ' atras' : ''}${mudou ? ' mud' : ''}" style="--cor:${vi.cor}">
-      <div class="ap-t"><span class="ap-ic">${vi.icone}</span><div class="ap-nm"><b>${esc(r.nome)}</b><small><i class="ap-quem ${eu ? 'eu' : 'ela'}">${eu ? 'Eu' : 'Alice'}</i> ${pctTxt && !pctEd.includes('input') ? '' : ''}${C.mesCurto(r.mes)} · ${dt}</small></div>
+      <div class="ap-t"><span class="ap-ic">${vi.icone}</span><div class="ap-nm"><b>${esc(r.nome)}</b><small><i class="ap-quem ${eu ? 'eu' : 'ela'}">${eu ? 'Eu' : 'Alice'}</i> ${C.mesCurto(r.mes)} · ${dt}</small></div>
         <div class="ap-vl"><b>${brl2(C, r.valor)}</b>${pctEd}</div>
         <button class="ap-ok${r.feito ? ' on' : ''}" data-cx="marca:${n}" aria-label="${r.feito ? 'Feito' : 'Marcar como feito'}">${ok}</button></div>
       ${r.prev > 0 && Math.abs(r.valor - r.prev) > 0.004 ? `<small class="ap-pv">previsto ${brl2(C, r.prev)}</small>` : ''}
-      <details class="ap-ed"><summary>editar valor e data</summary><div class="ap-m"><label>Valor<input class="campo" size="8" inputmode="decimal" data-cxin="apv:${n}" value="${txtNum(r.valor)}"></label><label>Data<input class="campo" type="date" data-cxin="apd:${n}" value="${r.data || ''}"></label></div></details></div>`;
+      <details class="ap-ed"><summary>${r.feito ? 'corrigir o valor que entrou' : 'entrou outro valor?'}</summary><div class="ap-m"><label>Valor real<input class="campo" size="8" inputmode="decimal" data-cxin="apv:${n}" value="${txtNum(r.valor)}"></label><label>Data<input class="campo" type="date" data-cxin="apd:${n}" value="${r.data || ''}"></label><button class="btn peq pri" data-cx="ap:salva:${n}">${r.feito ? 'Salvar' : 'Salvar como feito'}</button></div></details></div>`;
   }
   function abaAportes(C, S) {
     const { esc, brl } = C, t = T(C), Cx = X(); ppBrl = brl;
@@ -7706,6 +7742,7 @@ window.VERSAO_APP = 'v0.62 · 14/12 05:52';
       <div class="ap-cont ${doMes.length && feitos === doMes.length ? 'ok' : ''}">${feitos}/${doMes.length}<small>${feitos === doMes.length && doMes.length ? 'tudo feito' : 'feitos'}</small></div>
       <div class="ap-prog"><i ${'style="width:' + ppAnt('apb') + '%" data-ppid="apb" data-ppv="width:' + Math.round(pctF * 10) / 10 + '"'}></i></div></div>
       <div class="ap-pills">${pill('atual', 'Mês atual')}${pill('prox', 'Próximos', prox ? ` <em>${prox}</em>` : '')}${pill('hist', 'Histórico', atras ? ` <em class="ruim">${atras}</em>` : '')}</div>`;
+    if (t.desf) h += `<div class="msg ap-desf"><span>${esc(t.desf.txt)}</span><button class="btn peq" data-cx="ap:desf">Desfazer</button></div>`;
     const sel = t.ap.map((r, n) => ({ r, n })).filter(({ r }) => (vis === 'atual' ? r.mes === cur : vis === 'prox' ? r.mes > cur : r.mes < cur));
     if (!sel.length) h += `<p class="ap-vazio">${vis === 'atual' ? 'Nenhum aporte previsto neste mês.' : vis === 'prox' ? 'Nada previsto adiante.' : 'Sem aportes anteriores.'}</p>`;
     else {
@@ -7716,35 +7753,27 @@ window.VERSAO_APP = 'v0.62 · 14/12 05:52';
         h += `<div class="ap-lista">${L.map(({ r, n }) => apCard(C, S, Cx, r, n)).join('')}</div>`;
       });
     }
-    const nMud = t.ap.filter((r) => r.feito !== r.feito0).length;
-    return h + `<div class="pp-rod"><span>${nMud ? nMud + (nMud === 1 ? ' marcação nova' : ' marcações novas') : 'ajuste, marque e grave'}</span><button class="btn" data-cx="ap:desfazer">Desfazer</button><button class="btn pri" data-cx="ap:gravar">Gravar</button></div><img class="pp-gancho" alt="" src="${PP_GIF}" onload="TelaCaixinhas.ppFim()"></div>`;
+    return h + `<img class="pp-gancho" alt="" src="${PP_GIF}" onload="TelaCaixinhas.ppFim()"></div>`;
   }
-  function gravarAportes(C) {
-    const t = T(C), Cx = X(); lerAportesDoDom(C);
-    let S = carregar(C), erros = [], nPct = 0, n = 0;
-    t.ap.forEach((r) => {                                          // % primeiro (como no VBA): vale do mês em diante, com os meses que repetiam o antigo
-      if (!r.pctEd) return;
-      const it = S.itens.find((x) => x.nome === r.nome);
-      if (!it || !(r.pct >= 0 && r.pct <= 1)) { erros.push(r.nome + ' ' + Cx.rotuloMes(r.mes) + ': % não entendido'); return; }
-      const ex = S.mesesParaCopiar(it, r.mes, r.pct);
-      Cx.salvarPct(S, it, r.mes, r.pct, ex.meses); nPct++; S = carregar(C);
-    });
-    t.ap.forEach((r) => {
-      let d = r.data || '', valor = r.valor; if (!(valor > 0)) valor = r.prev;
-      let mudouLinha = r.feito !== r.feito0;
-      if (r.feito && !mudouLinha) mudouLinha = Math.abs(valor - r.valor0) > 0.004 || (d !== r.data0 && d !== '');
-      if (!mudouLinha) return;
-      S = carregar(C);
-      const it = S.itens.find((x) => x.nome === r.nome); let m = '';
-      if (!it) m = 'caixinha não encontrada';
-      else if (r.tipo === 'eu') m = r.feito ? Cx.adiantarMeu(S, it, r.mes, valor, d || C.E.hoje) : Cx.adiantarMeu(S, it, r.mes, r.valor0, '');
-      else if (r.feito) Cx.salvarDelaMes(S, it, r.mes, valor, d || C.E.hoje, true); else Cx.apagarDelaMes(S, it, r.mes);
-      if (m) erros.push(r.nome + ' ' + Cx.rotuloMes(r.mes) + ': ' + m); else n++;
-    });
+  // v0.61: cada toque grava na hora (sem o "Gravar" em lote); guarda o antes para o Desfazer
+  function gravarLinha(C, r) {
+    const t = T(C), Cx = X(), D = C.E.dados, S = carregar(C), it = S.itens.find((x) => x.nome === r.nome);
+    if (!it) { msg(C, r.nome + ': caixinha não encontrada.'); C.render(); return; }
+    const antes = { g: JSON.stringify(D.gastos || []), d: JSON.stringify(D.caixinhasDela || []) };
+    let valor = r.valor; if (!(valor > 0)) valor = r.prev;
+    const d = r.data || C.E.hoje, eu = r.tipo === 'eu';
+    let m = '';
+    if (eu) m = r.feito ? Cx.adiantarMeu(S, it, r.mes, valor, d) : Cx.adiantarMeu(S, it, r.mes, r.valor0, '');
+    else if (r.feito) Cx.salvarDelaMes(S, it, r.mes, valor, d, true); else Cx.apagarDelaMes(S, it, r.mes);
     t.ap = null;
-    if (!n && !nPct && !erros.length) { msg(C, 'Nada mudou.'); C.render(); return; }
-    msg(C, [nPct ? nPct + (nPct === 1 ? ' % mudado' : ' % mudados') : '', n ? n + (n === 1 ? ' aporte gravado' : ' aportes gravados') : '', erros.length ? 'Não deu certo: ' + erros.join('; ') : ''].filter(Boolean).join(', ') + '.');
+    if (m) { t.desf = null; msg(C, r.nome + ' ' + Cx.rotuloMes(r.mes) + ': ' + m); C.render(); return; }
+    t.desf = { antes, txt: r.nome + (eu ? '' : ' (Alice)') + ' · ' + C.mesCurto(r.mes) + ': ' + (r.feito ? brl2(C, valor) + ' feito' : 'voltou a previsto') + '.' };
     C.mudou();
+  }
+  function desfazerLinha(C) {
+    const t = T(C), D = C.E.dados; if (!t.desf) return;
+    D.gastos = JSON.parse(t.desf.antes.g); D.caixinhasDela = JSON.parse(t.desf.antes.d);
+    t.desf = null; t.ap = null; msg(C, 'Desfeito.'); C.mudou();
   }
 
   // ---------- aba Planejar % ----------
@@ -7899,8 +7928,10 @@ window.VERSAO_APP = 'v0.62 · 14/12 05:52';
   function dlgAjustes(C, S, i) {
     const Cx = X(), { esc } = C, o = S.op;
     const opt = (v, t, sel) => `<option value="${esc(v)}"${sel ? ' selected' : ''}>${esc(t)}</option>`;
+    const pos0 = S.itens.indexOf(i);
     dialogo(C, `<form class="form" method="dialog"><h3>${esc(i.nome)} · ajustes</h3>
-      <label>Tipo<select name="tipo">${opt('', 'Não definido (vale Reserva)', !i.tipo)}${TIPOS.map(([v, t]) => opt(v, t, i.tipo === v)).join('')}</select></label>
+      <div class="lado"><label>Tipo<select name="tipo">${opt('', 'Não definido (vale Reserva)', !i.tipo)}${TIPOS.map(([v, t]) => opt(v, t, i.tipo === v)).join('')}</select></label>
+      <label>Posição na lista<select name="pos">${S.itens.map((_, k) => opt(k, (k + 1) + 'ª' + (k === 0 ? ' (primeira)' : k === S.itens.length - 1 ? ' (última)' : ''), k === pos0)).join('')}</select></label></div>
       <label>Custo de vida<select name="cv">${opt('', 'Patrimônio (pendente, se vazio)', !i.custoVida)}${Cx.CLASSES_CV.map((c) => opt(c, c, i.custoVida === c)).join('')}</select></label>
       <label style="display:flex;gap:8px;align-items:center"><input type="checkbox" name="em"${i.emerg ? ' checked' : ''} style="width:auto"> Reserva de emergência (conta na Saúde)</label>
       <label style="display:flex;gap:8px;align-items:center" data-tip="Desligado: mostra o total, igual ao banco. Ligue só se a caixinha conta como seu patrimônio e a parte da Alice não é sua."><input type="checkbox" name="sm"${i.soMinha ? ' checked' : ''} style="width:auto"> Mostrar só a minha parte</label>
@@ -7919,9 +7950,21 @@ window.VERSAO_APP = 'v0.62 · 14/12 05:52';
       Cx.salvarTipo(S, i, f.get('tipo')); Cx.salvarCustoVida(S, i, f.get('cv')); Cx.salvarEmergencia(S, i, f.get('em') === 'on'); Cx.salvarSoMinha(S, i, f.get('sm') === 'on'); Cx.salvarTaxa(S, i, tem, tx);
       if (tem && !o.rendimento) { Cx.definirTaxa(C.E.dados, 0); Cx.definirRendimento(C.E.dados, true); }        // taxa própria só vale com o rendimento ligado
       Cx.salvarDela(S, i, modo, dv, f.get('dd') || '');
+      { let p = pos0; const alvo = +f.get('pos');                           // v0.61: a ordem saiu dos botões ↑/↓ e veio para cá
+        while (isFinite(alvo) && p !== alvo) { const S2 = carregar(C), it2 = S2.itens.find((x) => x.nome === i.nome); if (!it2) break; const q = Cx.mover(S2, it2, alvo > p ? 1 : -1); if (q === p) break; p = q; } }
       { const r = (C.E.dados.caixinhas || []).find((x) => x.nome === i.nome); if (r) { r.icone = String(f.get('ic') || ''); r.cor = +f.get('co') || null; } }
       msg(C, 'Ajustes de ' + i.nome + ' salvos.'); C.mudou();
     });
+  }
+  // v0.61 · "Mais" do detalhe: o que antes eram 9 botões soltos
+  function dlgMais(C, S, i) {
+    const saldoT = i.tipo === 'Saldo', b = (a, t, s2, cls) => `<button type="button" class="cx-mi${cls ? ' ' + cls : ''}" data-mais="${a}"><b>${t}</b>${s2 ? `<small>${C.esc(s2)}</small>` : ''}</button>`;
+    const sd = S.saidasDe(i);
+    const d = dialogo(C, `<form class="form cx-maisd" method="dialog"><h3>${C.esc(i.nome)}</h3>
+      ${saldoT ? '' : b('pct', '% do salário', X().pctTexto(S.pct(i, S.cur)) + ' em ' + C.mesCurto(S.cur))}${saldoT ? '' : b('meta', 'Meta', i.meta > 0 ? brl2(C, i.meta) + (i.metaAte ? ' até ' + C.mesCurto(i.metaAte) : '') : 'sem meta')}${saldoT ? '' : b('saidas', 'Saídas planejadas', sd.length ? sd.length + (sd.length === 1 ? ' saída' : ' saídas') : 'nenhuma')}
+      ${b('ajustes', 'Ajustes', 'tipo, rendimento, parte da Alice, ordem')}${b('renomear', 'Renomear')}${b('desativar', 'Desativar', '', 'perigo')}
+      <div class="botoes"><button type="button" class="btn" data-fecha>Fechar</button></div></form>`, () => {});
+    d.querySelectorAll('[data-mais]').forEach((x) => { x.onclick = () => { d.close(); acao(C, x.dataset.mais); }; });
   }
   function dlgGeral(C, S) {
     const Cx = X(), o = S.op, dd = C.E.dados, opt = (v, t, sel) => `<option value="${v}"${sel ? ' selected' : ''}>${t}</option>`;
@@ -8003,21 +8046,6 @@ window.VERSAO_APP = 'v0.62 · 14/12 05:52';
       const m = Cx.desativar(S, i, mes, manter); T(C).sel = ''; msg(C, m); C.mudou();
     });
   }
-  function dlgGasto(C, S) {
-    const E = C.E, { esc } = C, cands = S.itens.filter((x) => x.tipo !== 'Saldo');
-    dialogo(C, `<form class="form" method="dialog"><h3>Gasto pago por caixinha</h3><p class="det">A parte da caixinha sai do saldo dela e fica fora do orçamento do mês. O resto, se houver, é compra normal.</p>
-      <label>Caixinha<select name="cx">${cands.map((x) => `<option${x.nome === T(C).sel ? ' selected' : ''}>${esc(x.nome)}</option>`).join('')}</select></label>
-      <label>Descrição<input name="desc" required autocomplete="off"></label>
-      <div class="lado"><label>Valor total (R$)<input name="vt" inputmode="decimal" required></label><label>Parte da caixinha (R$)<input name="vc" inputmode="decimal" placeholder="vazio = tudo"></label></div>
-      <div class="lado"><label>Data<input name="data" type="date" required value="${E.hoje}"></label><label>Forma<select name="forma">${(root.Cartoes ? root.Cartoes.formas(E.dados) : FORMAS_PAGTO).map((f) => `<option>${f}</option>`).join('')}</select></label></div>
-      <div class="lado"><label>Precisava?<select name="prec"><option value="">—</option><option>Sim</option><option>Não</option></select></label><label>Observações<input name="obs"></label></div>${botoes('Gravar')}</form>`, (f) => {
-      const vt = ler(f.get('vt')), vc = f.get('vc').trim() === '' ? vt : ler(f.get('vc'));
-      if (!isFinite(vt) || vt <= 0 || !isFinite(vc) || vc <= 0) { alert('Valores inválidos.'); return false; }
-      const it = S.itens.find((x) => x.nome === f.get('cx'));
-      X().gastoDaCaixinha(S, it, { data: f.get('data'), desc: f.get('desc').trim(), valorTotal: vt, valorCx: vc, forma: f.get('forma'), precisava: f.get('prec'), obs: f.get('obs') });
-      msg(C, 'Salvo: ' + f.get('desc').trim() + ' · ' + brl2(C, vt) + ' · ' + brl2(C, Math.min(vc, vt)) + ' da caixinha ' + it.nome + '.'); C.mudou();
-    });
-  }
   function dlgPagos(C) {
     const Cx = X(), { esc } = C, E = C.E;
     const nomes = (E.dados.caixinhas || []).filter((c) => c.ativa !== false && String(c.nome || '').trim()).map((c) => String(c.nome).trim());
@@ -8061,17 +8089,16 @@ window.VERSAO_APP = 'v0.62 · 14/12 05:52';
   function acao(C, a, el) {
     const t = T(C), Cx = X(); let S;
     if (a === 'msgfechar') { t.msg = ''; C.render(); return true; }
-    if (a.startsWith('sub:')) { lerAportesDoDom(C); t.sub = a.slice(4); t.msg = ''; if (t.sub === 'aportes') t.ap = null; if (t.sub === 'planejar') t.pp = null; C.render(); window.scrollTo && window.scrollTo(0, 0); return true; }
-    if (a.startsWith('sel:')) { const n = a.slice(4); t.sel = t.sel === n ? '' : n; C.render(); return true; }
+    if (a.startsWith('sub:')) { lerAportesDoDom(C); t.sub = a.slice(4); t.msg = ''; t.sel = ''; t.desf = null; if (t.sub === 'aportes') t.ap = null; if (t.sub === 'planejar') t.pp = null; C.render(); window.scrollTo && window.scrollTo(0, 0); return true; }
+    if (a.startsWith('sel:')) { const n = a.slice(4); t.sel = t.sel === n ? '' : n; t.msg = ''; C.render(); window.scrollTo && window.scrollTo(0, 0); return true; }
     if (a.startsWith('pp:')) { ppAcao(C, a.slice(3)); return true; }
-    if (a.startsWith('marca:')) { lerAportesDoDom(C); const r = t.ap[+a.slice(6)]; r.feito = !r.feito; if (r.feito && !r.data) r.data = C.E.hoje; C.render(); return true; }
+    if (a.startsWith('marca:')) { lerAportesDoDom(C); const r = t.ap && t.ap[+a.slice(6)]; if (!r) return true; r.feito = !r.feito; if (r.feito && !r.data) r.data = C.E.hoje; gravarLinha(C, r); return true; }
+    if (a.startsWith('ap:salva:')) { lerAportesDoDom(C); const r = t.ap && t.ap[+a.slice(9)]; if (!r) return true; r.feito = true; if (!r.data) r.data = C.E.hoje; gravarLinha(C, r); return true; }
     if (a.startsWith('ap:vis:')) { lerAportesDoDom(C); t.apVis = a.slice(7); C.render(); return true; }
-    if (a === 'ap:gravar') { gravarAportes(C); return true; }
-    if (a === 'ap:desfazer') { t.ap = null; msg(C, 'Voltou ao que está gravado.'); C.render(); return true; }
+    if (a === 'ap:desf') { desfazerLinha(C); return true; }
     S = carregar(C);
     if (a === 'nova') { dlgNova(C, S); return true; }
     if (a === 'geral') { dlgGeral(C, S); return true; }
-    if (a === 'gasto') { dlgGasto(C, S); return true; }
     if (a === 'pagos') { dlgPagos(C); return true; }
     const i = itemSel(C, S); if (!i) return false;
     if (a === 'saldo') dlgSaldo(C, S, i);
@@ -8083,7 +8110,7 @@ window.VERSAO_APP = 'v0.62 · 14/12 05:52';
     else if (a === 'saidas') dlgSaidas(C, S, i);
     else if (a === 'renomear') dlgRenomear(C, S, i);
     else if (a === 'desativar') dlgDesativar(C, S, i);
-    else if (a === 'sobe' || a === 'desce') { Cx.mover(S, i, a === 'sobe' ? -1 : 1); C.mudou(); }
+    else if (a === 'mais') dlgMais(C, S, i);
     else return false;
     return true;
   }
@@ -8094,20 +8121,6 @@ window.VERSAO_APP = 'v0.62 · 14/12 05:52';
       const S = carregar(C), st = ppEstado(C, S), p = k.split(':');
       if (p[1] === 'inicio') PP.mudarInicio(st.P, st.e, el.value);
       else if (p[1] === 'pct') { const v = ler(el.value); if (isFinite(v) && v >= 0 && v <= 100) st.e.pctSim[+p[2]] = Math.round(v * 10) / 1000; }
-      C.render(); return true;
-    }
-    if (k.startsWith('app:')) {                                         // % de um aporte: vale do mês em diante (os seguintes que repetiam o antigo mudam junto); o previsto acompanha
-      const t = T(C), n = +k.slice(4), r = t.ap[n], S = carregar(C), v = ler(el.value);
-      if (!isFinite(v) || v < 0 || v > 100) return true;
-      lerAportesDoDom(C);
-      const antigo = r.pct0, novo = v / 100;
-      let parou = false;
-      t.ap.forEach((x, m) => {
-        if (x.tipo !== 'eu' || x.nome !== r.nome || x.mes < r.mes || x.mes < S.cur || parou) return;
-        if (m !== n && Math.abs(x.pct0 - antigo) > 0.00001) { parou = true; return; }          // outro % definido mais à frente: para
-        x.pct = novo; x.pctEd = true; x.prev = Math.round(novo * S.base(x.mes) * 100) / 100;
-        if (!x.feito0 && Math.abs(x.valor - x.valor0) < 0.005) x.valor = x.prev;
-      });
       C.render(); return true;
     }
     return false;
@@ -8994,7 +9007,7 @@ window.VERSAO_APP = 'v0.62 · 14/12 05:52';
   // Classes: as da tabela da planilha (ordem e meta); classe que só aparece nos ativos entra no fim com meta 0
   function calcular(dados) {
     const C = dados && dados.carteira;
-    if (!C || !(C.ativos || []).length) return { ok: false, sem: 'A aba Carteira ainda não foi importada: importe o Gastos.xlsm de novo (Config).' };
+    if (!C || !(C.ativos || []).length) return { ok: false, sem: 'A carteira ainda está vazia.' };
     const ativos = C.ativos.filter((a) => String(a.ticker || '').trim() !== '');
     const tabela = (C.classes || []).map((c) => ({ ...c }));
     const temTabela = tabela.length > 0;
@@ -9534,29 +9547,37 @@ window.VERSAO_APP = 'v0.62 · 14/12 05:52';
     if (!E.res) return '';
     const K = Ca().calcular(D);
     let h = `<div class="sl sh cr">${volta}`;
-    if (!K.ok) return h + `<h1 class="sl-t">Carteira</h1><div class="msg" data-ir="config">${esc(K.sem)}</div></div>`;
+    if (!K.ok) return h + `<h1 class="sl-t">Carteira</h1><p class="det">${esc(K.sem)}</p></div>`;
     const S = Sa().calcular(D, E.res, E.hoje), CA = S.carteira, st = E.cot || {}, cq = D.carteira.cotEm;
     const cls = K.classes.map((c, i) => ({ ...c, cor: PALC[i % PALC.length] }));
     if (est.cartSel !== '__todos' && !cls.some((c) => c.classe === est.cartSel && c.ativos.length)) est.cartSel = (cls.slice().sort((x, y) => y.falta - x.falta).find((c) => c.ativos.length) || cls[0]).classe;
     const gear = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>';
     h += `<div class="sh-top"><h1 class="sl-t">Carteira</h1><div class="ca-bt"><button class="sh-gear" data-cot="1" ${st.rodando ? 'disabled' : ''} aria-label="Atualizar cotações" data-tip="${st.rodando ? 'Buscando…' : 'Atualizar cotações'}"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" class="${st.rodando ? 'ca-gira' : ''}"><path d="M20 12a8 8 0 1 1-2.3-5.7"/><path d="M20 4v5h-5"/></svg></button><button class="sh-gear ${est.cartCfg ? 'on' : ''}" data-an="cart:cfg" aria-label="Configurar">${gear}</button></div></div>`;
     if (st.msg || est.cartMsg) h += `<div class="msg">${esc(st.msg || est.cartMsg)}</div>`;
+    // compras fora do plano: ficam na engrenagem (v0.61); a compra do mês sai do Aporte do mês
+    const tks = K.classes.reduce((l, q) => l.concat(q.ativos.map((a) => a.ticker)), []);
+    const comprasH = `<details ${est.cartCompra ? 'open' : ''} class="ca-det" style="margin-top:12px"><summary data-an="cart:compra"><b>Registrar compra fora do plano</b></summary><div class="sh-cg" style="margin-top:10px">
+      <label class="sh-c"><span>Ticker</span><select id="anTk" class="campo-am">${tks.map((t) => `<option>${esc(t)}</option>`).join('')}</select></label><label class="sh-c"><span>Data</span><input id="anDt" type="date" class="campo-am" value="${E.hoje}"></label>
+      <label class="sh-c"><span>Quantidade</span><input id="anQt" class="campo-am" inputmode="decimal" placeholder="0"></label><label class="sh-c"><span>Valor pago (R$)</span><input id="anVl" class="campo-am" inputmode="decimal" placeholder="0"></label></div>
+      <div class="ca-ac"><button class="btn pri" data-an="cart:comprar">Registrar compra</button></div><div id="anMsg" class="det"></div></details>
+      ${K.compras.length ? `<div class="ca-hist">${K.compras.slice(0, 8).map((q) => `<div><span>${C.dataBR(q.data)}</span><b>${esc(q.ticker)}</b><span class="sh-nota">${String(q.qtd).replace('.', ',')}</span><span>${rs2(q.valor)}</span></div>`).join('')}</div>${K.compras.length > 8 ? `<small class="sh-ch">+ ${K.compras.length - 8} compras mais antigas</small>` : ''}` : '<p class="sh-nota">Nenhuma compra no histórico.</p>'}`;
     if (est.cartCfg) h += `<section class="sh-cfg"><div class="sh-ct"><b>Novo ativo ou classe</b><button class="sh-x" data-an="cart:cfg" aria-label="Fechar">×</button></div><div class="sh-cg">
       <label class="sh-c"><span>Classe</span><input id="naCl" class="campo-am" list="naCls" placeholder="existente ou nova"><datalist id="naCls">${K.classes.map((c) => `<option value="${esc(c.classe)}">`).join('')}</datalist></label>
       <label class="sh-c"><span>Ticker (vazio = só a classe)</span><input id="naTk" class="campo-am" placeholder="ex.: BOVA11"></label>
       <label class="sh-c"><span>Quantidade</span><input id="naQt" class="campo-am" inputmode="decimal"></label><label class="sh-c"><span>Valor R$ (vazio = cotação)</span><input id="naVl" class="campo-am" inputmode="decimal"></label>
       <label class="sh-c"><span>Meta da classe nova (%)</span><input id="naMt" class="campo-am" inputmode="decimal" placeholder="0"></label></div>
-      <div class="ca-ac"><button class="btn pri" data-an="cart:novo">Adicionar</button><button class="btn" data-an="cart:zerados">${est.semZerados ? 'Mostrar zerados' : 'Esconder zerados'}</button></div></section>`;
+      <div class="ca-ac"><button class="btn pri" data-an="cart:novo">Adicionar</button><button class="btn" data-an="cart:zerados">${est.semZerados ? 'Mostrar zerados' : 'Esconder zerados'}</button></div>${comprasH}</section>`;
     // topo: patrimônio e composição
     const maior = K.classes.filter((c) => c.meta > 0).sort((x, y) => Math.abs(y.dif) - Math.abs(x.dif))[0];
-    h += `<section class="lb-hero ca-hero"><div class="lb-nums"><div class="lb-em"><small>Patrimônio</small><b>${brl(K.total)}</b><span>${K.nAtivos} ativos em ${K.classes.length} classes · ${cq ? 'cotações de ' + new Date(cq).toLocaleDateString('pt-BR') : 'planilha de ' + C.dataBR(D.carteira.em || '')}</span></div>
+    h += `<section class="lb-hero ca-hero"><div class="lb-nums"><div class="lb-em"><small>Patrimônio</small><b>${brl(K.total)}</b><span>${K.nAtivos} ativos em ${K.classes.length} classes · ${cq ? 'cotações de ' + new Date(cq).toLocaleDateString('pt-BR') : 'cotações ainda não buscadas'}</span></div>
       <div class="ca-comp">${cls.filter((c) => c.atual > 0).map((c, i) => `<i style="flex:${c.atual};background:${c.cor};animation-delay:${i * 70}ms" data-tip="${esc(c.classe)} · ${brl(c.atual)} · ${p1(c.pct)}"></i>`).join('')}</div>
       <div class="lb-ms"><div class="sh-m" data-tip="${esc(CA.det || '')}"><small>Retorno (TIR)</small><b class="${CA.alerta ? 'ruim' : ''}">${esc(CA.txt || '—')}</b></div><div class="sh-m"><small>Maior desvio</small><b class="${maior && Math.abs(maior.dif) > 0.03 ? 'ruim' : ''}">${maior ? (maior.dif >= 0 ? '+' : '−') + p1(Math.abs(maior.dif)) + ' ' + esc(maior.classe) : '—'}</b></div></div></div></section>`;
     // rebalanceamento
     const ord = cls.slice().sort((x, y) => y.falta - x.falta), mx = Math.max(...cls.map((c) => Math.max(c.pct, c.meta)), 0.01) * 1.08;
-    h += `<section class="sh-det"><div class="sh-dt"><h2>Onde colocar o próximo aporte</h2><span class="sh-chip">traço = meta</span></div><button class="ca-todos${est.cartSel === '__todos' ? ' sel' : ''}" data-an="cart:sel:__todos">Ver todos os ativos <small>${K.nAtivos}</small></button><div class="ca-rows">${ord.map((c, i) => {
+    h += `<section class="sh-det"><div class="sh-dt"><h2>Quanto falta para a meta</h2><span class="sh-chip">traço = meta</span></div><button class="ca-todos${est.cartSel === '__todos' ? ' sel' : ''}" data-an="cart:sel:__todos">Ver todos os ativos <small>${K.nAtivos}</small></button><div class="ca-rows">${ord.map((c, i) => {
       const ok = Math.abs(c.dif) <= 0.01, comprar = c.falta > 0 && !ok;
-      return `<button class="ca-r ${c.classe === est.cartSel ? 'sel' : ''}" data-an="cart:sel:${esc(c.classe)}" style="animation-delay:${i * 45}ms"><span class="ca-n"><i style="background:${c.cor}"></i>${esc(c.classe)}</span><div class="ca-t" data-tip="${esc(c.classe)} · atual ${p1(c.pct)} · meta ${p1(c.meta)}${c.risco !== null ? ' · risco ' + p1(c.risco) : ''}"><b style="width:${(c.pct / mx * 100).toFixed(1)}%;background:${c.cor};animation-delay:${i * 60}ms"></b><u style="left:${(c.meta / mx * 100).toFixed(1)}%"></u></div><span class="ca-v">${p1(c.pct)}</span><span class="ca-d ${comprar ? 'ruim' : ok ? 'ok' : ''}">${ok ? '✓ na meta' : comprar ? 'comprar ' + r0(c.falta) : 'passou ' + r0(-c.falta)}</span></button>`; }).join('')}</div></section>`;
+      return `<button class="ca-r ${c.classe === est.cartSel ? 'sel' : ''}" data-an="cart:sel:${esc(c.classe)}" style="animation-delay:${i * 45}ms"><span class="ca-n"><i style="background:${c.cor}"></i>${esc(c.classe)}</span><div class="ca-t" data-tip="${esc(c.classe)} · atual ${p1(c.pct)} · meta ${p1(c.meta)}${c.risco !== null ? ' · risco ' + p1(c.risco) : ''}"><b style="width:${(c.pct / mx * 100).toFixed(1)}%;background:${c.cor};animation-delay:${i * 60}ms"></b><u style="left:${(c.meta / mx * 100).toFixed(1)}%"></u></div><span class="ca-v">${p1(c.pct)}</span><span class="ca-d ${comprar ? 'ruim' : ok ? 'ok' : ''}">${ok ? '✓ na meta' : (comprar ? 'falta ' : 'passou ') + p1(Math.abs(c.dif))}</span></button>`; }).join('')}</div>
+      <button class="btn pri ca-calc" data-ir="aporte">Calcular o aporte de ${esc(C.mesCurto(E.hoje.slice(0, 7)))}</button></section>`;
     // detalhe da classe
     let c = cls.find((x) => x.classe === est.cartSel);
     if (est.cartSel === '__todos') { const todos = [].concat(...cls.map((q) => q.ativos.map((a) => Object.assign({}, a, { cor: q.cor, cl: q.classe })))).sort((x, y) => y.valor - x.valor);
@@ -9568,18 +9589,11 @@ window.VERSAO_APP = 'v0.62 · 14/12 05:52';
         <div class="ca-ativos">${lista.map((a, i) => `<div class="ca-a"><span class="ca-tk">${a.cl ? '<i class="ca-dot" style="background:' + a.cor + '" data-tip="' + esc(a.cl) + '"></i>' : ''}${esc(a.ticker)}<a href="#" data-an="cart:rm:${esc(a.ticker)}" title="Remover da carteira" aria-label="Remover">×</a></span><div class="ca-at" data-tip="${esc(a.ticker)} · ${a.pctClasse === null ? '—' : p1(a.pctClasse)} da classe${a.nota !== null ? ' · nota ' + a.nota : ''}"><b style="width:${(a.valor / mxa * 100).toFixed(1)}%;background:${a.cor || c.cor};animation-delay:${i * 40}ms"></b></div><span class="ca-pc">${a.pctClasse === null ? '' : Math.round(a.pctClasse * 100) + '%'}</span><input class="campo-am" inputmode="decimal" data-anin="qtd:${esc(a.ticker)}" value="${String(Math.round(a.qtd * 1e4) / 1e4).replace('.', ',')}" aria-label="Quantidade" data-tip="Quantidade"><input class="campo-am" inputmode="decimal" data-anin="valor:${esc(a.ticker)}" value="${String(Math.round(a.valor * 100) / 100).replace('.', ',')}" aria-label="Valor" data-tip="Valor R$"></div>`).join('')}</div>
         <small class="sh-ch">Quantidade e valor editáveis. Com cotação, mudar a quantidade recalcula o valor.</small></section>`;
     }
-    // compras
-    const tks = K.classes.reduce((l, q) => l.concat(q.ativos.map((a) => a.ticker)), []);
-    h += `<section class="sh-det"><details ${est.cartCompra ? 'open' : ''} class="ca-det"><summary data-an="cart:compra"><b>Registrar compra</b></summary><div class="sh-cg" style="margin-top:10px">
-      <label class="sh-c"><span>Ticker</span><select id="anTk" class="campo-am">${tks.map((t) => `<option>${esc(t)}</option>`).join('')}</select></label><label class="sh-c"><span>Data</span><input id="anDt" type="date" class="campo-am" value="${E.hoje}"></label>
-      <label class="sh-c"><span>Quantidade</span><input id="anQt" class="campo-am" inputmode="decimal" placeholder="0"></label><label class="sh-c"><span>Valor pago (R$)</span><input id="anVl" class="campo-am" inputmode="decimal" placeholder="0"></label></div>
-      <div class="ca-ac"><button class="btn pri" data-an="cart:comprar">Registrar compra</button></div><div id="anMsg" class="det"></div></details>
-      ${K.compras.length ? `<div class="ca-hist">${K.compras.slice(0, 8).map((q) => `<div><span>${C.dataBR(q.data)}</span><b>${esc(q.ticker)}</b><span class="sh-nota">${String(q.qtd).replace('.', ',')}</span><span>${rs2(q.valor)}</span></div>`).join('')}</div>${K.compras.length > 8 ? `<small class="sh-ch">+ ${K.compras.length - 8} compras mais antigas</small>` : ''}` : '<p class="sh-nota">Nenhuma compra no histórico.</p>'}</section>`;
     return h + '</div>';
   }
   function resumoCarteira(C) {
     const K = Ca().calcular(C.E.dados), brl = C.brl;
-    if (!K.ok) return '<h2>Carteira</h2><p class="det">Importe o Gastos.xlsm de novo (Config) para trazer a carteira.</p>';
+    if (!K.ok) return '<h2>Carteira</h2><p class="det">A carteira ainda está vazia.</p>';
     const max = Math.max(...K.classes.map((c) => Math.max(c.pct, c.meta)), 0.01);
     return `<h2>Carteira · ${brl(K.total)}</h2><div class="sub">atual (barra) x meta (traço)</div><div class="barras" style="margin-top:6px">${K.classes.map((c) => `<div class="b"><span>${C.esc(c.classe)}</span><div class="tr" style="position:relative"><div style="width:${c.pct / max * 100}%"></div><i style="position:absolute;top:-2px;bottom:-2px;left:${c.meta / max * 100}%;width:2px;background:var(--txt)"></i></div><span class="${Math.abs(c.dif) > 0.03 ? 'ruim' : ''}">${p1(c.pct)} <small>/ ${p1(c.meta)}</small></span></div>`).join('')}</div>
       <p class="det" style="margin-top:8px"><a href="#" data-ir="carteira">Abrir a Carteira completa</a> · <a href="#" data-ir="saude">Retorno na Saúde</a></p>`;
@@ -11353,19 +11367,22 @@ window.VERSAO_APP = 'v0.62 · 14/12 05:52';
   const rs = (v) => 'R$ ' + nf.format(v);
   const ler = (s) => root.Motor.lerValor(s);
   const st = { nota: '', resp: [], msg: '', f: null, q: {}, rem: { env: '', rec: '' }, ext: false };
-  function cfg(D) { if (!st.f) { const c = (D.carteira && D.carteira.cfg) || {}; st.f = { aporte: c.aporte || '', minimo: c.minimo === undefined ? 1 : c.minimo, rendBR: c.rendBR || '', rendUS: c.rendUS || '', minRem: c.minRem === undefined ? 500 : c.minRem, minBTC: c.minBTC === undefined ? 200 : c.minBTC }; } return st.f; }
+  // v0.61: sem um aporte em andamento, "Quanto vou aportar" já vem com o investimento planejado do mês (aba Renda), editável
+  const planejado = (E) => { const p = E && E.res && E.res.plano && E.res.plano[E.hoje.slice(0, 7)]; return p && p.inv > 0.5 ? p.inv : 0; };
+  function cfg(D, E) { if (!st.f) { const c = (D.carteira && D.carteira.cfg) || {}, pl = D.carteiraPlano ? 0 : planejado(E); st.f = { aporte: pl ? String(pl.toFixed(2)).replace('.', ',') : c.aporte || '', minimo: c.minimo === undefined ? 1 : c.minimo, rendBR: c.rendBR || '', rendUS: c.rendUS || '', minRem: c.minRem === undefined ? 500 : c.minRem, minBTC: c.minBTC === undefined ? 200 : c.minBTC }; } return st.f; }
   const PALC = ['#2F6FD0', '#2E8B57', '#C77C12', '#6A4CB8', '#1C8C93', '#C93A64', '#4B6170', '#B8860B', '#7A5C3E', '#5C8A2E'];
   function tela(C) {
     const E = C.E, esc = C.esc; if (!E.res) return '';
-    const D = E.dados, f = cfg(D), P = D.carteiraPlano;
-    let h = `<div class="sl apo"><a href="#" class="so-mobile" data-ir="mais">‹ Mais</a><h1 class="sl-t">Aporte do mês</h1>`;
-    if (!D.carteira) return h + '<p>Importe o Gastos.xlsm (Config).</p></div>';
+    const D = E.dados, f = cfg(D, E), P = D.carteiraPlano, pl = planejado(E);
+    const gear = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>';
+    let h = `<div class="sl apo"><a href="#" class="so-mobile" data-ir="mais">‹ Mais</a><div class="sh-top"><h1 class="sl-t">Aporte do mês</h1><button class="sh-gear ${st.cfg ? 'on' : ''}" data-ap="cfg" aria-label="Ajustes, remessas e notas" data-tip="Ajustes, remessas e notas">${gear}</button></div>`;
+    if (!D.carteira) return h + '<p>A carteira ainda está vazia.</p></div>';
     const cor = {}; try { root.Carteira.calcular(D).classes.forEach((c, i) => { cor[c.classe] = PALC[i % PALC.length]; }); } catch (e) { /* sem cores */ }
     if (st.msg) h += `<div class="apo-msg">${esc(st.msg)}</div>`;
     const campo = (k, t, ic) => `<label class="apo-f"><span>${t}</span><input inputmode="decimal" data-apin="${k}" value="${esc(f[k])}"></label>`;
     h += `<section class="apo-hero"><div class="apo-q"><label class="apo-f grande"><span>Quanto vou aportar (R$)</span><input inputmode="decimal" data-apin="aporte" value="${esc(f.aporte)}" placeholder="0,00"></label>
       <button class="btn pri" data-ap="calc">${P ? 'Recalcular' : 'Calcular'}</button>${P ? '<button class="btn" data-ap="limpar">Descartar</button>' : ''}</div>
-      <details class="apo-mais"><summary>Ajustes do cálculo</summary><div class="apo-g">${campo('minimo', 'Mínimo por ativo')}${campo('rendBR', 'Rendimento R$')}${campo('rendUS', 'Rendimento US$')}${campo('minRem', 'Mín. remessa')}${campo('minBTC', 'Mín. BTC')}</div></details></section>`;
+      ${pl ? `<small class="det">Planejado para ${esc(C.mesCurto(E.hoje.slice(0, 7)))}: ${rs(pl)} (aba Renda)</small>` : ''}</section>`;
     if (P) {
       const feitos = P.linhas.filter((l) => l.feito).length, tot = P.linhas.length, pc = tot ? feitos / tot * 100 : 0;
       h += `<section class="apo-prog"><div class="apo-pt"><b>${esc(P.nome)}</b><span class="${feitos === tot ? 'ok' : ''}">${feitos}/${tot} feitos</span></div><div class="apo-bar"><i style="width:${pc.toFixed(0)}%"></i></div>
@@ -11377,7 +11394,11 @@ window.VERSAO_APP = 'v0.62 · 14/12 05:52';
           (l.feito ? `<div class="apo-ok">✓ aportado ${rs(l.valorFeito)}</div>` : `<div class="apo-ac"><input inputmode="decimal" placeholder="${ph}" data-apin="q.${esc(l.ticker)}" value="${esc(st.q[l.ticker] || '')}"><button class="btn pri" data-ap="aportar:${esc(l.ticker)}">Aportar</button></div>`) + '</div>';
       }).join('') + '</div>';
     }
+    // ⚙ (v0.61): ajustes do cálculo, remessas, notas e ativos no exterior saem da tela principal
+    if (!st.cfg) return h + '</div>';
     const R = D.carteiraRemessas || [];
+    h += `<section class="sh-cfg"><div class="sh-ct"><b>Ajustes, remessas e notas</b><button class="sh-x" data-ap="cfg" aria-label="Fechar">×</button></div>
+      <details class="apo-sec"><summary>Ajustes do cálculo</summary><div class="apo-g">${campo('minimo', 'Mínimo por ativo')}${campo('rendBR', 'Rendimento R$')}${campo('rendUS', 'Rendimento US$')}${campo('minRem', 'Mín. remessa')}${campo('minBTC', 'Mín. BTC')}</div></details>`;
     h += `<details class="apo-sec"${st.abertas && st.abertas.rem ? ' open' : ''}><summary>Remessas ao exterior <small>custo ${(Ap().custoRemessa(D) * 100).toFixed(1).replace('.', ',')}%</small></summary>
       <div class="apo-g"><label class="apo-f"><span>Enviado (R$)</span><input inputmode="decimal" data-apin="rem.env" value="${esc(st.rem.env)}"></label><label class="apo-f"><span>Recebido (US$)</span><input inputmode="decimal" data-apin="rem.rec" value="${esc(st.rem.rec)}"></label></div><button class="btn" data-ap="remessa">Registrar remessa</button>`;
     if (R.length) h += '<div class="rolagem"><table><tr><th>Data</th><th>Enviado</th><th>US$</th><th>Câmbio</th><th>Custo</th></tr>' + R.slice().reverse().map((r) => `<tr><td>${esc(r.data)}</td><td>${rs(r.enviado)}</td><td>${nf.format(r.recebidoUsd)}</td><td>${r.cambioEfetivo}</td><td>${(r.custoPct * 100).toFixed(1).replace('.', ',')}%</td></tr>`).join('') + '</table></div>';
@@ -11389,7 +11410,7 @@ window.VERSAO_APP = 'v0.62 · 14/12 05:52';
       h += `<div class="det"><b>${esc(st.nota)}</b> (${a ? esc(a.questionario) : ''}) · nota = 2 × Sim − ${perg.length}<br>${perg.map((p, i) => `<div>${p.n}. ${esc(p.pergunta)} <select data-apin="n.${i}"><option value="">—</option><option${st.resp[i] === 'Sim' ? ' selected' : ''}>Sim</option><option${st.resp[i] === 'Não' ? ' selected' : ''}>Não</option></select></div>`).join('')}<button class="btn pri" data-ap="notasalvar">Salvar nota</button> <button class="btn" data-ap="notafechar">Fechar</button></div>`;
     }
     h += '</details>';
-    h += `<details class="apo-sec"><summary>Ativos no exterior <small>toque para marcar os comprados lá fora</small></summary><div class="apo-chipsx">${D.carteira.ativos.map((a) => { const on = Ap().ehExterior(D.carteira, a); return `<label class="apo-x${on ? ' on' : ''}"><input type="checkbox" data-apin="ext.${esc(a.ticker)}"${on ? ' checked' : ''}>${esc(a.ticker)}</label>`; }).join('')}</div></details></div>`;
+    h += `<details class="apo-sec"><summary>Ativos no exterior <small>toque para marcar os comprados lá fora</small></summary><div class="apo-chipsx">${D.carteira.ativos.map((a) => { const on = Ap().ehExterior(D.carteira, a); return `<label class="apo-x${on ? ' on' : ''}"><input type="checkbox" data-apin="ext.${esc(a.ticker)}"${on ? ' checked' : ''}>${esc(a.ticker)}</label>`; }).join('')}</div></details></section></div>`;
     return h;
   }
   function entrada(C, el) {
@@ -11411,6 +11432,7 @@ window.VERSAO_APP = 'v0.62 · 14/12 05:52';
       st.msg = res.semAtivo.length ? 'Classe com meta mas sem ativo com nota > 0: ' + res.semAtivo.join(', ') + '.' : (res.semPreco.length ? 'Sem cotação/valor manual: ' + res.semPreco.join(', ') + ' (contam como R$ 0).' : 'Plano calculado: ' + res.nAtivos + ' ativos.');
       C.mudou(); return true;
     }
+    if (a === 'cfg') { st.cfg = !st.cfg; C.render(); return true; }
     if (a === 'nota') { st.nota = r; const R = (D.carteira.respostas || {})[r]; st.resp = R ? R.r.slice() : []; st.msg = ''; C.render(); return true; }
     if (a === 'notafechar') { st.nota = ''; C.render(); return true; }
     if (a === 'notasalvar') {
@@ -13105,7 +13127,7 @@ window.VERSAO_APP = 'v0.62 · 14/12 05:52';
   // ====================================================================== PARCELAS
   // Linha do tempo: uma linha por compra, uma coluna por mês (14), o número da parcela em cada mês.
   function parcelas(C) {
-    const E = C.E, S = E.res.cartoes, esc = C.esc;
+    const E = C.E, S = E.res.cartoes || Ct().carregar(E.dados, E.hoje), esc = C.esc;   // sem pagamentos de cartão o cálculo não traz o painel: monta aqui
     if (!S) return vazio(C, 'Parcelas', 'Sem dados de cartão.');
     const mh = E.hoje.slice(0, 7), N = 14, meses = []; for (let j = 0; j < N; j++) meses.push(Mo().somaMes(mh, j));
     const porId = {}; S.compras.forEach((x) => { porId[x.id] = x; });
@@ -13117,9 +13139,8 @@ window.VERSAO_APP = 'v0.62 · 14/12 05:52';
     }).filter((o) => o.fim >= mh).sort((a, b) => a.fim.localeCompare(b.fim) || a.p.nome.localeCompare(b.p.nome));
     if (!L.length) return vazio(C, 'Parcelas', 'Nenhuma parcela daqui para a frente.');
     const tot = meses.map((_, j) => L.reduce((s, o) => s + (o.cel[j] ? o.cel[j].v : 0), 0));
-    // falta pagar = parcelas dos próximos meses + o que ainda não foi pago da parcela deste mês
-    const desteMes = L.reduce((s, o) => s + o.p.ids.reduce((a, id) => { const x = porId[id]; return x && x.data.slice(0, 7) === mh ? a + Math.max(0, x.valor - (x.pago || 0)) : a; }, 0), 0);
-    const falta = L.reduce((s, o) => s + o.p.restante, 0) + desteMes;
+    // falta pagar = parcelas dos próximos meses + o que ainda não foi pago da parcela deste mês (o mesmo número em todo o app)
+    const falta = Ct().faltaParcelas(S);
     const nm = (k) => C.MESES[+k.slice(5) - 1].slice(0, 3);
     let g = `<div class="pc-grade" style="--n:${N}"><i class="pc-hoje" style="grid-column:2;grid-row:1 / ${L.length + 3}"></i><span class="pc-cab pc-nome"></span>`;
     meses.forEach((k, j) => { g += `<span class="pc-cab${j === 0 ? ' atual' : ''}" style="grid-column:${j + 2};grid-row:1">${k.slice(5) === '01' || j === 0 ? `<small>${k.slice(0, 4)}</small>` : ''}${nm(k)}</span>`; });
@@ -13142,7 +13163,7 @@ window.VERSAO_APP = 'v0.62 · 14/12 05:52';
     tot.forEach((v, j) => { g += `<span class="pc-tot" style="grid-column:${j + 2};grid-row:${rt}">${v > 0.005 ? nf0.format(Math.round(v)) : '–'}</span>`; });
     g += '</div>';
     return `<div class="ex-cab"><div><h2>Parcelas ${info(C, 'Cada linha é uma compra parcelada; cada bolinha, uma parcela com o número dela. A cor cheia é a última. O total de baixo soma o que cai em cada mês.')}</h2><div class="sub">próximos ${N} meses · este mês ${C.brl(tot[0])}</div></div><div class="ex-num"><b>${C.brl(falta)}</b><small>falta pagar</small></div></div><div class="pc-rol">${g}</div>
-      <p class="det" style="margin-top:6px"><a href="#" data-ir="cartoes">Antecipar, trocar de cartão ou cancelar</a></p>`;
+      ${E.aba === 'parcelas' ? '' : '<p class="det" style="margin-top:6px"><a href="#" data-ir="parcelas">Antecipar, trocar de cartão ou cancelar</a></p>'}`;
   }
 
   // ====================================================================== PLANO FUTURO
@@ -13171,7 +13192,7 @@ window.VERSAO_APP = 'v0.62 · 14/12 05:52';
   // ====================================================================== CARTEIRA
   function carteira(C) {
     const E = C.E, esc = C.esc, K = Ca().calcular(E.dados);
-    if (!K.ok) return vazio(C, 'Carteira', 'Importe o Gastos.xlsm de novo (Config) para trazer a carteira.');
+    if (!K.ok) return vazio(C, 'Carteira', 'A carteira ainda está vazia.');
     const cl = K.classes.filter((c) => c.atual > 0.5 || c.meta > 0).sort((a, b) => b.atual - a.atual);
     const idx = (c) => K.classes.findIndex((x) => x.classe === c.classe);
     const max = Math.max(...cl.map((c) => Math.max(c.pct, c.meta)), 0.01);
@@ -14246,17 +14267,17 @@ window.VERSAO_APP = 'v0.62 · 14/12 05:52';
   const SECOES = [
     { k: 'hoje', t: 'Hoje', raiz: 'painel', telas: ['painel', 'inicio'] },
     { k: 'extrato', t: 'Extrato', raiz: 'lancamentos', telas: ['lancamentos'] },
-    { k: 'planejar', t: 'Planejar', raiz: 'planejar', telas: ['planejar', 'plano', 'cartoes', 'caixinhas', 'virada', 'assin', 'planej', 'acertos', 'desejos'] },
+    { k: 'planejar', t: 'Planejar', raiz: 'planejar', telas: ['planejar', 'plano', 'cartoes', 'caixinhas', 'virada', 'assin', 'parcelas', 'planej', 'acertos', 'desejos'] },
     { k: 'patrimonio', t: 'Patrimônio', raiz: 'patrimonio', telas: ['patrimonio', 'carteira', 'aporte', 'corr', 'saude', 'liberdade'] },
     { k: 'analises', t: 'Análises', raiz: 'analises', telas: ['analises', 'mensal', 'calor', 'estrat', 'regras', 'prev', 'cv'] },
   ];
   const RAIZES = ['painel', 'lancamentos', 'planejar', 'patrimonio', 'analises', 'mais', 'config'];
   const TITULOS = { painel: 'Hoje', lancamentos: 'Extrato', planejar: 'Planejar', patrimonio: 'Patrimônio', analises: 'Análises', mais: 'Mais', config: 'Configurações',
-    plano: 'Plano do mês', cartoes: 'Cartões e conta', caixinhas: 'Caixinhas', virada: 'Virada do mês', assin: 'Assinaturas', planej: 'Gastos planejados', acertos: 'Acertos e entradas', desejos: 'Desejos',
+    plano: 'Plano do mês', cartoes: 'Cartões e conta', caixinhas: 'Caixinhas', virada: 'Virada do mês', assin: 'Assinaturas', parcelas: 'Parcelas', planej: 'Gastos planejados', acertos: 'Acertos e entradas', desejos: 'Desejos',
     carteira: 'Carteira', aporte: 'Aporte do mês', corr: 'Correlação', saude: 'Saúde financeira', liberdade: 'Liberdade financeira',
     mensal: 'Painel mensal', fluxo: 'Fluxo do dinheiro', calor: 'Mapa de calor', estrat: 'Para onde vai o dinheiro', regras: 'Grupos e regras', prev: 'Previsão do mês', proj: 'Projeção de 12 meses', cv: 'Custo de vida', inicio: 'Pendências', quadro: 'Quadro' };
   const secaoDe = (a) => { const s = SECOES.find((x) => x.telas.includes(a)); return s ? s.k : 'mais'; };
-  const SEM_TITULO = ['cartoes', 'caixinhas', 'virada', 'mensal', 'assin', 'quadro'];   // telas que não escrevem o próprio título
+  const SEM_TITULO = ['cartoes', 'caixinhas', 'virada', 'mensal', 'assin', 'parcelas', 'quadro'];   // telas que não escrevem o próprio título
   const ehCel = () => window.matchMedia('(max-width: 999px)').matches;
   function voltarPara() {
     const s = secaoDe(E.aba);
@@ -14275,10 +14296,11 @@ window.VERSAO_APP = 'v0.62 · 14/12 05:52';
     const cart = () => seguro(() => { const S = R.cartoes; if (!S) return { v: '', s: 'pagar e conferir' }; const ab = S.cartoes.reduce((s, c) => s + Cartoes.resumo(S, c).aberto, 0); return { v: ab >= 0.005 ? brl(ab) : 'em dia', s: ab >= 0.005 ? 'em aberto nos cartões' : 'nada em aberto', ruim: ab >= 0.005 }; }, { v: '', s: '' });
     const cx = () => seguro(() => { const S = Caixinhas.carregar(D, R.renda, E.hoje); return { v: brl(S.hojeDe(null)), s: S.itens.length + ' caixinhas · saldo de hoje' }; }, { v: '', s: 'saldo, metas e aportes' });
     const ass = () => seguro(() => { const V = Auto.visaoMes(D, mh, E.hoje); return { v: brl(V.total), s: V.nAtivas + ' ativas · cobranças do mês' }; }, { v: '', s: '' });
+    const par = () => seguro(() => { const S = R.cartoes || Cartoes.carregar(D, E.hoje); if (!S) return { v: '', s: 'compras parceladas' }; const n = Cartoes.parcelas(S).length, f = Cartoes.faltaParcelas(S); return { v: f >= 0.5 ? brl(f) : '', s: n ? n + (n === 1 ? ' compra · falta pagar' : ' compras · falta pagar') : 'nenhuma em andamento' }; }, { v: '', s: 'compras parceladas' });
     const pla = () => seguro(() => { const n = Auto.lista(D).filter((x) => x.ativo).length; return { v: n ? String(n) : '', s: 'dentista, IPVA, presentes, viagens' }; }, { v: '', s: '' });
     const ac = () => seguro(() => { const r = Acertos.aberto(D, 'Me devem').valor, p = Acertos.aberto(D, 'Eu devo').valor; return { v: r >= 0.5 ? brl(r) : p >= 0.5 ? '−' + brl(p).replace('R$', 'R$') : '', s: r >= 0.5 ? 'a receber' + (p >= 0.5 ? ' · ' + brl(p) + ' a pagar' : '') : p >= 0.5 ? 'a pagar' : 'quem te deve, quem você deve' }; }, { v: '', s: '' });
     const des = () => seguro(() => { const n = (D.desejos || []).filter((x) => !String(x.decisao || '').trim()).length; return { v: n ? String(n) : '', s: 'espera antes de comprar' }; }, { v: '', s: '' });
-    const car = () => seguro(() => { const K = Carteira.calcular(D); return K.ok ? { v: brl(K.total), s: K.nAtivos + ' ativos em ' + K.classes.length + ' classes' } : { v: '', s: 'importe a planilha' }; }, { v: '', s: '' });
+    const car = () => seguro(() => { const K = Carteira.calcular(D); return K.ok ? { v: brl(K.total), s: K.nAtivos + ' ativos em ' + K.classes.length + ' classes' } : { v: '', s: 'nenhum ativo ainda' }; }, { v: '', s: '' });
     const sau = () => seguro(() => { const S = Saude.calcular(D, R, E.hoje); return { v: '', s: S.resumo || 'reserva, parcelas, carteira × CDI', ruim: S.alerta }; }, { v: '', s: 'reserva, parcelas, carteira × CDI' });
     const lib = () => seguro(() => { const L = Liberdade.calcular(D, R, E.hoje); return { v: pct(L.pct), s: 'do caminho até viver de renda' }; }, { v: '', s: 'meta, marcos e projeção' });
     const cv = () => seguro(() => { const c = R.custoVida(); return { v: c.meses ? brl(c.vida) : '', s: 'por mês · média de ' + c.meses + ' meses' }; }, { v: '', s: '' });
@@ -14287,7 +14309,7 @@ window.VERSAO_APP = 'v0.62 · 14/12 05:52';
     const vir = () => seguro(() => { const b = TelaVirada.resumoBanner(ctxVirada()); return { v: '', s: b ? 'tem coisa para fechar' : 'fechamento e abertura do mês', ruim: !!b }; }, { v: '', s: '' });
     const G = {
       planejar: [['Este mês', [['plano', 'alvo', plano], ['cartoes', 'cartao', cart], ['caixinhas', 'cx', cx], ['virada', 'virada', vir]]],
-        ['Compromissos', [['assin', 'repetir', ass], ['planej', 'cal', pla], ['acertos', 'pessoas', ac], ['desejos', 'estrela', des]]]],
+        ['Compromissos', [['assin', 'repetir', ass], ['parcelas', 'cartao', par], ['planej', 'cal', pla], ['acertos', 'pessoas', ac], ['desejos', 'estrela', des]]]],
       patrimonio: [['Investimentos', [['carteira', 'pizza', car], ['aporte', 'moeda', () => ({ v: '', s: 'quanto comprar de cada ativo' })], ['corr', 'rede', () => ({ v: '', s: 'risco e diversificação' })]]],
         ['Metas', [['saude', 'coracao', sau], ['liberdade', 'voo', lib]]]],
       analises: [['Mês a mês', [['mensal', 'tabela', () => ({ v: '', s: 'renda, gastos e sobra de cada mês' })], ['calor', 'calor', () => ({ v: '', s: 'em que dias o dinheiro sai' })]]],
@@ -14408,6 +14430,7 @@ window.VERSAO_APP = 'v0.62 · 14/12 05:52';
     else if (E.aba === 'mensal') corpo += telaMensal();
     else if (E.aba === 'config') corpo += telaConfig();
     else if (E.aba === 'assin') corpo += secaoAssinaturas();
+    else if (E.aba === 'parcelas') corpo += telaParcelas();
     else if (E.aba === 'planejar' || E.aba === 'patrimonio' || E.aba === 'analises' || E.aba === 'mais') corpo += telaHub(E.aba);
     else if (E.aba === 'virada') corpo += TelaVirada.tela(ctxVirada());
     else if (E.aba === 'caixinhas') corpo += TelaCaixinhas.tela(ctxVirada());
@@ -14922,7 +14945,7 @@ window.VERSAO_APP = 'v0.62 · 14/12 05:52';
       <small class="det">Aparecem como forma de pagamento na nova despesa, na edição e nas caixinhas. Painel mensal e fatura somam só BTG e Nubank por enquanto.</small></div>`;
   }
   function telaCartoes() {
-    if (!E.ct.aba) E.ct.aba = 'BTG';
+    if (!E.ct.aba || E.ct.aba === '#Parcelas') E.ct.aba = 'BTG';                // v0.61: Parcelas virou tela própria (Planejar › Compromissos)
     const { S, card, L } = estadoCt();
     const nc = E.res.naConta();
     let h = `<div class="painel ct-topo"><div class="cab"><div><h2>Conta corrente${info('Digite o saldo que o app do banco mostra: a conferência sai enquanto você digita.')}</h2></div><button class="ct-eng${E.ct.cfg ? ' on' : ''}" data-ctcfg="abre" aria-label="Personalizar cartões" data-tip="Personalizar cartões">⚙</button></div>`;
@@ -14930,9 +14953,8 @@ window.VERSAO_APP = 'v0.62 · 14/12 05:52';
     h += `<div class="ct-conf"><label class="det">Saldo da conta no app do banco <input class="campo" id="ctConta" inputmode="decimal" placeholder="0,00" value="${esc(E.ct.conta || '')}"></label>
       <button class="btn peq" id="btAjustar" style="display:none"></button></div>
       <div class="ct-res" id="ctContaRes">${nc ? '' : 'O mês atual ainda não está no Painel mensal.'}</div></div>`;
-    h += `<div class="ct-abas">${S.cartoes.map((c) => `<button data-ctaba="${esc(c)}" class="${E.ct.aba === c ? 'ativo' : ''}">${esc(c)}</button>`).join('')}<button data-ctaba="#Parcelas" class="${E.ct.aba === '#Parcelas' ? 'ativo' : ''}">Parcelas</button><button data-ctaba="#Pagos" class="${E.ct.aba === '#Pagos' ? 'ativo' : ''}">Pagos</button><button data-ctaba="#Hist" class="${E.ct.aba === '#Hist' ? 'ativo' : ''}">Conferências</button></div><div class="ct-corpo">`;
+    h += `<div class="ct-abas">${S.cartoes.map((c) => `<button data-ctaba="${esc(c)}" class="${E.ct.aba === c ? 'ativo' : ''}">${esc(c)}</button>`).join('')}<button data-ir="parcelas">Parcelas ›</button><button data-ctaba="#Pagos" class="${E.ct.aba === '#Pagos' ? 'ativo' : ''}">Pagos</button><button data-ctaba="#Hist" class="${E.ct.aba === '#Hist' ? 'ativo' : ''}">Conferências</button></div><div class="ct-corpo">`;
     if (card) h += corpoCartao(S, card, L);
-    else if (E.ct.aba === '#Parcelas') h += corpoParcelas(S);
     else if (E.ct.aba === '#Hist') h += corpoConferencias();
     else h += corpoPagos(S);
     h += '</div>';
@@ -15014,18 +15036,23 @@ window.VERSAO_APP = 'v0.62 · 14/12 05:52';
     const el = $('#ctRodape'); if (el) el.textContent = s;
     const inp = $('#ctSaiu'); if (inp && !E.ct.saiuManual) inp.value = nf2.format(t.saiu);
   }
+  // v0.61 · Parcelas numa tela só: a linha do tempo (com o falta pagar total) em cima e a lista com as ações embaixo
+  function telaParcelas() {
+    const { S } = estadoCt();
+    return `<section class="painel pc-tela">${Explorar.html(ctxVirada(), 'parcelas')}</section>${E.ct.msg ? `<div class="msg" style="margin-top:8px">${esc(E.ct.msg)}</div>` : ''}<section class="painel" style="margin-top:12px">${corpoParcelas(S)}</section>`;
+  }
   function corpoParcelas(S) {
-    const ps = Cartoes.parcelas(S), tot = ps.reduce((s, p) => s + p.restante, 0);
+    const ps = Cartoes.parcelas(S);
     const chave = (p) => p.cod || p.ids[0];
     if (E.ct.selP && !ps.some((p) => chave(p) === E.ct.selP)) E.ct.selP = '';
     if (ehCel()) {                                   // v0.48 · no celular: cartões; tocar numa compra abre as ações dela
-      return `<div class="det">${ps.length} compra(s) parcelada(s) em andamento · falta pagar ${brl2(tot)} depois deste mês. Toque numa compra para antecipar, trocar o cartão, renomear ou cancelar.</div>
+      return `<div class="det">Toque numa compra para antecipar, trocar o cartão, renomear ou cancelar.</div>
         <div class="pc-lista" style="margin-top:8px"><div class="pc-grupo">${ps.map((p) => `<div class="pc-item clicavel" data-pcel="${esc(chave(p))}" role="button" tabindex="0">
           <div class="pc-m"><b>${esc(p.nome)}${p.adiant ? ' <span class="etq">' + p.adiant + ' adiantada</span>' : ''}</b><small>${esc(p.card)} · parcela ${p.atual} de ${brl2(p.valor)}</small><small>${p.faltam ? 'faltam ' + p.faltam : 'última'} · até ${mesCurto(p.fim.slice(0, 7))}</small></div>
           <div class="pc-v">${brl2(p.restante)}<small>restante</small></div></div>`).join('') || '<div class="pc-item"><div class="pc-m">Nenhuma compra parcelada em andamento.</div></div>'}</div></div>`;
     }
     const sel = !!E.ct.selP, b = (a, t, dica) => `<button class="btn peq" data-pacao="${a}" title="${esc(dica)}"${sel ? '' : ' disabled'}>${t}</button>`;
-    return `<div class="det">${ps.length} compra(s) parcelada(s) em andamento · falta pagar ${brl2(tot)} depois deste mês. Toque numa compra e use os botões.</div>
+    return `<div class="det">Toque numa compra e use os botões para antecipar, trocar o cartão, renomear ou cancelar.</div>
       <div class="rolar" style="margin-top:8px"><table id="tbParcelas"><thead><tr><th></th><th>Compra</th><th>Cartão</th><th>Parcela</th><th>Valor</th><th>Faltam</th><th>Restante</th><th>Até</th></tr></thead><tbody>
       ${ps.map((p) => `<tr class="clicavel${chave(p) === E.ct.selP ? ' sel' : ''}" data-selp="${esc(chave(p))}"><td>${chave(p) === E.ct.selP ? '●' : '○'}</td><td>${esc(p.nome)}${p.adiant ? ' <span class="etq">' + p.adiant + ' adiantada</span>' : ''}</td><td>${esc(p.card)}</td><td>${p.atual}</td><td>${brl2(p.valor)}</td><td>${p.faltam || 'última'}</td><td>${brl2(p.restante)}</td><td>${mesCurto(p.fim.slice(0, 7))}</td></tr>`).join('') || '<tr><td colspan="8">Nenhuma compra parcelada em andamento.</td></tr>'}</tbody></table></div>
       <div class="ct-barra" style="margin-top:8px">${b('ant', 'Antecipar', 'Traz as últimas parcelas para a data do pagamento (com desconto, se houver)')}${b('tro', 'Trocar cartão', 'Move todas as parcelas para o outro cartão')}${b('ren', 'Renomear', 'Troca a descrição de todas as parcelas')}${b('can', 'Cancelar compra', 'Apaga as parcelas que ainda não venceram')}</div>`;
@@ -15499,7 +15526,7 @@ window.VERSAO_APP = 'v0.62 · 14/12 05:52';
   const mesBR = (k) => (k ? k.slice(5, 7) + '/' + k.slice(0, 4) : '—');
   const FREQS = ['Mensal', 'Trimestral', 'Semestral', 'Anual'];
   function secaoAssinaturas() {
-    if (!Array.isArray(E.dados.assinaturasConfig)) return '<section class="painel"><h2>Assinaturas</h2><p>Importe o Gastos.xlsm de novo para trazer os preços das assinaturas.</p></section>';
+    if (!Array.isArray(E.dados.assinaturasConfig)) return '<section class="painel"><h2>Assinaturas</h2><p>Nenhuma assinatura cadastrada ainda.</p></section>';
     const mes = E.assMes || E.hoje.slice(0, 7), V = Auto.visaoMes(E.dados, mes, E.hoje), sal = E.res ? E.res.renda.ultimoSalarioAte(E.hoje.slice(0, 7)) : 0;
     const inat = Auto.listarAssinaturas(E.dados, E.hoje).filter((x) => !x.ativa && !V.linhas.some((l) => l.idx === x.idx));
     const ord = E.assOrd || 'valor', diaDe = (x) => { const m = /dia (\d+)/.exec(x.quando); return m ? +m[1] : 99; };

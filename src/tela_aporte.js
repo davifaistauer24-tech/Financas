@@ -6,19 +6,22 @@
   const rs = (v) => 'R$ ' + nf.format(v);
   const ler = (s) => root.Motor.lerValor(s);
   const st = { nota: '', resp: [], msg: '', f: null, q: {}, rem: { env: '', rec: '' }, ext: false };
-  function cfg(D) { if (!st.f) { const c = (D.carteira && D.carteira.cfg) || {}; st.f = { aporte: c.aporte || '', minimo: c.minimo === undefined ? 1 : c.minimo, rendBR: c.rendBR || '', rendUS: c.rendUS || '', minRem: c.minRem === undefined ? 500 : c.minRem, minBTC: c.minBTC === undefined ? 200 : c.minBTC }; } return st.f; }
+  // v0.61: sem um aporte em andamento, "Quanto vou aportar" já vem com o investimento planejado do mês (aba Renda), editável
+  const planejado = (E) => { const p = E && E.res && E.res.plano && E.res.plano[E.hoje.slice(0, 7)]; return p && p.inv > 0.5 ? p.inv : 0; };
+  function cfg(D, E) { if (!st.f) { const c = (D.carteira && D.carteira.cfg) || {}, pl = D.carteiraPlano ? 0 : planejado(E); st.f = { aporte: pl ? String(pl.toFixed(2)).replace('.', ',') : c.aporte || '', minimo: c.minimo === undefined ? 1 : c.minimo, rendBR: c.rendBR || '', rendUS: c.rendUS || '', minRem: c.minRem === undefined ? 500 : c.minRem, minBTC: c.minBTC === undefined ? 200 : c.minBTC }; } return st.f; }
   const PALC = ['#2F6FD0', '#2E8B57', '#C77C12', '#6A4CB8', '#1C8C93', '#C93A64', '#4B6170', '#B8860B', '#7A5C3E', '#5C8A2E'];
   function tela(C) {
     const E = C.E, esc = C.esc; if (!E.res) return '';
-    const D = E.dados, f = cfg(D), P = D.carteiraPlano;
-    let h = `<div class="sl apo"><a href="#" class="so-mobile" data-ir="mais">‹ Mais</a><h1 class="sl-t">Aporte do mês</h1>`;
-    if (!D.carteira) return h + '<p>Importe o Gastos.xlsm (Config).</p></div>';
+    const D = E.dados, f = cfg(D, E), P = D.carteiraPlano, pl = planejado(E);
+    const gear = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>';
+    let h = `<div class="sl apo"><a href="#" class="so-mobile" data-ir="mais">‹ Mais</a><div class="sh-top"><h1 class="sl-t">Aporte do mês</h1><button class="sh-gear ${st.cfg ? 'on' : ''}" data-ap="cfg" aria-label="Ajustes, remessas e notas" data-tip="Ajustes, remessas e notas">${gear}</button></div>`;
+    if (!D.carteira) return h + '<p>A carteira ainda está vazia.</p></div>';
     const cor = {}; try { root.Carteira.calcular(D).classes.forEach((c, i) => { cor[c.classe] = PALC[i % PALC.length]; }); } catch (e) { /* sem cores */ }
     if (st.msg) h += `<div class="apo-msg">${esc(st.msg)}</div>`;
     const campo = (k, t, ic) => `<label class="apo-f"><span>${t}</span><input inputmode="decimal" data-apin="${k}" value="${esc(f[k])}"></label>`;
     h += `<section class="apo-hero"><div class="apo-q"><label class="apo-f grande"><span>Quanto vou aportar (R$)</span><input inputmode="decimal" data-apin="aporte" value="${esc(f.aporte)}" placeholder="0,00"></label>
       <button class="btn pri" data-ap="calc">${P ? 'Recalcular' : 'Calcular'}</button>${P ? '<button class="btn" data-ap="limpar">Descartar</button>' : ''}</div>
-      <details class="apo-mais"><summary>Ajustes do cálculo</summary><div class="apo-g">${campo('minimo', 'Mínimo por ativo')}${campo('rendBR', 'Rendimento R$')}${campo('rendUS', 'Rendimento US$')}${campo('minRem', 'Mín. remessa')}${campo('minBTC', 'Mín. BTC')}</div></details></section>`;
+      ${pl ? `<small class="det">Planejado para ${esc(C.mesCurto(E.hoje.slice(0, 7)))}: ${rs(pl)} (aba Renda)</small>` : ''}</section>`;
     if (P) {
       const feitos = P.linhas.filter((l) => l.feito).length, tot = P.linhas.length, pc = tot ? feitos / tot * 100 : 0;
       h += `<section class="apo-prog"><div class="apo-pt"><b>${esc(P.nome)}</b><span class="${feitos === tot ? 'ok' : ''}">${feitos}/${tot} feitos</span></div><div class="apo-bar"><i style="width:${pc.toFixed(0)}%"></i></div>
@@ -30,7 +33,11 @@
           (l.feito ? `<div class="apo-ok">✓ aportado ${rs(l.valorFeito)}</div>` : `<div class="apo-ac"><input inputmode="decimal" placeholder="${ph}" data-apin="q.${esc(l.ticker)}" value="${esc(st.q[l.ticker] || '')}"><button class="btn pri" data-ap="aportar:${esc(l.ticker)}">Aportar</button></div>`) + '</div>';
       }).join('') + '</div>';
     }
+    // ⚙ (v0.61): ajustes do cálculo, remessas, notas e ativos no exterior saem da tela principal
+    if (!st.cfg) return h + '</div>';
     const R = D.carteiraRemessas || [];
+    h += `<section class="sh-cfg"><div class="sh-ct"><b>Ajustes, remessas e notas</b><button class="sh-x" data-ap="cfg" aria-label="Fechar">×</button></div>
+      <details class="apo-sec"><summary>Ajustes do cálculo</summary><div class="apo-g">${campo('minimo', 'Mínimo por ativo')}${campo('rendBR', 'Rendimento R$')}${campo('rendUS', 'Rendimento US$')}${campo('minRem', 'Mín. remessa')}${campo('minBTC', 'Mín. BTC')}</div></details>`;
     h += `<details class="apo-sec"${st.abertas && st.abertas.rem ? ' open' : ''}><summary>Remessas ao exterior <small>custo ${(Ap().custoRemessa(D) * 100).toFixed(1).replace('.', ',')}%</small></summary>
       <div class="apo-g"><label class="apo-f"><span>Enviado (R$)</span><input inputmode="decimal" data-apin="rem.env" value="${esc(st.rem.env)}"></label><label class="apo-f"><span>Recebido (US$)</span><input inputmode="decimal" data-apin="rem.rec" value="${esc(st.rem.rec)}"></label></div><button class="btn" data-ap="remessa">Registrar remessa</button>`;
     if (R.length) h += '<div class="rolagem"><table><tr><th>Data</th><th>Enviado</th><th>US$</th><th>Câmbio</th><th>Custo</th></tr>' + R.slice().reverse().map((r) => `<tr><td>${esc(r.data)}</td><td>${rs(r.enviado)}</td><td>${nf.format(r.recebidoUsd)}</td><td>${r.cambioEfetivo}</td><td>${(r.custoPct * 100).toFixed(1).replace('.', ',')}%</td></tr>`).join('') + '</table></div>';
@@ -42,7 +49,7 @@
       h += `<div class="det"><b>${esc(st.nota)}</b> (${a ? esc(a.questionario) : ''}) · nota = 2 × Sim − ${perg.length}<br>${perg.map((p, i) => `<div>${p.n}. ${esc(p.pergunta)} <select data-apin="n.${i}"><option value="">—</option><option${st.resp[i] === 'Sim' ? ' selected' : ''}>Sim</option><option${st.resp[i] === 'Não' ? ' selected' : ''}>Não</option></select></div>`).join('')}<button class="btn pri" data-ap="notasalvar">Salvar nota</button> <button class="btn" data-ap="notafechar">Fechar</button></div>`;
     }
     h += '</details>';
-    h += `<details class="apo-sec"><summary>Ativos no exterior <small>toque para marcar os comprados lá fora</small></summary><div class="apo-chipsx">${D.carteira.ativos.map((a) => { const on = Ap().ehExterior(D.carteira, a); return `<label class="apo-x${on ? ' on' : ''}"><input type="checkbox" data-apin="ext.${esc(a.ticker)}"${on ? ' checked' : ''}>${esc(a.ticker)}</label>`; }).join('')}</div></details></div>`;
+    h += `<details class="apo-sec"><summary>Ativos no exterior <small>toque para marcar os comprados lá fora</small></summary><div class="apo-chipsx">${D.carteira.ativos.map((a) => { const on = Ap().ehExterior(D.carteira, a); return `<label class="apo-x${on ? ' on' : ''}"><input type="checkbox" data-apin="ext.${esc(a.ticker)}"${on ? ' checked' : ''}>${esc(a.ticker)}</label>`; }).join('')}</div></details></section></div>`;
     return h;
   }
   function entrada(C, el) {
@@ -64,6 +71,7 @@
       st.msg = res.semAtivo.length ? 'Classe com meta mas sem ativo com nota > 0: ' + res.semAtivo.join(', ') + '.' : (res.semPreco.length ? 'Sem cotação/valor manual: ' + res.semPreco.join(', ') + ' (contam como R$ 0).' : 'Plano calculado: ' + res.nAtivos + ' ativos.');
       C.mudou(); return true;
     }
+    if (a === 'cfg') { st.cfg = !st.cfg; C.render(); return true; }
     if (a === 'nota') { st.nota = r; const R = (D.carteira.respostas || {})[r]; st.resp = R ? R.r.slice() : []; st.msg = ''; C.render(); return true; }
     if (a === 'notafechar') { st.nota = ''; C.render(); return true; }
     if (a === 'notasalvar') {

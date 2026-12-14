@@ -35,7 +35,7 @@
   // ====================================================================== PARCELAS
   // Linha do tempo: uma linha por compra, uma coluna por mês (14), o número da parcela em cada mês.
   function parcelas(C) {
-    const E = C.E, S = E.res.cartoes, esc = C.esc;
+    const E = C.E, S = E.res.cartoes || Ct().carregar(E.dados, E.hoje), esc = C.esc;   // sem pagamentos de cartão o cálculo não traz o painel: monta aqui
     if (!S) return vazio(C, 'Parcelas', 'Sem dados de cartão.');
     const mh = E.hoje.slice(0, 7), N = 14, meses = []; for (let j = 0; j < N; j++) meses.push(Mo().somaMes(mh, j));
     const porId = {}; S.compras.forEach((x) => { porId[x.id] = x; });
@@ -47,9 +47,8 @@
     }).filter((o) => o.fim >= mh).sort((a, b) => a.fim.localeCompare(b.fim) || a.p.nome.localeCompare(b.p.nome));
     if (!L.length) return vazio(C, 'Parcelas', 'Nenhuma parcela daqui para a frente.');
     const tot = meses.map((_, j) => L.reduce((s, o) => s + (o.cel[j] ? o.cel[j].v : 0), 0));
-    // falta pagar = parcelas dos próximos meses + o que ainda não foi pago da parcela deste mês
-    const desteMes = L.reduce((s, o) => s + o.p.ids.reduce((a, id) => { const x = porId[id]; return x && x.data.slice(0, 7) === mh ? a + Math.max(0, x.valor - (x.pago || 0)) : a; }, 0), 0);
-    const falta = L.reduce((s, o) => s + o.p.restante, 0) + desteMes;
+    // falta pagar = parcelas dos próximos meses + o que ainda não foi pago da parcela deste mês (o mesmo número em todo o app)
+    const falta = Ct().faltaParcelas(S);
     const nm = (k) => C.MESES[+k.slice(5) - 1].slice(0, 3);
     let g = `<div class="pc-grade" style="--n:${N}"><i class="pc-hoje" style="grid-column:2;grid-row:1 / ${L.length + 3}"></i><span class="pc-cab pc-nome"></span>`;
     meses.forEach((k, j) => { g += `<span class="pc-cab${j === 0 ? ' atual' : ''}" style="grid-column:${j + 2};grid-row:1">${k.slice(5) === '01' || j === 0 ? `<small>${k.slice(0, 4)}</small>` : ''}${nm(k)}</span>`; });
@@ -72,7 +71,7 @@
     tot.forEach((v, j) => { g += `<span class="pc-tot" style="grid-column:${j + 2};grid-row:${rt}">${v > 0.005 ? nf0.format(Math.round(v)) : '–'}</span>`; });
     g += '</div>';
     return `<div class="ex-cab"><div><h2>Parcelas ${info(C, 'Cada linha é uma compra parcelada; cada bolinha, uma parcela com o número dela. A cor cheia é a última. O total de baixo soma o que cai em cada mês.')}</h2><div class="sub">próximos ${N} meses · este mês ${C.brl(tot[0])}</div></div><div class="ex-num"><b>${C.brl(falta)}</b><small>falta pagar</small></div></div><div class="pc-rol">${g}</div>
-      <p class="det" style="margin-top:6px"><a href="#" data-ir="cartoes">Antecipar, trocar de cartão ou cancelar</a></p>`;
+      ${E.aba === 'parcelas' ? '' : '<p class="det" style="margin-top:6px"><a href="#" data-ir="parcelas">Antecipar, trocar de cartão ou cancelar</a></p>'}`;
   }
 
   // ====================================================================== PLANO FUTURO
@@ -101,7 +100,7 @@
   // ====================================================================== CARTEIRA
   function carteira(C) {
     const E = C.E, esc = C.esc, K = Ca().calcular(E.dados);
-    if (!K.ok) return vazio(C, 'Carteira', 'Importe o Gastos.xlsm de novo (Config) para trazer a carteira.');
+    if (!K.ok) return vazio(C, 'Carteira', 'A carteira ainda está vazia.');
     const cl = K.classes.filter((c) => c.atual > 0.5 || c.meta > 0).sort((a, b) => b.atual - a.atual);
     const idx = (c) => K.classes.findIndex((x) => x.classe === c.classe);
     const max = Math.max(...cl.map((c) => Math.max(c.pct, c.meta)), 0.01);
