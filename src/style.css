@@ -471,8 +471,16 @@ tr.sel td { background: var(--campo); font-weight: 650; }
   .ng-datab.outro .ng-data { display: flex; }
   .ng-datab .ng-data .btn { display: none; }
   .ng-valor { text-align: center; }
-  .ng-valor input { text-align: center; font-size: 34px; font-weight: 800; letter-spacing: -.03em; padding: 6px 10px; }
+  .ng-valor input { text-align: center; font-size: clamp(40px, 12vw, 54px); font-weight: 800; letter-spacing: -.045em; padding: 8px 10px; line-height: 1.1; }
 }
+/* item 20 · só o visual do Novo gasto: valor grande como o número do Hoje, fichas de 44px que enchem a linha,
+   e o seletor Gasto | Renda no topo. O bloco de data do computador (.ng-data: −1 / data / +1 / Hoje) não muda. */
+.ng-valor input { font-size: 30px; font-weight: 800; letter-spacing: -.03em; font-variant-numeric: tabular-nums; min-height: 56px; }
+.ng-valor input::placeholder { color: var(--sub); opacity: .45; }
+.ng .seg:not(.ng-cxq) .btn { flex: 1 1 auto; min-width: 84px; min-height: 44px; padding: 0 12px; border-radius: 999px; font-weight: 700; }
+.ng .seg .btn.pri { box-shadow: 0 6px 14px -10px var(--acento); }
+.ng-modo { display: flex; width: 100%; }
+.ng-modo button { flex: 1; min-height: 44px; font-size: 14.5px; padding: 0 12px; }
 
 /* ---------- transição entre telas ---------- */
 .principal.entra { animation: entra var(--medio) var(--ease); }

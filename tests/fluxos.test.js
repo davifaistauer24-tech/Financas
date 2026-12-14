@@ -289,3 +289,16 @@ test('dicas: as informativas usam data-tip (aparecem no toque), não title', () 
 test('previsão: a tabela "Todos os meses" fica dentro de .rolagem', () => {
   assert.match(ler('tela_previsao.js'), /<h3>Todos os meses<\/h3><div class="rolagem"><table>[\s\S]*?<\/table><\/div><p class="peq">Erro médio/);
 });
+
+// ---------- item 20: visual do Novo gasto sem mexer na data do computador ----------
+test('novo gasto: fichas de 44px, valor grande e seletor Gasto | Renda; o bloco de data do computador fica igual', () => {
+  const css = fs.readFileSync(path.join(__dirname, '..', 'src', 'style.css'), 'utf8');
+  assert.match(css, /\.ng \.seg:not\(\.ng-cxq\) \.btn \{[^}]*min-height: 44px/);
+  assert.match(css, /\.ng-valor input \{[^}]*font-size: 30px; font-weight: 800/);
+  assert.match(css, /\.ng-modo button \{[^}]*min-height: 44px/);
+  // as regras do bloco −1 / data / +1 / Hoje continuam as mesmas
+  assert.match(css, /\.ng-data \{ display: flex; gap: 6px; \}\n\.ng-data input \{ flex: 1; min-width: 0; \}/);
+  assert.match(css, /\.ng-data \.btn \{ padding: 0 12px; min-height: 46px; \}/);
+  assert.equal((css.match(/\.ng-data\b/g) || []).length, 7);
+  assert.match(ler('tela_novogasto.js'), /<div class="ng-data"><button type="button" class="btn" data-dia="-1">−1<\/button><input name="data" type="date" value="\$\{valor\}"><button type="button" class="btn" data-dia="1">\+1<\/button><button type="button" class="btn" data-dia="0">Hoje<\/button><\/div>/);
+});
