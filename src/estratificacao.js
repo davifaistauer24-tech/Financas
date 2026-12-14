@@ -103,7 +103,8 @@
 
     return { mesIni, mesFim, mesMeio, nMeses, total, qtd, pendQ, pendV, semQ, semV,
       kpis: { mediaMes: safeDiv(total, nMeses), essencialMes: safeDiv(get(nTot, NAT.ESSENCIAL), nMeses), escolhaMes: safeDiv(get(nTot, NAT.ESCOLHA), nMeses) },
-      grupos, nTopG, pareto, nCorteD: nCorte, nDesc: dsTot.size, naturezas, faixas, semGrupo,
+      // v0.69: as faixas contam só as compras (valores positivos); reembolsos = o que separa a base delas do total líquido
+      grupos, nTopG, pareto, nCorteD: nCorte, nDesc: dsTot.size, naturezas, faixas, faixasBase: somaFx, reembolsos: Math.max(0, somaFx - total), semGrupo,
       planoRealizado: planoRealizado(dados, res, hoje), carro: carro(dados, res, hoje) };
   }
 

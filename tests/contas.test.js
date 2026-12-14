@@ -181,3 +181,13 @@ test('Extrato: a barra de composição não soma de novo o que a caixinha pagou'
   assert.doesNotMatch(barra, /Pago por caixinha/);
   assert.match(h, /data-filtro="pagocx"/);                                   // o filtro continua
 });
+
+test('Estratificação: as faixas dizem que são das compras e quanto de reembolso fica fora', () => {
+  const Estrat = src('estratificacao.js');
+  const d = dadosBase({ gastos: [g('2026-10-10', 'Mercado', 400), g('2026-11-10', 'Loja', 200), g('2026-11-12', 'Reembolso loja', -100)] });
+  const e = Estrat.calcular(d, Motor.calcular(d, HOJE), HOJE, 2);
+  perto(e.total, 500);
+  perto(e.faixasBase, 600);
+  perto(e.reembolsos, 100);
+  perto(e.faixas.reduce((s, x) => s + x.pct, 0), 1);
+});
