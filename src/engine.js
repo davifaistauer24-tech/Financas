@@ -911,6 +911,18 @@
     });
     return { total, nomes };
   }
+  // v0.69: o guardado nas caixinhas de Saldo é o mesmo número da tela Caixinhas (com o rendimento estimado).
+  // Sem o módulo das caixinhas, fica a conta antiga (só os lançamentos, sem rendimento).
+  const CXM = () => root.Caixinhas || (typeof require === 'function' ? require('./caixinhas.js') : null);
+  function guardadoComoCaixinhas(dados, res) {
+    try {
+      const M = CXM(); if (!M) return null;
+      const S = M.carregar(dados, res.renda, res.hoje);
+      let total = 0; const nomes = [];
+      S.itens.forEach((it) => { if (it.tipo === M.T_SALDO) { if (it.temSaldo) total += it.hoje; nomes.push(it.nome); } });
+      return { total, nomes };
+    } catch (e) { return null; }
+  }
   function naConta(dados, res) {
     const hoje = res.hoje, mes = mesDe(hoje);
     const lp = res.painel.find((x) => x.mes === mes);
@@ -931,7 +943,7 @@
       if (a.tipo === 'Eu devo' && a.situacao === 'Aberto') { const f = r2(a.valor - a.acertado); if (f > 0.004) devo += f; }
     });
     const plano = res.plano[mes] || { inv: 0, cx: 0 };
-    const g = guardadoSaldo(dados, hoje);
+    const g = guardadoComoCaixinhas(dados, res) || guardadoSaldo(dados, hoje);
     const fatura = lp.faturaEsperada;
     const partes = [
       ['Saldo (fora da conta)', -g.total], ['PIX/compras futuras', futuro], ['assinaturas a cobrar', assin],

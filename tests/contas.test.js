@@ -227,3 +227,16 @@ test('Tendência e Orçamento avisam quando Essencial/Escolha incluem arrasto do
   const T = Tend.calcular(d, res, HOJE, '2026-11');
   assert.match(T.dicas.meses['2026-11'], /incluem R\$ 500 de cartão que veio do mês anterior/);
 });
+
+test('Na conta usa o mesmo guardado da tela Caixinhas (com o rendimento estimado)', () => {
+  const Cx = src('caixinhas.js');
+  const d = dadosBase({
+    renda: [{ data: '2026-12-05', desc: 'Salário', valor: 5000, situacao: 'Real', pctInvestir: 0 }],
+    cxOpcoes: { rendimento: 'Sim' },
+    caixinhas: [{ nome: 'Guardado', criada: '2026-01', ativa: true, tipo: 'Saldo', saldoApp: 1000, saldoEm: '2026-06-14', taxa: 10 }],
+  });
+  const res = Motor.calcular(d, HOJE), S = Cx.carregar(d, res.renda, HOJE), nc = res.naConta();
+  assert.ok(S.itens[0].hoje > 1000);                      // rende
+  perto(nc.guardado, S.itens[0].hoje);                     // antes: 1.000 (sem rendimento)
+  assert.deepEqual(nc.nomesSaldo, ['Guardado']);
+});
