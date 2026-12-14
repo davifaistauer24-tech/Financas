@@ -147,12 +147,12 @@
     let h = `<div class="cl-w"><div class="cl-par"><div class="cl-a"><h2>Gastos por dia · ${C.nomeMes(mes)}</h2><div class="sub">consumo do dia a dia, sem parcelas e assinaturas · contorno = hoje${cal.totVir > 0 ? ' · tracejado = agendado/previsto' : ''}${cal.nVenc > 0 ? ' · vermelho = passou da data' : ''}</div>
       <div style="display:flex;justify-content:space-between;align-items:flex-end;flex-wrap:wrap;gap:6px;margin:6px 0"><div><b style="font-size:22px">${rs2(cal.total)}</b> <small>em ${cal.diasCom} dias com gasto</small>${cal.totVir > 0 ? '<br><small style="color:var(--aviso)">por vir (agendado/previsto) ' + C.brl(cal.totVir) + '</small>' : ''}</div>
       <div class="seg-dir" style="margin:0"><button data-an="calor:esc:hist" class="${est.calorEsc === 'hist' ? 'ativo' : ''}">Histórico</button><button data-an="calor:esc:mes" class="${est.calorEsc === 'mes' ? 'ativo' : ''}">Mês</button></div></div>
-      <div class="cal7 cal8">${DOW3.map((d) => `<div class="cab">${d.toUpperCase()}</div>`).join('')}<div class="cab">SEMANA</div>${'<div></div>'.repeat(cal.desloc)}`;
+      <div class="cal7 cal8">${DOW3.map((d) => `<div class="cab">${d.toUpperCase()}</div>`).join('')}<div class="cab sem-cab">Semana</div>${'<div></div>'.repeat(cal.desloc)}`;
     // 8ª coluna: soma da semana (só os dias deste mês); a semana mais cara do mês fica marcada (v0.65)
     const sem = []; let sv = 0, sp = 0, sd = [];
     cal.dias.forEach((x, i) => { sv += x.v; sp += x.v === 0 ? x.vir : 0; sd.push(x.d); if (x.dow === 7 || i === cal.dias.length - 1) { sem.push({ v: sv, p: sp, de: sd[0], ate: sd[sd.length - 1], fim: x.dow }); sv = 0; sp = 0; sd = []; } });
     const semMax = Math.max(...sem.map((q) => q.v), 0.01);
-    const celSem = (q) => `<div class="sem${q.v >= semMax - 0.005 && q.v > 0 ? ' top' : ''}" data-tip="${esc(`Dias ${q.de} a ${q.ate}: ${rs2(q.v)}${q.p > 0 ? ' · previsto ' + rs2(q.p) : ''}${q.v >= semMax - 0.005 && q.v > 0 ? ' · semana mais cara do mês' : ''}`)}"><span>${q.de}–${q.ate}</span><b>${q.v > 0.005 ? 'R$ ' + Math.round(q.v) : q.v < -0.005 ? '−R$ ' + Math.round(-q.v) : '–'}</b></div>`;
+    const celSem = (q) => `<div class="sem${q.v >= semMax - 0.005 && q.v > 0 ? ' top' : ''}" data-tip="${esc(`Dias ${q.de} a ${q.ate}: ${rs2(q.v)}${q.p > 0 ? ' · previsto ' + rs2(q.p) : ''}${q.v >= semMax - 0.005 && q.v > 0 ? ' · semana mais cara do mês' : ''}`)}"><b>${q.v > 0.005 ? 'R$ ' + Math.round(q.v) : q.v < -0.005 ? '−R$ ' + Math.round(-q.v) : '–'}</b>${q.v >= semMax - 0.005 && q.v > 0 ? '<small>maior</small>' : ''}</div>`;
     let si = 0;
     cal.dias.forEach((x, i) => {
       const cls = (x.hoje ? ' hoje' : '') + (x.vir > 0 && x.v === 0 ? (x.venc ? ' venc' : ' vir') : '') + (est.calorSel === x.k ? ' sel' : '');
