@@ -54,21 +54,41 @@
     return `<h2 style="margin-top:10px">Entrou × saiu</h2><svg viewBox="0 0 ${W} ${H}" style="width:100%;max-width:520px;height:90px">${g}<line x1="0" x2="${W}" y1="${H / 2}" y2="${H / 2}" stroke="var(--borda)"/></svg>
       <div class="rolar"><table><tr><th>Mês</th>${cols.map((c) => `<th>${C.mesCurto(c.m)}</th>`).join('')}</tr><tr><td>Entrou</td>${cols.map((c) => `<td>${c.e > 0.5 ? C.brl(c.e) : '—'}</td>`).join('')}</tr><tr><td>Saiu</td>${cols.map((c) => `<td>${c.s > 0.5 ? C.brl(c.s) : '—'}</td>`).join('')}</tr></table></div>`;
   }
-  // barras dos próximos 6 meses: cada mês empilha a sua parte e a da Alice (caixinha conjunta); listrado = previsto, cheio = já feito
+  // parte da Alice nos meses que vêm: o que o cálculo já traz (depósito registrado ou projetado pela "renda dela");
+  // sem a renda dela preenchida em Opções, "Mesmo %" não tem como projetar, então a tela estima pelo último depósito
+  // real dela: depósito ÷ o seu % daquele mês = renda estimada; vezes o seu % de cada mês. "% próprio" repete o último.
+  function delaFutura(S, i) {
+    const n = i.delaMes.length, v = i.delaMes.slice(), est = new Array(n).fill(false);
+    if (i.soMinha || !(i.delaModo === 1 || i.delaModo === 2) || (S.op && S.op.rendaDela > 0)) return { v, est, usou: false };
+    let ult = null;
+    for (let j = 0; j <= 12 && !ult; j++) { const mk = somaMes(S.cur, -j), r = S.delaRegistrado(i, mk); if (r && r.v > 0.5) ult = { v: r.v, pct: S.pct(i, mk) }; }
+    if (!ult) return { v, est, usou: false };
+    const rd = i.delaModo === 1 && ult.pct > 0 ? ult.v / ult.pct : 0;
+    let usou = false;
+    for (let k = 0; k < n; k++) {
+      const mk = S.meses[k]; if (v[k] > 0.5 || i.delaReg[k] || !i.delaDesde || mk < i.delaDesde || mk < i.criada) continue;
+      const e = i.delaModo === 1 ? Math.round(S.pct(i, mk) * rd * 100) / 100 : ult.v;
+      if (e > 0.5) { v[k] = e; est[k] = true; usou = true; }
+    }
+    return { v, est, usou };
+  }
+  // barras dos próximos 6 meses: a parte da Alice é a mesma barra continuando por trás da sua, num tom mais claro;
+  // cheio = já feito, hachurado = previsto
   function barrasAportes(C, S, i, Cx) {
-    const { esc, brl } = C;
-    const temDela = !!i.delaModo || i.delaMes.some((v) => v > 0.5);
+    const { esc, brl } = C, DF = delaFutura(S, i);
+    const temDela = !i.soMinha && (!!i.delaModo || DF.v.some((v) => v > 0.5));
     const bars = [];
     for (let k = 0; k < 6; k++) {
       const mk = S.meses[k]; if (mk < i.criada) continue;
-      const eu = Math.max(0, i.aporte[k] || 0), ela = temDela ? Math.max(0, i.delaMes[k] || 0) : 0;
-      bars.push({ k, mk, eu, ela, v: eu + ela, euFeito: eu > 0.5 && !i.aporteProj[k], elaFeita: ela > 0.5 && !i.delaProj[k], pct: S.pct(i, mk) });
+      const eu = Math.max(0, i.aporte[k] || 0), ela = temDela ? Math.max(0, DF.v[k] || 0) : 0;
+      bars.push({ k, mk, eu, ela, v: eu + ela, euFeito: eu > 0.5 && !i.aporteProj[k], elaFeita: ela > 0.5 && !i.delaProj[k] && !DF.est[k], est: DF.est[k], pct: S.pct(i, mk) });
     }
     const mx = Math.max(1, ...bars.map((x) => x.v));
-    const dicaBar = (x) => C.mesCurto(x.mk) + ': ' + (temDela ? 'você ' + brl2(C, x.eu) + (x.euFeito ? ' (feito)' : ' (previsto)') + ' · Alice ' + brl2(C, x.ela) + (x.elaFeita ? ' (feito)' : ' (previsto)') + ' · total ' + brl2(C, x.v) : brl2(C, x.v) + (x.euFeito ? ' · feito' : ' · previsto')) + ' · ' + Cx.pctTexto(x.pct);
-    const seg = (cls, v, feito) => (v > 0.5 ? `<i class="${cls}${feito ? ' feito' : ''}" style="flex-grow:${(v / mx).toFixed(4)}"></i>` : '');
-    const leg = temDela ? `<div class="cx-leg"><span><i class="eu"></i>Você</span><span><i class="ela"></i>Alice</span><span><i class="prev"></i>listrado = previsto</span></div>` : '';
-    return !bars.length ? '' : `<div class="cx-gb"><h3>Próximos aportes</h3>${leg}<div class="cx-ab${temDela ? ' duo' : ''}">${bars.map((x, j) => `<div class="cx-abc${x.euFeito && (!temDela || x.ela < 0.5 || x.elaFeita) ? ' feito' : ''}" data-tip="${esc(dicaBar(x))}"><b>${x.v > 0.5 ? brl(x.v).replace('R$ ', '') : '—'}</b><span class="cx-abt"><span class="cx-pilha" style="height:${Math.max(4, x.v / mx * 100).toFixed(1)}%;animation-delay:${j * 60}ms">${seg('eu', x.eu, x.euFeito)}${seg('ela', x.ela, x.elaFeita)}</span></span>${temDela ? `<em>${x.eu > 0.5 ? brl(x.eu).replace('R$ ', '') : '—'}<br><u>${x.ela > 0.5 ? brl(x.ela).replace('R$ ', '') : '—'}</u></em>` : ''}<small>${C.mesCurto(x.mk).slice(0, 3)}${x.euFeito ? ' ✓' : ''}</small></div>`).join('')}</div></div>`;
+    const dicaBar = (x) => C.mesCurto(x.mk) + ': ' + (temDela ? 'você ' + brl2(C, x.eu) + (x.euFeito ? ' (feito)' : ' (previsto)') + ' · Alice ' + brl2(C, x.ela) + (x.elaFeita ? ' (feito)' : x.est ? ' (estimado)' : ' (previsto)') + ' · total ' + brl2(C, x.v) : brl2(C, x.v) + (x.euFeito ? ' · feito' : ' · previsto')) + ' · ' + Cx.pctTexto(x.pct);
+    const pc = (v) => (v / mx * 100).toFixed(1);
+    const leg = temDela ? `<div class="cx-leg"><span><i class="eu"></i>Você</span><span><i class="ela"></i>Alice</span><span><i class="prev"></i>hachurado = previsto</span></div>` : '';
+    const nota = DF.usou ? `<p class="det cx-nota">A parte da Alice nos próximos meses é estimada pelo último depósito dela. Para projetar certo, preencha a renda dela em Opções.</p>` : '';
+    return !bars.length ? '' : `<div class="cx-gb"><h3>Próximos aportes</h3>${leg}<div class="cx-ab">${bars.map((x, j) => `<div class="cx-abc${x.euFeito ? ' feito' : ''}" data-tip="${esc(dicaBar(x))}"><b>${x.v > 0.5 ? brl(x.v).replace('R$ ', '') : '—'}</b><span class="cx-abt" style="--d:${j * 60}ms">${x.ela > 0.5 ? `<i class="ela${x.elaFeita ? ' feito' : ''}" style="height:${pc(x.v)}%"></i>` : ''}<i class="eu${x.euFeito ? ' feito' : ''}" style="height:${x.eu > 0.5 ? Math.max(3, +pc(x.eu)) : 0}%"></i></span><small>${C.mesCurto(x.mk).slice(0, 3)}${x.euFeito ? ' ✓' : ''}</small></div>`).join('')}</div>${nota}</div>`;
   }
   // pílula "Cada compra paga com esta caixinha"
   function comprasDa(C, i) {
@@ -79,13 +99,14 @@
   // mini gráfico do cartão: saldo projetado (curva suave com área), sem esticar o traço
   function spark(S, i) {
     if (i.tipo === 'Consumo' || i.tipo === 'Saldo') return '';
-    const alvo = S.alvoDe(i, S.alvo()), so = !!i.soMinha, tot = [S.parte(i, i.hoje, i.hojeDela)], ela = [so ? 0 : Math.max(0, i.hojeDela)];
-    for (let k = 0; k <= alvo; k++) { tot.push(S.parte(i, i.serie[k], i.serieDela[k])); ela.push(so ? 0 : Math.max(0, i.serieDela[k])); }
+    const alvo = S.alvoDe(i, S.alvo()), so = !!i.soMinha, tot = [S.parte(i, i.hoje, i.hojeDela)], ela = [so ? 0 : Math.max(0, i.hojeDela)], DF = delaFutura(S, i);
+    let ex = 0;
+    for (let k = 0; k <= alvo; k++) { if (DF.est[k]) ex += DF.v[k]; tot.push(S.parte(i, i.serie[k] + ex, i.serieDela[k] + ex)); ela.push(so ? 0 : Math.max(0, i.serieDela[k] + ex)); }
     if (tot.length < 3) return '';
     const W = 200, H = 40, mx = Math.max(...tot, 1), mn = Math.min(...tot, 0), sx = W / (tot.length - 1), y = (v) => H - 3 - (v - mn) / ((mx - mn) || 1) * (H - 8);
     const G = Graf_(), xy = tot.map((p, k) => [k * sx, y(p)]), xyEu = tot.map((p, k) => [k * sx, y(p - ela[k])]), d = G.suave(xy), duo = ela.some((v) => v > 0.5);
-    // v0.56: em caixinha conjunta, a parte da Alice é uma faixa rosada em cima da sua
-    const camadas = duo ? `<path d="${G.suave(xyEu)}L${W} ${H}L0 ${H}Z" fill="url(#cxg)"/><path d="${G.faixa(xy, xyEu)}" fill="var(--ela)" fill-opacity=".32"/>` : `<path d="${d}L${W} ${H}L0 ${H}Z" fill="url(#cxg)"/>`;
+    // em caixinha conjunta, a parte da Alice é a mesma cor mais clara em cima da sua (v0.57)
+    const camadas = duo ? `<path d="${G.faixa(xy, xyEu)}" fill="var(--ela)"/><path d="${G.suave(xyEu)}L${W} ${H}L0 ${H}Z" fill="url(#cxg)"/>` : `<path d="${d}L${W} ${H}L0 ${H}Z" fill="url(#cxg)"/>`;
     return `<svg class="cx-sp" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-hidden="true"><defs><linearGradient id="cxg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="var(--cor)" stop-opacity=".38"/><stop offset="1" stop-color="var(--cor)" stop-opacity=".04"/></linearGradient></defs>${camadas}<path class="cx-spl" d="${d}" fill="none" stroke="var(--cor)" stroke-width="2.2" vector-effect="non-scaling-stroke" stroke-linecap="round"/></svg>`;
   }
   const Graf_ = () => (typeof module !== 'undefined' && module.exports ? require('./graf.js') : root.Graf);
@@ -154,8 +175,12 @@
     const pts = [], so = !!i.soMinha, pt = (l, tot, dela, extra) => { const ela = so ? 0 : Math.max(0, dela || 0), v = S.parte(i, tot, dela); return Object.assign({ l, v, eu: v - ela, ela }, extra); };
     for (let j = S.op.hist; j >= 1; j--) if (i.histOk[j]) pts.push(pt(C.mesCurto(somaMes(S.cur, -j)), i.hist[j], i.histDela[j], { h: true }));
     pts.push(pt('hoje', i.hoje, i.hojeDela, { h: true, hoje: true }));
-    const alvo = S.alvoDe(i, S.alvo());
-    for (let k = 0; k <= alvo; k++) pts.push(pt(C.mesCurto(S.meses[k]), i.serie[k], i.serieDela[k], { ap: i.aporte[k] + (so ? 0 : i.delaMes[k] || 0), proj: true }));
+    // sem a renda dela em Opções, a parte futura dela vem estimada (delaFutura) e soma no saldo, sem rendimento
+    const alvo = S.alvoDe(i, S.alvo()), DF = delaFutura(S, i); let extra = 0;
+    for (let k = 0; k <= alvo; k++) {
+      if (DF.est[k]) extra += DF.v[k];
+      pts.push(pt(C.mesCurto(S.meses[k]), i.serie[k] + extra, i.serieDela[k] + extra, { ap: i.aporte[k] + (so ? 0 : DF.v[k] || 0), proj: true, est: extra > 0.5 }));
+    }
     return pts;
   }
   // o SVG em si (sem DOM): dá para testar no Node
@@ -166,8 +191,8 @@
     const X = (k) => l0 + k / (n - 1) * (W - l0 - r0), Y = (v) => t0 + (mxv - v) / (mxv - mnv || 1) * (H - t0 - b0), y0 = Y(Math.max(0, mnv));
     const nice = (mxv - mnv) > 40000 ? 10000 : (mxv - mnv) > 16000 ? 5000 : (mxv - mnv) > 6000 ? 2000 : (mxv - mnv) > 2500 ? 1000 : 500;
     const f = (x) => x.toFixed(1), hk = pts.findIndex((p) => p.hoje);
-    let sv = `<defs><linearGradient id="cxdEu" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="var(--cor)" stop-opacity=".55"/><stop offset="1" stop-color="var(--cor)" stop-opacity=".12"/></linearGradient>`
-      + `<linearGradient id="cxdEla" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="var(--ela)" stop-opacity=".6"/><stop offset="1" stop-color="var(--ela)" stop-opacity=".22"/></linearGradient>`
+    let sv = `<defs><linearGradient id="cxdEu" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="var(--cor)" stop-opacity=".9"/><stop offset="1" stop-color="var(--cor)" stop-opacity=".55"/></linearGradient>`
+      + `<pattern id="cxdHach" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="6" height="6" fill="var(--ela)"/><rect width="2.4" height="6" fill="var(--cor)" opacity=".35"/></pattern>`
       + `<pattern id="cxdFut" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="7" height="7" fill="transparent"/><rect width="2" height="7" fill="var(--txt)" opacity=".05"/></pattern></defs>`;
     // fundo do futuro
     sv += `<rect x="${f(X(hk))}" y="${t0}" width="${f(W - r0 - X(hk))}" height="${f(H - t0 - b0)}" fill="url(#cxdFut)"/><text x="${f(X(hk) + 6)}" y="${f(H - b0 - 6)}" font-size="10" fill="var(--sub)">previsto →</text>`;
@@ -177,8 +202,14 @@
     const xy = (fn) => pts.map((p, k) => [X(k), Y(fn(p))]);
     const topo = xy((p) => p.v), meio = xy((p) => p.eu), base = pts.map((p, k) => [X(k), y0]);
     // áreas: sua parte (de 0 até a sua) e a da Alice (da sua até o total)
+    // a parte da Alice vem por trás: a mesma cor mais clara do total até o chão, e a sua parte por cima dela;
+    // no futuro, a parte dela fica hachurada
+    if (duo) {
+      const banda = G.faixa(topo, meio);
+      sv += `<path class="pv-area cx-aela" d="${G.faixa(topo, base)}" fill="var(--ela)"/>`
+        + `<clipPath id="cxdFutEla"><rect x="${f(X(hk))}" y="0" width="${f(W)}" height="${H}"/></clipPath><path class="pv-area" d="${banda}" fill="url(#cxdHach)" clip-path="url(#cxdFutEla)"/>`;
+    }
     sv += `<path class="pv-area cx-aeu" d="${G.faixa(meio, base)}" fill="url(#cxdEu)"/>`;
-    if (duo) sv += `<path class="pv-area cx-aela" d="${G.faixa(topo, meio)}" fill="url(#cxdEla)"/><path class="pv-fade" d="${G.suave(meio)}" fill="none" stroke="var(--cor)" stroke-width="1.4" stroke-opacity=".7"/>`;
     if (i.meta > 0) sv += `<line x1="${l0}" x2="${W - r0}" y1="${f(Y(i.meta))}" y2="${f(Y(i.meta))}" stroke="var(--aviso)" stroke-width="1.6" stroke-dasharray="5 4"/><text x="${l0 + 6}" y="${f(Y(i.meta) - 5)}" font-size="11" font-weight="700" fill="var(--aviso)">meta ${C.brl(i.meta)}</text>`;
     // hoje: linha vertical fina
     sv += `<line x1="${f(X(hk))}" x2="${f(X(hk))}" y1="${t0}" y2="${f(H - b0)}" stroke="var(--txt)" stroke-opacity=".25" stroke-dasharray="2 3"/>`;
@@ -665,7 +696,7 @@
     return false;
   }
 
-  const api = { tela, acao, entrada, ler, ppFim, cxDepois, _graf: { pontosSaldo, svgSaldo, spark, barrasAportes } };
+  const api = { tela, acao, entrada, ler, ppFim, cxDepois, _graf: { pontosSaldo, svgSaldo, spark, barrasAportes, delaFutura } };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.TelaCaixinhas = api;
 })(typeof window !== 'undefined' ? window : globalThis);
