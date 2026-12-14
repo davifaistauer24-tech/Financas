@@ -18,6 +18,7 @@
   const carregar = (C) => X().carregar(C.E.dados, C.E.res.renda, C.E.hoje);
   const itemSel = (C, S) => S.itens.find((x) => x.nome === T(C).sel) || null;
   const msg = (C, t) => { T(C).msg = t; };
+  const erroForm = (t) => root.Pergunta.erro(null, t);          // item 31: validação no próprio formulário, no lugar do alert
 
   // ================= abas =================
   let ctxAtual = null;
@@ -435,7 +436,7 @@
     else if (p[0] === 'desfazer') { for (let j = 0; j <= P.nCx; j++) e.pctSim[j] = P.pctAtual(j, e.inicio); msg(C, 'Voltou para os % em vigor (o consumo escolhido continua).'); }
     else if (p[0] === 'salvar') {
       const r = PP.salvar(P, e, C.E.dados);
-      if (r.erro) { alert(r.msg); return; }
+      if (r.erro) { msg(C, r.msg); C.render(); return; }
       t.pp = null; msg(C, r.n ? r.msg + ' Os meses seguintes que repetiam o % antigo mudam junto. Investir não é gravado aqui (aba Renda).' : 'Nada mudou para salvar (o consumo escolhido já fica guardado).'); C.mudou(); return;
     }
     C.render();
@@ -448,11 +449,14 @@
     const f = d.querySelector('form'), bc = d.querySelector('[data-fecha]');
     if (bc) bc.onclick = () => d.close();
     d.querySelectorAll('[data-cdi]').forEach((b) => { b.onclick = () => {
-      const t = prompt('Rende quantos % do CDI?\n(ex.: 100, 102, 110)', '100'); if (t === null || !t.trim()) return;
-      const pc = ler(t); if (!(pc > 0 && pc <= 300)) { alert('% do CDI inválido (ex.: 100).'); return; }
+      root.Pergunta.texto({ titulo: 'Rende quantos % do CDI?', rotulo: '% do CDI', valor: '100', inputmode: 'decimal', dica: 'ex.: 100, 102, 110', ok: 'Calcular' }).then((t) => {
+      if (t === null || !t.trim()) return;
+      const pc = ler(t); if (!(pc > 0 && pc <= 300)) { erroForm('% do CDI inválido (ex.: 100).'); return; }
       const Sa = root.Saude || (typeof require === 'function' ? require('./saude.js') : null), r = Sa.taxaLiquidaCaixinha(C.E.dados, C.E.hoje, pc), nota = d.querySelector('[data-cdinota]');
       if (nota) nota.textContent = r.nota;
       if (r.taxa > 0) { const inp = d.querySelector('input[name="taxa"]'); if (inp) inp.value = txtNum(r.taxa); }
+      erroForm('');
+      });
     }; });
     if (f) f.onsubmit = (ev) => { ev.preventDefault(); if (onSubmit(new FormData(f), d) !== false) { if (d.open) d.close(); } };
     return d;
@@ -465,7 +469,7 @@
       <label>Saldo hoje (R$)<input name="v" inputmode="decimal" required value="${i.temSaldo ? txtNum(i.saldo) : ''}"></label>
       ${rec.tem ? `<label>O depósito de ${rec.quando} (${brl2(C, rec.total)}) já aparece nesse saldo do app?<select name="ja"><option value="s">Sim, já está no saldo</option><option value="n">Não, ainda vai entrar (eu somo ao saldo)</option></select></label>` : ''}${botoes()}</form>`, (f) => {
       let v = ler(f.get('v'));
-      if (!isFinite(v) || v < 0) { alert('Digite o saldo em reais, ex.: 1.234,56'); return false; }
+      if (!isFinite(v) || v < 0) return erroForm('Digite o saldo em reais, ex.: 1.234,56');
       let obs = '';
       if (rec.tem && f.get('ja') === 'n') { v += rec.total; obs = 'inclui ' + brl2(C, rec.total) + ' do depósito de ' + rec.quando + ' que ainda ia entrar'; }
       const conf = Cx.conferirSaldo(S, i, v), r = Cx.salvarSaldo(S, i, v, obs, conf.dif);
@@ -478,14 +482,14 @@
   function dlgValor(C, S, i, titulo, nota, ok, fn) {
     dialogo(C, `<form class="form" method="dialog"><h3>${C.esc(i.nome)}</h3><p class="det">Saldo hoje ${brl2(C, i.hoje)}${i.aporte[0] > 0.5 ? ' · depósito do mês ' + brl2(C, i.aporte[0]) + ' (continua previsto)' : ''}.<br>${C.esc(nota)}</p><label>${C.esc(titulo)}<input name="v" inputmode="decimal" required></label>${botoes(ok)}</form>`, (f) => {
       const v = Math.round(ler(f.get('v')) * 100) / 100;
-      if (!isFinite(v) || v === 0) { alert('Valor inválido.'); return false; }
+      if (!isFinite(v) || v === 0) return erroForm('Valor inválido.');
       return fn(v);
     });
   }
   function dlgMeta(C, S, i) {
     dialogo(C, `<form class="form" method="dialog"><h3>${C.esc(i.nome)} · meta</h3><div class="lado"><label>Meta (R$, vazio apaga)<input name="v" inputmode="decimal" value="${i.meta ? txtNum(i.meta) : ''}"></label><label>Até (mês, opcional)<input name="m" type="month" value="${i.metaAte || ''}"></label></div>${botoes()}</form>`, (f) => {
       const v = f.get('v').trim() === '' ? 0 : ler(f.get('v'));
-      if (!isFinite(v)) { alert('Meta inválida.'); return false; }
+      if (!isFinite(v)) return erroForm('Meta inválida.');
       X().salvarMeta(S, i, v, f.get('m') || ''); msg(C, v > 0 ? 'Meta de ' + i.nome + ' salva.' : 'Meta de ' + i.nome + ' apagada.'); C.mudou();
     });
   }
@@ -506,11 +510,11 @@
       <label>Desde (mês)<input name="dd" type="month" value="${i.delaDesde || ''}"></label>
       ${(() => { const r = (C.E.dados.caixinhas || []).find((x) => x.nome === i.nome) || {}, v = Icones.caixinha(r); return `<h2 style="margin-top:4px">Ícone e cor</h2><div class="lado"><label>Ícone<select name="ic">${opt('', 'automático (' + v.icone + ' ' + v.nomeIcone + ')', !r.icone)}${Object.keys(Icones.ICONES).map((k) => opt(k, Icones.ICONES[k][0] + ' ' + Icones.ICONES[k][1], r.icone === k)).join('')}</select></label><label>Cor<select name="co">${opt(0, 'automática', !(r.cor >= 1))}${Icones.PALETA.map((p, n) => opt(n + 1, p[0], r.cor === n + 1)).join('')}</select></label></div>`; })()}${botoes()}</form>`, (f) => {
       let tx = f.get('taxa').trim() === '' ? NaN : ler(f.get('taxa')), tem = f.get('taxa').trim() !== '';
-      if (tem && (!isFinite(tx) || tx < 0 || tx >= 50)) { alert('Rende ao ano: digite em % já sem IR, ex.: 11,5 (vazio = o geral).'); return false; }
+      if (tem && (!isFinite(tx) || tx < 0 || tx >= 50)) return erroForm('Rende ao ano: digite em % já sem IR, ex.: 11,5 (vazio = o geral).');
       const modo = +f.get('dm'); let dv = 0;
-      if (modo === 2) { dv = ler(f.get('dv')); if (!isFinite(dv) || dv <= 0 || dv > 100) { alert('Digite o % da renda dela, ex.: 10'); return false; } dv /= 100; }
-      if (modo === 3) { dv = ler(f.get('dv')); if (!isFinite(dv) || dv <= 0) { alert('Digite quanto ela põe por mês, ex.: 600'); return false; } }
-      if (modo !== 0 && !f.get('dd')) { alert('Escolha desde que mês ela deposita.'); return false; }
+      if (modo === 2) { dv = ler(f.get('dv')); if (!isFinite(dv) || dv <= 0 || dv > 100) return erroForm('Digite o % da renda dela, ex.: 10'); dv /= 100; }
+      if (modo === 3) { dv = ler(f.get('dv')); if (!isFinite(dv) || dv <= 0) return erroForm('Digite quanto ela põe por mês, ex.: 600'); }
+      if (modo !== 0 && !f.get('dd')) return erroForm('Escolha desde que mês ela deposita.');
       Cx.salvarTipo(S, i, f.get('tipo')); Cx.salvarCustoVida(S, i, f.get('cv')); Cx.salvarEmergencia(S, i, f.get('em') === 'on'); Cx.salvarSoMinha(S, i, f.get('sm') === 'on'); Cx.salvarTaxa(S, i, tem, tx);
       if (tem && !o.rendimento) { Cx.definirTaxa(C.E.dados, 0); Cx.definirRendimento(C.E.dados, true); }        // taxa própria só vale com o rendimento ligado
       Cx.salvarDela(S, i, modo, dv, f.get('dd') || '');
@@ -538,10 +542,10 @@
       <div class="lado"><label>Consumo no Total<select name="cons">${opt('Não', 'Não', !o.consNoTotal)}${opt('Sim', 'Sim', o.consNoTotal)}</select></label></div>
       <div class="lado"><label>Meses de histórico<select name="hist">${[0, 3, 6, 12].map((x) => opt(x, x + (x === 1 ? ' mês' : ' meses'), o.hist === x)).join('')}</select></label><label>Projetar até (geral)<input name="alvo" type="month" value="${o.alvo || ''}"></label></div>${botoes()}</form>`, (f) => {
       let taxa = f.get('taxa').trim() === '' ? 0 : ler(f.get('taxa')), renda = f.get('renda').trim() === '' ? 0 : ler(f.get('renda')), dia = ler(f.get('dia')), lim = f.get('lim').trim() === '' ? 0 : ler(f.get('lim'));
-      if (!isFinite(taxa) || taxa < 0 || taxa >= 50) { alert('Rendimento: % ao ano já sem IR, ex.: 11,5 (vazio = não rende).'); return false; }
-      if (!isFinite(renda) || renda < 0) { alert('Renda dela: em reais, ex.: 3.500'); return false; }
-      if (!isFinite(dia) || dia < 1 || dia > 31 || dia !== Math.floor(dia)) { alert('Dia que ela deposita: de 1 a 31.'); return false; }
-      if (!isFinite(lim) || lim < 0 || lim > 100) { alert('Aviso: % do salário de 0 a 100 (0 = sem aviso).'); return false; }
+      if (!isFinite(taxa) || taxa < 0 || taxa >= 50) return erroForm('Rendimento: % ao ano já sem IR, ex.: 11,5 (vazio = não rende).');
+      if (!isFinite(renda) || renda < 0) return erroForm('Renda dela: em reais, ex.: 3.500');
+      if (!isFinite(dia) || dia < 1 || dia > 31 || dia !== Math.floor(dia)) return erroForm('Dia que ela deposita: de 1 a 31.');
+      if (!isFinite(lim) || lim < 0 || lim > 100) return erroForm('Aviso: % do salário de 0 a 100 (0 = sem aviso).');
       ['cons', 'hist'].forEach((k) => Cx.definirOpcao(dd, k, f.get(k)));
       Cx.definirOpcao(dd, 'renda', String(renda).replace(',', '.')); Cx.definirOpcao(dd, 'dia', String(dia)); Cx.definirOpcao(dd, 'limite', String(lim).replace(',', '.'));
       Cx.definirAlvo(dd, f.get('alvo') || ''); Cx.definirTaxa(dd, taxa);
@@ -556,14 +560,24 @@
       <p class="det">= ${brl2(C, p * S.base(mes))} em ${C.mesCurto(mes)}${S.baseExtra(mes) > 0.5 ? ' (c/ ' + brl2(C, S.baseExtra(mes)) + ' de extra)' : ''}. Vale de ${C.mesCurto(mes)} em diante.${o && o !== mes ? ' Hoje vem de ' + C.mesCurto(o) + '.' : ''}<br>${Cx.rotuloMes(mes) ? C.esc(S.mudancasPct(i, Math.max(0, S.mesRel(mes)))) : ''}</p>${botoes()}</form>`; };
     const salvar = (f) => {
       const p = ler(f.get('p')), mes = f.get('mes');
-      if (!isFinite(p) || p < 0 || p > 100) { alert('Digite o % do salário, ex.: 4 ou 4,5'); return false; }
-      if (p > 0 && S.salario(mes) <= 0) { alert('Não achei salário na aba Renda até ' + Cx.rotuloMes(mes) + '.'); return false; }
-      const ex = S.mesesParaCopiar(i, mes, p / 100); let extras = ex.meses;
-      if (extras.length && !confirm('Usar ' + Cx.pctTexto(p / 100) + ' também em ' + ex.rotulos + '?\n\nEsses meses repetiam o valor antigo (' + Cx.pctTexto(ex.pctAntigo) + ') ou já tinham depósito lançado com ele.\nCancelar = muda só ' + Cx.rotuloMes(mes) + '.')) extras = [];
-      let m = Cx.salvarPct(S, i, mes, p / 100, extras);
-      const S2 = X().carregar(C.E.dados, C.E.res.renda, C.E.hoje);
-      if (S2.pctAcimaDoLimite(mes)) m += ' Atenção: a soma dos % (' + Cx.pctTexto(S2.pct(null, mes)) + ') passou do limite de ' + S2.op.limite + '%.';
-      msg(C, m); C.mudou();
+      if (!isFinite(p) || p < 0 || p > 100) return erroForm('Digite o % do salário, ex.: 4 ou 4,5');
+      if (p > 0 && S.salario(mes) <= 0) return erroForm('Não achei salário na aba Renda até ' + Cx.rotuloMes(mes) + '.');
+      const ex = S.mesesParaCopiar(i, mes, p / 100);
+      const gravar = (extras) => {
+        let m = Cx.salvarPct(S, i, mes, p / 100, extras);
+        const S2 = X().carregar(C.E.dados, C.E.res.renda, C.E.hoje);
+        if (S2.pctAcimaDoLimite(mes)) m += ' Atenção: a soma dos % (' + Cx.pctTexto(S2.pct(null, mes)) + ') passou do limite de ' + S2.op.limite + '%.';
+        msg(C, m); C.mudou();
+      };
+      if (!ex.meses.length) { gravar([]); return; }
+      // item 31: a pergunta dos meses seguintes em janela do app (antes era um confirm com "Cancelar = muda só este mês")
+      root.Pergunta.escolher({ titulo: 'Usar ' + Cx.pctTexto(p / 100) + ' também em ' + ex.rotulos + '?', texto: 'Esses meses repetiam o valor antigo (' + Cx.pctTexto(ex.pctAntigo) + ') ou já tinham depósito lançado com ele.',
+        botoes: [{ v: 'so', t: 'Só ' + Cx.rotuloMes(mes) }, { v: 'todos', t: 'Usar também nesses meses', tipo: 'pri' }] }).then((v) => {
+        if (!v) return;                                                // fechou sem escolher: o diálogo do % continua aberto
+        const dl = C.$('#dlg'); if (dl.open) dl.close();
+        gravar(v === 'todos' ? ex.meses : []);
+      });
+      return false;
     };
     const d = dialogo(C, html(S.cur), salvar);
     const troca = (ev) => {                                           // mudou o mês: mostra o % em vigor dele
@@ -580,7 +594,7 @@
       ${sd.length ? sd.map((x, n) => `<div class="vi"><div class="d"><div>${C.mesCurto(x.mes)} · ${brl2(C, x.v)}</div><div>${C.esc(x.desc)}</div></div><button type="button" class="btn peq perigo" data-rm="${n}">Remover</button></div>`).join('') : '<p class="det">Nenhuma saída planejada.</p>'}
       <div class="lado"><label>Mês<select name="mes">${meses.map((m) => `<option value="${m}">${C.mesCurto(m)}</option>`).join('')}</select></label><label>Valor (R$)<input name="v" inputmode="decimal"></label></div><label>Descrição<input name="desc"></label>
       <div class="botoes"><button type="button" class="btn" data-fecha>Fechar</button><button class="btn pri">Incluir saída</button></div></form>`, (f) => {
-      const v = ler(f.get('v')); if (!isFinite(v) || v <= 0) { alert('Digite o valor da saída.'); return false; }
+      const v = ler(f.get('v')); if (!isFinite(v) || v <= 0) return erroForm('Digite o valor da saída.');
       Cx.adicionarSaida(S, i, f.get('mes'), v, f.get('desc')); msg(C, 'Saída planejada incluída em ' + i.nome + '.'); C.mudou();
     });
     d.querySelectorAll('[data-rm]').forEach((b) => { b.onclick = () => { Cx.removerSaida(S, i, +b.dataset.rm); d.close(); msg(C, 'Saída removida.'); C.mudou(); }; });
@@ -590,7 +604,7 @@
     dialogo(C, `<form class="form" method="dialog"><h3>Nova caixinha</h3><label>Nome<input name="n" required autocomplete="off"></label><p class="det">Criada em ${C.mesCurto(C.E.hoje.slice(0, 7))}. Se existir uma desativada com o mesmo nome, ela é reativada.</p>${botoes('Criar')}</form>`, (f) => {
       const n = f.get('n').trim(), sit = Cx.situacaoNome(C.E.dados, n);
       if (!n) return false;
-      if (sit === 1) { alert('Já existe uma caixinha ativa com esse nome.'); return false; }
+      if (sit === 1) return erroForm('Já existe uma caixinha ativa com esse nome.');
       Cx.criar(C.E.dados, n, C.E.hoje); T(C).sel = n; msg(C, sit === 2 ? n + ' reativada a partir de ' + Cx.rotuloMes(C.E.hoje.slice(0, 7)) + '.' : n + ' criada. Digite o saldo do app e defina o % do salário.'); C.mudou();
     });
   }
@@ -598,7 +612,7 @@
     const Cx = X();
     dialogo(C, `<form class="form" method="dialog"><h3>Renomear ${C.esc(i.nome)}</h3><label>Novo nome<input name="n" required value="${C.esc(i.nome)}"></label><p class="det">Muda no cadastro, no histórico de %, nos ${S.contarLancamentos(i)} lançamentos da caixinha e nas abas da Alice, saídas e saldo.</p>${botoes()}</form>`, (f) => {
       const n = f.get('n').trim(); if (!n || n === i.nome) return;
-      if (Cx.situacaoNome(C.E.dados, n) && n.toLowerCase() !== i.nome.toLowerCase()) { alert('Já existe uma caixinha com esse nome.'); return false; }
+      if (Cx.situacaoNome(C.E.dados, n) && n.toLowerCase() !== i.nome.toLowerCase()) return erroForm('Já existe uma caixinha com esse nome.');
       Cx.renomear(S, i, n); T(C).sel = n; msg(C, i.nome + ' → ' + n + '.'); C.mudou();
     });
   }
@@ -666,7 +680,7 @@
     if (a === 'pagos') { dlgPagos(C); return true; }
     const i = itemSel(C, S); if (!i) return false;
     if (a === 'saldo') dlgSaldo(C, S, i);
-    else if (a === 'avulso') dlgValor(C, S, i, 'Quanto você guardou a mais hoje? (R$)', 'Sai do livre e entra no saldo. Não conta como o depósito do mês.', 'Guardar', (v) => { if (v <= 0) { alert('Digite um valor positivo.'); return false; } Cx.guardarAvulso(S, i, v); msg(C, i.nome + ': guardou ' + brl2(C, v) + ' a mais (avulso).'); C.mudou(); });
+    else if (a === 'avulso') dlgValor(C, S, i, 'Quanto você guardou a mais hoje? (R$)', 'Sai do livre e entra no saldo. Não conta como o depósito do mês.', 'Guardar', (v) => { if (v <= 0) return erroForm('Digite um valor positivo.'); Cx.guardarAvulso(S, i, v); msg(C, i.nome + ': guardou ' + brl2(C, v) + ' a mais (avulso).'); C.mudou(); });
     else if (a === 'moversaldo') dlgValor(C, S, i, 'Quanto você guardou? (tirou = negativo)', 'Continua no livre: só muda o “na conta”.', 'Salvar', (v) => { Cx.moverSaldo(S, i, v); msg(C, i.nome + ': ' + (v > 0 ? 'guardou ' : 'tirou ') + brl2(C, Math.abs(v)) + '.'); C.mudou(); });
     else if (a === 'meta') dlgMeta(C, S, i);
     else if (a === 'ajustes') dlgAjustes(C, S, i);

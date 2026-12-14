@@ -228,3 +228,34 @@ test('virada: lista as pendências (com Resolver) sem repetir o "Foi gasto?"', (
   assert.match(h, /data-ini="lancamentos"[^>]*><span class="vr-ic">[\s\S]*?forma de pagamento desconhecida/);
   assert.doesNotMatch(h, /data-ini="virada"/);
 });
+
+// ---------- item 31 + bugs 11: sem alert/confirm/prompt do navegador ----------
+test('diálogos: nenhum alert/confirm/prompt nativo no código do app', () => {
+  const nativo = /(^|[^.\w$])(window\.)?(alert|confirm|prompt)\s*\(/;
+  const ruins = [];
+  fs.readdirSync(path.join(__dirname, '..', 'src')).filter((f) => f.endsWith('.js')).forEach((f) => {
+    ler(f).split('\n').forEach((l, i) => { if (nativo.test(l.replace(/\/\/.*$/, ''))) ruins.push(f + ':' + (i + 1)); });
+  });
+  assert.deepEqual(ruins, []);
+});
+
+test('diálogos: Pergunta.erro escreve a mensagem no formulário, antes dos botões, e devolve false', () => {
+  const P = src('pergunta.js');
+  // DOM mínimo, só o que erro() usa
+  const el = (tag) => ({ tagName: tag, kids: [], className: '', textContent: '', attrs: {}, parentNode: null,
+    setAttribute(k, v) { this.attrs[k] = v; },
+    appendChild(c) { c.parentNode = this; this.kids.push(c); return c; },
+    insertBefore(c, ref) { c.parentNode = this; this.kids.splice(this.kids.indexOf(ref), 0, c); return c; },
+    querySelector(sel) { const cls = sel.slice(1); const busca = (n) => { for (const k of n.kids) { if ((' ' + k.className + ' ').includes(' ' + cls + ' ')) return k; const r = busca(k); if (r) return r; } return null; }; return busca(this); } });
+  const form = el('FORM'), botoes = el('DIV'); botoes.className = 'botoes'; form.appendChild(botoes);
+  const antes = global.document; global.document = { getElementById: () => null, createElement: (t) => el(t.toUpperCase()) };
+  try {
+    assert.equal(P.erro(form, 'Valor inválido'), false);
+    const s = form.querySelector('.ng-status');
+    assert.ok(s); assert.equal(s.textContent, 'Valor inválido'); assert.match(s.className, /ruim/);
+    assert.equal(form.kids.indexOf(s), 0);                 // antes dos botões
+    P.erro(form, 'Outra');                                  // reaproveita a mesma linha
+    assert.equal(form.kids.filter((k) => /ng-status/.test(k.className)).length, 1);
+    P.erro(form, ''); assert.equal(s.className, 'ng-status');
+  } finally { global.document = antes; }
+});

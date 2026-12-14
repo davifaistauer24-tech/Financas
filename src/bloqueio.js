@@ -53,7 +53,7 @@
     pintar(); const p = document.getElementById('blPts'); if (p) { p.classList.add('treme'); }
   }
   async function esqueci() {
-    if (!confirm('Esqueci o PIN: isto apaga os dados deste aparelho (eles continuam na nuvem) e pede e-mail e senha de novo. Continuar?')) return;
+    if (!(await root.Pergunta.confirmar('Esqueci o PIN', 'Isto apaga os dados deste aparelho (eles continuam na nuvem) e pede e-mail e senha de novo.', 'Apagar e entrar de novo', 'Voltar', true))) return;
     try { await ctx.sair(); } catch (e) { /* */ }
     try { localStorage.removeItem(CHAVE_LOCAL); } catch (e) { /* */ } gravar(null); location.reload();
   }

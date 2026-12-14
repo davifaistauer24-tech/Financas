@@ -401,7 +401,7 @@
     if (a === 'cart' && b === 'sel') { est.cartSel = rest; C.render(); return true; }
     if (a === 'cart' && b === 'compra') { est.cartCompra = !est.cartCompra; return true; }
     if (a === 'cart' && b === 'zerados') { est.semZerados = !est.semZerados; C.render(); return true; }
-    if (a === 'cart' && b === 'rm') { if (confirm('Tirar ' + rest + ' da carteira? (as compras registradas ficam)')) { Ca().removerAtivo(C.E.dados, rest); est.cartMsg = rest + ' removido.'; C.mudou(); } return true; }
+    if (a === 'cart' && b === 'rm') { root.Pergunta.confirmar('Tirar ' + rest + ' da carteira?', 'As compras registradas ficam.', 'Tirar da carteira', 'Voltar', true).then((sim) => { if (!sim) return; Ca().removerAtivo(C.E.dados, rest); est.cartMsg = rest + ' removido.'; C.mudou(); }); return true; }
     if (a === 'cart' && b === 'rmcl') { const m = Ca().removerClasse(C.E.dados, rest); est.cartMsg = m || 'Classe ' + rest + ' removida.'; m ? C.render() : C.mudou(); return true; }
     if (a === 'cart' && b === 'novo') {
       const D = C.E.dados, cl = C.$('#naCl').value.trim(), tk = C.$('#naTk').value.trim(), mt = ler(C.$('#naMt').value);

@@ -1207,7 +1207,7 @@
   async function acaoParcela(a) {
     const p = parcelaSelecionada();
     if (!p) { E.ct.msg = 'Escolha uma compra na lista.'; render(); return; }
-    const fim = (r, txt) => { if (r.erro) { alert(r.erro); return; } E.ct.msg = txt; E.ct.chave = null; mudou(); };
+    const fim = (r, txt) => { if (r.erro) { E.ct.msg = r.erro; render(); return; } E.ct.msg = txt; E.ct.chave = null; mudou(); };
     if (a === 'tro') {
       let d = Parcelas.cartaoDestino(E.dados, p);
       if (!d) { E.ct.msg = 'Não há outro cartão configurado para mover as parcelas.'; render(); return; }
@@ -1523,15 +1523,15 @@
       ev.preventDefault();
       const f = new FormData(ev.target);
       const valor = lerNum(f.get('valor'));
-      if (!isFinite(valor)) { alert('Valor inválido'); return; }
+      if (!isFinite(valor)) return Pergunta.erro(ev.target, 'Valor inválido. Use reais, ex.: 12,50.');
       const item = { data: f.get('data'), desc: String(f.get('desc')).trim(), valor, precisava: f.get('precisava'), forma: f.get('forma'), obs: String(f.get('obs') || ''), idCartao: g.idCartao || '' };
       const cxNome = String(f.get('cxNome') || ''), cxV = String(f.get('cxValor') || '').trim(), vCx = cxV === '' ? valor : lerNum(cxV);
-      if (cxNome && !(vCx > 0 && vCx <= valor + 0.004)) { alert('Quanto saiu da caixinha: entre 0,01 e ' + String(valor).replace('.', ',') + '.'); return; }
+      if (cxNome && !(vCx > 0 && vCx <= valor + 0.004)) return Pergunta.erro(ev.target, 'Quanto saiu da caixinha: entre 0,01 e ' + String(valor).replace('.', ',') + '.');
       dadosFrescos();
       const j = Sincro.acharRegistro(E.dados.gastos, g, foto, i);
       if (j < 0) { d.close(); aviso(MSG_MUDOU); return; }
       E.dados.gastos[j] = item;
-      if (cxNome && !Caixinhas.podeCx(item)) { alert('Pago com caixinha: só gasto de consumo com valor positivo.'); E.dados.gastos[j] = g; return; }
+      if (cxNome && !Caixinhas.podeCx(item)) { E.dados.gastos[j] = g; return Pergunta.erro(ev.target, 'Pago com caixinha: só gasto de consumo com valor positivo.'); }
       E.dados.gastos.sort((a, c) => (a.data || '').localeCompare(c.data || ''));
       if (cxNome) Caixinhas.pagarComCaixinha(E.dados, E.dados.gastos.indexOf(item), cxNome, vCx);
       d.close(); mudou();
@@ -1619,7 +1619,7 @@
     if (s === null) return;
     dadosFrescos();                                            // outra aba gravou com a pergunta aberta: grava sobre a versão de lá
     if (s.trim() === '') delete E.dados.entradas[tipo][mes];
-    else { const v = lerNum(s); if (!isFinite(v)) { alert('Valor inválido'); return; } E.dados.entradas[tipo][mes] = v; }
+    else { const v = lerNum(s); if (!isFinite(v)) { aviso('Valor inválido: use reais, ex.: 12,50. Nada mudou.'); return; } E.dados.entradas[tipo][mes] = v; }
     mudou();
   }
   function mostrarNaConta() {
@@ -1664,12 +1664,12 @@
   }
   // Config → Gerar diagnóstico: mostra de onde vem o saldo de cada caixinha e baixa/copia o JSON para mandar ao Claude
   function abrirDiagnostico() {
-    if (!E.dados || !E.res) { alert('Sem dados para o diagnóstico.'); return; }
+    if (!E.dados || !E.res) { aviso('Sem dados para o diagnóstico.'); return; }
     let r;
     try {
       r = Diagnostico.gerar({ dados: E.dados, res: E.res, hoje: E.hoje, versao: window.VERSAO_APP || '', backups: backupsLista(),
         sync: { nuvem: !!E.supa, logado: !!E.usuario, status: E.statusSync || '', pendente: !!E.pendente, baseRemota: E.baseRemota || '' } });
-    } catch (e) { alert('Não consegui gerar o diagnóstico: ' + (e.message || e)); return; }
+    } catch (e) { aviso('Não consegui gerar o diagnóstico: ' + (e.message || e)); return; }
     const txt = JSON.stringify(r.json, null, 1), nome = 'financas-diagnostico-' + E.hoje + '.json';
     const d = $('#dlg'); d.className = 'largo';
     d.innerHTML = `<form class="form" method="dialog"><h3>Diagnóstico das caixinhas</h3>
@@ -1760,20 +1760,20 @@
       }
       Auto.apagarIndices(E.dados, apagar); d.close(); mudou();
     };
-    $('#fmAss', d).onsubmit = (ev) => {
+    $('#fmAss', d).onsubmit = async (ev) => {
       ev.preventDefault();
       const f = new FormData(ev.target), vt = String(f.get('valor') || '').trim(), v = vt === '' ? NaN : lerNum(vt);
-      if (vt !== '' && !isFinite(v)) { alert('Valor inválido'); return; }
+      if (vt !== '' && !isFinite(v)) return Pergunta.erro(ev.target, 'Valor inválido. Use reais, ex.: 12,50.');
       let r;
       if (novo) r = Auto.novaAssinatura(E.dados, f.get('nome'), f.get('freq'), v, f.get('primeira'));
       else if (reativar) r = Auto.reativarAssinatura(E.dados, c.nome, f.get('primeira'), isFinite(v) ? v : undefined);
       else {
         const nome = String(f.get('nome')).trim();
-        if (nome !== c.nome && !confirm('Renomear "' + c.nome + '" para "' + nome + '"? O nome muda no cadastro, nos preços e em todos os lançamentos (histórico inclusive).')) return;
+        if (nome !== c.nome && !(await Pergunta.confirmar('Renomear "' + c.nome + '" para "' + nome + '"?', 'O nome muda no cadastro, nos preços e em todos os lançamentos (histórico inclusive).', 'Renomear', 'Voltar'))) return;
         r = Auto.editarAssinatura(E.dados, c.nome, { nome, valor: isFinite(v) ? v : undefined, dia: f.get('dia') }, E.hoje);
         if (r.ok) { const a = E.dados.assinaturas.find((x) => x.nome === nome); if (a) { a.categoria = String(f.get('categoria') || ''); a.cor = +f.get('cor') || 0; } }
       }
-      if (!r.ok) { alert(r.erro); return; }
+      if (!r.ok) return Pergunta.erro(ev.target, r.erro);
       d.close(); mudou();
     };
   }
@@ -1809,10 +1809,10 @@
     $('#fmPlan', d).onsubmit = (ev) => {
       ev.preventDefault();
       const f = new FormData(ev.target), valor = lerNum(f.get('valor')), rj = String(f.get('reajuste') || '').trim();
-      if (!isFinite(valor)) { alert('Valor inválido'); return; }
+      if (!isFinite(valor)) return Pergunta.erro(ev.target, 'Valor inválido. Use reais, ex.: 12,50.');
       const r = Auto.salvarItem(E.dados, { id: novo ? 0 : it.id, nome: f.get('nome'), tipo: f.get('tipo'), valor, cada: f.get('cada'), dia: f.get('dia'), ini: f.get('ini'), fim: f.get('fim'),
         grupo: f.get('grupo'), caixinha: f.get('caixinha'), palavra: f.get('palavra'), lancar: f.get('lancar'), ativo: f.get('ativo') === 'on', obs: it.obs, reajuste: rj === '' ? 0 : (lerNum(rj) || 0) / 100 });
-      if (!r.ok) { alert(r.erro); return; }
+      if (!r.ok) return Pergunta.erro(ev.target, r.erro);
       Auto.sincronizarPlanejados(E.dados, E.hoje, { soId: r.id, refazer: true });   // salvar o item acerta as linhas futuras
       d.close(); mudou();
     };
@@ -1949,13 +1949,13 @@
       case 'btSupaSalvar': {
         let url = $('#supaUrl').value.trim(), key = $('#supaKey').value.trim();
         try { url = new URL(url).origin; } catch (e) { url = ''; }
-        if (!/^https:\/\/.+/.test(url) || key.length < 20) { alert('Confira a URL e a chave.'); return; }
+        if (!/^https:\/\/.+/.test(url) || key.length < 20) { aviso('Confira a URL e a chave.'); return; }
         localStorage.setItem(CHAVE_SUPA, JSON.stringify({ url, key })); await iniciarSupa(); render(); break;
       }
       case 'btSupaDesligar': localStorage.removeItem(CHAVE_SUPA); E.supa = null; E.usuario = null; E.statusSync = 'só neste aparelho'; render(); break;
       case 'btEntrar': case 'btCriarConta': {
         const email = $('#lgEmail').value.trim(), password = $('#lgSenha').value;
-        if (!email || password.length < 6) { alert('E-mail e senha (mínimo 6 caracteres).'); return; }
+        if (!email || password.length < 6) { aviso('Informe o e-mail e a senha (mínimo 6 caracteres).'); return; }
         const r = t.id === 'btEntrar' ? await E.supa.auth.signInWithPassword({ email, password }) : await E.supa.auth.signUp({ email, password });
         if (r.error) { aviso(r.error.message); return; }
         if (t.id === 'btCriarConta' && !r.data.session) { aviso('Conta criada. Confirme o e-mail (se o Supabase pedir) e depois entre.'); return; }

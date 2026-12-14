@@ -62,9 +62,12 @@
   }
   function acao(C, v) {
     const p = v.split(':'), a = p[0], r = p.slice(1).join(':'), E = C.E, D = E.dados, A = Ap(), f = cfg(D);
-    if (a === 'calc') {
+    if (a === 'calc' || a === 'calcnovo') {
       const par = { aporte: ler(f.aporte) || 0, minimo: ler(f.minimo) || 0, rendBR: ler(f.rendBR) || 0, rendUS: ler(f.rendUS) || 0, minRem: ler(f.minRem) || 0, minBTC: ler(f.minBTC) || 0 };
-      if (A.pendentes(D) > 0 && !confirm('Há um aporte em andamento. Descartar o que falta e calcular um novo?')) return true;
+      if (a === 'calc' && A.pendentes(D) > 0) {
+        root.Pergunta.confirmar('Há um aporte em andamento', 'Descartar o que falta e calcular um novo?', 'Descartar e calcular', 'Voltar', true).then((sim) => { if (sim) acao(C, 'calcnovo'); });
+        return true;
+      }
       const res = A.calcular(D, par);
       if (res.erro) { st.msg = res.erro; C.render(); return true; }
       A.guardarPlano(D, res, par, E.hoje); D.carteira.cfg = { ...par }; st.q = {};
