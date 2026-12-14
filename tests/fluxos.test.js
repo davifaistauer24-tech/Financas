@@ -162,3 +162,52 @@ test('nomes: Orçamento do mês, Gastos programados, Depósitos e Divisão da re
   assert.doesNotMatch(app + cx, /'Plano do mês'|'Gastos planejados'|'Planejar %'|'Plano futuro'/);
   assert.match(app, /planejar: 'Planejar'/);               // o hub continua Planejar
 });
+
+// ---------- itens 35 e 41: renda e entradas com tipo ----------
+const Rendas = src('rendas.js');
+test('renda: Salário e Extra vão para a renda, Reembolso e Outra entrada para as entradas', () => {
+  const d = { renda: [{ data: '2026-11-05', desc: 'Salário', valor: 3000, situacao: 'Real', pctInvestir: 0.2 }], ganhos: [] };
+  assert.equal(Rendas.gravar(d, { tipo: 'Salário', desc: '', valor: '3.100,50', data: '2026-12-05', pct: '' }, '2026-12-14').lista, 'renda');
+  assert.equal(Rendas.gravar(d, { tipo: 'Extra', desc: 'Freela', valor: '500', data: '2026-12-10', pct: '100' }, '2026-12-14').lista, 'renda');
+  assert.equal(Rendas.gravar(d, { tipo: 'Reembolso', desc: 'Empresa', valor: '80', data: '', obs: 'táxi' }, '2026-12-14').lista, 'ganhos');
+  assert.equal(Rendas.gravar(d, { tipo: 'Outra entrada', desc: 'Presente', valor: '50', data: '2026-12-01' }, '2026-12-14').lista, 'ganhos');
+  assert.deepEqual(d.renda.map((r) => [r.data, r.desc, r.valor, r.tipo, r.pctInvestir]), [
+    ['2026-11-05', 'Salário', 3000, undefined, 0.2], ['2026-12-05', 'Salário', 3100.5, 'Salário', null], ['2026-12-10', 'Freela', 500, 'Extra', 1]]);
+  assert.deepEqual(d.ganhos.map((g) => [g.data, g.desc, g.valor, g.tipo, g.obs]), [['2026-12-14', 'Empresa', 80, 'Reembolso', 'táxi'], ['2026-12-01', 'Presente', 50, 'Outra entrada', '']]);
+});
+
+test('renda: validações viram mensagem com o campo, sem gravar', () => {
+  const d = { renda: [], ganhos: [] };
+  assert.deepEqual(Rendas.gravar(d, { tipo: 'Extra', desc: '', valor: '10' }, '2026-12-14'), { erro: 'Escreva a descrição.', campo: 'desc' });
+  assert.equal(Rendas.gravar(d, { tipo: 'Salário', desc: 'Salário', valor: 'abc' }, '2026-12-14').campo, 'valor');
+  assert.equal(Rendas.gravar(d, { tipo: 'Reembolso', desc: 'X', valor: '0' }, '2026-12-14').campo, 'valor');
+  assert.equal(Rendas.gravar(d, { tipo: 'Extra', desc: 'X', valor: '10', pct: '150' }, '2026-12-14').campo, 'pct');
+  assert.equal(d.renda.length + d.ganhos.length, 0);
+});
+
+test('renda: editar mantém os outros campos e a lista; entradas antigas sem tipo continuam com rótulo', () => {
+  const d = { renda: [{ data: '2026-12-05', desc: 'Salário', valor: 3000, situacao: 'Projetado', pctInvestir: 0.25, id: 7 }], ganhos: [{ data: '2026-12-02', desc: 'A mais no acerto: pizza', valor: 5, obs: '' }, { data: '2026-12-03', desc: 'Rendimento: Casa', valor: 2, obs: '' }, { data: '2026-12-04', desc: 'Venda', valor: 9, obs: '' }] };
+  Rendas.gravar(d, { tipo: 'Salário', desc: 'Salário', valor: '3200', data: '2026-12-05', pct: '25' }, '2026-12-14', 0);
+  assert.deepEqual(d.renda[0], { data: '2026-12-05', desc: 'Salário', valor: 3200, situacao: 'Projetado', pctInvestir: 0.25, id: 7, tipo: 'Salário' });
+  assert.deepEqual(d.ganhos.map((g) => Rendas.rotulo(g, true)), ['reembolso', 'rendimento', 'entrada']);
+  assert.equal(Rendas.rotulo({ desc: 'Salário' }, false), '');
+  assert.equal(Rendas.rotulo({ desc: '13º' }, false), 'extra');
+  assert.equal(Rendas.tipoDaRenda({ desc: 'Pagamento', tipo: 'Salário' }), 'Salário');
+});
+
+test('extrato › renda: salário, extra e entradas na mesma lista, com o rótulo do tipo', () => {
+  global.Rendas = Rendas;
+  const TE = src('tela_extrato.js');
+  const E = { hoje: '2026-12-14', mes: '2026-12', busca: '', rPer: 'mes', lista: 'renda',
+    dados: { renda: [{ data: '2026-12-05', desc: 'Salário', valor: 3000 }, { data: '2026-12-08', desc: 'Bônus', valor: 400, tipo: 'Extra' }], ganhos: [{ data: '2026-12-09', desc: 'Empresa', valor: 80, tipo: 'Reembolso' }] } };
+  const h = TE.html({ E, esc: (s) => String(s), nomeMes: (m) => m, dataBR: (x) => x });
+  assert.match(h, /Bônus<\/span><span class="ex-pl rot">extra<\/span>/);
+  assert.match(h, /Empresa<\/span><span class="ex-pl rot">reembolso<\/span>/);
+  assert.match(h, /3 entradas/);
+});
+
+test('acertos: só dívidas entre pessoas (sem a aba Outras entradas)', () => {
+  const t = ler('tela_acertos.js');
+  assert.match(t, /const abas = \['Me devem', 'Eu devo', 'Pessoas'\];/);
+  assert.doesNotMatch(t, /'gadd'|confirm\(/);
+});

@@ -13,7 +13,8 @@
     const pessoas = [...new Set((E.dados.acertos || []).map((a) => String(a.pessoa || '').trim()).filter(Boolean))];
     // v0.60 · ordem de celular: valor, descrição, forma, data, essencial/escolha; o resto (tipo, parcelas, caixinha, acerto, investimento) fica em "Mais opções".
     // No computador a data continua com −1 / data / +1 / Hoje; no celular vira Hoje, Ontem ou Outro dia (o CSS escolhe).
-    d.innerHTML = `<form class="form ng" id="fmNovo" autocomplete="off" novalidate><h3>Novo gasto</h3>
+    // item 35 · Gasto | Renda no topo: "Renda" troca este formulário pelo de lançar renda (app.js abrirRenda, via data-acao)
+    d.innerHTML = `<form class="form ng" id="fmNovo" autocomplete="off" novalidate><div class="duplo ng-modo" role="group" aria-label="O que lançar"><button type="button" class="ativo" aria-pressed="true">Gasto</button><button type="button" data-acao="novarenda">Renda</button></div><h3>Novo gasto</h3>
       <label class="ng-valor">Valor (R$)<input name="valor" inputmode="decimal" placeholder="0,00" enterkeyhint="next"></label>
       <label>Descrição<input name="desc" enterkeyhint="next" placeholder="O que foi?"></label>
       <div class="ng-sug" id="ngSug" hidden></div><div class="ng-info" id="ngGrupo"></div>
@@ -29,7 +30,6 @@
         <div id="ngAcerto" hidden><div class="lado"><label><span id="ngQuemT">Quem te deve</span><input name="quem" list="ngPessoas"></label><label><span id="ngParteT">Parte dela</span><input name="parte" inputmode="decimal"></label></div>
           <label id="ngPagouL">Já te pagou em (vazio = ainda não)<input name="pagouEm" type="date"></label></div>
         <div id="ngInvB"><div class="ng-cap">Foi investimento?</div><div class="seg"><button type="button" class="btn" data-prec="Inv">Investimento</button></div></div>
-        <div class="ng-alt">Recebeu salário ou outra renda? <button type="button" class="lnk" data-acao="novarenda">Lançar renda</button></div>
       </details>
       <datalist id="ngPessoas">${pessoas.map((p) => `<option value="${esc(p)}">`).join('')}</datalist>
       <label>Observações<input name="obs"></label>
@@ -101,7 +101,7 @@
         : t === T.VISTA && st.cx ? 'Pago com caixinha: sai do saldo dela e não pesa no orçamento do mês.'
         : t === T.DIVIDIDO ? 'Dividido: digite o valor CHEIO da compra (o que voltar é lucro).'
         : t === T.DEVO ? 'Alguém pagou por você: digite a SUA parte. Fica "a pagar" em Acertos.'
-        : t === T.GANHO ? 'Entrada: dinheiro que alguém te deu. Não é renda nem gasto: soma só no dinheiro livre do mês.' : '');
+        : t === T.GANHO ? 'Entrada: dinheiro que alguém te deu. Não é renda nem gasto: soma só no dinheiro livre do mês (aparece no Extrato › Renda).' : '');
       campos(); pintar();
     }
     function grupo() {
@@ -224,8 +224,17 @@
     tipoMudou();
     const u = X.ultimoLancamento(E.dados, E.hoje);
     if (u) status('Último lançamento: ' + u, 'suave');
-    d.showModal();
-    el('valor').focus();
+    // item 24 · aberto já preenchido (ex.: "Comprei" num desejo): descrição, valor e observação
+    const pre = C.preencher || null;
+    if (pre) {
+      if (pre.desc) el('desc').value = pre.desc;
+      if (pre.valor > 0) el('valor').value = (+pre.valor).toFixed(2).replace('.', ',');
+      if (pre.obs) el('obs').value = pre.obs;
+      grupo(); sugerir(); pintar();
+      status(pre.aviso || 'Confira a forma, a data e se é essencial, e salve.', 'suave');
+    }
+    if (!d.open) d.showModal();
+    el(pre && pre.valor > 0 ? 'desc' : 'valor').focus();
   }
 
   // v0.60 · bloco de data do Novo e do Editar gasto. Computador: −1 / data / +1 / Hoje (como antes). Celular: Hoje, Ontem ou Outro dia (abre a data).

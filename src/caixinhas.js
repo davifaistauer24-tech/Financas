@@ -508,7 +508,7 @@
     const c = cadastro(S, it); let rend = 0;
     if (it.tipo === T_SALDO && it.temSaldo) {                              // o que passou do guardado vira "Rendimento: <nome>" em Outras entradas
       rend = r2(valor - S.saldoSemRendimento(it));
-      if (rend >= 0.01) (S.dados.ganhos = S.dados.ganhos || []).push({ data: S.hoje, desc: 'Rendimento: ' + it.nome, valor: rend, obs: 'caixinha de Saldo (atualizou o saldo)' });
+      if (rend >= 0.01) (S.dados.ganhos = S.dados.ganhos || []).push({ data: S.hoje, desc: 'Rendimento: ' + it.nome, tipo: 'Outra entrada', valor: rend, obs: 'caixinha de Saldo (atualizou o saldo)' });
     }
     c.saldoApp = r2(valor); c.saldoEm = S.hoje; c.obsSaldo = obs || '';
     const hn = dn(S.hoje); c.saldoDia = r2((it.fluxos || []).reduce((a, f) => a + (f.dn === hn ? f.v : 0), 0));   // o que já estava lançado hoje: o resto do dia conta depois

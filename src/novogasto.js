@@ -178,7 +178,7 @@
 
     if (tipo === T.GANHO) {
       if (valor < 0) return erro('Entrada: digite o valor positivo (quanto você recebeu).', 'valor');
-      (dados.ganhos = dados.ganhos || []).push({ data: f.data, desc, valor, obs: obsUsuario });
+      (dados.ganhos = dados.ganhos || []).push({ data: f.data, desc, valor, obs: obsUsuario, tipo: 'Outra entrada' });
       return { ok: true, resumo: desc + ' · ' + brl(valor) + ' · ' + ddmm(f.data) + ' · entrada (fora da renda e dos gastos)' };
     }
     if (tipo === T.REEMB) valor = -Math.abs(valor);

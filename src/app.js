@@ -396,7 +396,7 @@
   ];
   const RAIZES = ['painel', 'lancamentos', 'planejar', 'patrimonio', 'analises', 'mais', 'config'];
   const TITULOS = { painel: 'Hoje', lancamentos: 'Extrato', planejar: 'Planejar', patrimonio: 'Patrimônio', analises: 'Análises', mais: 'Mais', config: 'Configurações',
-    plano: 'Orçamento do mês', cartoes: 'Cartões e conta', caixinhas: 'Caixinhas', virada: 'Virada do mês', assin: 'Assinaturas', parcelas: 'Parcelas', planej: 'Gastos programados', acertos: 'Acertos e entradas', desejos: 'Desejos',
+    plano: 'Orçamento do mês', cartoes: 'Cartões e conta', caixinhas: 'Caixinhas', virada: 'Virada do mês', assin: 'Assinaturas', parcelas: 'Parcelas', planej: 'Gastos programados', acertos: 'Acertos', desejos: 'Desejos',
     carteira: 'Carteira', aporte: 'Aporte do mês', corr: 'Correlação', saude: 'Saúde financeira', liberdade: 'Liberdade financeira',
     mensal: 'Painel mensal', fluxo: 'Fluxo do dinheiro', calor: 'Mapa de calor', estrat: 'Para onde vai o dinheiro', regras: 'Grupos e regras', prev: 'Previsão do mês', proj: 'Projeção de 12 meses', cv: 'Custo de vida', inicio: 'Pendências', quadro: 'Quadro' };
   const secaoDe = (a) => { const s = SECOES.find((x) => x.telas.includes(a)); return s ? s.k : 'mais'; };
@@ -1487,8 +1487,8 @@
     pintar();
   }
   const MSG_MUDOU = 'Este lançamento mudou ou sumiu enquanto estava aberto (sincronização ou outra aba). Nada foi gravado: abra de novo para editar.';
-  function abrirGasto(i) {
-    if (i === undefined || i === null) { TelaNovoGasto.abrir({ E, $, esc, brl, mudou, classificar: () => { TelaEstrat.acao(ctxVirada(), 'aba:classificar'); render(); } }); return; }
+  function abrirGasto(i, preencher) {
+    if (i === undefined || i === null) { TelaNovoGasto.abrir({ E, $, esc, brl, mudou, preencher, classificar: () => { TelaEstrat.acao(ctxVirada(), 'aba:classificar'); render(); } }); return; }
     const g = E.dados.gastos[i]; if (!g) return;
     const foto = JSON.stringify(g);   // para achar o mesmo lançamento ao gravar, mesmo que a lista mude com o diálogo aberto
     const descs = [...new Set(E.dados.gastos.slice(-400).map((x) => x.desc))].slice(-200);
@@ -1546,66 +1546,71 @@
     return `<div class="ed-cx"><div class="ng-cap">Pago com caixinha?</div><div class="lado"><label>Caixinha<select name="cxNome"><option value="">Não</option>${nomes.map((n) => `<option${atual && n.toLowerCase() === atual.toLowerCase() ? ' selected' : ''}>${esc(n)}</option>`).join('')}</select></label>
       <label id="edCxV"${atual ? '' : ' hidden'}>Quanto saiu dela<input name="cxValor" inputmode="decimal" placeholder="tudo: ${v}"></label></div><div class="det" id="edCxDet"${atual ? '' : ' hidden'}>${atual ? 'Sai do saldo da ' + esc(atual) + ' e fica fora dos seus gastos do mês.' : ''}</div></div>`;
   }
-  function abrirRenda(i) {
-    const novo = i === undefined || i === null;
-    const r = novo ? { data: E.mes + '-01', desc: 'Salário', valor: '', pctInvestir: null, situacao: 'Real' } : E.dados.renda[i];
-    if (!r) return;
-    const foto = JSON.stringify(r);
+  // itens 35 e 41 · renda e entradas num formulário só, com o tipo: Salário e Extra vão para dados.renda (contam como renda),
+  // Reembolso e Outra entrada para dados.ganhos (somam só no dinheiro livre). Editar não troca de lista: renda fica renda, entrada fica entrada.
+  const DICA_RENDA = {
+    'Salário': 'Conta como renda do mês. % investir vazio repete o do último salário.',
+    'Extra': 'Renda fora do salário (13º, bônus, freela). Conta como renda; % investir vazio = 100%.',
+    'Reembolso': 'Dinheiro que voltou para você (alguém devolveu, reembolso da empresa). Não conta como renda: soma só no dinheiro livre do mês. Para abater uma compra no cartão, use Novo gasto › Reembolso recebido.',
+    'Outra entrada': 'Presente, venda, rendimento. Não conta como renda: soma só no dinheiro livre do mês.',
+  };
+  function abrirRenda(i, tipo0, lista) {
+    const ehG = lista === 'ganhos', novo = i === undefined || i === null;
+    const L = ehG ? (E.dados.ganhos = E.dados.ganhos || []) : E.dados.renda, r = novo ? null : L[i];
+    if (!novo && !r) return;
+    const tipos = novo ? Rendas.TIPOS : ehG ? ['Reembolso', 'Outra entrada'] : ['Salário', 'Extra'];
+    const foto = r ? JSON.stringify(r) : '';   // para achar o mesmo registro ao gravar, mesmo que a lista mude com o diálogo aberto
+    const lst = () => (ehG ? (E.dados.ganhos = E.dados.ganhos || []) : E.dados.renda);   // lida na hora de gravar: E.dados pode ter sido trocado
+    let tipo = novo ? (Rendas.TIPOS.includes(tipo0) ? tipo0 : 'Salário') : ehG ? Rendas.tipoDaEntrada(r) : Rendas.tipoDaRenda(r);
+    const dataPadrao = (t) => (t === 'Salário' ? E.mes + '-01' : E.hoje);
+    const v0 = r ? r.valor : '', pi = r && r.pctInvestir !== null && r.pctInvestir !== undefined ? String(r.pctInvestir > 1 ? r.pctInvestir : r.pctInvestir * 100).replace('.', ',') : '';
     const d = $('#dlg');
-    d.innerHTML = `<form class="form" id="fmRenda"><h3>${novo ? 'Nova renda' : 'Editar renda'}</h3>
-      <label>Descrição<input name="desc" required value="${esc(r.desc)}"></label>
-      <div class="lado"><label>Valor (R$)<input name="valor" inputmode="decimal" required value="${r.valor === '' ? '' : String(r.valor).replace('.', ',')}"></label>
-      <label>Data<input name="data" type="date" required value="${r.data}"></label></div>
-      <label>% investir (vazio = Salário repete o último; extra = 100%)<input name="pct" inputmode="decimal" value="${r.pctInvestir === null || r.pctInvestir === undefined ? '' : String(r.pctInvestir > 1 ? r.pctInvestir : r.pctInvestir * 100).replace('.', ',')}"></label>
-      <div class="botoes">${novo ? '' : '<button type="button" class="btn perigo" id="btApagar">Apagar</button>'}<button type="button" class="btn" id="btCancelar">Cancelar</button><button class="btn pri">Salvar</button></div></form>`;
+    d.innerHTML = `<form class="form ng" id="fmRenda" autocomplete="off" novalidate>${novo ? `<div class="duplo ng-modo" role="group" aria-label="O que lançar"><button type="button" data-rdmodo="gasto">Gasto</button><button type="button" class="ativo" aria-pressed="true">Renda</button></div>` : ''}
+      <h3>${novo ? 'Lançar renda' : ehG ? 'Editar entrada' : 'Editar renda'}</h3>
+      <div><div class="ng-cap">Tipo</div><div class="seg">${tipos.map((t) => `<button type="button" class="btn" data-rdtipo="${esc(t)}">${esc(t)}</button>`).join('')}</div><div class="ng-info" id="rdDica"></div></div>
+      <label class="ng-valor">Valor (R$)<input name="valor" inputmode="decimal" placeholder="0,00" value="${v0 === '' ? '' : String(v0).replace('.', ',')}"></label>
+      <label>Descrição<input name="desc" value="${esc(r ? r.desc : tipo === 'Salário' ? 'Salário' : '')}"></label>
+      <label>Data<input name="data" type="date" value="${esc((r && r.data) || dataPadrao(tipo))}"></label>
+      <label id="rdPct">% investir<input name="pct" inputmode="decimal" value="${esc(pi)}"></label>
+      <label id="rdObs">Obs.<input name="obs" value="${esc((r && r.obs) || '')}"></label>
+      <div class="ng-status" id="rdStatus" role="status"></div>
+      <div class="botoes">${novo ? '' : '<button type="button" class="btn perigo" id="btApagar">Apagar</button>'}<button type="button" class="btn" id="btCancelar">${novo ? 'Fechar' : 'Cancelar'}</button><button class="btn pri">Salvar</button></div></form>`;
     if (!d.open) d.showModal();
+    const fm = $('#fmRenda', d), el = (n) => fm.elements.namedItem(n), status = (t, c) => { const st = $('#rdStatus', d); st.textContent = t; st.className = 'ng-status ' + (c || ''); };
+    const pintar = () => {
+      fm.querySelectorAll('[data-rdtipo]').forEach((b) => b.classList.toggle('pri', b.dataset.rdtipo === tipo));
+      $('#rdDica', d).textContent = DICA_RENDA[tipo] || '';
+      $('#rdPct', d).hidden = !Rendas.vaiParaRenda(tipo); $('#rdObs', d).hidden = Rendas.vaiParaRenda(tipo);
+    };
+    fm.addEventListener('click', (ev) => {
+      const b = ev.target.closest('button'); if (!b) return;
+      if (b.dataset.rdtipo) {
+        const ant = tipo; tipo = b.dataset.rdtipo;
+        if (novo) {
+          if (tipo !== 'Salário' && el('desc').value.trim() === 'Salário') el('desc').value = '';
+          if (tipo === 'Salário' && !el('desc').value.trim()) el('desc').value = 'Salário';
+          if (el('data').value === dataPadrao(ant)) el('data').value = dataPadrao(tipo);
+        }
+        status(''); pintar();
+      } else if (b.dataset.rdmodo === 'gasto') abrirGasto();
+    });
+    pintar();
     $('#btCancelar', d).onclick = () => d.close();
-    if (!novo) $('#btApagar', d).onclick = async () => { if (await Pergunta.confirmar('Apagar esta renda?', r.desc + ' · ' + brl2(+r.valor || 0) + ' em ' + dataBR(r.data) + '.', 'Apagar', 'Voltar', true)) { dadosFrescos(); const j = Sincro.acharRegistro(E.dados.renda, r, foto, i); d.close(); if (j < 0) { aviso(MSG_MUDOU); return; } E.dados.renda.splice(j, 1); mudou(); } };
-    $('#fmRenda', d).onsubmit = (ev) => {
+    if (!novo) $('#btApagar', d).onclick = async () => { if (await Pergunta.confirmar(ehG ? 'Apagar esta entrada?' : 'Apagar esta renda?', r.desc + ' · ' + brl2(+r.valor || 0) + ' em ' + dataBR(r.data) + '.', 'Apagar', 'Voltar', true)) { dadosFrescos(); const j = Sincro.acharRegistro(lst(), r, foto, i); d.close(); if (j < 0) { aviso(MSG_MUDOU); return; } lst().splice(j, 1); mudou(); } };
+    fm.onsubmit = (ev) => {
       ev.preventDefault();
-      const f = new FormData(ev.target);
-      const valor = lerNum(f.get('valor'));
-      if (!isFinite(valor)) { alert('Valor inválido'); return; }
-      const p = String(f.get('pct')).trim();
-      const pv = p === '' ? null : lerNum(p) / 100;
-      const item = { data: f.get('data'), desc: String(f.get('desc')).trim(), valor, situacao: r.situacao || 'Real', pctInvestir: p === '' || !isFinite(pv) ? null : pv };
-      dadosFrescos();
-      if (novo) E.dados.renda.push(item);
-      else { const j = Sincro.acharRegistro(E.dados.renda, r, foto, i); if (j < 0) { d.close(); aviso(MSG_MUDOU); return; } E.dados.renda[j] = item; }
-      E.dados.renda.sort((a, c) => (a.data || '').localeCompare(c.data || ''));
+      const f = { tipo, desc: el('desc').value, valor: el('valor').value, data: el('data').value, pct: el('pct').value, obs: el('obs').value };
+      dadosFrescos();                                            // outra aba gravou com o diálogo aberto: grava sobre a versão de lá
+      const j = novo ? null : Sincro.acharRegistro(lst(), r, foto, i);
+      if (!novo && j < 0) { d.close(); aviso(MSG_MUDOU); return; }
+      const res = Rendas.gravar(E.dados, f, E.hoje, j);
+      if (res.erro) { status(res.erro, 'ruim'); if (res.campo && el(res.campo)) el(res.campo).focus(); return; }
       d.close(); mudou();
     };
+    if (novo) el('valor').focus();
   }
-  // v0.45 · outras entradas (dados.ganhos) editáveis a partir do Extrato > Renda
-  function abrirGanho(i) {
-    const novo = i === undefined || i === null;
-    const lst = () => (E.dados.ganhos = E.dados.ganhos || []);   // lida na hora de gravar: E.dados pode ter sido trocado
-    const g = novo ? { data: E.hoje, desc: '', valor: '', obs: '' } : lst()[i];
-    if (!g) return;
-    const foto = JSON.stringify(g);
-    const d = $('#dlg');
-    d.innerHTML = `<form class="form" id="fmGanho"><h3>${novo ? 'Nova entrada' : 'Editar entrada'}</h3>
-      <p class="det">Dinheiro que entrou fora do salário: rendimento, presente, venda, devolução. Soma no dinheiro livre do mês.</p>
-      <label>Descrição<input name="desc" required value="${esc(g.desc)}"></label>
-      <div class="lado"><label>Valor (R$)<input name="valor" inputmode="decimal" required value="${g.valor === '' ? '' : String(g.valor).replace('.', ',')}"></label>
-      <label>Data<input name="data" type="date" required value="${esc(g.data || E.hoje)}"></label></div>
-      <label>Obs.<input name="obs" value="${esc(g.obs || '')}"></label>
-      <div class="botoes">${novo ? '' : '<button type="button" class="btn perigo" id="btApagar">Apagar</button>'}<button type="button" class="btn" id="btCancelar">Cancelar</button><button class="btn pri">Salvar</button></div></form>`;
-    if (!d.open) d.showModal();
-    $('#btCancelar', d).onclick = () => d.close();
-    if (!novo) $('#btApagar', d).onclick = async () => { if (await Pergunta.confirmar('Apagar esta entrada?', g.desc + ' · ' + brl2(+g.valor || 0) + ' em ' + dataBR(g.data) + '.', 'Apagar', 'Voltar', true)) { dadosFrescos(); const j = Sincro.acharRegistro(lst(), g, foto, i); d.close(); if (j < 0) { aviso(MSG_MUDOU); return; } lst().splice(j, 1); mudou(); } };
-    $('#fmGanho', d).onsubmit = (ev) => {
-      ev.preventDefault();
-      const f = new FormData(ev.target);
-      const valor = lerNum(f.get('valor'));
-      if (!(valor > 0)) { alert('Valor inválido'); return; }
-      const item = Object.assign({}, novo ? {} : g, { data: f.get('data'), desc: String(f.get('desc')).trim(), valor, obs: String(f.get('obs') || '').trim() });
-      dadosFrescos();
-      if (novo) lst().push(item);
-      else { const j = Sincro.acharRegistro(lst(), g, foto, i); if (j < 0) { d.close(); aviso(MSG_MUDOU); return; } lst()[j] = item; }
-      d.close(); mudou();
-    };
-  }
+  // v0.45 · outras entradas (dados.ganhos): editar a partir do Extrato › Renda; nova = o formulário de renda já em "Outra entrada"
+  function abrirGanho(i) { if (i === undefined || i === null) abrirRenda(null, 'Outra entrada'); else abrirRenda(i, '', 'ganhos'); }
   async function editarEntrada(tipo, mes) {
     const atual = E.dados.entradas[tipo][mes];
     const s = await Pergunta.texto({ titulo: (tipo === 'ajuste' ? 'Ajuste do saldo' : 'Pago da fatura') + ' de ' + nomeMes(mes), rotulo: 'Valor (vazio apaga)', inputmode: 'decimal', valor: atual === undefined ? '' : String(atual).replace('.', ',') });
