@@ -389,7 +389,7 @@
   // folga do dia (ou quanto passou da linha), em destaque no cartão de hoje (celular e computador)
   function folgaHoje(fo, peq) {
     const na = Math.abs(fo) < 0.5, ruim = fo < -0.5;
-    return `<div class="hero-folga${ruim ? ' ruim' : ''}${peq ? ' peq' : ''}"><span>${na ? 'Na linha hoje' : ruim ? 'Acima da linha hoje' : 'Folga hoje'}</span>${na ? '' : `<b>${brl(Math.abs(fo))}</b>`}</div>`;
+    return `<div class="hero-folga${ruim ? ' acima' : ''}${peq ? ' peq' : ''}"><span>${na ? 'Na linha hoje' : ruim ? 'Acima da linha hoje' : 'Folga hoje'}</span>${na ? '' : `<b>${brl(Math.abs(fo))}</b>`}</div>`;
   }
   function heroHoje() {
     const R = E.res, mes = E.mes, mh = E.hoje.slice(0, 7), rt = R.ritmo.meses[mes], nomeM = MESES[+mes.slice(5) - 1];
