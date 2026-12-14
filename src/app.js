@@ -1346,6 +1346,33 @@
   }
 
   // ---------- formulários ----------
+  // v0.50 · Editar gasto com os mesmos botões do Novo gasto: Data −1/+1/Hoje, Precisava? Sim/Não/Investimento e a forma em botões.
+  // Grava nos mesmos campos de antes (forma, precisava). Investimento = forma "Investimento" e Precisava "—", como no Novo gasto;
+  // Assinatura, Reserva e Investimento mantêm o "—" (antes o select apagava).
+  function edGastoBotoes(d) {
+    const fm = $('#fmGasto', d), hf = fm.elements.namedItem('forma'), hp = fm.elements.namedItem('precisava'), SEM = ['Assinatura', 'Reserva', 'Investimento'];
+    const pintar = () => {
+      const fo = hf.value, inv = fo === 'Investimento', semP = SEM.includes(fo);
+      if (semP) hp.value = '—'; else if (hp.value === '—') hp.value = '';
+      fm.querySelectorAll('[data-edforma]').forEach((b) => b.classList.toggle('pri', b.dataset.edforma === fo));
+      fm.querySelectorAll('[data-edprec]').forEach((b) => { b.classList.toggle('pri', b.dataset.edprec === 'Inv' ? inv : !semP && b.dataset.edprec === hp.value); b.disabled = semP && !inv; });
+      $('#edPrecInfo', d).textContent = semP && !inv ? fo + ' não tem Precisava?.' : !semP && !hp.value ? 'Sem resposta ainda (fica nas pendências).' : '';
+    };
+    let ultimaForma = SEM.includes(hf.value) ? 'Dinheiro' : hf.value;
+    fm.addEventListener('click', (ev) => {
+      const b = ev.target.closest('button'); if (!b) return;
+      if (b.dataset.edforma) { hf.value = b.dataset.edforma; if (!SEM.includes(hf.value)) ultimaForma = hf.value; pintar(); }
+      else if (b.dataset.edprec) {
+        if (b.dataset.edprec === 'Inv') hf.value = 'Investimento';
+        else { if (SEM.includes(hf.value)) hf.value = ultimaForma; hp.value = b.dataset.edprec; }
+        pintar();
+      } else if (b.dataset.eddia !== undefined) {
+        const n = +b.dataset.eddia, el = fm.elements.namedItem('data'), at = el.value || E.hoje;
+        el.value = n === 0 ? E.hoje : new Date(Date.parse(at) + n * 864e5).toISOString().slice(0, 10);
+      }
+    });
+    pintar();
+  }
   function abrirGasto(i) {
     if (i === undefined || i === null) { TelaNovoGasto.abrir({ E, $, esc, brl, mudou, classificar: () => { E.aba = 'estrat'; TelaEstrat.acao(ctxVirada(), 'aba:classificar'); render(); } }); return; }
     const g = E.dados.gastos[i];
@@ -1354,13 +1381,16 @@
     d.innerHTML = `<form class="form" method="dialog" id="fmGasto"><h3>Editar gasto</h3>
       <label>Descrição<input name="desc" list="lsDesc" required value="${esc(g.desc)}" autocomplete="off"></label><datalist id="lsDesc">${descs.map((x) => `<option value="${esc(x)}">`).join('')}</datalist>
       <div class="lado"><label>Valor (R$)<input name="valor" inputmode="decimal" required value="${g.valor === '' ? '' : String(g.valor).replace('.', ',')}"></label>
-      <label>Data<input name="data" type="date" required value="${g.data}"></label></div>
-      <label>Forma de pagamento<select name="forma">${formasEd(g.forma).map((f) => `<option${f === (g.forma || 'Dinheiro') ? ' selected' : ''}>${f}</option>`).join('')}</select></label>
-      <label>Precisava?<select name="precisava"><option value=""${!g.precisava ? ' selected' : ''}>— (não se aplica / pendente)</option><option${g.precisava === 'Sim' ? ' selected' : ''}>Sim</option><option${g.precisava === 'Não' ? ' selected' : ''}>Não</option></select></label>
+      </div>
+      <div><div class="ng-cap">Data</div><div class="ng-data"><button type="button" class="btn" data-eddia="-1">−1</button><input name="data" type="date" required value="${g.data}"><button type="button" class="btn" data-eddia="1">+1</button><button type="button" class="btn" data-eddia="0">Hoje</button></div></div>
+      <div id="edPrecB"><div class="ng-cap">Precisava?</div><div class="seg">${[['Sim', 'Sim'], ['Não', 'Não'], ['Inv', 'Investimento']].map(([v, t]) => `<button type="button" class="btn" data-edprec="${v}">${t}</button>`).join('')}</div><div class="ng-info" id="edPrecInfo"></div></div>
+      <div><div class="ng-cap">Forma de pagamento</div><div class="seg">${formasEd(g.forma).map((f) => `<button type="button" class="btn" data-edforma="${esc(f)}">${esc(f)}</button>`).join('')}</div></div>
+      <input type="hidden" name="forma" value="${esc(g.forma || 'Dinheiro')}"><input type="hidden" name="precisava" value="${esc(g.precisava || '')}">
       <label>Observações<textarea name="obs" rows="2">${esc(g.obs)}</textarea></label>
       ${blocoCaixinhaGasto(i, g)}
       <div class="botoes"><button type="button" class="btn perigo" id="btApagar">Apagar</button><button type="button" class="btn" id="btCancelar">Cancelar</button><button class="btn pri" value="ok">Salvar</button></div></form>`;
     d.showModal();
+    edGastoBotoes(d);
     $('#btCancelar', d).onclick = () => d.close();
     $('#btApagar', d).onclick = async () => { if (await Pergunta.confirmar('Apagar "' + g.desc + '"?', brl2(+g.valor || 0) + ' em ' + dataBR(g.data) + '.', 'Apagar', 'Voltar', true)) { E.dados.gastos.splice(i, 1); d.close(); mudou(); } };
     $('#fmGasto', d).onsubmit = (ev) => {
