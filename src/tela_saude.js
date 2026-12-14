@@ -44,7 +44,7 @@
       { id: 'reserva', rot: 'Reserva', big: R.temRes && R.custoEss > 0 ? n1(R.mesesRes) + ' meses' : '—', sub: 'meta ' + Math.round(S.meta), al: !!R.alerta, f: R.mesesRes / S.meta, neutro: !R.temRes },
       { id: 'parcelas', rot: 'Parcelas', big: PA.pctPico >= 0 ? Math.round(PA.pctProx * 100) + '% da renda' : '—', sub: PA.pctPico >= 0 ? 'pico ' + Math.round(PA.pctPico * 100) + '%' : 'sem renda', al: !!PA.alerta, f: PA.pctPico / PA.limite, neutro: PA.pctPico < 0 },
       { id: 'estilo', rot: 'Estilo de vida', big: EV.ok ? 'custo ' + sg(EV.vc) : '—', sub: EV.ok ? 'renda ' + sg(EV.vr) : 'poucos meses', al: !!EV.alerta, f: EV.pc1 || 0, neutro: !EV.ok },
-      { id: 'carteira', rot: 'Carteira', big: CA.tirOk ? p1(CA.tir) + ' a.a.' : '—', sub: CA.tirOk && CA.cdiOk ? 'CDI ' + p1(CA.tirCdi) : 'sem medição', al: !!CA.alerta, f: CA.tirOk && CA.cdiOk && CA.tirCdi > 0 ? CA.tir / CA.tirCdi : 0, neutro: !CA.tirOk },
+      { id: 'carteira', rot: 'Carteira', big: CA.tirOk ? (CA.curto ? p1(CA.tirPer) + ' em ' + Math.round(CA.dias) + 'd' : p1(CA.tir) + ' a.a.') : '—', sub: CA.tirOk && CA.cdiOk ? 'CDI ' + p1(CA.curto ? CA.cdiPer : CA.tirCdi) : 'sem medição', al: !!CA.alerta, f: CA.tirOk && CA.cdiOk && CA.tirCdi > 0 ? CA.tir / CA.tirCdi : 0, neutro: !CA.tirOk },
       { id: 'poupanca', rot: 'Poupança', big: PO.ok ? Math.round(PO.taxaInv * 100) + '% investido' : '—', sub: 'regra 25%', al: PO.ok && PO.taxaInv < 0.25, f: PO.ok ? PO.taxaInv / 0.25 : 0, neutro: !PO.ok },
       { id: 'liberdade', rot: 'Liberdade', big: l4 ? Math.round(l4.pct * 100) + '% da meta' : '—', sub: l4 && typeof l4.anos === 'number' ? n1(l4.anos) + ' anos' : 'a 4%', al: false, f: l4 ? l4.pct : 0, neutro: !l4 },
       { id: 'cdi', rot: 'CDI', big: CD.cdi > 0 ? p2(CD.cdi) : '—', sub: 'sua caixinha ' + Math.round(CD.pct) + '%', al: false, f: 0, neutro: true, mid: '%' }
@@ -85,9 +85,11 @@
     const CA = S.carteira;
     if (!S.temCarteira) return vazio(C.esc(CA.sem));
     if (!CA.tirOk) return vazio(C.esc(CA.nota || 'Sem dados para medir a TIR.') + ' <a href="#" data-sa="cfg">Abrir premissas</a>');
-    const bs = [['Sua carteira', CA.tir, 'var(--acento)'], CA.cdiOk ? ['CDI', CA.tirCdi, 'var(--sub)'] : null, CA.ipcaOk ? ['IPCA', CA.tirIpca, 'var(--aviso)'] : null].filter(Boolean), mx = Math.max(...bs.map((x) => Math.abs(x[1])), 0.01) * 1.1;
-    let h = bs.map(([r, v, c], i) => barraH(r, Math.abs(v) / mx, v < 0 ? 'var(--ruim)' : c, p1(v), r + ' · ' + p1(v) + ' ao ano', i)).join('');
-    h += `<div class="sh-ms">${CA.real !== null ? mini('Real (acima da inflação)', p1(CA.real), CA.real < 0 ? 'ruim' : 'ok') : ''}${mini('Ganho', r0(CA.ganho))}${mini('Valor hoje', r0(CA.atual))}${CA.cdiOk ? mini('Vs. tudo no CDI', (CA.difCdi < 0 ? '−' : '+') + r0(Math.abs(CA.difCdi)).replace('−', ''), CA.difCdi < 0 ? 'ruim' : 'ok') : ''}</div>`;
+    const cu = !!CA.curto, quando = cu ? ' no período' : ' ao ano';   // v0.69: menos de 6 meses = variação do período
+    const bs = [['Sua carteira', cu ? CA.tirPer : CA.tir, 'var(--acento)'], CA.cdiOk ? ['CDI', cu ? CA.cdiPer : CA.tirCdi, 'var(--sub)'] : null, CA.ipcaOk ? ['IPCA', cu ? CA.ipcaPer : CA.tirIpca, 'var(--aviso)'] : null].filter(Boolean), mx = Math.max(...bs.map((x) => Math.abs(x[1])), 0.01) * 1.1;
+    let h = bs.map(([r, v, c], i) => barraH(r, Math.abs(v) / mx, v < 0 ? 'var(--ruim)' : c, p1(v), r + ' · ' + p1(v) + quando, i)).join('');
+    const realV = cu ? CA.realPer : CA.real;
+    h += `<div class="sh-ms">${realV !== null && realV !== undefined ? mini('Real (acima da inflação)', p1(realV), realV < 0 ? 'ruim' : 'ok') : ''}${mini('Ganho', r0(CA.ganho))}${mini('Valor hoje', r0(CA.atual))}${CA.cdiOk ? mini('Vs. tudo no CDI', (CA.difCdi < 0 ? '−' : '+') + r0(Math.abs(CA.difCdi)).replace('−', ''), CA.difCdi < 0 ? 'ruim' : 'ok') : ''}</div>`;
     return h + (CA.nota ? `<p class="sh-nota">${C.esc(CA.nota)}</p>` : '');
   }
   function detPoupanca(C, S) {

@@ -240,3 +240,14 @@ test('Na conta usa o mesmo guardado da tela Caixinhas (com o rendimento estimado
   perto(nc.guardado, S.itens[0].hoje);                     // antes: 1.000 (sem rendimento)
   assert.deepEqual(nc.nomesSaldo, ['Guardado']);
 });
+
+test('Saúde › Carteira: com menos de 6 meses mostra a variação do período, não a taxa ao ano', () => {
+  const Saude = src('saude.js');
+  const d = dadosBase({ carteira: { valor: 9100, ativos: [] }, saude: { baseData: '2026-10-14', baseValor: 10000 }, liberdade: {} });
+  const S = Saude.calcular(d, Motor.calcular(d, HOJE), HOJE), CA = S.carteira;
+  assert.ok(CA.tirOk);
+  assert.equal(CA.curto, true);
+  perto(CA.tirPer, -0.09, 0.0005);                          // −9% em 61 dias (a TIR ao ano passa de −40%)
+  assert.ok(CA.tir < -0.4);
+  assert.match(CA.txt, /^-9,0% em 61 dias$|^−9,0% em 61 dias$/);
+});

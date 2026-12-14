@@ -204,9 +204,18 @@
         CA.real = t.ok && ipcaOk ? (1 + t.v) / (1 + tirIpca) - 1 : null;
         CA.fvCdi = fvCdi; CA.difCdi = CA.atual - fvCdi; CA.dias = periodo; CA.difTxt = (CA.difCdi < 0 ? '-' : '') + brl0(Math.abs(CA.difCdi));
         if (CA.tirOk && CA.cdiOk && CA.tir < CA.tirCdi) CA.tirRuim = true;
-        if (periodo < 180) CA.nota = 'Menos de 6 meses: a taxa ao ano oscila muito; olhe com cautela.';
+        // v0.69: com menos de 6 meses a taxa ao ano exagera (61 dias de −9% viram −43% a.a.): mostra a variação do período
+        // (a mesma TIR, sem anualizar). CA.tir continua ao ano para quem compara.
+        const doPer = (r) => Math.pow(1 + r, periodo / 365) - 1;
+        CA.curto = periodo < 180;
+        if (CA.curto && t.ok) { CA.tirPer = doPer(t.v); CA.cdiPer = cdiOk ? doPer(tirCdi) : null; CA.ipcaPer = ipcaOk ? doPer(tirIpca) : null; CA.realPer = CA.real !== null ? doPer(CA.real) : null; }
+        if (CA.curto) CA.nota = 'Menos de 6 meses: mostrando a variação do período (' + Math.round(periodo) + ' dias), não a taxa ao ano, que oscila muito' + (t.ok ? ' (seria ' + pc(t.v, 1) + ' a.a.)' : '') + '.';
         if (!t.ok) { CA.txt = SEM; CA.det = 'não deu para calcular a TIR'; CA.alerta = false; }
-        else {
+        else if (CA.curto) {
+          CA.txt = pc(CA.tirPer, 1) + ' em ' + Math.round(periodo) + ' dias';
+          if (cdiOk) { CA.det = 'CDI ' + pc(CA.cdiPer, 1) + ' no período'; CA.alerta = t.v < tirCdi; } else { CA.det = 'CDI sem dados'; CA.alerta = false; }
+          if (ipcaOk) CA.det += '  ·  real ' + pc(CA.realPer, 1);
+        } else {
           CA.txt = 'TIR ' + pc(t.v, 1) + ' a.a.';
           if (cdiOk) { CA.det = 'CDI ' + pc(tirCdi, 1); CA.alerta = t.v < tirCdi; } else { CA.det = 'CDI sem dados'; CA.alerta = false; }
           if (ipcaOk) CA.det += '  ·  real ' + pc(CA.real, 1);
