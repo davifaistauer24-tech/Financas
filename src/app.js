@@ -386,6 +386,11 @@
   }
 
   // ---------- Hoje: a faixa do dia ----------
+  // folga do dia (ou quanto passou da linha), em destaque no cartão de hoje (celular e computador)
+  function folgaHoje(fo, peq) {
+    const na = Math.abs(fo) < 0.5, ruim = fo < -0.5;
+    return `<div class="hero-folga${ruim ? ' ruim' : ''}${peq ? ' peq' : ''}"><span>${na ? 'Na linha hoje' : ruim ? 'Acima da linha hoje' : 'Folga hoje'}</span>${na ? '' : `<b>${brl(Math.abs(fo))}</b>`}</div>`;
+  }
   function heroHoje() {
     const R = E.res, mes = E.mes, mh = E.hoje.slice(0, 7), rt = R.ritmo.meses[mes], nomeM = MESES[+mes.slice(5) - 1];
     const partes = (v) => { const a = Math.abs(v), i = Math.floor(a + 1e-9), c = Math.round((a - i) * 100); return { i: (v < 0 ? '−' : '') + nf0.format(i), c: String(c === 100 ? 0 : c).padStart(2, '0'), n: i }; };
@@ -395,15 +400,10 @@
       const p = partes(v); alvo = p.n;
       rot = estourou ? 'Passou da meta do mês em' : 'Dá para gastar por dia';
       val = p.i; cent = ',' + p.c; por = estourou ? '' : 'por dia';
-      det = Math.abs(c.folga) < 0.5 ? 'Você está na linha hoje.' : c.folga > 0 ? `Folga de <b>${brl(c.folga)}</b> sobre a linha de hoje.` : `<b>${brl(-c.folga)}</b> acima da linha de hoje.`;
-      if (!estourou && c.fase < c.nFases - 1) det += ` Meta do mês: ${brl2(Math.max(0, c.ritmoMeta))}/dia.`;
+      // v0.60 · o cartão de hoje fica com o número do dia, a folga (bem à vista) e o minigráfico dos dias; a linha, o fim do mês e o % ficam no card Consumo e no Ritmo
+      det = folgaHoje(c.folga);
       const diaH = +E.hoje.slice(8, 10), nd = rt.dias, semana = (d) => new Date(mes + '-' + String(d).padStart(2, '0') + 'T12:00').getDay() === 1;
       dias = `<div class="dias${E.animarHero ? ' anima' : ''}" aria-hidden="true">${Array.from({ length: nd }, (_, k) => `<i class="${k + 1 < diaH ? 'foi' : k + 1 === diaH ? 'hoje' : ''}${semana(k + 1) && k + 1 !== diaH ? ' semana' : ''}" style="animation-delay:${k * 12}ms"></i>`).join('')}</div>`;
-      const real = rt.real[diaH], marco = rt.linhaFase[nd], pg = marco > 0 ? real / marco : 0, pm = diaH / nd;
-      trilho = `<div class="hero-trilho" title="gasto do mês × linha"><div class="${pg - pm > 0.05 ? 'passou' : ''}${E.animarHero ? ' anima' : ''}" style="width:${Math.min(100, pg * 100).toFixed(1)}%"></div></div>`;
-      rodape = `<span>Dia ${diaH} de ${nd}</span><span>Gasto ${brl(real)} de ${brl(marco)} · ${pct(pg)}</span>`;
-      const fimP = rt.faixa ? rt.faixa.fim : rt.projecao ? rt.projecao[nd] : null;
-      if (fimP !== null && fimP !== undefined) { const dv = Math.round(fimP - marco); if (Math.abs(dv) >= 1) pil = `<span class="pil-h">fim do mês ${dv > 0 ? '+' : '−'}${brl(Math.abs(dv)).replace('−', '')} ${dv > 0 ? 'acima' : 'abaixo'}</span>`; }
     } else if (rt) {
       const fim = rt.real[rt.dias], linha = rt.linhaFase[rt.dias], p = partes(fim); alvo = p.n;
       rot = 'Consumo de ' + nomeM; val = p.i; cent = ',' + p.c;
@@ -418,7 +418,7 @@
     }
     return `<section class="hero"><div class="hero-rot"><span>${rot}</span>${pil}</div>
       <div class="hero-val"><span class="moeda">R$</span><span class="int" data-contar="${alvo}">${val}</span><span class="cent">${cent}</span>${por ? `<span class="por">${por}</span>` : ''}</div>
-      <div class="hero-det">${det}</div>${dias}${trilho}${rodape ? `<div class="hero-rodape">${rodape}</div>` : ''}</section>`;
+      ${det.startsWith('<div') ? det : `<div class="hero-det">${det}</div>`}${dias}${trilho}${rodape ? `<div class="hero-rodape">${rodape}</div>` : ''}</section>`;
   }
   // um único momento animado: o número do dia conta até o valor quando a tela Hoje abre
   function contarHero() {
@@ -649,9 +649,7 @@
       const c = R.ritmo.cartao, est = c.ritmoMeta < 0;
       rot = est ? 'Passou da meta' : 'Por dia até o fim do mês';
       val = vv(est ? c.estourou : (c.ritmoFase >= 0 ? c.ritmoFase : c.ritmoMeta)) + (est ? '' : '<small class="por">/dia</small>');
-      sub = [Math.abs(c.folga) < 0.5 ? ['hoje', 'na linha'] : c.folga > 0 ? ['folga hoje', brl(c.folga)] : ['acima da linha', brl(-c.folga)]];
-      if (c.fase < c.nFases - 1) sub.push(['p/ ficar na meta', brl2(Math.max(0, c.ritmoMeta)) + '/dia']);
-      sub.push(['meta do mês', brl(rt.meta)]);
+      sub = folgaHoje(c.folga, true);   // v0.60 · só a folga; meta e "p/ ficar na meta" seguem na dica (i)
       dica = 'Quanto você pode gastar por dia, até o fim do mês, sem passar da linha da fase atual. Folga = quanto você está abaixo da linha hoje.' + (c.fase < c.nFases - 1 ? ' Para ficar na meta do mês: ' + brl2(Math.max(0, c.ritmoMeta)) + '/dia.' : '') + (c.arrasto > 0 ? ' Arrasto do mês anterior: ' + brl(c.arrasto) + '.' : '');
       const dh = +E.hoje.slice(8, 10);
       dias = `<div class="dias-mini" aria-hidden="true">${Array.from({ length: rt.dias }, (_, k) => `<i class="${k + 1 < dh ? 'foi' : k + 1 === dh ? 'hoje' : ''}"></i>`).join('')}</div>`;
@@ -665,7 +663,7 @@
       rot = 'Livre previsto'; val = vv(lp.sobra); sub = [['renda', brl(lp.renda)], ['gasto previsto', brl(lp.renda - lp.sobra)]];
       dica = 'Mês futuro: o que deve sobrar livre com o que já está lançado e previsto.';
     }
-    return `<div class="kpi kpi-dia clicavel" data-acao="ritmo"><div class="rot">${esc(rot)}${info(dica)}</div><div class="val">${val}</div><div class="kl">${sub.map(([a, b]) => `<div><span>${esc(a)}</span><b>${esc(b)}</b></div>`).join('')}</div>${dias}</div>`;
+    return `<div class="kpi kpi-dia clicavel" data-acao="ritmo"><div class="rot">${esc(rot)}${info(dica)}</div><div class="val">${val}</div>${typeof sub === 'string' ? sub : `<div class="kl">${sub.map(([a, b]) => `<div><span>${esc(a)}</span><b>${esc(b)}</b></div>`).join('')}</div>`}${dias}</div>`;
   }
 
   // ---------- Orçamento: meses lado a lado (quantos couberem) e as linhas do mês escolhido ----------
@@ -1364,6 +1362,7 @@
 
   // ---------- formulários ----------
   // v0.50 · Editar gasto com os mesmos botões do Novo gasto: Data −1/+1/Hoje, Precisava? Sim/Não/Investimento e a forma em botões.
+  // v0.60 · mesma ordem e mesmo jeito do Novo gasto: valor, descrição, forma, data, Essencial/Escolha; Investimento e caixinha em "Mais opções".
   // Grava nos mesmos campos de antes (forma, precisava). Investimento = forma "Investimento" e Precisava "—", como no Novo gasto;
   // Assinatura, Reserva e Investimento mantêm o "—" (antes o select apagava).
   function edGastoBotoes(d) {
@@ -1373,8 +1372,11 @@
       if (semP) hp.value = '—'; else if (hp.value === '—') hp.value = '';
       fm.querySelectorAll('[data-edforma]').forEach((b) => b.classList.toggle('pri', b.dataset.edforma === fo));
       fm.querySelectorAll('[data-edprec]').forEach((b) => { b.classList.toggle('pri', b.dataset.edprec === 'Inv' ? inv : !semP && b.dataset.edprec === hp.value); b.disabled = semP && !inv; });
-      $('#edPrecInfo', d).textContent = semP && !inv ? fo + ' não tem Precisava?.' : !semP && !hp.value ? 'Sem resposta ainda (fica nas pendências).' : '';
+      $('#edPrecInfo', d).textContent = semP && !inv ? fo + ' não é essencial nem escolha.' : !semP && !hp.value ? 'Sem resposta ainda (fica nas pendências).' : '';
+      const cxS = fm.elements.namedItem('cxNome'), r = [inv ? 'investimento' : '', cxS && cxS.value ? 'da caixinha ' + cxS.value : ''].filter(Boolean);
+      $('#edMaisRes', d).textContent = r.length ? '(' + r.join(' · ') + ')' : '';
     };
+    const cxS0 = fm.elements.namedItem('cxNome'); if (cxS0) cxS0.addEventListener('change', () => pintar());
     let ultimaForma = SEM.includes(hf.value) ? 'Dinheiro' : hf.value;
     fm.addEventListener('click', (ev) => {
       const b = ev.target.closest('button'); if (!b) return;
@@ -1383,11 +1385,9 @@
         if (b.dataset.edprec === 'Inv') hf.value = 'Investimento';
         else { if (SEM.includes(hf.value)) hf.value = ultimaForma; hp.value = b.dataset.edprec; }
         pintar();
-      } else if (b.dataset.eddia !== undefined) {
-        const n = +b.dataset.eddia, el = fm.elements.namedItem('data'), at = el.value || E.hoje;
-        el.value = n === 0 ? E.hoje : new Date(Date.parse(at) + n * 864e5).toISOString().slice(0, 10);
       }
     });
+    TelaNovoGasto.ligarData(fm, E.hoje);
     pintar();
   }
   function abrirGasto(i) {
@@ -1395,16 +1395,19 @@
     const g = E.dados.gastos[i];
     const descs = [...new Set(E.dados.gastos.slice(-400).map((x) => x.desc))].slice(-200);
     const d = $('#dlg');
-    d.innerHTML = `<form class="form" method="dialog" id="fmGasto"><h3>Editar gasto</h3>
+    const inv0 = g.forma === 'Investimento', cxBloco = blocoCaixinhaGasto(i, g);
+    d.innerHTML = `<form class="form ng" method="dialog" id="fmGasto"><h3>Editar gasto</h3>
+      <label class="ng-valor">Valor (R$)<input name="valor" inputmode="decimal" required value="${g.valor === '' ? '' : String(g.valor).replace('.', ',')}"></label>
       <label>Descrição<input name="desc" list="lsDesc" required value="${esc(g.desc)}" autocomplete="off"></label><datalist id="lsDesc">${descs.map((x) => `<option value="${esc(x)}">`).join('')}</datalist>
-      <div class="lado"><label>Valor (R$)<input name="valor" inputmode="decimal" required value="${g.valor === '' ? '' : String(g.valor).replace('.', ',')}"></label>
-      </div>
-      <div><div class="ng-cap">Data</div><div class="ng-data"><button type="button" class="btn" data-eddia="-1">−1</button><input name="data" type="date" required value="${g.data}"><button type="button" class="btn" data-eddia="1">+1</button><button type="button" class="btn" data-eddia="0">Hoje</button></div></div>
-      <div id="edPrecB"><div class="ng-cap">Precisava?</div><div class="seg">${[['Sim', 'Sim'], ['Não', 'Não'], ['Inv', 'Investimento']].map(([v, t]) => `<button type="button" class="btn" data-edprec="${v}">${t}</button>`).join('')}</div><div class="ng-info" id="edPrecInfo"></div></div>
       <div><div class="ng-cap">Forma de pagamento</div><div class="seg">${formasEd(g.forma).map((f) => `<button type="button" class="btn" data-edforma="${esc(f)}">${esc(f)}</button>`).join('')}</div></div>
+      ${TelaNovoGasto.blocoData(g.data, E.hoje).replace('name="data" type="date"', 'name="data" type="date" required')}
+      <div id="edPrecB"><div class="ng-cap">Essencial ou escolha?</div><div class="seg">${[['Sim', 'Essencial'], ['Não', 'Escolha']].map(([v, t]) => `<button type="button" class="btn" data-edprec="${v}">${t}</button>`).join('')}</div><div class="ng-info" id="edPrecInfo"></div></div>
       <input type="hidden" name="forma" value="${esc(g.forma || 'Dinheiro')}"><input type="hidden" name="precisava" value="${esc(g.precisava || '')}">
+      <details class="ng-mais"${inv0 || Caixinhas.caixinhaQuePagou(g) ? ' open' : ''}><summary>Mais opções <span id="edMaisRes"></span></summary>
+        <div><div class="ng-cap">Foi investimento?</div><div class="seg"><button type="button" class="btn" data-edprec="Inv">Investimento</button></div></div>
+        ${cxBloco}
+      </details>
       <label>Observações<textarea name="obs" rows="2">${esc(g.obs)}</textarea></label>
-      ${blocoCaixinhaGasto(i, g)}
       <div class="botoes"><button type="button" class="btn perigo" id="btApagar">Apagar</button><button type="button" class="btn" id="btCancelar">Cancelar</button><button class="btn pri" value="ok">Salvar</button></div></form>`;
     d.showModal();
     edGastoBotoes(d);
@@ -1716,7 +1719,7 @@
     fecharPop();
     const tt = ev.target.closest('[data-tmes],[data-tcard]');
     if (tt) { E.tendSel = tt.dataset.tmes || tt.dataset.tcard; render(); return; }
-    const t = ev.target.closest('[data-voltar],[data-pj],[data-cx],[data-assmes],[data-assord],[data-ass],[data-plan],[data-ctdif],[data-selp],[data-pcel],[data-pacao],[data-ct],[data-ctcfg],[data-ctaba],[data-ctop],[data-pg],[data-dir],[data-an],[data-es],[data-pa],[data-atualizarapp],[data-pmf],[data-temaacao],[data-co],[data-cot],[data-pv],[data-ini],[data-ac],[data-sa],[data-lb],[data-ds],[data-ap],[data-pl],[data-cv],[data-irmes],[data-ano],[data-ir],[data-vir],[data-mes],[data-lista],[data-perx],[data-rper],[data-rsal],[data-filtro],[data-visao],[data-gasto],[data-renda],[data-ganho],[data-ajuste],[data-pago],[data-acao],#fecharAviso,#ctMsg,button');
+    const t = ev.target.closest('[data-voltar],[data-pj],[data-cx],[data-assmes],[data-assord],[data-ass],[data-plan],[data-ctdif],[data-selp],[data-pcel],[data-pacao],[data-ct],[data-ctcfg],[data-ctaba],[data-ctop],[data-pg],[data-dir],[data-an],[data-es],[data-pa],[data-atualizarapp],[data-pmf],[data-temaacao],[data-co],[data-cot],[data-pv],[data-ini],[data-ac],[data-sa],[data-lb],[data-ds],[data-ap],[data-pl],[data-cv],[data-irmes],[data-ano],[data-ir],[data-vir],[data-mes],[data-lista],[data-perx],[data-rper],[data-rsal],[data-filtro],[data-exfil],[data-exlimpa],[data-fprec],[data-gasto],[data-renda],[data-ganho],[data-ajuste],[data-pago],[data-acao],#fecharAviso,#ctMsg,button');
     if (!t) return;
     if (t.id === 'fecharAviso') { avisoTxt = ''; render(); return; }
     if (t.id === 'ctMsg') { E.ct.msg = ''; render(); return; }
@@ -1794,7 +1797,9 @@
     if (t.dataset.rper) { E.rPer = t.dataset.rper; render(); return; }
     if (t.dataset.rsal) { E.rSal = !E.rSal; render(); return; }
     if (t.dataset.filtro) { E.filtro = t.dataset.filtro; render(); return; }
-    if (t.dataset.visao) { E.visao = t.dataset.visao; render(); return; }
+    if (t.dataset.exfil) { E.exFil = !E.exFil; render(); return; }   // v0.60 · Extrato: abre/fecha o painel de filtros
+    if (t.dataset.exlimpa) { const k = t.dataset.exlimpa; if (k === 'per') E.exPer = 'mes'; else E['f' + k] = ''; render(); return; }
+    if (t.dataset.fprec) { E.fPrec = t.dataset.fprec === 'todos' ? '' : t.dataset.fprec; render(); return; }
     if (t.dataset.gasto !== undefined) { abrirGasto(+t.dataset.gasto); return; }
     if (t.dataset.renda !== undefined) { abrirRenda(+t.dataset.renda); return; }
     if (t.dataset.ganho !== undefined) { if (!E.dados) E.dados = dadosVazios(); abrirGanho(t.dataset.ganho === '' ? null : +t.dataset.ganho); return; }

@@ -113,6 +113,12 @@ nav.abas button.novo > span:not(.ic) { display: none; }
 .hero-val .por { font-size: 16px; font-weight: 600; opacity: .8; letter-spacing: 0; margin-left: 10px; }
 .hero-det { font-size: 14px; opacity: .92; max-width: 60ch; }
 .hero-det b { font-weight: 800; }
+.hero-folga { display: inline-flex; align-items: baseline; gap: 8px; margin: 8px 0 0; padding: 7px 14px; border-radius: 999px; font-size: 14.5px; font-weight: 600;
+  background: color-mix(in srgb, var(--acento-txt) 18%, transparent); }
+.hero-folga b { font-size: 19px; font-weight: 800; letter-spacing: -.02em; }
+.hero-folga.ruim { background: color-mix(in srgb, var(--ruim) 75%, var(--acento)); color: #fff; }
+.hero-folga.peq { margin-top: 6px; padding: 5px 11px; font-size: 12.5px; gap: 6px; }
+.hero-folga.peq b { font-size: 15.5px; }
 .dias { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 3px; align-items: end; height: 30px; margin: 18px 0 6px; }
 .dias i { display: block; height: 12px; border-radius: 3px; background: color-mix(in srgb, var(--acento-txt) 22%, transparent); }
 .dias i.foi { background: color-mix(in srgb, var(--acento-txt) 78%, transparent); }
@@ -443,6 +449,22 @@ tr.sel td { background: var(--campo); font-weight: 650; }
 .ng input:not([type=checkbox]), .ng select { width: 100%; min-width: 0; }
 .ng label { min-width: 0; }
 .ng-data .btn { padding: 0 12px; min-height: 46px; }
+/* v0.60 · Novo/Editar gasto: "Mais opções" guarda tipo, parcelas, caixinha, acerto e investimento */
+.ng-mais { border-radius: var(--r-m); background: var(--campo); padding: 2px 12px; }
+.ng-mais[open] { padding-bottom: 12px; display: grid; gap: 12px; }
+.ng-mais > summary { cursor: pointer; font-weight: 700; padding: 10px 0; list-style-position: inside; }
+.ng-mais > summary span { color: var(--sub); font-weight: 600; font-size: 13px; }
+.ng-mais .ng-alt { margin: 0; }
+/* data: computador = −1 / data / +1 / Hoje; celular = Hoje · Ontem · Outro dia (a data só aparece em Outro dia) */
+.ng-dcel { display: none; }
+@media (max-width: 999px) {
+  .ng-dcel { display: flex; }
+  .ng-datab .ng-data { display: none; margin-top: 8px; }
+  .ng-datab.outro .ng-data { display: flex; }
+  .ng-datab .ng-data .btn { display: none; }
+  .ng-valor { text-align: center; }
+  .ng-valor input { text-align: center; font-size: 34px; font-weight: 800; letter-spacing: -.03em; padding: 6px 10px; }
+}
 
 /* ---------- transição entre telas ---------- */
 .principal.entra { animation: entra var(--medio) var(--ease); }
@@ -1614,7 +1636,17 @@ header.topo { background: transparent; -webkit-mask-image: linear-gradient(#000 
 .ex-per { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin: 8px 0 10px; } .ex-per .seg-dir { margin: 0; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; max-width: 100%; } .ex-per .seg-dir button { white-space: nowrap; }
 .ex-datas { display: flex; gap: 8px; } .ex-datas label { display: flex; align-items: center; gap: 6px; font-size: 12.5px; color: var(--sub); font-weight: 650; } .ex-datas input { border: 0; background: var(--campo); border-radius: 10px; padding: 8px 10px; font-size: 14px; color: var(--txt); min-height: 38px; }
 .ex-sal { min-height: 36px; } .ex-sal.ativo { background: var(--tinta-forte); }
-.ex-resumo { display: grid; grid-template-columns: 2fr 1fr 1fr; gap: 8px; margin: 6px 0 12px; } .ex-resumo > div { background: var(--card); border-radius: 14px; padding: 10px 14px; box-shadow: var(--sombra); display: grid; gap: 2px; } .ex-resumo small { color: var(--sub); font-size: 12px; font-weight: 650; } .ex-resumo b { font-size: 20px; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
+/* v0.60 · Extrato: busca + botão Filtros; filtros ligados viram chips */
+.ex-busca { display: flex; gap: 8px; align-items: center; margin: 0 0 8px; }
+.ex-busca .busca { flex: 1; min-width: 0; margin: 0; }
+.ex-fbt { flex: none; border: 0; border-radius: 999px; padding: 9px 14px; font: inherit; font-size: 13.5px; font-weight: 700; cursor: pointer;
+  background: var(--card); color: var(--txt); box-shadow: var(--sombra); }
+.ex-fbt.ativo, .ex-fbt.aberto { background: var(--acento); color: var(--acento-txt); }
+.ex-ativos { display: flex; gap: 6px; flex-wrap: wrap; margin: 0 0 10px; }
+.ex-ativos .ex-ch em { font-style: normal; font-weight: 800; margin-left: 2px; }
+.ex-fpainel { background: var(--card); border-radius: 16px; padding: 12px 14px 14px; box-shadow: var(--sombra); margin: 0 0 12px; }
+.ex-fpainel .seg-dir, .ex-fpainel .filtros { margin: 0 0 10px; flex-wrap: wrap; overflow: visible; }
+.ex-fpainel .ex-min { max-width: 160px; margin: 0; }
 
 /* Planejar %: nome em linha própria, lista vertical + gráfico ao lado (#11) */
 .pp-duo { display: grid; grid-template-columns: minmax(0, 1fr) 38%; gap: 12px; align-items: start; }
