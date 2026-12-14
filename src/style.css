@@ -1703,3 +1703,9 @@ dialog.perg { z-index: 10; }
 .ex-novos .btn { padding: 7px 12px; font-size: 13px; }
 .ng-alt { font-size: 13px; color: var(--sub, inherit); opacity: .85; margin: -4px 0 6px; }
 .lnk { background: none; border: 0; padding: 0; color: var(--acento); font: inherit; font-weight: 600; text-decoration: underline; cursor: pointer; }
+
+/* v0.46 · Reembolso escolhe a compra */
+.ng-rlist { display: grid; gap: 6px; }
+.ng-rlist button { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; text-align: left; background: var(--card); color: var(--txt); border: 1px solid var(--linha); border-radius: var(--r-m); padding: 10px 12px; font: inherit; font-weight: 600; cursor: pointer; }
+.ng-rlist button small { color: var(--sub); font-weight: 500; white-space: nowrap; }
+.ng-rlist button.on { border-color: var(--acento); box-shadow: 0 0 0 2px color-mix(in srgb, var(--acento) 30%, transparent); }
