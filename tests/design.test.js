@@ -253,3 +253,23 @@ test('rótulos de eixo: passoRotulo afina as marcas em vez de encolher a letra',
   assert.equal(Graf.passoRotulo(12, 280, 21), 2);
   assert.ok(Graf.passoRotulo(24, 280, 42) >= 4);
 });
+test('quebras: só 640, 999/1000 e 1400 (e as larguras do Hoje já redesenhado)', () => {
+  const css = fs.readFileSync(path.join(__dirname, '..', 'src', 'style.css'), 'utf8');
+  const ok = new Set([640, 641, 999, 1000, 1400, 1300, 1650, 1800]);
+  const ruins = [];
+  for (const m of css.matchAll(/@media[^{]*/g)) for (const n of m[0].matchAll(/(?:min|max)-width:\s*(\d+)px/g)) if (!ok.has(+n[1])) ruins.push(m[0].trim());
+  assert.deepEqual(ruins, []);
+  const app = fs.readFileSync(path.join(__dirname, '..', 'src', 'app.js'), 'utf8');
+  assert.match(app, /matchMedia\('\(max-width: 999px\)'\)/);
+});
+test('componentes: abas e filtro com uma regra só; raios por variável', () => {
+  const R = regrasCss();
+  const abas = R.find((r) => /\.ct-abas button\.ativo/.test(r.sel) && /\.duplo button\.ativo/.test(r.sel) && /\.qd-seg button\.ativo/.test(r.sel));
+  assert.ok(abas && /background: var\(--card\)/.test(abas.decl));
+  const fil = R.find((r) => /\.seg-dir button\.ativo/.test(r.sel) && /\.filtros button\.ativo/.test(r.sel) && /\.pp-meses button\.sel/.test(r.sel));
+  assert.ok(fil && /background: var\(--txt\)/.test(fil.decl));
+  // nenhum raio fixo entre 8 e 22px: usam --r-s/--r-m/--r-l, que cada estilo de tema muda
+  const ruins = [];
+  R.forEach((r) => { for (const m of r.decl.matchAll(/border-radius:\s*([^;]+)/g)) for (const n of m[1].matchAll(/(\d+)px/g)) if (+n[1] >= 8 && +n[1] <= 22) ruins.push(r.sel + ' ' + m[1]); });
+  assert.deepEqual(ruins, []);
+});
