@@ -241,13 +241,13 @@
   async function aplicarDecisao(dec, r) {
     if (dec === 'nada') { E.statusSync = 'salvo na nuvem'; return; }
     if (dec === 'base') { E.baseRemota = r.atualizado_em; E.pendente = false; gravarSync(); E.statusSync = 'salvo na nuvem'; return; }
-    if (dec === 'enviar') { await enviar(true); return; }
+    if (dec === 'enviar') { await enviarAgora(true); return; }
     if (dec === 'baixarComCopia') { guardarCopia(E.dados, 'deste aparelho antes de baixar da nuvem'); usarRemoto(r); return; }
     if (dec === 'baixar') { usarRemoto(r); return; }
     if (dec === 'perguntar') {
       const qual = await qualVersao(r);
       if (qual === '') { E.statusSync = 'não salvou: escolha qual versão fica'; return; }
-      if (qual === 'local') { guardarCopia(r.dados, 'da nuvem, trocada pela deste aparelho'); await enviar(true); }
+      if (qual === 'local') { guardarCopia(r.dados, 'da nuvem, trocada pela deste aparelho'); await enviarAgora(true); }
       else { guardarCopia(E.dados, 'deste aparelho, trocada pela da nuvem'); usarRemoto(r); }
     }
   }
@@ -273,9 +273,12 @@
     if (!E.supa || !E.usuario) return;
     E.statusSync = 'salvando…'; renderSync();
     clearTimeout(timerEnvio);
-    timerEnvio = setTimeout(() => enviar(false), 1200);
+    timerEnvio = setTimeout(() => { timerEnvio = null; enviar(false); }, 1200);
   }
-  async function enviar(forcar) {
+  // um envio por vez (timer, volta ao app e saída do app podem pedir juntos)
+  let filaEnvio = Promise.resolve();
+  function enviar(forcar) { const p = filaEnvio.then(() => enviarAgora(forcar)); filaEnvio = p.catch(() => {}); return p; }
+  async function enviarAgora(forcar) {
     if (!E.supa || !E.usuario) return;
     try {
       if (!forcar) {
@@ -1968,7 +1971,7 @@
     if (ev.target.id === 'arqJson' && ev.target.files[0]) restaurarBackup(ev.target.files[0]);
   });
   document.addEventListener('visibilitychange', () => {
-    if (document.visibilityState !== 'visible') return;
+    if (document.visibilityState !== 'visible') { if (timerEnvio && E.pendente) { clearTimeout(timerEnvio); timerEnvio = null; enviar(false); } return; }   // saindo do app: sobe já o que falta
     conferirDia();
     if (E.usuario) { if (E.pendente) enviar(false); else sincronizar(false); }   // falta subir: sobe (conferindo a nuvem antes)
     checarVersao();
