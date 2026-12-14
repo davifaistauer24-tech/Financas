@@ -1426,6 +1426,10 @@ html[data-estilo=bolha] .hero { box-shadow: 0 24px 40px -22px var(--acento); }
 .pg-sr { display: flex; gap: 10px; align-items: center; cursor: pointer; }
 .pg-sr input { width: 20px; height: 20px; flex: none; accent-color: var(--acento); }
 .pg-sr .d { min-width: 0; }
+.ng-cx button.on { background: var(--acento); color: var(--acento-txt); }
+.ng-cxq { margin-top: 6px; }
+.ng-info.ruim { color: var(--ruim); }
+.ed-cx { display: grid; gap: 8px; padding: 12px 14px; border-radius: 16px; background: var(--campo); }
 .es-curva { width: 100%; height: 74px; display: block; background: var(--campo); border-radius: 11px; }
 .es-nat { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; } .es-nc { position: relative; display: grid; gap: 2px; padding: 12px 12px 12px 18px; border-radius: 13px; background: var(--campo); animation: exEntra .4s both; overflow: hidden; } .es-nc > i { position: absolute; left: 0; top: 0; bottom: 0; width: 6px; } .es-nc span { font-size: 12.5px; color: var(--sub); font-weight: 700; } .es-nc b { font-size: 21px; letter-spacing: -.02em; } .es-nc small { color: var(--sub); font-size: 12px; }
 .es-pc .vr-fb .pl { opacity: .9; } .es-pc { height: 140px; }
@@ -1700,7 +1704,7 @@ header.topo { background: transparent; -webkit-mask-image: linear-gradient(#000 
 <dialog id="dlg"></dialog>
 <script>
 window.addEventListener('DOMContentLoaded', function () {
-window.VERSAO_APP = 'v0.35 · 14/12 01:05';
+window.VERSAO_APP = 'v0.36 · 14/12 01:09';
 // Ferramentas comuns dos gráficos do app: curva suave, linha vertical que segue o mouse/dedo com os valores,
 // dica flutuante (data-tip) e animações de entrada. Sem dependência do resto do app.
 (function (root) {
@@ -6766,6 +6770,22 @@ window.VERSAO_APP = 'v0.35 · 14/12 01:05';
     if (novos.length) ordenaGastos(dados);
     return novos.length;
   }
+  // Gasto já lançado que foi pago com a caixinha (v0.36): a parte da caixinha leva "caixinha: <nome>", o resto vira uma linha normal,
+  // e entra o "Resgate: <nome>" no mesmo dia, igual ao Novo gasto "Da caixinha". Devolve o valor que saiu da caixinha (0 = nada feito).
+  function pagarComCaixinha(dados, idx, nome, valorCx) {
+    const g = dados.gastos[idx]; if (!g || !nome) return 0;
+    const total = +g.valor || 0; if (!(total > 0)) return 0;
+    const vCx = r2(Math.min(Math.abs(+valorCx || 0), total)); if (!(vCx > 0)) return 0;
+    const pagou = caixinhaQuePagou(g.obs);
+    if (pagou && chave(pagou) !== chave(nome)) return 0;
+    const obsSem = String(g.obs || '').replace(/(^|;\s*)caixinha:[^;\r\n]*/i, '').replace(/^\s*;\s*/, '').trim();
+    const resto = r2(total - vCx);
+    if (resto >= 0.01) dados.gastos.push({ ...g, valor: resto, obs: obsSem });
+    g.valor = vCx; g.obs = 'caixinha: ' + nome + (obsSem ? '; ' + obsSem : '');
+    dados.gastos.push({ data: g.data, desc: 'Resgate: ' + nome, valor: -vCx, precisava: '—', forma: 'Reserva', obs: 'cobre: ' + String(g.desc || '').trim(), idCartao: '' });
+    ordenaGastos(dados);
+    return vCx;
+  }
   function marcarPagoPorCaixinha(dados, idxGasto, nome) {
     const g = dados.gastos[idxGasto]; if (!g) return false;
     const obs = String(g.obs || '').trim();
@@ -6776,7 +6796,7 @@ window.VERSAO_APP = 'v0.35 · 14/12 01:05';
   const api = { carregar, opcoes, T_RES, T_CONS, T_SALDO, D_NAO, D_IGUAL, D_PCT, D_FIXO, HOR, DIAS_VELHO, CLASSES_CV, rotuloMes, rs, rs2, pctTexto, tempoTexto, delaTexto, delaCodigo, tipoNormal, caixinhaDoTexto, dataTransferida,
     salvarSaldo, conferirSaldo, salvarMeta, salvarTipo, salvarEmergencia, salvarSoMinha, salvarTaxa, salvarDela, salvarCustoVida, salvarVisual, definirOpcao, definirRendimento, definirTaxa, definirAlvo,
     definirVisaoConsumo, definirPeriodoGastos, guardarAvulso, moverSaldo, adiantarMeu, salvarDelaMes, apagarDelaMes, adicionarSaida, removerSaida, mover, salvarPct, situacaoNome, criar, renomear,
-    desativar, sincronizarAportes, gastoDaCaixinha, sugestoesPagosPorCaixinha, marcarPagoPorCaixinha, gastosSemResgate, lancarResgates, caixinhaQuePagou, somaMes };
+    desativar, sincronizarAportes, gastoDaCaixinha, sugestoesPagosPorCaixinha, marcarPagoPorCaixinha, gastosSemResgate, lancarResgates, pagarComCaixinha, caixinhaQuePagou, somaMes };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.Caixinhas = api;
 })(typeof window !== 'undefined' ? window : globalThis);
@@ -11569,7 +11589,8 @@ window.VERSAO_APP = 'v0.35 · 14/12 01:05';
       <div class="ng-sug" id="ngSug" hidden></div><div class="ng-info" id="ngGrupo"></div>
       <div class="lado"><label>Valor (R$)<input name="valor" inputmode="decimal"></label>
         <label id="ngParcL" hidden>Parcelas<select name="parcelas">${Array.from({ length: 47 }, (_, i) => `<option value="${i + 2}">${i + 2}x</option>`).join('')}</select></label></div>
-      <label id="ngCxL" hidden>Quanto saiu da caixinha (vazio = tudo)<input name="saiuCx" inputmode="decimal"></label>
+      ${cxs.length ? `<div id="ngCxB"><div class="ng-cap">Pago com caixinha?</div><div class="seg-dir ng-cx"><button type="button" data-cxsel="">Não</button>${cxs.map((t) => `<button type="button" data-cxsel="${esc(t)}">${esc(t.slice(X.PREF_CX.length))}</button>`).join('')}</div></div>` : ''}
+      <div id="ngCxL" hidden><label>Quanto saiu da caixinha<input name="saiuCx" inputmode="decimal"></label><div class="seg ng-cxq"><button type="button" class="btn peq" data-cxtudo>Tudo</button></div><div class="ng-info" id="ngCxInfo"></div></div>
       <label id="ngRestoL" class="ng-check" hidden><input type="checkbox" name="restoDevolvem">O resto é de alguém que vai devolver (ou já devolveu)</label>
       <div id="ngAcerto" hidden><div class="lado"><label><span id="ngQuemT">Quem te deve</span><input name="quem" list="ngPessoas"></label><label><span id="ngParteT">Parte dela</span><input name="parte" inputmode="decimal"></label></div>
         <label id="ngPagouL">Já te pagou em (vazio = ainda não)<input name="pagouEm" type="date"></label></div>
@@ -11587,6 +11608,7 @@ window.VERSAO_APP = 'v0.35 · 14/12 01:05';
       const inv = st.prec === 'Inv';
       d.querySelectorAll('[data-prec]').forEach((b) => b.classList.toggle('pri', b.dataset.prec === st.prec));
       d.querySelectorAll('[data-forma]').forEach((b) => { b.classList.toggle('pri', !inv && b.dataset.forma === st.forma); b.disabled = inv || el('tipo').value === T.DEVO; });
+      d.querySelectorAll('[data-cxsel]').forEach((b) => { const t = el('tipo').value; b.classList.toggle('on', b.dataset.cxsel === '' ? !t.startsWith(X.PREF_CX) : b.dataset.cxsel === t); });
     }
     function campos() {
       const t = el('tipo').value, cx = t.startsWith(X.PREF_CX), v = X.lerValor(el('valor').value), s = el('saiuCx').value.trim();
@@ -11598,6 +11620,13 @@ window.VERSAO_APP = 'v0.35 · 14/12 01:05';
       q('#ngPagouL').hidden = t === T.DEVO;
       q('#ngQuemT').textContent = t === T.DEVO ? 'Quem pagou' : 'Quem te deve';
       q('#ngParteT').textContent = t === T.DEVO ? 'Sua parte' : 'Parte dela';
+      const rs = (x) => 'R$ ' + x.toFixed(2).replace('.', ',');
+      if (cx) {                                     // v0.36: deixa claro quanto sai da caixinha e quanto é compra normal
+        const vc = s === '' ? v : X.lerValor(s), nm = t.slice(X.PREF_CX.length);
+        el('saiuCx').placeholder = v > 0 ? 'tudo: ' + v.toFixed(2).replace('.', ',') : 'tudo';
+        q('#ngCxInfo').textContent = !(v > 0) ? 'Digite o valor da compra.' : !(vc > 0 && vc <= v + 0.004) ? 'Digite entre 0,01 e ' + v.toFixed(2).replace('.', ',') + '.'
+          : 'Sai ' + rs(Math.min(vc, v)) + ' da caixinha ' + nm + (v - vc >= 0.01 ? ' · ' + rs(v - vc) + ' é compra normal' : ' · paga inteira pela caixinha');
+      }
       const sug = cx ? v - X.lerValor(s) : t === T.DIVIDIDO ? v / 2 : v;
       el('parte').placeholder = isFinite(sug) && sug > 0 ? sug.toFixed(2).replace('.', ',') : '';
     }
@@ -11675,6 +11704,8 @@ window.VERSAO_APP = 'v0.35 · 14/12 01:05';
       if (b.dataset.sug !== undefined) aplicar(lista[+b.dataset.sug]);
       else if (b.dataset.prec) { st.prec = b.dataset.prec; st.auto = false; q('#ngDica').textContent = ''; pintar(); }
       else if (b.dataset.forma) { st.forma = b.dataset.forma; pintar(); }
+      else if (b.dataset.cxsel !== undefined) { const t = el('tipo').value; if (b.dataset.cxsel) el('tipo').value = b.dataset.cxsel; else if (t.startsWith(X.PREF_CX)) el('tipo').value = T.VISTA; el('saiuCx').value = ''; tipoMudou(); }
+      else if (b.dataset.cxtudo !== undefined) { el('saiuCx').value = ''; campos(); }
       else if (b.dataset.dia !== undefined) {
         const n = +b.dataset.dia, atual = el('data').value || E.hoje;
         el('data').value = n === 0 ? E.hoje : new Date(Date.parse(atual) + n * 86400000).toISOString().slice(0, 10);
@@ -14342,6 +14373,7 @@ window.VERSAO_APP = 'v0.35 · 14/12 01:05';
       <label>Forma de pagamento<select name="forma">${formasEd(g.forma).map((f) => `<option${f === (g.forma || 'Dinheiro') ? ' selected' : ''}>${f}</option>`).join('')}</select></label>
       <label>Precisava?<select name="precisava"><option value=""${!g.precisava ? ' selected' : ''}>— (não se aplica / pendente)</option><option${g.precisava === 'Sim' ? ' selected' : ''}>Sim</option><option${g.precisava === 'Não' ? ' selected' : ''}>Não</option></select></label>
       <label>Observações<textarea name="obs" rows="2">${esc(g.obs)}</textarea></label>
+      ${blocoCaixinhaGasto(i, g)}
       <div class="botoes"><button type="button" class="btn perigo" id="btApagar">Apagar</button><button type="button" class="btn" id="btCancelar">Cancelar</button><button class="btn pri" value="ok">Salvar</button></div></form>`;
     d.showModal();
     $('#btCancelar', d).onclick = () => d.close();
@@ -14352,10 +14384,29 @@ window.VERSAO_APP = 'v0.35 · 14/12 01:05';
       const valor = lerNum(f.get('valor'));
       if (!isFinite(valor)) { alert('Valor inválido'); return; }
       const item = { data: f.get('data'), desc: String(f.get('desc')).trim(), valor, precisava: f.get('precisava'), forma: f.get('forma'), obs: String(f.get('obs') || ''), idCartao: g.idCartao || '' };
+      const cxNome = String(f.get('cxNome') || ''), cxV = String(f.get('cxValor') || '').trim(), vCx = cxV === '' ? valor : lerNum(cxV);
+      if (cxNome && !(vCx > 0 && vCx <= valor + 0.004)) { alert('Quanto saiu da caixinha: entre 0,01 e ' + String(valor).replace('.', ',') + '.'); return; }
       E.dados.gastos[i] = item;
       E.dados.gastos.sort((a, c) => (a.data || '').localeCompare(c.data || ''));
+      if (cxNome) Caixinhas.pagarComCaixinha(E.dados, E.dados.gastos.indexOf(item), cxNome, vCx);
       d.close(); mudou();
     };
+  }
+  // v0.36: no Editar gasto, mostra se ele saiu da caixinha e deixa marcar "pago pela caixinha" (lança o resgate ao salvar)
+  function blocoCaixinhaGasto(i, g) {
+    if (!(+g.valor > 0) || Motor.tipoMovimento(g.forma, +g.valor) !== 'Consumo') return '';
+    const nomes = (E.dados.caixinhas || []).filter((c) => c.ativa !== false && String(c.nome || '').trim()).map((c) => String(c.nome).trim());
+    if (!nomes.length) return '';
+    const pagou = Caixinhas.caixinhaQuePagou(g.obs), v = brl2(+g.valor);
+    if (pagou) {
+      const sem = Caixinhas.gastosSemResgate(E.dados, E.hoje, Motor.tipoMovimento, pagou).marcados.includes(i);
+      if (!sem) return `<div class="ng-info">Pago pela caixinha ${esc(pagou)}: o resgate já está lançado.</div>`;
+      const nm = nomes.find((n) => n.toLowerCase() === pagou.toLowerCase()) || pagou;
+      return `<div class="ed-cx"><div class="ng-cap">Pago com caixinha</div><div class="ng-info ruim">Marcado como da caixinha ${esc(nm)}, mas sem resgate: o saldo dela não desconta.</div>
+        <input type="hidden" name="cxNome" value="${esc(nm)}"><label>Quanto saiu da caixinha<input name="cxValor" inputmode="decimal" placeholder="tudo: ${v}"></label><div class="det">Ao salvar, lança o resgate.</div></div>`;
+    }
+    return `<div class="ed-cx"><div class="ng-cap">Pago com caixinha?</div><div class="lado"><label>Caixinha<select name="cxNome"><option value="">Não</option>${nomes.map((n) => `<option>${esc(n)}</option>`).join('')}</select></label>
+      <label>Quanto saiu dela<input name="cxValor" inputmode="decimal" placeholder="tudo: ${v}"></label></div><div class="det">Ao salvar, lança o resgate e o gasto sai dos seus gastos do mês.</div></div>`;
   }
   function abrirRenda(i) {
     const novo = i === undefined || i === null;

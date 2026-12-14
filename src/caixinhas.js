@@ -730,6 +730,22 @@
     if (novos.length) ordenaGastos(dados);
     return novos.length;
   }
+  // Gasto já lançado que foi pago com a caixinha (v0.36): a parte da caixinha leva "caixinha: <nome>", o resto vira uma linha normal,
+  // e entra o "Resgate: <nome>" no mesmo dia, igual ao Novo gasto "Da caixinha". Devolve o valor que saiu da caixinha (0 = nada feito).
+  function pagarComCaixinha(dados, idx, nome, valorCx) {
+    const g = dados.gastos[idx]; if (!g || !nome) return 0;
+    const total = +g.valor || 0; if (!(total > 0)) return 0;
+    const vCx = r2(Math.min(Math.abs(+valorCx || 0), total)); if (!(vCx > 0)) return 0;
+    const pagou = caixinhaQuePagou(g.obs);
+    if (pagou && chave(pagou) !== chave(nome)) return 0;
+    const obsSem = String(g.obs || '').replace(/(^|;\s*)caixinha:[^;\r\n]*/i, '').replace(/^\s*;\s*/, '').trim();
+    const resto = r2(total - vCx);
+    if (resto >= 0.01) dados.gastos.push({ ...g, valor: resto, obs: obsSem });
+    g.valor = vCx; g.obs = 'caixinha: ' + nome + (obsSem ? '; ' + obsSem : '');
+    dados.gastos.push({ data: g.data, desc: 'Resgate: ' + nome, valor: -vCx, precisava: '—', forma: 'Reserva', obs: 'cobre: ' + String(g.desc || '').trim(), idCartao: '' });
+    ordenaGastos(dados);
+    return vCx;
+  }
   function marcarPagoPorCaixinha(dados, idxGasto, nome) {
     const g = dados.gastos[idxGasto]; if (!g) return false;
     const obs = String(g.obs || '').trim();
@@ -740,7 +756,7 @@
   const api = { carregar, opcoes, T_RES, T_CONS, T_SALDO, D_NAO, D_IGUAL, D_PCT, D_FIXO, HOR, DIAS_VELHO, CLASSES_CV, rotuloMes, rs, rs2, pctTexto, tempoTexto, delaTexto, delaCodigo, tipoNormal, caixinhaDoTexto, dataTransferida,
     salvarSaldo, conferirSaldo, salvarMeta, salvarTipo, salvarEmergencia, salvarSoMinha, salvarTaxa, salvarDela, salvarCustoVida, salvarVisual, definirOpcao, definirRendimento, definirTaxa, definirAlvo,
     definirVisaoConsumo, definirPeriodoGastos, guardarAvulso, moverSaldo, adiantarMeu, salvarDelaMes, apagarDelaMes, adicionarSaida, removerSaida, mover, salvarPct, situacaoNome, criar, renomear,
-    desativar, sincronizarAportes, gastoDaCaixinha, sugestoesPagosPorCaixinha, marcarPagoPorCaixinha, gastosSemResgate, lancarResgates, caixinhaQuePagou, somaMes };
+    desativar, sincronizarAportes, gastoDaCaixinha, sugestoesPagosPorCaixinha, marcarPagoPorCaixinha, gastosSemResgate, lancarResgates, pagarComCaixinha, caixinhaQuePagou, somaMes };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.Caixinhas = api;
 })(typeof window !== 'undefined' ? window : globalThis);
