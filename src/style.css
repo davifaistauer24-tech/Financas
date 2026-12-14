@@ -1737,3 +1737,4 @@ dialog.perg { z-index: 10; }
 /* v0.49 · número de pendências no Mais */
 nav.abas button .ic { position: relative; }
 nav.abas .nb { position: absolute; top: -2px; right: 8px; min-width: 17px; height: 17px; padding: 0 4px; border-radius: 999px; background: var(--aviso); color: #fff; font: 800 10.5px/17px system-ui, sans-serif; font-style: normal; text-align: center; box-shadow: 0 0 0 2px var(--card); }
+.ed-cx [hidden] { display: none !important; }
