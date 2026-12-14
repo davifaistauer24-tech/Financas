@@ -30,8 +30,8 @@
     const somaConta = r2(f.filter((x) => x.conta === 'sim').reduce((s, x) => s + x.valor, 0));
     return {
       nome: it.nome, tipo: it.tipo, temSaldo: it.temSaldo, soGuardado: !!it.soGuardado, soMinha: !!it.soMinha,
-      inicio: it.temSaldo ? { saldoDoApp: r2(it.saldo), em: it.saldoEm } : null,
-      hoje: r2(it.hoje), hojeDela: r2(it.hojeDela), somaQueConta: somaConta, rendimento: it.temSaldo ? r2(it.hoje - it.saldo - somaConta) : 0,
+      inicio: it.temSaldo ? { saldoDoApp: r2(it.saldo), em: it.saldoEm, lancadoNoDiaDepois: it.saldoDia === null || it.saldoDia === undefined ? 'sem registro (versão antiga)' : r2(it.saldoDepois || 0) } : null,
+      hoje: r2(it.hoje), hojeDela: r2(it.hojeDela), somaQueConta: somaConta, rendimento: it.temSaldo ? r2(it.hoje - it.saldo - (it.saldoDepois || 0) - somaConta) : 0,
       movimentos: f,
     };
   }

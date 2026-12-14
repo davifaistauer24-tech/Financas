@@ -113,7 +113,7 @@
       const nome = String(c.nome).trim();
       const temSaldo = typeof c.saldoApp === 'number' && /^\d{4}-\d{2}-\d{2}$/.test(c.saldoEm || '');
       return {
-        idx, nome, chave: chave(nome), criada: c.criada || '', temSaldo, saldo: temSaldo ? c.saldoApp : 0, saldoEm: temSaldo ? c.saldoEm : '', obs: c.obsSaldo || '',
+        idx, nome, chave: chave(nome), criada: c.criada || '', temSaldo, saldo: temSaldo ? c.saldoApp : 0, saldoEm: temSaldo ? c.saldoEm : '', obs: c.obsSaldo || '', saldoDia: temSaldo && typeof c.saldoDia === 'number' ? c.saldoDia : null,
         soGuardado: false, ultGuardar: '', meta: typeof c.meta === 'number' && c.meta > 0 ? c.meta : 0, metaAte: c.metaAte || '', tipo: tipoNormal(c.tipo), proj: c.proj || '',
         temTaxa: typeof c.taxa === 'number', taxaCx: typeof c.taxa === 'number' ? c.taxa : 0, delaModo: delaCodigo(c.delaModo), delaValor: typeof c.delaValor === 'number' ? c.delaValor : 0,
         delaDesde: c.delaDesde || '', temDif: typeof c.dif === 'number', dif: typeof c.dif === 'number' ? c.dif : 0, emerg: String(c.emerg || '').trim().toLowerCase() === 'sim',
@@ -221,6 +221,10 @@
       for (let j = 0; j <= HIST_MAX; j++) { it.hist[j] = 0; it.histDela[j] = 0; it.histOk[j] = false; it.entrou[j] = 0; it.saiu[j] = 0; }
       const temAporte = new Array(HOR + 1).fill(false);
       const saldoEmN = it.temSaldo ? dn(it.saldoEm) : 0;
+      // v0.55: o que entrou no dia do saldo depois de digitado (saldoDia = soma do dia quando foi salvo) também conta
+      const doDia = () => r2(fl.reduce((a, f) => a + (f.dn === saldoEmN ? f.v : 0), 0));
+      const base0 = it.temSaldo && it.saldoDia !== null && !it.soGuardado ? it.saldo + r2(doDia() - it.saldoDia) : it.saldo;
+      it.saldoDepois = r2(base0 - it.saldo);
 
       // 1. lançamentos por mês (competência) e o que entrou e saiu (pela data real)
       fl.forEach((f) => {
@@ -238,7 +242,7 @@
       // saldo numa data (a partir do "Saldo em"): lançamentos depois dele em ordem de data; só o positivo rende
       const saldoNaData = (tFim) => {
         const l = fl.filter((f) => f.dn > saldoEmN && f.dn <= tFim).map((f) => ({ d: f.dn, v: f.v })).sort((a, b) => a.d - b.d);
-        let b = it.saldo, tAnt = saldoEmN;
+        let b = base0, tAnt = saldoEmN;
         l.forEach((x) => { b = cresce(b, x.d - tAnt) + x.v; tAnt = x.d; });
         return cresce(b, tFim - tAnt);
       };
@@ -259,7 +263,7 @@
           let s;
           if (t >= saldoEmN) s = saldoNaData(t);
           else {
-            s = it.saldo;
+            s = base0;
             fl.forEach((f) => { if (f.dn > t && f.dn <= saldoEmN) s -= f.v * fator(saldoEmN - f.dn); });
             if (s > 0) s = s / fator(saldoEmN - t);
           }
@@ -458,7 +462,7 @@
     S.contarLancamentos = (it) => (mov[it.chave] || []).length;
     // Guardado (Saldo) sem o rendimento estimado: saldo do app + guardar/tirar depois dele até hoje
     S.saldoSemRendimento = (it) => {
-      let s = it.temSaldo ? it.saldo : 0; const d0 = it.temSaldo ? it.saldoEm : '';
+      let s = it.temSaldo ? it.saldo + (it.saldoDepois || 0) : 0; const d0 = it.temSaldo ? it.saldoEm : '';
       (mov[it.chave] || []).forEach((m) => { if (m.d > d0 && m.d <= hoje) s += m.v; });
       return s;
     };
@@ -486,6 +490,7 @@
       if (rend >= 0.01) (S.dados.ganhos = S.dados.ganhos || []).push({ data: S.hoje, desc: 'Rendimento: ' + it.nome, valor: rend, obs: 'caixinha de Saldo (atualizou o saldo)' });
     }
     c.saldoApp = r2(valor); c.saldoEm = S.hoje; c.obsSaldo = obs || '';
+    const hn = dn(S.hoje); c.saldoDia = r2((it.fluxos || []).reduce((a, f) => a + (f.dn === hn ? f.v : 0), 0));   // o que já estava lançado hoje: o resto do dia conta depois
     c.dif = dif === undefined || dif === null ? null : r2(dif);
     return { rendimento: rend };
   }
@@ -525,7 +530,7 @@
     const v = r2(valor), dados = S.dados;
     dados.caixinhasSaldo = dados.caixinhasSaldo || [];
     dados.caixinhasSaldo.push({ data: S.hoje, caixinha: it.nome, valor: v, obs: v > 0 ? 'guardou' : 'tirou' });
-    if (it.temSaldo && !it.soGuardado && it.saldoEm >= S.hoje) cadastro(S, it).saldoApp = r2(it.saldo + v);   // saldo do app digitado hoje: o guardar/tirar de hoje já muda o que o app mostra
+    if (it.temSaldo && !it.soGuardado && it.saldoDia === null && it.saldoEm >= S.hoje) cadastro(S, it).saldoApp = r2(it.saldo + v);   // saldo do app digitado hoje: o guardar/tirar de hoje já muda o que o app mostra
     return true;
   }
   const linhasAporte = (S, nome, mesK) => {
@@ -731,16 +736,21 @@
           .sort((a, b) => Math.abs(dn(a.data) - d) - Math.abs(dn(b.data) - d))[0];
         if (y) { y.cx = nomeCadastro(dados, ch); R.marcados++; }
       }
-      if (y) casar(r, y); else { r.obs = tirarCobre(r.obs); R.soltos++; }
+      if (y) casar(r, y);                                            // sem o gasto ainda: o "cobre:" fica e o resgate conta como resgate;
+                                                                     // quando o gasto for marcado (ou voltar), a próxima abertura junta os dois
     });
     // 3. 1ª vez: resgates sem "cobre:" que cobriam gasto marcado (pelo valor; senão, gastos que somam até o valor dele)
     if (!dados.cxCampo) {
-      resgates.forEach((r) => {
-        if (fora.has(r) || eraCobre.has(r)) return;
+      const livres = () => resgates.filter((r) => !fora.has(r) && !eraCobre.has(r));
+      // primeiro os pares de valor exato (o resgate do dia da compra), em todos os resgates; só depois a soma de vários gastos.
+      // Antes, um resgate maior e mais antigo pegava o gasto do par exato que vinha depois (v0.55: Woking 78,90 de 16/06)
+      livres().forEach((r) => {
+        const exato = pagosDe(caixinhaDoTexto(r.desc), dn(r.data)).find((z) => Math.abs(+z.valor + (+r.valor)) < 0.01);
+        if (exato) casar(r, exato);
+      });
+      livres().forEach((r) => {
         const ch = caixinhaDoTexto(r.desc), d = dn(r.data), l = pagosDe(ch, d);
         if (!l.length) return;
-        const exato = l.find((z) => Math.abs(+z.valor + (+r.valor)) < 0.01);
-        if (exato) { casar(r, exato); return; }
         let falta = -(+r.valor);
         for (const y of l) { if (+y.valor <= falta + 0.004) { usado.add(y); falta = r2(falta - +y.valor); } if (falta < 0.01) break; }
         if (falta < 0.01) { fora.add(r); R.resgates++; } else if (falta < -(+r.valor) - 0.004) { r.valor = -falta; R.soltos++; }

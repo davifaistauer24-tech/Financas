@@ -903,7 +903,9 @@
         if (/^\d{4}-\d{2}-\d{2}$/.test(x.data || '') && +x.valor > 0 && chaveTxt(caixinhaQuePagou(x)) === ch && tipoMovimento(x.forma, +x.valor) === 'Consumo') movs.push({ data: x.data, v: -x.valor });
       });
       (dados.caixinhasSaldo || []).forEach((x) => { if (chaveTxt(x.caixinha) === ch && +x.valor) movs.push({ data: x.data, v: +x.valor }); });
-      movs.forEach((m) => { if (m.data > d0 && m.data <= hoje) s += m.v; });
+      let dia = 0;
+      movs.forEach((m) => { if (m.data > d0 && m.data <= hoje) s += m.v; else if (m.data === d0) dia += m.v; });
+      if (temApp && typeof c.saldoDia === 'number') s += Math.round((dia - c.saldoDia) * 100) / 100;   // v0.55: lançado no dia do saldo depois de digitado
       total += s; nomes.push(c.nome);
     });
     return { total, nomes };
