@@ -150,8 +150,18 @@
     };
   }
 
+  // Itens de um destino (Parcelas, Caixinhas...) para abrir em faixas na 4ª coluna: os 3 maiores + "Outros".
+  // Só abre se os itens forem todos positivos e somarem o valor do bloco (senão a faixa não fecharia).
+  function abertura(F, nome, v) {
+    const d = F.itens[nome]; if (!d || !(v > 0.005)) return [];
+    let soma = 0, neg = false; Object.keys(d).forEach((k) => { soma += d[k]; if (d[k] < -0.005) neg = true; });
+    if (neg || Math.abs(soma - v) > 0.5) return [];
+    return maiores(d, 3, 'Outros', v);
+  }
+
   // Layout das 4 colunas (porte do Desenhar, sem o modo "centralizado"): devolve blocos e faixas em coordenadas do desenho
-  function layout(F, W, H) {
+  // abrir: nome de um destino (fora o Livre) para abrir também em faixas na 4ª coluna, abaixo dos grupos do Livre (só no app)
+  function layout(F, W, H, abrir) {
     const rot = 28, GAP = rot + 2, nW = 12, yTop = rot, yBot = H;
     const fontes = F.fontes.map((x) => ({ ...x })), dest = F.destinos.filter((x) => x.v > 0.005), grupos = F.grupos;
     let iSob = -1;
@@ -162,15 +172,17 @@
     if (iSob >= 0) { sobra = fontes[iSob]; fontes.splice(iSob, 1); }
     const sobV = sobra ? sobra.v : 0, totMeio = F.total - sobV, unica = fontes.length === 1;
     const nF = fontes.length, nD = dest.length, nG = grupos.length;
+    const dAb = abrir && abrir !== F.destinos[0].nome ? dest.find((x) => x.nome === abrir) : null, sub = dAb ? abertura(F, dAb.nome, dAb.v) : [], nS = sub.length;
     let sc = (H - rot - (nF - 1) * GAP) / Math.max(totMeio, 0.01);
     const mn = (c) => { if (c < sc) sc = c; };
     mn((H - rot - (nD - 1) * GAP) / F.total);
     if (sobra) mn((H - rot - GAP) / F.total);
     if (nG > 0 && dVal1 > 0) mn((H - rot - (nG - 1) * GAP) / dVal1);
+    if (nS) mn((H - rot - (nG + nS - 1) * GAP) / ((nG && dVal1 > 0 ? dVal1 : 0) + dAb.v));
     if (sc <= 0) sc = 0.0001;
     const estreito = W < 520;                       // celular: a 3ª coluna sobe para sobrar largura aos rótulos da 4ª
     const xc = unica ? [0, 0, (estreito ? 0.42 : 0.45) * (W - nW), W - nW] : [0, (estreito ? 0.27 : 0.3) * (W - nW), (estreito ? 0.52 : 0.6) * (W - nW), W - nW];
-    const out = { sc, rot, nW, xc, fontes: [], meio: null, sobra: null, dest: [], grupos: [], faixas: [], unica };
+    const out = { sc, rot, nW, xc, fontes: [], meio: null, sobra: null, dest: [], grupos: [], faixas: [], unica, sub: [], aberto: nS ? dAb.nome : '' };
     let y = yTop;
     fontes.forEach((x) => { out.fontes.push({ ...x, y, h: Math.max(2, x.v * sc) }); y += Math.max(2, x.v * sc) + GAP; });
     let rY = yTop; const rH = Math.max(2, totMeio * sc);
@@ -202,6 +214,14 @@
     });
     if (sobra) out.faixas.push({ de: 'f', nome: sobra.nome, cor: 'naousado', x1: xc[1] + nW, y1: out.sobra.y, x2: xc[2], y2: dy[0].y, h: sobV * sc });
     if (nG > 0 && dVal1 > 0.005) { let o = 0; gy.forEach((g) => { out.faixas.push({ de: 'g', nome: g.nome, cor: g.livre ? 'naousado' : 'consumo', x1: xc[2] + nW, y1: dy[0].y + o, x2: xc[3], y2: g.y, h: g.v * sc }); o += g.v * sc; }); }
+    if (nS) {
+      // itens do destino aberto: começam na altura do bloco dele (ou logo abaixo dos grupos do Livre) e nunca passam do fundo
+      const dd = dy.find((x) => x.nome === dAb.nome), fimG = nG && dVal1 > 0.005 ? gy[nG - 1].y + gy[nG - 1].h + GAP : yTop;
+      const hS = sub.reduce((a, x) => a + Math.max(2, x.v * sc), 0) + (nS - 1) * GAP;
+      let ys = Math.max(dd.y, fimG); if (ys + hS > yBot) ys = Math.max(fimG, yBot - hS);
+      let o = 0;
+      sub.forEach((x) => { const h = Math.max(2, x.v * sc); out.sub.push({ ...x, cor: dd.cor, de: dd.nome, y: ys, h }); out.faixas.push({ de: 'd', nome: dd.nome, cor: dd.cor, x1: xc[2] + nW, y1: dd.y + o, x2: xc[3], y2: ys, h: x.v * sc }); o += x.v * sc; ys += h + GAP; });
+    }
     return out;
   }
 
@@ -212,7 +232,7 @@
     return { titulo, linhas: l.slice(0, 8), mais: l.length > 8 ? { n: l.length - 8, v: l.slice(8).reduce((s, x) => s + x[1], 0) } : null, total: l.reduce((s, x) => s + x[1], 0) };
   }
 
-  const api = { calcular, layout, dicaDe, maiores };
+  const api = { calcular, layout, dicaDe, maiores, abertura };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.Fluxo = api;
 })(typeof window !== 'undefined' ? window : globalThis);

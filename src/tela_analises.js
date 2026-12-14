@@ -159,7 +159,7 @@
     consumo: 'var(--gasto)', ref: 'var(--ref)', assin: 'var(--assin)', cxp: 'color-mix(in srgb,var(--caixinha) 55%,var(--card))', invp: 'color-mix(in srgb,var(--bom) 55%,var(--card))', ajm: 'color-mix(in srgb,var(--ruim) 50%,var(--sub))' };
   function fluxoSvg(C, F, W) {
     const esc = C.esc, brl = C.brl, H = Math.round(Math.max(330, Math.min(480, W * 0.62)));
-    const L = Fx().layout(F, W, H - 26), nW = L.nW, tot = F.total, miolo = L.meio;
+    const sel = est.fluxoSel || '', L = Fx().layout(F, W, H - 26, sel.slice(0, 2) === 'd:' ? sel.slice(2) : ''), nW = L.nW, tot = F.total, miolo = L.meio;
     const cor = (c) => COR[c] || c || 'var(--acento)';
     const trunc = (s, n) => (s.length > n ? s.slice(0, n - 1) + '…' : s);
     const pequeno = false, est_ = W < 520, ncol = (f) => Math.max(8, Math.floor(f / 5.6));
@@ -179,6 +179,8 @@
     if (L.sobra) s += bloco(L.xc[1], L.sobra.y, L.sobra.h, 'naousado', 'f', L.sobra.nome) + rot(L.xc[1], L.sobra.y, L.sobra.nome, L.sobra.v, tot, false, ncol(W * (est_ ? 0.25 : 0.3) - 6));
     L.dest.forEach((d) => { s += bloco(L.xc[2], d.y, d.h, d.cor, 'd', d.nome) + rot(L.xc[2], d.y, d.nome, d.v, tot, false, ncol(W * (est_ ? 0.24 : 0.3))); });
     L.grupos.forEach((g) => { s += bloco(L.xc[3], g.y, g.h, g.livre ? 'naousado' : 'consumo', 'g', g.nome) + rot(L.xc[3], g.y, g.nome, g.v, F.destinos[0].v, true, ncol(W * (est_ ? 0.24 : 0.3))); });
+    const vAb = L.aberto ? (F.destinos.find((x) => x.nome === L.aberto) || {}).v : 0;
+    L.sub.forEach((g) => { s += bloco(L.xc[3], g.y, g.h, g.cor, 'd', g.de) + rot(L.xc[3], g.y, g.nome, g.v, vAb, true, ncol(W * (est_ ? 0.24 : 0.3))); });
     return s + '</svg>';
   }
   function fluxoCorpo(C, W) {
@@ -191,7 +193,7 @@
     let h = `<h2>Fluxo do dinheiro</h2>${segP}<div class="sub">${nomeP} · de onde veio e para onde foi${F.mFaltou > 0.005 ? ` · <b class="ruim">gastou ${brl(F.mFaltou)} a mais do que tinha</b>` : ''}${F.aviso ? ` · <b class="ruim">${esc(F.aviso)}</b>` : ''}</div>
       <div style="margin:4px 0"><b style="font-size:22px">${rs2(F.entrou)}</b> <small>entrou no período</small></div>${W ? fluxoSvg(C, F, W) : '<div class="ex-graf ex-fluxo" data-ex="fluxo"></div>'}`;
     if (est.fluxoSel) h += fluxoDica(C, F, est.fluxoSel);
-    else h += '<p class="det">Toque num bloco ou faixa para ver o que o compõe.</p>';
+    else h += '<p class="det">Toque num bloco ou faixa para ver o que o compõe. Parcelas, Caixinhas, Investimentos e os outros destinos também abrem em faixas.</p>';
     return h;
   }
   function fluxoDica(C, F, sel) {
