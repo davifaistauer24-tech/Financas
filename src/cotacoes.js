@@ -42,7 +42,9 @@
       const s = simbolo(C, a, false); if (!s) return;
       const x = cot[s]; if (!x) { sem.push(a.ticker); return; }
       const f = fatorMoeda(C.cambio, x.moeda); if (!(f > 0)) { sem.push(a.ticker + ' (' + x.moeda + ')'); return; }
-      a.preco = x.preco; a.moeda = x.moeda === 'GBp' || x.moeda === 'GBX' ? 'GBP' : x.moeda; a.cotEm = x.em || '';
+      // cotado em pence (GBp/GBX): guarda o preço em libras, para casar com a.moeda = 'GBP' (o definirQtd da carteira usa os dois)
+      const pence = x.moeda === 'GBp' || x.moeda === 'GBX';
+      a.preco = pence ? x.preco / 100 : x.preco; a.moeda = pence ? 'GBP' : x.moeda; a.cotEm = x.em || '';
       const q = +a.qtd || 0; a.valor = r2(q * x.preco * f); a.digitado = false; n++;
     });
     C.valor = C.ativos.reduce((t, a) => t + (+a.valor || 0), 0); C.em = hoje; C.manual = false; C.cotEm = new Date().toISOString();

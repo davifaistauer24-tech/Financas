@@ -86,7 +86,15 @@
     if (a === 'edsalvar') { const m = A.editar(D, st.ed, { ...st.ef, valor: ler(st.ef.valor) }, E.hoje); st.msg = m || 'Acerto editado.'; if (!m) st.ed = 0; m ? C.render() : C.mudou(); return true; }
     if (a === 'quitar' || a === 'perdoar' || a === 'excluir') {
       const ac = D.acertos.find((x) => String(x.id) === r); if (!ac) return true;
-      if (a === 'excluir') { root.Pergunta.confirmar('Apagar este acerto?', [ac.desc, ac.pessoa].filter(Boolean).join(' · '), 'Apagar', 'Voltar', true).then((sim) => { if (!sim) return; A.excluir(D, ac.id); st.msg = 'Acerto apagado.'; C.mudou(); }); return true; }
+      if (a === 'excluir') {
+        const L = A.ligados(D, ac.id), n = L.gastos.length + L.ganhos.length, quem = [ac.desc, ac.pessoa].filter(Boolean).join(' · ');
+        const fim = (v) => { if (!v) return; const D2 = C.E.dados, x = (D2.acertos || []).find((y) => y.id === ac.id); if (!x) { st.msg = 'O acerto não está mais na lista.'; C.render(); return; } A.excluir(D2, ac.id, v === 'tudo'); st.msg = v === 'tudo' ? 'Acerto e ' + n + ' lançamento(s) ligado(s) apagados.' : 'Acerto apagado.'; C.mudou(); };
+        if (!n) { root.Pergunta.confirmar('Apagar este acerto?', quem, 'Apagar', 'Voltar', true).then((sim) => fim(sim ? 'so' : '')); return true; }
+        root.Pergunta.escolher({ titulo: 'Apagar este acerto?', fechar: '',
+          texto: quem + '\n' + n + ' lançamento(s) foram criados por ele (reembolso, valor a mais ou perdão) e continuam nos gastos se você apagar só o acerto.',
+          botoes: [{ v: '', t: 'Voltar' }, { v: 'so', t: 'Apagar só o acerto' }, { v: 'tudo', t: 'Apagar acerto e lançamentos', tipo: 'pri perigo-pri' }] }).then(fim);
+        return true;
+      }
       if (a === 'perdoar') {
         const fl = 'R$ ' + nf.format(A.falta(ac));
         if (!confirm(ac.tipo === 'Me devem' ? 'Perdoar ' + fl + ' de ' + ac.pessoa + '?\n\nFica como perda (o gasto já está lançado) e marcado como não pago no histórico dela.' : ac.pessoa + ' disse que você não precisa pagar ' + fl + '?\n\nO valor volta como lançamento negativo hoje (o dinheiro não saiu da sua conta).')) return true;

@@ -200,8 +200,24 @@
     if (a === 'rver') { st.rSemUso = !st.rSemUso; C.render(); return true; }
     if (a === 'rnova') { const er = G.salvarRegra(D, -1, st.rChave, st.rGrupo, st.rExata); st.msg = er || 'Regra salva.'; if (!er) { st.rChave = ''; C.mudou(); } else C.render(); return true; }
     if (a === 'cnova') { const pal = String(st.cPal || '').trim(), tp = String(st.cTipo || '').trim(); if (!pal || !tp) { st.msg = 'Preencha palavra e tipo.'; C.render(); return true; } (D.carroPalavras = D.carroPalavras || []).push({ palavra: pal, tipo: tp }); st.cPal = ''; st.msg = 'Palavra adicionada.'; C.mudou(); return true; }
-    if (a === 'cdel') { D.carroPalavras.splice(+rest, 1); st.msg = 'Palavra excluída.'; C.mudou(); return true; }
-    if (a === 'rdel') { const er = G.excluirRegra(D, +rest); st.msg = er || 'Regra excluída.'; if (!er) C.mudou(); else C.render(); return true; }
+    if (a === 'cdel') {                                   // apagar pede confirmação (antes apagava no 1º toque, sem desfazer)
+      const L = D.carroPalavras || [], x = L[+rest]; if (!x) return true;
+      root.Pergunta.confirmar('Excluir a palavra "' + x.palavra + '"?', 'Tipo: ' + x.tipo + '.', 'Excluir', 'Voltar', true).then((sim) => {
+        if (!sim) return; const lst = C.E.dados.carroPalavras || [], j = lst.indexOf(x) >= 0 ? lst.indexOf(x) : lst.findIndex((y) => y && y.palavra === x.palavra && y.tipo === x.tipo);
+        if (j < 0) { st.msg = 'A palavra não está mais na lista.'; C.render(); return; }
+        lst.splice(j, 1); st.msg = 'Palavra excluída.'; C.mudou();
+      });
+      return true;
+    }
+    if (a === 'rdel') {
+      const r = (D.regrasGrupos || [])[+rest]; if (!r) { st.msg = 'A regra não está mais na tabela (feche e abra de novo).'; C.render(); return true; }
+      root.Pergunta.confirmar('Excluir a regra "' + r.chave + '"?', 'Grupo: ' + r.grupo + '.', 'Excluir', 'Voltar', true).then((sim) => {
+        if (!sim) return; const lst = C.E.dados.regrasGrupos || [], j = lst.indexOf(r) >= 0 ? lst.indexOf(r) : lst.findIndex((y) => y && y.chave === r.chave && y.grupo === r.grupo && (y.tipo || '') === (r.tipo || ''));
+        const er = j < 0 ? 'A regra não está mais na tabela (feche e abra de novo).' : G.excluirRegra(C.E.dados, j);
+        st.msg = er || 'Regra excluída.'; if (!er) C.mudou(); else C.render();
+      });
+      return true;
+    }
     return false;
   }
   function entrada(C, el) {

@@ -9,7 +9,7 @@
   const nf2 = new Intl.NumberFormat('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   const rs2 = (v) => (v < 0 ? '−R$ ' : 'R$ ') + nf2.format(Math.abs(v));
   const p1 = (x) => (x * 100).toFixed(1).replace('.', ',') + '%';
-  const ler = (s) => root.Motor.lerValor(s);
+  const ler = (s) => root.Motor.lerValor(s), lerQ = (s) => root.Motor.lerQtd(s);   // quantidade: "8.775" = 8,775 cotas
   const tinta = (t) => `background:color-mix(in srgb,var(--acento) ${Math.round(t * 100)}%,var(--card));${t > 0.6 ? 'color:var(--acento-txt)' : ''}`;
   const volta = '<a href="#" class="so-mobile" data-ir="mais">‹ Mais</a>';
   const DOW3 = ['seg', 'ter', 'qua', 'qui', 'sex', 'sáb', 'dom'];
@@ -409,13 +409,13 @@
       if (!cl) { est.cartMsg = 'Escolha ou digite a classe.'; C.render(); return true; }
       if (!existe && !Ca().definirMeta(D, cl, isFinite(mt) ? mt / 100 : 0)) { est.cartMsg = 'Meta inválida (0 a 100).'; C.render(); return true; }
       let m = '';
-      if (tk) m = Ca().novoAtivo(D, { classe: cl, ticker: tk, qtd: ler(C.$('#naQt').value), valor: ler(C.$('#naVl').value) });
+      if (tk) m = Ca().novoAtivo(D, { classe: cl, ticker: tk, qtd: lerQ(C.$('#naQt').value), valor: ler(C.$('#naVl').value) });
       est.cartMsg = m || (tk ? tk.toUpperCase() + ' adicionado em ' + cl + '. A cotação entra na próxima atualização (botão da Carteira).' : 'Classe ' + cl + ' criada.');
       C.mudou(); return true;
     }
     if (a === 'cart' && b === 'cl') { est.cartAberta[rest] = est.cartAberta[rest] === false; C.render(); return true; }
     if (a === 'cart' && b === 'comprar') {
-      const tk = C.$('#anTk').value, dt = C.$('#anDt').value, qt = ler(C.$('#anQt').value), vl = ler(C.$('#anVl').value), msg = C.$('#anMsg');
+      const tk = C.$('#anTk').value, dt = C.$('#anDt').value, qt = lerQ(C.$('#anQt').value), vl = ler(C.$('#anVl').value), msg = C.$('#anMsg');
       const er = Ca().registrarCompra(C.E.dados, { data: dt, ticker: tk, qtd: isFinite(qt) ? qt : 0, valor: vl }, C.E.hoje);
       if (er) { msg.textContent = er; msg.className = 'det ruim'; return true; }
       C.mudou(); return true;
@@ -431,7 +431,7 @@
   }
   function entrada(C, el) {
     const k = el.dataset.anin || '';
-    if (k.indexOf('qtd:') === 0) { const x = ler(el.value); if (!isFinite(x) || x < 0 || !Ca().definirQtd(C.E.dados, k.slice(4), x)) { C.render(); return true; } C.mudou(); return true; }
+    if (k.indexOf('qtd:') === 0) { const x = lerQ(el.value); if (!isFinite(x) || x < 0 || !Ca().definirQtd(C.E.dados, k.slice(4), x)) { C.render(); return true; } C.mudou(); return true; }
     if (k.indexOf('meta:') === 0) { const x = ler(el.value); if (!isFinite(x) || x < 0 || x > 100 || !Ca().definirMeta(C.E.dados, k.slice(5), x / 100)) { C.render(); return true; } C.mudou(); return true; }
     if (k.indexOf('valor:') === 0) {
       const x = ler(el.value);
