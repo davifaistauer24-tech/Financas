@@ -82,7 +82,7 @@
     if (a === 'limpar') { A.limparPlano(D); st.msg = 'Plano descartado.'; C.mudou(); return true; }
     if (a === 'aportar') {
       const l = D.carteiraPlano.linhas.find((x) => x.ticker === r); if (!l) return true;
-      const x = ler(st.q[r]); let qtd = 0, valor;
+      const x = l.preco > 0 ? root.Motor.lerQtd(st.q[r]) : ler(st.q[r]); let qtd = 0, valor;   // com preço o campo é quantidade ("8.775" = 8,775)
       if (l.preco > 0) { qtd = isFinite(x) ? x : (l.qtd || 0); valor = qtd * l.preco; } else { valor = isFinite(x) ? x : l.aporte; }
       const m = A.aportar(D, r, qtd, valor, E.hoje); if (!m) A.sincronizarGastos(D);
       if (!m && A.pendentes(D) === 0) { st.msg = 'Aporte concluído! Compras no histórico e linha "Carteira: aportes" nos Lançamentos.'; D.carteiraPlano = null; } else st.msg = m || r + ' aportado.';

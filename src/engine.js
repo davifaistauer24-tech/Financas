@@ -994,7 +994,15 @@
     return isFinite(n) ? (neg ? -n : n) : NaN;
   }
 
-  const api = { lerValor, projetarFimDoMes, modeloRitmoPrever, taxaRitmo, roundXL, chancePassarDe, calcular, cascata, tipoMovimento, ehParcela, natureza, caixinhaQuePagou, tagPlanejado, somaMes, diasNoMes, r2, mesDe };
+  // Quantidade (cotas, ações): aceita fração com ponto no formato das corretoras de fora ("8.775" = 8,775 cotas).
+  // Só com um ponto e sem vírgula o ponto é decimal; "1.234,5" e "1.234.567" seguem o lerValor.
+  function lerQtd(s) {
+    const t = String(s === undefined || s === null ? '' : s).trim().replace(/\s| /g, '');
+    if (/^-?\d*\.\d+$/.test(t)) return Number(t);
+    return lerValor(s);
+  }
+
+  const api = { lerValor, lerQtd, projetarFimDoMes, modeloRitmoPrever, taxaRitmo, roundXL, chancePassarDe, calcular, cascata, tipoMovimento, ehParcela, natureza, caixinhaQuePagou, tagPlanejado, somaMes, diasNoMes, r2, mesDe };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.Motor = api;
 })(typeof window !== 'undefined' ? window : globalThis);
