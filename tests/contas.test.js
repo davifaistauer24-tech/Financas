@@ -153,3 +153,18 @@ test('mês que vem: a sobra que chega já desconta o resto previsto do consumo d
   // os outros meses não mudam
   assert.equal(res.painel.find((l) => l.mes === '2027-02').previsto, undefined);
 });
+
+test('Investido: a meta é o % de investir das rendas do mês, pesado pelo valor (não 25% fixo)', () => {
+  const d = dadosBase({
+    renda: [{ data: '2026-12-05', desc: 'Salário', valor: 5000, situacao: 'Real', pctInvestir: 0.2 }, { data: '2026-12-20', desc: '13º salário', valor: 3000, situacao: 'Previsto', pctInvestir: 1 }],
+    gastos: [g('2026-12-10', 'Tesouro', 1000, { forma: 'Investimento', precisava: '' })],
+  });
+  const tx = Motor.calcular(d, HOJE).taxa('2026-12');
+  perto(tx.mes, 1000 / 8000);
+  perto(tx.meta, (5000 * 0.2 + 3000) / 8000);
+  perto(tx.planoPct, 0.5);
+  assert.equal(tx.metaPadrao, false);
+  const sem = Motor.calcular(dadosBase({ renda: [{ data: '2026-12-05', desc: 'Salário', valor: 5000, situacao: 'Real' }] }), HOJE).taxa('2026-12');
+  perto(sem.meta, 0.25);
+  assert.equal(sem.metaPadrao, true);
+});

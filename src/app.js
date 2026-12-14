@@ -656,13 +656,16 @@
       const L = [['investido', brl(tx.investido)]];
       if (tx.media !== null) L.push(['média ' + tx.meses + ' meses', pct(tx.media)]);
       if (mes >= mesHoje && rm.investidoPrevisto >= 0.5) L.push(['falta aportar', brl(rm.investidoPrevisto)]);
-      h += kpi('Investido', pct(tx.mes), L, tx.mes !== null && tx.mes < 0.25, '',
-        'Taxa de investimento = aportes do mês ÷ renda do mês. Meta: 25%. A barra vai até 50%.',
-        tx.mes !== null ? { v: tx.mes / 0.5, marca: 0.5, t: 'meta 25%', ruim: tx.mes < 0.25 } : null);
+      if (mes >= mesHoje && tx.planoPct !== null && tx.planoPct > (tx.mes || 0) + 0.005) L.push(['com o plano', pct(tx.planoPct)]);
+      // v0.69: meta do mês = % de investir das rendas do mês (pesado pelo valor); mês aberto não fica vermelho por renda que ainda vai entrar
+      const meta = tx.meta, baixo = tx.mes !== null && tx.mes < meta - 0.0005, ruimInv = baixo && mes < mesHoje;
+      h += kpi('Investido', pct(tx.mes), L, ruimInv, '',
+        'Taxa de investimento = aportes do mês ÷ renda do mês. Meta: ' + pct(meta) + (tx.metaPadrao ? ' (padrão; sem % de investir na aba Renda)' : ' (o % de investir de cada renda do mês, pesado pelo valor)') + '. A barra vai até o dobro da meta.' + (mes >= mesHoje ? ' No mês aberto, a renda prevista já conta, então a taxa sobe conforme os aportes entram.' : ''),
+        tx.mes !== null && meta > 0 ? { v: tx.mes / (2 * meta), marca: 0.5, t: 'meta ' + pct(meta), ruim: ruimInv } : null);
     }
     // custo de vida
-    h += kpi('Custo de vida', cv.meses ? brl(cv.vida) : '—', cv.meses ? [['mínimo', brl(cv.minimo)], ['básico', brl(cv.basico)], ['média de', cv.meses + (cv.meses === 1 ? ' mês' : ' meses')]] : [['', 'sem meses fechados']], false, 'custovida',
-      'Quanto custa viver como você vive hoje, por mês (média dos meses fechados: ' + (cv.periodo || '') + '). Mínimo = se fosse demitido amanhã; básico = liberdade básica. Toque para ver de onde vem.');
+    h += kpi('Custo de vida', cv.meses ? brl(cv.vida) : '—', cv.meses ? [['mínimo', brl(cv.minimo)], ['básico', brl(cv.basico)], ['típico de', cv.mesesTxt || cv.meses + (cv.meses === 1 ? ' mês' : ' meses')]] : [['', 'sem meses fechados']], false, 'custovida',
+      'Quanto custa viver como você vive hoje, por mês (consumo típico dos meses fechados: ' + (cv.mesesTxt || cv.periodo || '') + '; parcelas pelas que faltam pagar). Mínimo = se fosse demitido amanhã; básico = liberdade básica. Toque para ver de onde vem.');
     // cartões
     const S = R.cartoes;
     if (S) {

@@ -944,6 +944,7 @@
   }
 
   // ---------- Taxa de investimento (ModuloIndicadores.SomarPorMes) ----------
+  const META_INVESTIR = 0.25;
   function taxaInvestimento(res, mes) {
     const inv = {}, ren = {};
     res.base.g.forEach((b) => { if (b.ok && (b.tipo === 'Aporte' || b.tipo === 'Resgate')) add(inv, b.mes, b.valor); });
@@ -954,7 +955,13 @@
       const ch = somaMes(mes, -k);
       if (ch < mesHoje && val(ren, ch) > 0) { si += val(inv, ch); sr += val(ren, ch); n++; }
     }
-    return { mes: val(ren, mes) > 0 ? val(inv, mes) / val(ren, mes) : null, media: sr > 0 ? si / sr : null, meses: n, investido: val(inv, mes), renda: val(ren, mes) };
+    // v0.69: a meta do mês é o % de investir de cada renda do mês, pesado pelo valor (o 13º com 100% puxa para cima),
+    // e não 25% fixo. Sem % na aba Renda, fica 25%. "planoPct" = quanto a taxa chega se o plano do mês for cumprido.
+    const pl = res.renda.planoInvestimentoMes(mes);
+    const meta = pl && pl.receita > 0 ? pl.plano / pl.receita : META_INVESTIR;
+    const r = val(ren, mes);
+    return { mes: r > 0 ? val(inv, mes) / r : null, media: sr > 0 ? si / sr : null, meses: n, investido: val(inv, mes), renda: r,
+      meta, metaPadrao: !(pl && pl.receita > 0), planoPct: r > 0 && pl ? Math.max(val(inv, mes), pl.plano) / r : null };
   }
 
   const CT = typeof root.Cartoes !== 'undefined' ? root.Cartoes : (typeof require === 'function' ? require('./cartoes.js') : null);
