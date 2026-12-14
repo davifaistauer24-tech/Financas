@@ -1684,6 +1684,7 @@ header.topo { background: transparent; -webkit-mask-image: linear-gradient(#000 
 .gx-flut strong { color: var(--txt); font-size: 13px; } .gx-flut div { display: flex; justify-content: space-between; gap: 14px; white-space: nowrap; align-items: center; }
 .gx-flut div b { color: var(--txt); font-size: 13.5px; letter-spacing: -.01em; font-variant-numeric: tabular-nums; } .gx-flut i { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 6px; }
 .gx-flut .fo b { color: var(--bom); } .gx-flut .fo.ruim b { color: var(--ruim); } .gx-flut .gx-s { opacity: .8; display: block; }
+.gx-flut[hidden] { display: none; } /* o display: grid acima vencia o atributo hidden: a dica ficava presa ao tirar o mouse */
 
 /* lupa: nada de rótulo dentro do círculo nem dica sobre o gráfico; a leitura aparece abaixo da área do gráfico (fora dele) */
 .lupa .lp-tit { display: none; }
@@ -1704,7 +1705,7 @@ header.topo { background: transparent; -webkit-mask-image: linear-gradient(#000 
 <dialog id="dlg"></dialog>
 <script>
 window.addEventListener('DOMContentLoaded', function () {
-window.VERSAO_APP = 'v0.36 · 14/12 01:09';
+window.VERSAO_APP = 'v0.37 · 14/12 01:16';
 // Ferramentas comuns dos gráficos do app: curva suave, linha vertical que segue o mouse/dedo com os valores,
 // dica flutuante (data-tip) e animações de entrada. Sem dependência do resto do app.
 (function (root) {
