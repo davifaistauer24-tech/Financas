@@ -251,3 +251,17 @@ test('Saúde › Carteira: com menos de 6 meses mostra a variação do período,
   assert.ok(CA.tir < -0.4);
   assert.match(CA.txt, /^-9,0% em 61 dias$|^−9,0% em 61 dias$/);
 });
+
+test('Desejos: "cabe" soma os desejos da lista (dois de R$ 300 não cabem juntos em R$ 500)', () => {
+  const Des = src('desejos.js');
+  const d = dadosBase({
+    renda: [{ data: '2026-12-05', desc: 'Salário', valor: 500, situacao: 'Real', pctInvestir: 0 }],
+    desejos: [{ desc: 'Fone', valor: 300, adicionado: '2026-11-01', prioridade: 'Alta' }, { desc: 'Tênis', valor: 300, adicionado: '2026-11-02', prioridade: 'Média' }, { desc: 'Livro', valor: 50, adicionado: '2026-11-03', prioridade: 'Baixa' }],
+  });
+  const x = Des.calcular(d, Motor.calcular(d, HOJE), HOJE);
+  perto(x.sobra, 500);
+  const por = (n) => x.linhas.find((l) => l.desc === n).cabe;
+  assert.equal(por('Fone'), 'cabe');
+  assert.equal(por('Tênis'), 'cabe sozinho · junto falta R$ 100');   // antes: "cabe"
+  assert.equal(por('Livro'), 'cabe');                                  // 300 + 50 ≤ 500
+});
