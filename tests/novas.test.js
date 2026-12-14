@@ -248,3 +248,22 @@ test('desfazer: apagar tira o gasto; desfazer devolve tudo igual, no mesmo lugar
   assert.equal(Desfazer.desfazer(reg, false), null, 'mudou depois: não desfaz');
   assert.equal(Desfazer.apagar(d, 9), null);
 });
+
+// ---------------------------------------------------------------- 47 · app instalável (PWA)
+test('PWA: manifest válido, ícones existem e o modelo do index.html liga manifest e apple-touch-icon', () => {
+  const fs = require('fs'), raiz = path.join(__dirname, '..');
+  const m = JSON.parse(fs.readFileSync(path.join(raiz, 'manifest.json'), 'utf8'));
+  assert.equal(m.name, 'Minhas finanças'); assert.equal(m.start_url, '.'); assert.equal(m.display, 'standalone');
+  assert.match(m.theme_color, /^#[0-9A-F]{6}$/i); assert.match(m.background_color, /^#[0-9A-F]{6}$/i);
+  m.icons.forEach((ic) => {
+    const b = fs.readFileSync(path.join(raiz, ic.src));
+    if (ic.type === 'image/png') { assert.equal(b.slice(1, 4).toString(), 'PNG'); const [w, h] = ic.sizes.split('x').map(Number); assert.equal(b.readUInt32BE(16), w); assert.equal(b.readUInt32BE(20), h); }
+  });
+  assert.ok(m.icons.some((i) => i.purpose === 'maskable'));
+  const b = fs.readFileSync(path.join(raiz, 'icons', 'apple-touch-icon.png')); assert.equal(b.readUInt32BE(16), 180);
+  const build = fs.readFileSync(path.join(raiz, 'tools', 'build.py'), 'utf8');
+  assert.match(build, /<link rel="manifest" href="manifest.json">/);
+  assert.match(build, /<link rel="apple-touch-icon" href="icons\/apple-touch-icon.png">/);
+  assert.match(build, /<meta name="apple-mobile-web-app-capable" content="yes">/);
+  assert.doesNotMatch(build, /serviceWorker/, 'sem service worker nesta versão');
+});
