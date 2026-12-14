@@ -7,7 +7,7 @@
     const E = C.E, esc = C.esc; if (!E.res) return '';
     const P = mod('Pendencias', 'pendencias.js'), V = P.conferir(E.dados, E.res, E.hoje);
     // v0.62 · só o que pede ação, cada item com o seu botão; os números das áreas já estão no Hoje e no Mais, e o log foi para Config
-    let h = `<div class="sl"><a href="#" class="so-mobile" data-ir="mais">‹ Mais</a><h1 class="sl-t">Pendências</h1>`;
+    let h = `<div class="sl"><h1 class="sl-t">Pendências</h1>`;
     const pend = V.itens.filter((x) => x.tipo !== 'ok');
     h += pend.map((x) => { const i = x.txt.indexOf(': '), tit = i > 0 ? x.txt.slice(0, i) : x.txt, sub = i > 0 ? x.txt.slice(i + 2) : '';
       return `<div class="painel pd-it ${COR[x.tipo]}"><div class="pd-tx"><b>${esc(tit)}</b>${sub ? `<span>${esc(sub)}</span>` : ''}</div>${x.ir ? `<button class="btn pri" data-ini="${x.ir}">Resolver</button>` : ''}</div>`; }).join('') || '<div class="painel pd-it"><div class="pd-tx"><b>Nada pendente</b><span>Tudo classificado e conferido.</span></div></div>';

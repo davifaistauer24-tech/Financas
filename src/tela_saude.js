@@ -129,7 +129,7 @@
     const E = C.E, esc = C.esc;
     if (!E.res) return '';
     const D = E.dados;
-    let h = '<div class="sl sh"><a href="#" class="so-mobile" data-ir="mais">‹ Mais</a>';
+    let h = '<div class="sl sh">';
     if (!D.saude && !D.cdi && !D.carteira) return h + '<h1 class="sl-t">Saúde financeira</h1><div class="msg" data-ir="config">Dados importados antes da Saúde: importe o Gastos.xlsm de novo (Config) para trazer a carteira, o CDI e as premissas.</div></div>';
     const S = calc(C), it = itensDe(C, S), al = it.filter((x) => x.al);
     if (!it.some((x) => x.id === st.sel)) st.sel = (al[0] || it[0]).id;

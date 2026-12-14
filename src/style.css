@@ -85,7 +85,6 @@ nav.abas button.novo > span:not(.ic) { display: none; }
 
 /* ---------- títulos de página e grupos (hubs) ---------- */
 .sl-t { font-size: 26px; font-weight: 800; letter-spacing: -.025em; margin: 4px 0 12px; color: var(--txt); line-height: 1.15; }
-.sl > a[data-ir="mais"], .so-mobile { display: none !important; }
 .pag-sub { color: var(--sub); margin: -6px 0 16px; font-size: 14px; }
 .hub { display: grid; gap: 22px; }
 .hub-grupo h2 { font-size: 13px; font-weight: 700; color: var(--sub); margin: 0 4px 8px; letter-spacing: 0; }
@@ -804,8 +803,6 @@ h2 .info { vertical-align: 2px; }
 .sa-lim { position: absolute; left: 0; right: 0; border-top: 2px dashed var(--ruim); opacity: .75; } .sa-lim em { position: absolute; right: 0; top: 3px; font-style: normal; font-size: 10px; color: var(--ruim); font-weight: 700; }
 
 /* gráficos SVG */
-.pr-b rect:last-child, .pr-b rect:nth-child(2) { transform-origin: bottom; transform-box: fill-box; animation: pfSobe .85s cubic-bezier(.3, 1.2, .5, 1) both; animation-delay: inherit; }
-.pr-b { cursor: pointer; } .pr-b:hover rect:nth-child(2) { filter: brightness(1.12); }
 .mc-c { fill: none; stroke-width: 1.15; stroke-linecap: round; stroke-linejoin: round; transition: opacity .25s, stroke-width .25s; } .mc-c.ok { stroke: var(--acento); opacity: .5; } .mc-c.no { stroke: var(--ruim); opacity: .42; }
 .mc-hit { fill: none; stroke: transparent; stroke-width: 9; pointer-events: stroke; } .ex-graf svg:has(.mc-g:hover) .mc-c { opacity: .12; } .ex-graf svg .mc-g:hover .mc-c { opacity: 1; stroke-width: 2.6; }
 .mc-pt { animation: mcPt .6s cubic-bezier(.3, 1.4, .5, 1) both; transform-box: fill-box; transform-origin: center; } @keyframes mcPt { from { opacity: 0; transform: scale(.4); } }
@@ -828,7 +825,7 @@ h2 .info { vertical-align: 2px; }
 .cal7 .dia { animation: acende .55s cubic-bezier(.3, 1.3, .5, 1) both; animation-delay: calc(var(--i, 0) * 22ms); transition: transform .2s cubic-bezier(.3, 1.6, .5, 1); } .cal7 .dia:hover { transform: scale(1.1); z-index: 2; }
 @keyframes acende { from { opacity: 0; transform: scale(.55); } }
 @media (max-width: 600px) { .pf-v { display: none; } .pc-grade .pc-nome { position: sticky; left: 0; background: var(--card); padding-right: 6px; z-index: 3; } .sa-dv { grid-template-columns: 78px minmax(0, 1fr) 52px; } .pf-bars { height: 190px; } .ex-num b { font-size: 18px; } }
-@media (prefers-reduced-motion: reduce) { .pc-p, .pc-linha, .pf-pilha, .cr-pilha i, .sa-dvt i, .sa-ar i, .pr-b rect, .mc-pt, .rk-b, .fx-f, .fx-b, .fx-corre, .cal7 .dia, .fx-svg text { animation: none !important; } }
+@media (prefers-reduced-motion: reduce) { .pc-p, .pc-linha, .pf-pilha, .cr-pilha i, .sa-dvt i, .sa-ar i, .mc-pt, .rk-b, .fx-f, .fx-b, .fx-corre, .cal7 .dia, .fx-svg text { animation: none !important; } }
 
 /* v0.19: faixa de leitura fixa acima do gráfico (a dica nunca cobre linha nem rótulo) */
 .gx-leitura { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 2px 20px; min-height: 46px; padding: 6px 12px 8px; margin-bottom: 6px; border-radius: 14px; background: color-mix(in srgb, var(--txt) 4.5%, var(--card)); font-size: 11px; color: var(--sub); transition: background .2s; }

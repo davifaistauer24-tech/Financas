@@ -19,9 +19,9 @@
       s.linhas.slice(0, s.ate).reverse().map((l) => `<tr><td>${l.d}</td><td>${rs(l.gasto)}</td><td>${rs(l.modelo)}</td><td>${l.p10 != null ? n0.format(l.p10) + '–' + n0.format(l.p90) : '–'}</td><td>${rs(l.proj)}${l.freio ? ' ⏸' : ''}</td><td>${s.meta > 0 && pr(l) != null ? pc(pr(l) / s.meta - 1) : '–'}</td></tr>`).join('') + '</table></div>';
     // todos os meses
     const res = lista.map((m) => P.serieMes(E.dados, E.res, m));
-    h += '<h3>Todos os meses</h3><table><tr><th>Mês</th><th>Gasto final</th><th>Previsão dia 10</th><th>Previsão dia 20</th><th>Erro médio</th></tr>' +
+    h += '<h3>Todos os meses</h3><div class="rolagem"><table><tr><th>Mês</th><th>Gasto final</th><th>Previsão dia 10</th><th>Previsão dia 20</th><th>Erro médio</th></tr>' +
       res.map((x) => `<tr${x.mes === st.mes ? ' style="font-weight:700"' : ''}><td><a href="#" data-pv="mes:${x.mes}">${nm(x.mes)}</a></td><td>${x.fechado ? r0(x.final) : 'em andamento'}</td><td>${r0(x.dia10)}</td><td>${r0(x.dia20)}</td><td${x.erro >= 0.1 ? ' class="ruim"' : ''}>${x.fechado ? pc(x.erro) : '—'}</td></tr>`).join('') +
-      '</table><p class="peq">Erro médio: média, em todos os dias do mês, de quanto a previsão errou o gasto final.</p>';
+      '</table></div><p class="peq">Erro médio: média, em todos os dias do mês, de quanto a previsão errou o gasto final.</p>';
     // Modelo do Ritmo (resumo da recalibração)
     const Md = mod('Modelo', 'modelo.js'), mr = E.dados.modeloRitmo;
     h += '<h3>Modelo do Ritmo · erro por trecho</h3>';
@@ -41,7 +41,7 @@
     const P = mod('Previsao', 'previsao.js'), lista = P.meses(E.dados, E.res);
     if (!st.mes || !lista.includes(st.mes)) st.mes = lista[0];
     const s = st.mes ? P.serieMes(E.dados, E.res, st.mes) : null;
-    let h = '<div class="sl pv"><a href="#" class="so-mobile" data-ir="mais">‹ Mais</a><h1 class="sl-t">Previsão do mês</h1>';
+    let h = '<div class="sl pv"><h1 class="sl-t">Previsão do mês</h1>';
     if (!s) return h + '<p>Sem dados do mês.</p></div>';
     h += `<div class="pp-meses pv-meses">${lista.slice().reverse().map((m) => `<button class="${m === st.mes ? 'sel' : ''}" data-pv="mes:${m}">${curto(m)}</button>`).join('')}</div>`;
     const u = s.linhas[s.ate - 1], prev = s.fechado ? s.final : pr(u), dm = prev - s.meta;

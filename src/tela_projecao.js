@@ -55,7 +55,7 @@
   }
   function acao(C, v) { if (['acum', 'mensal', 'compr'].includes(v)) { st.vis = v; C.render(); return true; } return false; }
   function tela(C) {
-    return `<div class="sl"><a href="#" class="so-mobile" data-ir="mais">‹ Mais</a><h1 class="sl-t">Projeção de 12 meses</h1><div class="painel">${resumo(C)}</div></div>`;
+    return `<div class="sl"><h1 class="sl-t">Projeção de 12 meses</h1><div class="painel">${resumo(C)}</div></div>`;
   }
   const api = { tela, acao, resumo, depois };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.TelaProjecao = api;

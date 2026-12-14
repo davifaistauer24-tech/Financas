@@ -259,3 +259,33 @@ test('diálogos: Pergunta.erro escreve a mensagem no formulário, antes dos bot�
     P.erro(form, ''); assert.equal(s.className, 'ng-status');
   } finally { global.document = antes; }
 });
+
+// ---------- itens 26–30 e 17: código morto e dicas ----------
+test('projeção de 12 meses: fica em Análises › Futuro, ao lado da Previsão, e não volta mais para o Hoje', () => {
+  const a = ler('app.js');
+  assert.match(a, /\['Futuro', \[\['prev', 'lupa', prev\], \['proj', 'futuro', proj\]\]\]/);
+  assert.match(a, /k: 'analises'[^\n]*telas: \[[^\]]*'proj'/);
+  assert.doesNotMatch(a, /E\.aba === 'proj'\) \{ E\.aba = 'painel'/);
+  assert.doesNotMatch(a, /const IC = \{|const ABAS = \[/);         // navegação antiga
+  assert.doesNotMatch(a, /const pl = null/);                       // comparação com a planilha desligada
+});
+
+test('sem links "‹ Mais" escondidos e sem o painel Pareto morto', () => {
+  fs.readdirSync(path.join(__dirname, '..', 'src')).filter((f) => f.endsWith('.js')).forEach((f) => {
+    assert.doesNotMatch(ler(f), /so-mobile|‹ Mais/, f);
+  });
+  const ex = ler('explorar.js');
+  assert.doesNotMatch(ex, /paretoHtml|paretoSvg|case 'pareto'/);
+  assert.doesNotMatch(fs.readFileSync(path.join(__dirname, '..', 'src', 'style.css'), 'utf8'), /so-mobile|\.pr-b/);
+});
+
+test('dicas: as informativas usam data-tip (aparecem no toque), não title', () => {
+  const a = ler('app.js');
+  assert.match(a, /<td data-tip="Vem do painel Cartões e conta">/);
+  assert.match(a, /id="btExportarCsv" data-tip=/);
+  ['tela_extrato.js', 'tela_planejados.js', 'tela_estrat.js', 'tendencia.js', 'explorar.js'].forEach((f) => assert.doesNotMatch(ler(f), / title="/, f));
+});
+
+test('previsão: a tabela "Todos os meses" fica dentro de .rolagem', () => {
+  assert.match(ler('tela_previsao.js'), /<h3>Todos os meses<\/h3><div class="rolagem"><table>[\s\S]*?<\/table><\/div><p class="peq">Erro médio/);
+});

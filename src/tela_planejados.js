@@ -41,10 +41,10 @@
     const totMes = meses.map((_, k) => lin.reduce((s, x) => s + val(x, k), 0)), totAno = totMes.reduce((a, b) => a + b, 0);
     const nSug = PA().sugestoes(D, E.hoje, 15).length;
     const cont = (t) => its.filter((i) => !t || i.tipo === t).length;
-    let h = `<div class="sl pj"><a href="#" class="so-mobile" data-ir="mais">‹ Mais</a>
+    let h = `<div class="sl pj">
       <div class="pj-cab"><h1 class="sl-t">Gastos programados</h1>
         <div class="pj-ctl"><div class="pj-ano"><button data-pa="ano:-1" aria-label="Ano anterior">‹</button><b>${st.ano}</b><button data-pa="ano:1" aria-label="Próximo ano">›</button></div>
-        <div class="ex-vis" role="group" aria-label="Valores"><button class="${st.real ? '' : 'ativo'}" data-pa="ver:plan">Programado</button><button class="${st.real ? 'ativo' : ''}" data-pa="ver:real" title="O que foi gasto de verdade em cada mês (aba Gastos, pela palavra do item)">Realizado</button></div></div></div>
+        <div class="ex-vis" role="group" aria-label="Valores"><button class="${st.real ? '' : 'ativo'}" data-pa="ver:plan">Programado</button><button class="${st.real ? 'ativo' : ''}" data-pa="ver:real" data-tip="O que foi gasto de verdade em cada mês (aba Gastos, pela palavra do item)">Realizado</button></div></div></div>
       <div class="filtros pj-fil">${FILTROS.map(([k, t]) => `<button class="${st.filtro === k ? 'ativo' : ''}" data-pa="filtro:${k}">${t} <em>${cont(k)}</em></button>`).join('')}</div>`;
     if (st.msg) h += `<div class="pq-msg">${esc(st.msg)}</div>`;
     const prox = meses.findIndex((x) => x >= mesHoje);

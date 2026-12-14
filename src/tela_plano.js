@@ -30,15 +30,15 @@
     const V = Vi(), p = V.planoDoMes(E.dados, E.res, st.mes, { ess: ler(st.ess), esc: ler(st.esc), sob: ler(st.sob), editouEsc: false });
     const est = V.planoEstado(E.dados, st.mes, E.hoje), chip = { rascunho: 'rascunho', ajustavel: 'congelado', travado: 'travado', semplano: 'sem orçamento' }[est];
     const ehHoje = st.mes === E.hoje.slice(0, 7);
-    let h = `<div class="sl pm"><a href="#" class="so-mobile" data-ir="mais">‹ Mais</a>
+    let h = `<div class="sl pm">
       <div class="pq-cab"><h1 class="sl-t">Orçamento do mês<span class="pq-chip ${est}">${chip}</span></h1>
-      <div class="pq-mes"><button data-pl="mes:-1" aria-label="Mês anterior">‹</button><button data-pl="mes:0" class="pq-nome" title="Voltar ao mês atual">${esc(C.nomeMes ? C.nomeMes(st.mes) : st.mes)}</button><button data-pl="mes:1" aria-label="Próximo mês">›</button></div></div>`;
+      <div class="pq-mes"><button data-pl="mes:-1" aria-label="Mês anterior">‹</button><button data-pl="mes:0" class="pq-nome" aria-label="Voltar ao mês atual" data-tip="Voltar ao mês atual">${esc(C.nomeMes ? C.nomeMes(st.mes) : st.mes)}</button><button data-pl="mes:1" aria-label="Próximo mês">›</button></div></div>`;
     if (st.msg) h += `<div class="pq-msg">${esc(st.msg)}</div>`;
     if (!p) return h + '<p>Sem renda neste mês: lance o salário para montar o orçamento.</p></div>';
     const ed = est === 'rascunho' || est === 'ajustavel';
     const inp = (k) => `<span class="pq-in"><input inputmode="decimal" data-moeda="nao" data-plin="${k}" value="${esc(nf1.format(+st[k] || 0).replace('.', ''))}"${ed ? '' : ' disabled'} aria-label="Percentual"><i>%</i></span>`;
     const totPct = p.pct.slice(1).reduce((a, b) => a + b, 0), totRs = p.rs.slice(1).reduce((a, b) => a + b, 0);
-    const barra = [1, 2, 3, 4, 5, 6].map((i) => (p.pct[i] > 0.05 ? `<i style="flex:${p.pct[i]};background:${COR[i]}" title="${NOMES[i]} ${nf1.format(p.pct[i])}%"></i>` : '')).join('');
+    const barra = [1, 2, 3, 4, 5, 6].map((i) => (p.pct[i] > 0.05 ? `<i style="flex:${p.pct[i]};background:${COR[i]}" data-tip="${NOMES[i]} ${nf1.format(p.pct[i])}%"></i>` : '')).join('');
     const linhas = [1, 2, 3, 4, 5, 6].map((i) => {
       const edit = i === 4 ? inp('ess') : i === 5 ? inp('esc') : i === 6 ? inp('sob') : `<span class="pq-fx">${nf1.format(p.pct[i])}%</span>`;
       const lan = i <= 5 ? p.lancado[i] : null, feito = lan !== null && p.rs[i] > 0 ? Math.min(100, Math.max(0, lan / p.rs[i] * 100)) : 0, passou = lan !== null && lan > p.rs[i] + 0.5;

@@ -44,7 +44,7 @@
     const esc = C.esc, { g, idx, base, tp } = it, T = POR_K[tp], p = tp === 'parcela' ? parcelaDe(g.desc) : null;
     const prev = base.status === 2, fut = base.status === 1 && !prev, saida = g.valor < 0;
     const nat = base.natureza;
-    const prec = tp === 'consumo' || tp === 'pagocx' || tp === 'parcela' ? (nat === 'Essencial' ? '<span class="ex-pl ess" title="Precisava: sim">essencial</span>' : nat === 'Escolha' ? '<span class="ex-pl esc" title="Precisava: não">escolha</span>' : nat === 'Pendente' ? '<span class="ex-pl pend" title="Sem resposta em Precisava?">precisava?</span>' : '') : '';
+    const prec = tp === 'consumo' || tp === 'pagocx' || tp === 'parcela' ? (nat === 'Essencial' ? '<span class="ex-pl ess" data-tip="Precisava: sim">essencial</span>' : nat === 'Escolha' ? '<span class="ex-pl esc" data-tip="Precisava: não">escolha</span>' : nat === 'Pendente' ? '<span class="ex-pl pend" data-tip="Sem resposta em Precisava?">precisava?</span>' : '') : '';
     const grupo = it.grupo && (tp === 'consumo' || tp === 'pagocx' || tp === 'parcela') ? `<span class="ex-pl gr">${esc(it.grupo)}</span>` : '';
     const forma = g.forma || 'Dinheiro';
     const cxNome = tp === 'pagocx' ? root.Motor.caixinhaQuePagou(g) : '';
@@ -52,7 +52,7 @@
     const rot = tp === 'invest' ? (saida ? 'resgate' : 'aporte') : tp === 'caixa' ? (saida ? 'resgate' : 'aporte') : '';
     const st = prev ? '<span class="ex-st prev">previsto</span>' : '';
     const titulo = p ? p.base : g.desc;
-    const prog = p ? `<span class="ex-pg" title="${p.n} de ${p.t}"><i style="width:${Math.min(100, p.n / p.t * 100).toFixed(1)}%"></i></span><span class="ex-pn"><b>${p.n}</b>/${p.t}${p.t > p.n ? ' · faltam ' + (p.t - p.n) : ' · última'}</span>` : '';
+    const prog = p ? `<span class="ex-pg" data-tip="${p.n} de ${p.t}"><i style="width:${Math.min(100, p.n / p.t * 100).toFixed(1)}%"></i></span><span class="ex-pn"><b>${p.n}</b>/${p.t}${p.t > p.n ? ' · faltam ' + (p.t - p.n) : ' · última'}</span>` : '';
     return `<div class="ex-l tp-${tp}${prev ? ' prev' : ''}${fut ? ' fut' : ''}" style="--tp:${T.cor};--i:${i}" data-gasto="${idx}">
       <span class="ex-ic">${T.ic}</span>
       <div class="ex-m"><div class="ex-t"><span class="ex-nome">${esc(titulo)}</span>${rot ? `<span class="ex-pl rot">${rot}</span>` : ''}${st}</div>
@@ -165,7 +165,7 @@
         const pi = r.pctInvestir !== null && r.pctInvestir !== undefined ? (r.pctInvestir > 1 ? r.pctInvestir / 100 : r.pctInvestir) : null;
         h += `<div class="ex-l${fut ? ' fut' : ''}" style="--tp:${cor};--i:${n++}" data-renda="${i}"><span class="ex-ic">${ICO_RENDA}</span>
           <div class="ex-m"><div class="ex-t"><span class="ex-nome">${esc(r.desc)}</span>${sal ? '' : `<span class="ex-pl rot">${Rd.rotulo(r, false)}</span>`}${fut ? '<span class="ex-st fut">futura</span>' : ''}</div><div class="ex-sub">${r.data ? C.dataBR(r.data) : 'sem data'}</div></div>
-          <div class="ex-meta">${pi !== null ? `<span class="ex-pl inv" title="Parte desta renda que vai para investimento">investir ${Math.round(pi * 100)}%</span>` : ''}</div>
+          <div class="ex-meta">${pi !== null ? `<span class="ex-pl inv" data-tip="Parte desta renda que vai para investimento">investir ${Math.round(pi * 100)}%</span>` : ''}</div>
           <div class="ex-v"><b>${rs2(r.valor)}</b></div></div>`;
       });
       h += '</div></section>';
