@@ -12,8 +12,10 @@
     const add = (tipo, txt, ir, n) => itens.push({ tipo, txt, ir: ir || '', n: n || 0 });
     let l = B.filter((b) => b.ok && !FORMAS_OK(b.forma)).map((b) => b.desc + ' ' + br(b.data) + ' (' + b.forma + ')');
     l.length ? add('erro', l.length + ' com forma de pagamento desconhecida: ' + nomes(l), 'lancamentos', l.length) : add('ok', 'Formas de pagamento conhecidas');
-    l = B.filter((b) => !b.ok && (String(b.desc).trim() || b.valor)).map((b) => 'linha ' + (b.idx + 1) + (b.desc ? ' (' + b.desc + ')' : ''));
-    l.length ? add('erro', l.length + ' linha(s) fora de todas as contas (data inválida ou sem descrição): ' + nomes(l), 'lancamentos', l.length) : add('ok', 'Nenhuma linha com data inválida');
+    // v0.49: diz qual é o gasto pela descrição e pelo valor (não "linha 12") e o "resolver" abre o primeiro deles para corrigir
+    const fora = B.filter((b) => !b.ok && (String(b.desc).trim() || b.valor));
+    l = fora.map((b) => (String(b.desc).trim() ? '"' + String(b.desc).trim() + '"' : 'sem descrição') + (b.valor ? ' R$ ' + Math.abs(b.valor).toFixed(2).replace('.', ',') : '') + (/^\d{4}-\d{2}-\d{2}$/.test(b.data || '') ? '' : ' sem data'));
+    l.length ? add('erro', l.length + (l.length === 1 ? ' gasto não entra' : ' gastos não entram') + ' em nenhuma conta (data inválida ou sem descrição): ' + nomes(l), 'gasto:' + fora[0].idx, l.length) : add('ok', 'Nenhum gasto com data inválida');
     const lim = new Date(Date.parse(hoje) - 60 * 864e5).toISOString().slice(0, 10), vis = new Set(); l = [];
     B.forEach((b) => { if (b.ok && b.tipo === 'Consumo' && !b.parcela && b.status !== 2 && b.data >= lim && b.valor > 0) { const k = b.data + '|' + b.desc.trim().toLowerCase() + '|' + b.valor.toFixed(2); if (vis.has(k)) l.push(b.desc + ' ' + br(b.data) + ' R$ ' + b.valor.toFixed(2).replace('.', ',')); else vis.add(k); } });
     const nRep = l.length; nRep ? add('aviso', nRep + ' possível(is) lançamento(s) repetido(s) (mesmo dia, descrição e valor): ' + nomes(l), 'lancamentos', nRep) : add('ok', 'Nenhum lançamento repetido nos últimos 60 dias');

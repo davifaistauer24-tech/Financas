@@ -371,7 +371,7 @@
         ['Hábitos', [['estrat', 'camadas', () => ({ v: '', s: 'grupos, Pareto, carro e regras' })], ['cv', 'casa', cv]]],
         ['Futuro', [['prev', 'lupa', prev]]]],
     };
-    if (k === 'mais') return [['Patrimônio', G.patrimonio], ['Análises', G.analises], ['App', [['', [['inicio', 'sino', () => ({ v: '', s: 'o que pede sua ação' })], ['quadro', 'quadro', () => { const n = ((E.dados.quadro || {}).itens || []).filter((x) => x.st !== 'feito').length; return { v: n ? String(n) : '', s: 'bugs e melhorias para o Claude' }; }], ['config', 'config', () => ({ v: '', s: 'dados, nuvem, tema e versão' })]]]]]];
+    if (k === 'mais') return [['Patrimônio', G.patrimonio], ['Análises', G.analises], ['App', [['', [['inicio', 'sino', () => { const n = nPend(); return { v: n ? String(n) : '', ruim: n > 0, s: n ? 'pede sua ação' : 'nada pendente' }; }], ['quadro', 'quadro', () => { const n = ((E.dados.quadro || {}).itens || []).filter((x) => x.st !== 'feito').length; return { v: n ? String(n) : '', s: 'bugs e melhorias para o Claude' }; }], ['config', 'config', () => ({ v: '', s: 'dados, nuvem, tema e versão' })]]]]]];
     return G[k] || [];
   }
   function telaHub(k) {
@@ -437,12 +437,19 @@
       <div class="lat-rodape"><i class="${E.usuario ? '' : 'off'}"></i><span id="syncLat">${esc(E.statusSync)}</span></div></aside>`;
   }
   const nQuadro = () => (((E.dados && E.dados.quadro) || {}).itens || []).filter((x) => x.st !== 'feito').length;
+  // v0.49 · quantas pendências pedem ação (o mesmo número da faixa do Hoje); calcula uma vez por cálculo do motor
+  let pendMemo = { res: null, n: 0 };
+  function nPend() {
+    if (!E.res || !E.dados) return 0;
+    if (pendMemo.res !== E.res) { const p = seguro(() => Pendencias.conferir(E.dados, E.res, E.hoje), null); pendMemo = { res: E.res, n: p ? p.itens.filter((x) => x.tipo !== 'ok').length : 0 }; }
+    return pendMemo.n;
+  }
   function barraBaixo(sec) {
     const b = (k, t, aba, ativo) => `<button data-ir="${aba}" class="${ativo ? 'ativo' : ''}"><span class="ic">${ICN[k]}</span><span>${t}</span></button>`;
     const naMais = !['hoje', 'extrato', 'planejar'].includes(sec);
     return b('hoje', 'Hoje', 'painel', sec === 'hoje') + b('extrato', 'Extrato', 'lancamentos', sec === 'extrato') +
       `<button class="novo" id="fab" aria-label="Novo gasto"><span class="ic">${ICN.mais1}</span><span>Novo</span></button>` +
-      b('planejar', 'Planejar', 'planejar', sec === 'planejar') + b('mais', 'Mais', 'mais', naMais);
+      b('planejar', 'Planejar', 'planejar', sec === 'planejar') + b('mais', 'Mais', 'mais', naMais).replace('</span><span>Mais', (nPend() ? `<i class="nb" aria-label="${nPend()} pendências">${nPend()}</i>` : '') + '</span><span>Mais');
   }
 
   // ---------- render ----------
@@ -1666,7 +1673,7 @@
       else if (t.dataset.temaacao === 'apagar' && Object.keys(T).length > 1) Pergunta.confirmar('Apagar o tema "' + tm.nome + '"?', '', 'Apagar tema', 'Voltar', true).then((sim) => { if (!sim) return; delete T[tm.nome]; try { localStorage.removeItem(CHAVE_TEMA); } catch (e) { /* */ } if (E.dados.tema === tm.nome) E.dados.tema = Object.keys(T)[0]; fim(); });
       return;
     }
-    if (t.dataset.ini) { ev.preventDefault(); TelaInicio.acao(ctxVirada(), t.dataset.ini); return; }
+    if (t.dataset.ini) { ev.preventDefault(); if (/^gasto:\d+$/.test(t.dataset.ini)) { abrirGasto(+t.dataset.ini.slice(6)); return; } TelaInicio.acao(ctxVirada(), t.dataset.ini); return; }
     if (t.dataset.pj) { ev.preventDefault(); if (TelaProjecao.acao(ctxVirada(), t.dataset.pj)) return; }
     if (t.dataset.pv) { ev.preventDefault(); if (TelaPrevisao.acao(ctxVirada(), t.dataset.pv)) return; }
     if (t.dataset.cot) { ev.preventDefault(); if (t.dataset.cot === 'hist') E.cot = { hist: true }; atualizarCotacoes(false); return; }
