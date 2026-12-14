@@ -181,3 +181,57 @@ test('migração: resgate "cobre:" sem o gasto fica e conta; quando o gasto é m
   assert.ok(!d.gastos.some((g) => g.forma === 'Reserva' && g.valor === -40), 'resgate repetido some');
   assert.equal(r2(saldo(d).hoje), r2(145.22 - 40), 'sai uma vez só');
 });
+
+// v0.55: saldo do app digitado e, no mesmo dia, um gasto pago com a caixinha lançado depois (Bless de 11/12)
+function dadosDoDia11() {
+  const d = dadosAntigos(); d.cxCampo = 1;
+  d.caixinhas[0].tipo = 'Consumo';
+  d.gastos = [
+    G('2026-12-03', 'Caixinha: ' + CX, 170.15, 'Reserva'),
+    G('2026-12-04', 'Xis Adelmo', 31, 'Cartão BTG', '', { cx: CX }),
+    G('2026-12-04', 'Gasolina', 24.6, 'Cartão BTG', '', { cx: CX }),
+  ];
+  return d;
+}
+const itemEm = (d, hoje, nome) => { const res = Motor.calcular(d, hoje), S = Cx.carregar(d, res.renda, hoje); return { S, it: S.itens.find((i) => i.nome === (nome || CX)) }; };
+
+test('saldo do app: o que é lançado no mesmo dia depois de digitar também sai (Bless)', () => {
+  const d = dadosDoDia11();
+  let { S, it } = itemEm(d, '2026-12-11');
+  assert.equal(r2(it.hoje), 306.62, 'com o aporte da Alice de 11/12, antes do Bless');
+  Cx.salvarSaldo(S, it, 306.7, '', Cx.conferirSaldo(S, it, 306.7).dif);
+  assert.equal(d.caixinhas[0].saldoDia, 192.07, 'o aporte dela já estava no saldo digitado');
+  d.gastos.push(G('2026-12-11', 'Bless', 108, 'Cartão BTG', '', { cx: CX }));   // lançado depois, com a data do mesmo dia
+  d.gastos.push(G('2026-12-12', 'Strike bowling', 53, 'Cartão BTG', '', { cx: CX }));
+  ({ it } = itemEm(d, HOJE));
+  assert.equal(r2(it.hoje), r2(306.7 - 108 - 53));
+  delete d.caixinhas[0].saldoDia;                                                // saldo salvo por versão antiga: como antes
+  ({ it } = itemEm(d, HOJE));
+  assert.equal(r2(it.hoje), r2(306.7 - 53));
+});
+
+test('saldo do app digitado de novo no mesmo dia não conta duas vezes', () => {
+  const d = dadosDoDia11();
+  let { S, it } = itemEm(d, '2026-12-11');
+  Cx.salvarSaldo(S, it, 306.7, '');
+  ({ S, it } = itemEm(d, '2026-12-11'));
+  Cx.guardarAvulso(S, it, 50);
+  ({ S, it } = itemEm(d, '2026-12-11'));
+  assert.equal(r2(it.hoje), 356.7, 'guardou depois de digitar: soma');
+  Cx.salvarSaldo(S, it, 356.7, '');
+  ({ it } = itemEm(d, '2026-12-11'));
+  assert.equal(r2(it.hoje), 356.7, 'digitou de novo já com os 50: não soma outra vez');
+});
+
+test('caixinha de Saldo: guardar/tirar no dia do saldo conta uma vez só', () => {
+  const d = dadosDoDia11();
+  d.caixinhas.push({ nome: 'Saldo', criada: '2026-12', ativa: true, saldoApp: null, saldoEm: '', tipo: 'Saldo' });
+  let { S, it } = itemEm(d, '2026-12-11', 'Saldo');
+  Cx.salvarSaldo(S, it, 500, '');
+  ({ S, it } = itemEm(d, '2026-12-11', 'Saldo'));
+  Cx.moverSaldo(S, it, 20);
+  assert.equal(d.caixinhas[1].saldoApp, 500, 'o saldo digitado não muda mais');
+  ({ S, it } = itemEm(d, '2026-12-11', 'Saldo'));
+  assert.equal(r2(it.hoje), 520);
+  assert.equal(r2(S.saldoSemRendimento(it)), 520);
+});
