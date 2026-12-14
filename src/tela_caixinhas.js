@@ -280,57 +280,55 @@
       if (sel && sel.parentNode) sel.parentNode.scrollLeft = sel.offsetLeft - sel.parentNode.clientWidth / 2 + sel.offsetWidth / 2;
     }));
   }
+  // v0.56 · Planejar % refeito: o que se decide (o % e o que ele vale em R$) vem grande e primeiro, caixinhas pelo % em vigor,
+  // o efeito (sobra do mês) fica no rodapé fixo, os 12 meses viram uma grade que também escolhe o mês. Contas iguais (PlanejarPct).
   function abaPlanejar(C, S) {
     const { esc, brl } = C, Cx = X(), PP = PPm(), st = ppEstado(C, S), P = st.P, e = st.e, mM = P.ch.indexOf(e.inicio);
     ppBrl = brl;
     const renda = P.rendaM[mM] || 0, rp = (v) => (renda > 0 ? Math.round(v / renda * 100) + '%' : '—');
+    const pt = (p) => String(Math.round(p * 1000) / 10).replace('.', ',');
     const inv = PP.valor(P, e, 0, mM), cxs = PP.caixinhas(P, e, mM), ctas = PP.contas(P, mM), cm = PP.consumo(P, e, mM), sob = PP.sobra(P, e, mM);
     const nome = ['Investir', 'Caixinhas', 'Contas', 'Consumo'], vals = [inv, cxs, ctas, cm];
-    const T = Math.max(renda, inv + cxs + ctas + cm, 1);
-    const neg = []; const sobM = P.ch.map((m, i) => PP.sobra(P, e, i)); sobM.forEach((s, i) => { if (s < -0.5) neg.push(i); });
+    const TT = Math.max(renda, inv + cxs + ctas + cm, 1);
+    const sobM = P.ch.map((m, i) => PP.sobra(P, e, i)), neg = sobM.filter((x) => x < -0.5).length;
     const nMud = e.pctSim.filter((_, j) => PP.mudou(P, e, j)).length;
     const bar = (id, prop, v, extra) => `style="${prop}:${ppAnt(id)}%${extra || ''}" data-ppid="${id}" data-ppv="${prop}:${Math.round(v * 100) / 100}"`;
-    // 1. hero: sobra + mês + barra dividida
-    let h = `<div class="pp"><section class="pp-hero"><div class="pp-topo"><div class="pp-sob"><span class="rot">Sobra em ${C.mesCurto(e.inicio)}</span><b class="pp-n ${sob < -0.5 ? 'ruim' : 'ok'}" data-ppid="sob" data-ppn="${Math.round(sob * 100) / 100}">${brl(ppAnt('sob'))}</b>
-        <span class="pp-chip ${sob < -0.5 ? 'ruim' : 'ok'}">${sob < -0.5 ? 'no vermelho' : 'no azul'}</span></div>
-      <div class="pp-ren"><span class="rot">Renda</span><b>${brl(renda)}</b></div></div>
-      <div class="pp-meses" aria-label="Vale a partir de">${P.ch.map((m, i) => `<button class="${m === e.inicio ? 'sel' : ''}${sobM[i] < -0.5 ? ' neg' : ''}" data-cx="pp:ini:${m}" data-tip="${esc(C.mesCurto(m))}: sobra ${brl(sobM[i])}">${C.mesCurto(m)}</button>`).join('')}</div>
-      <div class="pp-divide">${vals.map((v, i) => `<i class="pp-seg" ${bar('seg' + i, 'width', v / T * 100, ';background:' + PP_COR[i])} data-tip="${nome[i]}: ${brl(v)} · ${rp(v)} da renda"></i>`).join('')}${sob > 0.5 ? `<i class="pp-seg sob" ${bar('segS', 'width', sob / T * 100)} data-tip="Sobra: ${brl(sob)} · ${rp(sob)} da renda"></i>` : ''}${T > renda + 0.5 ? `<u class="pp-lim" style="left:${renda / T * 100}%" data-tip="Renda ${brl(renda)}"></u>` : ''}</div>
-      <div class="pp-leg">${vals.map((v, i) => `<span data-tip="${brl(v)}"><i style="background:${PP_COR[i]}"></i>${nome[i]} <b>${rp(v)}</b></span>`).join('')}<span class="${sob < -0.5 ? 'ruim' : ''}"><i class="sob"></i>${sob < -0.5 ? 'Falta' : 'Sobra'} <b>${rp(Math.abs(sob))}</b></span></div></section>`;
-    // 2. você decide
-    const lin = (j, nm) => {
-      const mud = PP.mudou(P, e, j), v = PP.valor(P, e, j, mM), p = e.pctSim[j], atual = P.pctAtual(j, e.inicio), cor = j === 0 ? PP_COR[0] : PP_COR[1];
-      const dp = Math.round((p - atual) * 1000) / 10;
-      return `<div class="pp-row${mud ? ' mud' : ''}"><div class="pp-nm"><i style="background:${cor}"></i><div><b>${esc(nm)}</b><small>${brl(v)}${j === 0 ? ' · só simula' : ''}</small></div></div>
-        <div class="pp-step"><button data-cx="pp:menos:${j}" aria-label="menos">−</button><input class="pp-in" inputmode="decimal" data-cxin="pp:pct:${j}" value="${String(Math.round(p * 1000) / 10).replace('.', ',')}"><em>%</em><button data-cx="pp:mais:${j}" aria-label="mais">+</button></div>
-        <div class="pp-sl" style="--p:${Math.min(100, p * 250)}%;--e:${Math.min(100, atual * 250)}%"><input type="range" min="0" max="40" step="0.5" value="${Math.round(p * 1000) / 10}" data-cxin="pp:pct:${j}" style="--c:${cor}" oninput="this.parentNode.style.setProperty('--p',this.value*2.5+'%');var q=this.closest('.pp-row').querySelector('.pp-in');q.value=this.value.replace('.',',');var bb=document.querySelector('[data-pvj=&quot;'+this.dataset.cxin.split(':')[2]+'&quot;]');if(bb){bb.style.height=Math.min(100,this.value*2.5)+'%';bb.parentNode.nextElementSibling.textContent=q.value+'%'}"><u></u></div>
-        <span class="pp-era">${mud ? 'era ' + Cx.pctTexto(atual) + ' <b class="' + (dp > 0 ? 'ruim' : 'ok') + '">' + (dp > 0 ? '+' : '−') + String(Math.abs(dp)).replace('.', ',') + ' pt</b>' : ''}</span></div>`;
-    };
     const nomes = ['Investir'].concat(S.itens.map((it) => it.nome));
-    const colunas = nomes.map((nm, j) => { const p = e.pctSim[j], cor = j === 0 ? PP_COR[0] : PP_COR[1];
-      return `<div class="pp-pc" data-tip="${esc(nm)}: ${brl(PP.valor(P, e, j, mM))}"><div class="pp-pw"><i data-pvj="${j}" style="height:${Math.min(100, p * 250)}%;background:${cor}"></i></div><b>${String(Math.round(p * 1000) / 10).replace('.', ',')}%</b><small>${esc(nm.length > 9 ? nm.slice(0, 8) + '…' : nm)}</small></div>`; }).join('');
-    h += '<section class="pp-card"><h2>Você decide</h2><div class="pp-duo"><div class="pp-rows">' + nomes.map((nm, j) => lin(j, nm)).join('') + '</div><div class="pp-pv" aria-label="Percentuais"><div class="pp-pg">' + colunas + '</div></div></div></section>';
-    // 3. 12 meses
-    const mx = Math.max(1, ...sobM.map((s) => Math.max(s, 0))), mn = Math.max(0, ...sobM.map((s) => Math.max(-s, 0))), span = mx + mn, z = mx / span * 100;
-    h += `<section class="pp-card"><div class="pp-tt"><h2>Sobra mês a mês</h2><span class="pp-chip ${neg.length ? 'ruim' : 'ok'}">${neg.length ? neg.length + (neg.length === 1 ? ' mês no vermelho' : ' meses no vermelho') : '12 meses no azul'}</span></div>
-      <div class="pp-graf"><u class="pp-zero" style="top:${z}%"></u>${P.ch.map((m, i) => {
-        const s = sobM[i], ng = s < -0.5;
-        return `<button class="pp-col${m === e.inicio ? ' sel' : ''}${ng ? ' neg' : ''}" data-cx="pp:ini:${m}" data-tip="${esc(C.mesCurto(m))}: renda ${brl(P.rendaM[i])} · sobra ${brl(s)}">
-          <span class="pp-bw"><i class="${ng ? 'n' : 'p'}" ${bar('b' + i, 'height', Math.abs(s) / span * 100, ';' + (ng ? 'top:' + z + '%' : 'bottom:' + (100 - z) + '%'))}></i></span><small>${C.mesCurto(m).slice(0, 3)}</small></button>`;
-      }).join('')}</div></section>`;
-    // 4. comprometido
-    const tip = P.tipico, ess = P.essencial, G = Math.max(tip, ess, cm, 1) * 1.18;
+    // caixinhas pelo % em vigor (não pelo simulado, para a linha não pular enquanto ajusta)
+    const ordem = S.itens.map((_, k) => k + 1).sort((a, b) => P.pctAtual(b, e.inicio) - P.pctAtual(a, e.inicio) || nomes[a].localeCompare(nomes[b], 'pt-BR'));
+    const lin = (j) => {
+      const mud = PP.mudou(P, e, j), v = PP.valor(P, e, j, mM), p = e.pctSim[j], atual = P.pctAtual(j, e.inicio), dp = Math.round((p - atual) * 1000) / 10;
+      return `<div class="pq-row${mud ? ' mud' : ''}${j === 0 ? ' inv' : ''}"><div class="pq-nm"><b>${esc(nomes[j])}</b><small>${mud ? 'era ' + Cx.pctTexto(atual) + ' <em class="' + (dp > 0 ? 'ruim' : 'ok') + '">' + (dp > 0 ? '+' : '−') + String(Math.abs(dp)).replace('.', ',') + ' pt</em>' : j === 0 ? 'só simula aqui' : rp(v) + ' da renda'}</small></div>
+        <b class="pq-rs" data-ppid="v${j}" data-ppn="${Math.round(v * 100) / 100}">${brl(v)}</b>
+        <div class="pp-step"><button data-cx="pp:menos:${j}" aria-label="menos ${esc(nomes[j])}">−</button><input class="pp-in" inputmode="decimal" data-cxin="pp:pct:${j}" aria-label="% ${esc(nomes[j])}" value="${pt(p)}"><em>%</em><button data-cx="pp:mais:${j}" aria-label="mais ${esc(nomes[j])}">+</button></div></div>`;
+    };
+    const pctCx = ordem.reduce((t, j) => t + e.pctSim[j], 0);
+    // 1. o que se decide
+    let h = `<div class="pp pq"><section class="pp-card pq-dec"><div class="pq-tt"><h2>Quanto vai para cada uma</h2>
+        <label class="pq-mes">a partir de <select data-cxin="pp:inicio" aria-label="Vale a partir de">${P.ch.map((m, i) => `<option value="${m}"${m === e.inicio ? ' selected' : ''}>${esc(C.mesCurto(m))}${sobM[i] < -0.5 ? ' (falta)' : ''}</option>`).join('')}</select></label></div>
+      <div class="pq-ren">Renda de ${esc(C.mesCurto(e.inicio))}: <b>${brl(renda)}</b></div>
+      <div class="pq-lista">${lin(0)}${ordem.map(lin).join('')}</div>
+      <div class="pq-soma">Caixinhas somam <b>${pt(pctCx)}%</b> · <b>${brl(cxs)}</b></div></section>`;
+    // 2. para onde vai a renda + 12 meses
+    h += `<section class="pp-card"><h2>Para onde vai a renda em ${esc(C.mesCurto(e.inicio))}</h2>
+      <div class="pp-divide">${vals.map((v, i) => `<i class="pp-seg" ${bar('seg' + i, 'width', v / TT * 100, ';background:' + PP_COR[i])} data-tip="${nome[i]}: ${brl(v)} · ${rp(v)} da renda"></i>`).join('')}${sob > 0.5 ? `<i class="pp-seg sob" ${bar('segS', 'width', sob / TT * 100)} data-tip="Sobra: ${brl(sob)}"></i>` : ''}${TT > renda + 0.5 ? `<u class="pp-lim" style="left:${renda / TT * 100}%" data-tip="Renda ${brl(renda)}"></u>` : ''}</div>
+      <div class="pq-leg">${vals.map((v, i) => `<span><i style="background:${PP_COR[i]}"></i>${nome[i]}<b>${brl(v)}</b><small>${rp(v)}</small></span>`).join('')}<span class="${sob < -0.5 ? 'ruim' : 'ok'}"><i class="sob"></i>${sob < -0.5 ? 'Falta' : 'Sobra'}<b>${brl(Math.abs(sob))}</b><small>${rp(Math.abs(sob))}</small></span></div>
+      <div class="pq-tt pq-12"><h3>Sobra nos próximos 12 meses</h3><span class="pp-chip ${neg ? 'ruim' : 'ok'}">${neg ? neg + (neg === 1 ? ' mês falta' : ' meses faltam') : 'todos sobram'}</span></div>
+      <div class="pq-meses">${P.ch.map((m, i) => `<button class="${m === e.inicio ? 'sel' : ''}${sobM[i] < -0.5 ? ' neg' : ''}" data-cx="pp:ini:${m}" data-tip="${esc(C.mesCurto(m))}: renda ${brl(P.rendaM[i])} · sobra ${brl(sobM[i])}"><small>${esc(C.mesCurto(m))}</small><b>${brl(sobM[i])}</b></button>`).join('')}</div></section>`;
+    // 3. já comprometido + consumo
+    const tip = P.tipico, ess = P.essencial;
     let aviso = '';
     if (tip <= 0) aviso = 'sem histórico: use o Meu %';
     else if (e.consMeu && ess > 0 && cm < ess - 0.5) aviso = 'abaixo do essencial';
     else if (e.consMeu && cm < tip - 0.5) aviso = 'corta ' + brl(tip - cm) + '/mês';
-    const cp = (id, nm, v, cor) => `<div class="pp-cp"><span>${nm}</span><div class="pp-tr"><i ${bar(id, 'width', renda > 0 ? Math.min(100, v / renda * 100) : 0, ';background:' + cor)}></i></div><b>${brl(v)}</b><small>${rp(v)}</small></div>`;
-    h += `<section class="pp-card"><h2>Já comprometido em ${C.mesCurto(e.inicio)}</h2>${cp('c0', 'Assinaturas', P.assin[mM], 'var(--assin)')}${cp('c1', 'Parcelas', P.parc[mM], 'var(--c-fixos)')}${cp('c2', 'Gastos planejados', P.plan[mM], 'var(--aviso)')}
-      <div class="pp-cons"><div class="pp-seg2"><button class="${!e.consMeu ? 'sel' : ''}" data-cx="pp:cons:tipico"${tip > 0 ? '' : ' disabled'}>Típico</button><button class="${e.consMeu ? 'sel' : ''}" data-cx="pp:cons:meu">Meu %</button></div>
+    const kp = (nm, v) => `<div><small>${nm}</small><b>${brl(v)}</b></div>`;
+    h += `<section class="pp-card"><h2>Já comprometido em ${esc(C.mesCurto(e.inicio))}</h2><div class="pq-kp">${kp('Assinaturas', P.assin[mM])}${kp('Parcelas', P.parc[mM])}${kp('Planejados', P.plan[mM])}</div>
+      <div class="pp-cons"><span class="pq-cn">Consumo</span><div class="pp-seg2"><button class="${!e.consMeu ? 'sel' : ''}" data-cx="pp:cons:tipico"${tip > 0 ? '' : ' disabled'}>Típico</button><button class="${e.consMeu ? 'sel' : ''}" data-cx="pp:cons:meu">Meu %</button></div>
         <div class="pp-step${e.consMeu ? '' : ' off'}"><button data-cx="pp:cons:menos" aria-label="menos">−</button><span class="pp-in">${e.consMeu ? Cx.pctTexto(e.consPct) : '—'}</span><button data-cx="pp:cons:mais" aria-label="mais">+</button></div>
-        <b class="pp-cv" data-ppid="cons" data-ppn="${Math.round(cm * 100) / 100}">${brl(ppAnt('cons'))}</b></div>
-      <div class="pp-faixa"><div class="pp-tr"><i ${bar('cf', 'width', cm / G * 100, ';background:' + PP_COR[3])}></i>${ess > 0 ? `<u style="left:${ess / G * 100}%" data-tip="Essencial ${brl(ess)}"><s>essencial</s></u>` : ''}${tip > 0 ? `<u style="left:${tip / G * 100}%" data-tip="Típico ${brl(tip)}"><s>típico</s></u>` : ''}</div>${aviso ? `<span class="pp-av">${aviso}</span>` : ''}</div></section>`;
-    h += `<div class="pp-rod"><span>${nMud ? nMud + (nMud === 1 ? ' mudança' : ' mudanças') : 'sem mudanças'}</span><button class="btn" data-cx="pp:desfazer"${nMud ? '' : ' disabled'}>Desfazer</button><button class="btn pri" data-cx="pp:salvar"${nMud ? '' : ' disabled'}>Salvar</button></div><img class="pp-gancho" alt="" src="${PP_GIF}" onload="TelaCaixinhas.ppFim()"></div>`;
+        <b class="pp-cv" data-ppid="cons" data-ppn="${Math.round(cm * 100) / 100}">${brl(cm)}</b></div>
+      <div class="pq-ref">${tip > 0 ? 'típico ' + brl(tip) : ''}${ess > 0 ? ' · essencial ' + brl(ess) : ''}${aviso ? ` <span class="pp-av">${aviso}</span>` : ''}</div></section>`;
+    // rodapé fixo: o efeito do que mudou
+    h += `<div class="pp-rod"><div class="pq-ef"><small>Sobra em ${esc(C.mesCurto(e.inicio))}${nMud ? ' · ' + nMud + (nMud === 1 ? ' mudança' : ' mudanças') : ''}</small><b class="${sob < -0.5 ? 'ruim' : 'ok'}" data-ppid="sob" data-ppn="${Math.round(sob * 100) / 100}">${brl(sob)}</b></div><button class="btn" data-cx="pp:desfazer"${nMud ? '' : ' disabled'}>Desfazer</button><button class="btn pri" data-cx="pp:salvar"${nMud ? '' : ' disabled'}>Salvar</button></div><img class="pp-gancho" alt="" src="${PP_GIF}" onload="TelaCaixinhas.ppFim()"></div>`;
     return h;
   }
   function ppAcao(C, a) {
