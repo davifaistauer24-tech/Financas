@@ -162,6 +162,8 @@
   // faixas ligadas a um bloco: as que saem dele ou chegam nele (dn = destino ou 'f:'+fonte, gn = item da 4ª coluna)
   const ligada = (fd, fg, tipo, sel, d0) => { const i = sel.indexOf(':'), t = sel.slice(0, i), n = sel.slice(i + 1);
     if (t === 'f') return fd === 'f:' + n; if (t === 'd') return fd === n; if (t === 'g') return fd === d0 && (fg === n || !fg); if (t === 'm') return !fg; return false; };
+  // nome mostrado: "Cartão empurrado p/ setembro" (nome do desenho da planilha, que o validar confere) vira um nome que se explica
+  const nomeVis = (n, curto) => { const m = /^Cartão empurrado p\/ (.+)$/.exec(n); return m ? (curto ? 'Fatura de ' + m[1].slice(0, 3) : 'Vai para a fatura de ' + m[1]) : n; };
   function fluxoSvg(C, F, W) {
     const esc = C.esc, brl = C.brl, sel = est.fluxoSel || '', d0 = F.destinos[0].nome;
     let H = Math.round(Math.max(330, Math.min(480, W * 0.62))), L = null;
@@ -184,9 +186,9 @@
     const bloco = (x, y, h, c, chave, nome) => `<rect class="fx-b" style="animation-delay:${Math.round((x / W) * 420)}ms" rx="3" data-an="fluxo:${chave}:${esc(nome)}" x="${x}" y="${y}" width="${nW}" height="${h}" fill="${cor(c)}" stroke="var(--txt)" stroke-width="1"/>`;
     const rotLivre = (x, y, nome, v, nch) => `<text x="${x + nW}" y="${y - 14}" text-anchor="end" font-weight="800" style="fill:var(--bom)">${esc(trunc(nome, nch))}</text><text x="${x + nW}" y="${y - 3}" text-anchor="end" font-weight="800" style="fill:var(--bom)">${brl(v)}</text>`;
     const rot = (x, y, nome, v, base, fim, nch) => `<text x="${fim ? x + nW : x}" y="${y - 14}" text-anchor="${fim ? 'end' : 'start'}" font-weight="700" fill="var(--txt)">${esc(trunc(est_ && nch < 16 ? (ABREV[nome] || nome) : nome, nch))}<title>${esc(nome)}</title></text><text x="${fim ? x + nW : x}" y="${y - 3}" text-anchor="${fim ? 'end' : 'start'}" fill="var(--sub)">${brl(v)}${base > 0 ? ' · ' + Math.round(v / base * 100) + '%' : ''}</text>`;
-    if (!L.unica) L.fontes.forEach((f) => { s += bloco(L.xc[0], f.y, f.h, f.cor, 'f', f.nome) + rot(L.xc[0], f.y, f.nome, f.v, tot, false, ncol(W * (est_ ? 0.27 : 0.3) - 6)); });
+    if (!L.unica) L.fontes.forEach((f) => { s += bloco(L.xc[0], f.y, f.h, f.cor, 'f', f.nome) + rot(L.xc[0], f.y, nomeVis(f.nome, est_), f.v, tot, false, ncol(W * (est_ ? 0.27 : 0.3) - 6)); });
     const nomeMeio = (F.mFaltou > 0.005 ? 'Gasto do ' : 'Dinheiro do ') + 'mês';
-    s += bloco(L.xc[1], miolo.y, miolo.h, 'dest', 'm', nomeMeio) + rot(L.xc[1], miolo.y, L.unica ? L.fontes[0].nome : nomeMeio, miolo.v, 0, false, ncol(W * (est_ ? 0.25 : 0.3) - 6));
+    s += bloco(L.xc[1], miolo.y, miolo.h, 'dest', 'm', nomeMeio) + rot(L.xc[1], miolo.y, L.unica ? nomeVis(L.fontes[0].nome, est_) : nomeMeio, miolo.v, 0, false, ncol(W * (est_ ? 0.25 : 0.3) - 6));
     if (L.sobra) s += bloco(L.xc[1], L.sobra.y, L.sobra.h, 'naousado', 'f', L.sobra.nome) + rot(L.xc[1], L.sobra.y, L.sobra.nome, L.sobra.v, tot, false, ncol(W * (est_ ? 0.25 : 0.3) - 6));
     L.dest.forEach((d) => { s += bloco(L.xc[2], d.y, d.h, d.cor, 'd', d.nome) + rot(L.xc[2], d.y, d.nome, d.v, tot, false, ncol(W * (est_ ? 0.24 : 0.3))); });
     if (L.larga) {
@@ -242,8 +244,9 @@
       'g:Ainda livre': 'o que ainda pode gastar no mês (= Sobra do Painel, que já desconta o investimento e as caixinhas previstos)', 'g:Não usado': 'o que sobrou do livre (= Sobra do Painel mensal)', 'f:Outras entradas': 'presentes, PIX de alguém (Config > Outras entradas)',
       'f:Resgate de investimento': 'resgatou mais do que aportou no período', 'f:Gastou além do disponível': 'PIX/dinheiro que passou do disponível', 'f:Falta no planejado': 'o planejado e o lançado passam do que vai entrar' };
     const alvo = [].concat(F.fontes.map((x) => ['f', x]), F.destinos.map((x) => ['d', x]), F.grupos.map((x) => ['g', x]), [['m', { nome, v: F.total }]]).find((x) => x[0] === tipo && x[1].nome === nome);
-    let h = `<div class="decomp" style="margin-top:8px"><div class="total"><span>${esc(nome)}</span><span>${alvo ? brl(alvo[1].v) : ''}</span></div>`;
+    let h = `<div class="decomp" style="margin-top:8px"><div class="total"><span>${esc(nomeVis(nome))}</span><span>${alvo ? brl(alvo[1].v) : ''}</span></div>`;
     if (d) { h += d.linhas.map((x) => `<div><span>${esc(x[0])}</span><span>${brl(x[1])}</span></div>`).join(''); if (d.mais) h += `<div><span>e mais ${d.mais.n}</span><span>${brl(d.mais.v)}</span></div>`; }
+    if (tipo === 'f' && /^Cartão empurrado/.test(nome)) h += `<div><span style="color:var(--sub);white-space:normal">o que você gastou no cartão além do dinheiro deste mês: entra na fatura do mês seguinte</span><span></span></div>`;
     if (exp[sel]) h += `<div><span style="color:var(--sub);white-space:normal">${esc(exp[sel])}</span><span></span></div>`;
     return h + '</div>';
   }

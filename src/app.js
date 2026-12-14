@@ -538,8 +538,10 @@
       let d = 'Consumo do dia a dia já pago (sem fixos, parcelas e o que a caixinha pagou).', bar = null;
       if (fimC) {
         L.push(['fim do mês ≈', brl(fimC.p50)]);
-        if (fimC.chance !== null && fimC.chance !== undefined) L.push(['chance de estourar', pct(fimC.chance), fimC.chance >= 0.5 ? 'ruim' : '']);
-        d += ' Fim do mês: 80% de chance entre ' + brl(fimC.p10) + ' e ' + brl(fimC.p90) + '; estourar = passar da meta.';
+        if (fimC.chance !== null && fimC.chance !== undefined) L.push(['chance de passar da meta', pct(fimC.chance), fimC.chance >= 0.5 ? 'ruim' : '']);
+        // o modelo dá a faixa de 80% (p10–p90); a previsão típica (meses parecidos) dá a metade do meio (p25–p75), mesmo com os nomes p10/p90
+        d += fimC.fonte === 'tipica' ? ' Fim do mês: metade dos meses parecidos terminou entre ' + brl(fimC.p10) + ' e ' + brl(fimC.p90) + '.' : ' Fim do mês: 80% de chance entre ' + brl(fimC.p10) + ' e ' + brl(fimC.p90) + '.';
+        d += ' A chance compara com a meta (' + brl(R.ritmo.cartao.dispMeta) + ')' + (rt ? '; o Ritmo compara com o fim da linha da fase (' + brl(rt.linhaFase[rt.dias]) + ')' : '') + '.';
       } else if (rt) {
         const dias = rt.corrente ? +E.hoje.slice(8, 10) : rt.dias;
         L.push(['média', brl(rm.consumoReal / Math.max(1, dias)) + '/dia']);
@@ -582,13 +584,13 @@
       const fimP = rt.corrente ? (rt.faixa ? rt.faixa.fim : rt.projecao ? rt.projecao[rt.dias] : null) : real;
       if (fimP !== null && fimP !== undefined) {
         const desv = Math.round(fimP - marco);
-        if (desv !== 0) pil = `<span class="pil ${desv > 0 ? 'ruim' : 'bom'}"><b>${desv > 0 ? '+' : '−'}${brl(Math.abs(desv)).replace('−', '')}</b>${rt.corrente ? 'no fim do mês' : desv > 0 ? 'acima' : 'abaixo'}</span>`;
+        if (desv !== 0) pil = `<span class="pil ${desv > 0 ? 'ruim' : 'bom'}"><b>${desv > 0 ? '+' : '−'}${brl(Math.abs(desv)).replace('−', '')}</b>${desv > 0 ? 'acima' : 'abaixo'} da linha da fase${rt.corrente ? ' no fim do mês' : ''}</span>`;
       }
       const pm = diaFim / rt.dias, pg = marco > 0 ? real / marco : 0;
-      h += `<div class="painel"><div class="cab"><div><h2>Ritmo ${info('Consumo do dia a dia somado ao longo do mês. A linha tracejada é a referência da fase (Sustentável − Sobra → Sustentável → Meta); os pontinhos são a projeção até o fim do mês e o colchete, a faixa de 80%. ' + (rt.corrente ? 'Toque no ponto de hoje para ampliar os dias em volta.' : ''))}</h2><div class="sub">${rt.corrente ? 'dia ' + diaFim + ' de ' + rt.dias : 'mês fechado'}${rt.marcos.length > 1 ? ' · fase ' + (rt.faseFim + 1) + ' de ' + rt.marcos.length : ''}</div></div>${pil}</div>
+      h += `<div class="painel"><div class="cab"><div><h2>Ritmo ${info('Consumo do dia a dia somado ao longo do mês. A linha tracejada é a linha da fase: ela sobe por Sustentável − Sobra, depois Sustentável, e termina na Meta; os pontinhos são a projeção até o fim do mês e o colchete, a faixa de 80%. ' + (rt.corrente ? 'Toque no ponto de hoje para ampliar os dias em volta.' : ''))}</h2><div class="sub">${rt.corrente ? 'dia ' + diaFim + ' de ' + rt.dias : 'mês fechado'}${rt.marcos.length > 1 ? ' · fase ' + (rt.faseFim + 1) + ' de ' + rt.marcos.length : ''}</div></div>${pil}</div>
         <div class="legenda" id="legRitmo"></div><div id="grafRitmo"></div>
         ${rt.corrente ? `<div class="progs"><div class="prog"><span>mês ${pct(pm)}</span><div class="tr"><div style="width:${Math.min(100, pm * 100)}%"></div></div></div>
-        <div class="prog${pg - pm > 0.05 ? ' ruim' : ''}"><span>linha ${pct(pg)} · ${brl(real)} de ${brl(marco)}</span><div class="tr"><div style="width:${Math.min(100, pg * 100)}%"></div></div></div></div>` : ''}</div>`;
+        <div class="prog${pg - pm > 0.05 ? ' ruim' : ''}"><span>linha da fase ${pct(pg)} · ${brl(real)} de ${brl(marco)}</span><div class="tr"><div style="width:${Math.min(100, pg * 100)}%"></div></div></div></div>` : ''}</div>`;
     } else if (lp) h += painelCascata(lp, nomeM);
     h += '</div><div class="g-dir">' + areaDireita(mes, lp, rm, orc, 'lado') + '</div></div><div class="g-baixo">' + areaDireita(mes, lp, rm, orc, 'baixo') + '</div>';
     h += orcamentoPainel(mes);
