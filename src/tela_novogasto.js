@@ -17,7 +17,8 @@
       <div class="ng-sug" id="ngSug" hidden></div><div class="ng-info" id="ngGrupo"></div>
       <div class="lado"><label>Valor (R$)<input name="valor" inputmode="decimal"></label>
         <label id="ngParcL" hidden>Parcelas<select name="parcelas">${Array.from({ length: 47 }, (_, i) => `<option value="${i + 2}">${i + 2}x</option>`).join('')}</select></label></div>
-      <label id="ngCxL" hidden>Quanto saiu da caixinha (vazio = tudo)<input name="saiuCx" inputmode="decimal"></label>
+      ${cxs.length ? `<div id="ngCxB"><div class="ng-cap">Pago com caixinha?</div><div class="seg-dir ng-cx"><button type="button" data-cxsel="">Não</button>${cxs.map((t) => `<button type="button" data-cxsel="${esc(t)}">${esc(t.slice(X.PREF_CX.length))}</button>`).join('')}</div></div>` : ''}
+      <div id="ngCxL" hidden><label>Quanto saiu da caixinha<input name="saiuCx" inputmode="decimal"></label><div class="seg ng-cxq"><button type="button" class="btn peq" data-cxtudo>Tudo</button></div><div class="ng-info" id="ngCxInfo"></div></div>
       <label id="ngRestoL" class="ng-check" hidden><input type="checkbox" name="restoDevolvem">O resto é de alguém que vai devolver (ou já devolveu)</label>
       <div id="ngAcerto" hidden><div class="lado"><label><span id="ngQuemT">Quem te deve</span><input name="quem" list="ngPessoas"></label><label><span id="ngParteT">Parte dela</span><input name="parte" inputmode="decimal"></label></div>
         <label id="ngPagouL">Já te pagou em (vazio = ainda não)<input name="pagouEm" type="date"></label></div>
@@ -35,6 +36,7 @@
       const inv = st.prec === 'Inv';
       d.querySelectorAll('[data-prec]').forEach((b) => b.classList.toggle('pri', b.dataset.prec === st.prec));
       d.querySelectorAll('[data-forma]').forEach((b) => { b.classList.toggle('pri', !inv && b.dataset.forma === st.forma); b.disabled = inv || el('tipo').value === T.DEVO; });
+      d.querySelectorAll('[data-cxsel]').forEach((b) => { const t = el('tipo').value; b.classList.toggle('on', b.dataset.cxsel === '' ? !t.startsWith(X.PREF_CX) : b.dataset.cxsel === t); });
     }
     function campos() {
       const t = el('tipo').value, cx = t.startsWith(X.PREF_CX), v = X.lerValor(el('valor').value), s = el('saiuCx').value.trim();
@@ -46,6 +48,13 @@
       q('#ngPagouL').hidden = t === T.DEVO;
       q('#ngQuemT').textContent = t === T.DEVO ? 'Quem pagou' : 'Quem te deve';
       q('#ngParteT').textContent = t === T.DEVO ? 'Sua parte' : 'Parte dela';
+      const rs = (x) => 'R$ ' + x.toFixed(2).replace('.', ',');
+      if (cx) {                                     // v0.36: deixa claro quanto sai da caixinha e quanto é compra normal
+        const vc = s === '' ? v : X.lerValor(s), nm = t.slice(X.PREF_CX.length);
+        el('saiuCx').placeholder = v > 0 ? 'tudo: ' + v.toFixed(2).replace('.', ',') : 'tudo';
+        q('#ngCxInfo').textContent = !(v > 0) ? 'Digite o valor da compra.' : !(vc > 0 && vc <= v + 0.004) ? 'Digite entre 0,01 e ' + v.toFixed(2).replace('.', ',') + '.'
+          : 'Sai ' + rs(Math.min(vc, v)) + ' da caixinha ' + nm + (v - vc >= 0.01 ? ' · ' + rs(v - vc) + ' é compra normal' : ' · paga inteira pela caixinha');
+      }
       const sug = cx ? v - X.lerValor(s) : t === T.DIVIDIDO ? v / 2 : v;
       el('parte').placeholder = isFinite(sug) && sug > 0 ? sug.toFixed(2).replace('.', ',') : '';
     }
@@ -123,6 +132,8 @@
       if (b.dataset.sug !== undefined) aplicar(lista[+b.dataset.sug]);
       else if (b.dataset.prec) { st.prec = b.dataset.prec; st.auto = false; q('#ngDica').textContent = ''; pintar(); }
       else if (b.dataset.forma) { st.forma = b.dataset.forma; pintar(); }
+      else if (b.dataset.cxsel !== undefined) { const t = el('tipo').value; if (b.dataset.cxsel) el('tipo').value = b.dataset.cxsel; else if (t.startsWith(X.PREF_CX)) el('tipo').value = T.VISTA; el('saiuCx').value = ''; tipoMudou(); }
+      else if (b.dataset.cxtudo !== undefined) { el('saiuCx').value = ''; campos(); }
       else if (b.dataset.dia !== undefined) {
         const n = +b.dataset.dia, atual = el('data').value || E.hoje;
         el('data').value = n === 0 ? E.hoje : new Date(Date.parse(atual) + n * 86400000).toISOString().slice(0, 10);
