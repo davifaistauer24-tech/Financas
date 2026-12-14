@@ -44,7 +44,7 @@
             if (j >= 0) { cxL[j][m] += b.valor; cxLanc[j][m] = true; }
             break;
           }
-          case 'Consumo': if (b.parcela) parc[m] += b.valor; break;
+          case 'Consumo': if (b.parcela && !b.pagoCx) parc[m] += b.valor; break;
           default:
         }
       }

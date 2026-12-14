@@ -35,14 +35,8 @@
   }
   const RE_PARC = /\(\s*\d{1,3}\s*\/\s*\d{1,3}\s*\)/;
   const ehParcela = (d) => RE_PARC.test(d || '');
-  function caixinhaQuePagou(obs) {
-    const s = String(obs || '');
-    const p = s.toLowerCase().indexOf('caixinha:');
-    if (p < 0) return '';
-    let b = s.slice(p + 9);
-    for (const sep of ['\r', '\n', ';']) { const c = b.indexOf(sep); if (c >= 0) b = b.slice(0, c); }
-    return b.trim();
-  }
+  // Caixinha que pagou o gasto: campo próprio "cx" (v0.39). A marca "caixinha:" nas Observações é de antes e vira campo na migração.
+  const caixinhaQuePagou = (g) => (g && typeof g === 'object' ? String(g.cx || '').trim() : '');
   function tagPlanejado(obs) {
     const s = String(obs || '');
     const p = s.toLowerCase().indexOf('planejado:');
@@ -63,20 +57,30 @@
 
   // ---------- Base (ModuloBase) ----------
   function montarBase(dados, hoje) {
-    const g = (dados.gastos || []).map((x, idx) => {
+    const gastos = dados.gastos || [];
+    const linhaBase = (x, idx) => {
       const ok = /^\d{4}-\d{2}-\d{2}$/.test(x.data || '') && String(x.desc || '').trim() !== '';
       const forma = String(x.forma || '').trim();
       const tipo = tipoMovimento(forma, x.valor);
       const parcela = ehParcela(x.desc);
-      const pagoCx = x.obs ? caixinhaQuePagou(x.obs) !== '' : false;
+      const cx = tipo === 'Consumo' ? caixinhaQuePagou(x) : '';
+      const pagoCx = cx !== '';
       const planId = x.obs ? tagPlanejado(x.obs) : 0;
       let status = 0;
       if (planId > 0) status = 2; else if (ok) status = x.data > hoje ? 1 : 0;
       return {
         idx, ok, data: x.data, mes: ok ? mesDe(x.data) : '', desc: x.desc || '', valor: +x.valor || 0,
-        precisava: String(x.precisava || '').trim(), forma, obs: x.obs || '', tipo, parcela, pagoCx, planId, status,
+        precisava: String(x.precisava || '').trim(), forma, obs: x.obs || '', tipo, parcela, pagoCx, cx, planId, status,
         natureza: natureza(tipo, parcela, pagoCx, x.precisava),
       };
+    };
+    const g = gastos.map(linhaBase);
+    // Gasto pago com caixinha: o dinheiro sai da caixinha no dia do gasto. Vira uma linha "Resgate: <caixinha>" só nas contas
+    // (não é gravada; idx depois das linhas reais, "de" = linha do gasto), para o fluxo das caixinhas ficar igual ao de antes.
+    g.slice().forEach((b) => {
+      if (!b.ok || !b.pagoCx || !(b.valor > 0)) return;
+      const v = linhaBase({ data: b.data, desc: 'Resgate: ' + b.cx, valor: -b.valor, precisava: '—', forma: 'Reserva', obs: '' }, g.length);
+      v.virtual = true; v.de = b.idx; g.push(v);
     });
     const r = (dados.renda || []).map((x) => ({
       ok: /^\d{4}-\d{2}-\d{2}$/.test(x.data || ''), data: x.data, mes: (x.data || '').slice(0, 7),
@@ -231,31 +235,10 @@
     return res;
   }
 
-  // ---------- Resgates que cobrem gasto pago por caixinha ----------
-  function nomeDoResgate(desc) {
-    let s = String(desc || '').trim();
-    const l = s.toLowerCase();
-    if (l.startsWith('resgate:')) s = s.slice(8);
-    else if (l.startsWith('resgate caixinha ')) s = s.slice(17);
-    else if (l.startsWith('resgate ')) s = s.slice(8);
-    return s.trim();
-  }
+  // Dinheiro que saiu da caixinha para pagar gasto: entra como resgate e não é renda do mês (anula o resgate na cascata)
   function neutroCaixinhaPorMes(base) {
-    const d = {}, cobre = {}, semCobre = {}, gastosCx = {};
-    base.g.forEach((b) => {
-      if (!b.ok) return;
-      if (b.tipo === 'Resgate de caixinha') {
-        const k = b.mes + '|' + nomeDoResgate(b.desc).toLowerCase();
-        if (b.obs.toLowerCase().includes('cobre:')) add(cobre, k, Math.abs(b.valor)); else add(semCobre, k, Math.abs(b.valor));
-      } else if (b.tipo === 'Consumo' && caixinhaQuePagou(b.obs) !== '' && !ehParcela(b.desc)) {
-        add(gastosCx, b.mes + '|' + caixinhaQuePagou(b.obs).toLowerCase(), b.valor);
-      }
-    });
-    Object.keys(cobre).forEach((k) => add(d, k.split('|')[0], cobre[k]));
-    Object.keys(semCobre).forEach((k) => {
-      let n = val(gastosCx, k) - val(cobre, k);
-      if (n > 0) { if (n > semCobre[k]) n = semCobre[k]; add(d, k.split('|')[0], n); }
-    });
+    const d = {};
+    base.g.forEach((b) => { if (b.ok && b.virtual) add(d, b.mes, Math.abs(b.valor)); });
     return d;
   }
 
@@ -285,7 +268,7 @@
         add(obrig, ch, b.valor);
         linha(ch, b.desc, b.valor, b.precisava, forma, b.data, b.idx);
         if (tipo === 'Assinatura' && naFaturaAteHoje(b.data)) add(assinatura, ch, b.valor);
-      } else if (b.pagoCx && !b.parcela) {
+      } else if (b.pagoCx) {                                   // pago com caixinha (parcela também): fora do orçamento
         linha(ch, b.desc, b.valor, b.precisava, forma, b.data, b.idx);
       } else {
         const g = { data: b.data, valor: b.valor, prec: b.precisava, origem: b.idx, transbordo: false };
@@ -381,12 +364,12 @@
     const distribuicao = resultados.map((x) => {
       const b = base.g[x.origem];
       const tipo = tipoMovimento(x.forma, x.valor);
-      return { ...x, tipo, orcamento: natureza(tipo, ehParcela(b.desc), caixinhaQuePagou(b.obs) !== '' && tipo === 'Consumo', x.prec) };
+      return { ...x, tipo, orcamento: natureza(tipo, ehParcela(b.desc), b.pagoCx && tipo === 'Consumo', x.prec) };
     });
 
     // Painel mensal
     const parcMes = {};
-    base.g.forEach((b) => { if (b.ok && b.parcela && b.tipo === 'Consumo') add(parcMes, b.mes, b.valor); });
+    base.g.forEach((b) => { if (b.ok && b.parcela && !b.pagoCx && b.tipo === 'Consumo') add(parcMes, b.mes, b.valor); });
     const painel = Object.keys(gastoMes).sort().map((k) => {
       const rd = val(rendaFinal, k), ob = val(obrig, k), st = val(saldoCarregado, k);
       const aj = val(ajuste, k), gs = val(gastoMes, k), gn = val(ganho, k);
@@ -484,7 +467,7 @@
     let mesMin = '';
     res.base.g.forEach((b) => {
       if (!b.ok || b.tipo !== 'Consumo') return;
-      if (b.parcela) add(parcelas, b.mes, b.valor);
+      if (b.parcela && !b.pagoCx) add(parcelas, b.mes, b.valor);
       else if (consumoRitmo(b, hoje)) add(varRitmo, b.data, b.valor);
       if (!mesMin || b.mes < mesMin) mesMin = b.mes;
     });
@@ -817,9 +800,11 @@
     res.base.g.forEach((b) => {
       if (!b.ok) return;
       if (b.tipo === 'Consumo') {
-        if (b.parcela) { if (sel[b.mes]) R.parcHist += b.valor; if (fut[b.mes]) R.parcFut += b.valor; }
+        const clCx = b.cx ? cxCl[norm(b.cx)] || '' : '';
+        if (clCx === 'Gasto essencial' || clCx === 'Gasto escolha') { /* já conta no aporte da caixinha */ }
+        else if (b.parcela) { if (sel[b.mes]) R.parcHist += b.valor; if (fut[b.mes]) R.parcFut += b.valor; }
         else if (sel[b.mes] && b.status !== 2) {
-          const cx = caixinhaQuePagou(b.obs), cl = cx ? cxCl[norm(cx)] || '' : '';
+          const cx = b.cx, cl = cx ? cxCl[norm(cx)] || '' : '';
           if (cl !== 'Gasto essencial' && cl !== 'Gasto escolha') {
             const p = norm(b.precisava);
             if (p === 'sim') R.consEss += b.valor; else if (p === 'nao') R.consEsc += b.valor; else R.consPend += b.valor;
@@ -856,8 +841,8 @@
       if (b.tipo === 'Aporte' || b.tipo === 'Resgate') investido += b.valor;
       if (b.tipo === 'Caixinha' || b.tipo === 'Resgate de caixinha') caixinhas += b.valor;
       if (b.tipo === 'Assinatura') assin += b.valor;
-      if (b.tipo === 'Consumo' && b.parcela) parcelasM += b.valor;
-      if (b.tipo === 'Consumo' && b.pagoCx && !b.parcela) pagoCx += b.valor;
+      if (b.tipo === 'Consumo' && b.parcela && !b.pagoCx) parcelasM += b.valor;
+      if (b.tipo === 'Consumo' && b.pagoCx) pagoCx += b.valor;
       if (consumoReal(b, hoje)) cReal += b.valor;
       else if (consumoRitmo(b, hoje)) { if (b.status === 1) cAgendado += b.valor; else cPrevisto += b.valor; }
       add(porNat, b.natureza, b.valor);
@@ -914,6 +899,9 @@
         if (prefixoCaixinha(x.desc) !== ch || !(+x.valor)) return;
         movs.push({ data: dataTransferida(x.obs) || x.data, v: +x.valor });
       });
+      (dados.gastos || []).forEach((x) => {                     // gasto pago com esta caixinha
+        if (/^\d{4}-\d{2}-\d{2}$/.test(x.data || '') && +x.valor > 0 && chaveTxt(caixinhaQuePagou(x)) === ch && tipoMovimento(x.forma, +x.valor) === 'Consumo') movs.push({ data: x.data, v: -x.valor });
+      });
       (dados.caixinhasSaldo || []).forEach((x) => { if (chaveTxt(x.caixinha) === ch && +x.valor) movs.push({ data: x.data, v: +x.valor }); });
       movs.forEach((m) => { if (m.data > d0 && m.data <= hoje) s += m.v; });
       total += s; nomes.push(c.nome);
@@ -927,7 +915,7 @@
     let consumoLanc = 0, futuro = 0, assin = 0, rendaF = 0, ganhosF = 0;
     res.base.g.forEach((b) => {
       if (!b.ok || b.mes !== mes) return;
-      if (b.tipo === 'Consumo' && !(b.pagoCx && !b.parcela)) consumoLanc += b.valor;
+      if (b.tipo === 'Consumo' && !b.pagoCx) consumoLanc += b.valor;
       if (b.data > hoje && !b.parcela && (b.forma === 'PIX' || b.forma === 'Dinheiro' || b.forma.slice(0, 6) === 'Cartão')) futuro += b.valor;
       if (b.forma === 'Assinatura' && b.data > hoje) assin += b.valor;
     });
