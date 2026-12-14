@@ -32,7 +32,19 @@
   }
   // entre as candidatas, a primeira que passa de `min` contra todos os fundos; senão a de maior contraste
   const melhor = (cands, fundos, min) => cands.find((c) => pior(c, fundos) >= min) || cands.slice().sort((a, b) => pior(b, fundos) - pior(a, fundos))[0];
-  const MIN_TXT = 4.5;
+  const MIN_TXT = 4.5, MIN_BR = 1.25;
+  function separar(v, sup, esc) {
+    const card = sup[0], b0 = v['--bom'], r0 = v['--ruim'];
+    if (contraste(b0, r0) >= MIN_BR) return;
+    const bLonge = contraste(b0, card) >= contraste(r0, card), longe0 = bLonge ? b0 : r0, perto0 = bLonge ? r0 : b0;
+    const [H1, S1] = hsl(longe0), [H2, S2] = hsl(perto0), fora = fromHsl(H1, Math.min(1, S1), esc ? 0.94 : 0.1), dentro = fromHsl(H2, Math.min(1, S2), esc ? 0.2 : 0.8);
+    let longe = longe0, perto = perto0;
+    for (let p = 0.05; p <= 1.0001 && contraste(longe, perto) < MIN_BR; p += 0.05) {
+      const q = mix(perto0, dentro, p);
+      if (pior(q, sup) >= MIN_TXT) perto = q; else longe = mix(longe0, fora, p);
+    }
+    v[bLonge ? '--bom' : '--ruim'] = longe; v[bLonge ? '--ruim' : '--bom'] = perto;
+  }
 
   // estilo de cada tema da planilha (os temas novos caem no padrão do grupo)
   const ESTILO = {
@@ -110,6 +122,10 @@
     v['--bom'] = semantica(col('positivo', verde ? rec : (esc ? '#4CB782' : '#2E7D5B')));
     v['--ruim'] = semantica(col('negativo', esc ? '#F07167' : '#B3261E'));
     v['--aviso'] = semantica(col('aviso', esc ? '#E0A64B' : '#B7791F'));
+    // daltonismo: "bom" e "ruim" com a mesma luminosidade ficam iguais para quem não distingue verde de vermelho.
+    // Se a diferença for menor que MIN_BR, o que já está mais longe do cartão vai mais longe e o outro chega mais perto
+    // (sem passar de 4,5:1), em passos de 5%, até separar.
+    separar(v, sup, esc);
     const sobre = (c) => melhor(['#ffffff', campo, txt, '#000000'], [c], MIN_TXT);
     v['--sobre-bom'] = sobre(v['--bom']); v['--sobre-ruim'] = sobre(v['--ruim']); v['--sobre-aviso'] = sobre(v['--aviso']);
     // texto do botão: confere as duas pontas do degradê; se nenhuma cor passa nas duas, a ponta fraca chega perto do destaque
@@ -148,6 +164,6 @@
     return GRUPOS.map(([k, tit]) => ({ k, tit, nomes: ordenar(nomes.filter((n) => grupo(temas[n]) === k), temas) })).filter((x) => x.nomes.length);
   }
 
-  const api = { derivar, grupo, estiloDe, ordenar, porGrupo, contraste, CHAVES, ESTILOS, GRUPOS, MIN_TXT };
+  const api = { derivar, grupo, estiloDe, ordenar, porGrupo, contraste, CHAVES, ESTILOS, GRUPOS, MIN_TXT, MIN_BR };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Temas = api;
 })(typeof window !== 'undefined' ? window : globalThis);

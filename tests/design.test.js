@@ -79,3 +79,91 @@ test('"bom" fica verde quando a cor de receita não é verde; usa a receita quan
   const verde = Temas.derivar('A', { ...base, receita: '#2E7D5B' }).vars['--bom'];
   assert.ok(Math.abs(hue(verde) - hue('#2E7D5B')) < 6, 'verde fica verde: ' + verde);
 });
+
+// ---------- bom × ruim também pela luminosidade (daltonismo) ----------
+for (const nome of Object.keys(TEMAS)) {
+  test('bom e ruim separados pela luminosidade no tema ' + nome, () => {
+    const v = Temas.derivar(nome, TEMAS[nome]).vars;
+    assert.ok(C(v['--bom'], v['--ruim']) >= Temas.MIN_BR - 1e-9, `${v['--bom']} × ${v['--ruim']}: ${C(v['--bom'], v['--ruim']).toFixed(2)}`);
+  });
+}
+
+// ---------- paleta única de categorias ----------
+const Graf = src('graf.js');
+const P = Graf.Paleta;
+// simulação de daltonismo (Machado et al. 2009, severidade 1) e distância de cor CIE76 em Lab
+const lin = (v) => (v <= 0.04045 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4));
+const MAT = { deut: [[0.367322, 0.860646, -0.227968], [0.280085, 0.672501, 0.047413], [-0.01182, 0.04294, 0.968881]],
+  prot: [[0.152286, 1.052583, -0.204868], [0.114503, 0.786281, 0.099216], [-0.003882, -0.048116, 1.051998]] };
+function lab(h, m) {
+  let c = [1, 3, 5].map((i) => lin(parseInt(h.slice(i, i + 2), 16) / 255));
+  if (m) c = m.map((r) => Math.min(1, Math.max(0, r[0] * c[0] + r[1] * c[1] + r[2] * c[2])));
+  const [r, g, b] = c, f = (t) => (t > 0.008856 ? Math.cbrt(t) : 7.787 * t + 16 / 116);
+  const X = (0.4124 * r + 0.3576 * g + 0.1805 * b) / 0.95047, Y = 0.2126 * r + 0.7152 * g + 0.0722 * b, Z = (0.0193 * r + 0.1192 * g + 0.9505 * b) / 1.08883;
+  return [116 * f(Y) - 16, 500 * (f(X) - f(Y)), 200 * (f(Y) - f(Z))];
+}
+const dE = (a, b, m) => { const A = lab(a, m), B = lab(b, m); return Math.hypot(A[0] - B[0], A[1] - B[1], A[2] - B[2]); };
+const VISOES = [['normal', null], ['deuteranopia', MAT.deut], ['protanopia', MAT.prot]];
+
+for (const g of ['claro', 'pastel', 'escuro']) {
+  test('Paleta.categorias: contraste e distância no grupo ' + g, () => {
+    const p = P.categorias(g);
+    assert.equal(p.length, 10);
+    // contra os cartões sintéticos do grupo (3:1 para gráfico) e texto por cima (4,5:1)
+    const cards = Object.keys(TEMAS).map((n) => Temas.derivar(n, TEMAS[n])).filter((d) => (g === 'escuro') === (d.grupo === 'escuro')).map((d) => d.superficies[0]);
+    p.forEach((c) => {
+      cards.forEach((s) => assert.ok(C(c, s) >= 3, `${c} sobre ${s}: ${C(c, s).toFixed(2)}`));
+      assert.ok(C(c, P.sobre(c)) >= 4.5, `texto sobre ${c}`);
+    });
+    for (const [vis, m] of VISOES) {
+      // as 6 primeiras distintas entre si; vizinhas (inclusive a 10ª com a 1ª) distintas em toda a lista
+      for (let i = 0; i < 6; i++) for (let j = i + 1; j < 6; j++) assert.ok(dE(p[i], p[j], m) >= 12, `${vis} ${p[i]}/${p[j]}: ${dE(p[i], p[j], m).toFixed(1)}`);
+      for (let i = 0; i < 10; i++) assert.ok(dE(p[i], p[(i + 1) % 10], m) >= 14, `${vis} vizinhas ${p[i]}/${p[(i + 1) % 10]}`);
+    }
+  });
+}
+
+test('Paleta: grupo por nome, por objeto de tema e cor(i) circular', () => {
+  assert.deepEqual(P.categorias('pastel'), P.categorias('claro'));
+  assert.notDeepEqual(P.categorias('escuro'), P.categorias('claro'));
+  assert.deepEqual(P.categorias(TEMAS.Brasa), P.categorias('escuro'));
+  assert.deepEqual(P.categorias({ fundo: '#101418' }), P.categorias('escuro'));
+  assert.equal(P.cor(10, 'claro'), P.cor(0, 'claro'));
+  assert.equal(P.cor(-1, 'claro'), P.cor(9, 'claro'));
+  const p = P.categorias('claro'); p[0] = '#000000'; assert.notEqual(P.cor(0, 'claro'), '#000000', 'devolve cópia');
+});
+
+test('CSS: --cat0..9 iguais à paleta de graf.js, nos claros e nos escuros', () => {
+  const css = fs.readFileSync(path.join(__dirname, '..', 'src', 'style.css'), 'utf8');
+  const bloco = (sel) => { const i = css.indexOf(sel + ' {'); assert.ok(i >= 0, sel); return css.slice(i, css.indexOf('}', i)); };
+  const raiz = bloco(':root'), esc = bloco('html[data-grupo=escuro]');
+  P.categorias('claro').forEach((c, i) => assert.ok(new RegExp(`--cat${i}: ${c};`, 'i').test(raiz), `--cat${i} ${c}`));
+  P.categorias('escuro').forEach((c, i) => assert.ok(new RegExp(`--cat${i}: ${c};`, 'i').test(esc), `escuro --cat${i} ${c}`));
+  const sc = (b) => b.match(/--sobre-cat: (#[0-9a-f]{6})/i)[1];
+  P.categorias('claro').forEach((c) => assert.ok(C(c, sc(raiz)) >= 4.5));
+  P.categorias('escuro').forEach((c) => assert.ok(C(c, sc(esc)) >= 4.5));
+});
+
+test('nenhuma tela guarda paleta de categorias própria', () => {
+  const dir = path.join(__dirname, '..', 'src');
+  fs.readdirSync(dir).filter((f) => f.endsWith('.js') && f !== 'graf.js' && f !== 'icones.js' && f !== 'temas.js').forEach((f) => {
+    const s = fs.readFileSync(path.join(dir, f), 'utf8');
+    const listas = s.match(/\[\s*'#[0-9a-f]{6}'\s*,\s*'#[0-9a-f]{6}'\s*,\s*'#[0-9a-f]{6}'/gi) || [];
+    assert.equal(listas.length, 0, f + ' tem lista de cores fixa');
+  });
+});
+
+test('CSS: sem branco fixo por cima das cores do tema', () => {
+  const css = fs.readFileSync(path.join(__dirname, '..', 'src', 'style.css'), 'utf8');
+  const regras = css.split('}').map((r) => r.trim());
+  const ruins = regras.filter((r) => /background(-color)?:\s*var\(--(acento|bom|ruim|aviso|c|tp)\b/.test(r) && /(^|[;{\s])color:\s*#fff\b/i.test(r));
+  assert.deepEqual(ruins, []);
+  assert.ok(!/color-scheme: dark"\]/.test(css), 'escuro por data-grupo, não pelo texto do style');
+});
+
+test('Extrato e Acertos usam a paleta (e o texto por cima vem de Paleta.sobre)', () => {
+  const ex = fs.readFileSync(path.join(__dirname, '..', 'src', 'tela_extrato.js'), 'utf8');
+  assert.match(ex, /--tp-txt:\$\{x\.sobre\}/);
+  const ac = fs.readFileSync(path.join(__dirname, '..', 'src', 'tela_acertos.js'), 'utf8');
+  assert.match(ac, /Pal_\(\)\.sobre/);
+});

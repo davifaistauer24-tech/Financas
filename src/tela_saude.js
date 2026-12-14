@@ -4,6 +4,7 @@
   'use strict';
   const S_ = () => (typeof module !== 'undefined' && module.exports ? require('./saude.js') : root.Saude);
   const L_ = () => (typeof module !== 'undefined' && module.exports ? require('./liberdade.js') : root.Liberdade);
+  const Pal_ = () => root.Paleta || (typeof require !== 'undefined' ? require('./graf.js').Paleta : null);
 
   const ler = (s) => root.Motor.lerValor(s);
   const n1 = (x) => x.toFixed(1).replace('.', ','), p1 = (x) => (x * 100).toFixed(1).replace('.', ',') + '%', p2 = (x) => (x * 100).toFixed(2).replace('.', ',') + '%';
@@ -55,10 +56,10 @@
     const R = S.reserva, brl = C.brl, esc = C.esc;
     if (!R.temRes) return vazio('Nenhuma caixinha marcada como reserva. Marque em Caixinhas e ela aparece aqui.');
     const nB = Math.max(Math.ceil(S.meta * 1.5), Math.ceil(R.mesesRes) + 1, 6), cheios = Math.floor(R.mesesRes), fr = R.mesesRes - cheios, partes = R.linhas.filter((l) => l.parte > 0).map((l) => ({ n: l.nome, v: l.parte })).concat(R.extra > 0 ? [{ n: 'Outras reservas', v: R.extra }] : []);
-    const PAL = ['#2F6FD0', '#2E8B57', '#C77C12', '#6A4CB8', '#1C8C93', '#C93A64'], tot = partes.reduce((q, x) => q + x.v, 0) || 1;
+    const PAL = Pal_().categorias(), tot = partes.reduce((q, x) => q + x.v, 0) || 1;
     let h = `<div class="sh-blocos">${Array.from({ length: nB }, (_, i) => `<i class="${i < cheios ? 'on' : i === cheios && fr > 0.05 ? 'meio' : ''} ${i === Math.round(S.meta) - 1 ? 'meta' : ''}" style="animation-delay:${i * 45}ms;${i === cheios && fr > 0.05 ? '--f:' + (fr * 100).toFixed(0) + '%' : ''}" data-tip="${i + 1}º mês${i === Math.round(S.meta) - 1 ? ' · meta' : ''}"></i>`).join('')}</div>`;
     h += `<div class="sh-leg"><span>${n1(R.mesesRes)} de ${Math.round(S.meta)} meses (custo mínimo)</span></div>`;
-    h += `<div class="sh-comp">${partes.map((x, i) => `<i style="flex:${x.v};background:${PAL[i % 6]};animation-delay:${i * 80}ms" data-tip="${esc(x.n)} · ${brl(x.v)}"></i>`).join('')}</div><div class="sh-lg2">${partes.map((x, i) => `<span><i style="background:${PAL[i % 6]}"></i>${esc(x.n)} <b>${r0(x.v)}</b>${R.linhas.find((l) => l.nome === x.n && l.velho) ? ' <em>saldo velho</em>' : ''}</span>`).join('')}</div>`;
+    h += `<div class="sh-comp">${partes.map((x, i) => `<i style="flex:${x.v};background:${PAL[i % PAL.length]};animation-delay:${i * 80}ms" data-tip="${esc(x.n)} · ${brl(x.v)}"></i>`).join('')}</div><div class="sh-lg2">${partes.map((x, i) => `<span><i style="background:${PAL[i % PAL.length]}"></i>${esc(x.n)} <b>${r0(x.v)}</b>${R.linhas.find((l) => l.nome === x.n && l.velho) ? ' <em>saldo velho</em>' : ''}</span>`).join('')}</div>`;
     h += `<div class="sh-ms">${mini('Total', r0(R.total))}${mini('Falta', R.falta > 0 ? r0(R.falta) : 'nada', R.falta > 0 ? 'ruim' : 'ok')}${mini('Custo mínimo', r0(R.custoEss) + '/mês')}${mini('No estilo atual', n1(R.mesesEss) + ' meses')}</div>`;
     return h;
   }

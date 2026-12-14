@@ -14,7 +14,7 @@
   const DOW3 = ['seg', 'ter', 'qua', 'qui', 'sex', 'sáb', 'dom'];
 
   // ====================== CARTEIRA ======================
-  const PALC = ['#2F6FD0', '#2E8B57', '#C77C12', '#6A4CB8', '#1C8C93', '#C93A64', '#4B6170', '#B8860B', '#7A5C3E', '#5C8A2E'];
+  const Pal_ = () => root.Paleta || (typeof require !== 'undefined' ? require('./graf.js').Paleta : null);
   const r0 = (v) => (v < 0 ? '−R$ ' : 'R$ ') + new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 0 }).format(Math.abs(v));
   function carteira(C) {
     const E = C.E, esc = C.esc, brl = C.brl, D = E.dados;
@@ -23,7 +23,7 @@
     let h = `<div class="sl sh cr">`;
     if (!K.ok) return h + `<h1 class="sl-t">Carteira</h1><p class="det">${esc(K.sem)}</p></div>`;
     const S = Sa().calcular(D, E.res, E.hoje), CA = S.carteira, st = E.cot || {}, cq = D.carteira.cotEm;
-    const cls = K.classes.map((c, i) => ({ ...c, cor: PALC[i % PALC.length] }));
+    const cls = K.classes.map((c, i) => ({ ...c, cor: Pal_().cor(i) }));
     if (est.cartSel !== '__todos' && !cls.some((c) => c.classe === est.cartSel && c.ativos.length)) est.cartSel = (cls.slice().sort((x, y) => y.falta - x.falta).find((c) => c.ativos.length) || cls[0]).classe;
     const gear = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>';
     h += `<div class="sh-top"><h1 class="sl-t">Carteira</h1><div class="ca-bt"><button class="sh-gear" data-cot="1" ${st.rodando ? 'disabled' : ''} aria-label="Atualizar cotações" data-tip="${st.rodando ? 'Buscando…' : 'Atualizar cotações'}"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" class="${st.rodando ? 'ca-gira' : ''}"><path d="M20 12a8 8 0 1 1-2.3-5.7"/><path d="M20 4v5h-5"/></svg></button><button class="sh-gear ${est.cartCfg ? 'on' : ''}" data-an="cart:cfg" aria-label="Configurar">${gear}</button></div></div>`;

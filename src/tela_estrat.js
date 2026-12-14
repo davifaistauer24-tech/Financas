@@ -36,7 +36,9 @@
   }
 
   // ---------- Visão geral: gráficos interativos, texto mínimo ----------
-  const PAL = ['#2F6FD0', '#2E8B57', '#C77C12', '#6A4CB8', '#1C8C93', '#C93A64', '#4B6170', '#B8860B', '#7A5C3E', '#5C8A2E'];
+  // v0.69: paleta única de categorias (graf.js), clara ou escura conforme o tema
+  const Pal_ = () => root.Paleta || (typeof require !== 'undefined' ? require('./graf.js').Paleta : null);
+  const pal = (i) => Pal_().cor(i);
   const GEAR = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>';
   const VIS = [['grupos', 'Grupos'], ['desc', 'Itens'], ['nat', 'Natureza'], ['plano', 'Plano'], ['carro', 'Carro']];
   const COR_N = { Essencial: 'var(--acento)', Escolha: 'var(--aviso)', 'Fixo/Parcelas': 'color-mix(in srgb, var(--txt) 40%, var(--card))' };
@@ -66,7 +68,7 @@
     e.grupos.forEach((g, i) => {
       if (e.nTopG && i === e.nTopG) h += '<div class="es-corte"><span>80% do gasto</span></div>';
       const t = g.tendencia, sub = t > 0.5 ? 'sobe' : t < -0.5 ? 'cai' : '';
-      h += `<a href="#" class="es-g ${i < e.nTopG ? 'top' : ''}" style="animation-delay:${Math.min(i, 14) * 30}ms" data-es="exp:${esc(g.grupo)}" data-tip="<b>${esc(g.grupo)}</b><br>${n0(g.total)}/mês · ${p0(g.pct)} (acum. ${p0(g.acum)})<br>${g.vezes} lançamentos${g.sinal ? '<br>' + esc(g.sinal) : ''}"><span class="es-n"><i style="background:${PAL[i % PAL.length]}"></i>${esc(g.grupo)}</span><div class="es-b" style="width:${g.total / mx * 100}%"><i class="ess" style="flex:${g.essencial}"></i><i class="esc" style="flex:${g.escolha}"></i><i class="fix" style="flex:${g.fixo}"></i></div><em>${n0(g.total)}</em><u class="${sub}">${sub ? (t > 0 ? '▲' : '▼') + ' ' + n0(Math.abs(t)) : ''}</u></a>`;
+      h += `<a href="#" class="es-g ${i < e.nTopG ? 'top' : ''}" style="animation-delay:${Math.min(i, 14) * 30}ms" data-es="exp:${esc(g.grupo)}" data-tip="<b>${esc(g.grupo)}</b><br>${n0(g.total)}/mês · ${p0(g.pct)} (acum. ${p0(g.acum)})<br>${g.vezes} lançamentos${g.sinal ? '<br>' + esc(g.sinal) : ''}"><span class="es-n"><i style="background:${pal(i)}"></i>${esc(g.grupo)}</span><div class="es-b" style="width:${g.total / mx * 100}%"><i class="ess" style="flex:${g.essencial}"></i><i class="esc" style="flex:${g.escolha}"></i><i class="fix" style="flex:${g.fixo}"></i></div><em>${n0(g.total)}</em><u class="${sub}">${sub ? (t > 0 ? '▲' : '▼') + ' ' + n0(Math.abs(t)) : ''}</u></a>`;
     });
     return h + '</div><div class="sh-leg"><span><i style="background:var(--acento)"></i>essencial</span><span><i style="background:var(--aviso)"></i>escolha</span><span><i style="background:color-mix(in srgb, var(--txt) 40%, var(--card))"></i>fixo</span><span>▲ sobe · ▼ cai (R$/mês)</span><span>toque para ver os lançamentos</span></div>';
   }
@@ -84,7 +86,7 @@
 
   function vNat(C, e) {
     const esc = C.esc, tot = e.naturezas.reduce((a, x) => a + x.mes, 0) || 1, fmx = Math.max(...e.faixas.map((x) => x.total), 1);
-    let h = `<div class="sh-dt"><h2>Natureza</h2></div><div class="es-nat">${e.naturezas.map((x, i) => `<div class="es-nc" style="animation-delay:${i * 60}ms" data-tip="${esc(x.dica)}"><i style="background:${COR_N[x.natureza] || PAL[i % PAL.length]}"></i><span>${esc(x.natureza)}</span><b>${n0(x.mes)}</b><small>${p0(x.pct)}${x.dica ? ' · ' + esc(x.dica) : ''}</small></div>`).join('')}</div>`;
+    let h = `<div class="sh-dt"><h2>Natureza</h2></div><div class="es-nat">${e.naturezas.map((x, i) => `<div class="es-nc" style="animation-delay:${i * 60}ms" data-tip="${esc(x.dica)}"><i style="background:${COR_N[x.natureza] || pal(i)}"></i><span>${esc(x.natureza)}</span><b>${n0(x.mes)}</b><small>${p0(x.pct)}${x.dica ? ' · ' + esc(x.dica) : ''}</small></div>`).join('')}</div>`;
     h += `<div class="sh-dt" style="margin-top:6px"><h2>Tamanho dos gastos</h2><span class="sh-chip"${e.reembolsos >= 0.5 ? ` data-tip="${esc('Só as compras: R$ ' + n0(e.faixasBase / e.nMeses) + '/mês, antes de R$ ' + n0(e.reembolsos / e.nMeses) + '/mês de reembolsos. O total da tela é o líquido.')}"` : ''}>% das compras${e.reembolsos >= 0.5 ? ' (sem reembolsos)' : ''}</span></div><div class="es-gl">${e.faixas.map((x, i) => `<div class="es-g top" style="animation-delay:${i * 40}ms" data-tip="<b>${esc(x.faixa)}</b><br>${x.qtd} lançamentos · R$ ${n0(x.total)}"><span class="es-n">${esc(x.faixa)}</span><div class="es-b" style="width:${x.total / fmx * 100}%"><i class="ess" style="flex:1"></i></div><em>${p0(x.pct)}</em><u>${x.qtd}×</u></div>`).join('')}</div>`;
     return h;
   }
@@ -103,7 +105,7 @@
     if (!c.temPalavras) return '<p class="sh-vazio">Sem palavras-chave do carro. Cadastre em “Palavras do carro” (Grupos e regras).</p>';
     const tmx = Math.max(...c.tipos.map((x) => x.mes), 1), mmx = Math.max(...c.meses.map((x) => x.total), 1);
     let h = `<div class="sh-dt"><h2>Carro</h2><button class="btn peq" data-es="aba:carro">Palavras do carro</button></div><div class="sh-ms"><div class="sh-m"><small>Por mês</small><b>${rs(c.mesMedio)}</b></div><div class="sh-m"><small>12 meses</small><b>${rs(c.total)}</b></div>${c.pctSalario !== null ? `<div class="sh-m"><small>Do salário</small><b>${(c.pctSalario * 100).toFixed(1).replace('.', ',')}%</b></div>` : ''}</div>`;
-    h += `<div class="es-gl">${c.tipos.map((x, i) => `<div class="es-g top" style="animation-delay:${i * 40}ms" data-tip="<b>${esc(x.tipo)}</b><br>${x.qtd} lançamentos · 12 meses ${n0(x.total)}"><span class="es-n"><i style="background:${PAL[i % PAL.length]}"></i>${esc(x.tipo)}</span><div class="es-b" style="width:${x.mes / tmx * 100}%"><i class="ess" style="flex:1;background:${PAL[i % PAL.length]}"></i></div><em>${n0(x.mes)}</em><u>${p0(x.pct)}</u></div>`).join('')}</div>`;
+    h += `<div class="es-gl">${c.tipos.map((x, i) => `<div class="es-g top" style="animation-delay:${i * 40}ms" data-tip="<b>${esc(x.tipo)}</b><br>${x.qtd} lançamentos · 12 meses ${n0(x.total)}"><span class="es-n"><i style="background:${pal(i)}"></i>${esc(x.tipo)}</span><div class="es-b" style="width:${x.mes / tmx * 100}%"><i class="ess" style="flex:1;background:${pal(i)}"></i></div><em>${n0(x.mes)}</em><u>${p0(x.pct)}</u></div>`).join('')}</div>`;
     h += `<div class="vr-fc es-pc">${c.meses.map((x, i) => `<div class="vr-fm" data-tip="<b>${mm(x.mes)}</b><br>total ${n0(x.total)}<br>combustível ${n0(x.combustivel)} · outros ${n0(x.outros)}"><span class="vr-fb"><i style="height:${x.combustivel / mmx * 100}%;background:var(--aviso);animation-delay:${i * 40}ms;max-width:11px"></i><i style="height:${x.outros / mmx * 100}%;background:var(--acento);animation-delay:${i * 40 + 50}ms;max-width:11px"></i></span><small>${mm(x.mes).split('/')[0]}</small></div>`).join('')}</div><div class="sh-leg"><span><i style="background:var(--aviso)"></i>combustível</span><span><i style="background:var(--acento)"></i>outros</span></div>`;
     return h;
   }

@@ -3,7 +3,7 @@
 // risco × retorno, e os ativos (lista ordenável ou matriz). Configurações (anos, recalcular, quais ativos usar) na engrenagem.
 (function (root) {
   'use strict';
-  const PAL = ['#2F6FD0', '#2E8B57', '#C77C12', '#6A4CB8', '#1C8C93', '#C93A64', '#4B6170', '#B8860B', '#7A5C3E', '#5C8A2E'];
+  const Pal_ = () => root.Paleta || (typeof require !== 'undefined' ? require('./graf.js').Paleta : null);
   const GIF = 'data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==';
   const pc = (v, d) => (v === null || v === undefined ? '–' : (v * 100).toFixed(d === undefined ? 0 : d).replace('.', ',') + '%');
   const n2 = (v) => (v === null || v === undefined ? '–' : v.toFixed(2).replace('.', ','));
@@ -27,7 +27,7 @@
     if (st.sel >= c.classes.length) st.sel = 0;
     const R = (re) => { const x = c.resumo.find((r) => re.test(r.k)); return x ? x.v : null; };
     const volC = R(/Volatilidade da carteira/), volA = R(/Volatilidade média/), razao = R(/Razão/), queda = R(/Maior queda/), pior = R(/Pior/), ret = R(/Retorno médio/), cCls = R(/entre classes/), cAt = R(/entre ativos/);
-    const cores = c.classes.map((_, i) => PAL[i % PAL.length]);
+    const cores = c.classes.map((_, i) => Pal_().cor(i));
     let h = `<div class="sl">${topo(refresh)}`;
     if (cot.msg) h += `<div class="msg">${esc(cot.msg)}</div>`;
     if (st.cfg) {
@@ -103,7 +103,7 @@
   function depois() {
     if (!CT) return; const E = CT.E, c = E.dados.carteira && E.dados.carteira.correlacao; if (!c || typeof document === 'undefined') return;
     const alvo = document.querySelector('[data-cog]'); if (!alvo) return;
-    const cores = c.classes.map((_, i) => PAL[i % PAL.length]), esc = CT.esc;
+    const cores = c.classes.map((_, i) => Pal_().cor(i)), esc = CT.esc;
     if (alvo.dataset.cog === 'risco') {
       const W = Math.max(280, alvo.clientWidth || 600), H = W < 480 ? 240 : 280, l = 38, b = 24, t = 10, r = 14;
       const ok = c.classes.map((_, i) => i).filter((i) => c.volCls[i] !== null && c.retCls[i] !== null);

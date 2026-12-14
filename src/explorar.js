@@ -7,9 +7,8 @@
   const mod = (nome, arq) => (typeof module !== 'undefined' && module.exports ? require('./' + arq) : root[nome]);
   const Gf = () => mod('Graf', 'graf.js'), Lb = () => mod('Liberdade', 'liberdade.js'), Ca = () => mod('Carteira', 'carteira.js'), Ct = () => mod('Cartoes', 'cartoes.js'), Sd = () => mod('Saude', 'saude.js');
   const Mo = () => root.Motor;
-  // cores das classes / caixinhas: harmoniosas e distintas, valem nos temas claros e escuros
-  const PAL = ['#3E7CB1', '#E07A5F', '#4FA58A', '#E0A93B', '#8E6BBF', '#D1495B', '#2A9D8F', '#B08968', '#5C6BC0', '#9BA83A'];
-  const cor = (i) => PAL[i % PAL.length];
+  // cores das classes / caixinhas: a paleta única de categorias (graf.js), clara ou escura conforme o tema
+  const cor = (i) => Gf().Paleta.cor(i);
   const nf0 = new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 0 });
   const nf2 = new Intl.NumberFormat('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   const rs2 = (v) => (v < 0 ? '−R$ ' : 'R$ ') + nf2.format(Math.abs(v));
@@ -347,7 +346,7 @@
       } catch (e) { alvo.innerHTML = '<p class="det">Não deu para desenhar este gráfico.</p>'; if (typeof console !== 'undefined') console.error(e); }
     });
   }
-  const api = { html, depois, PAL, cor };
+  const api = { html, depois, get PAL() { return Gf().Paleta.categorias(); }, cor };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.Explorar = api;
 })(typeof window !== 'undefined' ? window : globalThis);
