@@ -7,12 +7,14 @@
   const normTxt = (s) => String(s || '').trim().toLowerCase().split('').map((c) => { const i = COM.indexOf(c); return i >= 0 ? SEM[i] : c; }).join('');
   const semParcela = (s) => String(s || '').replace(/\s*\(\s*\d{1,3}\s*\/\s*\d{1,3}\s*\)\s*$/, '').trim();
   const PARETO_CORTE = 0.8, PARETO_MIN = 10, PARETO_MAX = 30, TOP_SEM_GRUPO = 15;
-  const NAT = { ESSENCIAL: 'Essencial', ESCOLHA: 'Escolha', FIXO: 'Fixo', PARCELAS: 'Parcelas', PENDENTE: 'Pendente' };
-  const DICA = { Escolha: 'Onde cortar primeiro', Essencial: 'Seu custo mínimo: otimizar, não zerar', Fixo: 'Revisar e cancelar o que não usa', Parcelas: 'Acaba sozinho; evitar novas', Pendente: 'Responder Precisava? na aba Gastos' };
+  const NAT = { ESSENCIAL: 'Essencial', ESCOLHA: 'Escolha', FIXO: 'Fixo', PARCELAS: 'Parcelas', PENDENTE: 'Pendente', CAIXINHA: 'Pago por caixinha' };
+  const DICA = { Escolha: 'Onde cortar primeiro', Essencial: 'Seu custo mínimo: otimizar, não zerar', Fixo: 'Revisar e cancelar o que não usa', Parcelas: 'Acaba sozinho; evitar novas', Pendente: 'Responder Precisava? na aba Gastos', 'Pago por caixinha': 'Saiu de caixinha: não pesa no mês' };
   const safeDiv = (a, b) => (b !== 0 ? a / b : 0);
   const somaMes = (k, n) => { let a = +k.slice(0, 4), m = +k.slice(5, 7) - 1 + n; a += Math.floor(m / 12); m = ((m % 12) + 12) % 12; return a + '-' + String(m + 1).padStart(2, '0'); };
 
-  function naturezaLanc(desc, tipo, precisava, ehParcela) {
+  // pagoCx (v0.39): gasto pago com caixinha vence tudo (mesma regra do orçamento e do Extrato: Motor.natureza)
+  function naturezaLanc(desc, tipo, precisava, ehParcela, pagoCx) {
+    if (tipo === 'Consumo' && pagoCx) return NAT.CAIXINHA;
     if (tipo === 'Assinatura') return NAT.FIXO;
     if (ehParcela) return NAT.PARCELAS;
     const p = normTxt(precisava);
@@ -49,12 +51,12 @@
       if (!b.ok || b.status === 2) return;
       const mes = b.mes; if (mes < mesIni || mes >= mesFim) return;
       if (b.tipo !== 'Consumo' && b.tipo !== 'Assinatura') return;
-      const desc = String(b.desc).trim(), valor = b.valor, nat = naturezaLanc(desc, b.tipo, b.precisava, b.parcela);
+      const desc = String(b.desc).trim(), valor = b.valor, nat = naturezaLanc(desc, b.tipo, b.precisava, b.parcela, b.pagoCx);
       const grupo = G.grupoDe(desc, b.obs);
       total += valor; qtd++;
       soma(gTot, grupo, valor); soma(gVez, grupo, 1); soma(nTot, nat, valor);
       if (nat === NAT.ESSENCIAL) soma(gEss, grupo, valor); else if (nat === NAT.ESCOLHA) soma(gEsc, grupo, valor);
-      else if (nat === NAT.FIXO || nat === NAT.PARCELAS) soma(gFix, grupo, valor); else { pendQ++; pendV += valor; }
+      else if (nat === NAT.FIXO || nat === NAT.PARCELAS) soma(gFix, grupo, valor); else if (nat === NAT.PENDENTE) { pendQ++; pendV += valor; }
       if (mes < mesMeio) soma(gT1, grupo, valor); else soma(gT2, grupo, valor);
       const sd = semParcela(desc), ch = normTxt(sd);
       soma(dsTot, ch, valor); soma(dsVez, ch, 1); dsNome.set(ch, sd); dsGrupo.set(ch, grupo);
@@ -93,7 +95,7 @@
         ticket: safeDiv(dsTot.get(k), dsVez.get(k)), pct: safeDiv(dsTot.get(k), total), acum: safeDiv(ac, total) });
     }
 
-    const naturezas = [NAT.ESCOLHA, NAT.ESSENCIAL, NAT.FIXO, NAT.PARCELAS, NAT.PENDENTE].filter((k) => nTot.has(k))
+    const naturezas = [NAT.ESCOLHA, NAT.ESSENCIAL, NAT.FIXO, NAT.PARCELAS, NAT.PENDENTE, NAT.CAIXINHA].filter((k) => nTot.has(k))
       .map((k) => ({ natureza: k, mes: nTot.get(k) / nMeses, pct: safeDiv(nTot.get(k), total), dica: DICA[k] }));
     const somaFx = fxV.reduce((s, x) => s + x, 0);
     const faixas = ['Até R$ 30', 'R$ 30 a 100', 'R$ 100 a 300', 'Acima de R$ 300'].map((r, i) => ({ faixa: r, qtd: fxQ[i], total: fxV[i], pct: safeDiv(fxV[i], somaFx) }));

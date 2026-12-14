@@ -158,12 +158,15 @@
   function gravar(dados, f, hoje, opc) {
     const confirmar = (opc && opc.confirmar) || (() => false);
     const erro = (msg, campo) => ({ erro: msg, campo });
-    const tipo = f.tipo || T.VISTA, cx = tipo.startsWith(PREF_CX) ? tipo.slice(PREF_CX.length) : '';
+    // caixinha: f.cx (v0.39); "Da caixinha: X" no Tipo ainda vale (versões antigas da tela)
+    const t0 = f.tipo || T.VISTA, cx = t0.startsWith(PREF_CX) ? t0.slice(PREF_CX.length).trim() : String(f.cx || '').trim();
+    const tipo = t0.startsWith(PREF_CX) ? T.VISTA : t0;
     const acerto = tipo === T.DIVIDIDO || tipo === T.DEVO, inv = f.prec === 'Inv', desc = String(f.desc || '').trim();
     const r2 = M().r2;
     if (!dataOk(f.data)) return erro('Data inválida.', 'data');
     if (!desc) return erro('Preencha a descrição.', 'desc');
     if (!f.prec && tipo !== T.GANHO) return erro('Responda o Precisava?: Sim, Não ou Investimento.');
+    if (cx && tipo !== T.VISTA) return erro('Pago com caixinha: só para compra à vista.');
     if ((tipo === T.REEMB || cx || acerto) && inv) return erro('Reembolso, compra da caixinha e acertos não são investimento: responda Sim ou Não.');
     if (tipo === T.PARC && !String(f.forma).startsWith('Cartão')) return erro('Compra parcelada: escolha Cartão BTG ou Cartão Nubank.');
     let valor = lerValor(f.valor);
@@ -214,11 +217,10 @@
     const parcelado = n > 1;
     let obs = obsUsuario;
     if (tipo === T.REEMB) obs = ('reembolso ' + obs).trim();
-    else if (cx) obs = 'caixinha: ' + cx + (obsUsuario ? '; ' + obsUsuario : '');
     if (parcelado) obs = Pa().obsComCodigo(obs, Pa().proximoCodigo(dados));
 
     let plan = null;
-    if (tipo === T.VISTA && valor > 0 && !inv) {
+    if (tipo === T.VISTA && valor > 0 && !inv && !cx) {
       plan = provisaoPelaDescricao(dados, desc, f.data);
       if (!plan) {
         const c = provisaoCandidata(dados, preparar(dados), desc, f.data, valor, obs);
@@ -228,18 +230,16 @@
     }
 
     // GravarLancamento: Assinatura, Reserva e Investimento gravam "—" no Precisava?
-    const grava = (data, d, v, prec, fm, o) => dados.gastos.push({ data, desc: String(d).trim(), valor: r2(v), precisava: ['Assinatura', 'Reserva', 'Investimento'].includes(fm) ? '—' : prec === 'Sim' || prec === 'Não' ? prec : '', forma: fm, obs: o, idCartao: '' });
+    const grava = (data, d, v, prec, fm, o, c) => { const g = { data, desc: String(d).trim(), valor: r2(v), precisava: ['Assinatura', 'Reserva', 'Investimento'].includes(fm) ? '—' : prec === 'Sim' || prec === 'Não' ? prec : '', forma: fm, obs: o, idCartao: '' }; if (c) g.cx = c; dados.gastos.push(g); };
+    const nomeCx = cx ? ((dados.caixinhas || []).find((c) => String(c.nome || '').trim().toLowerCase() === cx.toLowerCase()) || { nome: cx }).nome.trim() : '';
     const principal = cx ? valorCx : valor;
     const cada = r2(principal / n);
     for (let i = 1; i <= n; i++) {
       const mes = M().somaMes(f.data.slice(0, 7), i - 1), dia = Math.min(+f.data.slice(8), M().diasNoMes(mes));
       grava(mes + '-' + String(dia).padStart(2, '0'), parcelado ? desc + ' (' + i + '/' + n + ')' : desc,
-        parcelado && i === n ? principal - cada * (n - 1) : cada, f.prec, forma, obs);
+        parcelado && i === n ? principal - cada * (n - 1) : cada, f.prec, forma, obs, nomeCx);
     }
-    if (cx) {
-      if (resto >= 0.01) grava(f.data, desc, resto, f.prec, forma, obsUsuario);
-      grava(f.data, 'Resgate: ' + cx, -valorCx, '', 'Reserva', 'cobre: ' + desc);
-    }
+    if (cx && resto >= 0.01) grava(f.data, desc, resto, f.prec, forma, obs);
     let msgAcerto = '';
     if (comAcerto) msgAcerto = Ac().novo(dados, tipo === T.DEVO ? Ac().PAGAR : Ac().RECEBER, f.data, desc, quem, parte, f.prec, pagouEm, hoje);
     dados.gastos.sort((a, b) => (a.data || '').localeCompare(b.data || ''));
