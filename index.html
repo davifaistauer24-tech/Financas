@@ -1902,7 +1902,7 @@ nav.abas .nb { position: absolute; top: -2px; right: 8px; min-width: 17px; heigh
 .cl-par { display: grid; grid-template-columns: minmax(0, 1fr); gap: 24px; }
 .cl-b { display: none; }
 @container (min-width: 860px) {
-  .cl-par { grid-template-columns: minmax(0, 620px) minmax(0, 1fr); }
+  .cl-par { grid-template-columns: minmax(0, 980px) minmax(min(260px, 100%), 1fr); }
   .cl-b { display: block; border-left: 1px solid var(--fio); padding-left: 24px; align-self: start; }
   .cl-abaixo { display: none; }
 }
@@ -1920,6 +1920,19 @@ nav.abas .nb { position: absolute; top: -2px; right: 8px; min-width: 17px; heigh
 .cal8 .sem.top { border: 1.5px solid var(--acento); }
 .cal8 .sem.top b { color: var(--acento); }
 @media (max-width: 600px) { .cal8 .sem { min-height: 42px; padding: 3px 4px; } .cal8 .sem b { font-size: 9.5px; } .cal8 .sem span { font-size: 9px; } }
+/* v0.67: no Hoje o calendário do Calor usa a largura toda que tiver (antes parava em 560px); com largura, quadrados maiores */
+.cl-w .cal7 { max-width: none; }
+@container (min-width: 860px) {
+  .cl-w .cal7 { gap: 8px; }
+  .cl-w .cal7 .cab { font-size: 12px; }
+  .cl-w .cal7 .dia { aspect-ratio: 4 / 3; padding: 8px 10px; border-radius: 12px; }
+  .cl-w .cal7 .dia span { font-size: 13px; }
+  .cl-w .cal7 .dia b { font-size: 15px; }
+  .cl-w .cal7 .dia:hover { transform: scale(1.04); }
+  .cl-w .cal8 .sem { padding: 8px 10px; border-radius: 12px; }
+  .cl-w .cal8 .sem span { font-size: 12px; }
+  .cl-w .cal8 .sem b { font-size: 16px; }
+}
 </style>
 <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js" defer></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js" defer></script>
@@ -1931,7 +1944,7 @@ nav.abas .nb { position: absolute; top: -2px; right: 8px; min-width: 17px; heigh
 <dialog id="dlg"></dialog>
 <script>
 window.addEventListener('DOMContentLoaded', function () {
-window.VERSAO_APP = 'v0.66 · 14/12 06:05';
+window.VERSAO_APP = 'v0.67 · 14/12 06:14';
 // Ferramentas comuns dos gráficos do app: curva suave, linha vertical que segue o mouse/dedo com os valores,
 // dica flutuante (data-tip) e animações de entrada. Sem dependência do resto do app.
 (function (root) {
