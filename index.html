@@ -122,6 +122,12 @@ nav.abas button.novo > span:not(.ic) { display: none; }
 .hero-val .por { font-size: 16px; font-weight: 600; opacity: .8; letter-spacing: 0; margin-left: 10px; }
 .hero-det { font-size: 14px; opacity: .92; max-width: 60ch; }
 .hero-det b { font-weight: 800; }
+.hero-folga { display: inline-flex; align-items: baseline; gap: 8px; margin: 8px 0 0; padding: 7px 14px; border-radius: 999px; font-size: 14.5px; font-weight: 600;
+  background: color-mix(in srgb, var(--acento-txt) 18%, transparent); }
+.hero-folga b { font-size: 19px; font-weight: 800; letter-spacing: -.02em; }
+.hero-folga.ruim { background: color-mix(in srgb, var(--ruim) 75%, var(--acento)); color: #fff; }
+.hero-folga.peq { margin-top: 6px; padding: 5px 11px; font-size: 12.5px; gap: 6px; }
+.hero-folga.peq b { font-size: 15.5px; }
 .dias { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 3px; align-items: end; height: 30px; margin: 18px 0 6px; }
 .dias i { display: block; height: 12px; border-radius: 3px; background: color-mix(in srgb, var(--acento-txt) 22%, transparent); }
 .dias i.foi { background: color-mix(in srgb, var(--acento-txt) 78%, transparent); }
@@ -452,6 +458,22 @@ tr.sel td { background: var(--campo); font-weight: 650; }
 .ng input:not([type=checkbox]), .ng select { width: 100%; min-width: 0; }
 .ng label { min-width: 0; }
 .ng-data .btn { padding: 0 12px; min-height: 46px; }
+/* v0.60 · Novo/Editar gasto: "Mais opções" guarda tipo, parcelas, caixinha, acerto e investimento */
+.ng-mais { border-radius: var(--r-m); background: var(--campo); padding: 2px 12px; }
+.ng-mais[open] { padding-bottom: 12px; display: grid; gap: 12px; }
+.ng-mais > summary { cursor: pointer; font-weight: 700; padding: 10px 0; list-style-position: inside; }
+.ng-mais > summary span { color: var(--sub); font-weight: 600; font-size: 13px; }
+.ng-mais .ng-alt { margin: 0; }
+/* data: computador = −1 / data / +1 / Hoje; celular = Hoje · Ontem · Outro dia (a data só aparece em Outro dia) */
+.ng-dcel { display: none; }
+@media (max-width: 999px) {
+  .ng-dcel { display: flex; }
+  .ng-datab .ng-data { display: none; margin-top: 8px; }
+  .ng-datab.outro .ng-data { display: flex; }
+  .ng-datab .ng-data .btn { display: none; }
+  .ng-valor { text-align: center; }
+  .ng-valor input { text-align: center; font-size: 34px; font-weight: 800; letter-spacing: -.03em; padding: 6px 10px; }
+}
 
 /* ---------- transição entre telas ---------- */
 .principal.entra { animation: entra var(--medio) var(--ease); }
@@ -1609,7 +1631,17 @@ header.topo { background: transparent; -webkit-mask-image: linear-gradient(#000 
 .ex-per { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin: 8px 0 10px; } .ex-per .seg-dir { margin: 0; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; max-width: 100%; } .ex-per .seg-dir button { white-space: nowrap; }
 .ex-datas { display: flex; gap: 8px; } .ex-datas label { display: flex; align-items: center; gap: 6px; font-size: 12.5px; color: var(--sub); font-weight: 650; } .ex-datas input { border: 0; background: var(--campo); border-radius: 10px; padding: 8px 10px; font-size: 14px; color: var(--txt); min-height: 38px; }
 .ex-sal { min-height: 36px; } .ex-sal.ativo { background: var(--tinta-forte); }
-.ex-resumo { display: grid; grid-template-columns: 2fr 1fr 1fr; gap: 8px; margin: 6px 0 12px; } .ex-resumo > div { background: var(--card); border-radius: 14px; padding: 10px 14px; box-shadow: var(--sombra); display: grid; gap: 2px; } .ex-resumo small { color: var(--sub); font-size: 12px; font-weight: 650; } .ex-resumo b { font-size: 20px; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
+/* v0.60 · Extrato: busca + botão Filtros; filtros ligados viram chips */
+.ex-busca { display: flex; gap: 8px; align-items: center; margin: 0 0 8px; }
+.ex-busca .busca { flex: 1; min-width: 0; margin: 0; }
+.ex-fbt { flex: none; border: 0; border-radius: 999px; padding: 9px 14px; font: inherit; font-size: 13.5px; font-weight: 700; cursor: pointer;
+  background: var(--card); color: var(--txt); box-shadow: var(--sombra); }
+.ex-fbt.ativo, .ex-fbt.aberto { background: var(--acento); color: var(--acento-txt); }
+.ex-ativos { display: flex; gap: 6px; flex-wrap: wrap; margin: 0 0 10px; }
+.ex-ativos .ex-ch em { font-style: normal; font-weight: 800; margin-left: 2px; }
+.ex-fpainel { background: var(--card); border-radius: 16px; padding: 12px 14px 14px; box-shadow: var(--sombra); margin: 0 0 12px; }
+.ex-fpainel .seg-dir, .ex-fpainel .filtros { margin: 0 0 10px; flex-wrap: wrap; overflow: visible; }
+.ex-fpainel .ex-min { max-width: 160px; margin: 0; }
 
 /* Planejar %: nome em linha própria, lista vertical + gráfico ao lado (#11) */
 .pp-duo { display: grid; grid-template-columns: minmax(0, 1fr) 38%; gap: 12px; align-items: start; }
@@ -1805,7 +1837,7 @@ nav.abas .nb { position: absolute; top: -2px; right: 8px; min-width: 17px; heigh
 <dialog id="dlg"></dialog>
 <script>
 window.addEventListener('DOMContentLoaded', function () {
-window.VERSAO_APP = 'v0.59 · 14/12 04:58';
+window.VERSAO_APP = 'v0.60 · 14/12 05:31';
 // Ferramentas comuns dos gráficos do app: curva suave, linha vertical que segue o mouse/dedo com os valores,
 // dica flutuante (data-tip) e animações de entrada. Sem dependência do resto do app.
 (function (root) {
@@ -12001,7 +12033,7 @@ window.VERSAO_APP = 'v0.59 · 14/12 04:58';
     if (!usados || usados < minN) return null;
     if (sim > nao) r = 'Sim'; else if (nao > sim) r = 'Não';
     if ((r === 'Sim' ? sim : nao) / (sim + nao) < minPct) return null;
-    return { r, texto: (r === 'Sim' ? 'Sim em ' + nSim : 'Não em ' + (usados - nSim)) + ' de ' + usados };
+    return { r, texto: (r === 'Sim' ? 'essencial em ' + nSim : 'escolha em ' + (usados - nSim)) + ' de ' + usados };
   }
 
   const grupoDe = (H, desc, obs) => H.G.manual(obs) || H.G.classificar(String(desc || '').trim());
@@ -12011,12 +12043,12 @@ window.VERSAO_APP = 'v0.59 · 14/12 04:58';
     if (k.length < 2) return null;
     if (H.resp.has(k)) {
       const v = voto(H.resp.get(k), PESO, 0, 0, hoje);
-      if (v) return { r: v.r, dica: 'Precisava? pelo histórico: ' + v.texto + ' (os recentes pesam mais).' };
+      if (v) return { r: v.r, dica: 'Pelo histórico: ' + v.texto + ' (os recentes pesam mais).' };
     }
     const g = grupoDe(H, desc, obs);
     if (g && g !== SEM_GRUPO && H.respG.has(g.toLowerCase())) {
       const v = voto(H.respG.get(g.toLowerCase()), PESO_GRUPO, PCT_GRUPO, 3, hoje);
-      if (v) return { r: v.r, dica: 'Precisava? pelo grupo ' + g + ': ' + v.texto + '.' };
+      if (v) return { r: v.r, dica: 'Pelo grupo ' + g + ': ' + v.texto + '.' };
     }
     return null;
   }
@@ -12099,7 +12131,7 @@ window.VERSAO_APP = 'v0.59 · 14/12 04:58';
     const r2 = M().r2;
     if (!dataOk(f.data)) return erro('Data inválida.', 'data');
     if (!desc) return erro('Preencha a descrição.', 'desc');
-    if (!f.prec && tipo !== T.GANHO) return erro('Responda o Precisava?: Sim, Não ou Investimento.');
+    if (!f.prec && tipo !== T.GANHO) return erro('Escolha Essencial ou Escolha (ou Investimento, em Mais opções).');
     if (cx && tipo !== T.VISTA) return erro('Pago com caixinha: só para compra à vista.');
     if ((tipo === T.REEMB || cx || acerto) && inv) return erro('Reembolso, compra da caixinha e acertos não são investimento: responda Sim ou Não.');
     if (tipo === T.PARC && !String(f.forma).startsWith('Cartão')) return erro('Compra parcelada: escolha Cartão BTG ou Cartão Nubank.');
@@ -12180,7 +12212,7 @@ window.VERSAO_APP = 'v0.59 · 14/12 04:58';
     if (plan) Au().sincronizarPlanejados(dados, hoje);
 
     let resumo = desc + ' · ' + brl(valor) + (parcelado ? ' em ' + n + 'x' : '') + ' · ' + forma + ' · ' + ddmm(f.data) +
-      ' · ' + (inv ? 'investimento' : 'precisava: ' + f.prec) + (tipo === T.REEMB ? ' · reembolso' : '') + (cx ? ' · ' + brl(valorCx) + ' da caixinha ' + cx : '');
+      ' · ' + (inv ? 'investimento' : f.prec === 'Sim' ? 'essencial' : f.prec === 'Não' ? 'escolha' : 'precisava: ' + f.prec) + (tipo === T.REEMB ? ' · reembolso' : '') + (cx ? ' · ' + brl(valorCx) + ' da caixinha ' + cx : '');
     if (comAcerto) resumo += msgAcerto ? ' · acerto NÃO gravado: ' + msgAcerto : tipo === T.DEVO ? ' · a pagar ' + brl(parte) + ' a ' + quem : pagouEm ? ' · ' + quem + ' já pagou ' + brl(parte) : ' · ' + brl(parte) + ' a receber de ' + quem;
     if (plan) resumo += ' · provisão ' + plan.nome + ' (' + ddmm(plan.data) + ') saiu';
     if (f.data > hoje && tipo !== T.PARC) resumo += ' · agendado: entra no consumo e no Ritmo em ' + ddmm(f.data);
@@ -12206,22 +12238,27 @@ window.VERSAO_APP = 'v0.59 · 14/12 04:58';
     const st = { data: E.hoje, forma: X.FORMAS[0], prec: '', auto: false, cx: '' };
     const cxs = (E.dados.caixinhas || []).filter((c) => c.ativa && String(c.nome || '').trim()).map((c) => String(c.nome).trim());
     const pessoas = [...new Set((E.dados.acertos || []).map((a) => String(a.pessoa || '').trim()).filter(Boolean))];
+    // v0.60 · ordem de celular: valor, descrição, forma, data, essencial/escolha; o resto (tipo, parcelas, caixinha, acerto, investimento) fica em "Mais opções".
+    // No computador a data continua com −1 / data / +1 / Hoje; no celular vira Hoje, Ontem ou Outro dia (o CSS escolhe).
     d.innerHTML = `<form class="form ng" id="fmNovo" autocomplete="off" novalidate><h3>Novo gasto</h3>
-      <div class="ng-alt">Recebeu salário ou outra renda? <button type="button" class="lnk" data-acao="novarenda">Lançar renda</button></div>
-      <label>Tipo<select name="tipo">${Object.values(T).map((t) => `<option>${esc(t)}</option>`).join('')}${cxs.map((c) => `<option value="${esc(X.PREF_CX + c)}">${esc(X.PREF_CX + c)}</option>`).join('')}</select></label>
-      <label>Descrição<input name="desc" enterkeyhint="next"></label>
+      <label class="ng-valor">Valor (R$)<input name="valor" inputmode="decimal" placeholder="0,00" enterkeyhint="next"></label>
+      <label>Descrição<input name="desc" enterkeyhint="next" placeholder="O que foi?"></label>
       <div class="ng-sug" id="ngSug" hidden></div><div class="ng-info" id="ngGrupo"></div>
       <div id="ngReemb" hidden><div class="ng-cap">De qual compra?</div><div class="ng-rlist" id="ngRList"></div></div>
-      <div class="lado"><label>Valor (R$)<input name="valor" inputmode="decimal"></label>
-        <label id="ngParcL" hidden>Parcelas<select name="parcelas">${Array.from({ length: 47 }, (_, i) => `<option value="${i + 2}">${i + 2}x</option>`).join('')}</select></label></div>
-      <div id="ngCxL" hidden><label>Quanto saiu da caixinha<input name="saiuCx" inputmode="decimal"></label><div class="seg ng-cxq"><button type="button" class="btn peq" data-cxtudo>Tudo</button></div><div class="ng-info" id="ngCxInfo"></div></div>
-      <label id="ngRestoL" class="ng-check" hidden><input type="checkbox" name="restoDevolvem">O resto é de alguém que vai devolver (ou já devolveu)</label>
-      <div id="ngAcerto" hidden><div class="lado"><label><span id="ngQuemT">Quem te deve</span><input name="quem" list="ngPessoas"></label><label><span id="ngParteT">Parte dela</span><input name="parte" inputmode="decimal"></label></div>
-        <label id="ngPagouL">Já te pagou em (vazio = ainda não)<input name="pagouEm" type="date"></label></div>
-      <datalist id="ngPessoas">${pessoas.map((p) => `<option value="${esc(p)}">`).join('')}</datalist>
-      <div><div class="ng-cap">Data</div><div class="ng-data"><button type="button" class="btn" data-dia="-1">−1</button><input name="data" type="date" value="${st.data}"><button type="button" class="btn" data-dia="1">+1</button><button type="button" class="btn" data-dia="0">Hoje</button></div></div>
-      <div id="ngPrecB"><div class="ng-cap">Precisava?</div><div class="seg">${[['Sim', 'Sim'], ['Não', 'Não'], ['Inv', 'Investimento']].map(([v, t]) => `<button type="button" class="btn" data-prec="${v}">${t}</button>`).join('')}</div><div class="ng-info" id="ngDica"></div></div>
       <div id="ngFormaB"><div class="ng-cap">Forma de pagamento</div><div class="seg">${X.FORMAS.map((f) => `<button type="button" class="btn" data-forma="${f}">${f}</button>`).join('')}</div></div>
+      ${blocoData(st.data, E.hoje)}
+      <div id="ngPrecB"><div class="ng-cap">Essencial ou escolha?</div><div class="seg">${[['Sim', 'Essencial'], ['Não', 'Escolha']].map(([v, t]) => `<button type="button" class="btn" data-prec="${v}">${t}</button>`).join('')}</div><div class="ng-info" id="ngDica"></div></div>
+      <details class="ng-mais" id="ngMais"><summary>Mais opções <span id="ngMaisRes"></span></summary>
+        <label>Tipo<select name="tipo">${Object.values(T).map((t) => `<option>${esc(t)}</option>`).join('')}${cxs.map((c) => `<option value="${esc(X.PREF_CX + c)}">${esc(X.PREF_CX + c)}</option>`).join('')}</select></label>
+        <label id="ngParcL" hidden>Parcelas<select name="parcelas">${Array.from({ length: 47 }, (_, i) => `<option value="${i + 2}">${i + 2}x</option>`).join('')}</select></label>
+        <div id="ngCxL" hidden><label>Quanto saiu da caixinha<input name="saiuCx" inputmode="decimal"></label><div class="seg ng-cxq"><button type="button" class="btn peq" data-cxtudo>Tudo</button></div><div class="ng-info" id="ngCxInfo"></div></div>
+        <label id="ngRestoL" class="ng-check" hidden><input type="checkbox" name="restoDevolvem">O resto é de alguém que vai devolver (ou já devolveu)</label>
+        <div id="ngAcerto" hidden><div class="lado"><label><span id="ngQuemT">Quem te deve</span><input name="quem" list="ngPessoas"></label><label><span id="ngParteT">Parte dela</span><input name="parte" inputmode="decimal"></label></div>
+          <label id="ngPagouL">Já te pagou em (vazio = ainda não)<input name="pagouEm" type="date"></label></div>
+        <div id="ngInvB"><div class="ng-cap">Foi investimento?</div><div class="seg"><button type="button" class="btn" data-prec="Inv">Investimento</button></div></div>
+        <div class="ng-alt">Recebeu salário ou outra renda? <button type="button" class="lnk" data-acao="novarenda">Lançar renda</button></div>
+      </details>
+      <datalist id="ngPessoas">${pessoas.map((p) => `<option value="${esc(p)}">`).join('')}</datalist>
       <label>Observações<input name="obs"></label>
       <div class="ng-status" id="ngStatus" role="status"></div>
       <div class="botoes"><button type="button" class="btn" id="ngFechar">Fechar</button><button class="btn pri">Salvar</button></div></form>`;
@@ -12235,6 +12272,9 @@ window.VERSAO_APP = 'v0.59 · 14/12 04:58';
       const inv = st.prec === 'Inv';
       d.querySelectorAll('[data-prec]').forEach((b) => b.classList.toggle('pri', b.dataset.prec === st.prec));
       d.querySelectorAll('[data-forma]').forEach((b) => { b.classList.toggle('pri', !inv && b.dataset.forma === st.forma); b.disabled = inv || tipo() === T.DEVO; });
+      const t = tipo(), r = [t !== T.VISTA ? t.replace(/ \(.*\)$/, '').toLowerCase() : st.cx ? 'da caixinha ' + st.cx : '', inv ? 'investimento' : ''].filter(Boolean);
+      q('#ngMaisRes').textContent = r.length ? '(' + r.join(' · ') + ')' : '';
+      if (r.length) q('#ngMais').open = true;
     }
     function campos() {
       const t = tipo(), cx = !!st.cx && t === T.VISTA, v = X.lerValor(el('valor').value), s = el('saiuCx').value.trim();
@@ -12242,7 +12282,7 @@ window.VERSAO_APP = 'v0.59 · 14/12 04:58';
       const acerto = t === T.DIVIDIDO || t === T.DEVO || (sobra && el('restoDevolvem').checked);
       q('#ngParcL').hidden = t !== T.PARC;
       q('#ngCxL').hidden = !cx; q('#ngRestoL').hidden = !sobra; q('#ngAcerto').hidden = !acerto;
-      q('#ngPrecB').hidden = t === T.GANHO; q('#ngFormaB').hidden = t === T.GANHO;
+      q('#ngPrecB').hidden = t === T.GANHO; q('#ngFormaB').hidden = t === T.GANHO; q('#ngInvB').hidden = t === T.GANHO;
       q('#ngPagouL').hidden = t === T.DEVO;
       q('#ngQuemT').textContent = t === T.DEVO ? 'Quem pagou' : 'Quem te deve';
       q('#ngParteT').textContent = t === T.DEVO ? 'Sua parte' : 'Parte dela';
@@ -12318,7 +12358,7 @@ window.VERSAO_APP = 'v0.59 · 14/12 04:58';
       const h = H.hist.get(desc.toLowerCase()), t = tipo();
       if (h && X.FORMAS.includes(h.forma) && t !== T.DEVO && (t !== T.PARC || h.forma.startsWith('Cartão'))) st.forma = h.forma;
       fecharSugestoes(); grupo(); sugerir(); pintar(); anteriores(); campos();
-      el('valor').focus();
+      if (!(X.lerValor(el('valor').value) > 0)) el('valor').focus();
     }
     function anteriores() {
       const a = X.valoresAnteriores(H, el('desc').value);
@@ -12330,12 +12370,13 @@ window.VERSAO_APP = 'v0.59 · 14/12 04:58';
     el('desc').addEventListener('input', () => { grupo(); sugerir(); if (tipo() === T.REEMB) { reembSel = null; compras(); } else mostrarSugestoes(); });
     el('desc').addEventListener('keydown', (ev) => {
       if ((ev.key === 'ArrowDown' || ev.key === 'ArrowUp') && lista.length) { ev.preventDefault(); idx = (idx + (ev.key === 'ArrowDown' ? 1 : lista.length - 1)) % lista.length; marcar(); }
-      else if (ev.key === 'Enter') { ev.preventDefault(); if (lista.length) aplicar(lista[idx] || lista[0]); else el('valor').focus(); }
+      else if (ev.key === 'Enter') { ev.preventDefault(); if (lista.length) aplicar(lista[idx] || lista[0]); else if (!(X.lerValor(el('valor').value) > 0)) el('valor').focus(); }
       else if (ev.key === 'Escape' && lista.length) { ev.preventDefault(); fecharSugestoes(); }
     });
     el('desc').addEventListener('blur', () => setTimeout(fecharSugestoes, 200));
     el('valor').addEventListener('focus', () => { fecharSugestoes(); if (H.hist.has(el('desc').value.trim().toLowerCase())) anteriores(); });
     el('valor').addEventListener('input', campos);
+    el('valor').addEventListener('keydown', (ev) => { if (ev.key === 'Enter' && !el('desc').value.trim()) { ev.preventDefault(); el('desc').focus(); } });
     el('saiuCx').addEventListener('input', campos);
     el('restoDevolvem').addEventListener('change', campos);
     el('tipo').addEventListener('change', tipoMudou);
@@ -12355,10 +12396,7 @@ window.VERSAO_APP = 'v0.59 · 14/12 04:58';
       else if (b.dataset.prec) { st.prec = b.dataset.prec; st.auto = false; q('#ngDica').textContent = ''; pintar(); }
       else if (b.dataset.forma) { st.forma = b.dataset.forma; pintar(); }
       else if (b.dataset.cxtudo !== undefined) { el('saiuCx').value = ''; campos(); }
-      else if (b.dataset.dia !== undefined) {
-        const n = +b.dataset.dia, atual = el('data').value || E.hoje;
-        el('data').value = n === 0 ? E.hoje : new Date(Date.parse(atual) + n * 86400000).toISOString().slice(0, 10);
-      } else if (b.id === 'ngFechar') d.close();
+      else if (b.id === 'ngFechar') d.close();
     });
     f.addEventListener('submit', (ev) => {
       ev.preventDefault();
@@ -12406,17 +12444,49 @@ window.VERSAO_APP = 'v0.59 · 14/12 04:58';
         b.onclick = () => { d.close(); C.classificar(); };
         q('#ngStatus').append(' ', b);
       }
-      el('desc').focus();
+      el('valor').focus();
     }
 
+    ligarData(f, E.hoje);
     tipoMudou();
     const u = X.ultimoLancamento(E.dados, E.hoje);
     if (u) status('Último lançamento: ' + u, 'suave');
     d.showModal();
-    el('desc').focus();
+    el('valor').focus();
   }
 
-  root.TelaNovoGasto = { abrir };
+  // v0.60 · bloco de data do Novo e do Editar gasto. Computador: −1 / data / +1 / Hoje (como antes). Celular: Hoje, Ontem ou Outro dia (abre a data).
+  const ontemDe = (hoje) => new Date(Date.parse(hoje) - 86400000).toISOString().slice(0, 10);
+  function blocoData(valor, hoje) {
+    return `<div class="ng-datab"><div class="ng-cap">Data</div>
+      <div class="seg ng-dcel">${[['hoje', 'Hoje'], ['ontem', 'Ontem'], ['outro', 'Outro dia']].map(([k, t]) => `<button type="button" class="btn" data-ngd="${k}">${t}</button>`).join('')}</div>
+      <div class="ng-data"><button type="button" class="btn" data-dia="-1">−1</button><input name="data" type="date" value="${valor}"><button type="button" class="btn" data-dia="1">+1</button><button type="button" class="btn" data-dia="0">Hoje</button></div></div>`;
+  }
+  function ligarData(form, hoje) {
+    const bl = form.querySelector('.ng-datab'), inp = form.elements.namedItem('data'); if (!bl || !inp) return;
+    let outro = false;
+    const pintar = () => {
+      const v = inp.value, k = outro ? 'outro' : v === hoje ? 'hoje' : v === ontemDe(hoje) ? 'ontem' : 'outro';
+      bl.classList.toggle('outro', k === 'outro');
+      bl.querySelectorAll('[data-ngd]').forEach((b) => b.classList.toggle('pri', b.dataset.ngd === k));
+    };
+    bl.addEventListener('click', (ev) => {
+      const b = ev.target.closest('button'); if (!b) return;
+      if (b.dataset.ngd) {
+        outro = b.dataset.ngd === 'outro';
+        if (b.dataset.ngd === 'hoje') inp.value = hoje; else if (b.dataset.ngd === 'ontem') inp.value = ontemDe(hoje);
+        pintar(); if (outro) inp.focus();
+      } else if (b.dataset.dia !== undefined) {
+        const n = +b.dataset.dia, atual = inp.value || hoje;
+        inp.value = n === 0 ? hoje : new Date(Date.parse(atual) + n * 86400000).toISOString().slice(0, 10);
+        outro = false; pintar();
+      }
+    });
+    inp.addEventListener('change', pintar);
+    pintar();
+  }
+
+  root.TelaNovoGasto = { abrir, blocoData, ligarData };
 })(typeof window !== 'undefined' ? window : globalThis);
 
 // Exportar para a planilha: um CSV por aba (ou bloco de aba) que o app pode mudar, num .zip, para uma macro
@@ -12569,7 +12639,7 @@ window.VERSAO_APP = 'v0.59 · 14/12 04:58';
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Exportar = api;
 })(typeof window !== 'undefined' ? window : globalThis);
 
-// Extrato (lista de lançamentos): cada lançamento ganha tipo, ícone e cor (consumo, assinatura, parcela, pago por caixinha, caixinha, investimento); faixa de composição do mês que também filtra; visão "Por dia" ou "Por tipo"; Renda agrupada por mês. Contexto C do app.js: { E, $, esc, brl, pct, MESES, nomeMes, mesCurto, dataBR, mudou, render }.
+// Extrato (lista de lançamentos): cada lançamento ganha tipo, ícone e cor (consumo, assinatura, parcela, pago por caixinha, caixinha, investimento); faixa de composição do mês que também filtra; lista por dia; filtros num botão só (v0.60); Renda agrupada por mês. Contexto C do app.js: { E, $, esc, brl, pct, MESES, nomeMes, mesCurto, dataBR, mudou, render }.
 (function (root) {
   'use strict';
   const nf2 = new Intl.NumberFormat('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -12577,7 +12647,7 @@ window.VERSAO_APP = 'v0.59 · 14/12 04:58';
   const rs0 = (v) => { v = Math.round(v || 0); return (v < 0 ? '−R$ ' : 'R$ ') + new Intl.NumberFormat('pt-BR').format(Math.abs(v)); };
   const sv = (d) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
 
-  // Tipos na ordem em que aparecem na faixa e na visão "Por tipo".
+  // Tipos na ordem em que aparecem na faixa.
   const TIPOS = [
     { k: 'consumo', t: 'Consumo', cor: 'var(--acento)', ic: sv('<path d="M5 8h14l-1 12H6z"/><path d="M9 8V6a3 3 0 0 1 6 0v2"/>') },
     { k: 'assin', t: 'Assinaturas', cor: '#8E6BBF', ic: sv('<path d="m17 3 3 3-3 3"/><path d="M4 11V9a3 3 0 0 1 3-3h13"/><path d="m7 21-3-3 3-3"/><path d="M20 13v2a3 3 0 0 1-3 3H4"/>') },
@@ -12611,7 +12681,7 @@ window.VERSAO_APP = 'v0.59 · 14/12 04:58';
   const diaSem = (iso) => SEM[new Date(iso + 'T12:00:00Z').getUTCDay()];
   const dm = (iso) => iso.slice(8, 10) + '/' + iso.slice(5, 7);
 
-  function linha(C, it, i, visao) {
+  function linha(C, it, i) {
     const esc = C.esc, { g, idx, base, tp } = it, T = POR_K[tp], p = tp === 'parcela' ? parcelaDe(g.desc) : null;
     const prev = base.status === 2, fut = base.status === 1 && !prev, saida = g.valor < 0;
     const nat = base.natureza;
@@ -12621,7 +12691,7 @@ window.VERSAO_APP = 'v0.59 · 14/12 04:58';
     const cxNome = tp === 'pagocx' ? root.Motor.caixinhaQuePagou(g) : '';
     const sub = [forma, cxNome ? 'caixinha ' + cxNome : '', obsLimpa(g.obs)].filter(Boolean).join(' · ');
     const rot = tp === 'invest' ? (saida ? 'resgate' : 'aporte') : tp === 'caixa' ? (saida ? 'resgate' : 'aporte') : '';
-    const st = prev ? '<span class="ex-st prev">previsto</span>' : fut && visao === 'tipo' ? '<span class="ex-st fut">agendado</span>' : '';
+    const st = prev ? '<span class="ex-st prev">previsto</span>' : '';
     const titulo = p ? p.base : g.desc;
     const prog = p ? `<span class="ex-pg" title="${p.n} de ${p.t}"><i style="width:${Math.min(100, p.n / p.t * 100).toFixed(1)}%"></i></span><span class="ex-pn"><b>${p.n}</b>/${p.t}${p.t > p.n ? ' · faltam ' + (p.t - p.n) : ' · última'}</span>` : '';
     return `<div class="ex-l tp-${tp}${prev ? ' prev' : ''}${fut ? ' fut' : ''}" style="--tp:${T.cor};--i:${i}" data-gasto="${idx}">
@@ -12629,7 +12699,7 @@ window.VERSAO_APP = 'v0.59 · 14/12 04:58';
       <div class="ex-m"><div class="ex-t"><span class="ex-nome">${esc(titulo)}</span>${rot ? `<span class="ex-pl rot">${rot}</span>` : ''}${st}</div>
         ${p ? `<div class="ex-sub ex-prog">${prog}</div>` : ''}<div class="ex-sub">${esc(sub)}</div></div>
       <div class="ex-meta">${prec}${grupo}</div>
-      <div class="ex-v${saida ? ' bom' : ''}"><b>${rs2(g.valor)}</b>${visao === 'tipo' ? `<small>${dm(g.data)}</small>` : ''}</div></div>`;
+      <div class="ex-v${saida ? ' bom' : ''}"><b>${rs2(g.valor)}</b></div></div>`;
   }
 
   // Faixa de composição do mês: barra empilhada por tipo + um botão por tipo (filtra).
@@ -12652,16 +12722,25 @@ window.VERSAO_APP = 'v0.59 · 14/12 04:58';
   }
   function gastos(C) {
     const E = C.E, esc = C.esc, V = root.Virada, M = root.Motor;
-    const visao = E.visao === 'tipo' ? 'tipo' : 'dia';
-    let h = `<div class="ex-topo"><div class="filtros"><button class="${E.lista === 'gastos' ? 'ativo' : ''}" data-lista="gastos">Gastos</button><button class="${E.lista === 'renda' ? 'ativo' : ''}" data-lista="renda">Renda</button></div>
-      <div class="ex-vis" role="group" aria-label="Visão"><button class="${visao === 'dia' ? 'ativo' : ''}" data-visao="dia">Por dia</button><button class="${visao === 'tipo' ? 'ativo' : ''}" data-visao="tipo">Por tipo</button></div></div>`;
-    h += `<input class="busca" id="busca" placeholder="Buscar em todos os meses…" value="${esc(E.busca)}">`;
+    // v0.60 · busca + um botão Filtros (período, grupo, forma, essencial/escolha, valor mínimo); o que estiver ligado vira chip que se tira com um toque
+    let h = `<div class="ex-topo"><div class="filtros"><button class="${E.lista === 'gastos' ? 'ativo' : ''}" data-lista="gastos">Gastos</button><button class="${E.lista === 'renda' ? 'ativo' : ''}" data-lista="renda">Renda</button></div></div>`;
     const per = ['mes', 'ano', 'tudo', 'custom'].includes(E.exPer) ? E.exPer : 'mes', ano = E.mes.slice(0, 4);
-    h += `<div class="ex-per"><div class="seg-dir" role="group" aria-label="Período">${[['mes', C.nomeMes ? 'Mês' : 'Mês'], ['ano', 'Ano ' + ano], ['tudo', 'Todo o tempo'], ['custom', 'Personalizado']].map(([k, t]) => `<button class="${per === k ? 'ativo' : ''}" data-perx="${k}">${t}</button>`).join('')}</div>${per === 'custom' ? `<div class="ex-datas"><label>de<input type="date" data-exd="De" value="${esc(E.exDe || ano + '-01-01')}"></label><label>até<input type="date" data-exd="Ate" value="${esc(E.exAte || E.hoje)}"></label></div>` : ''}</div>`;
     const GR = V.criarGrupos(E.dados);
     const grs = [...new Set(E.dados.gastos.map((g) => GR.grupoDe(g.desc, g.obs)))].sort((a, c) => a.localeCompare(c, 'pt'));
     const formas = [...new Set(E.dados.gastos.map((g) => g.forma).filter(Boolean))].sort();
     const sel = (k, rot, ops) => `<select data-fl="${k}"><option value="">${rot}</option>${ops.map(([v, t]) => `<option value="${esc(v)}"${E['f' + k] === v ? ' selected' : ''}>${esc(t)}</option>`).join('')}</select>`;
+    const PREC = { sim: 'Essencial', nao: 'Escolha', vazio: 'Sem resposta' };
+    const perT = { ano: 'Ano ' + ano, tudo: 'Todo o tempo', custom: (E.exDe || ano + '-01-01').split('-').reverse().join('/') + ' a ' + (E.exAte || E.hoje).split('-').reverse().join('/') };
+    const ativos = [per !== 'mes' ? ['per', perT[per]] : null, E.fGrupo ? ['Grupo', E.fGrupo] : null, E.fForma ? ['Forma', E.fForma] : null,
+      PREC[E.fPrec] ? ['Prec', PREC[E.fPrec]] : null, (E.fMin || '').trim() ? ['Min', 'valor ≥ ' + E.fMin.trim()] : null].filter(Boolean);
+    h += `<div class="ex-busca"><input class="busca" id="busca" placeholder="Buscar em todos os meses…" value="${esc(E.busca)}"><button class="ex-fbt${E.exFil ? ' aberto' : ''}${ativos.length ? ' ativo' : ''}" data-exfil="1" aria-expanded="${!!E.exFil}">Filtros${ativos.length ? ' · ' + ativos.length : ''}</button></div>`;
+    if (ativos.length) h += `<div class="ex-ativos">${ativos.map(([k, t]) => `<button class="ex-ch ativo" style="--tp:var(--acento)" data-exlimpa="${k}" aria-label="Tirar filtro ${esc(t)}"><span class="ex-chn">${esc(t)}</span><em>×</em></button>`).join('')}</div>`;
+    if (E.exFil) {
+      h += `<div class="ex-fpainel"><div class="ng-cap">Período</div><div class="seg-dir" role="group" aria-label="Período">${[['mes', 'Mês do topo'], ['ano', 'Ano ' + ano], ['tudo', 'Todo o tempo'], ['custom', 'De… até…']].map(([k, t]) => `<button class="${per === k ? 'ativo' : ''}" data-perx="${k}">${t}</button>`).join('')}</div>${per === 'custom' ? `<div class="ex-datas"><label>de<input type="date" data-exd="De" value="${esc(E.exDe || ano + '-01-01')}"></label><label>até<input type="date" data-exd="Ate" value="${esc(E.exAte || E.hoje)}"></label></div>` : ''}
+        <div class="ng-cap">Grupo e forma</div><div class="filtros ex-sel">${sel('Grupo', 'Todos os grupos', grs.map((x) => [x, x]))}${sel('Forma', 'Todas as formas', formas.map((x) => [x, x]))}</div>
+        <div class="ng-cap">Essencial ou escolha</div><div class="seg-dir" role="group" aria-label="Essencial ou escolha">${[['', 'Tanto faz'], ['sim', 'Essencial'], ['nao', 'Escolha'], ['vazio', 'Sem resposta']].map(([k, t]) => `<button class="${(E.fPrec || '') === k ? 'ativo' : ''}" data-fprec="${k || 'todos'}">${t}</button>`).join('')}</div>
+        <div class="ng-cap">Valor mínimo</div><input class="busca ex-min" inputmode="decimal" placeholder="R$ 0,00" data-fl="Min" value="${esc(E.fMin || '')}"></div>`;
+    }
     const b = E.busca.trim().toLowerCase(), fMin = Math.abs(M.lerValor(E.fMin)) || 0;
     let itens = E.dados.gastos.map((g, idx) => ({ g, idx, base: E.res.base.g[idx] })).filter(({ g }) => (b ? (g.desc + ' ' + g.obs).toLowerCase().includes(b) : noPeriodo(E, per, g.data || '')));
     itens = itens.filter(({ g }) => {
@@ -12674,28 +12753,18 @@ window.VERSAO_APP = 'v0.59 · 14/12 04:58';
     itens.forEach((it) => { it.tp = tipoDe(it.base); it.grupo = GR.grupoDe(it.g.desc, it.g.obs); });
     const filtro = POR_K[E.filtro] ? E.filtro : 'tudo';
     h += faixa(C, itens, filtro);
-    h += `<div class="filtros ex-sel">${sel('Grupo', 'Todos os grupos', grs.map((x) => [x, x]))}${sel('Forma', 'Todas as formas', formas.map((x) => [x, x]))}${sel('Prec', 'Precisava?', [['sim', 'Sim'], ['nao', 'Não'], ['vazio', 'Sem resposta']])}<input class="busca" style="max-width:110px" inputmode="decimal" placeholder="valor ≥" data-fl="Min" value="${esc(E.fMin || '')}"></div>`;
     if (filtro !== 'tudo') itens = itens.filter((it) => it.tp === filtro);
     itens.sort((a, c) => (c.g.data || '').localeCompare(a.g.data || '') || c.idx - a.idx);
     if (itens.length > 1200) itens = itens.slice(0, 1200);
     if (!itens.length) return h + '<div class="lista painel"><div class="vazio">Nada aqui.</div></div>';
     h += `<div class="ex-lista">`;
     let n = 0;
-    if (visao === 'dia') {
-      const dias = []; itens.forEach((it) => { const u = dias[dias.length - 1]; if (u && u.d === it.g.data) u.l.push(it); else dias.push({ d: it.g.data, l: [it] }); });
-      dias.forEach((d) => {
-        const gasto = d.l.filter((x) => (x.tp === 'consumo' || x.tp === 'assin' || x.tp === 'parcela') && x.base.status !== 2 && x.g.valor > 0).reduce((s, x) => s + x.g.valor, 0);
-        const rot = d.d === E.hoje ? '<span class="ex-hoje">hoje</span>' : d.d > E.hoje ? '<span class="ex-hoje fut">agendado</span>' : '';
-        h += `<section class="ex-dia"><header><b>${dm(d.d)}</b><span>${diaSem(d.d)}${b || per !== 'mes' ? ' · ' + d.d.slice(0, 4) : ''}</span>${rot}<em>${gasto > 0.5 ? rs2(gasto) + ' <small>gasto</small>' : ''}</em></header><div class="ex-card">${d.l.map((x) => linha(C, x, n++, 'dia')).join('')}</div></section>`;
-      });
-    } else {
-      const totMes = itens.reduce((s, x) => s + Math.max(0, x.g.valor), 0) || 1;
-      TIPOS.forEach((T) => {
-        const l = itens.filter((x) => x.tp === T.k); if (!l.length) return;
-        const soma = l.reduce((s, x) => s + x.g.valor, 0);
-        h += `<section class="ex-dia ex-tipo" style="--tp:${T.cor}"><header><span class="ex-ic">${T.ic}</span><b>${T.t}</b><span>${l.length} lançamento${l.length === 1 ? '' : 's'} · ${Math.round(Math.max(0, soma) / totMes * 100)}% do mês</span><em>${rs2(soma)}</em></header><div class="ex-card">${l.map((x) => linha(C, x, n++, 'tipo')).join('')}</div></section>`;
-      });
-    }
+    const dias = []; itens.forEach((it) => { const u = dias[dias.length - 1]; if (u && u.d === it.g.data) u.l.push(it); else dias.push({ d: it.g.data, l: [it] }); });
+    dias.forEach((d) => {
+      const gasto = d.l.filter((x) => (x.tp === 'consumo' || x.tp === 'assin' || x.tp === 'parcela') && x.base.status !== 2 && x.g.valor > 0).reduce((s, x) => s + x.g.valor, 0);
+      const rot = d.d === E.hoje ? '<span class="ex-hoje">hoje</span>' : d.d > E.hoje ? '<span class="ex-hoje fut">agendado</span>' : '';
+      h += `<section class="ex-dia"><header><b>${dm(d.d)}</b><span>${diaSem(d.d)}${b || per !== 'mes' ? ' · ' + d.d.slice(0, 4) : ''}</span>${rot}<em>${gasto > 0.5 ? rs2(gasto) + ' <small>gasto</small>' : ''}</em></header><div class="ex-card">${d.l.map((x) => linha(C, x, n++)).join('')}</div></section>`;
+    });
     return h + '</div>';
   }
 
@@ -12712,8 +12781,6 @@ window.VERSAO_APP = 'v0.59 · 14/12 04:58';
     let itens = E.dados.renda.map((r, i) => ({ r, i })).concat(ganhos).filter(({ r }) => (b ? (r.desc + ' ' + (r.obs || '')).toLowerCase().includes(b) : noPer(r.data || '9999')) && (!soSal || ehSal(r)));
     const asc = per === 'prox' && !b; itens.sort((a, c) => (asc ? 1 : -1) * (a.r.data || '').localeCompare(c.r.data || ''));
     if (!itens.length) return h + '<div class="lista painel"><div class="vazio">Nada aqui.</div></div>';
-    const tot = itens.reduce((s, x) => s + x.r.valor, 0), nSal = itens.filter((x) => ehSal(x.r)).length;
-    h += `<div class="ex-resumo"><div><small>total${per === 'prox' ? ' a partir deste mês' : per === 'ano' ? ' em ' + ano : per === 'mes' ? ' em ' + C.nomeMes(E.mes) : ''}</small><b>${rs2(tot)}</b></div><div><small>entradas</small><b>${itens.length}</b></div><div><small>salários</small><b>${nSal}</b></div></div>`;
     const meses = []; itens.forEach((it) => { const k = (it.r.data || '').slice(0, 7), u = meses[meses.length - 1]; if (u && u.k === k) u.l.push(it); else meses.push({ k, l: [it] }); });
     h += '<div class="ex-lista">'; let n = 0;
     meses.forEach((m) => {
@@ -12730,7 +12797,7 @@ window.VERSAO_APP = 'v0.59 · 14/12 04:58';
         const sal = ehSal(r), cor = sal ? 'var(--acento)' : 'var(--bom)', fut = r.data > E.hoje;
         const pi = r.pctInvestir !== null && r.pctInvestir !== undefined ? (r.pctInvestir > 1 ? r.pctInvestir / 100 : r.pctInvestir) : null;
         h += `<div class="ex-l${fut ? ' fut' : ''}" style="--tp:${cor};--i:${n++}" data-renda="${i}"><span class="ex-ic">${ICO_RENDA}</span>
-          <div class="ex-m"><div class="ex-t"><span class="ex-nome">${esc(r.desc)}</span><span class="ex-pl rot">${sal ? 'salário' : 'extra'}</span>${fut ? '<span class="ex-st fut">futura</span>' : ''}</div><div class="ex-sub">${r.data ? C.dataBR(r.data) : 'sem data'}</div></div>
+          <div class="ex-m"><div class="ex-t"><span class="ex-nome">${esc(r.desc)}</span>${sal ? '' : '<span class="ex-pl rot">extra</span>'}${fut ? '<span class="ex-st fut">futura</span>' : ''}</div><div class="ex-sub">${r.data ? C.dataBR(r.data) : 'sem data'}</div></div>
           <div class="ex-meta">${pi !== null ? `<span class="ex-pl inv" title="Parte desta renda que vai para investimento">investir ${Math.round(pi * 100)}%</span>` : ''}</div>
           <div class="ex-v"><b>${rs2(r.valor)}</b></div></div>`;
       });
@@ -14167,6 +14234,11 @@ window.VERSAO_APP = 'v0.59 · 14/12 04:58';
   }
 
   // ---------- Hoje: a faixa do dia ----------
+  // folga do dia (ou quanto passou da linha), em destaque no cartão de hoje (celular e computador)
+  function folgaHoje(fo, peq) {
+    const na = Math.abs(fo) < 0.5, ruim = fo < -0.5;
+    return `<div class="hero-folga${ruim ? ' ruim' : ''}${peq ? ' peq' : ''}"><span>${na ? 'Na linha hoje' : ruim ? 'Acima da linha hoje' : 'Folga hoje'}</span>${na ? '' : `<b>${brl(Math.abs(fo))}</b>`}</div>`;
+  }
   function heroHoje() {
     const R = E.res, mes = E.mes, mh = E.hoje.slice(0, 7), rt = R.ritmo.meses[mes], nomeM = MESES[+mes.slice(5) - 1];
     const partes = (v) => { const a = Math.abs(v), i = Math.floor(a + 1e-9), c = Math.round((a - i) * 100); return { i: (v < 0 ? '−' : '') + nf0.format(i), c: String(c === 100 ? 0 : c).padStart(2, '0'), n: i }; };
@@ -14176,15 +14248,10 @@ window.VERSAO_APP = 'v0.59 · 14/12 04:58';
       const p = partes(v); alvo = p.n;
       rot = estourou ? 'Passou da meta do mês em' : 'Dá para gastar por dia';
       val = p.i; cent = ',' + p.c; por = estourou ? '' : 'por dia';
-      det = Math.abs(c.folga) < 0.5 ? 'Você está na linha hoje.' : c.folga > 0 ? `Folga de <b>${brl(c.folga)}</b> sobre a linha de hoje.` : `<b>${brl(-c.folga)}</b> acima da linha de hoje.`;
-      if (!estourou && c.fase < c.nFases - 1) det += ` Meta do mês: ${brl2(Math.max(0, c.ritmoMeta))}/dia.`;
+      // v0.60 · o cartão de hoje fica com o número do dia, a folga (bem à vista) e o minigráfico dos dias; a linha, o fim do mês e o % ficam no card Consumo e no Ritmo
+      det = folgaHoje(c.folga);
       const diaH = +E.hoje.slice(8, 10), nd = rt.dias, semana = (d) => new Date(mes + '-' + String(d).padStart(2, '0') + 'T12:00').getDay() === 1;
       dias = `<div class="dias${E.animarHero ? ' anima' : ''}" aria-hidden="true">${Array.from({ length: nd }, (_, k) => `<i class="${k + 1 < diaH ? 'foi' : k + 1 === diaH ? 'hoje' : ''}${semana(k + 1) && k + 1 !== diaH ? ' semana' : ''}" style="animation-delay:${k * 12}ms"></i>`).join('')}</div>`;
-      const real = rt.real[diaH], marco = rt.linhaFase[nd], pg = marco > 0 ? real / marco : 0, pm = diaH / nd;
-      trilho = `<div class="hero-trilho" title="gasto do mês × linha"><div class="${pg - pm > 0.05 ? 'passou' : ''}${E.animarHero ? ' anima' : ''}" style="width:${Math.min(100, pg * 100).toFixed(1)}%"></div></div>`;
-      rodape = `<span>Dia ${diaH} de ${nd}</span><span>Gasto ${brl(real)} de ${brl(marco)} · ${pct(pg)}</span>`;
-      const fimP = rt.faixa ? rt.faixa.fim : rt.projecao ? rt.projecao[nd] : null;
-      if (fimP !== null && fimP !== undefined) { const dv = Math.round(fimP - marco); if (Math.abs(dv) >= 1) pil = `<span class="pil-h">fim do mês ${dv > 0 ? '+' : '−'}${brl(Math.abs(dv)).replace('−', '')} ${dv > 0 ? 'acima' : 'abaixo'}</span>`; }
     } else if (rt) {
       const fim = rt.real[rt.dias], linha = rt.linhaFase[rt.dias], p = partes(fim); alvo = p.n;
       rot = 'Consumo de ' + nomeM; val = p.i; cent = ',' + p.c;
@@ -14199,7 +14266,7 @@ window.VERSAO_APP = 'v0.59 · 14/12 04:58';
     }
     return `<section class="hero"><div class="hero-rot"><span>${rot}</span>${pil}</div>
       <div class="hero-val"><span class="moeda">R$</span><span class="int" data-contar="${alvo}">${val}</span><span class="cent">${cent}</span>${por ? `<span class="por">${por}</span>` : ''}</div>
-      <div class="hero-det">${det}</div>${dias}${trilho}${rodape ? `<div class="hero-rodape">${rodape}</div>` : ''}</section>`;
+      ${det.startsWith('<div') ? det : `<div class="hero-det">${det}</div>`}${dias}${trilho}${rodape ? `<div class="hero-rodape">${rodape}</div>` : ''}</section>`;
   }
   // um único momento animado: o número do dia conta até o valor quando a tela Hoje abre
   function contarHero() {
@@ -14429,9 +14496,7 @@ window.VERSAO_APP = 'v0.59 · 14/12 04:58';
       const c = R.ritmo.cartao, est = c.ritmoMeta < 0;
       rot = est ? 'Passou da meta' : 'Por dia até o fim do mês';
       val = vv(est ? c.estourou : (c.ritmoFase >= 0 ? c.ritmoFase : c.ritmoMeta)) + (est ? '' : '<small class="por">/dia</small>');
-      sub = [Math.abs(c.folga) < 0.5 ? ['hoje', 'na linha'] : c.folga > 0 ? ['folga hoje', brl(c.folga)] : ['acima da linha', brl(-c.folga)]];
-      if (c.fase < c.nFases - 1) sub.push(['p/ ficar na meta', brl2(Math.max(0, c.ritmoMeta)) + '/dia']);
-      sub.push(['meta do mês', brl(rt.meta)]);
+      sub = folgaHoje(c.folga, true);   // v0.60 · só a folga; meta e "p/ ficar na meta" seguem na dica (i)
       dica = 'Quanto você pode gastar por dia, até o fim do mês, sem passar da linha da fase atual. Folga = quanto você está abaixo da linha hoje.' + (c.fase < c.nFases - 1 ? ' Para ficar na meta do mês: ' + brl2(Math.max(0, c.ritmoMeta)) + '/dia.' : '') + (c.arrasto > 0 ? ' Arrasto do mês anterior: ' + brl(c.arrasto) + '.' : '');
       const dh = +E.hoje.slice(8, 10);
       dias = `<div class="dias-mini" aria-hidden="true">${Array.from({ length: rt.dias }, (_, k) => `<i class="${k + 1 < dh ? 'foi' : k + 1 === dh ? 'hoje' : ''}"></i>`).join('')}</div>`;
@@ -14445,7 +14510,7 @@ window.VERSAO_APP = 'v0.59 · 14/12 04:58';
       rot = 'Livre previsto'; val = vv(lp.sobra); sub = [['renda', brl(lp.renda)], ['gasto previsto', brl(lp.renda - lp.sobra)]];
       dica = 'Mês futuro: o que deve sobrar livre com o que já está lançado e previsto.';
     }
-    return `<div class="kpi kpi-dia clicavel" data-acao="ritmo"><div class="rot">${esc(rot)}${info(dica)}</div><div class="val">${val}</div><div class="kl">${sub.map(([a, b]) => `<div><span>${esc(a)}</span><b>${esc(b)}</b></div>`).join('')}</div>${dias}</div>`;
+    return `<div class="kpi kpi-dia clicavel" data-acao="ritmo"><div class="rot">${esc(rot)}${info(dica)}</div><div class="val">${val}</div>${typeof sub === 'string' ? sub : `<div class="kl">${sub.map(([a, b]) => `<div><span>${esc(a)}</span><b>${esc(b)}</b></div>`).join('')}</div>`}${dias}</div>`;
   }
 
   // ---------- Orçamento: meses lado a lado (quantos couberem) e as linhas do mês escolhido ----------
@@ -15140,6 +15205,7 @@ window.VERSAO_APP = 'v0.59 · 14/12 04:58';
 
   // ---------- formulários ----------
   // v0.50 · Editar gasto com os mesmos botões do Novo gasto: Data −1/+1/Hoje, Precisava? Sim/Não/Investimento e a forma em botões.
+  // v0.60 · mesma ordem e mesmo jeito do Novo gasto: valor, descrição, forma, data, Essencial/Escolha; Investimento e caixinha em "Mais opções".
   // Grava nos mesmos campos de antes (forma, precisava). Investimento = forma "Investimento" e Precisava "—", como no Novo gasto;
   // Assinatura, Reserva e Investimento mantêm o "—" (antes o select apagava).
   function edGastoBotoes(d) {
@@ -15149,8 +15215,11 @@ window.VERSAO_APP = 'v0.59 · 14/12 04:58';
       if (semP) hp.value = '—'; else if (hp.value === '—') hp.value = '';
       fm.querySelectorAll('[data-edforma]').forEach((b) => b.classList.toggle('pri', b.dataset.edforma === fo));
       fm.querySelectorAll('[data-edprec]').forEach((b) => { b.classList.toggle('pri', b.dataset.edprec === 'Inv' ? inv : !semP && b.dataset.edprec === hp.value); b.disabled = semP && !inv; });
-      $('#edPrecInfo', d).textContent = semP && !inv ? fo + ' não tem Precisava?.' : !semP && !hp.value ? 'Sem resposta ainda (fica nas pendências).' : '';
+      $('#edPrecInfo', d).textContent = semP && !inv ? fo + ' não é essencial nem escolha.' : !semP && !hp.value ? 'Sem resposta ainda (fica nas pendências).' : '';
+      const cxS = fm.elements.namedItem('cxNome'), r = [inv ? 'investimento' : '', cxS && cxS.value ? 'da caixinha ' + cxS.value : ''].filter(Boolean);
+      $('#edMaisRes', d).textContent = r.length ? '(' + r.join(' · ') + ')' : '';
     };
+    const cxS0 = fm.elements.namedItem('cxNome'); if (cxS0) cxS0.addEventListener('change', () => pintar());
     let ultimaForma = SEM.includes(hf.value) ? 'Dinheiro' : hf.value;
     fm.addEventListener('click', (ev) => {
       const b = ev.target.closest('button'); if (!b) return;
@@ -15159,11 +15228,9 @@ window.VERSAO_APP = 'v0.59 · 14/12 04:58';
         if (b.dataset.edprec === 'Inv') hf.value = 'Investimento';
         else { if (SEM.includes(hf.value)) hf.value = ultimaForma; hp.value = b.dataset.edprec; }
         pintar();
-      } else if (b.dataset.eddia !== undefined) {
-        const n = +b.dataset.eddia, el = fm.elements.namedItem('data'), at = el.value || E.hoje;
-        el.value = n === 0 ? E.hoje : new Date(Date.parse(at) + n * 864e5).toISOString().slice(0, 10);
       }
     });
+    TelaNovoGasto.ligarData(fm, E.hoje);
     pintar();
   }
   function abrirGasto(i) {
@@ -15171,16 +15238,19 @@ window.VERSAO_APP = 'v0.59 · 14/12 04:58';
     const g = E.dados.gastos[i];
     const descs = [...new Set(E.dados.gastos.slice(-400).map((x) => x.desc))].slice(-200);
     const d = $('#dlg');
-    d.innerHTML = `<form class="form" method="dialog" id="fmGasto"><h3>Editar gasto</h3>
+    const inv0 = g.forma === 'Investimento', cxBloco = blocoCaixinhaGasto(i, g);
+    d.innerHTML = `<form class="form ng" method="dialog" id="fmGasto"><h3>Editar gasto</h3>
+      <label class="ng-valor">Valor (R$)<input name="valor" inputmode="decimal" required value="${g.valor === '' ? '' : String(g.valor).replace('.', ',')}"></label>
       <label>Descrição<input name="desc" list="lsDesc" required value="${esc(g.desc)}" autocomplete="off"></label><datalist id="lsDesc">${descs.map((x) => `<option value="${esc(x)}">`).join('')}</datalist>
-      <div class="lado"><label>Valor (R$)<input name="valor" inputmode="decimal" required value="${g.valor === '' ? '' : String(g.valor).replace('.', ',')}"></label>
-      </div>
-      <div><div class="ng-cap">Data</div><div class="ng-data"><button type="button" class="btn" data-eddia="-1">−1</button><input name="data" type="date" required value="${g.data}"><button type="button" class="btn" data-eddia="1">+1</button><button type="button" class="btn" data-eddia="0">Hoje</button></div></div>
-      <div id="edPrecB"><div class="ng-cap">Precisava?</div><div class="seg">${[['Sim', 'Sim'], ['Não', 'Não'], ['Inv', 'Investimento']].map(([v, t]) => `<button type="button" class="btn" data-edprec="${v}">${t}</button>`).join('')}</div><div class="ng-info" id="edPrecInfo"></div></div>
       <div><div class="ng-cap">Forma de pagamento</div><div class="seg">${formasEd(g.forma).map((f) => `<button type="button" class="btn" data-edforma="${esc(f)}">${esc(f)}</button>`).join('')}</div></div>
+      ${TelaNovoGasto.blocoData(g.data, E.hoje).replace('name="data" type="date"', 'name="data" type="date" required')}
+      <div id="edPrecB"><div class="ng-cap">Essencial ou escolha?</div><div class="seg">${[['Sim', 'Essencial'], ['Não', 'Escolha']].map(([v, t]) => `<button type="button" class="btn" data-edprec="${v}">${t}</button>`).join('')}</div><div class="ng-info" id="edPrecInfo"></div></div>
       <input type="hidden" name="forma" value="${esc(g.forma || 'Dinheiro')}"><input type="hidden" name="precisava" value="${esc(g.precisava || '')}">
+      <details class="ng-mais"${inv0 || Caixinhas.caixinhaQuePagou(g) ? ' open' : ''}><summary>Mais opções <span id="edMaisRes"></span></summary>
+        <div><div class="ng-cap">Foi investimento?</div><div class="seg"><button type="button" class="btn" data-edprec="Inv">Investimento</button></div></div>
+        ${cxBloco}
+      </details>
       <label>Observações<textarea name="obs" rows="2">${esc(g.obs)}</textarea></label>
-      ${blocoCaixinhaGasto(i, g)}
       <div class="botoes"><button type="button" class="btn perigo" id="btApagar">Apagar</button><button type="button" class="btn" id="btCancelar">Cancelar</button><button class="btn pri" value="ok">Salvar</button></div></form>`;
     d.showModal();
     edGastoBotoes(d);
@@ -15492,7 +15562,7 @@ window.VERSAO_APP = 'v0.59 · 14/12 04:58';
     fecharPop();
     const tt = ev.target.closest('[data-tmes],[data-tcard]');
     if (tt) { E.tendSel = tt.dataset.tmes || tt.dataset.tcard; render(); return; }
-    const t = ev.target.closest('[data-voltar],[data-pj],[data-cx],[data-assmes],[data-assord],[data-ass],[data-plan],[data-ctdif],[data-selp],[data-pcel],[data-pacao],[data-ct],[data-ctcfg],[data-ctaba],[data-ctop],[data-pg],[data-dir],[data-an],[data-es],[data-pa],[data-atualizarapp],[data-pmf],[data-temaacao],[data-co],[data-cot],[data-pv],[data-ini],[data-ac],[data-sa],[data-lb],[data-ds],[data-ap],[data-pl],[data-cv],[data-irmes],[data-ano],[data-ir],[data-vir],[data-mes],[data-lista],[data-perx],[data-rper],[data-rsal],[data-filtro],[data-visao],[data-gasto],[data-renda],[data-ganho],[data-ajuste],[data-pago],[data-acao],#fecharAviso,#ctMsg,button');
+    const t = ev.target.closest('[data-voltar],[data-pj],[data-cx],[data-assmes],[data-assord],[data-ass],[data-plan],[data-ctdif],[data-selp],[data-pcel],[data-pacao],[data-ct],[data-ctcfg],[data-ctaba],[data-ctop],[data-pg],[data-dir],[data-an],[data-es],[data-pa],[data-atualizarapp],[data-pmf],[data-temaacao],[data-co],[data-cot],[data-pv],[data-ini],[data-ac],[data-sa],[data-lb],[data-ds],[data-ap],[data-pl],[data-cv],[data-irmes],[data-ano],[data-ir],[data-vir],[data-mes],[data-lista],[data-perx],[data-rper],[data-rsal],[data-filtro],[data-exfil],[data-exlimpa],[data-fprec],[data-gasto],[data-renda],[data-ganho],[data-ajuste],[data-pago],[data-acao],#fecharAviso,#ctMsg,button');
     if (!t) return;
     if (t.id === 'fecharAviso') { avisoTxt = ''; render(); return; }
     if (t.id === 'ctMsg') { E.ct.msg = ''; render(); return; }
@@ -15570,7 +15640,9 @@ window.VERSAO_APP = 'v0.59 · 14/12 04:58';
     if (t.dataset.rper) { E.rPer = t.dataset.rper; render(); return; }
     if (t.dataset.rsal) { E.rSal = !E.rSal; render(); return; }
     if (t.dataset.filtro) { E.filtro = t.dataset.filtro; render(); return; }
-    if (t.dataset.visao) { E.visao = t.dataset.visao; render(); return; }
+    if (t.dataset.exfil) { E.exFil = !E.exFil; render(); return; }   // v0.60 · Extrato: abre/fecha o painel de filtros
+    if (t.dataset.exlimpa) { const k = t.dataset.exlimpa; if (k === 'per') E.exPer = 'mes'; else E['f' + k] = ''; render(); return; }
+    if (t.dataset.fprec) { E.fPrec = t.dataset.fprec === 'todos' ? '' : t.dataset.fprec; render(); return; }
     if (t.dataset.gasto !== undefined) { abrirGasto(+t.dataset.gasto); return; }
     if (t.dataset.renda !== undefined) { abrirRenda(+t.dataset.renda); return; }
     if (t.dataset.ganho !== undefined) { if (!E.dados) E.dados = dadosVazios(); abrirGanho(t.dataset.ganho === '' ? null : +t.dataset.ganho); return; }

@@ -67,7 +67,7 @@
     if (!usados || usados < minN) return null;
     if (sim > nao) r = 'Sim'; else if (nao > sim) r = 'Não';
     if ((r === 'Sim' ? sim : nao) / (sim + nao) < minPct) return null;
-    return { r, texto: (r === 'Sim' ? 'Sim em ' + nSim : 'Não em ' + (usados - nSim)) + ' de ' + usados };
+    return { r, texto: (r === 'Sim' ? 'essencial em ' + nSim : 'escolha em ' + (usados - nSim)) + ' de ' + usados };
   }
 
   const grupoDe = (H, desc, obs) => H.G.manual(obs) || H.G.classificar(String(desc || '').trim());
@@ -77,12 +77,12 @@
     if (k.length < 2) return null;
     if (H.resp.has(k)) {
       const v = voto(H.resp.get(k), PESO, 0, 0, hoje);
-      if (v) return { r: v.r, dica: 'Precisava? pelo histórico: ' + v.texto + ' (os recentes pesam mais).' };
+      if (v) return { r: v.r, dica: 'Pelo histórico: ' + v.texto + ' (os recentes pesam mais).' };
     }
     const g = grupoDe(H, desc, obs);
     if (g && g !== SEM_GRUPO && H.respG.has(g.toLowerCase())) {
       const v = voto(H.respG.get(g.toLowerCase()), PESO_GRUPO, PCT_GRUPO, 3, hoje);
-      if (v) return { r: v.r, dica: 'Precisava? pelo grupo ' + g + ': ' + v.texto + '.' };
+      if (v) return { r: v.r, dica: 'Pelo grupo ' + g + ': ' + v.texto + '.' };
     }
     return null;
   }
@@ -165,7 +165,7 @@
     const r2 = M().r2;
     if (!dataOk(f.data)) return erro('Data inválida.', 'data');
     if (!desc) return erro('Preencha a descrição.', 'desc');
-    if (!f.prec && tipo !== T.GANHO) return erro('Responda o Precisava?: Sim, Não ou Investimento.');
+    if (!f.prec && tipo !== T.GANHO) return erro('Escolha Essencial ou Escolha (ou Investimento, em Mais opções).');
     if (cx && tipo !== T.VISTA) return erro('Pago com caixinha: só para compra à vista.');
     if ((tipo === T.REEMB || cx || acerto) && inv) return erro('Reembolso, compra da caixinha e acertos não são investimento: responda Sim ou Não.');
     if (tipo === T.PARC && !String(f.forma).startsWith('Cartão')) return erro('Compra parcelada: escolha Cartão BTG ou Cartão Nubank.');
@@ -246,7 +246,7 @@
     if (plan) Au().sincronizarPlanejados(dados, hoje);
 
     let resumo = desc + ' · ' + brl(valor) + (parcelado ? ' em ' + n + 'x' : '') + ' · ' + forma + ' · ' + ddmm(f.data) +
-      ' · ' + (inv ? 'investimento' : 'precisava: ' + f.prec) + (tipo === T.REEMB ? ' · reembolso' : '') + (cx ? ' · ' + brl(valorCx) + ' da caixinha ' + cx : '');
+      ' · ' + (inv ? 'investimento' : f.prec === 'Sim' ? 'essencial' : f.prec === 'Não' ? 'escolha' : 'precisava: ' + f.prec) + (tipo === T.REEMB ? ' · reembolso' : '') + (cx ? ' · ' + brl(valorCx) + ' da caixinha ' + cx : '');
     if (comAcerto) resumo += msgAcerto ? ' · acerto NÃO gravado: ' + msgAcerto : tipo === T.DEVO ? ' · a pagar ' + brl(parte) + ' a ' + quem : pagouEm ? ' · ' + quem + ' já pagou ' + brl(parte) : ' · ' + brl(parte) + ' a receber de ' + quem;
     if (plan) resumo += ' · provisão ' + plan.nome + ' (' + ddmm(plan.data) + ') saiu';
     if (f.data > hoje && tipo !== T.PARC) resumo += ' · agendado: entra no consumo e no Ritmo em ' + ddmm(f.data);
