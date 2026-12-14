@@ -172,7 +172,9 @@
       const localT = E.dados && E.dados.atualizadoEm;
       if (!r) { if (E.dados && E.dados.gastos.length) await enviar(true); }
       else if (!localT || !E.dados.gastos.length || (r.dados.atualizadoEm || '') > localT) {
-        if (E.pendente && !inicio && !confirm('Os dados na nuvem mudaram em outro aparelho. OK = usar os da nuvem (descarta a mudança deste aparelho). Cancelar = manter os deste aparelho.')) {
+        const qual = E.pendente && !inicio ? await qualVersao(r) : 'nuvem';
+        if (qual === '') { E.statusSync = 'escolha qual versão fica'; renderSync(); return; }
+        if (qual === 'local') {
           await enviar(true);
         } else {
           E.dados = r.dados; E.baseRemota = r.atualizado_em; E.pendente = false; salvarLocal(); aplicarTema(); recalcular();
@@ -182,6 +184,19 @@
       E.statusSync = 'salvo na nuvem';
     } catch (e) { E.statusSync = 'erro na nuvem'; console.error(e); aviso('Sincronização: ' + (e.message || e)); }
     render();
+  }
+  // conflito: a nuvem mudou em outro aparelho e este tem mudanças que não subiram. Devolve 'nuvem', 'local' ou '' (decidir depois)
+  let perguntandoVersao = null;
+  function qualVersao(r) {
+    if (perguntandoVersao) return perguntandoVersao;
+    const quando = (iso) => { const d = new Date(iso || ''); return isNaN(d) ? 'sem data' : d.toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }); };
+    perguntandoVersao = Pergunta.escolher({
+      titulo: 'Os dados mudaram em outro aparelho',
+      texto: 'A nuvem tem dados de ' + quando(r.dados && r.dados.atualizadoEm) + ', e este aparelho tem mudanças de ' + quando(E.dados && E.dados.atualizadoEm) + ' que ainda não subiram.\nSó uma das duas versões fica. A outra se perde.',
+      fechar: '',
+      botoes: [{ v: '', t: 'Decidir depois' }, { v: 'local', t: 'Ficar com este aparelho' }, { v: 'nuvem', t: 'Ficar com a nuvem', tipo: 'pri' }],
+    }).then((v) => { perguntandoVersao = null; return v; });
+    return perguntandoVersao;
   }
   let timerEnvio = null;
   function agendarEnvio() {
@@ -199,7 +214,9 @@
         if (q.error) throw q.error;
         const r = q.data && q.data.atualizado_em > E.baseRemota ? await baixarRemoto() : null;
         if (r && r.atualizado_em > E.baseRemota) {
-          if (confirm('Os dados na nuvem mudaram em outro aparelho desde que você abriu. OK = usar os da nuvem (descarta a mudança deste aparelho). Cancelar = gravar os deste aparelho por cima.')) {
+          const qual = await qualVersao(r);
+          if (qual === '') { E.statusSync = 'não salvou: escolha qual versão fica'; renderSync(); return; }
+          if (qual === 'nuvem') {
             E.dados = r.dados; E.baseRemota = r.atualizado_em; E.pendente = false; salvarLocal(); aplicarTema(); recalcular(); E.statusSync = 'salvo na nuvem'; render(); return;
           }
         }
@@ -1074,18 +1091,18 @@
     const S = Cartoes.carregar(E.dados, E.hoje), p = Cartoes.parcelas(S).find((x) => (x.cod || x.ids[0]) === E.ct.selP);
     return p || null;
   }
-  function acaoParcela(a) {
+  async function acaoParcela(a) {
     const p = parcelaSelecionada();
     if (!p) { E.ct.msg = 'Escolha uma compra na lista.'; render(); return; }
     const fim = (r, txt) => { if (r.erro) { alert(r.erro); return; } E.ct.msg = txt; E.ct.chave = null; mudou(); };
     if (a === 'tro') {
       const d = Parcelas.cartaoDestino(E.dados, p);
-      if (!d || !confirm('Mover as ' + d.n + ' parcelas (inclusive as já pagas) de ' + d.atual + ' para ' + d.novo + '?')) return;
+      if (!d || !(await Pergunta.confirmar('Mover para o ' + d.novo + '?', 'As ' + d.n + ' parcelas (inclusive as já pagas) saem do ' + d.atual + '.', 'Mover parcelas', 'Voltar'))) return;
       const r = Parcelas.trocarCartao(E.dados, p); fim(r, 'Parcelas movidas para ' + r.novo + '.');
     } else if (a === 'can') {
       const c = Parcelas.futurasCancelar(E.dados, p, E.hoje);
-      if (!c.fut.length) { alert('Não há parcelas depois deste mês.'); return; }
-      if (!confirm('Apagar as ' + c.fut.length + ' parcelas a partir de ' + Motor.somaMes(E.hoje.slice(0, 7), 1).split('-').reverse().join('/') + ' (' + brl2(c.soma) + ')?\nAs deste mês e anteriores ficam.')) return;
+      if (!c.fut.length) { E.ct.msg = 'Não há parcelas depois deste mês.'; render(); return; }
+      if (!(await Pergunta.confirmar('Apagar ' + c.fut.length + ' parcelas?', 'A partir de ' + Motor.somaMes(E.hoje.slice(0, 7), 1).split('-').reverse().join('/') + ' (' + brl2(c.soma) + '). As deste mês e anteriores ficam.', 'Apagar parcelas', 'Voltar', true))) return;
       const r = Parcelas.cancelar(E.dados, p, E.hoje); fim(r, r.n + ' parcelas apagadas.');
     } else if (a === 'ren') {
       const d = $('#dlg'); d.className = '';
@@ -1141,8 +1158,8 @@
       <div class="botoes"><button class="btn perigo" id="btDesfazerPg">Desfazer pagamento</button><button class="btn pri" id="btCancelar">Fechar</button></div></div>`;
     d.showModal();
     $('#btCancelar', d).onclick = () => d.close();
-    $('#btDesfazerPg', d).onclick = () => {
-      if (!confirm('Desfazer este pagamento? As compras que ele cobria voltam a ficar em aberto.')) return;
+    $('#btDesfazerPg', d).onclick = async () => {
+      if (!(await Pergunta.confirmar('Desfazer este pagamento?', 'As compras que ele cobria voltam a ficar em aberto.', 'Desfazer pagamento', 'Voltar', true))) return;
       Cartoes.desfazerPagamento(S, cod); d.close(); E.ct.msg = 'Pagamento desfeito.'; mudou();
     };
   }
@@ -1170,10 +1187,10 @@
     el.textContent = vr.txt; el.className = 'ct-res ' + (vr.sit === 'Bate' || vr.sit === 'Centavos' ? 'ok' : vr.sit === 'Explicada' ? '' : 'ruim');
     if (gravar) { Cartoes.gravarConferencia(E.dados, card, v, esp, vr.sit, vr.exp); salvarLocal(); agendarEnvio(); }
   }
-  function ajustarConta() {
+  async function ajustarConta() {
     const dif = E.ct.difConta, mes = E.hoje.slice(0, 7); if (!dif) return;
     const atual = +E.dados.entradas.ajuste[mes] || 0, novo = Motor.r2(atual + dif);
-    if (!confirm('Somar ' + brl2(dif) + ' no Ajuste de ' + nomeMes(mes).toLowerCase() + '?\nAjuste do mês: ' + brl2(atual) + ' → ' + brl2(novo))) return;
+    if (!(await Pergunta.confirmar('Somar ' + brl2(dif) + ' no ajuste de ' + nomeMes(mes).toLowerCase() + '?', 'Ajuste do mês: ' + brl2(atual) + ' → ' + brl2(novo), 'Somar ajuste', 'Voltar'))) return;
     if (Math.abs(novo) < 0.005) delete E.dados.entradas.ajuste[mes]; else E.dados.entradas.ajuste[mes] = novo;
     const v = lerNum(E.ct.conta);
     Cartoes.gravarConferencia(E.dados, 'Conta', v, v - dif, 'Ajustada', 'ajuste do mês de ' + MESES[+mes.slice(5) - 1]);
@@ -1320,7 +1337,7 @@
       <div class="botoes"><button type="button" class="btn perigo" id="btApagar">Apagar</button><button type="button" class="btn" id="btCancelar">Cancelar</button><button class="btn pri" value="ok">Salvar</button></div></form>`;
     d.showModal();
     $('#btCancelar', d).onclick = () => d.close();
-    $('#btApagar', d).onclick = () => { if (confirm('Apagar "' + g.desc + '"?')) { E.dados.gastos.splice(i, 1); d.close(); mudou(); } };
+    $('#btApagar', d).onclick = async () => { if (await Pergunta.confirmar('Apagar "' + g.desc + '"?', brl2(+g.valor || 0) + ' em ' + dataBR(g.data) + '.', 'Apagar', 'Voltar', true)) { E.dados.gastos.splice(i, 1); d.close(); mudou(); } };
     $('#fmGasto', d).onsubmit = (ev) => {
       ev.preventDefault();
       const f = new FormData(ev.target);
@@ -1363,7 +1380,7 @@
       <div class="botoes">${novo ? '' : '<button type="button" class="btn perigo" id="btApagar">Apagar</button>'}<button type="button" class="btn" id="btCancelar">Cancelar</button><button class="btn pri">Salvar</button></div></form>`;
     d.showModal();
     $('#btCancelar', d).onclick = () => d.close();
-    if (!novo) $('#btApagar', d).onclick = () => { if (confirm('Apagar esta renda?')) { E.dados.renda.splice(i, 1); d.close(); mudou(); } };
+    if (!novo) $('#btApagar', d).onclick = async () => { if (await Pergunta.confirmar('Apagar esta renda?', r.desc + ' · ' + brl2(+r.valor || 0) + ' em ' + dataBR(r.data) + '.', 'Apagar', 'Voltar', true)) { E.dados.renda.splice(i, 1); d.close(); mudou(); } };
     $('#fmRenda', d).onsubmit = (ev) => {
       ev.preventDefault();
       const f = new FormData(ev.target);
@@ -1377,9 +1394,9 @@
       d.close(); mudou();
     };
   }
-  function editarEntrada(tipo, mes) {
+  async function editarEntrada(tipo, mes) {
     const atual = E.dados.entradas[tipo][mes];
-    const s = prompt((tipo === 'ajuste' ? 'Ajuste do saldo' : 'Pago da fatura') + ' de ' + nomeMes(mes) + ' (vazio = apagar):', atual === undefined ? '' : String(atual).replace('.', ','));
+    const s = await Pergunta.texto({ titulo: (tipo === 'ajuste' ? 'Ajuste do saldo' : 'Pago da fatura') + ' de ' + nomeMes(mes), rotulo: 'Valor (vazio apaga)', inputmode: 'decimal', valor: atual === undefined ? '' : String(atual).replace('.', ',') });
     if (s === null) return;
     if (s.trim() === '') delete E.dados.entradas[tipo][mes];
     else { const v = lerNum(s); if (!isFinite(v)) { alert('Valor inválido'); return; } E.dados.entradas[tipo][mes] = v; }
@@ -1402,7 +1419,7 @@
     try { sessionStorage.removeItem('financas.imp'); } catch (e) { /* */ }
     impSt('Arquivo recebido: ' + arq.name + ' (' + Math.round(arq.size / 1024) + ' KB).');
     if (!window.XLSX) { impSt('O leitor do Excel não carregou (internet ou bloqueio do cdn.jsdelivr.net). Recarregue a página.'); aviso(E.impStatus); return; }
-    if (E.dados && E.dados.gastos.length && !confirm('Substituir os dados do app pelos da planilha?')) { impSt('Importação cancelada.'); return; }
+    if (E.dados && E.dados.gastos.length && !(await Pergunta.confirmar('Substituir os dados do app pelos da planilha?', 'Os dados atuais do app são trocados pelos do arquivo ' + arq.name + '.', 'Substituir', 'Voltar', true))) { impSt('Importação cancelada.'); return; }
     impSt('Lendo ' + arq.name + '…'); aviso('Lendo ' + arq.name + ' (' + Math.round(arq.size / 1024) + ' KB)…');
     await new Promise((r) => setTimeout(r, 60));
     try {
@@ -1429,7 +1446,7 @@
     try {
       const d = JSON.parse(await arq.text());
       if (!d || !Array.isArray(d.gastos)) throw new Error('arquivo não é um backup do app');
-      if (!confirm('Substituir os dados atuais por este backup?')) return;
+      if (!(await Pergunta.confirmar('Substituir os dados atuais por este backup?', 'Os dados de agora são trocados pelos do arquivo.', 'Substituir', 'Voltar', true))) return;
       E.dados = d; mudou();
     } catch (e) { aviso('Backup inválido: ' + e.message); }
   }
@@ -1487,10 +1504,15 @@
       <div class="botoes">${novo || reativar ? '' : '<button type="button" class="btn perigo" id="btDesativar">Desativar</button>'}<button type="button" class="btn" id="btCancelar">Cancelar</button><button class="btn pri">${reativar ? 'Reativar' : 'Salvar'}</button></div></form>`;
     d.showModal(); $('#btCancelar', d).onclick = () => d.close();
     const bd = $('#btDesativar', d);
-    if (bd) bd.onclick = () => {
-      if (!confirm('Desativar "' + c.nome + '"? O que já foi cobrado fica; os lançamentos depois de hoje são apagados (se houver cobrança hoje, você escolhe se fica).')) return;
+    if (bd) bd.onclick = async () => {
+      if (!(await Pergunta.confirmar('Desativar "' + c.nome + '"?', 'O que já foi cobrado fica. Os lançamentos depois de hoje são apagados.', 'Desativar', 'Voltar', true))) return;
       const pend = Auto.desativarAssinatura(E.dados, c.nome, E.hoje), apagar = pend.futuros.slice();
-      pend.hoje.forEach((i) => { const g = E.dados.gastos[i]; if (!confirm('A cobrança de hoje de "' + g.desc + '" (' + brl2(g.valor) + ') já foi feita?\nOK = sim, o gasto fica. Cancelar = não, o gasto é apagado.')) apagar.push(i); });
+      for (const i of pend.hoje) {
+        const g = E.dados.gastos[i];
+        const v = await Pergunta.escolher({ titulo: 'A cobrança de hoje já foi feita?', texto: g.desc + ' · ' + brl2(g.valor), fechar: 'fica',
+          botoes: [{ v: 'apaga', t: 'Não foi: apagar' }, { v: 'fica', t: 'Já foi: manter', tipo: 'pri' }] });
+        if (v === 'apaga') apagar.push(i);
+      }
       Auto.apagarIndices(E.dados, apagar); d.close(); mudou();
     };
     $('#fmAss', d).onsubmit = (ev) => {
@@ -1538,7 +1560,7 @@
       <label><span><input type="checkbox" name="ativo"${it.ativo ? ' checked' : ''}> Ativo</span></label>
       <div class="botoes">${novo ? '' : '<button type="button" class="btn perigo" id="btApagar">Remover</button>'}<button type="button" class="btn" id="btCancelar">Cancelar</button><button class="btn pri">Salvar</button></div></form>`;
     d.showModal(); $('#btCancelar', d).onclick = () => d.close();
-    if (!novo) $('#btApagar', d).onclick = () => { if (confirm('Remover "' + it.nome + '"? As provisões futuras dele saem da lista de gastos.')) { Auto.removerItem(E.dados, it.id); d.close(); mudou(); } };
+    if (!novo) $('#btApagar', d).onclick = async () => { if (await Pergunta.confirmar('Remover "' + it.nome + '"?', 'As provisões futuras dele saem da lista de gastos.', 'Remover', 'Voltar', true)) { Auto.removerItem(E.dados, it.id); d.close(); mudou(); } };
     $('#fmPlan', d).onsubmit = (ev) => {
       ev.preventDefault();
       const f = new FormData(ev.target), valor = lerNum(f.get('valor')), rj = String(f.get('reajuste') || '').trim();
@@ -1587,9 +1609,10 @@
     if (t.dataset.temapick) { ev.preventDefault(); try { localStorage.setItem(CHAVE_TEMA, t.dataset.temapick); } catch (e) { /* */ } aplicarTema(); render(); return; }
     if (t.dataset.temaacao) {
       ev.preventDefault(); const tm = temaAtual(), T = E.dados.temas;
-      if (t.dataset.temaacao === 'copiar') { const nome = prompt('Nome do tema novo:', tm.nome + ' (meu)'); if (nome && !T[nome]) { T[nome] = JSON.parse(JSON.stringify(tm.t || {})); try { localStorage.setItem(CHAVE_TEMA, nome); } catch (e) { /* */ } } }
-      else if (t.dataset.temaacao === 'apagar' && Object.keys(T).length > 1 && confirm('Apagar o tema "' + tm.nome + '"?')) { delete T[tm.nome]; try { localStorage.removeItem(CHAVE_TEMA); } catch (e) { /* */ } if (E.dados.tema === tm.nome) E.dados.tema = Object.keys(T)[0]; }
-      salvarLocal(); agendarEnvio(); aplicarTema(); render(); return;
+      const fim = () => { salvarLocal(); agendarEnvio(); aplicarTema(); render(); };
+      if (t.dataset.temaacao === 'copiar') Pergunta.texto({ titulo: 'Tema novo', rotulo: 'Nome', valor: tm.nome + ' (meu)', ok: 'Criar tema' }).then((nome) => { nome = String(nome || '').trim(); if (nome && !T[nome]) { T[nome] = JSON.parse(JSON.stringify(tm.t || {})); try { localStorage.setItem(CHAVE_TEMA, nome); } catch (e) { /* */ } fim(); } });
+      else if (t.dataset.temaacao === 'apagar' && Object.keys(T).length > 1) Pergunta.confirmar('Apagar o tema "' + tm.nome + '"?', '', 'Apagar tema', 'Voltar', true).then((sim) => { if (!sim) return; delete T[tm.nome]; try { localStorage.removeItem(CHAVE_TEMA); } catch (e) { /* */ } if (E.dados.tema === tm.nome) E.dados.tema = Object.keys(T)[0]; fim(); });
+      return;
     }
     if (t.dataset.ini) { ev.preventDefault(); TelaInicio.acao(ctxVirada(), t.dataset.ini); return; }
     if (t.dataset.pj) { ev.preventDefault(); if (TelaProjecao.acao(ctxVirada(), t.dataset.pj)) return; }
@@ -1665,7 +1688,7 @@
       }
       case 'btBackup': baixarBackup(); break;
       case 'btRestaurar': $('#arqJson').click(); break;
-      case 'btVoltarBkp': { const b = backupsLista()[+$('#selBkp').value]; if (b && confirm('Voltar os dados para a cópia de ' + dataBR(b.dia) + '? O que mudou depois dela se perde (baixe um backup antes, se quiser).')) { E.dados = b.dados; Auto.log(E.dados, 'Voltou para a cópia automática de ' + b.dia); mudou(); aplicarTema(); } break; }
+      case 'btVoltarBkp': { const b = backupsLista()[+$('#selBkp').value]; if (b) Pergunta.confirmar('Voltar para a cópia de ' + dataBR(b.dia) + '?', 'O que mudou depois dela se perde. Se quiser guardar, baixe um backup antes.', 'Voltar para a cópia', 'Cancelar', true).then((sim) => { if (!sim) return; E.dados = b.dados; Auto.log(E.dados, 'Voltou para a cópia automática de ' + b.dia); mudou(); aplicarTema(); }); break; }
       case 'btSupaSalvar': {
         let url = $('#supaUrl').value.trim(), key = $('#supaKey').value.trim();
         try { url = new URL(url).origin; } catch (e) { url = ''; }

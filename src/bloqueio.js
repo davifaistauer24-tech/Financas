@@ -77,7 +77,7 @@
     } else if (a === 'bioon') { try { await bioRegistrar(); ctx.render(); } catch (e) { msg('Não consegui ligar (' + (e.name || 'erro') + ').'); } }
     else if (a === 'biooff') { const o = ler(); o.bio = ''; gravar(o); ctx.render(); }
     else if (a === 'trancar') trancar();
-    else if (a === 'remover') { const p = prompt('Digite o PIN atual para remover o bloqueio:'); if (p && (await confere(p))) { gravar(null); ctx.render(); } else if (p) msg('PIN errado.'); }
+    else if (a === 'remover') { const p = await root.Pergunta.texto({ titulo: 'Remover o bloqueio', rotulo: 'PIN atual', tipo: 'password', inputmode: 'numeric', valor: '', ok: 'Remover' }); if (p && (await confere(p))) { gravar(null); ctx.render(); } else if (p) msg('PIN errado.'); }
   }
   function iniciar(c) {
     ctx = Object.assign(ctx, c);
