@@ -191,3 +191,27 @@ test('Estratificação: as faixas dizem que são das compras e quanto de reembol
   perto(e.reembolsos, 100);
   perto(e.faixas.reduce((s, x) => s + x.pct, 0), 1);
 });
+
+test('Mapa de calor: a linha Média soma a média do mês e a semana tem R$ por dia', () => {
+  const MC = src('mapacalor.js');
+  const d = dadosBase({ gastos: [g('2026-09-01', 'Mercado', 90), g('2026-10-01', 'Mercado', 90), g('2026-11-01', 'Mercado', 90), g('2026-10-31', 'Bar', 60), g('2026-11-25', 'Loja', 30)] });
+  const G = MC.grade(Motor.calcular(d, HOJE), HOJE);
+  assert.equal(G.nFechados, 3);
+  assert.equal(G.media[31], 20);                                  // 60 ÷ 3 meses (antes: 60 ÷ 1)
+  assert.equal(G.media.reduce((s, x) => s + (x || 0), 0), G.mediaTotal);
+  const s4 = G.semana[3];
+  perto(s4.dias, (9 + 10 + 9) / 3);                               // set e nov: 22 a 30; out: 22 a 31
+  perto(s4.rsDia, 90 / 28);
+  perto(G.semana[0].rsDia, 270 / 21);
+});
+
+test('Calor (calendário): o previsto da semana conta também os dias que já têm gasto', () => {
+  global.window = global.window || { scrollTo() {} };
+  const TA = src('tela_analises.js');
+  // dia 10/12 (semana de 7 a 13): gasto real 20 e uma linha de planejado de 40 no mesmo dia
+  const d = dadosBase({ gastos: [g('2026-12-10', 'Mercado', 20), g('2026-12-10', 'Presente', 40, { obs: 'planejado: 1' })] });
+  const E = { dados: d, res: Motor.calcular(d, HOJE), hoje: HOJE, mes: '2026-12' };
+  const C = { E, esc: (x) => String(x).replace(/"/g, '&quot;'), brl: (v) => 'R$ ' + Math.round(v), nomeMes: () => 'Dezembro', mesCurto: (m) => m, dataBR: (x) => x };
+  const h = TA.resumoCalor(C, {});
+  assert.match(h, /Dias 7 a 13: R\$ 20,00 · previsto R\$ 40,00/);      // antes: o previsto do dia com gasto real ficava de fora
+});

@@ -37,7 +37,7 @@
     let mIni = somaMes(mesAtual, -(MAX_MESES - 1)); if (mIni < MES_INICIO) mIni = MES_INICIO;
     const meses = []; for (let m = mIni; m <= mesAtual; m = somaMes(m, 1)) meses.push(m);
     const g = gastoPorDia(res.base, hoje, mIni, mesAtual, opt.comVir === true);
-    const somaDia = new Array(32).fill(0), nDia = new Array(32).fill(0), somaSem = [0, 0, 0, 0], somaDow = new Array(7).fill(0);
+    const somaDia = new Array(32).fill(0), nDia = new Array(32).fill(0), somaSem = [0, 0, 0, 0], diasSem = [0, 0, 0, 0], somaDow = new Array(7).fill(0);
     let totalFechado = 0, nFechados = 0;
     const linhas = meses.map((m) => {
       const n = diasNoMes(m), dias = new Array(32).fill(null); let total = 0;
@@ -46,7 +46,7 @@
         dias[d] = v; total += v;
         if (m < mesAtual) {
           somaDia[d] += v; nDia[d]++;
-          somaSem[d <= 7 ? 0 : d <= 14 ? 1 : d <= 21 ? 2 : 3] += v;
+          const s = d <= 7 ? 0 : d <= 14 ? 1 : d <= 21 ? 2 : 3; somaSem[s] += v; diasSem[s]++;
           somaDow[dowSeg(k) - 1] += v; totalFechado += v;
         }
       }
@@ -54,10 +54,14 @@
       return { mes: m, andamento: m === mesAtual, dias, total, totalArred: roundXL(total) };
     });
     const media = new Array(32).fill(null);
-    for (let d = 1; d <= 31; d++) if (nDia[d] > 0) media[d] = roundXL(somaDia[d] / nDia[d]);
+    // v0.69: cada dia é dividido por todos os meses fechados (o dia 31 que não existe num mês conta 0), para a linha
+    // "Média" somar a média do mês
+    for (let d = 1; d <= 31; d++) if (nDia[d] > 0) media[d] = roundXL(somaDia[d] / nFechados);
     return {
       meses: linhas, media, mediaTotal: nFechados > 0 ? roundXL(totalFechado / nFechados) : null, nFechados, totalFechado,
-      semana: SEMANAS.map((r, i) => ({ rot: r, rs: nFechados > 0 ? somaSem[i] / nFechados : null, pct: totalFechado !== 0 ? somaSem[i] / totalFechado : null })),
+      // v0.69: o bloco "22 ao fim" tem 7 a 10 dias; rsDia (R$ por dia) compara blocos de tamanhos diferentes de forma justa
+      semana: SEMANAS.map((r, i) => ({ rot: r, rs: nFechados > 0 ? somaSem[i] / nFechados : null, pct: totalFechado !== 0 ? somaSem[i] / totalFechado : null,
+        dias: nFechados > 0 ? diasSem[i] / nFechados : null, rsDia: diasSem[i] > 0 ? somaSem[i] / diasSem[i] : null })),
       dow: DOWS.map((r, i) => ({ rot: r, rs: nFechados > 0 ? somaDow[i] / nFechados : null, pct: totalFechado !== 0 ? somaDow[i] / totalFechado : null })),
       itens: g.itens,
     };
