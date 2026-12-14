@@ -135,3 +135,21 @@ test('Painel mensal: Separado bruto e Outras entradas fecham com o Disponível',
   perto(l.renda - l.separado + l.saldoAnterior + (l.ajuste || 0) + l.outrasEntradas, l.disponivel);
   assert.ok(l.separado >= 500 - 0.01, String(l.separado));   // antes: 300 (o pago pela caixinha descontado)
 });
+
+test('mês que vem: a sobra que chega já desconta o resto previsto do consumo deste mês', () => {
+  const d = dadosConsumo();
+  for (let m = 6; m <= 13; m++) { const a = m > 12 ? 2027 : 2026, mm = String(m > 12 ? m - 12 : m).padStart(2, '0'); d.renda.push({ data: a + '-' + mm + '-05', desc: 'Salário', valor: 5000, situacao: 'Real', pctInvestir: 0.1 }); }
+  d.gastos.push(g('2026-12-03', 'Mercado', 200), g('2026-12-10', 'Padaria', 100));
+  const res = Motor.calcular(d, HOJE), rc = res.ritmo.meses['2026-12'], prox = res.painel.find((l) => l.mes === '2027-01');
+  assert.ok(rc && rc.restantePrevisto > 0, 'sem resto previsto');
+  assert.ok(prox.previsto, 'sem previsto');
+  const rest = rc.restantePrevisto, P = prox.previsto;
+  perto(P.sobra, prox.sobra - rest);
+  perto(P.saldoAnterior, Math.max(0, prox.saldoAnterior - rest));
+  perto(P.disponivel - P.consumo, P.sobra);
+  // o mesmo ponto de partida da Projeção (sobra do mês − arrasto − resto previsto)
+  const pj = Projecao.calcular(d, res);
+  if (!pj.erro && pj.arrastoProx === 0) perto(P.saldoAnterior, Math.max(0, pj.s0), 0.02);
+  // os outros meses não mudam
+  assert.equal(res.painel.find((l) => l.mes === '2027-02').previsto, undefined);
+});

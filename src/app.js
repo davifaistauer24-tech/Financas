@@ -412,6 +412,8 @@
   function nomeVoltar() { const v = voltarPara(); return TITULOS[v] || 'Voltar'; }
 
   // ---------- grupos das seções (hubs) ----------
+  // v0.69: no mês que vem, os números da cascata já descontam o resto previsto do consumo deste mês (Motor: previsto)
+  const lpVisto = (l) => (l && l.previsto ? Object.assign({}, l, l.previsto, { temPrevisto: true }) : l);
   const seguro = (f, padrao) => { try { const v = f(); return v === undefined || v === null ? padrao : v; } catch (e) { return padrao; } };
   function linhasHub(k) {
     const R = E.res, D = E.dados, mh = E.hoje.slice(0, 7);
@@ -478,10 +480,10 @@
       trilho = `<div class="hero-trilho"><div class="${fim > linha ? 'passou' : ''}" style="width:${Math.min(100, linha > 0 ? fim / linha * 100 : 0).toFixed(1)}%"></div></div>`;
       rodape = `<span>Mês fechado</span><span>meta ${brl(rt.meta)}</span>`;
     } else {
-      const lp = R.painel.find((x) => x.mes === mes); if (!lp) return '';
+      const lp = lpVisto(R.painel.find((x) => x.mes === mes)); if (!lp) return '';
       const p = partes(lp.sobra); alvo = p.n;
       rot = 'Livre previsto em ' + nomeM; val = p.i; cent = ',' + p.c;
-      det = 'Mês futuro: renda ' + brl(lp.renda) + ', com o que já está lançado e previsto.';
+      det = 'Mês futuro: renda ' + brl(lp.renda) + ', com o que já está lançado e previsto' + (lp.temPrevisto ? ' (e o resto previsto de ' + nomeMes(lp.mesAnterior) + ')' : '') + '.';
     }
     return `<section class="hero"><div class="hero-rot"><span>${rot}</span>${pil}</div>
       <div class="hero-val"><span class="moeda">R$</span><span class="int" data-contar="${alvo}">${val}</span><span class="cent">${cent}</span>${por ? `<span class="por">${por}</span>` : ''}</div>
@@ -607,7 +609,7 @@
   function ctxVirada() { return { abrirPlanejado, E, $, esc, brl, pct, MESES, nomeMes, mesCurto, dataBR, mudou, render }; }
   function telaPainel() {
     const R = E.res, mes = E.mes, mesHoje = E.hoje.slice(0, 7), nomeM = MESES[+mes.slice(5) - 1], atual = mes === mesHoje;
-    const lp = R.painel.find((x) => x.mes === mes);
+    const lp = lpVisto(R.painel.find((x) => x.mes === mes));
     const orc = R.orcamento(mes), tx = R.taxa(mes), rm = R.resumoMes(mes), cv = R.custoVida(), rt = R.ritmo.meses[mes];
     const pend = atual ? seguro(() => Pendencias.conferir(E.dados, R, E.hoje), null) : null, pAlerta = pend ? pend.itens.filter((x) => x.tipo !== 'ok') : [];
     const faixaPend = pAlerta.length ? `<button class="pend" data-ir="inicio"><span class="pend-n">${pAlerta.length}</span><span>${esc(pAlerta[0].txt)}${pAlerta.length > 1 ? ' e mais ' + (pAlerta.length - 1) : ''}</span>${ICN.seta}</button>` : '';
@@ -727,9 +729,9 @@
       sub = [[fim <= linha ? 'abaixo da linha' : 'acima da linha', brl(Math.abs(linha - fim))], ['meta', brl(rt.meta)], ['média', brl(fim / rt.dias) + '/dia']];
       dica = 'Consumo do dia a dia no mês fechado, comparado com a linha da última fase (' + brl(linha) + '). Meta: ' + brl(rt.meta) + '.';
     } else {
-      const lp = R.painel.find((x) => x.mes === mes); if (!lp) return '';
+      const lp = lpVisto(R.painel.find((x) => x.mes === mes)); if (!lp) return '';
       rot = 'Livre previsto'; val = vv(lp.sobra); sub = [['renda', brl(lp.renda)], ['gasto previsto', brl(lp.renda - lp.sobra)]];
-      dica = 'Mês futuro: o que deve sobrar livre com o que já está lançado e previsto.';
+      dica = 'Mês futuro: o que deve sobrar livre com o que já está lançado e previsto' + (lp.temPrevisto ? ', depois do resto previsto de ' + nomeMes(lp.mesAnterior) + ' (' + brl(lp.restante) + ')' : '') + '.';
     }
     return `<div class="kpi kpi-dia clicavel" data-acao="ritmo"><div class="rot">${esc(rot)}${info(dica)}</div><div class="val">${val}</div>${typeof sub === 'string' ? sub : `<div class="kl">${sub.map(([a, b]) => `<div><span>${esc(a)}</span><b>${esc(b)}</b></div>`).join('')}</div>`}${dias}</div>`;
   }
@@ -1354,12 +1356,12 @@
     const fpm = E.fPainel || '', iniF = fpm === 'futuro' ? mesHoje : fpm === '3m' ? Motor.somaMes(mesHoje, -3) : fpm === '6m' ? Motor.somaMes(mesHoje, -6) : fpm === 'ano' ? mesHoje.slice(0, 4) + '-01' : '';
     h = h.replace('<h2>Cascata mês a mês</h2>', '<h2>Cascata mês a mês</h2><div class="filtros">' + [['', 'Tudo'], ['ano', 'Desde jan'], ['6m', '6m atrás'], ['3m', '3m atrás'], ['futuro', 'Daqui em diante']].map(([k, t]) => `<button class="${fpm === k ? 'ativo' : ''}" data-pmf="${k || 'tudo'}">${t}</button>`).join('') + '</div>');
     let ml = '';
-    R.painel.filter((l) => !iniF || l.mes >= iniF).forEach((l) => {
+    R.painel.filter((l) => !iniF || l.mes >= iniF).map(lpVisto).forEach((l) => {
       const cls = l.mes === mesHoje ? 'atual' : l.mes > mesHoje ? 'futuro' : '';
       const ajB = `<button class="lk" data-ajuste="${l.mes}">${l.ajuste !== null ? brl2(l.ajuste) : 'pôr'}</button>`, pgV = l.pago !== null ? brl2(l.pago) : '·';
       ml += `<details class="mm-m ${cls}"${l.mes === mesHoje ? ' open' : ''}><summary><b>${mesCurto(l.mes)}</b><span><small>renda</small>${brl(l.renda)}</span><span><small>consumo</small>${brl(l.consumo)}</span><span class="${l.sobra < 0 ? 'ruim' : 'bom'}"><small>sobra</small>${brl(l.sobra)}</span></summary>
-        <div class="mm-det">${[['Separado', brl(l.separado)], ['Saldo anterior', brl(l.saldoAnterior)], ['Ajuste', ajB], ...(Math.abs(l.outrasEntradas || 0) >= 0.005 ? [['Outras entradas', brl(l.outrasEntradas)]] : []), ['Disponível', brl(l.disponivel)], ['Arrasto', l.arrasto ? brl(l.arrasto) : '·'], ['Assinaturas', brl(l.assinaturas)], ['Cartão BTG', brl(l.cartaoBTG)], ['Cartão Nubank', brl(l.cartaoNubank)], ['Pago', R.cartoes ? pgV : `<button class="lk" data-pago="${l.mes}">${l.pago !== null ? pgV : 'pôr'}</button>`], [l.faturaEsperada < -0.005 ? 'Fatura paga adiantada' : 'Fatura esperada', brl(l.faturaEsperada)], ['Para consumo', brl(l.paraConsumo)]].map(([k, v]) => `<div><span>${k}</span><b>${v}</b></div>`).join('')}</div></details>`;
-      h += `<tr class="${cls}"><td>${mesCurto(l.mes)}</td><td>${brl(l.renda)}</td><td>${brl(l.separado)}</td><td>${brl(l.saldoAnterior)}</td>
+        <div class="mm-det">${[['Separado', brl(l.separado)], [l.temPrevisto ? 'Saldo anterior (previsto)' : 'Saldo anterior', brl(l.saldoAnterior)], ['Ajuste', ajB], ...(Math.abs(l.outrasEntradas || 0) >= 0.005 ? [['Outras entradas', brl(l.outrasEntradas)]] : []), ['Disponível', brl(l.disponivel)], ['Arrasto', l.arrasto ? brl(l.arrasto) : '·'], ['Assinaturas', brl(l.assinaturas)], ['Cartão BTG', brl(l.cartaoBTG)], ['Cartão Nubank', brl(l.cartaoNubank)], ['Pago', R.cartoes ? pgV : `<button class="lk" data-pago="${l.mes}">${l.pago !== null ? pgV : 'pôr'}</button>`], [l.faturaEsperada < -0.005 ? 'Fatura paga adiantada' : 'Fatura esperada', brl(l.faturaEsperada)], ['Para consumo', brl(l.paraConsumo)]].map(([k, v]) => `<div><span>${k}</span><b>${v}</b></div>`).join('')}</div></details>`;
+      h += `<tr class="${cls}"><td>${mesCurto(l.mes)}</td><td>${brl(l.renda)}</td><td>${brl(l.separado)}</td><td${l.temPrevisto ? ` title="previsto: sobra de ${mesCurto(l.mesAnterior)} menos o resto previsto do consumo (${brl(l.restante)})"` : ''}>${brl(l.saldoAnterior)}${l.temPrevisto ? '*' : ''}</td>
         <td class="clicavel" data-ajuste="${l.mes}" style="cursor:pointer;text-decoration:underline dotted">${l.ajuste !== null ? brl2(l.ajuste) : '·'}</td>
         <td${Math.abs(l.outrasEntradas || 0) >= 0.005 ? ` title="inclui ${brl(l.outrasEntradas)} de outras entradas"` : ''}>${brl(l.disponivel)}</td><td>${brl(l.consumo)}</td><td>${l.arrasto ? brl(l.arrasto) : '·'}</td><td class="${l.sobra < 0 ? 'ruim' : ''}">${brl(l.sobra)}</td>
         <td>${brl(l.assinaturas)}</td><td>${brl(l.cartaoBTG)}</td><td>${brl(l.cartaoNubank)}</td>

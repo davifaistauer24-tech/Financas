@@ -969,12 +969,29 @@
     res.cartoes = cartoes;
     res.ritmo = ritmo(dados, res);
     previsaoRitmo(dados, res);
+    sobraPrevistaProxMes(res, hoje);
     res.resumoMes = (mes) => resumoMes(dados, res, mes);
     res.orcamento = (mes) => orcamento(dados, res, mes);
     res.naConta = () => naConta(dados, res);
     res.taxa = (mes) => taxaInvestimento(res, mes);
     res.custoVida = () => custoVida(dados, res);
     return res;
+  }
+
+  // v0.69: o mês que vem recebe a sobra do mês atual inteira (a cascata não sabe o que ainda vai ser gasto). Para as
+  // telas mostrarem o mesmo que o Fluxo, a Projeção e a Tendência, a linha do mês que vem ganha "previsto": os mesmos
+  // números tirando o resto previsto do consumo do mês atual (quando passa da sobra, o que falta vira arrasto previsto).
+  // Os campos originais ficam como estão (outros módulos já fazem essa conta a partir deles).
+  function sobraPrevistaProxMes(res, hoje) {
+    const mesHoje = mesDe(hoje), rc = res.ritmo && res.ritmo.meses && res.ritmo.meses[mesHoje];
+    const prox = res.painel.find((l) => l.mes === somaMes(mesHoje, 1));
+    if (!prox || !rc || typeof rc.restantePrevisto !== 'number' || !(rc.restantePrevisto > 0.005)) return;
+    const rest = rc.restantePrevisto, bs = prox.saldoAnterior;
+    prox.previsto = {
+      restante: r2(rest), mesAnterior: mesHoje,
+      saldoAnterior: r2(Math.max(0, bs - rest)), arrasto: r2(prox.arrasto + Math.max(0, rest - bs)), consumo: r2(prox.consumo + Math.max(0, rest - bs)),
+      disponivel: r2(prox.disponivel - Math.min(rest, Math.max(0, bs))), sobra: r2(prox.sobra - rest), paraConsumo: r2(prox.paraConsumo - rest),
+    };
   }
 
   // LerValorTexto: "1.234" = mil e pouco; "12.5" = doze e meio; NaN se não der para ler
