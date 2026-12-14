@@ -127,6 +127,10 @@
     return sinal + (a / 1000).toLocaleString('pt-BR', { minimumFractionDigits: 0, maximumFractionDigits: casas }) + 'k';
   }
 
+  // de quantas em quantas marcas pôr rótulo para n rótulos de ~px de largura caberem em `largura` sem encostar
+  // (em vez de diminuir a letra abaixo de 11px)
+  function passoRotulo(n, largura, px) { return Math.max(1, Math.ceil((n * (px + 6)) / Math.max(1, largura))); }
+
   // ---------- paleta única de categorias (v0.69) ----------
   // Uma lista só para todas as telas (grupos, classes, tipos do Extrato, pessoas, partes do patrimônio).
   // Ordem pensada para daltonismo: as 6 primeiras se distinguem também com deuteranopia e protanopia (azul, laranja,
@@ -157,7 +161,7 @@
     contraste: contra,
   };
 
-  const api = { suave, faixa, cursor, dicaGlobal, rotuloK, Paleta };
+  const api = { suave, faixa, cursor, dicaGlobal, rotuloK, passoRotulo, Paleta };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else { root.Graf = api; root.Paleta = Paleta; }
 })(typeof window !== 'undefined' ? window : globalThis);

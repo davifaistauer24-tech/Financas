@@ -988,7 +988,7 @@
     if (cel) {
       const tx = x(diaFim) > W / 2 ? 'end' : 'start', dx = tx === 'end' ? -10 : 10;
       g += `<text x="${x(diaFim) + dx}" y="${y(m.real[diaFim]) + 18}" text-anchor="${tx}" style="fill:var(--txt);font-weight:800">${brl(m.real[diaFim])}</text>`;
-      if (m.corrente) g += `<text x="${x(diaFim) + dx}" y="${Math.max(12, y(m.linhaFase[diaFim]) - 8)}" text-anchor="${tx}" font-size="10.5">linha hoje ${brl(m.linhaFase[diaFim])}</text>`;
+      if (m.corrente) g += `<text x="${x(diaFim) + dx}" y="${Math.max(12, y(m.linhaFase[diaFim]) - 8)}" text-anchor="${tx}" font-size="11">linha hoje ${brl(m.linhaFase[diaFim])}</text>`;
     } else {
       // computador: rótulos em pílula, só sobre o gasto real (+ hoje e a linha de hoje); cada um procura um canto livre,
       // sem encostar em nenhuma curva nem em outro rótulo, e some se não houver espaço
@@ -1006,7 +1006,7 @@
         const w = Math.round(txt.length * (forte ? 6.6 : 6.1) + 14), h = 19, c = [[cx - 4, cy + 7], [cx - w + 4, cy - 7 - h], [cx - w / 2, cy + 7], [cx - w / 2, cy - 7 - h], [cx - w + 4, cy + 7], [cx - 4, cy - 7 - h], [cx + 10, cy - h / 2], [cx - 10 - w, cy - h / 2], [cx - w + 4, cy - 24 - h], [cx - 4, cy - 24 - h], [cx - w / 2, cy - 24 - h], [cx - w - 14, cy + 7], [cx - w - 14, cy - 7 - h]];
         for (const [x0, y0] of c) {
           const b = { x0, y0, x1: x0 + w, y1: y0 + h };
-          if (livre(b)) { caixas.push(b); return `<rect x="${x0.toFixed(1)}" y="${y0.toFixed(1)}" width="${w}" height="${h}" rx="6" style="fill:var(--card);fill-opacity:.92;stroke:var(--fio-forte)" stroke-width="1"/><text x="${(x0 + w / 2).toFixed(1)}" y="${(y0 + 13).toFixed(1)}" text-anchor="middle" font-size="10.5" style="fill:var(--txt);font-weight:${forte ? 800 : 650}">${txt}</text>`; }
+          if (livre(b)) { caixas.push(b); return `<rect x="${x0.toFixed(1)}" y="${y0.toFixed(1)}" width="${w}" height="${h}" rx="6" style="fill:var(--card);fill-opacity:.92;stroke:var(--fio-forte)" stroke-width="1"/><text x="${(x0 + w / 2).toFixed(1)}" y="${(y0 + 13).toFixed(1)}" text-anchor="middle" font-size="11" style="fill:var(--txt);font-weight:${forte ? 800 : 650}">${txt}</text>`; }
         }
         return '';
       };

@@ -26,7 +26,7 @@
   const esqd = (W, H) => ({ l: 52, r: 14, t: 12, b: 26, W, H, w: W - 66, h: H - 38 });
   function grade(g, mx, Y, W) {
     const bruto = mx / 4, pot = Math.pow(10, Math.floor(Math.log10(bruto))), passo = [1, 2, 2.5, 5, 10].map((k) => k * pot).find((x) => x >= bruto); let sv = '';
-    for (let v = 0; v <= mx + 1e-6; v += passo) sv += `<line x1="${g.l}" x2="${W - g.r}" y1="${Y(v).toFixed(1)}" y2="${Y(v).toFixed(1)}" stroke="var(--fio)"/><text x="${g.l - 6}" y="${(Y(v) + 3).toFixed(1)}" text-anchor="end" font-size="10.5" fill="var(--sub)">${kmil(v)}</text>`;
+    for (let v = 0; v <= mx + 1e-6; v += passo) sv += `<line x1="${g.l}" x2="${W - g.r}" y1="${Y(v).toFixed(1)}" y2="${Y(v).toFixed(1)}" stroke="var(--fio)"/><text x="${g.l - 6}" y="${(Y(v) + 3).toFixed(1)}" text-anchor="end" font-size="11" fill="var(--sub)">${kmil(v)}</text>`;
     return sv;
   }
   const svgBase = (W, H, sv, aria) => `<svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="${aria}" style="display:block;overflow:visible;cursor:crosshair">${sv}</svg>`;
@@ -39,10 +39,10 @@
     const mx = Math.max(L.meta * 1.15, Math.min(P[xmax].otim, L.meta * 1.8)), X = (i) => g.l + i / xmax * g.w, Y = (v) => g.t + (1 - Math.min(v, mx) / mx) * g.h;
     const S = P.slice(0, xmax + 1);
     let sv = grade(g, mx, Y, W);
-    S.forEach((x, i) => { if (i % Math.max(1, Math.ceil(xmax / 7)) === 0) sv += `<text x="${X(i).toFixed(1)}" y="${H - 6}" text-anchor="middle" font-size="10.5" fill="var(--sub)">${x.ano}</text>`; });
+    S.forEach((x, i) => { if (i % Math.max(1, Math.ceil(xmax / 7)) === 0) sv += `<text x="${X(i).toFixed(1)}" y="${H - 6}" text-anchor="middle" font-size="11" fill="var(--sub)">${x.ano}</text>`; });
     sv += `<path d="${G.faixa(S.map((x, i) => [X(i), Y(x.otim)]), S.map((x, i) => [X(i), Y(x.pess)]))}" fill="var(--acento)" opacity=".14"/>`;
     sv += `<line x1="${g.l}" x2="${W - g.r}" y1="${Y(L.meta).toFixed(1)}" y2="${Y(L.meta).toFixed(1)}" stroke="var(--ruim)" stroke-width="1.6" stroke-dasharray="6 4"/><text x="${g.l + 6}" y="${(Y(L.meta) - 5).toFixed(1)}" font-size="11" font-weight="700" fill="var(--ruim)">meta ${kmil(L.meta)}</text>`;
-    if (L.metaBas > 0 && L.metaBas < mx * 0.97 && Math.abs(Y(L.metaBas) - Y(L.meta)) > 16) sv += `<line x1="${g.l}" x2="${W - g.r}" y1="${Y(L.metaBas).toFixed(1)}" y2="${Y(L.metaBas).toFixed(1)}" stroke="var(--aviso)" stroke-width="1.4" stroke-dasharray="3 4"/><text x="${g.l + 6}" y="${(Y(L.metaBas) - 5).toFixed(1)}" font-size="10.5" font-weight="700" fill="var(--aviso)">básica ${kmil(L.metaBas)}</text>`;
+    if (L.metaBas > 0 && L.metaBas < mx * 0.97 && Math.abs(Y(L.metaBas) - Y(L.meta)) > 16) sv += `<line x1="${g.l}" x2="${W - g.r}" y1="${Y(L.metaBas).toFixed(1)}" y2="${Y(L.metaBas).toFixed(1)}" stroke="var(--aviso)" stroke-width="1.4" stroke-dasharray="3 4"/><text x="${g.l + 6}" y="${(Y(L.metaBas) - 5).toFixed(1)}" font-size="11" font-weight="700" fill="var(--aviso)">básica ${kmil(L.metaBas)}</text>`;
     sv += `<path ${draw(0)} d="${G.suave(S.map((x, i) => [X(i), Y(x.base)]))}" fill="none" stroke="var(--acento)" stroke-width="2.8" stroke-linecap="round"/>`;
     const ic = S.findIndex((x) => x.base >= L.meta);
     if (ic > 0) sv += `<circle class="pv-pop" cx="${X(ic).toFixed(1)}" cy="${Y(L.meta).toFixed(1)}" r="6" fill="var(--card)" stroke="var(--bom)" stroke-width="3"/><text class="pv-pop" x="${(X(ic) - 9).toFixed(1)}" y="${(Y(L.meta) + 18).toFixed(1)}" text-anchor="end" font-size="12" font-weight="800" fill="var(--bom)">${S[ic].ano}</text>`;
@@ -56,7 +56,7 @@
     const W = Math.max(300, alvo.clientWidth || 600), H = W < 480 ? 250 : 320, g = esqd(W, H), G = root.Graf, xm = Mc.anosTopo || 1, mx = Mc.topo;
     const X = (a) => g.l + a / xm * g.w, Y = (v) => g.t + (1 - Math.min(v, mx) / mx) * g.h, cv = Mc.curva;
     let sv = grade(g, mx, Y, W);
-    for (let a = 0; a <= xm + 1e-9; a += Math.max(1, Math.ceil(xm / 8))) sv += `<text x="${X(a).toFixed(1)}" y="${H - 6}" text-anchor="middle" font-size="10.5" fill="var(--sub)">${Math.round(a)}a</text>`;
+    for (let a = 0; a <= xm + 1e-9; a += Math.max(1, Math.ceil(xm / 8))) sv += `<text x="${X(a).toFixed(1)}" y="${H - 6}" text-anchor="middle" font-size="11" fill="var(--sub)">${Math.round(a)}a</text>`;
     const pts = cv.map((q) => [X(q.anos), Y(q.y * mx)]);
     sv += `<defs><linearGradient id="lbg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="var(--acento)" stop-opacity=".3"/><stop offset="1" stop-color="var(--acento)" stop-opacity="0"/></linearGradient></defs><path class="pv-fade" d="M${pts.map((q) => q[0].toFixed(1) + ',' + q[1].toFixed(1)).join('L')}L${X(xm).toFixed(1)},${Y(0).toFixed(1)}L${X(0).toFixed(1)},${Y(0).toFixed(1)}Z" fill="url(#lbg)"/>`;
     sv += `<path ${draw(0)} d="${G.suave(pts)}" fill="none" stroke="var(--acento)" stroke-width="2.8" stroke-linecap="round"/>`;
@@ -64,7 +64,7 @@
       if (q.anos === null) return;
       const x = X(q.anos), y = Y(q.valor);
       sv += `<g class="pv-pop" style="animation-delay:${300 + i * 70}ms" data-tip="${C.esc(q.rotulo)} · ${n1(q.anos)} anos${q.trecho ? ' · +' + n1(q.trecho) + ' desde o anterior' : ''}"><line x1="${x.toFixed(1)}" x2="${x.toFixed(1)}" y1="${y.toFixed(1)}" y2="${Y(0).toFixed(1)}" stroke="var(--acento)" stroke-dasharray="3 3" opacity=".5"/><circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="5" fill="var(--card)" stroke="var(--acento)" stroke-width="2.6"/></g>`;
-      if (i % (Mc.pontos.length > 7 ? 2 : 1) === 0) sv += `<text x="${(x - 8).toFixed(1)}" y="${(y - 9).toFixed(1)}" text-anchor="${q.k === Mc.n ? 'end' : 'middle'}" font-size="10.5" font-weight="700" fill="var(--txt)">${C.esc(q.rotulo)}</text>`;
+      if (i % (Mc.pontos.length > 7 ? 2 : 1) === 0) sv += `<text x="${(x - 8).toFixed(1)}" y="${(y - 9).toFixed(1)}" text-anchor="${q.k === Mc.n ? 'end' : 'middle'}" font-size="11" font-weight="700" fill="var(--txt)">${C.esc(q.rotulo)}</text>`;
     });
     if (Mc.voceNoGrafico && Mc.voce !== null) sv += `<g class="pv-pop" data-tip="${C.esc(Mc.voceTxt.replace(/\n/g, ' · '))}"><circle cx="${X(Mc.voce).toFixed(1)}" cy="${Y(Mc.vocePat).toFixed(1)}" r="7" fill="var(--bom)" stroke="var(--card)" stroke-width="2.5"/><text x="${(X(Mc.voce) + 11).toFixed(1)}" y="${(Y(Mc.vocePat) + 4).toFixed(1)}" font-size="11.5" font-weight="800" fill="var(--bom)">você</text></g>`;
     alvo.innerHTML = svgBase(W, H, sv, 'Tempo até cada marco');
@@ -78,13 +78,13 @@
     const W = Math.max(300, alvo.clientWidth || 600), H = W < 480 ? 250 : 320, g = Object.assign(esqd(W, H), { r: 34, w: W - 86 }), n = M.bandas.length - 1, mx = Math.max(M.meta * 1.6, 1), G = root.Graf;
     const X = (i) => g.l + i / n * g.w, Y = (v) => g.t + (1 - Math.min(v, mx) / mx) * g.h, B = M.bandas;
     let sv = grade(g, mx, Y, W);
-    for (let a = 0; a <= M.anos; a += Math.max(1, Math.ceil(M.anos / 7))) sv += `<text x="${X(a * 4).toFixed(1)}" y="${H - 6}" text-anchor="middle" font-size="10.5" fill="var(--sub)">${M.ano0 + a}</text>`;
+    for (let a = 0; a <= M.anos; a += Math.max(1, Math.ceil(M.anos / 7))) sv += `<text x="${X(a * 4).toFixed(1)}" y="${H - 6}" text-anchor="middle" font-size="11" fill="var(--sub)">${M.ano0 + a}</text>`;
     sv += `<line x1="${g.l}" x2="${W - g.r}" y1="${Y(M.meta).toFixed(1)}" y2="${Y(M.meta).toFixed(1)}" stroke="var(--ruim)" stroke-width="1.6" stroke-dasharray="6 4"/><text x="${g.l + 6}" y="${(Y(M.meta) - 5).toFixed(1)}" font-size="11" font-weight="700" fill="var(--ruim)">meta ${kmil(M.meta)}</text>`;
     // v0.62 · os 100 cenários desenhados um a um (como no Hoje): na cor do destaque chega à meta, em vermelho não; P10, P50 e P90 por cima
     sv += `<g class="lb-mcc">${M.caminhos.map((c) => `<path class="mc-c ${c.bateu ? 'ok' : 'no'}" d="${G.suave(c.v.map((v, i) => [X(i), Y(v)]))}"/>`).join('')}</g>`;
     [[1, 'P10', 1.6, '5 4', .9], [5, 'P90', 1.6, '5 4', .9]].forEach(([k, nm, w, da, op]) => {
-      sv += `<path d="${G.suave(B.map((x, i) => [X(i), Y(x.p[k])]))}" fill="none" stroke="var(--txt)" stroke-width="${w}" ${da ? `stroke-dasharray="${da}"` : ''} opacity="${op}" stroke-linecap="round"/><text x="${(W - g.r + 3).toFixed(1)}" y="${(Y(B[n].p[k]) + 3).toFixed(1)}" font-size="10" fill="var(--txt)">${nm}</text>`; });
-    sv += `<path ${draw(0)} d="${G.suave(B.map((x, i) => [X(i), Y(x.p[3])]))}" fill="none" stroke="var(--txt)" stroke-width="2.6" stroke-linecap="round"/><text x="${(W - g.r + 3).toFixed(1)}" y="${(Y(B[n].p[3]) + 3).toFixed(1)}" font-size="10.5" font-weight="700" fill="var(--txt)">P50</text>`;
+      sv += `<path d="${G.suave(B.map((x, i) => [X(i), Y(x.p[k])]))}" fill="none" stroke="var(--txt)" stroke-width="${w}" ${da ? `stroke-dasharray="${da}"` : ''} opacity="${op}" stroke-linecap="round"/><text x="${(W - g.r + 3).toFixed(1)}" y="${(Y(B[n].p[k]) + 3).toFixed(1)}" font-size="11" fill="var(--txt)">${nm}</text>`; });
+    sv += `<path ${draw(0)} d="${G.suave(B.map((x, i) => [X(i), Y(x.p[3])]))}" fill="none" stroke="var(--txt)" stroke-width="2.6" stroke-linecap="round"/><text x="${(W - g.r + 3).toFixed(1)}" y="${(Y(B[n].p[3]) + 3).toFixed(1)}" font-size="11" font-weight="700" fill="var(--txt)">P50</text>`;
     alvo.innerHTML = svgBase(W, H, sv, 'Monte Carlo da meta');
     G.cursor({ alvo, W, H, x0: g.l, x1: W - g.r, T: g.t, B: g.b, idx: (xs) => Math.max(0, Math.min(n, Math.round((xs - g.l) / g.w * n))),
       info: (i) => { const x = B[i]; return { x: X(i), pts: [1, 2, 3, 4, 5].map((k) => ({ y: Y(x.p[k]), cor: k === 3 ? 'var(--txt)' : 'var(--acento)' })), html: `<strong>${M.ano0 + Math.floor(i / 4)}</strong><div>mediana<b>${r0(x.p[3])}</b></div><div>P10<b>${r0(x.p[1])}</b></div><div>P25<b>${r0(x.p[2])}</b></div><div>P75<b>${r0(x.p[4])}</b></div><div>P90<b>${r0(x.p[5])}</b></div>` }; } });
@@ -96,8 +96,8 @@
     const W = Math.max(300, alvo.clientWidth || 600), H = W < 480 ? 230 : 280, g = esqd(W, H), G = root.Graf, mx = Math.max(...His.map((x) => x.lib), 0.05) * 1.15, n = His.length - 1;
     const X = (i) => g.l + i / n * g.w, Y = (v) => g.t + (1 - v / mx) * g.h;
     let sv = ''; const passo = mx > 0.5 ? 0.1 : mx > 0.2 ? 0.05 : 0.02;
-    for (let v = 0; v <= mx; v += passo) sv += `<line x1="${g.l}" x2="${W - g.r}" y1="${Y(v).toFixed(1)}" y2="${Y(v).toFixed(1)}" stroke="var(--fio)"/><text x="${g.l - 6}" y="${(Y(v) + 3).toFixed(1)}" text-anchor="end" font-size="10.5" fill="var(--sub)">${Math.round(v * 100)}%</text>`;
-    His.forEach((x, i) => { if (i % Math.max(1, Math.ceil(n / 6)) === 0 || i === n) sv += `<text x="${X(i).toFixed(1)}" y="${H - 6}" text-anchor="middle" font-size="10.5" fill="var(--sub)">${C.mesCurto(x.mes)}</text>`; });
+    for (let v = 0; v <= mx; v += passo) sv += `<line x1="${g.l}" x2="${W - g.r}" y1="${Y(v).toFixed(1)}" y2="${Y(v).toFixed(1)}" stroke="var(--fio)"/><text x="${g.l - 6}" y="${(Y(v) + 3).toFixed(1)}" text-anchor="end" font-size="11" fill="var(--sub)">${Math.round(v * 100)}%</text>`;
+    His.forEach((x, i) => { if (i % Math.max(1, Math.ceil(n / 6)) === 0 || i === n) sv += `<text x="${X(i).toFixed(1)}" y="${H - 6}" text-anchor="middle" font-size="11" fill="var(--sub)">${C.mesCurto(x.mes)}</text>`; });
     const pts = His.map((x, i) => [X(i), Y(x.lib)]);
     sv += `<defs><linearGradient id="lbh" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="var(--bom)" stop-opacity=".3"/><stop offset="1" stop-color="var(--bom)" stop-opacity="0"/></linearGradient></defs><path class="pv-fade" d="M${pts.map((q) => q[0].toFixed(1) + ',' + q[1].toFixed(1)).join('L')}L${X(n).toFixed(1)},${Y(0).toFixed(1)}L${X(0).toFixed(1)},${Y(0).toFixed(1)}Z" fill="url(#lbh)"/><path ${draw(0)} d="${G.suave(pts)}" fill="none" stroke="var(--bom)" stroke-width="2.8" stroke-linecap="round"/>`;
     alvo.innerHTML = svgBase(W, H, sv, 'Evolução do % do caminho');

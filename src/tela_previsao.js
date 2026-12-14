@@ -91,7 +91,7 @@
     let sv = grades(null, mx, Y, W, g.r, g.l);
     [1, 5, 10, 15, 20, 25, n].filter((d, i, a) => a.indexOf(d) === i && (W > 420 || [1, 10, 20, n].includes(d))).forEach((d) => { sv += `<text x="${X(d).toFixed(1)}" y="${H - 6}" text-anchor="middle" font-size="11" fill="var(--sub)">${d}</text>`; });
     sv += `<line x1="${g.l}" x2="${W - g.r}" y1="${Y(s.meta).toFixed(1)}" y2="${Y(s.meta).toFixed(1)}" stroke="${corM}" stroke-width="1.6" stroke-dasharray="5 4"/><text x="${g.l + 6}" y="${(Y(s.meta) - 5).toFixed(1)}" text-anchor="start" font-size="11" font-weight="700" fill="${corM}">meta ${r0(s.meta)}</text>`;
-    if (s.regua && s.regua < s.meta - 1) sv += `<line x1="${g.l}" x2="${W - g.r}" y1="${Y(s.regua).toFixed(1)}" y2="${Y(s.regua).toFixed(1)}" stroke="var(--sub)" stroke-width="1" stroke-dasharray="2 4"/><text x="${g.l + 6}" y="${(Y(s.regua) - 5).toFixed(1)}" text-anchor="start" font-size="10.5" fill="var(--sub)">sustentável ${r0(s.regua)}</text>`;
+    if (s.regua && s.regua < s.meta - 1) sv += `<line x1="${g.l}" x2="${W - g.r}" y1="${Y(s.regua).toFixed(1)}" y2="${Y(s.regua).toFixed(1)}" stroke="var(--sub)" stroke-width="1" stroke-dasharray="2 4"/><text x="${g.l + 6}" y="${(Y(s.regua) - 5).toFixed(1)}" text-anchor="start" font-size="11" fill="var(--sub)">sustentável ${r0(s.regua)}</text>`;
     const A = L.slice(0, s.ate).map((l) => [X(l.d), Y(l.gasto)]);
     const pts = A.map((p) => p[0].toFixed(1) + ' ' + p[1].toFixed(1));
     sv += `<defs><linearGradient id="pvg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${corG}" stop-opacity=".28"/><stop offset="1" stop-color="${corG}" stop-opacity="0"/></linearGradient></defs>`;
@@ -104,7 +104,7 @@
       let tr = `M${x0.toFixed(1)} ${y0.toFixed(1)}`; for (let d = s.ate + 1; d <= n; d++) { const v = s.cam(d); if (typeof v === 'number') tr += `L${X(d).toFixed(1)} ${Y(v).toFixed(1)}`; }
       sv += `<path class="pv-fade" d="${tr}" fill="none" stroke="var(--acento)" stroke-width="2.4" stroke-dasharray="6 5"/>`;
       sv += `<circle class="pv-pop" cx="${X(n).toFixed(1)}" cy="${Y(fim).toFixed(1)}" r="5.5" fill="var(--card)" stroke="var(--acento)" stroke-width="3"/><text x="${(X(n) - 10).toFixed(1)}" y="${(Y(fim) + 4).toFixed(1)}" text-anchor="end" font-size="12.5" font-weight="800" fill="var(--acento)">${r0(fim)}</text>`;
-      sv += `<line x1="${x0.toFixed(1)}" x2="${x0.toFixed(1)}" y1="${g.t}" y2="${H - g.b}" stroke="var(--sub)" stroke-dasharray="2 3" opacity=".6"/><text x="${x0.toFixed(1)}" y="${H - g.b + 12 + 0}" text-anchor="middle" font-size="10.5" font-weight="800" fill="var(--txt)" dy="12">hoje</text>`;
+      sv += `<line x1="${x0.toFixed(1)}" x2="${x0.toFixed(1)}" y1="${g.t}" y2="${H - g.b}" stroke="var(--sub)" stroke-dasharray="2 3" opacity=".6"/><text x="${x0.toFixed(1)}" y="${H - g.b + 12 + 0}" text-anchor="middle" font-size="11" font-weight="800" fill="var(--txt)" dy="12">hoje</text>`;
     }
     sv += `<path ${draw(0)} d="M${pts.join('L')}" fill="none" stroke="${corG}" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"/>`;
     if (s.fechado) sv += `<circle class="pv-pop" cx="${X(n).toFixed(1)}" cy="${Y(s.final).toFixed(1)}" r="5" fill="${corG}"/>`;
@@ -140,7 +140,7 @@
     if (!S.length) { alvo.innerHTML = ''; return; }
     const W = Math.max(300, alvo.clientWidth || 600), H = W < 480 ? 200 : 240, g = esq(C, W, H);
     const mx = Math.max(...S.map((x) => Math.max(x.fechado ? x.final : x.linhas[x.ate - 1].gasto, x.dia10 || 0, x.dia20 || 0, x.meta))) * 1.1, Y = (v) => g.t + (1 - v / mx) * g.h;
-    const bw = g.w / S.length; let sv = grades(null, mx, Y, W, g.r, g.l);
+    const bw = g.w / S.length, nc = W < 480 ? 3 : 6, pr = root.Graf ? root.Graf.passoRotulo(S.length, g.w, nc * 7) : 1; let sv = grades(null, mx, Y, W, g.r, g.l);
     S.forEach((x, i) => {
       const cx = g.l + bw * (i + .5), v = x.fechado ? x.final : x.linhas[x.ate - 1].gasto, sel = x.mes === st.mes, w = Math.min(46, bw * .6);
       const tip = `${nm(x.mes)}: ${x.fechado ? 'gasto final ' + r0(x.final) : 'em andamento, gasto ' + r0(v)} · meta ${r0(x.meta)}${x.dia10 ? ' · dia 10: ' + r0(x.dia10) : ''}${x.dia20 ? ' · dia 20: ' + r0(x.dia20) : ''}${x.erro != null ? ' · erro médio ' + Math.round(x.erro * 100) + '%' : ''}`;
@@ -148,7 +148,7 @@
         <rect class="pv-bar" x="${(cx - w / 2).toFixed(1)}" y="${Y(v).toFixed(1)}" width="${w.toFixed(1)}" height="${(Y(0) - Y(v)).toFixed(1)}" rx="4" fill="${x.fechado && x.final > x.meta + 0.5 ? 'var(--ruim)' : 'var(--acento)'}" opacity="${x.fechado ? (sel ? 1 : .55) : .3}" style="transform-origin:${cx.toFixed(1)}px ${Y(0).toFixed(1)}px;animation-delay:${i * 40}ms"/>
         <line x1="${(cx - w / 2 - 3).toFixed(1)}" x2="${(cx + w / 2 + 3).toFixed(1)}" y1="${Y(x.meta).toFixed(1)}" y2="${Y(x.meta).toFixed(1)}" stroke="var(--txt)" stroke-width="1.6" opacity=".7"/>
         ${x.dia10 ? `<circle cx="${(cx - w / 4).toFixed(1)}" cy="${Y(x.dia10).toFixed(1)}" r="3.6" fill="var(--card)" stroke="var(--txt)" stroke-width="1.6"/>` : ''}${x.dia20 ? `<circle cx="${(cx + w / 4).toFixed(1)}" cy="${Y(x.dia20).toFixed(1)}" r="3.6" fill="var(--txt)" stroke="var(--card)" stroke-width="1.2"/>` : ''}
-        <text x="${cx.toFixed(1)}" y="${H - 6}" text-anchor="middle" font-size="11" ${sel ? 'font-weight="800" fill="var(--txt)"' : 'fill="var(--sub)"'}>${curto(x.mes).slice(0, W < 480 ? 3 : 6)}</text></g>`;
+        <text x="${cx.toFixed(1)}" y="${H - 6}" text-anchor="middle" font-size="11" ${sel ? 'font-weight="800" fill="var(--txt)"' : 'fill="var(--sub)"'}>${sel || (S.length - 1 - i) % pr === 0 ? curto(x.mes).slice(0, nc) : ''}</text></g>`;
     });
     alvo.innerHTML = `<svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="Todos os meses" style="display:block;overflow:visible">${sv}</svg>`;
   }

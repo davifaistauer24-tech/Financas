@@ -231,7 +231,7 @@
     const vAb = L.aberto ? (F.destinos.find((x) => x.nome === L.aberto) || {}).v : 0;
     L.sub.forEach((g) => { bloco(L.xc[3], g.y, g.h, g.cor, 'd', g.de, g.nome); rot(L.xc[3], g.y, g.nome, g.v, vAb, true, ncol(W * (est_ ? 0.24 : 0.3))); });
     const P = (id, c) => `<pattern id="${id}" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="6" height="6" fill="color-mix(in srgb,${c} 30%,var(--card))"/><rect width="3" height="6" fill="${c}"/></pattern>`;
-    return `<svg class="fx-svg${sel ? ' foco' : ''}" data-d0="${esc(d0)}" data-w="${W}" viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="Fluxo do dinheiro" style="display:block;font-size:10.5px">`
+    return `<svg class="fx-svg${sel ? ' foco' : ''}" data-d0="${esc(d0)}" data-w="${W}" viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="Fluxo do dinheiro" style="display:block;font-size:11px">`
       + `<defs>${P('fxPinv', FXC.inv)}${P('fxPcx', FXC.cx)}${P('fxPneg', FXC.neg)}</defs>`
       + `<g class="fx-gf">${gf}</g><g class="fx-gc">${gc}</g><g class="fx-gb">${gb}</g><g class="fx-gt">${gt}</g></svg>`;
   }

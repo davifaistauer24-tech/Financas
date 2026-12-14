@@ -208,3 +208,48 @@ test('barra "voltar" opaca e trilho do Plano do mês sem largura toda', () => {
   assert.match(css, /\.vr-pb \{[^}]*background: transparent/);
   assert.match(fs.readFileSync(path.join(__dirname, '..', 'src', 'app.js'), 'utf8'), /topo\$\{raiz \? '' : ' com-voltar'\}/);
 });
+
+// ---------- tipografia ----------
+function regrasCss() {
+  const css = fs.readFileSync(path.join(__dirname, '..', 'src', 'style.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+  const out = [], pilha = []; let buf = '', i = 0;
+  while (i < css.length) {
+    const c = css[i];
+    if (c === '{') {
+      const cab = buf.trim(); buf = '';
+      if (cab.startsWith('@')) pilha.push(cab);
+      else { let d = 0, j = i + 1; for (; j < css.length; j++) { if (css[j] === '{') d++; else if (css[j] === '}') { if (d === 0) break; d--; } } out.push({ sel: cab, decl: css.slice(i + 1, j), media: pilha.slice() }); i = j + 1; continue; }
+    } else if (c === '}') { pilha.pop(); buf = ''; } else buf += c;
+    i++;
+  }
+  return out;
+}
+// números dentro de quadradinhos de tamanho fixo (calendários, mapas de calor, linha do tempo das parcelas, selos) e texto de SVG: piso de 11px
+const DENSO = /(\.calor|\.cal7 \.dia|\.cal8 \.sem|\.mh-c|\.mh-md|\.mh-g > em|\.co-c|\.pc-p|\.pj-c|\.pj-t|nav\.abas \.nb|\.vr-ic em|\.sa-col|\.pf-col|\.pc-cab|\.as-dias em|\.ob-m small|\.lupa \.lp-tit|\.cs-n|\.cs-t em|\.pp-pc b|\.mh-m|\.cx-abc b|svg text|\.sh-ring text|\.fx-rl|\.info)(?![\w-])/;
+test('escala tipográfica: tokens no :root e nada abaixo de 12px em HTML (11px em células densas e SVG)', () => {
+  const R = regrasCss(), raiz = R.find((r) => r.sel === ':root').decl;
+  for (const [k, v] of [['--fs-xs', '12px'], ['--fs-s', '13px'], ['--fs-m', '14.5px'], ['--fs-l', '17px'], ['--fs-xl', '22px']]) assert.match(raiz, new RegExp(k + ': ' + v.replace('.', '\\.')));
+  const ruins = [];
+  R.forEach((r) => {
+    const re = /font(?:-size)?:[^;]*?(\d+(?:\.\d+)?)px/g; let m;
+    while ((m = re.exec(r.decl))) {
+      const v = +m[1]; if (v >= 12) continue;
+      const denso = r.sel.split(',').every((p) => DENSO.test(p));
+      if (!(denso && v >= 11)) ruins.push(r.sel + ' ' + v);
+    }
+  });
+  assert.deepEqual(ruins, []);
+});
+test('SVG: nenhum font-size abaixo de 11 nos gráficos', () => {
+  const dir = path.join(__dirname, '..', 'src');
+  fs.readdirSync(dir).filter((f) => f.endsWith('.js')).forEach((f) => {
+    const s = fs.readFileSync(path.join(dir, f), 'utf8');
+    (s.match(/font-size="(\d+(?:\.\d+)?)"/g) || []).forEach((x) => assert.ok(+x.match(/[\d.]+/)[0] >= 11, f + ' ' + x));
+    (s.match(/font-size: ?(\d+(?:\.\d+)?)px/g) || []).forEach((x) => assert.ok(+x.match(/[\d.]+/)[0] >= 11, f + ' ' + x));
+  });
+});
+test('rótulos de eixo: passoRotulo afina as marcas em vez de encolher a letra', () => {
+  assert.equal(Graf.passoRotulo(6, 600, 40), 1);
+  assert.equal(Graf.passoRotulo(12, 280, 21), 2);
+  assert.ok(Graf.passoRotulo(24, 280, 42) >= 4);
+});

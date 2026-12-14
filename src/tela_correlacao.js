@@ -111,12 +111,12 @@
       const xs = ok.map((i) => c.volCls[i]), ys = ok.map((i) => c.retCls[i]), xm = Math.max(...xs, 0.05) * 1.15, y0 = Math.min(0, ...ys) * 1.1, y1 = Math.max(...ys, 0.05) * 1.15;
       const px = (v) => l + (W - l - r) * v / xm, py = (v) => t + (H - t - b) * (1 - (v - y0) / (y1 - y0)), pm = Math.max(...c.pesoCls, 0.01);
       let g = '';
-      for (let k = 0; k <= 4; k++) { const vx = xm * k / 4, vy = y0 + (y1 - y0) * k / 4; g += `<line x1="${l}" x2="${W - r}" y1="${py(vy).toFixed(1)}" y2="${py(vy).toFixed(1)}" stroke="var(--fio)"/><text x="${px(vx).toFixed(1)}" y="${H - 7}" font-size="10.5" fill="var(--sub)" text-anchor="middle">${pc(vx)}</text><text x="${l - 6}" y="${(py(vy) + 3).toFixed(1)}" font-size="10.5" fill="var(--sub)" text-anchor="end">${pc(vy)}</text>`; }
+      for (let k = 0; k <= 4; k++) { const vx = xm * k / 4, vy = y0 + (y1 - y0) * k / 4; g += `<line x1="${l}" x2="${W - r}" y1="${py(vy).toFixed(1)}" y2="${py(vy).toFixed(1)}" stroke="var(--fio)"/><text x="${px(vx).toFixed(1)}" y="${H - 7}" font-size="11" fill="var(--sub)" text-anchor="middle">${pc(vx)}</text><text x="${l - 6}" y="${(py(vy) + 3).toFixed(1)}" font-size="11" fill="var(--sub)" text-anchor="end">${pc(vy)}</text>`; }
       if (y0 < 0) g += `<line x1="${l}" x2="${W - r}" y1="${py(0).toFixed(1)}" y2="${py(0).toFixed(1)}" stroke="var(--sub)" stroke-dasharray="3 3" opacity=".6"/>`;
       ok.slice().sort((a, z) => c.pesoCls[z] - c.pesoCls[a]).forEach((i, k) => {
         const rr = 6 + 15 * Math.sqrt(c.pesoCls[i] / pm), cx = px(c.volCls[i]), cy = py(c.retCls[i]), sel = i === st.sel;
         g += `<g data-co="sel:${i}" data-tip="<b>${esc(c.classes[i])}</b><br>risco ${pc(c.volCls[i], 1)} · retorno ${pc(c.retCls[i], 1)}<br>peso ${pc(c.pesoCls[i], 1)}" style="cursor:pointer"><circle class="co-bol" cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="${rr.toFixed(1)}" fill="${cores[i]}" opacity="${sel ? '.9' : '.6'}" stroke="${sel ? 'var(--txt)' : 'var(--card)'}" stroke-width="${sel ? 2 : 1.5}" style="animation-delay:${k * 70}ms"/>`;
-        g += `<text x="${cx.toFixed(1)}" y="${(cy - rr - 4).toFixed(1)}" font-size="10.5" font-weight="700" fill="var(--txt)" text-anchor="${cx > W - 80 ? 'end' : cx < l + 40 ? 'start' : 'middle'}" pointer-events="none">${esc(curto(c.classes[i], 18))}</text></g>`;
+        g += `<text x="${cx.toFixed(1)}" y="${(cy - rr - 4).toFixed(1)}" font-size="11" font-weight="700" fill="var(--txt)" text-anchor="${cx > W - 80 ? 'end' : cx < l + 40 ? 'start' : 'middle'}" pointer-events="none">${esc(curto(c.classes[i], 18))}</text></g>`;
       });
       alvo.innerHTML = `<svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="Risco por retorno das classes" style="display:block;overflow:visible">${g}</svg>`;
     } else if (alvo.dataset.cog === 'mat') {
