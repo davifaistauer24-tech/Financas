@@ -122,10 +122,13 @@ nav.abas button.novo > span:not(.ic) { display: none; }
 .hero-val .por { font-size: 16px; font-weight: 600; opacity: .8; letter-spacing: 0; margin-left: 10px; }
 .hero-det { font-size: 14px; opacity: .92; max-width: 60ch; }
 .hero-det b { font-weight: 800; }
-.hero-folga { display: inline-flex; align-items: baseline; gap: 8px; margin: 8px 0 0; padding: 7px 14px; border-radius: 999px; font-size: 14.5px; font-weight: 600;
+.hero-folga { display: inline-flex; align-self: flex-start; max-width: 100%; align-items: baseline; gap: 8px; margin: 8px 0 0; padding: 7px 14px; border-radius: 999px; font-size: 14.5px; font-weight: 600;
   background: color-mix(in srgb, var(--acento-txt) 18%, transparent); }
 .hero-folga b { font-size: 19px; font-weight: 800; letter-spacing: -.02em; }
-.hero-folga.ruim { background: color-mix(in srgb, var(--ruim) 75%, var(--acento)); color: #fff; }
+/* v0.63 · acima da linha: o mesmo par de cores da pílula vermelha do Ritmo (texto --ruim sobre o cartão), legível em qualquer tema.
+   A classe não se chama .ruim de propósito: o .ruim global põe a cor do texto em --ruim com !important. */
+.hero-folga.acima { background: color-mix(in srgb, var(--ruim) 11%, var(--card)); color: var(--ruim); box-shadow: 0 6px 16px -10px rgba(0, 0, 0, .45); }
+.hero-folga.acima::before { content: ''; width: 7px; height: 7px; border-radius: 50%; background: var(--ruim); align-self: center; }
 .hero-folga.peq { margin-top: 6px; padding: 5px 11px; font-size: 12.5px; gap: 6px; }
 .hero-folga.peq b { font-size: 15.5px; }
 .dias { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 3px; align-items: end; height: 30px; margin: 18px 0 6px; }
@@ -1923,7 +1926,7 @@ nav.abas .nb { position: absolute; top: -2px; right: 8px; min-width: 17px; heigh
 <dialog id="dlg"></dialog>
 <script>
 window.addEventListener('DOMContentLoaded', function () {
-window.VERSAO_APP = 'v0.65 · 14/12 06:03';
+window.VERSAO_APP = 'v0.65 · 14/12 06:04';
 // Ferramentas comuns dos gráficos do app: curva suave, linha vertical que segue o mouse/dedo com os valores,
 // dica flutuante (data-tip) e animações de entrada. Sem dependência do resto do app.
 (function (root) {
@@ -14374,7 +14377,7 @@ window.VERSAO_APP = 'v0.65 · 14/12 06:03';
   // folga do dia (ou quanto passou da linha), em destaque no cartão de hoje (celular e computador)
   function folgaHoje(fo, peq) {
     const na = Math.abs(fo) < 0.5, ruim = fo < -0.5;
-    return `<div class="hero-folga${ruim ? ' ruim' : ''}${peq ? ' peq' : ''}"><span>${na ? 'Na linha hoje' : ruim ? 'Acima da linha hoje' : 'Folga hoje'}</span>${na ? '' : `<b>${brl(Math.abs(fo))}</b>`}</div>`;
+    return `<div class="hero-folga${ruim ? ' acima' : ''}${peq ? ' peq' : ''}"><span>${na ? 'Na linha hoje' : ruim ? 'Acima da linha hoje' : 'Folga hoje'}</span>${na ? '' : `<b>${brl(Math.abs(fo))}</b>`}</div>`;
   }
   function heroHoje() {
     const R = E.res, mes = E.mes, mh = E.hoje.slice(0, 7), rt = R.ritmo.meses[mes], nomeM = MESES[+mes.slice(5) - 1];
