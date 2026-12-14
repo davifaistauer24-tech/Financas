@@ -47,7 +47,9 @@
     }).filter((o) => o.fim >= mh).sort((a, b) => a.fim.localeCompare(b.fim) || a.p.nome.localeCompare(b.p.nome));
     if (!L.length) return vazio(C, 'Parcelas', 'Nenhuma parcela daqui para a frente.');
     const tot = meses.map((_, j) => L.reduce((s, o) => s + (o.cel[j] ? o.cel[j].v : 0), 0));
-    const falta = L.reduce((s, o) => s + o.p.restante, 0);
+    // falta pagar = parcelas dos próximos meses + o que ainda não foi pago da parcela deste mês
+    const desteMes = L.reduce((s, o) => s + o.p.ids.reduce((a, id) => { const x = porId[id]; return x && x.data.slice(0, 7) === mh ? a + Math.max(0, x.valor - (x.pago || 0)) : a; }, 0), 0);
+    const falta = L.reduce((s, o) => s + o.p.restante, 0) + desteMes;
     const nm = (k) => C.MESES[+k.slice(5) - 1].slice(0, 3);
     let g = `<div class="pc-grade" style="--n:${N}"><i class="pc-hoje" style="grid-column:2;grid-row:1 / ${L.length + 3}"></i><span class="pc-cab pc-nome"></span>`;
     meses.forEach((k, j) => { g += `<span class="pc-cab${j === 0 ? ' atual' : ''}" style="grid-column:${j + 2};grid-row:1">${k.slice(5) === '01' || j === 0 ? `<small>${k.slice(0, 4)}</small>` : ''}${nm(k)}</span>`; });
