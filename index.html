@@ -1891,6 +1891,30 @@ nav.abas .nb { position: absolute; top: -2px; right: 8px; min-width: 17px; heigh
 .config section > .cfg-blk:first-child { margin-top: 0; } .config section > .cfg-blk > summary { color: var(--txt); display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
 .config section > .cfg-blk > summary h2 { display: inline; margin: 0; } .config section > .cfg-blk[open] > summary { margin-bottom: 10px; }
 .tm2-atual { width: 128px; margin-top: 8px; }
+
+/* v0.65: Calor do Hoje com um painel ao lado quando há largura (grupos do mês ou o dia tocado); no celular, só o calendário */
+.cl-w { container-type: inline-size; }
+.cl-par { display: grid; grid-template-columns: minmax(0, 1fr); gap: 24px; }
+.cl-b { display: none; }
+@container (min-width: 860px) {
+  .cl-par { grid-template-columns: minmax(0, 620px) minmax(0, 1fr); }
+  .cl-b { display: block; border-left: 1px solid var(--fio); padding-left: 24px; align-self: start; }
+  .cl-abaixo { display: none; }
+}
+.cl-bt { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; margin-bottom: 10px; }
+.cl-gs { display: grid; gap: 10px; }
+.cl-g { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 10px; font-size: 13px; }
+.cl-g span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cl-g i { grid-column: 1 / -1; height: 6px; border-radius: 3px; background: var(--acento); opacity: .75; }
+.cl-b .lk { border: 0; background: none; padding: 0; font: inherit; font-size: 12.5px; font-weight: 700; color: var(--acento); cursor: pointer; }
+/* v0.65: Calor do Hoje com a soma de cada semana na 8ª coluna */
+.cal7.cal8 { grid-template-columns: repeat(7, minmax(0, 1fr)) minmax(0, 1.15fr); }
+.cal8 .sem { min-height: 48px; border-radius: 10px; padding: 4px 6px; display: flex; flex-direction: column; justify-content: space-between; font-size: 10px; border: 1px dashed var(--fio); }
+.cal8 .sem span { font-size: 10px; color: var(--sub); }
+.cal8 .sem b { font-size: 12px; font-weight: 800; }
+.cal8 .sem.top { border: 1.5px solid var(--acento); }
+.cal8 .sem.top b { color: var(--acento); }
+@media (max-width: 600px) { .cal8 .sem { min-height: 42px; padding: 3px 4px; } .cal8 .sem b { font-size: 9.5px; } .cal8 .sem span { font-size: 9px; } }
 </style>
 <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js" defer></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js" defer></script>
@@ -1902,7 +1926,7 @@ nav.abas .nb { position: absolute; top: -2px; right: 8px; min-width: 17px; heigh
 <dialog id="dlg"></dialog>
 <script>
 window.addEventListener('DOMContentLoaded', function () {
-window.VERSAO_APP = 'v0.63 · 14/12 06:00';
+window.VERSAO_APP = 'v0.65 · 14/12 06:04';
 // Ferramentas comuns dos gráficos do app: curva suave, linha vertical que segue o mouse/dedo com os valores,
 // dica flutuante (data-tip) e animações de entrada. Sem dependência do resto do app.
 (function (root) {
@@ -9668,19 +9692,36 @@ window.VERSAO_APP = 'v0.63 · 14/12 06:00';
     const mais = it.reais.length - 8; return `<strong>${C.esc(cab)}</strong>${L}${mais > 0 ? `<div class="gx-s">+${mais} compras</div>` : ''}`;
   }
   // opção "Calor" do Consolidado: calendário do mês escolhido (seg a dom x semanas)
-  function resumoCalor(C) {
+  // op.grupos: consumo do mês por grupo (do Hoje). Com largura, vira um painel ao lado do calendário (v0.65)
+  function resumoCalor(C, op) {
     const E = C.E, mes = E.mes, cal = Mc().calendario(E.res, E.hoje, mes, est.calorEsc), esc = C.esc;
-    let h = `<h2>Gastos por dia · ${C.nomeMes(mes)}</h2><div class="sub">consumo do dia a dia, sem parcelas e assinaturas · contorno = hoje${cal.totVir > 0 ? ' · tracejado = agendado/previsto' : ''}${cal.nVenc > 0 ? ' · vermelho = passou da data' : ''}</div>
+    const G = (op && op.grupos) || [], sel = est.calorSel && est.calorSel.slice(0, 7) === mes ? est.calorSel : '';
+    let h = `<div class="cl-w"><div class="cl-par"><div class="cl-a"><h2>Gastos por dia · ${C.nomeMes(mes)}</h2><div class="sub">consumo do dia a dia, sem parcelas e assinaturas · contorno = hoje${cal.totVir > 0 ? ' · tracejado = agendado/previsto' : ''}${cal.nVenc > 0 ? ' · vermelho = passou da data' : ''}</div>
       <div style="display:flex;justify-content:space-between;align-items:flex-end;flex-wrap:wrap;gap:6px;margin:6px 0"><div><b style="font-size:22px">${rs2(cal.total)}</b> <small>em ${cal.diasCom} dias com gasto</small>${cal.totVir > 0 ? '<br><small style="color:var(--aviso)">por vir (agendado/previsto) ' + C.brl(cal.totVir) + '</small>' : ''}</div>
       <div class="seg-dir" style="margin:0"><button data-an="calor:esc:hist" class="${est.calorEsc === 'hist' ? 'ativo' : ''}">Histórico</button><button data-an="calor:esc:mes" class="${est.calorEsc === 'mes' ? 'ativo' : ''}">Mês</button></div></div>
-      <div class="cal7">${DOW3.map((d) => `<div class="cab">${d.toUpperCase()}</div>`).join('')}${'<div></div>'.repeat(cal.desloc)}`;
-    cal.dias.forEach((x) => {
+      <div class="cal7 cal8">${DOW3.map((d) => `<div class="cab">${d.toUpperCase()}</div>`).join('')}<div class="cab">SEMANA</div>${'<div></div>'.repeat(cal.desloc)}`;
+    // 8ª coluna: soma da semana (só os dias deste mês); a semana mais cara do mês fica marcada (v0.65)
+    const sem = []; let sv = 0, sp = 0, sd = [];
+    cal.dias.forEach((x, i) => { sv += x.v; sp += x.v === 0 ? x.vir : 0; sd.push(x.d); if (x.dow === 7 || i === cal.dias.length - 1) { sem.push({ v: sv, p: sp, de: sd[0], ate: sd[sd.length - 1], fim: x.dow }); sv = 0; sp = 0; sd = []; } });
+    const semMax = Math.max(...sem.map((q) => q.v), 0.01);
+    const celSem = (q) => `<div class="sem${q.v >= semMax - 0.005 && q.v > 0 ? ' top' : ''}" data-tip="${esc(`Dias ${q.de} a ${q.ate}: ${rs2(q.v)}${q.p > 0 ? ' · previsto ' + rs2(q.p) : ''}${q.v >= semMax - 0.005 && q.v > 0 ? ' · semana mais cara do mês' : ''}`)}"><span>${q.de}–${q.ate}</span><b>${q.v > 0.005 ? 'R$ ' + Math.round(q.v) : q.v < -0.005 ? '−R$ ' + Math.round(-q.v) : '–'}</b></div>`;
+    let si = 0;
+    cal.dias.forEach((x, i) => {
       const cls = (x.hoje ? ' hoje' : '') + (x.vir > 0 && x.v === 0 ? (x.venc ? ' venc' : ' vir') : '') + (est.calorSel === x.k ? ' sel' : '');
       h += `<div class="dia${cls}" data-an="calor:dia:${x.k}" data-tip="${esc(dicaDia(C, x))}" style="--i:${x.d - 1 + cal.desloc};${x.v > 0 ? tinta(x.t) : ''}"><span>${x.d}</span><b>${x.v > 0 ? 'R$ ' + Math.round(x.v) : x.v < 0 ? '−R$ ' + Math.round(-x.v) : x.vir > 0 ? 'R$ ' + Math.round(x.vir) : '–'}</b></div>`;
+      if (x.dow === 7 || i === cal.dias.length - 1) { h += '<div></div>'.repeat(7 - x.dow) + celSem(sem[si++]); }
     });
     h += `</div><div class="det" style="margin-top:6px">média por dia com gasto ${C.brl(cal.media)} · maior dia ${cal.maiorDia ? cal.maiorDia + ' (' + C.brl(cal.maiorV) + ')' : '—'} · ${cal.diasSem} de ${cal.diasConta} dias sem gasto · escala ${est.calorEsc === 'mes' ? 'maior dia do mês' : 'P95 dos 12 meses (R$ ' + Math.round(cal.ref) + ')'}</div>`;
-    if (est.calorSel && est.calorSel.slice(0, 7) === mes && typeof matchMedia !== 'undefined' && matchMedia('(hover: none)').matches) h += detalheDia(C, est.calorSel);   // no toque não há dica: o detalhe aparece embaixo
-    return h + `<p class="det" style="margin-top:8px"><a href="#" data-ir="calor">Abrir o Mapa de calor completo</a></p>`;
+    if (sel && typeof matchMedia !== 'undefined' && matchMedia('(hover: none)').matches) h += `<div class="cl-abaixo">${detalheDia(C, sel)}</div>`;   // no toque não há dica: o detalhe aparece embaixo
+    h += '</div>';
+    // painel do lado (só com largura): o dia tocado ou, sem dia, para onde foi o consumo do mês
+    if (sel) h += `<aside class="cl-b"><div class="cl-bt"><b>Dia escolhido</b><button class="lk" data-an="calor:dia:${sel}">Voltar aos grupos</button></div>${detalheDia(C, sel)}</aside>`;
+    else if (G.length) {
+      const N = 6, tot = G.reduce((s, x) => s + x.valor, 0), mx = G[0].valor || 1, resto = G.slice(N);
+      h += `<aside class="cl-b"><div class="cl-bt"><b>Por grupo no mês</b><span class="sub">${rs2(tot)}</span></div><div class="cl-gs">${G.slice(0, N).map((x) => `<div class="cl-g"><span>${esc(x.nome)}</span><b>${rs2(x.valor)}</b><i style="width:${(x.valor / mx * 100).toFixed(1)}%"></i></div>`).join('')}</div>
+        ${resto.length ? `<div class="det">+ ${resto.length} grupos · ${rs2(resto.reduce((s, x) => s + x.valor, 0))}</div>` : ''}<p class="det" style="margin-top:8px">Toque num dia para ver as compras dele. <button class="lk" data-dir="grupos">Ver o gráfico de Grupos</button></p></aside>`;
+    }
+    return h + `</div></div><p class="det" style="margin-top:8px"><a href="#" data-ir="calor">Abrir o Mapa de calor completo</a></p>`;
   }
 
   // ====================== FLUXO ======================
@@ -14727,27 +14768,31 @@ window.VERSAO_APP = 'v0.63 · 14/12 06:00';
       <div class="cs-cols">${cols}</div>
       <div class="cs-ms"><div><small>Para consumo</small><b>${brl(Math.max(0, lp.paraConsumo))}</b></div><div><small>Por dia</small><b>${brl(pd)}</b></div><div><small>Sobra da renda</small><b>${lp.renda > 0 ? pct(lp.sobra / lp.renda) : '—'}</b></div></div></div>`;
   }
+  // Consumo do mês por grupo, com a mesma regra dos grupos do Fluxo: sem parcelas e sem pago por caixinha; o arrasto
+  // (compra de antes do mês que transbordou para ele) fica fora, e a compra do mês que transbordou para a fatura seguinte entra.
+  function gruposDoMes(mes) {
+    const R = E.res;
+    const GR = Virada.criarGrupos(E.dados), pg = {}, it = {}, ini = mes + '-01', fim = mes + '-31';
+    const doMes = (x) => { const tr = String(x.desc || '').toLowerCase().includes('(transbordo)'), d = x.data || '';
+      if (x.mes === mes) return !(tr && d !== '' && d < ini);
+      return x.mes > mes && tr && d >= ini && d <= fim; };
+    R.distribuicao.forEach((x) => { if (x.tipo !== 'Consumo' || !doMes(x) || Motor.ehParcela(x.desc)) return; const b = R.base.g[x.origem] || {}; if (b.pagoCx) return; const g = String(GR.grupoDe(b.desc || x.desc, b.obs) || '').trim() || 'Sem grupo'; pg[g] = (pg[g] || 0) + x.valor; (it[g] = it[g] || []).push({ desc: b.desc || x.desc, valor: x.valor, data: b.data || x.data }); });
+    return Object.keys(pg).filter((k) => pg[k] > 0.005).map((k) => ({ nome: k, valor: pg[k], itens: it[k], n: 1 })).sort((a, b) => b.valor - a.valor);
+  }
   // Área dos gráficos do Hoje: um seletor só (v0.62)
   function areaDireita(mes, lp, rm, orc) {
     const R = E.res, dir = GRAF_K.includes(E.dir) ? E.dir : 'grupos';
     let h = `<div class="painel"><div class="seg-dir seg-graf" role="group" aria-label="Gráfico">${GRAF.map(([k, t]) => `<button data-dir="${k}" class="${dir === k ? 'ativo' : ''}" aria-pressed="${dir === k}">${t}</button>`).join('')}</div>`;
     if (dir === 'grupos') {
-      // Consumo do mês por grupo, com a mesma regra dos grupos do Fluxo: sem parcelas e sem pago por caixinha; o arrasto
-      // (compra de antes do mês que transbordou para ele) fica fora, e a compra do mês que transbordou para a fatura seguinte entra.
       // 10 + Outros (como na planilha); a linha de 80% do antigo Pareto fica dentro da lista (v0.62)
-      const GR = Virada.criarGrupos(E.dados), pg = {}, it = {}, ini = mes + '-01', fim = mes + '-31';
-      const doMes = (x) => { const tr = String(x.desc || '').toLowerCase().includes('(transbordo)'), d = x.data || '';
-        if (x.mes === mes) return !(tr && d !== '' && d < ini);
-        return x.mes > mes && tr && d >= ini && d <= fim; };
-      R.distribuicao.forEach((x) => { if (x.tipo !== 'Consumo' || !doMes(x) || Motor.ehParcela(x.desc)) return; const b = R.base.g[x.origem] || {}; if (b.pagoCx) return; const g = String(GR.grupoDe(b.desc || x.desc, b.obs) || '').trim() || 'Sem grupo'; pg[g] = (pg[g] || 0) + x.valor; (it[g] = it[g] || []).push({ desc: b.desc || x.desc, valor: x.valor, data: b.data || x.data }); });
       const maxG = 10;
-      let L = Object.keys(pg).filter((k) => pg[k] > 0.005).map((k) => ({ nome: k, valor: pg[k], itens: it[k], n: 1 })).sort((a, b) => b.valor - a.valor);
+      let L = gruposDoMes(mes);
       if (L.length > maxG + 1) { const resto = L.slice(maxG); L = L.slice(0, maxG).concat([{ nome: 'Outros', valor: resto.reduce((s, x) => s + x.valor, 0), itens: [].concat(...resto.map((x) => x.itens)), n: resto.length }]); }
       h += Explorar.html(ctxVirada(), 'grupos', { L, mes, renda: lp && lp.renda });
     } else if (dir === 'proj') {
       h += TelaProjecao.resumo(ctxVirada());
     } else if (dir === 'calor') {
-      h += TelaAnalises.resumoCalor(ctxVirada());
+      h += TelaAnalises.resumoCalor(ctxVirada(), { grupos: gruposDoMes(mes) });   // no computador, ao lado do calendário: grupos do mês ou o dia tocado (v0.65)
     } else if (dir === 'fluxo') {
       h += TelaAnalises.resumoFluxo(ctxVirada());
     } else {
