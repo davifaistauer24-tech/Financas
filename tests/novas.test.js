@@ -85,3 +85,42 @@ test('ciclo: doEstado só devolve cartões com os dois dias e usa as compras de 
   assert.equal(r.BTG.fechada.total, 10); assert.equal(r.BTG.atual.total, 5);
   assert.deepEqual(Ciclo.doEstado({ cartoesCiclo: { BTG: { fecha: 5, vence: 12 } } }, null), {});
 });
+
+// ---------------------------------------------------------------- 44 · limite por grupo
+const Motor = src('engine.js'); global.Motor = global.Motor || Motor;
+const Limites = src('limites.js');
+function dadosLim() {
+  return {
+    versao: 1, faseProj: '', ganhos: [], acertos: [], planoCongelado: [], percentuais: [], entradas: { ajuste: {}, pago: {} }, cartoes: { pagamentos: [], alocacoes: [], conferencias: [] },
+    renda: [{ data: '2026-12-05', desc: 'Salário', valor: 4000, situacao: 'Real', pctInvestir: 0.1 }], caixinhas: [], caixinhasPct: [], caixinhasSaldo: [], caixinhasSaidas: [], caixinhasDela: [],
+    regrasGrupos: [{ chave: 'pizza', grupo: 'Delivery', tipo: 'Contém' }, { chave: 'mercado', grupo: 'Mercado', tipo: 'Contém' }],
+    gastos: [
+      { data: '2026-12-02', desc: 'Pizza Norte', valor: 90, precisava: 'Não', forma: 'PIX', obs: '', idCartao: '' },
+      { data: '2026-12-09', desc: 'Pizza Sul', valor: 160, precisava: 'Não', forma: 'PIX', obs: '', idCartao: '' },
+      { data: '2026-11-20', desc: 'Pizza Velha', valor: 500, precisava: 'Não', forma: 'PIX', obs: '', idCartao: '' },     // outro mês: não conta
+      { data: '2026-12-03', desc: 'Mercado Bairro', valor: 100, precisava: 'Sim', forma: 'PIX', obs: '', idCartao: '' },
+      { data: '2026-12-04', desc: 'Lanche', valor: 30, precisava: 'Não', forma: 'PIX', obs: 'grupo: Delivery', idCartao: '' },   // grupo manual
+    ],
+  };
+}
+test('limite: sem limite não há nada; com limite soma o gasto do grupo no mês', () => {
+  const d = dadosLim(), res = Motor.calcular(d, '2026-12-14');
+  assert.deepEqual(Limites.doMes(d, res, '2026-12'), []);
+  assert.deepEqual(Limites.alertas(d, res, '2026-12'), []);
+  assert.equal(Limites.definir(d, 'Delivery', '300'), '');
+  assert.equal(Limites.definir(d, 'mercado', 1000), '');
+  const L = Limites.doMes(d, res, '2026-12');
+  assert.equal(L[0].grupo, 'Delivery'); assert.equal(L[0].gasto, 280); assert.equal(L[0].nivel, 1);   // 93%
+  assert.equal(L[1].grupo, 'mercado'); assert.equal(L[1].gasto, 100); assert.equal(L[1].nivel, 0);
+  assert.deepEqual(Limites.alertas(d, res, '2026-12').map((x) => x.grupo), ['Delivery']);
+});
+test('limite: passou de 100% é nível 2; 80% exato já avisa; apagar volta ao normal', () => {
+  const d = dadosLim(), res = Motor.calcular(d, '2026-12-14');
+  Limites.definir(d, 'Delivery', '250');
+  assert.equal(Limites.doMes(d, res, '2026-12')[0].nivel, 2);
+  Limites.definir(d, 'Delivery', '350');
+  assert.equal(Limites.doMes(d, res, '2026-12')[0].nivel, 1);                    // 280/350 = 80%
+  assert.match(Limites.definir(d, 'Delivery', 'abc'), /reais/);
+  Limites.definir(d, 'Delivery', ''); Limites.definir(d, 'Mercado', '');
+  assert.equal(d.limitesGrupo, undefined);
+});
