@@ -124,7 +124,7 @@ test('4: compra no cartão é achada pelo ID (atribuirIDs) mesmo reordenada', ()
 });
 test('4: o app usa acharRegistro em gasto, renda e entrada', () => {
   assert.equal((appJs.match(/Sincro\.acharRegistro\(E\.dados\.gastos/g) || []).length, 2);
-  assert.equal((appJs.match(/Sincro\.acharRegistro\(E\.dados\.renda/g) || []).length, 2);
+  // v0.71: renda e entradas usam o mesmo formulário (lst() é a lista do tipo, lida na hora de gravar)
   assert.equal((appJs.match(/Sincro\.acharRegistro\(lst\(\)/g) || []).length, 2);
   assert.doesNotMatch(appJs, /gastos\.splice\(i, 1\)|renda\.splice\(i,? ?1\)|lst\.splice\(i, 1\)/);
 });
