@@ -1709,3 +1709,9 @@ dialog.perg { z-index: 10; }
 .ng-rlist button { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; text-align: left; background: var(--card); color: var(--txt); border: 1px solid var(--linha); border-radius: var(--r-m); padding: 10px 12px; font: inherit; font-weight: 600; cursor: pointer; }
 .ng-rlist button small { color: var(--sub); font-weight: 500; white-space: nowrap; }
 .ng-rlist button.on { border-color: var(--acento); box-shadow: 0 0 0 2px color-mix(in srgb, var(--acento) 30%, transparent); }
+
+/* v0.47 · botão ± nos campos de dinheiro que podem ser negativos */
+.moeda-sinal { margin-left: 6px; min-width: 40px; height: 36px; border: 1px solid var(--linha); border-radius: var(--r-m); background: var(--card); color: var(--txt); font-size: 18px; font-weight: 700; cursor: pointer; vertical-align: middle; }
+.moeda-par { display: flex; align-items: stretch; gap: 6px; min-width: 0; }
+.moeda-par > input { flex: 1 1 auto; min-width: 0; }
+.moeda-par > .moeda-sinal { margin-left: 0; height: auto; min-height: 36px; flex: 0 0 auto; }
