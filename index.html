@@ -800,22 +800,13 @@ h2 .info { vertical-align: 2px; }
 .fx-svg .fx-b { cursor: pointer; }
 .fx-rl { font-size: 11px; cursor: pointer; } .fx-rl .n { fill: var(--txt); font-weight: 700; } .fx-rl .v { fill: var(--sub); }
 .fx-rl.livre .n { font-weight: 800; }
-/* clique sem redesenhar: o que fica desliza até o lugar novo; o braço novo escorre como líquido; o que sai some */
-.fx-svg .fx-f, .fx-svg .fx-corre { transition: d .75s cubic-bezier(.45, .05, .2, 1), opacity .25s; }
-.fx-svg .fx-b { transition: y .75s cubic-bezier(.45, .05, .2, 1), height .75s cubic-bezier(.45, .05, .2, 1), opacity .25s; }
-.fx-svg .fx-f.fx-novo { animation: fxEscorre 1.05s cubic-bezier(.5, 0, .2, 1) both; }
-@keyframes fxEscorre { 0% { clip-path: inset(-2px 100% -2px 0 round 0 999px 999px 0); } 70% { clip-path: inset(-2px 4% -2px 0 round 0 999px 999px 0); } 100% { clip-path: inset(-2px 0 -2px 0 round 0); } }
-.fx-svg .fx-corre.fx-novo { animation: fxCorre 3.4s linear infinite, fxSurge .4s .9s both; }
-.fx-svg .fx-b.fx-novo { animation: fxB .55s .75s cubic-bezier(.3, 1.3, .5, 1) both; }
-.fx-svg text.fx-novo { animation: fxSurge .35s .8s both; }
-@keyframes fxSurge { from { opacity: 0; } }
-.fx-svg .fx-sai { opacity: 0 !important; transition: opacity .35s; pointer-events: none; }
+/* clique sem redesenhar: quem move as peças é o JS (morfar em tela_analises.js), quadro a quadro, sem transição de CSS */
 
 /* calor: o calendário acende dia a dia */
 .cal7 .dia { animation: acende .55s cubic-bezier(.3, 1.3, .5, 1) both; animation-delay: calc(var(--i, 0) * 22ms); transition: transform .2s cubic-bezier(.3, 1.6, .5, 1); } .cal7 .dia:hover { transform: scale(1.1); z-index: 2; }
 @keyframes acende { from { opacity: 0; transform: scale(.55); } }
 @media (max-width: 600px) { .pf-v { display: none; } .pc-grade .pc-nome { position: sticky; left: 0; background: var(--card); padding-right: 6px; z-index: 3; } .sa-dv { grid-template-columns: 78px 1fr 52px; } .pf-bars { height: 190px; } .ex-num b { font-size: 18px; } }
-@media (prefers-reduced-motion: reduce) { .pc-p, .pc-linha, .pf-pilha, .cr-pilha i, .sa-dvt i, .sa-ar i, .pr-b rect, .mc-pt, .rk-b, .fx-f, .fx-b, .fx-corre, .cal7 .dia, .fx-svg text { animation: none !important; } .fx-svg .fx-f, .fx-svg .fx-corre, .fx-svg .fx-b { transition: none !important; } }
+@media (prefers-reduced-motion: reduce) { .pc-p, .pc-linha, .pf-pilha, .cr-pilha i, .sa-dvt i, .sa-ar i, .pr-b rect, .mc-pt, .rk-b, .fx-f, .fx-b, .fx-corre, .cal7 .dia, .fx-svg text { animation: none !important; } }
 
 /* v0.19: faixa de leitura fixa acima do gráfico (a dica nunca cobre linha nem rótulo) */
 .gx-leitura { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 2px 20px; min-height: 46px; padding: 6px 12px 8px; margin-bottom: 6px; border-radius: 14px; background: color-mix(in srgb, var(--txt) 4.5%, var(--card)); font-size: 11px; color: var(--sub); transition: background .2s; }
@@ -1766,7 +1757,7 @@ nav.abas .nb { position: absolute; top: -2px; right: 8px; min-width: 17px; heigh
 <dialog id="dlg"></dialog>
 <script>
 window.addEventListener('DOMContentLoaded', function () {
-window.VERSAO_APP = 'v0.51 · 14/12 02:18';
+window.VERSAO_APP = 'v0.52 · 14/12 02:25';
 // Ferramentas comuns dos gráficos do app: curva suave, linha vertical que segue o mouse/dedo com os valores,
 // dica flutuante (data-tip) e animações de entrada. Sem dependência do resto do app.
 (function (root) {
@@ -9395,12 +9386,12 @@ window.VERSAO_APP = 'v0.51 · 14/12 02:18';
       const x1 = n2(f.x1), x2 = n2(f.x2), y1 = n2(f.y1), y2 = n2(f.y2), h = n2(f.h), on = sel && ligada(f.dn || '', f.gn || '', f.de, sel, d0);
       const k = `f|${Math.round(f.x1)}|${f.de}|${f.dn || ''}|${f.gn || ''}|${f.nome}`;
       const d = `M${x1},${y1} C${xm},${y1} ${xm},${y2} ${x2},${y2} L${x2},${n2(y2 + h)} C${xm},${n2(y2 + h)} ${xm},${n2(y1 + h)} ${x1},${n2(y1 + h)} Z`;
-      gf += `<path class="fx-f${f.cor === 'livre' ? ' fx-livre' : ''}${on ? ' on' : ''}" data-k="${esc(k)}" style="animation-delay:${i * 45}ms;d:path('${d}')" data-an="fluxo:${f.de}:${esc(f.nome)}" data-fd="${esc(f.dn || '')}" data-fg="${esc(f.gn || '')}" d="${d}" fill="${cor(f.cor)}"><title>${esc(f.nome)}</title></path>`;
+      gf += `<path class="fx-f${f.cor === 'livre' ? ' fx-livre' : ''}${on ? ' on' : ''}" data-k="${esc(k)}" style="animation-delay:${i * 45}ms" data-an="fluxo:${f.de}:${esc(f.nome)}" data-fd="${esc(f.dn || '')}" data-fg="${esc(f.gn || '')}" d="${d}" fill="${cor(f.cor)}"><title>${esc(f.nome)}</title></path>`;
       if (f.h >= 3) { const dc = `M${x1},${n2(y1 + yc)} C${xm},${n2(y1 + yc)} ${xm},${n2(y2 + yc)} ${x2},${n2(y2 + yc)}`;
-        gc += `<path class="fx-corre" data-k="c${esc(k)}" style="animation-delay:${(i * 37) % 700}ms;stroke-width:${Math.min(3.4, Math.max(1.4, f.h * 0.28)).toFixed(1)};d:path('${dc}')" pointer-events="none" d="${dc}" fill="none" stroke="#fff" stroke-linecap="round" stroke-dasharray="0.1 20"/>`; } };
+        gc += `<path class="fx-corre" data-k="c${esc(k)}" style="animation-delay:${(i * 37) % 700}ms;stroke-width:${Math.min(3.4, Math.max(1.4, f.h * 0.28)).toFixed(1)}" pointer-events="none" d="${dc}" fill="none" stroke="#fff" stroke-linecap="round" stroke-dasharray="0.1 20"/>`; } };
     L.faixas.forEach(faixa);
     const bloco = (x, y, h, c, chave, nome, sub) => { y = n2(y); h = n2(h);
-      gb += `<rect class="fx-b" data-k="${esc('b|' + Math.round(x) + '|' + chave + '|' + nome + '|' + (sub || ''))}" style="animation-delay:${Math.round((x / W) * 420)}ms;y:${y}px;height:${h}px" rx="3" data-an="fluxo:${chave}:${esc(nome)}" x="${x}" y="${y}" width="${nW}" height="${h}" fill="${cor(c)}" stroke="var(--txt)" stroke-width="1"/>`; };
+      gb += `<rect class="fx-b" data-k="${esc('b|' + Math.round(x) + '|' + chave + '|' + nome + '|' + (sub || ''))}" style="animation-delay:${Math.round((x / W) * 420)}ms" rx="3" data-an="fluxo:${chave}:${esc(nome)}" x="${x}" y="${y}" width="${nW}" height="${h}" fill="${cor(c)}" stroke="var(--txt)" stroke-width="1"/>`; };
     const texto = (k, attrs, corpo) => { gt += `<text data-k="${esc(k)}" ${attrs}>${corpo}</text>`; };
     const rot = (x, y, nome, v, base, fim, nch, forte) => {
       const xa = fim ? x + nW : x, anc = fim ? 'end' : 'start', nm = esc(trunc(est_ && nch < 16 ? (ABREV[nome] || nome) : nome, nch));
@@ -9429,28 +9420,89 @@ window.VERSAO_APP = 'v0.51 · 14/12 02:18';
       + `<defs>${P('fxPinv', FXC.inv)}${P('fxPcx', FXC.cx)}${P('fxPneg', FXC.neg)}</defs>`
       + `<g class="fx-gf">${gf}</g><g class="fx-gc">${gc}</g><g class="fx-gb">${gb}</g><g class="fx-gt">${gt}</g></svg>`;
   }
-  // ao clicar: em vez de refazer a página, compara o desenho novo com o atual. O que continua se move até o lugar novo,
-  // o que é novo escorre da esquerda para a direita e o que saiu some devagar.
+  // ao clicar: em vez de refazer a página, compara o desenho novo com o atual. O que continua desliza até o lugar novo,
+  // a faixa nova escorre da esquerda para a direita (um recorte que começa com largura 0 e cresce) e a que sai recua.
+  // Tudo é movido quadro a quadro em JS (requestAnimationFrame), sem depender de transição de CSS: assim anima igual
+  // em qualquer navegador, inclusive no Safari, que não anima a forma (d) de um caminho por CSS.
+  const ANIM = { mover: 650, escorre: 750, iniEscorre: 220, recua: 380, surge: 260 };
+  const easeIO = (t) => (t <= 0 ? 0 : t >= 1 ? 1 : t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
+  const numsD = (d) => (String(d || '').match(/-?\d+(?:\.\d+)?(?:e-?\d+)?/gi) || []).map(Number);
+  // mistura dois caminhos com o mesmo formato (mesmos comandos, só os números mudam); se o formato mudar, fica o novo
+  function misturaD(a, b, t) {
+    if (t >= 1 || a === b) return b; if (t <= 0) return a;
+    const na = numsD(a), nb = numsD(b); if (na.length !== nb.length || !na.length) return b;
+    let i = 0; return b.replace(/-?\d+(?:\.\d+)?(?:e-?\d+)?/gi, () => { const v = na[i] + (nb[i] - na[i]) * t; i++; return String(Math.round(v * 100) / 100); });
+  }
+  // largura do recorte de uma faixa no tempo ms: 0 antes de começar, cresce com aceleração suave e chega à faixa toda
+  function larguraEscorre(x1, x2, ms, ini, dur) { const w = Math.max(0, x2 - x1) + 4; return w * easeIO((ms - ini) / dur); }
+  // um quadro do plano: cada trilha diz o que muda, de onde, para onde e quando
+  function quadro(plano, ms) {
+    plano.forEach((p) => {
+      const t = easeIO((ms - p.ini) / p.dur);
+      if (p.tipo === 'd') p.el.setAttribute('d', misturaD(p.de, p.para, t));
+      else if (p.tipo === 'ret') { ['y', 'height'].forEach((a, i) => { p.el.setAttribute(a, String(Math.round((p.de[i] + (p.para[i] - p.de[i]) * t) * 100) / 100)); }); }
+      else if (p.tipo === 'clip') { const w = p.volta ? Math.max(0, p.x2 - p.x1 + 4) * (1 - t) : larguraEscorre(p.x1, p.x2, ms, p.ini, p.dur); p.rect.setAttribute('width', String(Math.round(w * 100) / 100)); }
+      else if (p.tipo === 'op') p.el.style.opacity = String(Math.round((p.de + (p.para - p.de) * t) * 1000) / 1000);
+    });
+  }
+  // fim do plano: cada peça no estado final, recortes tirados e o que saiu removido
+  function fimPlano(plano) {
+    quadro(plano, 1e9);
+    plano.forEach((p) => {
+      if (p.tipo === 'clip') { p.el.removeAttribute('clip-path'); if (p.cp && p.cp.parentNode) p.cp.parentNode.removeChild(p.cp); }
+      if (p.tipo === 'op' && p.para === 1) p.el.style.opacity = '';
+      if (p.sai && p.el.parentNode) p.el.parentNode.removeChild(p.el);
+    });
+  }
+  let clipN = 0;
+  const NS = 'http://www.w3.org/2000/svg';
+  function trilhaClip(velho, el, d, ini, dur, volta) {
+    const n = numsD(d); if (n.length < 8) return null;
+    const x1 = Math.min(n[0], n[6]), x2 = Math.max(n[0], n[6]);
+    let defs = velho.querySelector('defs'); if (!defs) { defs = velho.ownerDocument.createElementNS(NS, 'defs'); velho.insertBefore(defs, velho.firstChild); }
+    const id = 'fxClip' + (++clipN), cp = velho.ownerDocument.createElementNS(NS, 'clipPath'), r = velho.ownerDocument.createElementNS(NS, 'rect');
+    cp.setAttribute('id', id); cp.setAttribute('clipPathUnits', 'userSpaceOnUse');
+    r.setAttribute('x', String(x1 - 2)); r.setAttribute('y', '-20'); r.setAttribute('height', '5000'); r.setAttribute('width', volta ? String(x2 - x1 + 4) : '0');
+    cp.appendChild(r); defs.appendChild(cp); el.setAttribute('clip-path', `url(#${id})`);
+    return { tipo: 'clip', el, cp, rect: r, x1, x2, ini, dur, volta: !!volta, sai: !!volta };
+  }
+  const agenda = (f) => (typeof requestAnimationFrame !== 'undefined' ? requestAnimationFrame(f) : setTimeout(() => f(Date.now()), 16));
   function morfar(velho, novo) {
+    if (velho._fxFim) velho._fxFim();                       // clique no meio da animação: termina a anterior na hora
     velho.setAttribute('viewBox', novo.getAttribute('viewBox')); velho.setAttribute('class', novo.getAttribute('class'));
+    const plano = [], opac = (el) => { const o = parseFloat(typeof getComputedStyle !== 'undefined' ? getComputedStyle(el).opacity : '1'); return isFinite(o) ? o : 1; };
     ['fx-gf', 'fx-gc', 'fx-gb', 'fx-gt'].forEach((gcl) => {
       const og = velho.querySelector('.' + gcl), ng = novo.querySelector('.' + gcl); if (!og || !ng) return;
-      const antes = {}; Array.from(og.children).forEach((el) => { if (!el.classList.contains('fx-sai')) antes[el.getAttribute('data-k')] = el; });
+      const antes = {}; Array.from(og.children).forEach((el) => { antes[el.getAttribute('data-k')] = el; });
       Array.from(ng.children).forEach((el) => {
-        const k = el.getAttribute('data-k'), o = antes[k];
-        if (o && gcl === 'fx-gt' && o.innerHTML === el.innerHTML && o.getAttribute('x') === el.getAttribute('x') && o.getAttribute('y') === el.getAttribute('y')) { o.setAttribute('class', el.getAttribute('class') || ''); delete antes[k]; return; }
-        if (o && gcl !== 'fx-gt') {
+        const k = el.getAttribute('data-k'), o = antes[k], tag = el.tagName.toLowerCase();
+        if (o && tag === 'text' && o.innerHTML === el.innerHTML && o.getAttribute('x') === el.getAttribute('x') && o.getAttribute('y') === el.getAttribute('y')) { o.setAttribute('class', el.getAttribute('class') || ''); delete antes[k]; return; }
+        if (o && tag !== 'text') {
           delete antes[k];
-          o.setAttribute('class', (el.getAttribute('class') || '') + (o.classList.contains('fx-novo') ? ' fx-novo' : ''));   // sem trocar a animação (não repete)
+          o.setAttribute('class', el.getAttribute('class') || '');
           ['fill', 'data-an', 'data-fd', 'data-fg', 'x', 'width'].forEach((a) => { if (el.hasAttribute(a)) o.setAttribute(a, el.getAttribute(a)); });
-          if (el.tagName.toLowerCase() === 'path') { o.style.d = el.style.d; o.setAttribute('d', el.getAttribute('d')); if (el.style.strokeWidth) o.style.strokeWidth = el.style.strokeWidth; }
-          else { o.style.y = el.style.y; o.style.height = el.style.height; o.setAttribute('y', el.getAttribute('y')); o.setAttribute('height', el.getAttribute('height')); }
+          if (el.style.strokeWidth) o.style.strokeWidth = el.style.strokeWidth;
+          if (tag === 'path') plano.push({ tipo: 'd', el: o, de: o.getAttribute('d'), para: el.getAttribute('d'), ini: 0, dur: ANIM.mover });
+          else plano.push({ tipo: 'ret', el: o, de: [+o.getAttribute('y'), +o.getAttribute('height')], para: [+el.getAttribute('y'), +el.getAttribute('height')], ini: 0, dur: ANIM.mover });
           return;
         }
-        el.classList.add('fx-novo'); el.style.animationDelay = ''; og.appendChild(el);
+        if (gcl !== 'fx-gc') el.style.animation = 'none';     // a entrada de CSS não briga com o escorrer; as partículas seguem correndo
+        og.appendChild(el);
+        if (gcl === 'fx-gf') { const tr = trilhaClip(velho, el, el.getAttribute('d'), ANIM.iniEscorre, ANIM.escorre); if (tr) { plano.push(tr); quadro([tr], 0); } }
+        else { const ini = ANIM.iniEscorre + ANIM.escorre * 0.75; el.style.opacity = '0'; plano.push({ tipo: 'op', el, de: 0, para: 1, ini, dur: ANIM.surge }); }
       });
-      Object.keys(antes).forEach((k) => { const el = antes[k]; el.classList.add('fx-sai'); setTimeout(() => { if (el.parentNode) el.parentNode.removeChild(el); }, 420); });
+      Object.keys(antes).forEach((k) => {
+        const el = antes[k]; el.style.animation = 'none'; el.style.pointerEvents = 'none';
+        if (gcl === 'fx-gf') { const tr = trilhaClip(velho, el, el.getAttribute('d'), 0, ANIM.recua, true); if (tr) { plano.push(tr); return; } }
+        plano.push({ tipo: 'op', el, de: opac(el), para: 0, ini: 0, dur: ANIM.surge, sai: true });
+      });
     });
+    let t0 = null, vivo = true; const total = Math.max(0, ...plano.map((p) => p.ini + p.dur));
+    const fim = () => { if (!vivo) return; vivo = false; velho._fxFim = null; fimPlano(plano); };
+    velho._fxFim = fim;
+    const passo = (agora) => { if (!vivo) return; if (t0 === null) t0 = agora; const ms = agora - t0; if (ms >= total) { fim(); return; } quadro(plano, ms); agenda(passo); };
+    agenda(passo);
+    return plano;
   }
   function fluxoF(C) {
     const E = C.E, ano = E.mes.slice(0, 4), per = est.fluxoPer || 'mes', ini = per === 's1' ? ano + '-01' : per === 's2' ? ano + '-07' : E.mes, fim = per === 's1' ? ano + '-06' : per === 's2' ? ano + '-12' : E.mes;
@@ -9573,7 +9625,7 @@ window.VERSAO_APP = 'v0.51 · 14/12 02:18';
     return false;
   }
 
-  const api = { carteira, calor, fluxo, fluxoDesenho, resumoCarteira, resumoCalor, resumoFluxo, acao, entrada, est };
+  const api = { carteira, calor, fluxo, fluxoDesenho, resumoCarteira, resumoCalor, resumoFluxo, acao, entrada, est, _anim: { ANIM, easeIO, misturaD, larguraEscorre, quadro, fimPlano, morfar } };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.TelaAnalises = api;
 })(typeof window !== 'undefined' ? window : globalThis);

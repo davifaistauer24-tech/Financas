@@ -791,22 +791,13 @@ h2 .info { vertical-align: 2px; }
 .fx-svg .fx-b { cursor: pointer; }
 .fx-rl { font-size: 11px; cursor: pointer; } .fx-rl .n { fill: var(--txt); font-weight: 700; } .fx-rl .v { fill: var(--sub); }
 .fx-rl.livre .n { font-weight: 800; }
-/* clique sem redesenhar: o que fica desliza até o lugar novo; o braço novo escorre como líquido; o que sai some */
-.fx-svg .fx-f, .fx-svg .fx-corre { transition: d .75s cubic-bezier(.45, .05, .2, 1), opacity .25s; }
-.fx-svg .fx-b { transition: y .75s cubic-bezier(.45, .05, .2, 1), height .75s cubic-bezier(.45, .05, .2, 1), opacity .25s; }
-.fx-svg .fx-f.fx-novo { animation: fxEscorre 1.05s cubic-bezier(.5, 0, .2, 1) both; }
-@keyframes fxEscorre { 0% { clip-path: inset(-2px 100% -2px 0 round 0 999px 999px 0); } 70% { clip-path: inset(-2px 4% -2px 0 round 0 999px 999px 0); } 100% { clip-path: inset(-2px 0 -2px 0 round 0); } }
-.fx-svg .fx-corre.fx-novo { animation: fxCorre 3.4s linear infinite, fxSurge .4s .9s both; }
-.fx-svg .fx-b.fx-novo { animation: fxB .55s .75s cubic-bezier(.3, 1.3, .5, 1) both; }
-.fx-svg text.fx-novo { animation: fxSurge .35s .8s both; }
-@keyframes fxSurge { from { opacity: 0; } }
-.fx-svg .fx-sai { opacity: 0 !important; transition: opacity .35s; pointer-events: none; }
+/* clique sem redesenhar: quem move as peças é o JS (morfar em tela_analises.js), quadro a quadro, sem transição de CSS */
 
 /* calor: o calendário acende dia a dia */
 .cal7 .dia { animation: acende .55s cubic-bezier(.3, 1.3, .5, 1) both; animation-delay: calc(var(--i, 0) * 22ms); transition: transform .2s cubic-bezier(.3, 1.6, .5, 1); } .cal7 .dia:hover { transform: scale(1.1); z-index: 2; }
 @keyframes acende { from { opacity: 0; transform: scale(.55); } }
 @media (max-width: 600px) { .pf-v { display: none; } .pc-grade .pc-nome { position: sticky; left: 0; background: var(--card); padding-right: 6px; z-index: 3; } .sa-dv { grid-template-columns: 78px 1fr 52px; } .pf-bars { height: 190px; } .ex-num b { font-size: 18px; } }
-@media (prefers-reduced-motion: reduce) { .pc-p, .pc-linha, .pf-pilha, .cr-pilha i, .sa-dvt i, .sa-ar i, .pr-b rect, .mc-pt, .rk-b, .fx-f, .fx-b, .fx-corre, .cal7 .dia, .fx-svg text { animation: none !important; } .fx-svg .fx-f, .fx-svg .fx-corre, .fx-svg .fx-b { transition: none !important; } }
+@media (prefers-reduced-motion: reduce) { .pc-p, .pc-linha, .pf-pilha, .cr-pilha i, .sa-dvt i, .sa-ar i, .pr-b rect, .mc-pt, .rk-b, .fx-f, .fx-b, .fx-corre, .cal7 .dia, .fx-svg text { animation: none !important; } }
 
 /* v0.19: faixa de leitura fixa acima do gráfico (a dica nunca cobre linha nem rótulo) */
 .gx-leitura { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 2px 20px; min-height: 46px; padding: 6px 12px 8px; margin-bottom: 6px; border-radius: 14px; background: color-mix(in srgb, var(--txt) 4.5%, var(--card)); font-size: 11px; color: var(--sub); transition: background .2s; }
