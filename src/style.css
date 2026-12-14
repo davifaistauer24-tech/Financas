@@ -1207,19 +1207,19 @@ html.travado, html.travado body { overflow: hidden; } html.travado #app { visibi
 .cx-gb h3 { margin: 0 0 6px; font-size: 14px; } .cx-det .pv-g { min-height: 150px; }
 .cx-ab { display: grid; grid-template-columns: repeat(auto-fit, minmax(54px, 1fr)); gap: 8px; align-items: end; } .cx-abc { display: grid; gap: 4px; text-align: center; font-size: 12px; } .cx-abc b { font-size: 12px; font-variant-numeric: tabular-nums; } .cx-abc small { color: var(--sub); font-weight: 600; } .cx-abc.feito small { color: var(--bom); }
 .cx-abt { display: flex; align-items: flex-end; height: 70px; border-radius: 8px; background: color-mix(in srgb, var(--txt) 6%, transparent); overflow: hidden; } .cx-abt i { display: block; width: 100%; border-radius: 6px 6px 0 0; background: repeating-linear-gradient(-45deg, color-mix(in srgb, var(--cor) 55%, var(--card)) 0 4px, color-mix(in srgb, var(--cor) 30%, var(--card)) 4px 8px); transform-origin: bottom; animation: asSobe .7s cubic-bezier(.3, 1.2, .4, 1) both; } .cx-abc.feito .cx-abt i { background: var(--cor); }
-/* v0.56: aportes empilhados (você embaixo, Alice em cima) e legenda; --ela é a cor da Alice nos gráficos das caixinhas */
-.cx { --ela: #D4618F; }
-.cx-pilha { display: flex; flex-direction: column-reverse; width: 100%; min-height: 4px; border-radius: 6px 6px 0 0; overflow: hidden; transform-origin: bottom; animation: asSobe .7s cubic-bezier(.3, 1.2, .4, 1) both; }
-.cx-abt .cx-pilha i { flex: 1 1 0; min-height: 3px; border-radius: 0; animation: none; background: repeating-linear-gradient(-45deg, color-mix(in srgb, var(--cor) 60%, var(--card)) 0 4px, color-mix(in srgb, var(--cor) 30%, var(--card)) 4px 8px); }
-.cx-abt .cx-pilha i.feito { background: var(--cor); }
-.cx-abt .cx-pilha i.ela { background: repeating-linear-gradient(-45deg, color-mix(in srgb, var(--ela) 62%, var(--card)) 0 4px, color-mix(in srgb, var(--ela) 30%, var(--card)) 4px 8px); }
-.cx-abt .cx-pilha i.ela.feito { background: var(--ela); }
-.cx-abt .cx-pilha i + i { box-shadow: inset 0 -1.5px 0 var(--card); }
-.cx-abc em { font-style: normal; font-size: 10.5px; line-height: 1.25; font-variant-numeric: tabular-nums; color: color-mix(in srgb, var(--cor) 70%, var(--txt)); font-weight: 700; } .cx-abc em u { text-decoration: none; color: color-mix(in srgb, var(--ela) 75%, var(--txt)); }
+/* v0.57: a parte da Alice é a mesma barra continuando por trás da sua, num tom mais claro; hachurado = previsto */
+.cx-card, .cx-det { --ela: color-mix(in srgb, var(--cor) 38%, var(--card)); }
+.cx-abt { position: relative; }
+.cx-abc .cx-abt i.eu, .cx-abc .cx-abt i.ela { position: absolute; left: 0; right: 0; bottom: 0; border-radius: 6px 6px 0 0; animation: asSobe .7s cubic-bezier(.3, 1.2, .4, 1) both; animation-delay: var(--d, 0ms);
+  background: repeating-linear-gradient(-45deg, color-mix(in srgb, var(--cor) 60%, var(--card)) 0 4px, color-mix(in srgb, var(--cor) 30%, var(--card)) 4px 8px); }
+.cx-abc .cx-abt i.eu.feito { background: var(--cor); }
+.cx-abc .cx-abt i.ela { background: repeating-linear-gradient(-45deg, var(--ela) 0 4px, color-mix(in srgb, var(--ela) 45%, var(--card)) 4px 8px); }
+.cx-abc .cx-abt i.ela.feito { background: var(--ela); }
+.cx-nota { margin: 6px 0 0; font-size: 12px; }
 .cx-leg { display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: 12px; color: var(--sub); margin: 0 0 8px; } .cx-leg span { display: inline-flex; align-items: center; gap: 5px; } .cx-leg i { width: 12px; height: 12px; border-radius: 4px; display: inline-block; }
 .cx-leg i.eu { background: var(--cor); } .cx-leg i.ela { background: var(--ela); } .cx-leg i.prev { background: repeating-linear-gradient(-45deg, color-mix(in srgb, var(--txt) 35%, var(--card)) 0 3px, transparent 3px 6px); } .cx-leg i.tot { height: 3px; border-radius: 2px; background: var(--cor); }
 .cx-leg-g { margin: 6px 0 0; font-weight: 600; color: var(--txt); }
-@media (prefers-reduced-motion: reduce) { .cx-pilha { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .cx-abt i.eu, .cx-abt i.ela { animation: none; } }
 .cx-sd { font-size: 12.5px; color: var(--sub); } .cx-mais { background: var(--campo); border-radius: 10px; padding: 8px 12px; } .cx-mais summary { cursor: pointer; font-weight: 700; font-size: 13.5px; }
 .cx-esp { flex: 1; min-width: 6px; }
 .cx-k b { white-space: nowrap; }

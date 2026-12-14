@@ -71,3 +71,37 @@ test('mini gráfico do cartão: faixa da Alice em cima na conjunta, uma área na
   const b = Gr.spark(carregar(dados('')), carregar(dados('')).itens[0]);
   assert.doesNotMatch(b, /--ela/);
 });
+
+// v0.57: como nos dados do Davi: "Mesmo %", depósitos dela em caixinhasDela ("adiantado: ...") e sem a renda dela em Opções
+function dadosReais() {
+  const d = dados('Mesmo %'); d.cxOpcoes = {};
+  d.caixinhas[0].delaDesde = '2026-10';
+  d.caixinhasPct = [{ nome: 'Casa', mes: '2026-10', pct: 0.2 }, { nome: 'Casa', mes: '2027-01', pct: 0.25 }];
+  d.caixinhasDela = [{ caixinha: 'Casa', mes: '2026-11', valor: 1285.6, depositado: '2026-10-27', obs: 'adiantado: depositou em 27/10/2026' },
+    { caixinha: 'Casa', mes: '2026-12', valor: 1280, depositado: '2026-12-06', obs: 'adiantado: depositou em 06/12/2026' }];
+  return d;
+}
+test('dados reais: a parte da Alice aparece em dezembro e nos próximos meses (estimada sem a renda dela)', () => {
+  const S = carregar(dadosReais()), i = S.itens[0];
+  assert.equal(Math.round(i.delaMes[0]), 1280, 'dezembro tem o depósito dela');
+  assert.equal(i.delaMes[1], 0, 'sem a renda dela, o cálculo não projeta janeiro');
+  const DF = Gr.delaFutura(S, i);
+  assert.ok(DF.usou); assert.equal(DF.v[1], 1600, 'janeiro: 1280 ÷ 20% × 25% = 1600'); assert.ok(DF.est[1]);
+  const h = Gr.barrasAportes(C, S, i, Cx), nEla = (h.match(/<i class="ela[^"]*" style/g) || []).length;
+  assert.equal(nEla, 6, 'as 6 barras têm a parte dela');
+  assert.match(h, /Alice R\$ 1\.600,00 \(estimado\)/);
+  assert.match(h, /preencha a renda dela em Opções/);
+  // a barra dela é a total (por trás) e a sua vai na frente, mais baixa
+  const m = h.match(/<i class="ela feito" style="height:([\d.]+)%"><\/i><i class="eu feito" style="height:([\d.]+)%"/);
+  assert.ok(m && +m[1] > +m[2], 'em dezembro a dela sai por trás da sua: ' + (m && m.slice(1)));
+  const pts = Gr.pontosSaldo(C, S, i), fim = pts[pts.length - 1], hoje = pts.find((p) => p.hoje);
+  assert.ok(fim.ela > hoje.ela + 1000, 'o saldo projetado soma a parte estimada dela');
+  assert.ok(pts.every((p) => Math.abs(p.eu + p.ela - p.v) < 0.01));
+  assert.doesNotMatch(Gr.svgSaldo(C, i, pts, 400), /NaN|undefined/);
+});
+test('com a renda dela preenchida, vale o cálculo (sem estimativa)', () => {
+  const d = dadosReais(); d.cxOpcoes = { renda: '6400' };
+  const S = carregar(d), i = S.itens[0], DF = Gr.delaFutura(S, i);
+  assert.equal(DF.usou, false); assert.ok(i.delaMes[1] > 0);
+  assert.doesNotMatch(Gr.barrasAportes(C, S, i, Cx), /estimad/);
+});
