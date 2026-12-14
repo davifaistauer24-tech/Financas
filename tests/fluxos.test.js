@@ -67,3 +67,59 @@ test('fatura do mês: salvar depois de marcar tudo paga as compras e o desfazer 
   const S3 = Cartoes.carregar(dados, '2026-12-14');
   assert.equal(Cartoes.quitada(S3.compras[S3.idx.C000004]), false);
 });
+
+// ---------- item 36: cartões vêm da configuração ----------
+const Motor = src('engine.js');
+const Parcelas = src('parcelas.js');
+const NG = src('novogasto.js');
+function dadosCartoes(cfg) {
+  return {
+    versao: 1, faseProj: '', ganhos: [], acertos: [], planoCongelado: [], percentuais: [], entradas: { ajuste: {}, pago: {} }, cartoes: { pagamentos: [], alocacoes: [], conferencias: [] },
+    caixinhas: [], caixinhasPct: [], caixinhasSaldo: [],
+    renda: [{ data: '2026-11-05', desc: 'Salário', valor: 4000, situacao: 'Real', pctInvestir: 0.1 }],
+    gastos: [
+      { data: '2026-11-06', desc: 'Mercado', valor: 100, forma: 'Cartão Azul', precisava: 'Sim' },
+      { data: '2026-11-07', desc: 'Farmácia', valor: 40, forma: 'Cartão Verde', precisava: 'Sim' },
+      { data: '2026-11-08', desc: 'Lanche', valor: 25, forma: 'Cartão Roxo', precisava: 'Não' },
+      { data: '2026-11-09', desc: 'Feira', valor: 30, forma: 'PIX', precisava: 'Sim' },
+    ],
+    cartoesCfg: cfg,
+  };
+}
+test('painel mensal: um valor por cartão (porCartao) e a fatura soma todos', () => {
+  const R = Motor.calcular(dadosCartoes({ cartoes: ['Azul', 'Verde', 'Roxo'], debito: [] }), '2026-12-14');
+  const l = R.painel.find((x) => x.mes === '2026-11');
+  assert.deepEqual(l.porCartao, { Azul: 100, Verde: 40, Roxo: 25 });
+  assert.equal(l.faturaEsperada, 165);
+  assert.equal(l.cartaoBTG + l.cartaoNubank, 165, 'campos antigos continuam (compatibilidade)');
+});
+test('painel mensal: com BTG e Nubank o resultado é o mesmo de antes', () => {
+  const d = dadosCartoes(undefined);
+  d.gastos = [{ data: '2026-11-06', desc: 'A', valor: 70, forma: 'Cartão BTG', precisava: 'Sim' }, { data: '2026-11-07', desc: 'B', valor: 30, forma: 'Cartão Nubank', precisava: 'Sim' }];
+  const l = Motor.calcular(d, '2026-12-14').painel.find((x) => x.mes === '2026-11');
+  assert.equal(l.porCartao.BTG, l.cartaoBTG);
+  assert.equal(l.porCartao.Nubank, l.cartaoNubank);
+});
+test('trocar cartão das parcelas usa os cartões configurados', () => {
+  const d = { gastos: [{ data: '2026-12-01', desc: 'TV (1/2)', valor: 100, forma: 'Cartão Azul' }, { data: '2027-01-01', desc: 'TV (2/2)', valor: 100, forma: 'Cartão Azul' }], cartoesCfg: { cartoes: ['Azul', 'Verde', 'Roxo'], debito: [] } };
+  const ids = [0, 1].map((i) => d.gastos[i]);
+  const ds = Parcelas.cartaoDestino(d, { ids: [], cod: '' }) || null;
+  assert.equal(ds, null, 'sem parcelas não há destino');
+  // grupo pelas linhas: usa a mesma busca do app (lista de IDs vinda de Cartoes.parcelas)
+  Cartoes.atribuirIDs(d);
+  const P = Cartoes.parcelas(Cartoes.carregar(d, '2026-12-14'))[0];
+  const dest = Parcelas.cartaoDestino(d, P);
+  assert.equal(dest.novo, 'Cartão Verde');
+  assert.deepEqual(dest.outros, ['Cartão Verde', 'Cartão Roxo']);
+  const r = Parcelas.trocarCartao(d, P, 'Cartão Roxo');
+  assert.equal(r.ok, true);
+  assert.ok(ids.every((g) => g.forma === 'Cartão Roxo'));
+  const dois = { gastos: [{ data: '2026-12-01', desc: 'TV (1/2)', valor: 100, forma: 'Cartão Nubank' }, { data: '2027-01-01', desc: 'TV (2/2)', valor: 100, forma: 'Cartão Nubank' }] };
+  Cartoes.atribuirIDs(dois);
+  assert.equal(Parcelas.cartaoDestino(dois, Cartoes.parcelas(Cartoes.carregar(dois, '2026-12-14'))[0]).novo, 'Cartão BTG');
+});
+test('novo gasto: formas padrão vêm da configuração padrão dos cartões', () => {
+  assert.deepEqual(NG.FORMAS, Cartoes.formas({}));
+  const app = ler('app.js');
+  assert.ok(!/'BTG'|'Cartão BTG'|'Cartão Nubank'|\['BTG'|<th>BTG<\/th>/.test(app), 'app.js sem BTG/Nubank fixos');
+});

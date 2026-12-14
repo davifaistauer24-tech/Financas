@@ -83,14 +83,19 @@
     return { ok: true, qtd: pl.alvo.length, de: pl.de, ate: pl.ate, soma: pl.soma, pago, desconto: r2(pl.soma - pago) };
   }
 
-  // ----- Trocar cartão (BTG <-> Nubank): todas as parcelas, inclusive as já pagas
-  function cartaoDestino(dados, ids) {
+  // ----- Trocar cartão: todas as parcelas, inclusive as já pagas. Destino = o escolhido ou o próximo cartão configurado
+  // (item 36: com os dois cartões padrão continua sendo um ↔ outro). outros = os cartões para onde dá para mover.
+  const cartoesCfg = (dados) => { const C = typeof module !== 'undefined' && module.exports ? require('./cartoes.js') : root.Cartoes; return C.config(dados).cartoes; };
+  function cartaoDestino(dados, ids, destino) {
     const l = linhas(dados, ids); if (!l.length) return null;
-    const atual = String(dados.gastos[l[0]].forma || '').trim();
-    return { atual, novo: /nubank/i.test(atual) ? 'Cartão BTG' : 'Cartão Nubank', n: l.length };
+    const atual = String(dados.gastos[l[0]].forma || '').trim(), nomeAt = atual.replace(/^cartão\s+/i, '').toLowerCase();
+    const cs = cartoesCfg(dados), i = cs.findIndex((c) => c.toLowerCase() === nomeAt);
+    const outros = cs.filter((c) => c.toLowerCase() !== nomeAt).map((c) => 'Cartão ' + c);
+    const novo = destino || (outros.length ? 'Cartão ' + (i >= 0 ? cs[(i + 1) % cs.length] : cs.find((c) => c.toLowerCase() !== nomeAt)) : '');
+    return novo ? { atual, novo, n: l.length, outros } : null;
   }
-  function trocarCartao(dados, ids) {
-    const d = cartaoDestino(dados, ids); if (!d) return { erro: 'Nenhuma parcela encontrada.' };
+  function trocarCartao(dados, ids, destino) {
+    const d = cartaoDestino(dados, ids, destino); if (!d) return { erro: 'Nenhuma parcela encontrada ou não há outro cartão configurado.' };
     linhas(dados, ids).forEach((i) => { dados.gastos[i].forma = d.novo; });
     return { ok: true, ...d };
   }

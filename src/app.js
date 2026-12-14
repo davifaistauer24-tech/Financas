@@ -12,8 +12,8 @@
   const GRAF = [['grupos', 'Grupos'], ['fluxo', 'Fluxo'], ['calor', 'Calor'], ['proj', '12 meses'], ['parcelas', 'Parcelas'], ['plano', 'Plano futuro'], ['carteira', 'Carteira'], ['saude', 'Saúde'], ['marcos', 'Marcos'], ['mc', 'Monte Carlo'], ['risco', 'Risco']];
   const GRAF_K = GRAF.map((x) => x[0]);
   const MESES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
-  const FORMAS = ['PIX', 'Cartão BTG', 'Cartão Nubank', 'Dinheiro', 'Assinatura', 'Reserva', 'Investimento'];
-  const formasEd = (atual) => { try { const f = Cartoes.formas(E.dados), ex = ['Assinatura', 'Reserva', 'Investimento']; const l = f.concat(ex); if (atual && !l.includes(atual)) l.push(atual); return l; } catch (e) { return FORMAS; } };
+  // formas de pagamento vêm dos cartões e contas configurados (Cartoes.formas); item 36: sem BTG/Nubank fixos aqui
+  const formasEd = (atual) => { let f; try { f = Cartoes.formas(E.dados); } catch (e) { f = ['PIX', 'Dinheiro']; } const l = f.concat(['Assinatura', 'Reserva', 'Investimento']); if (atual && !l.includes(atual)) l.push(atual); return l; };
 
   // ---------- formatação ----------
   const nf0 = new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 0 });
@@ -36,7 +36,7 @@
   const E = {
     dados: null, res: null, hoje: hojeISO(), mes: null, aba: 'painel', lista: 'gastos', filtro: 'tudo', busca: '',
     supa: null, usuario: null, baseRemota: null, pendente: false, statusSync: 'só neste aparelho',
-    ct: { aba: 'BTG', sel: {}, app: {}, conta: '', msg: '' }, dir: (() => { try { const d = localStorage.getItem(CHAVE_DIR), d2 = localStorage.getItem(CHAVE_DIR2); return GRAF_K.includes(d) ? d : GRAF_K.includes(d2) ? d2 : 'grupos'; } catch (e) { return 'grupos'; } })(),
+    ct: { aba: '', sel: {}, app: {}, conta: '', msg: '' }, dir: (() => { try { const d = localStorage.getItem(CHAVE_DIR), d2 = localStorage.getItem(CHAVE_DIR2); return GRAF_K.includes(d) ? d : GRAF_K.includes(d2) ? d2 : 'grupos'; } catch (e) { return 'grupos'; } })(),
   };
 
   function dadosVazios() {
@@ -676,7 +676,7 @@
       L.push(['fatura ' + MESES[+mesHoje.slice(5) - 1].slice(0, 3), brl(fat)]);
       const pago = rs.reduce((s2, [, r]) => s2 + r.pago, 0);
       h += kpi('Cartões', ab >= 0.005 ? brl(ab) : 'Em dia', L, ab >= 0.005, 'cartoes', 'Em aberto = compras no cartão ainda não pagas.' + (partes.length ? ' ' + partes.join('; ') + '.' : '') + ' Toque para pagar e conferir.', fat > 0.5 ? { v: pago / fat, t: 'pago ' + brl(pago) + ' da fatura' } : null);
-    } else if (lp) h += kpi('Fatura', brl(lp.faturaEsperada), [['BTG', brl(lp.cartaoBTG)]], false, 'cartoes', '');
+    } else if (lp) h += kpi('Fatura', brl(lp.faturaEsperada), cartoesDoPainel().map((c) => [c, brl(valorCartao(lp, c))]).filter((x, i) => i < 3), false, 'cartoes', '');
     h += cartaoProjecao();
     h += '</div>';
     // gráficos lado a lado
@@ -1076,10 +1076,10 @@
     const chip = (tp, n) => { const forma = (tp === 'cartao' ? 'Cartão ' : 'Débito ') + n, trava = usa(forma); return `<span class="ct-chip">${esc(n)}${trava ? `<small data-tip="Tem lançamentos: não pode remover">🔒</small>` : `<button data-ctcfg="rm:${tp}:${esc(n)}" aria-label="Remover ${esc(n)}">×</button>`}</span>`; };
     return `<div class="ct-cfg"><div class="ct-cg"><b>Cartões de crédito</b><div class="ct-chips">${cf.cartoes.map((n) => chip('cartao', n)).join('')}</div><div class="ct-add"><input id="ctNovoCartao" placeholder="Novo cartão (ex.: Inter)"><button class="btn peq" data-ctcfg="add:cartao">Adicionar</button></div></div>
       <div class="ct-cg"><b>Conta / débito</b><div class="ct-chips">${cf.debito.map((n) => chip('debito', n)).join('') || '<small class="det">nenhum</small>'}</div><div class="ct-add"><input id="ctNovoDebito" placeholder="Nova conta (ex.: Nubank)"><button class="btn peq" data-ctcfg="add:debito">Adicionar</button></div></div>
-      <small class="det">Aparecem como forma de pagamento na nova despesa, na edição e nas caixinhas. Painel mensal e fatura somam só BTG e Nubank por enquanto.</small></div>`;
+      <small class="det">Aparecem como forma de pagamento na nova despesa, na edição e nas caixinhas, e cada cartão ganha a sua coluna no Painel mensal.</small></div>`;
   }
   function telaCartoes() {
-    if (!E.ct.aba || E.ct.aba === '#Parcelas') E.ct.aba = 'BTG';                // v0.61: Parcelas virou tela própria (Planejar › Compromissos)
+    if (!E.ct.aba || E.ct.aba === '#Parcelas') E.ct.aba = seguro(() => Cartoes.config(E.dados).cartoes[0], '');   // v0.61: Parcelas virou tela própria; item 36: abre no 1º cartão configurado
     const { S, card, L } = estadoCt();
     const nc = E.res.naConta();
     let h = `<div class="painel ct-topo"><div class="cab"><div><h2>Conta corrente${info('Digite o saldo que o app do banco mostra: a conferência sai enquanto você digita.')}</h2></div><button class="ct-eng${E.ct.cfg ? ' on' : ''}" data-ctcfg="abre" aria-label="Personalizar cartões" data-tip="Personalizar cartões">⚙</button></div>`;
@@ -1204,9 +1204,14 @@
     if (!p) { E.ct.msg = 'Escolha uma compra na lista.'; render(); return; }
     const fim = (r, txt) => { if (r.erro) { alert(r.erro); return; } E.ct.msg = txt; E.ct.chave = null; mudou(); };
     if (a === 'tro') {
-      const d = Parcelas.cartaoDestino(E.dados, p);
-      if (!d || !(await Pergunta.confirmar('Mover para o ' + d.novo + '?', 'As ' + d.n + ' parcelas (inclusive as já pagas) saem do ' + d.atual + '.', 'Mover parcelas', 'Voltar'))) return;
-      const r = Parcelas.trocarCartao(E.dados, p); fim(r, 'Parcelas movidas para ' + r.novo + '.');
+      let d = Parcelas.cartaoDestino(E.dados, p);
+      if (!d) { E.ct.msg = 'Não há outro cartão configurado para mover as parcelas.'; render(); return; }
+      if (d.outros.length > 1) {                     // mais de dois cartões: pergunta para qual
+        const para = await Pergunta.escolher({ titulo: 'Mover as ' + d.n + ' parcelas para qual cartão?', texto: 'Inclusive as já pagas. Hoje estão no ' + d.atual + '.', fechar: '', botoes: d.outros.map((c) => ({ v: c, t: c })).concat([{ v: '', t: 'Voltar' }]) });
+        if (!para) return;
+        d = Parcelas.cartaoDestino(E.dados, p, para);
+      } else if (!(await Pergunta.confirmar('Mover para o ' + d.novo + '?', 'As ' + d.n + ' parcelas (inclusive as já pagas) saem do ' + d.atual + '.', 'Mover parcelas', 'Voltar'))) return;
+      const r = Parcelas.trocarCartao(E.dados, p, d.novo); fim(r, 'Parcelas movidas para ' + r.novo + '.');
     } else if (a === 'can') {
       const c = Parcelas.futurasCancelar(E.dados, p, E.hoje);
       if (!c.fut.length) { E.ct.msg = 'Não há parcelas depois deste mês.'; render(); return; }
@@ -1357,10 +1362,17 @@
   function telaLancamentos() { return TelaExtrato.html(ctxVirada()); }
 
   // ---------- Mensal ----------
+  // item 36 · uma coluna por cartão configurado (e por cartão que aparece nos lançamentos), em vez de BTG e Nubank fixos
+  function cartoesDoPainel() {
+    const l = seguro(() => Cartoes.config(E.dados).cartoes, []).slice(), tem = (n) => l.some((x) => x.toLowerCase() === n.toLowerCase());
+    (E.res ? E.res.painel : []).forEach((p) => Object.keys(p.porCartao || {}).forEach((n) => { if (!tem(n)) l.push(n); }));
+    return l;
+  }
+  const valorCartao = (l, n) => (l.porCartao ? Object.keys(l.porCartao).reduce((s, k) => s + (k.toLowerCase() === n.toLowerCase() ? l.porCartao[k] : 0), 0) : /nubank/i.test(n) ? l.cartaoNubank : l.cartaoBTG);
   function telaMensal() {
-    const R = E.res, mesHoje = E.hoje.slice(0, 7);
+    const R = E.res, mesHoje = E.hoje.slice(0, 7), CC = cartoesDoPainel();
     // v0.62 · no celular a tabela de 15 colunas vira uma lista de meses (renda, consumo, sobra); o resto abre ao tocar no mês. No computador fica a tabela.
-    let h = `<div class="painel"><h2>Cascata mês a mês</h2><div class="det" style="margin-bottom:6px">Toque em Ajuste para editar.${R.cartoes ? ' O Pago vem do painel Cartões e conta.' : ' Toque em Pago para editar.'}</div><div class="mm-lista">@@MMLISTA@@</div><div class="rolar mm-tab"><table><tr><th>Mês</th><th>Renda</th><th>Separado</th><th>Saldo ant.</th><th>Ajuste ✎</th><th>Disponível</th><th>Consumo</th><th>Arrasto</th><th>Sobra</th><th>Assin.</th><th>BTG</th><th>Nubank</th><th>Pago ✎</th><th>Fatura</th><th>Para consumo</th></tr>`;
+    let h = `<div class="painel"><h2>Cascata mês a mês</h2><div class="det" style="margin-bottom:6px">Toque em Ajuste para editar.${R.cartoes ? ' O Pago vem do painel Cartões e conta.' : ' Toque em Pago para editar.'}</div><div class="mm-lista">@@MMLISTA@@</div><div class="rolar mm-tab"><table><tr><th>Mês</th><th>Renda</th><th>Separado</th><th>Saldo ant.</th><th>Ajuste ✎</th><th>Disponível</th><th>Consumo</th><th>Arrasto</th><th>Sobra</th><th>Assin.</th>${CC.map((c) => `<th>${esc(c)}</th>`).join('')}<th>Pago ✎</th><th>Fatura</th><th>Para consumo</th></tr>`;
     const fpm = E.fPainel || '', iniF = fpm === 'futuro' ? mesHoje : fpm === '3m' ? Motor.somaMes(mesHoje, -3) : fpm === '6m' ? Motor.somaMes(mesHoje, -6) : fpm === 'ano' ? mesHoje.slice(0, 4) + '-01' : '';
     h = h.replace('<h2>Cascata mês a mês</h2>', '<h2>Cascata mês a mês</h2><div class="filtros">' + [['', 'Tudo'], ['ano', 'Desde jan'], ['6m', '6m atrás'], ['3m', '3m atrás'], ['futuro', 'Daqui em diante']].map(([k, t]) => `<button class="${fpm === k ? 'ativo' : ''}" data-pmf="${k || 'tudo'}">${t}</button>`).join('') + '</div>');
     let ml = '';
@@ -1368,11 +1380,11 @@
       const cls = l.mes === mesHoje ? 'atual' : l.mes > mesHoje ? 'futuro' : '';
       const ajB = `<button class="lk" data-ajuste="${l.mes}">${l.ajuste !== null ? brl2(l.ajuste) : 'pôr'}</button>`, pgV = l.pago !== null ? brl2(l.pago) : '·';
       ml += `<details class="mm-m ${cls}"${l.mes === mesHoje ? ' open' : ''}><summary><b>${mesCurto(l.mes)}</b><span><small>renda</small>${brl(l.renda)}</span><span><small>consumo</small>${brl(l.consumo)}</span><span class="${l.sobra < 0 ? 'ruim' : 'bom'}"><small>sobra</small>${brl(l.sobra)}</span></summary>
-        <div class="mm-det">${[['Separado', brl(l.separado)], [l.temPrevisto ? 'Saldo anterior (previsto)' : 'Saldo anterior', brl(l.saldoAnterior)], ['Ajuste', ajB], ...(Math.abs(l.outrasEntradas || 0) >= 0.005 ? [['Outras entradas', brl(l.outrasEntradas)]] : []), ['Disponível', brl(l.disponivel)], ['Arrasto', l.arrasto ? brl(l.arrasto) : '·'], ['Assinaturas', brl(l.assinaturas)], ['Cartão BTG', brl(l.cartaoBTG)], ['Cartão Nubank', brl(l.cartaoNubank)], ['Pago', R.cartoes ? pgV : `<button class="lk" data-pago="${l.mes}">${l.pago !== null ? pgV : 'pôr'}</button>`], [l.faturaEsperada < -0.005 ? 'Fatura paga adiantada' : 'Fatura esperada', brl(l.faturaEsperada)], ['Para consumo', brl(l.paraConsumo)]].map(([k, v]) => `<div><span>${k}</span><b>${v}</b></div>`).join('')}</div></details>`;
+        <div class="mm-det">${[['Separado', brl(l.separado)], [l.temPrevisto ? 'Saldo anterior (previsto)' : 'Saldo anterior', brl(l.saldoAnterior)], ['Ajuste', ajB], ...(Math.abs(l.outrasEntradas || 0) >= 0.005 ? [['Outras entradas', brl(l.outrasEntradas)]] : []), ['Disponível', brl(l.disponivel)], ['Arrasto', l.arrasto ? brl(l.arrasto) : '·'], ['Assinaturas', brl(l.assinaturas)], ...CC.map((c) => ['Cartão ' + esc(c), brl(valorCartao(l, c))]), ['Pago', R.cartoes ? pgV : `<button class="lk" data-pago="${l.mes}">${l.pago !== null ? pgV : 'pôr'}</button>`], [l.faturaEsperada < -0.005 ? 'Fatura paga adiantada' : 'Fatura esperada', brl(l.faturaEsperada)], ['Para consumo', brl(l.paraConsumo)]].map(([k, v]) => `<div><span>${k}</span><b>${v}</b></div>`).join('')}</div></details>`;
       h += `<tr class="${cls}"><td>${mesCurto(l.mes)}</td><td>${brl(l.renda)}</td><td>${brl(l.separado)}</td><td${l.temPrevisto ? ` title="previsto: sobra de ${mesCurto(l.mesAnterior)} menos o resto previsto do consumo (${brl(l.restante)})"` : ''}>${brl(l.saldoAnterior)}${l.temPrevisto ? '*' : ''}</td>
         <td class="clicavel" data-ajuste="${l.mes}" style="cursor:pointer;text-decoration:underline dotted">${l.ajuste !== null ? brl2(l.ajuste) : '·'}</td>
         <td${Math.abs(l.outrasEntradas || 0) >= 0.005 ? ` title="inclui ${brl(l.outrasEntradas)} de outras entradas"` : ''}>${brl(l.disponivel)}</td><td>${brl(l.consumo)}</td><td>${l.arrasto ? brl(l.arrasto) : '·'}</td><td class="${l.sobra < 0 ? 'ruim' : ''}">${brl(l.sobra)}</td>
-        <td>${brl(l.assinaturas)}</td><td>${brl(l.cartaoBTG)}</td><td>${brl(l.cartaoNubank)}</td>
+        <td>${brl(l.assinaturas)}</td>${CC.map((c) => `<td>${brl(valorCartao(l, c))}</td>`).join('')}
         ${R.cartoes ? `<td title="Vem do painel Cartões e conta">${l.pago !== null ? brl2(l.pago) : '·'}</td>` : `<td class="clicavel" data-pago="${l.mes}" style="cursor:pointer;text-decoration:underline dotted">${l.pago !== null ? brl2(l.pago) : '·'}</td>`}
         <td${l.faturaEsperada < -0.005 ? ' title="fatura paga adiantada (assinaturas futuras já pagas)"' : ''}>${brl(l.faturaEsperada)}</td><td>${brl(l.paraConsumo)}</td></tr>`;
     });

@@ -251,7 +251,7 @@
     const naFaturaAteHoje = (d) => (mesDe(d) === mesHoje ? d <= hoje : true);
 
     const obrig = {}, fila = {}, resultados = [];
-    const cartaoBTG = {}, cartaoNu = {}, assinatura = {};
+    const cartaoBTG = {}, cartaoNu = {}, assinatura = {}, cartaoPor = {};   // cartaoPor[nome do cartão][mês]: a coluna de cada cartão configurado (item 36)
     let somaEntrada = 0, nEntrada = 0;
     const linha = (mes, desc, valor, prec, forma, data, origem) => resultados.push({ mes, desc, valor, prec, forma, data, origem });
 
@@ -262,7 +262,11 @@
       const ehNu = forma.toLowerCase().includes('nubank');
       if (forma.slice(0, 6).toLowerCase() === 'cartão') forma = 'Cartão';
       const ch = b.mes;
-      if (forma === 'Cartão' && (naFaturaAteHoje(b.data) || ehParcela(b.desc))) add(ehNu ? cartaoNu : cartaoBTG, ch, b.valor);
+      if (forma === 'Cartão' && (naFaturaAteHoje(b.data) || ehParcela(b.desc))) {
+        add(ehNu ? cartaoNu : cartaoBTG, ch, b.valor);
+        const nomeC = String(b.forma).slice(7).trim() || '?';
+        add(cartaoPor[nomeC] = cartaoPor[nomeC] || {}, ch, b.valor);
+      }
       const tipo = tipoMovimento(forma, b.valor);
       if (tipo !== 'Consumo') {
         add(obrig, ch, b.valor);
@@ -381,6 +385,7 @@
         disponivel: r2(disp), consumo: r2(gs), arrasto: r2(val(transbordo, k)), sobra: r2(disp - gs),
         assinaturas: r2(val(assinatura, k)), cartaoBTG: r2(val(cartaoBTG, k)), cartaoNubank: r2(val(cartaoNu, k)),
         pago: k in pago ? pago[k] : null, ganhos: gn,
+        porCartao: Object.keys(cartaoPor).reduce((o, c) => { if (k in cartaoPor[c]) o[c] = r2(cartaoPor[c][k]); return o; }, {}),
         paraConsumo: r2(disp - val(transbordo, k) - val(parcMes, k)),
       };
       linhaP.faturaEsperada = r2(linhaP.assinaturas + linhaP.cartaoBTG + linhaP.cartaoNubank - (linhaP.pago || 0));

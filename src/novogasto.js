@@ -11,7 +11,8 @@
 
   const T = { VISTA: 'À vista', PARC: 'Parcelado no cartão', REEMB: 'Reembolso recebido', DIVIDIDO: 'Dividido (me devem uma parte)', DEVO: 'Alguém pagou por mim (devo)', GANHO: 'Entrada (ganhei)' };
   const PREF_CX = 'Da caixinha: ';
-  const FORMAS = ['Cartão BTG', 'Cartão Nubank', 'PIX', 'Dinheiro'];
+  // padrão = os cartões padrão da configuração; a tela troca pelos cartões configurados (Cartoes.formas)
+  const FORMAS = (() => { try { const C = no ? require('./cartoes.js') : root.Cartoes; return C.config({}).cartoes.map((c) => 'Cartão ' + c).concat(['PIX', 'Dinheiro']); } catch (e) { return ['PIX', 'Dinheiro']; } })();
   const PESO = 0.8, PESO_GRUPO = 0.9, PCT_GRUPO = 0.75, SEM_GRUPO = 'Sem grupo';
 
   const norm = (s) => String(s || '').trim().toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
@@ -168,7 +169,7 @@
     if (!f.prec && tipo !== T.GANHO) return erro('Escolha Essencial ou Escolha (ou Investimento, em Mais opções).');
     if (cx && tipo !== T.VISTA) return erro('Pago com caixinha: só para compra à vista.');
     if ((tipo === T.REEMB || cx || acerto) && inv) return erro('Reembolso, compra da caixinha e acertos não são investimento: responda Sim ou Não.');
-    if (tipo === T.PARC && !String(f.forma).startsWith('Cartão')) return erro('Compra parcelada: escolha Cartão BTG ou Cartão Nubank.');
+    if (tipo === T.PARC && !String(f.forma).startsWith('Cartão')) return erro('Compra parcelada: escolha um cartão de crédito.');
     let valor = lerValor(f.valor);
     if (!isFinite(valor)) return erro('Valor inválido.', 'valor');
     valor = r2(valor);
