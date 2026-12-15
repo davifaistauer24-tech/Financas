@@ -46,6 +46,7 @@
     const nTot = new Map(), sgTot = new Map(), sgVez = new Map();
     const dsTot = new Map(), dsVez = new Map(), dsNome = new Map(), dsGrupo = new Map(), dsNat = new Map();
     const fxQ = [0, 0, 0, 0], fxV = [0, 0, 0, 0];
+    const compras = [];   // v0.80: cada compra (valor, faixa, grupo, descrição, mês) para as bolinhas da tela
     let total = 0, qtd = 0, semQ = 0, pendQ = 0, pendV = 0, semV = 0;
     res.base.g.forEach((b) => {
       if (!b.ok || b.status === 2) return;
@@ -62,7 +63,7 @@
       soma(dsTot, ch, valor); soma(dsVez, ch, 1); dsNome.set(ch, sd); dsGrupo.set(ch, grupo);
       if (!dsNat.has(ch)) dsNat.set(ch, nat); else if (dsNat.get(ch) !== nat) dsNat.set(ch, 'Vários');
       if (grupo === 'Sem grupo') { semQ++; semV += valor; soma(sgTot, sd, valor); soma(sgVez, sd, 1); }
-      if (valor > 0) { const f = valor <= 30 ? 0 : valor <= 100 ? 1 : valor <= 300 ? 2 : 3; fxQ[f]++; fxV[f] += valor; }
+      if (valor > 0) { const f = valor <= 30 ? 0 : valor <= 100 ? 1 : valor <= 300 ? 2 : 3; fxQ[f]++; fxV[f] += valor; compras.push({ v: valor, f, g: grupo, d: sd, m: b.data || mes }); }
     });
 
     // por grupo
@@ -104,7 +105,7 @@
     return { mesIni, mesFim, mesMeio, nMeses, total, qtd, pendQ, pendV, semQ, semV,
       kpis: { mediaMes: safeDiv(total, nMeses), essencialMes: safeDiv(get(nTot, NAT.ESSENCIAL), nMeses), escolhaMes: safeDiv(get(nTot, NAT.ESCOLHA), nMeses) },
       // v0.69: as faixas contam só as compras (valores positivos); reembolsos = o que separa a base delas do total líquido
-      grupos, nTopG, pareto, nCorteD: nCorte, nDesc: dsTot.size, naturezas, faixas, faixasBase: somaFx, reembolsos: Math.max(0, somaFx - total), semGrupo,
+      grupos, nTopG, pareto, nCorteD: nCorte, nDesc: dsTot.size, naturezas, faixas, compras, faixasBase: somaFx, reembolsos: Math.max(0, somaFx - total), semGrupo,
       planoRealizado: planoRealizado(dados, res, hoje), carro: carro(dados, res, hoje) };
   }
 

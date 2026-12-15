@@ -1058,11 +1058,11 @@
       const q = pos[i], l = Math.min(q.a, q.b), w = Math.abs(q.b - q.a), cor = x.k === 'tot' ? (x.v < 0 ? 'var(--ruim)' : 'var(--acento)') : x.k === 'in' ? 'var(--bom)' : 'color-mix(in srgb, var(--ruim) 62%, var(--card))';
       const tip = `<strong>${esc(x.n)}</strong> ${x.k === 'tot' ? '' : x.v >= 0 ? '+' : '−'}${brl(Math.abs(x.v)).replace('−', '')}${lp.renda > 0 ? ' · ' + Math.round(Math.abs(x.v) / lp.renda * 100) + '% da renda' : ''}${x.k === 'tot' ? '' : '<br>saldo depois: ' + brl(q.fim)}`;
       const topo = Math.max(q.a, q.b);
-      return `<div class="cs-c ${x.k}${i === nEnt ? ' ini' : ''}" style="--i:${i}" data-tip="${esc(tip)}"><div class="cs-t"><b class="cs-z" style="bottom:${P(0)}%"></b>${i < passos.length - 1 ? `<u style="bottom:${P(q.fim)}%"></u>` : ''}<i style="bottom:${P(l)}%;height:${Math.max(0.8, w / amp * 100).toFixed(2)}%;background:${cor}"></i><em class="${x.v < 0 && x.k === 'tot' ? 'ruim' : ''}" style="bottom:calc(${P(topo)}% + 3px)">${x.k === 'tot' ? '' : x.v >= 0 ? '+' : ''}${cur(x.v)}</em></div><span class="cs-n">${esc(x.c)}</span></div>`;
+      return `<div class="cs-c ${x.k}${i === nEnt ? ' ini' : ''}" style="--i:${i}" data-v="${Math.round(x.v)}" data-k="${x.k}" data-n="${esc(x.c)}" data-tip="${esc(tip)}"><div class="cs-t"><b class="cs-z" style="bottom:${P(0)}%"></b>${i < passos.length - 1 ? `<u style="bottom:${P(q.fim)}%"></u>` : ''}<i style="bottom:${P(l)}%;height:${Math.max(0.8, w / amp * 100).toFixed(2)}%;background:${cor}"></i><em class="${x.v < 0 && x.k === 'tot' ? 'ruim' : ''}" style="bottom:calc(${P(topo)}% + 3px)">${x.k === 'tot' ? '' : x.v >= 0 ? '+' : ''}${cur(x.v)}</em></div><span class="cs-n">${esc(x.c)}</span></div>`;
     }).join('');
     const dias = new Date(+lp.mes.slice(0, 4), +lp.mes.slice(5), 0).getDate(), pd = lp.paraConsumo > 0 ? lp.paraConsumo / dias : 0;
     return `<div class="painel cs"><div class="cab"><div><h2>Cascata de ${nomeM}</h2><div class="sub">o que entra, depois o que sai</div></div><span class="pil ${lp.sobra < 0 ? 'ruim' : 'bom'}"><b>${brl(lp.sobra)}</b>${lp.sobra < 0 ? 'faltando' : 'sobrando'}</span></div>
-      <div class="cs-cols">${cols}</div>
+      <div class="cs-cols mi-cs" data-mi="cs">${cols}</div>
       <div class="cs-ms"><div><small>Para consumo</small><b>${brl(Math.max(0, lp.paraConsumo))}</b></div><div><small>Por dia</small><b>${brl(pd)}</b></div><div><small>Sobra da renda</small><b>${lp.renda > 0 ? pct(lp.sobra / lp.renda) : '—'}</b></div></div></div>`;
   }
   // Consumo do mês por grupo, com a mesma regra dos grupos do Fluxo: sem parcelas e sem pago por caixinha; o arrasto

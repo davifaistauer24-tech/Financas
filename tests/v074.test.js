@@ -1,4 +1,4 @@
-// v0.74 · textos cortados: Fluxo do celular em três partes empilhadas, sem rótulo cortado nem encavalado.
+// v0.74 · textos cortados: Fluxo do celular sem rótulo cortado nem encavalado (v0.80: num desenho só, com o cano).
 // Rodar: node --test tests/
 'use strict';
 const test = require('node:test');
@@ -35,8 +35,14 @@ for (const W of [330, 360, 412]) {
       }
       // nenhum nome comum fica cortado a 360px ou mais
       if (W >= 360) L.rotulos.forEach((r) => assert.equal(r.nome, r.titulo));
-      // as faixas saem do bloco da esquerda e chegam no da direita, sem cruzar o rótulo
-      L.faixas.forEach((f) => { assert.equal(f.x1, L.nW); assert.equal(f.x2, L.xB); assert.ok(L.xL > L.xB + L.nW); });
+      // v0.80: um desenho só. Cada entrada chega ao cano, cada destino sai dele (o aberto segue no cano) e cada item do
+      // aberto sai do cano dele; as faixas ficam entre o cano e os blocos, sem cruzar a coluna dos rótulos
+      L.faixas.forEach((f) => { assert.ok(f.x1 >= 0 && f.x1 <= L.Tm + 0.01); assert.equal(f.x2, L.xB); assert.ok(L.xL > L.xB + L.nW); assert.ok(f.d && f.dc); });
+      assert.equal(L.faixas.filter((f) => f.k === 'e').length, F.fontes.length, 'toda entrada chega ao cano');
+      assert.equal(L.faixas.filter((f) => f.k === 'c1').length, F.destinos.length - 1, 'todo destino sai do cano, menos o aberto');
+      assert.ok(L.tronco.length === 2, 'o cano liga as três partes');
+      // os títulos ao lado do cano não encostam nos rótulos
+      L.titulos.filter((t) => t.x > 0).forEach((t) => cx.forEach((c, i) => assert.ok(t.y + 4 <= c.y1 || t.y - 13 >= c.y2 || L.rotulos[i].segue, `título ${t.t} encosta em ${L.rotulos[i].nome}`)));
     });
   }
 }

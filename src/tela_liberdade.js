@@ -48,6 +48,9 @@
     if (ic > 0) sv += `<circle class="pv-pop" cx="${X(ic).toFixed(1)}" cy="${Y(L.meta).toFixed(1)}" r="6" fill="var(--card)" stroke="var(--bom)" stroke-width="3"/><text class="pv-pop" x="${(X(ic) - 9).toFixed(1)}" y="${(Y(L.meta) + 18).toFixed(1)}" text-anchor="end" font-size="12" font-weight="800" fill="var(--bom)">${S[ic].ano}</text>`;
     sv += `<circle class="pv-pop" cx="${X(0).toFixed(1)}" cy="${Y(S[0].base).toFixed(1)}" r="5" fill="var(--acento)"/>`;
     alvo.innerHTML = svgBase(W, H, sv, 'Projeção do patrimônio');
+    // v0.80 · 10. puxar a ponta da curva: dados para a bolinha da ponta (MicroApp)
+    const sv0 = alvo.firstElementChild;
+    if (sv0) { sv0.setAttribute('data-mi', 'pc'); sv0.setAttribute('data-j', JSON.stringify({ x: S.map((x, i) => +X(i).toFixed(1)), b: S.map((x) => Math.round(x.base)), a: S.map((x) => x.ano), r: L.p.ret, ap: Math.round(L.aporte || 0), meta: Math.round(L.meta), t: g.t, h: g.h, mx: Math.round(mx), W, H })); }
     G.cursor({ alvo, W, H, x0: g.l, x1: W - g.r, T: g.t, B: g.b, idx: (xs) => Math.max(0, Math.min(xmax, Math.round((xs - g.l) / g.w * xmax))),
       info: (i) => { const x = S[i]; return { x: X(i), pts: [{ y: Y(x.base), cor: 'var(--acento)' }], html: `<strong>${x.ano}</strong><div>base ${Math.round(L.p.ret * 100)}%<b>${r0(x.base)}</b></div><div>faixa ±2 p.p.<b>${r0(x.pess)} a ${r0(x.otim)}</b></div><div>${x.base >= L.meta ? 'meta atingida' : 'falta'}<b>${x.base >= L.meta ? '✓' : r0(L.meta - x.base)}</b></div>`, }; } });
   }
@@ -83,9 +86,10 @@
     // v0.62 · os 100 cenários desenhados um a um (como no Hoje): na cor do destaque chega à meta, em vermelho não; P10, P50 e P90 por cima
     sv += `<g class="lb-mcc">${M.caminhos.map((c) => `<path class="mc-c ${c.bateu ? 'ok' : 'no'}" d="${G.suave(c.v.map((v, i) => [X(i), Y(v)]))}"/>`).join('')}</g>`;
     [[1, 'P10', 1.6, '5 4', .9], [5, 'P90', 1.6, '5 4', .9]].forEach(([k, nm, w, da, op]) => {
-      sv += `<path d="${G.suave(B.map((x, i) => [X(i), Y(x.p[k])]))}" fill="none" stroke="var(--txt)" stroke-width="${w}" ${da ? `stroke-dasharray="${da}"` : ''} opacity="${op}" stroke-linecap="round"/><text x="${(W - g.r + 3).toFixed(1)}" y="${(Y(B[n].p[k]) + 3).toFixed(1)}" font-size="11" fill="var(--txt)">${nm}</text>`; });
-    sv += `<path ${draw(0)} d="${G.suave(B.map((x, i) => [X(i), Y(x.p[3])]))}" fill="none" stroke="var(--txt)" stroke-width="2.6" stroke-linecap="round"/><text x="${(W - g.r + 3).toFixed(1)}" y="${(Y(B[n].p[3]) + 3).toFixed(1)}" font-size="11" font-weight="700" fill="var(--txt)">P50</text>`;
+      sv += `<g class="mc-lq"><path d="${G.suave(B.map((x, i) => [X(i), Y(x.p[k])]))}" fill="none" stroke="var(--txt)" stroke-width="${w}" ${da ? `stroke-dasharray="${da}"` : ''} opacity="${op}" stroke-linecap="round"/><text x="${(W - g.r + 3).toFixed(1)}" y="${(Y(B[n].p[k]) + 3).toFixed(1)}" font-size="11" fill="var(--txt)">${nm}</text></g>`; });
+    sv += `<g class="mc-lq"><path d="${G.faixa(B.map((x, i) => [X(i), Y(x.p[5])]), B.map((x, i) => [X(i), Y(x.p[1])]))}" fill="var(--acento)" opacity=".1"/><path ${draw(0)} d="${G.suave(B.map((x, i) => [X(i), Y(x.p[3])]))}" fill="none" stroke="var(--txt)" stroke-width="2.6" stroke-linecap="round"/><text x="${(W - g.r + 3).toFixed(1)}" y="${(Y(B[n].p[3]) + 3).toFixed(1)}" font-size="11" font-weight="700" fill="var(--txt)">P50</text></g>`;
     alvo.innerHTML = svgBase(W, H, sv, 'Monte Carlo da meta');
+    if (alvo.firstElementChild) { alvo.firstElementChild.setAttribute('data-mi', 'mc'); alvo.firstElementChild.setAttribute('data-ano', String(M.ano0 + M.anos)); }
     G.cursor({ alvo, W, H, x0: g.l, x1: W - g.r, T: g.t, B: g.b, idx: (xs) => Math.max(0, Math.min(n, Math.round((xs - g.l) / g.w * n))),
       info: (i) => { const x = B[i]; return { x: X(i), pts: [1, 2, 3, 4, 5].map((k) => ({ y: Y(x.p[k]), cor: k === 3 ? 'var(--txt)' : 'var(--acento)' })), html: `<strong>${M.ano0 + Math.floor(i / 4)}</strong><div>mediana<b>${r0(x.p[3])}</b></div><div>P10<b>${r0(x.p[1])}</b></div><div>P25<b>${r0(x.p[2])}</b></div><div>P75<b>${r0(x.p[4])}</b></div><div>P90<b>${r0(x.p[5])}</b></div>` }; } });
     const ch = document.querySelector('.lb-mc'); if (ch) ch.innerHTML = `<b>${Math.round(M.chega * 100)}%</b> dos ${M.nSim} cenários chegam à meta até ${M.ano0 + M.anos}${M.anoMed ? ' · mediana em ' + M.anoMed : ''} · cada linha fina é um cenário; as vermelhas não chegam`;

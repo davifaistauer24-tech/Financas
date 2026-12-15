@@ -49,25 +49,25 @@
     // falta pagar = parcelas dos próximos meses + o que ainda não foi pago da parcela deste mês (o mesmo número em todo o app)
     const falta = Ct().faltaParcelas(S);
     const nm = (k) => C.MESES[+k.slice(5) - 1].slice(0, 3);
-    let g = `<div class="pc-grade" style="--n:${N}"><i class="pc-hoje" style="grid-column:2;grid-row:1 / ${L.length + 3}"></i><span class="pc-cab pc-nome"></span>`;
+    let g = `<div class="pc-grade" style="--n:${N}" data-mi="pa" data-n="${N}" data-tela="${E.aba === 'parcelas' ? 1 : 0}"><i class="pc-hoje" style="grid-column:2;grid-row:1 / ${L.length + 3}"></i><span class="pc-cab pc-nome"></span>`;
     meses.forEach((k, j) => { g += `<span class="pc-cab${j === 0 ? ' atual' : ''}" style="grid-column:${j + 2};grid-row:1">${k.slice(5) === '01' || j === 0 ? `<small>${k.slice(0, 4)}</small>` : ''}${nm(k)}</span>`; });
     g += `<span class="pc-cab pc-fim" style="grid-row:1;grid-column:${N + 2}"></span>`;
     L.forEach((o, r) => {
       const row = r + 2, p = o.p, ult = meses.indexOf(o.fim), pri = o.cel.findIndex((c) => c);
-      g += `<span class="pc-nome" style="grid-row:${row}"><b>${esc(p.nome)}</b><small>${C.brl(p.valor)}/mês · ${esc(p.card)}</small></span>`;
+      g += `<span class="pc-nome" style="grid-row:${row}" data-r="${r}" data-ch="${esc(p.cod || p.ids[0])}" data-nome="${esc(p.nome)}"><b>${esc(p.nome)}</b><small>${C.brl(p.valor)}/mês · ${esc(p.card)}</small></span>`;
       const ultL = ult >= 0 ? ult : N - 1;
       if (pri >= 0 && ultL > pri) g += `<i class="pc-linha" style="grid-column:${pri + 2} / ${ultL + 3};grid-row:${row};--r:${r}"></i>`;
       o.cel.forEach((c, j) => {
         if (!c) return;
         const ehUlt = j === ult, tip = `<strong>${esc(p.nome)}</strong><div>${nm(meses[j])}/${meses[j].slice(2, 4)}${c.n ? ' · parcela ' + c.n + (c.t ? '/' + c.t : '') : ''}<b>${rs2(c.v)}</b></div>${ehUlt ? '<div class="gx-s">última parcela</div>' : ''}`;
-        g += `<span class="pc-p${ehUlt ? ' ult' : ''}" data-tip="${esc(tip)}" style="grid-column:${j + 2};grid-row:${row};--j:${j};--r:${r}">${c.n || ''}</span>`;
+        g += `<span class="pc-p${ehUlt ? ' ult' : ''}" data-tip="${esc(tip)}" data-r="${r}" data-j="${j}" data-v="${c.v.toFixed(2)}" style="grid-column:${j + 2};grid-row:${row};--j:${j};--r:${r}">${c.n || ''}</span>`;
       });
       const acaba = o.fim === mh ? '<b class="dest">acaba este mês</b>' : `<b>acaba ${nm(o.fim)}/${o.fim.slice(2, 4)}</b><small>${p.faltam} ${p.faltam === 1 ? 'parcela falta' : 'parcelas faltam'}</small>`;
       g += `<span class="pc-fim" style="grid-row:${row};grid-column:${N + 2}">${acaba}</span>`;
     });
     const rt = L.length + 2;
     g += `<span class="pc-tot pc-nome" style="grid-row:${rt}">Total no mês</span>`;
-    tot.forEach((v, j) => { g += `<span class="pc-tot" style="grid-column:${j + 2};grid-row:${rt}">${v > 0.005 ? nf0.format(Math.round(v)) : '–'}</span>`; });
+    tot.forEach((v, j) => { g += `<span class="pc-tot" data-j="${j}" data-v="${v.toFixed(2)}" style="grid-column:${j + 2};grid-row:${rt}">${v > 0.005 ? nf0.format(Math.round(v)) : '–'}</span>`; });
     g += '</div>';
     return `<div class="ex-cab"><div><h2>Parcelas ${info(C, 'Cada linha é uma compra parcelada; cada bolinha, uma parcela com o número dela. A cor cheia é a última. O total de baixo soma o que cai em cada mês.')}</h2><div class="sub">próximos ${N} meses · este mês ${C.brl(tot[0])}</div></div><div class="ex-num"><b>${C.brl(falta)}</b><small>falta pagar</small></div></div><div class="pc-rol">${g}</div>
       ${E.aba === 'parcelas' ? '' : '<p class="det" style="margin-top:6px"><a href="#" data-ir="parcelas">Antecipar, trocar de cartão ou cancelar</a></p>'}`;
@@ -211,17 +211,17 @@
     g += `<defs><clipPath id="mcRev2"><rect class="gx-rev" x="0" y="0" width="${W}" height="${H}"/></clipPath></defs><g clip-path="url(#mcRev2)">`;
     // faixa 10–90 bem suave atrás
     const bd = M.bandas, up = bd.map((x) => [px(x.t), py(x.p[5])]), lo = bd.map((x) => [px(x.t), py(x.p[1])]);
-    g += `<path d="${Gf_.faixa(up, lo)}" fill="var(--acento)" opacity=".08"/>`;
+    g += `<path class="mc-lq" d="${Gf_.faixa(up, lo)}" fill="var(--acento)" opacity=".08"/>`;
     M.caminhos.forEach((c, k) => {
       const pts = c.v.map((v, i) => [px(i * 3), py(v)]), d = Gf_.suave(pts);
       g += `<g class="mc-g" data-k="${k}"><path class="mc-c ${c.bateu ? 'ok' : 'no'}" d="${d}"/><path class="mc-hit" d="${d}"/></g>`;
     });
     g += `<path d="M${l} ${py(M.meta).toFixed(1)}H${W - r}" stroke="var(--ref)" stroke-width="2" stroke-dasharray="7 5"/>`;
-    g += `<path d="${Gf_.suave(bd.map((x) => [px(x.t), py(x.p[3])]))}" fill="none" stroke="var(--txt)" stroke-width="2.4" opacity=".6" stroke-linecap="round"/>`;
+    g += `<path class="mc-lq" d="${Gf_.suave(bd.map((x) => [px(x.t), py(x.p[3])]))}" fill="none" stroke="var(--txt)" stroke-width="2.4" opacity=".6" stroke-linecap="round"/>`;
     if (nH) { const hp = M.hist.map((h, i) => [px(t0 + i), py(h.pat)]); hp.push([px(0), py(bd[0].p[3])]); g += `<path d="${Gf_.suave(hp)}" fill="none" stroke="var(--txt)" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round"/>`; }
     g += '</g>';
     g += `<text x="${l + 6}" y="${(py(M.meta) - 6).toFixed(1)}" font-size="11" style="fill:var(--sub);font-weight:700">meta ${kmil(M.meta)}</text>`;
-    alvo.innerHTML = `<svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="Monte Carlo da meta" style="display:block;overflow:visible;cursor:crosshair">${g}</svg>`;
+    alvo.innerHTML = `<svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="Monte Carlo da meta" data-mi="mc" data-ano="${M.ano0 + M.anos}" style="display:block;overflow:visible;cursor:crosshair">${g}</svg>`;
     alvo._cen = null; alvo.addEventListener('pointerover', (ev) => { const t = ev.target.closest ? ev.target.closest('.mc-g') : null; alvo._cen = t ? +t.dataset.k : null; });
     const mesDe = (i) => { const k = Mo().somaMes(C.E.hoje.slice(0, 7), i); return C.MESES[+k.slice(5) - 1].slice(0, 3) + '/' + k.slice(2, 4); };
     Gf_.cursor({ alvo, W, H, x0: l, x1: W - r, T: t, B: b, idx: (xs) => Math.max(t0, Math.min(m, Math.round(t0 + (xs - l) / (W - l - r) * (m - t0)))),
