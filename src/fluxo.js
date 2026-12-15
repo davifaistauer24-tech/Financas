@@ -293,7 +293,66 @@
     return { titulo, linhas: l.slice(0, 8), mais: l.length > 8 ? { n: l.length - 8, v: l.slice(8).reduce((s, x) => s + x[1], 0) } : null, total: l.reduce((s, x) => s + x[1], 0) };
   }
 
-  const api = { calcular, layout, layoutLargo, dicaDe, maiores, abertura };
+  // v0.74 · Layout do celular (largura < 520): as 4 colunas com rótulos em cima dos blocos não cabem num celular
+  // (nomes cortados, rótulos encavalados nas faixas). Aqui o fluxo vira três partes empilhadas, todas com o rótulo
+  // inteiro ao lado do bloco, numa faixa de altura própria (nunca encosta no vizinho):
+  //  1. "De onde veio": lista das entradas (nome à esquerda, valor e % à direita);
+  //  2. "Para onde foi": o total à esquerda escorrendo para cada destino, rótulo de 2 linhas à direita;
+  //  3. "Dentro de X": o destino escolhido (sem escolha, o Livre p/ o mês) aberto nos itens dele.
+  // Os números são os mesmos do calcular(): só muda o desenho. medir(texto, px, negrito) devolve a largura do texto
+  // (no navegador, um canvas com a fonte do app); sem ela, uma estimativa folgada.
+  function layoutCel(F, W, abrir, medir) {
+    const nW = 12, ROW = 32, G4 = 6, LIN = 22, d0 = F.destinos[0];
+    const larg = medir || ((t, px, b) => String(t).length * px * (b ? 0.62 : 0.58));
+    const xB = Math.round(Math.max(96, Math.min(150, W * 0.33))), xL = xB + nW + 8, wL = W - xL;
+    const caber = (t, px, b, w) => { t = String(t); if (larg(t, px, b) <= w) return t; let n = t.length; while (n > 1 && larg(t.slice(0, n) + '…', px, b) > w) n--; return t.slice(0, n) + '…'; };
+    const out = { cel: true, nW, xB, xL, W, titulos: [], lista: [], blocos: [], faixas: [], rotulos: [], aberto: '', caber };
+    let y = 0;
+    // 1. entradas
+    const fontes = F.fontes.filter((x) => x.v >= 0.5);
+    out.titulos.push({ y: y + 14, t: 'De onde veio', forte: true, v: F.total }); y += 24;
+    fontes.forEach((f) => { out.lista.push({ ...f, y, cy: y + LIN / 2 }); y += LIN; });
+    y += 18;
+    // 2 e 3: um bloco à esquerda escorrendo para linhas à direita, cada uma com o rótulo ao lado
+    const coluna = (orig, itens, alt, tipo) => {
+      const tot = itens.reduce((a, x) => a + x.v, 0); if (!(tot > 0.005)) return;
+      const sc = alt / tot;
+      const rows = itens.map((x) => { const h = Math.max(x.livre ? 5 : 2.5, x.v * sc); return { ...x, h, slot: Math.max(h + 4, ROW) }; });
+      const altB = rows.reduce((a, r) => a + r.slot, 0) + (rows.length - 1) * G4, hA = tot * sc;
+      const yA = y + Math.max(0, (altB - hA) / 2);
+      out.blocos.push({ x: 0, y: yA, h: hA, cor: orig.cor, chave: orig.chave, nome: orig.nome, k: tipo + '|' + orig.nome });
+      let yy = y, off = 0;
+      rows.forEach((r) => {
+        const by = yy + (r.slot - r.h) / 2, cy = yy + r.slot / 2;
+        out.blocos.push({ x: xB, y: by, h: r.h, cor: r.cor, chave: r.chave, nome: r.an || orig.nome, sub: r.nome, k: tipo + '|' + orig.nome + '|' + r.nome });
+        out.faixas.push({ de: r.de, nome: r.fnome, cor: r.cor, x1: nW, y1: yA + off, x2: xB, y2: by + (r.h - r.v * sc) / 2, h: r.v * sc, dn: r.dn, gn: r.gn || '', k: tipo });
+        const p = r.base > 0 ? r.v / r.base * 100 : 0, pct = r.base > 0 ? ' · ' + (p > 0 && p < 1 ? '<1' : Math.round(p)) + '%' : '';
+        out.rotulos.push({ x: xL, cy, nome: caber(r.nome, 12, true, wL), titulo: r.nome, valor: r.v, pct, an: r.an ? r.chave + ':' + r.an : '', livre: !!r.livre, forte: !!r.forte, k: tipo + '|' + orig.nome + '|' + r.nome });
+        off += r.v * sc; yy += r.slot + G4;
+      });
+      y = Math.max(yy - G4, yA + hA);
+    };
+    const dest = F.destinos.filter((x) => x.v >= 0.5);
+    const dAb = (abrir && dest.find((x) => x.nome === abrir)) || d0;
+    out.titulos.push({ y: y + 14, t: 'Para onde foi', forte: true }); y += 26;
+    coluna({ nome: 'Dinheiro do mês', cor: 'dest', chave: 'm' }, dest.map((d) => ({ nome: d.nome, v: d.v, cor: d.cor, chave: 'd', an: d.nome, de: 'd', fnome: d.nome, dn: d.nome, base: F.total, forte: !!abrir && d.nome === dAb.nome })),
+      Math.max(150, Math.min(260, dest.length * 26)), 'c1');
+    y += 28;
+    // 3. destino aberto: o Livre abre nos grupos (como no computador); os outros, nos itens deles
+    let itens = [];
+    if (dAb.nome === d0.nome) itens = (F.grupos || []).filter((g) => g.v >= 0.5).map((g) => ({ nome: g.nome, v: g.v, livre: !!g.livre, cor: g.livre ? 'livre' : 'consumo', chave: 'g', an: g.nome, de: 'g', fnome: g.nome, dn: d0.nome, gn: g.nome, base: g.livre ? 0 : d0.v }));
+    else itens = abertura(F, dAb.nome, dAb.v, 6).filter((x) => x.v >= 0.5).map((x) => ({ nome: x.nome, v: x.v, cor: dAb.cor, chave: 'd', an: '', de: 'd', fnome: dAb.nome, dn: dAb.nome, gn: x.nome, base: dAb.v }));
+    const soma = itens.reduce((a, x) => a + x.v, 0);
+    out.aberto = abrir ? dAb.nome : '';
+    out.titulos.push({ y: y + 14, t: 'Dentro de ' + dAb.nome, forte: true, v: dAb.v });
+    out.titulos.push({ y: y + 31, t: abrir ? 'Toque de novo no destino para voltar ao Livre.' : 'Toque num destino acima para abrir os itens dele.' }); y += 44;
+    if (itens.length && Math.abs(soma - dAb.v) <= 0.5) coluna({ nome: dAb.nome, cor: dAb.cor, chave: 'd' }, itens, Math.max(120, Math.min(240, itens.length * 24)), 'c2:' + dAb.nome);
+    else { out.titulos.push({ y: y + 12, t: 'Sem itens para abrir neste destino.' }); y += 20; }
+    out.H = Math.ceil(y + 6);
+    return out;
+  }
+
+  const api = { calcular, layout, layoutLargo, layoutCel, dicaDe, maiores, abertura };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.Fluxo = api;
 })(typeof window !== 'undefined' ? window : globalThis);

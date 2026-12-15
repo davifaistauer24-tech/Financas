@@ -2,7 +2,7 @@
 (function (root) {
   'use strict';
   const nf = new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 0 });
-  const rs = (v) => (v < 0 ? '−R$ ' : 'R$ ') + nf.format(Math.abs(Math.round(v)));
+  const rs = (v) => (v < 0 ? '−R$\u00a0' : 'R$\u00a0') + nf.format(Math.abs(Math.round(v)));   // v0.74: espaço que não quebra (o valor não parte no meio)
   const st = { vis: 'acum' };
   const C0 = (m) => String(m || '').replace(/^(\d{4})-(\d{2})$/, (x, a, b) => b + '/' + a.slice(2));
   // ---------- painel "Projeção" do Hoje: 3 visões, gráfico interativo na largura real ----------
@@ -17,7 +17,7 @@
     const T = P.tabela, u = T[T.length - 1], neg = T.filter((l) => l.sobraP50 < 0).length;
     const kp = (r, v, d, cls) => `<div class="pv-k"><span class="rot">${r}</span><b class="${cls || ''}">${v}</b><small>${d}</small></div>`;
     const info = P.bt ? ` data-tip="${C.esc('Teste no passado: erro médio ' + rs(P.bt.mae) + ' (o ingênuo erraria ' + rs(P.bt.maeIngenuo) + '); ' + Math.round(P.bt.dentro * 100) + '% dos pontos caíram dentro da faixa.')}"` : '';
-    return `<div class="ex-cab"><div><h2>Próximos 12 meses</h2></div><div class="ex-vis">${[['acum', 'Acumulado'], ['mensal', 'Sobra por mês'], ['compr', 'Compromissos']].map(([k, t]) => `<button class="${st.vis === k ? 'ativo' : ''}" data-pj="${k}">${t}</button>`).join('')}</div></div>
+    return `<div class="ex-cab"><div><h2>Próximos 12 meses</h2></div><div class="ex-vis">${[['acum', 'Acumulado'], ['mensal', '<span class="lg">Sobra por mês</span><span class="ct">Por mês</span>'], ['compr', 'Compromissos']].map(([k, t]) => `<button class="${st.vis === k ? 'ativo' : ''}" data-pj="${k}">${t}</button>`).join('')}</div></div>
       <div class="pj12-kpis">${kp('Em ' + m3(u.mes), rs(u.acuP50), 'faixa ' + rs(u.acuP10) + ' a ' + rs(u.acuP90), u.acuP50 < 0 ? 'ruim' : 'ok')}${kp('Sobra mediana', rs(T.reduce((a, l) => a + l.sobraP50, 0) / T.length) + '/mês', neg ? neg + (neg === 1 ? ' mês no vermelho' : ' meses no vermelho') : 'nenhum mês no vermelho', neg ? 'ruim' : '')}${P.podeP25 > 0 ? kp('Pode gastar a mais', rs(P.podeP25), 'ou ' + rs(P.podeMes) + ' por mês') : ''}</div>
       ${P.tipicoMeses ? `<p class="sh-nota">Consumo do dia a dia: típico ${rs(P.consumoMediana)}/mês (média dos cenários ${rs(P.consumoMedia)}), a partir de ${C.esc(P.tipicoMeses)}.</p>` : ''}
       <div class="pv-g pj12-g" data-pjg${info}></div><div class="legenda pv-leg">${st.vis === 'compr' ? COR.map((c) => `<span><i class="lg-l" style="background:${c[2]};height:8px"></i>${c[1]}</span>`).join('') + '<span><i class="lg-l" style="background:var(--txt)"></i>renda</span>' : '<span><i class="lg-l" style="background:var(--acento)"></i>mediana</span><span><i class="lg-l" style="background:var(--acento);opacity:.3;height:8px"></i>faixa provável (P10 a P90)</span>'}</div>

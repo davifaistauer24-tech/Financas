@@ -417,6 +417,29 @@
   const origem = () => (E.veioDe && E.veioDe.para === E.aba ? E.veioDe.de : '');
   function nomeVoltar() { const v = origem() || voltarPara(); return TITULOS[v] || 'Voltar'; }
   // troca de tela sempre começa do topo, sem a rolagem suave do html (senão a tela nova anima no meio da lista e sobe depois)
+  // ---------- seletor de gráficos do Hoje (v0.74): fica preso logo abaixo do topo e mostra quando dá para rolar ----------
+  const graficoPainel = () => document.querySelector('.g-dir > .painel');
+  const alturaTopo = () => { const tp = document.querySelector('header.topo'); return tp ? tp.offsetHeight : 60; };
+  function manterGrafico(alvo) {
+    const pn = graficoPainel(); if (!pn) return;
+    const dy = pn.getBoundingClientRect().top - alvo; if (Math.abs(dy) < 1) return;
+    const h = document.documentElement, b = h.style.scrollBehavior; h.style.scrollBehavior = 'auto'; window.scrollBy(0, dy); h.style.scrollBehavior = b;
+  }
+  // classes ro-e/ro-d: há botões escondidos à esquerda/direita (o CSS esmaece a borda desse lado)
+  function marcarRolagem(el) {
+    if (!el || !el.classList) return;
+    const mais = el.scrollWidth > el.clientWidth + 2;
+    el.classList.toggle('ro-e', mais && el.scrollLeft > 2);
+    el.classList.toggle('ro-d', mais && el.scrollLeft + el.clientWidth < el.scrollWidth - 2);
+  }
+  function prepararSeletor(root) {
+    const tp = root.querySelector('header.topo'); if (tp) document.documentElement.style.setProperty('--topo-h', tp.offsetHeight + 'px');
+    root.querySelectorAll('.seg-graf').forEach((g) => {
+      const a = g.querySelector('.ativo');
+      if (a && g.scrollWidth > g.clientWidth) { const ga = g.getBoundingClientRect(), r = a.getBoundingClientRect(); if (r.right > ga.right - 24) g.scrollLeft += r.right - ga.right + 40; else if (r.left < ga.left + 24) g.scrollLeft -= ga.left - r.left + 40; }
+      marcarRolagem(g);
+    });
+  }
   function rolarTopo() { const h = document.documentElement, b = h.style.scrollBehavior; h.style.scrollBehavior = 'auto'; window.scrollTo(0, 0); h.style.scrollBehavior = b; }
 
   // ---------- grupos das seções (hubs) ----------
@@ -550,7 +573,7 @@
     fecharPop();
     const root = $('#app');
     // barras de abas roláveis (celular) guardam a posição: trocar de gráfico não leva a barra de volta ao início
-    const roladas = []; if (root) root.querySelectorAll('*').forEach((el) => { if (el.scrollLeft > 0 && el.scrollWidth > el.clientWidth && typeof el.className === 'string' && el.className) { const mesmos = [...root.getElementsByClassName(el.className)].filter((q) => q.className === el.className); roladas.push([el.className, mesmos.indexOf(el), el.scrollLeft]); } });
+    const roladas = [], cln = (c) => c.replace(/\s*\bro-[ed]\b/g, ''); if (root) root.querySelectorAll('*').forEach((el) => { if (el.scrollLeft > 0 && el.scrollWidth > el.clientWidth && typeof el.className === 'string' && el.className) { const c = cln(el.className), mesmos = [...root.getElementsByClassName(c)].filter((q) => cln(q.className) === c); roladas.push([c, mesmos.indexOf(el), el.scrollLeft]); } });
     if (!E.mes) E.mes = E.hoje.slice(0, 7);
     const trocou = ultimaAba !== null && ultimaAba !== E.aba;
     if (E.aba !== ultimaAba && !voltando) {
@@ -607,6 +630,7 @@
       <main class="principal${anim}${fluir ? ' fluir' : ''}">${corpo}</main>${avisoTxt ? `<div class="toast" id="fecharAviso" role="status">${esc(avisoTxt)}</div>` : toastDesf()}<div class="sync rodape-sync" id="sync">${esc(E.statusSync)}${E.res ? ' · hoje ' + dataBR(E.hoje) : ''}</div></div></div>`;
     if (!trocou) roladas.forEach(([cl, ix, sl]) => { const q = [...root.getElementsByClassName(cl)].filter((e) => e.className === cl)[ix]; if (q) q.scrollLeft = sl; });
     $('#abas').innerHTML = barraBaixo(sec);
+    prepararSeletor(root);
     if (E.aba === 'painel' && E.res) { desenharRitmo(); Explorar.depois(ctxVirada()); if (E.animarHero) { if (ehCel()) contarHero(); E.animarHero = false; } }
   }
   function renderSync() { const s = $('#sync'); if (s) s.textContent = E.statusSync + (E.res ? ' · hoje ' + dataBR(E.hoje) : ''); const l = $('#syncLat'); if (l) l.textContent = E.statusSync; }
@@ -942,7 +966,12 @@
     const x = (d) => L + (W - L - Rr) * ((d - z0) / (z1 - z0)), y = (v) => T + (H - T - B) * (1 - (v - min) / (max - min));
     const serie = (f, a, b) => { const r = []; for (let d = a; d <= b; d++) r.push([x(d), y(f(d))]); return r; };
     const real = realD;
-    const ptsReal = serie(real, 0, diaFim), ptsLinha = serie((d) => (d === 0 ? 0 : m.linhaFase[d]), 0, n);
+    // v0.74: linha real alisada (sem os degraus de cada compra; começa em 0 e termina no gasto de hoje) e projeção que sai
+    // dela com a mesma inclinação e vai se juntando à projeção do motor, que continua terminando no mesmo valor
+    const sig = Math.max(1.5, Math.min(3, n / 10)), RA = Graf.alisar(Array.from({ length: diaFim + 1 }, (_, d) => real(d)), sig);
+    const projV = proj ? Graf.emendar(Array.from({ length: n - diaFim + 1 }, (_, i) => proj[diaFim + i]), Math.max(0, RA.fim), sig) : null;
+    const projD = (d) => projV[d - diaFim];
+    const ptsReal = RA.v.map((v, d) => [x(d), y(v)]), ptsLinha = serie((d) => (d === 0 ? 0 : m.linhaFase[d]), 0, n);
     const chave = E.mes + '|' + n + '|' + diaFim, anima = E.ritmoAnim !== chave; E.ritmoAnim = chave;
     let g = '';
     // grade e eixo de valores
@@ -959,13 +988,13 @@
     // cunha P10–P90: abre a partir do ponto de hoje até o fim do mês (como na planilha)
     if (proj && fx) {
       const cima = [], baixo = [];
-      for (let d = diaFim; d <= n; d++) { const f = n === diaFim ? 1 : (d - diaFim) / (n - diaFim); cima.push([x(d), y(Math.min(max, proj[d] + (fx.p90 - fx.fim) * f))]); baixo.push([x(d), y(Math.max(0, proj[d] - (fx.fim - fx.p10) * f))]); }
+      for (let d = diaFim; d <= n; d++) { const f = n === diaFim ? 1 : (d - diaFim) / (n - diaFim); cima.push([x(d), y(Math.min(max, projD(d) + (fx.p90 - fx.fim) * f))]); baixo.push([x(d), y(Math.max(0, projD(d) - (fx.fim - fx.p10) * f))]); }
       g += `<path d="${Graf.faixa(cima, baixo)}" fill="var(--burn)" fill-opacity=".14" stroke="none"/>`;
     }
     const dReal = Graf.suave(ptsReal);
     g += `<path d="${dReal} L${x(diaFim).toFixed(1)},${y(0).toFixed(1)} L${x(0).toFixed(1)},${y(0).toFixed(1)} Z" fill="url(#rtArea)" stroke="none"/>`;
     g += `<path d="${Graf.suave(ptsLinha)}" fill="none" stroke="var(--ref)" stroke-width="2.4" stroke-dasharray="7 6" stroke-linecap="round" stroke-linejoin="round"/>`;
-    if (proj) g += `<path d="${Graf.suave(serie((d) => proj[d], diaFim, n))}" fill="none" stroke="var(--burn)" stroke-width="3.6" stroke-dasharray="0.1 7.5" stroke-linecap="round" stroke-linejoin="round"/>`;
+    if (proj) g += `<path d="${Graf.suave(serie(projD, diaFim, n))}" fill="none" stroke="var(--burn)" stroke-width="3.6" stroke-dasharray="0.1 7.5" stroke-linecap="round" stroke-linejoin="round"/>`;
     g += `<path d="${dReal}" fill="none" stroke="var(--burn)" stroke-width="3.8" stroke-linejoin="round" stroke-linecap="round"/>`;
     g += '</g>';
     if (fx && !cel && noFim) g += `<path d="M${x(n) + 8} ${y(fx.p90).toFixed(1)} h5 V${y(fx.p10).toFixed(1)} h-5" stroke="var(--burn)" stroke-width="2" fill="none" opacity=".7" stroke-linecap="round" stroke-linejoin="round"/>`;
@@ -992,7 +1021,7 @@
     } else {
       // computador: rótulos em pílula, só sobre o gasto real (+ hoje e a linha de hoje); cada um procura um canto livre,
       // sem encostar em nenhuma curva nem em outro rótulo, e some se não houver espaço
-      const curvas = [ptsReal, ptsLinha].concat(proj ? [serie((d) => proj[d], diaFim, n)] : []), caixas = [];
+      const curvas = [ptsReal, ptsLinha].concat(proj ? [serie(projD, diaFim, n)] : []), caixas = [];
       const bateLinha = (b) => curvas.some((pts) => {
         for (let q = 1; q < pts.length; q++) {
           const [xa, ya] = pts[q - 1], [xb, yb] = pts[q]; if (xb < b.x0 - 2 || xa > b.x1 + 2) continue;
@@ -1034,14 +1063,14 @@
       info: (d) => {
         const pts = [], lin = [];
         const vL = d === 0 ? 0 : m.linhaFase[d];
-        if (d <= diaFim) { pts.push({ y: y(real(d)), cor: 'var(--burn)' }); lin.push(`<div><i style="background:var(--burn)"></i>gasto <b>${brl(real(d))}</b></div>`); }
-        if (proj && d >= diaFim) { pts.push({ y: y(proj[d]), cor: 'var(--burn)', r: 3.5 }); if (d > diaFim) lin.push(`<div><i style="background:var(--burn);opacity:.5"></i>projeção <b>${brl(proj[d])}</b></div>`); }
+        if (d <= diaFim) { pts.push({ y: y(RA.v[d]), cor: 'var(--burn)' }); lin.push(`<div><i style="background:var(--burn)"></i>gasto <b>${brl(real(d))}</b></div>`); }
+        if (proj && d >= diaFim) { pts.push({ y: y(projD(d)), cor: 'var(--burn)', r: 3.5 }); if (d > diaFim) lin.push(`<div><i style="background:var(--burn);opacity:.5"></i>projeção <b>${brl(projD(d))}</b></div>`); }
         pts.push({ y: y(vL), cor: 'var(--ref)', r: 3.5 }); lin.push(`<div><i style="background:var(--ref)"></i>linha <b>${brl(vL)}</b></div>`);
         if (d > 0 && d <= diaFim) { const dia = real(d) - real(d - 1); if (dia > 0.005) lin.push(`<div>no dia <b>${brl(dia)}</b></div>`); }
         if (d > 0 && d <= diaFim) { const fo = vL - real(d); lin.push(`<div class="fo ${fo < -0.5 ? 'ruim' : 'bom'}">${fo < -0.5 ? 'acima da linha' : 'folga'} <b>${brl(Math.abs(fo))}</b></div>`); }
         return { x: x(d), pts, html: `<strong>dia ${d}${d === diaFim && m.corrente ? ' · hoje' : ''}</strong>${lin.join('')}` };
       },
-      flutuante: { curvas: (d) => [d <= diaFim ? y(real(d)) : null, proj && d >= diaFim ? y(proj[d]) : null, y(d === 0 ? 0 : m.linhaFase[d])] },
+      flutuante: { curvas: (d) => [d <= diaFim ? y(RA.v[d]) : null, proj && d >= diaFim ? y(projD(d)) : null, y(d === 0 ? 0 : m.linhaFase[d])] },
       ocioso: m.corrente && diaFim > 0 ? (() => { const fo = m.linhaFase[diaFim] - real(diaFim); return `<strong>hoje · dia ${diaFim}</strong><div>gasto <b>${brl(real(diaFim))}</b></div><div>linha <b>${brl(m.linhaFase[diaFim])}</b></div><div class="fo ${fo < -0.5 ? 'ruim' : 'bom'}">${fo < -0.5 ? 'acima da linha' : 'folga hoje'} <b>${brl(Math.abs(fo))}</b></div>`; })() : null,
     });
     { const pd = alvo.onpointerdown, pl = alvo.onpointerleave, pc = alvo.onpointercancel;      // clicar para ler: esconde os rótulos
@@ -1948,7 +1977,11 @@
     if (t.dataset.ac) { ev.preventDefault(); if (TelaAcertos.acao(ctxVirada(), t.dataset.ac)) return; }
     if (t.dataset.es) { ev.preventDefault(); if (TelaEstrat.acao(ctxVirada(), t.dataset.es)) return; }
     if (t.dataset.dir) {
+      // v0.74: trocar de gráfico mantém a tela no gráfico (antes a rolagem ficava onde estava e um gráfico mais baixo
+      // deixava o orçamento no lugar dele): o cartão do gráfico volta para a mesma altura, ou logo abaixo do topo
+      const pn = graficoPainel(), y0 = pn ? pn.getBoundingClientRect().top : null, topoH = alturaTopo();
       E.dir = t.dataset.dir; try { localStorage.setItem(CHAVE_DIR, E.dir); } catch (e) { /* */ } render();
+      if (y0 !== null) manterGrafico(y0 < topoH ? topoH : y0);
       return;
     }
     if (t.dataset.irmes) { E.mes = t.dataset.irmes; if (E.aba !== 'painel' && E.aba !== 'lancamentos') E.aba = 'painel'; render(); return; }
@@ -2125,7 +2158,8 @@
   setTimeout(checarVersao, 3000);
   let tRes = null;
   Graf.dicaGlobal();
-  window.addEventListener('resize', () => { clearTimeout(tRes); tRes = setTimeout(() => { if (E.aba === 'painel' && E.res) { if (mesesOrcamento() !== E.orcN || ehCel() !== E.celAnt) render(); else { desenharRitmo(); Explorar.depois(ctxVirada()); } } }, 150); });
+  window.addEventListener('resize', () => { clearTimeout(tRes); tRes = setTimeout(() => { if (E.aba === 'painel' && E.res) { if (mesesOrcamento() !== E.orcN || ehCel() !== E.celAnt) render(); else { desenharRitmo(); Explorar.depois(ctxVirada()); prepararSeletor(document); } } }, 150); });
   window.addEventListener('scroll', () => { const p = document.getElementById('pop'); if (p && p.classList.contains('pop-dica')) fecharPop(); }, { passive: true });
+  document.addEventListener('scroll', (ev) => { const el = ev.target; if (el && el.classList && el.classList.contains('seg-graf')) marcarRolagem(el); }, { passive: true, capture: true });
   iniciarSupa().then(render).catch((e) => console.error(e));
 })();

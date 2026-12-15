@@ -786,6 +786,10 @@ h2 .info { vertical-align: 2px; }
 
 /* ---------- v0.18: painéis do Explorar ---------- */
 .ex-cab { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; margin-bottom: 10px; }
+/* v0.74 · título e seletor na mesma linha só quando cabem; senão o seletor desce e usa a largura do cartão, sem sair dele */
+.ex-cab { flex-wrap: wrap; } .ex-cab > div:first-child { flex: 1 1 160px; min-width: 0; } .ex-cab > .ex-vis { max-width: 100%; overflow-x: auto; scrollbar-width: none; } .ex-cab > .ex-vis::-webkit-scrollbar { display: none; }
+@media (max-width: 640px) { .ex-cab > .ex-vis { display: flex; flex: 1 1 100%; } .ex-cab > .ex-vis button { flex: 1 1 auto; padding-left: 8px; padding-right: 8px; } }
+.ex-vis button .ct { display: none; } @media (max-width: 640px) { .ex-vis button .lg { display: none; } .ex-vis button .ct { display: inline; } }
 .ex-cab h2 { margin: 0; } .ex-cab .sub { margin-top: 3px; }
 .ex-num { text-align: right; flex: none; } .ex-num b { display: block; font-size: var(--fs-xl); line-height: 1.1; letter-spacing: -.02em; } .ex-num small { color: var(--sub); font-size: var(--fs-xs); }
 .ex-chips { display: flex; flex-wrap: wrap; gap: 6px 10px; margin: 0 0 10px; font-size: var(--fs-xs); color: var(--sub); }
@@ -1721,14 +1725,16 @@ header.topo.com-voltar { background-color: var(--fundo); background-image: var(-
 .pq-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "nm step" "rs step"; gap: 0 10px; align-items: center; padding: 9px 12px; border-radius: var(--r-m); background: var(--campo); border: 1px solid var(--borda-campo); }
 .pq-row.inv { border-left: 4px solid var(--c-guard); } .pq-row:not(.inv) { border-left: 4px solid var(--c-cx); }
 .pq-row.mud { border-color: var(--acento); box-shadow: 0 0 0 2px color-mix(in srgb, var(--acento) 18%, transparent); }
-.pq-nm { grid-area: nm; min-width: 0; display: flex; align-items: baseline; gap: 8px; } .pq-nm b { font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.pq-nm small { font-size: var(--fs-xs); color: var(--sub); white-space: nowrap; } .pq-nm em { font-style: normal; font-weight: 700; } .pq-nm em.ok { color: var(--bom); } .pq-nm em.ruim { color: var(--ruim); }
+/* v0.74 · nome inteiro: quebra linha em vez de virar "I…"; a nota desce para a linha de baixo quando não cabe */
+.pq-nm { grid-area: nm; min-width: 0; display: flex; flex-wrap: wrap; align-items: baseline; gap: 1px 8px; } .pq-nm b { font-size: 14px; min-width: 0; max-width: 100%; overflow-wrap: anywhere; line-height: 1.25; }
+.pq-nm small { font-size: var(--fs-xs); color: var(--sub); } .pq-nm em { font-style: normal; font-weight: 700; } .pq-nm em.ok { color: var(--bom); } .pq-nm em.ruim { color: var(--ruim); }
 .pq-rs { grid-area: rs; font-size: 21px; font-weight: 800; letter-spacing: -.01em; font-variant-numeric: tabular-nums; line-height: 1.2; }
 .pq-row .pp-step { grid-area: step; } .pq-row .pp-step button { width: 40px; height: 40px; font-size: 20px; } .pq-row .pp-in { width: 54px; font-size: 19px; }
 .pq-soma { margin-top: 10px; font-size: var(--fs-s); color: var(--sub); text-align: right; } .pq-soma b { color: var(--txt); font-variant-numeric: tabular-nums; }
-.pq-leg { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 6px 14px; margin-top: 10px; font-size: var(--fs-s); }
-.pq-leg span { display: grid; grid-template-columns: 10px minmax(0, 1fr) auto 36px; gap: 6px; align-items: center; } .pq-leg i { width: 10px; height: 10px; border-radius: 3px; } .pq-leg i.sob { background: color-mix(in srgb, var(--bom) 40%, var(--card)); }
-.pq-leg b { font-variant-numeric: tabular-nums; text-align: right; } .pq-leg small { color: var(--sub); text-align: right; } .pq-leg .ruim b { color: var(--ruim); } .pq-leg .ok b { color: var(--bom); }
+/* v0.74 · legenda: cada item numa linha com nome (que pode quebrar), valor e %; colunas só quando cabem os três sem encostar */
+.pq-leg { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(230px, 100%), 1fr)); gap: 6px 18px; margin-top: 10px; font-size: var(--fs-s); }
+.pq-leg span { display: grid; grid-template-columns: 10px minmax(0, 1fr) auto 38px; gap: 8px; align-items: center; } .pq-leg em { font-style: normal; min-width: 0; overflow-wrap: anywhere; line-height: 1.25; } .pq-leg i { width: 10px; height: 10px; border-radius: 3px; } .pq-leg i.sob { background: color-mix(in srgb, var(--bom) 40%, var(--card)); }
+.pq-leg b { font-variant-numeric: tabular-nums; text-align: right; white-space: nowrap; } .pq-leg small { color: var(--sub); text-align: right; } .pq-leg .ruim b { color: var(--ruim); } .pq-leg .ok b { color: var(--bom); }
 .pq-12 { margin-top: 16px; }
 .pq-meses { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 6px; margin-top: 8px; }
 .pq-meses button { display: grid; gap: 1px; padding: 6px 4px; border-radius: var(--r-s); border: 1px solid var(--borda-campo); background: color-mix(in srgb, var(--bom) 10%, var(--campo)); color: var(--txt); font: inherit; cursor: pointer; text-align: center; }
@@ -1885,10 +1891,16 @@ nav.abas .nb { position: absolute; top: -2px; right: 8px; min-width: 17px; heigh
 .gp-80 { display: flex; align-items: center; gap: 8px; font-size: var(--fs-xs); font-weight: 700; color: var(--aviso); margin: -2px 0; }
 .gp-80::before, .gp-80::after { content: ''; border-top: 1.5px dashed var(--aviso); flex: 1; opacity: .8; } .gp-80::after { flex: 0 0 18px; }
 .seg-dir.seg-graf { flex-wrap: wrap; overflow: visible; margin: 0 0 12px; padding: 0; gap: 6px; }
+/* v0.74 · seletor de gráficos preso logo abaixo do topo enquanto o gráfico está na tela (fundo do cartão por baixo) */
+.g-dir .seg-dir.seg-graf { position: sticky; top: calc(var(--topo-h, 60px) - 8px); z-index: 6; background: var(--card); margin-top: -6px; padding-top: 6px; padding-bottom: 6px; }
 /* v0.69 · no celular os 11 gráficos ficam numa linha que rola de lado (sem quebrar em três linhas) */
 @media (max-width: 640px) {
   .seg-dir.seg-graf { flex-wrap: nowrap; overflow-x: auto; margin: 0 -16px 12px; padding: 0 16px 2px; }
   .seg-dir.seg-graf button { padding: 6px 13px; font-size: var(--fs-s); }
+  /* v0.74 · a borda do lado que ainda tem gráficos esmaece: mostra que a linha rola */
+  .seg-dir.seg-graf.ro-d { -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 48px), transparent); mask-image: linear-gradient(to right, #000 calc(100% - 48px), transparent); }
+  .seg-dir.seg-graf.ro-e { -webkit-mask-image: linear-gradient(to right, transparent, #000 36px); mask-image: linear-gradient(to right, transparent, #000 36px); }
+  .seg-dir.seg-graf.ro-e.ro-d { -webkit-mask-image: linear-gradient(to right, transparent, #000 36px, #000 calc(100% - 48px), transparent); mask-image: linear-gradient(to right, transparent, #000 36px, #000 calc(100% - 48px), transparent); }
 }
 /* v0.62 · nota do mês no Extrato */
 .ex-nota { margin: 0 0 10px; padding: 12px 14px; }
@@ -1956,6 +1968,9 @@ nav.abas .nb { position: absolute; top: -2px; right: 8px; min-width: 17px; heigh
 .cal8 .sem.top b, .cal8 .sem.top small { color: var(--txt); }
 .cal8 .sem.top b { font-weight: 800; }
 @media (max-width: 640px) { .cal8 .sem { padding-left: 3px; } .cal8 .sem b { font-size: 11px; } .cal8 .sem small { font-size: 11px; } .cal8 .sem-cab { font-size: var(--fs-xs); padding-left: 3px; } }
+/* v0.74 · calendário estreito (celular): sem o "R$" nos quadrados e "Sem." no cabeçalho, para os números caberem inteiros */
+.cal7 i.rs { font-style: normal; } .cal7 .dia b, .cal8 .sem b { white-space: nowrap; } .cl-ct { display: none; }
+@container (max-width: 560px) { .cl-w .cal7 i.rs, .cl-w .cl-lg { display: none; } .cl-w .cl-ct { display: inline; } .cl-w .cal8 .sem small { display: none; } }
 /* v0.67: no Hoje o calendário do Calor usa a largura toda que tiver (antes parava em 560px); com largura, quadrados maiores */
 .cl-w .cal7 { max-width: none; }
 @container (min-width: 860px) {
@@ -2016,6 +2031,12 @@ nav.abas .nb { position: absolute; top: -2px; right: 8px; min-width: 17px; heigh
   .ct-eng { width: 40px; height: 40px; }
   .qd-tirar::before { content: ''; position: absolute; inset: -9px; }
 }
+
+/* v0.74 · nomes que eram cortados com "…" numa linha só (caixinhas, aportes, parcelas, planejados, extrato, listas):
+   agora usam até duas linhas antes de cortar, para o nome aparecer inteiro no celular */
+.pc-nome b, .pj-nome, .ex-nome, .tm-n, .cl-g span, .cx-n b, .ap-nm b, .lista .item .d div:first-child, .ct-item .ds {
+  white-space: normal; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; min-width: 0; }
+.legenda span { max-width: 100%; }
 </style>
 <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js" defer></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js" defer></script>
@@ -2027,7 +2048,7 @@ nav.abas .nb { position: absolute; top: -2px; right: 8px; min-width: 17px; heigh
 <dialog id="dlg"></dialog>
 <script>
 window.addEventListener('DOMContentLoaded', function () {
-window.VERSAO_APP = 'v0.73 · 14/12 11:26';
+window.VERSAO_APP = 'v0.74 · 14/12 23:27';
 // Ferramentas comuns dos gráficos do app: curva suave, linha vertical que segue o mouse/dedo com os valores,
 // dica flutuante (data-tip) e animações de entrada. Sem dependência do resto do app.
 (function (root) {
@@ -2057,6 +2078,37 @@ window.VERSAO_APP = 'v0.73 · 14/12 11:26';
       d += 'C' + f1(pts[i][0] + h) + ',' + f1(pts[i][1] + t[i] * h) + ' ' + f1(pts[i + 1][0] - h) + ',' + f1(pts[i + 1][1] - t[i + 1] * h) + ' ' + f1(pts[i + 1][0]) + ',' + f1(pts[i + 1][1]);
     }
     return d;
+  }
+  // v0.74 · Ritmo: alisa uma série acumulada (v[0..n], v[0] = começo) sem mudar o começo nem o fim.
+  // Os acréscimos de cada dia passam por um filtro gaussiano (sigma em dias; perto das pontas o peso é refeito só com
+  // os dias que existem) e são reescalados para somar o mesmo total: a curva continua saindo de v[0] e chegando em v[n],
+  // só que sem os degraus de cada compra. Devolve a série alisada e a inclinação no fim (por dia).
+  function alisar(v, sigma) {
+    const n = v.length - 1; if (n < 2 || !(sigma > 0)) return { v: v.slice(), fim: n >= 1 ? v[n] - v[n - 1] : 0, ini: n >= 1 ? v[1] - v[0] : 0 };
+    const inc = []; for (let d = 1; d <= n; d++) inc.push(v[d] - v[d - 1]);
+    const R = Math.ceil(sigma * 3), w = []; for (let k = -R; k <= R; k++) w.push(Math.exp(-(k * k) / (2 * sigma * sigma)));
+    const lis = inc.map((_, i) => { let s = 0, p = 0; for (let k = -R; k <= R; k++) { const j = i + k; if (j < 0 || j >= inc.length) continue; s += inc[j] * w[k + R]; p += w[k + R]; } return s / p; });
+    const tot = v[n] - v[0], som = lis.reduce((a, x) => a + x, 0);
+    if (Math.abs(som) > 1e-9 && Math.sign(som) === Math.sign(tot)) { const k = tot / som; for (let i = 0; i < lis.length; i++) lis[i] *= k; }
+    else { const dif = (tot - som) / lis.length; for (let i = 0; i < lis.length; i++) lis[i] += dif; }
+    const out = [v[0]]; for (let i = 0; i < lis.length; i++) out.push(out[i] + lis[i]);
+    out[n] = v[n];
+    return { v: out, fim: lis[lis.length - 1], ini: lis[0] };
+  }
+  // v0.74 · projeção que continua a linha real sem quebra: sai de p[0] com a inclinação s0 (a do fim da linha real alisada)
+  // e vai se juntando à projeção alisada em poucos dias; o ponto final (p[T]) não muda. p é a projeção a partir de hoje.
+  function emendar(p, s0, sigma) {
+    const T = p.length - 1; if (T < 1) return p.slice();
+    const A = alisar(p, sigma), q = A.v, q0 = A.ini;
+    const tau = Math.max(0.8, Math.min(2.5, T / 3)), eT = Math.exp(-T / tau), k1 = Math.exp(-1 / tau) - eT;
+    // o primeiro dia da projeção sobe exatamente s0 (o que a linha real subia no fim); a diferença some em poucos dias
+    let dl = k1 > 1e-6 ? (s0 - q0) / k1 : 0;
+    if (q0 > 0) dl = Math.min(dl, 7 * q0 / k1);
+    const out = q.map((y, u) => y + dl * (u * Math.exp(-u / tau) - u * eT));
+    for (let u = 1; u <= T; u++) if (out[u] < out[u - 1]) out[u] = out[u - 1];      // acumulado nunca desce
+    if (p[T] >= p[0]) for (let u = 0; u <= T; u++) out[u] = Math.min(out[u], p[T]);   // nem passa do fim
+    out[0] = p[0]; out[T] = p[T];
+    return out;
   }
   // Faixa entre duas curvas (de cima e de baixo), também suave.
   function faixa(cima, baixo) { return suave(cima) + suave(baixo.slice().reverse(), true) + 'Z'; }
@@ -2191,7 +2243,7 @@ window.VERSAO_APP = 'v0.73 · 14/12 11:26';
     contraste: contra,
   };
 
-  const api = { suave, faixa, cursor, dicaGlobal, rotuloK, passoRotulo, Paleta };
+  const api = { suave, alisar, emendar, faixa, cursor, dicaGlobal, rotuloK, passoRotulo, Paleta };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else { root.Graf = api; root.Paleta = Paleta; }
 })(typeof window !== 'undefined' ? window : globalThis);
@@ -8503,7 +8555,7 @@ window.VERSAO_APP = 'v0.73 · 14/12 11:26';
     // 2. para onde vai a renda + 12 meses
     h += `<section class="pp-card"><h2>Para onde vai a renda em ${esc(C.mesCurto(e.inicio))}</h2>
       <div class="pp-divide">${vals.map((v, i) => `<i class="pp-seg" ${bar('seg' + i, 'width', v / TT * 100, ';background:' + PP_COR[i])} data-tip="${nome[i]}: ${brl(v)} · ${rp(v)} da renda"></i>`).join('')}${sob > 0.5 ? `<i class="pp-seg sob" ${bar('segS', 'width', sob / TT * 100)} data-tip="Sobra: ${brl(sob)}"></i>` : ''}${TT > renda + 0.5 ? `<u class="pp-lim" style="left:${renda / TT * 100}%" data-tip="Renda ${brl(renda)}"></u>` : ''}</div>
-      <div class="pq-leg">${vals.map((v, i) => `<span><i style="background:${PP_COR[i]}"></i>${nome[i]}<b>${brl(v)}</b><small>${rp(v)}</small></span>`).join('')}<span class="${sob < -0.5 ? 'ruim' : 'ok'}"><i class="sob"></i>${sob < -0.5 ? 'Falta' : 'Sobra'}<b>${brl(Math.abs(sob))}</b><small>${rp(Math.abs(sob))}</small></span></div>
+      <div class="pq-leg">${vals.map((v, i) => `<span><i style="background:${PP_COR[i]}"></i><em>${nome[i]}</em><b>${brl(v)}</b><small>${rp(v)}</small></span>`).join('')}<span class="${sob < -0.5 ? 'ruim' : 'ok'}"><i class="sob"></i><em>${sob < -0.5 ? 'Falta' : 'Sobra'}</em><b>${brl(Math.abs(sob))}</b><small>${rp(Math.abs(sob))}</small></span></div>
       <div class="pq-tt pq-12"><h3>Sobra nos próximos 12 meses</h3><span class="pp-chip ${neg ? 'ruim' : 'ok'}">${neg ? neg + (neg === 1 ? ' mês falta' : ' meses faltam') : 'todos sobram'}</span></div>
       <div class="pq-mini" aria-label="Sobra mês a mês: acima da linha sobra, abaixo falta">${(() => {
         const mx = Math.max(0, ...sobM), mn = Math.max(0, ...sobM.map((x) => -x)), sp = mx + mn || 1, z = mx / sp * 100;
@@ -10270,7 +10322,66 @@ window.VERSAO_APP = 'v0.73 · 14/12 11:26';
     return { titulo, linhas: l.slice(0, 8), mais: l.length > 8 ? { n: l.length - 8, v: l.slice(8).reduce((s, x) => s + x[1], 0) } : null, total: l.reduce((s, x) => s + x[1], 0) };
   }
 
-  const api = { calcular, layout, layoutLargo, dicaDe, maiores, abertura };
+  // v0.74 · Layout do celular (largura < 520): as 4 colunas com rótulos em cima dos blocos não cabem num celular
+  // (nomes cortados, rótulos encavalados nas faixas). Aqui o fluxo vira três partes empilhadas, todas com o rótulo
+  // inteiro ao lado do bloco, numa faixa de altura própria (nunca encosta no vizinho):
+  //  1. "De onde veio": lista das entradas (nome à esquerda, valor e % à direita);
+  //  2. "Para onde foi": o total à esquerda escorrendo para cada destino, rótulo de 2 linhas à direita;
+  //  3. "Dentro de X": o destino escolhido (sem escolha, o Livre p/ o mês) aberto nos itens dele.
+  // Os números são os mesmos do calcular(): só muda o desenho. medir(texto, px, negrito) devolve a largura do texto
+  // (no navegador, um canvas com a fonte do app); sem ela, uma estimativa folgada.
+  function layoutCel(F, W, abrir, medir) {
+    const nW = 12, ROW = 32, G4 = 6, LIN = 22, d0 = F.destinos[0];
+    const larg = medir || ((t, px, b) => String(t).length * px * (b ? 0.62 : 0.58));
+    const xB = Math.round(Math.max(96, Math.min(150, W * 0.33))), xL = xB + nW + 8, wL = W - xL;
+    const caber = (t, px, b, w) => { t = String(t); if (larg(t, px, b) <= w) return t; let n = t.length; while (n > 1 && larg(t.slice(0, n) + '…', px, b) > w) n--; return t.slice(0, n) + '…'; };
+    const out = { cel: true, nW, xB, xL, W, titulos: [], lista: [], blocos: [], faixas: [], rotulos: [], aberto: '', caber };
+    let y = 0;
+    // 1. entradas
+    const fontes = F.fontes.filter((x) => x.v >= 0.5);
+    out.titulos.push({ y: y + 14, t: 'De onde veio', forte: true, v: F.total }); y += 24;
+    fontes.forEach((f) => { out.lista.push({ ...f, y, cy: y + LIN / 2 }); y += LIN; });
+    y += 18;
+    // 2 e 3: um bloco à esquerda escorrendo para linhas à direita, cada uma com o rótulo ao lado
+    const coluna = (orig, itens, alt, tipo) => {
+      const tot = itens.reduce((a, x) => a + x.v, 0); if (!(tot > 0.005)) return;
+      const sc = alt / tot;
+      const rows = itens.map((x) => { const h = Math.max(x.livre ? 5 : 2.5, x.v * sc); return { ...x, h, slot: Math.max(h + 4, ROW) }; });
+      const altB = rows.reduce((a, r) => a + r.slot, 0) + (rows.length - 1) * G4, hA = tot * sc;
+      const yA = y + Math.max(0, (altB - hA) / 2);
+      out.blocos.push({ x: 0, y: yA, h: hA, cor: orig.cor, chave: orig.chave, nome: orig.nome, k: tipo + '|' + orig.nome });
+      let yy = y, off = 0;
+      rows.forEach((r) => {
+        const by = yy + (r.slot - r.h) / 2, cy = yy + r.slot / 2;
+        out.blocos.push({ x: xB, y: by, h: r.h, cor: r.cor, chave: r.chave, nome: r.an || orig.nome, sub: r.nome, k: tipo + '|' + orig.nome + '|' + r.nome });
+        out.faixas.push({ de: r.de, nome: r.fnome, cor: r.cor, x1: nW, y1: yA + off, x2: xB, y2: by + (r.h - r.v * sc) / 2, h: r.v * sc, dn: r.dn, gn: r.gn || '', k: tipo });
+        const p = r.base > 0 ? r.v / r.base * 100 : 0, pct = r.base > 0 ? ' · ' + (p > 0 && p < 1 ? '<1' : Math.round(p)) + '%' : '';
+        out.rotulos.push({ x: xL, cy, nome: caber(r.nome, 12, true, wL), titulo: r.nome, valor: r.v, pct, an: r.an ? r.chave + ':' + r.an : '', livre: !!r.livre, forte: !!r.forte, k: tipo + '|' + orig.nome + '|' + r.nome });
+        off += r.v * sc; yy += r.slot + G4;
+      });
+      y = Math.max(yy - G4, yA + hA);
+    };
+    const dest = F.destinos.filter((x) => x.v >= 0.5);
+    const dAb = (abrir && dest.find((x) => x.nome === abrir)) || d0;
+    out.titulos.push({ y: y + 14, t: 'Para onde foi', forte: true }); y += 26;
+    coluna({ nome: 'Dinheiro do mês', cor: 'dest', chave: 'm' }, dest.map((d) => ({ nome: d.nome, v: d.v, cor: d.cor, chave: 'd', an: d.nome, de: 'd', fnome: d.nome, dn: d.nome, base: F.total, forte: !!abrir && d.nome === dAb.nome })),
+      Math.max(150, Math.min(260, dest.length * 26)), 'c1');
+    y += 28;
+    // 3. destino aberto: o Livre abre nos grupos (como no computador); os outros, nos itens deles
+    let itens = [];
+    if (dAb.nome === d0.nome) itens = (F.grupos || []).filter((g) => g.v >= 0.5).map((g) => ({ nome: g.nome, v: g.v, livre: !!g.livre, cor: g.livre ? 'livre' : 'consumo', chave: 'g', an: g.nome, de: 'g', fnome: g.nome, dn: d0.nome, gn: g.nome, base: g.livre ? 0 : d0.v }));
+    else itens = abertura(F, dAb.nome, dAb.v, 6).filter((x) => x.v >= 0.5).map((x) => ({ nome: x.nome, v: x.v, cor: dAb.cor, chave: 'd', an: '', de: 'd', fnome: dAb.nome, dn: dAb.nome, gn: x.nome, base: dAb.v }));
+    const soma = itens.reduce((a, x) => a + x.v, 0);
+    out.aberto = abrir ? dAb.nome : '';
+    out.titulos.push({ y: y + 14, t: 'Dentro de ' + dAb.nome, forte: true, v: dAb.v });
+    out.titulos.push({ y: y + 31, t: abrir ? 'Toque de novo no destino para voltar ao Livre.' : 'Toque num destino acima para abrir os itens dele.' }); y += 44;
+    if (itens.length && Math.abs(soma - dAb.v) <= 0.5) coluna({ nome: dAb.nome, cor: dAb.cor, chave: 'd' }, itens, Math.max(120, Math.min(240, itens.length * 24)), 'c2:' + dAb.nome);
+    else { out.titulos.push({ y: y + 12, t: 'Sem itens para abrir neste destino.' }); y += 20; }
+    out.H = Math.ceil(y + 6);
+    return out;
+  }
+
+  const api = { calcular, layout, layoutLargo, layoutCel, dicaDe, maiores, abertura };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.Fluxo = api;
 })(typeof window !== 'undefined' ? window : globalThis);
@@ -10417,22 +10528,24 @@ window.VERSAO_APP = 'v0.73 · 14/12 11:26';
   }
   // opção "Calor" do Consolidado: calendário do mês escolhido (seg a dom x semanas)
   // op.grupos: consumo do mês por grupo (do Hoje). Com largura, vira um painel ao lado do calendário (v0.65)
+  // "R$ " dos quadrados do Calor: some quando o calendário é estreito (celular), para o número caber inteiro (v0.74)
+  const RSi = '<i class="rs">R$\u00a0</i>';
   function resumoCalor(C, op) {
     const E = C.E, mes = E.mes, cal = Mc().calendario(E.res, E.hoje, mes, est.calorEsc), esc = C.esc;
     const G = (op && op.grupos) || [], sel = est.calorSel && est.calorSel.slice(0, 7) === mes ? est.calorSel : '';
     let h = `<div class="cl-w"><div class="cl-par"><div class="cl-a"><h2>Gastos por dia · ${C.nomeMes(mes)}</h2><div class="sub">consumo do dia a dia, sem parcelas e assinaturas · contorno = hoje${cal.totVir > 0 ? ' · tracejado = agendado/previsto' : ''}${cal.nVenc > 0 ? ' · vermelho = passou da data' : ''}</div>
       <div style="display:flex;justify-content:space-between;align-items:flex-end;flex-wrap:wrap;gap:6px;margin:6px 0"><div><b style="font-size:22px">${rs2(cal.total)}</b> <small>em ${cal.diasCom} dias com gasto</small>${cal.totVir > 0 ? '<br><small style="color:var(--aviso)">por vir (agendado/previsto) ' + C.brl(cal.totVir) + '</small>' : ''}</div>
       <div class="seg-dir" style="margin:0"><button data-an="calor:esc:hist" class="${est.calorEsc === 'hist' ? 'ativo' : ''}">Histórico</button><button data-an="calor:esc:mes" class="${est.calorEsc === 'mes' ? 'ativo' : ''}">Mês</button></div></div>
-      <div class="cal7 cal8">${DOW3.map((d) => `<div class="cab">${d.toUpperCase()}</div>`).join('')}<div class="cab sem-cab">Semana</div>${'<div></div>'.repeat(cal.desloc)}`;
+      <div class="cal7 cal8">${DOW3.map((d) => `<div class="cab">${d.toUpperCase()}</div>`).join('')}<div class="cab sem-cab"><span class="cl-lg">Semana</span><span class="cl-ct">Sem.</span></div>${'<div></div>'.repeat(cal.desloc)}`;
     // 8ª coluna: soma da semana (só os dias deste mês); a semana mais cara do mês fica marcada (v0.65)
     const sem = []; let sv = 0, sp = 0, sd = [];
     cal.dias.forEach((x, i) => { sv += x.v; sp += x.vir || 0; sd.push(x.d); if (x.dow === 7 || i === cal.dias.length - 1) { sem.push({ v: sv, p: sp, de: sd[0], ate: sd[sd.length - 1], fim: x.dow }); sv = 0; sp = 0; sd = []; } });
     const semMax = Math.max(...sem.map((q) => q.v), 0.01);
-    const celSem = (q) => `<div class="sem${q.v >= semMax - 0.005 && q.v > 0 ? ' top' : ''}" data-tip="${esc(`Dias ${q.de} a ${q.ate}: ${rs2(q.v)}${q.p > 0 ? ' · previsto ' + rs2(q.p) : ''}${q.v >= semMax - 0.005 && q.v > 0 ? ' · semana mais cara do mês' : ''}`)}"><b>${q.v > 0.005 ? 'R$ ' + Math.round(q.v) : q.v < -0.005 ? '−R$ ' + Math.round(-q.v) : '–'}</b>${q.v >= semMax - 0.005 && q.v > 0 ? '<small>maior</small>' : ''}</div>`;
+    const celSem = (q) => `<div class="sem${q.v >= semMax - 0.005 && q.v > 0 ? ' top' : ''}" data-tip="${esc(`Dias ${q.de} a ${q.ate}: ${rs2(q.v)}${q.p > 0 ? ' · previsto ' + rs2(q.p) : ''}${q.v >= semMax - 0.005 && q.v > 0 ? ' · semana mais cara do mês' : ''}`)}"><b>${q.v > 0.005 ? RSi + Math.round(q.v) : q.v < -0.005 ? '−' + RSi + Math.round(-q.v) : '–'}</b>${q.v >= semMax - 0.005 && q.v > 0 ? '<small>maior</small>' : ''}</div>`;
     let si = 0;
     cal.dias.forEach((x, i) => {
       const cls = (x.hoje ? ' hoje' : '') + (x.vir > 0 && x.v === 0 ? (x.venc ? ' venc' : ' vir') : '') + (est.calorSel === x.k ? ' sel' : '');
-      h += `<div class="dia${cls}" data-an="calor:dia:${x.k}" data-tip="${esc(dicaDia(C, x))}" style="--i:${x.d - 1 + cal.desloc};${x.v > 0 ? tinta(x.t) : ''}"><span>${x.d}</span><b>${x.v > 0 ? 'R$ ' + Math.round(x.v) : x.v < 0 ? '−R$ ' + Math.round(-x.v) : x.vir > 0 ? 'R$ ' + Math.round(x.vir) : '–'}</b></div>`;
+      h += `<div class="dia${cls}" data-an="calor:dia:${x.k}" data-tip="${esc(dicaDia(C, x))}" style="--i:${x.d - 1 + cal.desloc};${x.v > 0 ? tinta(x.t) : ''}"><span>${x.d}</span><b>${x.v > 0 ? RSi + Math.round(x.v) : x.v < 0 ? '−' + RSi + Math.round(-x.v) : x.vir > 0 ? RSi + Math.round(x.vir) : '–'}</b></div>`;
       if (x.dow === 7 || i === cal.dias.length - 1) { h += '<div></div>'.repeat(7 - x.dow) + celSem(sem[si++]); }
     });
     h += `</div><div class="det" style="margin-top:6px">média por dia com gasto ${C.brl(cal.media)} · maior dia ${cal.maiorDia ? cal.maiorDia + ' (' + C.brl(cal.maiorV) + ')' : '—'} · ${cal.diasSem} de ${cal.diasConta} dias sem gasto · escala ${est.calorEsc === 'mes' ? 'maior dia do mês' : 'P95 dos 12 meses (R$ ' + Math.round(cal.ref) + ')'}</div>`;
@@ -10460,10 +10573,47 @@ window.VERSAO_APP = 'v0.73 · 14/12 11:26';
     if (t === 'f') return fd === 'f:' + n; if (t === 'd') return fd === n; if (t === 'g') return fd === d0 && (fg === n || !fg); if (t === 'm') return !fg; return false; };
   // nome mostrado: "Cartão empurrado p/ setembro" (nome do desenho da planilha, que o validar confere) vira um nome que se explica
   const nomeVis = (n, curto) => { const m = /^Cartão empurrado p\/ (.+)$/.exec(n); return m ? (curto ? 'Fatura de ' + m[1].slice(0, 3) : 'Vai para a fatura de ' + m[1]) : n; };
+  // largura real de um texto na fonte do app (canvas); sem navegador, a estimativa do layout
+  let ctxMedir = null;
+  const medirTexto = () => {
+    if (typeof document === 'undefined' || !document.createElement) return null;
+    try { if (!ctxMedir) ctxMedir = document.createElement('canvas').getContext('2d'); } catch (e) { return null; }
+    if (!ctxMedir) return null;
+    return (t, px, b) => { ctxMedir.font = `${b ? 700 : 500} ${px}px Manrope, system-ui, sans-serif`; return ctxMedir.measureText(String(t)).width * 1.04; };
+  };
+  // desenho do celular a partir do layoutCel: lista das entradas, títulos, faixas e rótulos de 2 linhas ao lado dos blocos
+  function fluxoCel(C, F, L, W, H, ctx) {
+    const esc = C.esc, brl = C.brl, n2 = (v) => Math.round(v * 10) / 10, { texto, cor } = ctx, tot = F.total;
+    const medir = medirTexto() || ((t, px, b) => String(t).length * px * (b ? 0.62 : 0.58));
+    L.titulos.forEach((t, i) => {
+      texto(`h|${t.t}`, `x="0" y="${n2(t.y)}" style="font-size:${t.forte ? 13 : 11}px" font-weight="${t.forte ? 800 : 500}" fill="var(--${t.forte ? 'txt' : 'sub'})"`, esc(t.t));
+      if (t.v != null) texto(`hv|${t.t}|${t.v}`, `x="${W}" y="${n2(t.y)}" text-anchor="end" style="font-size:12px" font-weight="700" fill="var(--txt)"`, esc(brl(t.v)));
+    });
+    L.lista.forEach((f) => {
+      const val = brl(f.v) + ' · ' + Math.round(f.v / tot * 100) + '%', wv = medir(val, 11, false), nm = nomeVis(f.nome, false);
+      const caber = L.caber(nm, 12, true, Math.max(40, W - 16 - wv - 10));
+      ctx.bloco({ x: 0, y: f.cy - 5, h: 10, cor: f.cor, chave: 'f', nome: f.nome, k: 'l|' + f.nome });
+      texto(`ln|${f.nome}|${f.cy}`, `class="fx-rl" x="${16}" y="${n2(f.cy + 4)}" data-an="fluxo:f:${esc(f.nome)}" style="font-size:12px"`, `<tspan class="n">${esc(caber)}</tspan><title>${esc(nm)}</title>`);
+      texto(`lv|${f.nome}|${f.cy}|${f.v}`, `class="fx-rl" x="${W}" y="${n2(f.cy + 4)}" text-anchor="end" data-an="fluxo:f:${esc(f.nome)}"`, `<tspan class="v">${esc(val)}</tspan>`);
+    });
+    L.blocos.forEach(ctx.bloco);
+    L.rotulos.forEach((r) => {
+      const an = r.an ? ` data-an="fluxo:${esc(r.an)}"` : '', cls = `fx-rl${r.livre ? ' livre' : ''}`;
+      texto(`rn|${r.k}|${n2(r.cy)}`, `class="${cls}" x="${r.x}" y="${n2(r.cy - 2)}"${an} style="font-size:12px"`, `<tspan class="n"${r.forte ? ' font-weight="800"' : ''}>${esc(r.nome)}</tspan><title>${esc(r.titulo)}</title>`);
+      texto(`rv|${r.k}|${n2(r.cy)}|${r.valor}`, `class="${cls}" x="${r.x}" y="${n2(r.cy + 12)}"${an}`, `<tspan class="v">${esc(brl(r.valor) + r.pct)}</tspan>`);
+    });
+    const [gf, gc, gb, gt] = ctx.ret(), sel = ctx.sel;
+    const P = (id, c) => `<pattern id="${id}" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="6" height="6" fill="color-mix(in srgb,${c} 30%,var(--card))"/><rect width="3" height="6" fill="${c}"/></pattern>`;
+    return `<svg class="fx-svg fx-cel${sel ? ' foco' : ''}" data-d0="${esc(ctx.d0)}" data-w="${W}" viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="Fluxo do dinheiro" style="display:block;font-size:11px">`
+      + `<defs>${P('fxPinv', FXC.inv)}${P('fxPcx', FXC.cx)}${P('fxPneg', FXC.neg)}</defs>`
+      + `<g class="fx-gf">${gf}</g><g class="fx-gc">${gc}</g><g class="fx-gb">${gb}</g><g class="fx-gt">${gt}</g></svg>`;
+  }
   function fluxoSvg(C, F, W) {
     const esc = C.esc, brl = C.brl, sel = est.fluxoSel || '', d0 = F.destinos[0].nome, abrir = sel.slice(0, 2) === 'd:' ? sel.slice(2) : '';
     let H = Math.round(Math.max(330, Math.min(480, W * 0.62))), L = null;
-    if (W >= 700 && Fx().layoutLargo) { L = Fx().layoutLargo(F, W, H - 26, altMax() - 26, abrir); if (L) H = L.H + 26; }
+    // celular (largura < 520): três partes empilhadas, rótulo inteiro ao lado de cada bloco (v0.74)
+    if (W < 520 && Fx().layoutCel) { L = Fx().layoutCel(F, W, abrir, medirTexto()); H = L.H; }
+    if (!L && W >= 700 && Fx().layoutLargo) { L = Fx().layoutLargo(F, W, H - 26, altMax() - 26, abrir); if (L) H = L.H + 26; }
     if (!L) L = Fx().layout(F, W, H - 26, abrir);
     instalarFoco();
     const nW = L.nW, tot = F.total, miolo = L.meio;
@@ -10490,6 +10640,9 @@ window.VERSAO_APP = 'v0.73 · 14/12 11:26';
       texto(`t|${Math.round(x)}|${nome}|${y}`, `x="${xa}" y="${n2(y - 14)}" text-anchor="${anc}" font-weight="${forte ? 800 : 700}" fill="var(--txt)"`, `${nm}<title>${esc(nome)}</title>`);
       texto(`v|${Math.round(x)}|${nome}|${y}|${v}`, `x="${xa}" y="${n2(y - 3)}" text-anchor="${anc}" fill="var(--sub)"`, `${brl(v)}${base > 0 ? ' · ' + Math.round(v / base * 100) + '%' : ''}`);
     };
+    if (L.cel) return fluxoCel(C, F, L, W, H, { cor, texto, sel, d0, est_, ret: () => [gf, gc, gb, gt], bloco: (b) => {
+      const y = n2(b.y), h = n2(Math.max(b.h, 1.5));
+      gb += `<rect class="fx-b" data-k="${esc('b|' + b.k)}" style="animation-delay:${Math.round((b.x / W) * 420)}ms" rx="3" data-an="fluxo:${b.chave}:${esc(b.nome)}" x="${b.x}" y="${y}" width="${nW}" height="${h}" fill="${cor(b.cor)}" stroke="var(--txt)" stroke-width="1"/>`; } });
     if (!L.unica) L.fontes.forEach((f) => { bloco(L.xc[0], f.y, f.h, f.cor, 'f', f.nome); rot(L.xc[0], f.y, nomeVis(f.nome, est_), f.v, tot, false, ncol(W * (est_ ? 0.27 : 0.3) - 6)); });
     const nomeMeio = (F.mFaltou > 0.005 ? 'Gasto do ' : 'Dinheiro do ') + 'mês';
     bloco(L.xc[1], miolo.y, miolo.h, 'dest', 'm', nomeMeio); rot(L.xc[1], miolo.y, L.unica ? nomeVis(L.fontes[0].nome, est_) : nomeMeio, miolo.v, 0, false, ncol(W * (est_ ? 0.25 : 0.3) - 6));
@@ -10717,7 +10870,7 @@ window.VERSAO_APP = 'v0.73 · 14/12 11:26';
     return false;
   }
 
-  const api = { carteira, calor, fluxo, fluxoDesenho, resumoCarteira, resumoCalor, resumoFluxo, acao, entrada, est, _anim: { ANIM, easeIO, misturaD, larguraEscorre, quadro, fimPlano, morfar } };
+  const api = { carteira, calor, fluxo, fluxoDesenho, resumoCarteira, resumoCalor, resumoFluxo, acao, entrada, est, _anim: { ANIM, easeIO, misturaD, larguraEscorre, quadro, fimPlano, morfar }, _fluxoSvg: fluxoSvg };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.TelaAnalises = api;
 })(typeof window !== 'undefined' ? window : globalThis);
@@ -11560,7 +11713,7 @@ window.VERSAO_APP = 'v0.73 · 14/12 11:26';
 (function (root) {
   'use strict';
   const nf = new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 0 });
-  const rs = (v) => (v < 0 ? '−R$ ' : 'R$ ') + nf.format(Math.abs(Math.round(v)));
+  const rs = (v) => (v < 0 ? '−R$\u00a0' : 'R$\u00a0') + nf.format(Math.abs(Math.round(v)));   // v0.74: espaço que não quebra (o valor não parte no meio)
   const st = { vis: 'acum' };
   const C0 = (m) => String(m || '').replace(/^(\d{4})-(\d{2})$/, (x, a, b) => b + '/' + a.slice(2));
   // ---------- painel "Projeção" do Hoje: 3 visões, gráfico interativo na largura real ----------
@@ -11575,7 +11728,7 @@ window.VERSAO_APP = 'v0.73 · 14/12 11:26';
     const T = P.tabela, u = T[T.length - 1], neg = T.filter((l) => l.sobraP50 < 0).length;
     const kp = (r, v, d, cls) => `<div class="pv-k"><span class="rot">${r}</span><b class="${cls || ''}">${v}</b><small>${d}</small></div>`;
     const info = P.bt ? ` data-tip="${C.esc('Teste no passado: erro médio ' + rs(P.bt.mae) + ' (o ingênuo erraria ' + rs(P.bt.maeIngenuo) + '); ' + Math.round(P.bt.dentro * 100) + '% dos pontos caíram dentro da faixa.')}"` : '';
-    return `<div class="ex-cab"><div><h2>Próximos 12 meses</h2></div><div class="ex-vis">${[['acum', 'Acumulado'], ['mensal', 'Sobra por mês'], ['compr', 'Compromissos']].map(([k, t]) => `<button class="${st.vis === k ? 'ativo' : ''}" data-pj="${k}">${t}</button>`).join('')}</div></div>
+    return `<div class="ex-cab"><div><h2>Próximos 12 meses</h2></div><div class="ex-vis">${[['acum', 'Acumulado'], ['mensal', '<span class="lg">Sobra por mês</span><span class="ct">Por mês</span>'], ['compr', 'Compromissos']].map(([k, t]) => `<button class="${st.vis === k ? 'ativo' : ''}" data-pj="${k}">${t}</button>`).join('')}</div></div>
       <div class="pj12-kpis">${kp('Em ' + m3(u.mes), rs(u.acuP50), 'faixa ' + rs(u.acuP10) + ' a ' + rs(u.acuP90), u.acuP50 < 0 ? 'ruim' : 'ok')}${kp('Sobra mediana', rs(T.reduce((a, l) => a + l.sobraP50, 0) / T.length) + '/mês', neg ? neg + (neg === 1 ? ' mês no vermelho' : ' meses no vermelho') : 'nenhum mês no vermelho', neg ? 'ruim' : '')}${P.podeP25 > 0 ? kp('Pode gastar a mais', rs(P.podeP25), 'ou ' + rs(P.podeMes) + ' por mês') : ''}</div>
       ${P.tipicoMeses ? `<p class="sh-nota">Consumo do dia a dia: típico ${rs(P.consumoMediana)}/mês (média dos cenários ${rs(P.consumoMedia)}), a partir de ${C.esc(P.tipicoMeses)}.</p>` : ''}
       <div class="pv-g pj12-g" data-pjg${info}></div><div class="legenda pv-leg">${st.vis === 'compr' ? COR.map((c) => `<span><i class="lg-l" style="background:${c[2]};height:8px"></i>${c[1]}</span>`).join('') + '<span><i class="lg-l" style="background:var(--txt)"></i>renda</span>' : '<span><i class="lg-l" style="background:var(--acento)"></i>mediana</span><span><i class="lg-l" style="background:var(--acento);opacity:.3;height:8px"></i>faixa provável (P10 a P90)</span>'}</div>
@@ -15392,6 +15545,29 @@ window.VERSAO_APP = 'v0.73 · 14/12 11:26';
   const origem = () => (E.veioDe && E.veioDe.para === E.aba ? E.veioDe.de : '');
   function nomeVoltar() { const v = origem() || voltarPara(); return TITULOS[v] || 'Voltar'; }
   // troca de tela sempre começa do topo, sem a rolagem suave do html (senão a tela nova anima no meio da lista e sobe depois)
+  // ---------- seletor de gráficos do Hoje (v0.74): fica preso logo abaixo do topo e mostra quando dá para rolar ----------
+  const graficoPainel = () => document.querySelector('.g-dir > .painel');
+  const alturaTopo = () => { const tp = document.querySelector('header.topo'); return tp ? tp.offsetHeight : 60; };
+  function manterGrafico(alvo) {
+    const pn = graficoPainel(); if (!pn) return;
+    const dy = pn.getBoundingClientRect().top - alvo; if (Math.abs(dy) < 1) return;
+    const h = document.documentElement, b = h.style.scrollBehavior; h.style.scrollBehavior = 'auto'; window.scrollBy(0, dy); h.style.scrollBehavior = b;
+  }
+  // classes ro-e/ro-d: há botões escondidos à esquerda/direita (o CSS esmaece a borda desse lado)
+  function marcarRolagem(el) {
+    if (!el || !el.classList) return;
+    const mais = el.scrollWidth > el.clientWidth + 2;
+    el.classList.toggle('ro-e', mais && el.scrollLeft > 2);
+    el.classList.toggle('ro-d', mais && el.scrollLeft + el.clientWidth < el.scrollWidth - 2);
+  }
+  function prepararSeletor(root) {
+    const tp = root.querySelector('header.topo'); if (tp) document.documentElement.style.setProperty('--topo-h', tp.offsetHeight + 'px');
+    root.querySelectorAll('.seg-graf').forEach((g) => {
+      const a = g.querySelector('.ativo');
+      if (a && g.scrollWidth > g.clientWidth) { const ga = g.getBoundingClientRect(), r = a.getBoundingClientRect(); if (r.right > ga.right - 24) g.scrollLeft += r.right - ga.right + 40; else if (r.left < ga.left + 24) g.scrollLeft -= ga.left - r.left + 40; }
+      marcarRolagem(g);
+    });
+  }
   function rolarTopo() { const h = document.documentElement, b = h.style.scrollBehavior; h.style.scrollBehavior = 'auto'; window.scrollTo(0, 0); h.style.scrollBehavior = b; }
 
   // ---------- grupos das seções (hubs) ----------
@@ -15525,7 +15701,7 @@ window.VERSAO_APP = 'v0.73 · 14/12 11:26';
     fecharPop();
     const root = $('#app');
     // barras de abas roláveis (celular) guardam a posição: trocar de gráfico não leva a barra de volta ao início
-    const roladas = []; if (root) root.querySelectorAll('*').forEach((el) => { if (el.scrollLeft > 0 && el.scrollWidth > el.clientWidth && typeof el.className === 'string' && el.className) { const mesmos = [...root.getElementsByClassName(el.className)].filter((q) => q.className === el.className); roladas.push([el.className, mesmos.indexOf(el), el.scrollLeft]); } });
+    const roladas = [], cln = (c) => c.replace(/\s*\bro-[ed]\b/g, ''); if (root) root.querySelectorAll('*').forEach((el) => { if (el.scrollLeft > 0 && el.scrollWidth > el.clientWidth && typeof el.className === 'string' && el.className) { const c = cln(el.className), mesmos = [...root.getElementsByClassName(c)].filter((q) => cln(q.className) === c); roladas.push([c, mesmos.indexOf(el), el.scrollLeft]); } });
     if (!E.mes) E.mes = E.hoje.slice(0, 7);
     const trocou = ultimaAba !== null && ultimaAba !== E.aba;
     if (E.aba !== ultimaAba && !voltando) {
@@ -15582,6 +15758,7 @@ window.VERSAO_APP = 'v0.73 · 14/12 11:26';
       <main class="principal${anim}${fluir ? ' fluir' : ''}">${corpo}</main>${avisoTxt ? `<div class="toast" id="fecharAviso" role="status">${esc(avisoTxt)}</div>` : toastDesf()}<div class="sync rodape-sync" id="sync">${esc(E.statusSync)}${E.res ? ' · hoje ' + dataBR(E.hoje) : ''}</div></div></div>`;
     if (!trocou) roladas.forEach(([cl, ix, sl]) => { const q = [...root.getElementsByClassName(cl)].filter((e) => e.className === cl)[ix]; if (q) q.scrollLeft = sl; });
     $('#abas').innerHTML = barraBaixo(sec);
+    prepararSeletor(root);
     if (E.aba === 'painel' && E.res) { desenharRitmo(); Explorar.depois(ctxVirada()); if (E.animarHero) { if (ehCel()) contarHero(); E.animarHero = false; } }
   }
   function renderSync() { const s = $('#sync'); if (s) s.textContent = E.statusSync + (E.res ? ' · hoje ' + dataBR(E.hoje) : ''); const l = $('#syncLat'); if (l) l.textContent = E.statusSync; }
@@ -15917,7 +16094,12 @@ window.VERSAO_APP = 'v0.73 · 14/12 11:26';
     const x = (d) => L + (W - L - Rr) * ((d - z0) / (z1 - z0)), y = (v) => T + (H - T - B) * (1 - (v - min) / (max - min));
     const serie = (f, a, b) => { const r = []; for (let d = a; d <= b; d++) r.push([x(d), y(f(d))]); return r; };
     const real = realD;
-    const ptsReal = serie(real, 0, diaFim), ptsLinha = serie((d) => (d === 0 ? 0 : m.linhaFase[d]), 0, n);
+    // v0.74: linha real alisada (sem os degraus de cada compra; começa em 0 e termina no gasto de hoje) e projeção que sai
+    // dela com a mesma inclinação e vai se juntando à projeção do motor, que continua terminando no mesmo valor
+    const sig = Math.max(1.5, Math.min(3, n / 10)), RA = Graf.alisar(Array.from({ length: diaFim + 1 }, (_, d) => real(d)), sig);
+    const projV = proj ? Graf.emendar(Array.from({ length: n - diaFim + 1 }, (_, i) => proj[diaFim + i]), Math.max(0, RA.fim), sig) : null;
+    const projD = (d) => projV[d - diaFim];
+    const ptsReal = RA.v.map((v, d) => [x(d), y(v)]), ptsLinha = serie((d) => (d === 0 ? 0 : m.linhaFase[d]), 0, n);
     const chave = E.mes + '|' + n + '|' + diaFim, anima = E.ritmoAnim !== chave; E.ritmoAnim = chave;
     let g = '';
     // grade e eixo de valores
@@ -15934,13 +16116,13 @@ window.VERSAO_APP = 'v0.73 · 14/12 11:26';
     // cunha P10–P90: abre a partir do ponto de hoje até o fim do mês (como na planilha)
     if (proj && fx) {
       const cima = [], baixo = [];
-      for (let d = diaFim; d <= n; d++) { const f = n === diaFim ? 1 : (d - diaFim) / (n - diaFim); cima.push([x(d), y(Math.min(max, proj[d] + (fx.p90 - fx.fim) * f))]); baixo.push([x(d), y(Math.max(0, proj[d] - (fx.fim - fx.p10) * f))]); }
+      for (let d = diaFim; d <= n; d++) { const f = n === diaFim ? 1 : (d - diaFim) / (n - diaFim); cima.push([x(d), y(Math.min(max, projD(d) + (fx.p90 - fx.fim) * f))]); baixo.push([x(d), y(Math.max(0, projD(d) - (fx.fim - fx.p10) * f))]); }
       g += `<path d="${Graf.faixa(cima, baixo)}" fill="var(--burn)" fill-opacity=".14" stroke="none"/>`;
     }
     const dReal = Graf.suave(ptsReal);
     g += `<path d="${dReal} L${x(diaFim).toFixed(1)},${y(0).toFixed(1)} L${x(0).toFixed(1)},${y(0).toFixed(1)} Z" fill="url(#rtArea)" stroke="none"/>`;
     g += `<path d="${Graf.suave(ptsLinha)}" fill="none" stroke="var(--ref)" stroke-width="2.4" stroke-dasharray="7 6" stroke-linecap="round" stroke-linejoin="round"/>`;
-    if (proj) g += `<path d="${Graf.suave(serie((d) => proj[d], diaFim, n))}" fill="none" stroke="var(--burn)" stroke-width="3.6" stroke-dasharray="0.1 7.5" stroke-linecap="round" stroke-linejoin="round"/>`;
+    if (proj) g += `<path d="${Graf.suave(serie(projD, diaFim, n))}" fill="none" stroke="var(--burn)" stroke-width="3.6" stroke-dasharray="0.1 7.5" stroke-linecap="round" stroke-linejoin="round"/>`;
     g += `<path d="${dReal}" fill="none" stroke="var(--burn)" stroke-width="3.8" stroke-linejoin="round" stroke-linecap="round"/>`;
     g += '</g>';
     if (fx && !cel && noFim) g += `<path d="M${x(n) + 8} ${y(fx.p90).toFixed(1)} h5 V${y(fx.p10).toFixed(1)} h-5" stroke="var(--burn)" stroke-width="2" fill="none" opacity=".7" stroke-linecap="round" stroke-linejoin="round"/>`;
@@ -15967,7 +16149,7 @@ window.VERSAO_APP = 'v0.73 · 14/12 11:26';
     } else {
       // computador: rótulos em pílula, só sobre o gasto real (+ hoje e a linha de hoje); cada um procura um canto livre,
       // sem encostar em nenhuma curva nem em outro rótulo, e some se não houver espaço
-      const curvas = [ptsReal, ptsLinha].concat(proj ? [serie((d) => proj[d], diaFim, n)] : []), caixas = [];
+      const curvas = [ptsReal, ptsLinha].concat(proj ? [serie(projD, diaFim, n)] : []), caixas = [];
       const bateLinha = (b) => curvas.some((pts) => {
         for (let q = 1; q < pts.length; q++) {
           const [xa, ya] = pts[q - 1], [xb, yb] = pts[q]; if (xb < b.x0 - 2 || xa > b.x1 + 2) continue;
@@ -16009,14 +16191,14 @@ window.VERSAO_APP = 'v0.73 · 14/12 11:26';
       info: (d) => {
         const pts = [], lin = [];
         const vL = d === 0 ? 0 : m.linhaFase[d];
-        if (d <= diaFim) { pts.push({ y: y(real(d)), cor: 'var(--burn)' }); lin.push(`<div><i style="background:var(--burn)"></i>gasto <b>${brl(real(d))}</b></div>`); }
-        if (proj && d >= diaFim) { pts.push({ y: y(proj[d]), cor: 'var(--burn)', r: 3.5 }); if (d > diaFim) lin.push(`<div><i style="background:var(--burn);opacity:.5"></i>projeção <b>${brl(proj[d])}</b></div>`); }
+        if (d <= diaFim) { pts.push({ y: y(RA.v[d]), cor: 'var(--burn)' }); lin.push(`<div><i style="background:var(--burn)"></i>gasto <b>${brl(real(d))}</b></div>`); }
+        if (proj && d >= diaFim) { pts.push({ y: y(projD(d)), cor: 'var(--burn)', r: 3.5 }); if (d > diaFim) lin.push(`<div><i style="background:var(--burn);opacity:.5"></i>projeção <b>${brl(projD(d))}</b></div>`); }
         pts.push({ y: y(vL), cor: 'var(--ref)', r: 3.5 }); lin.push(`<div><i style="background:var(--ref)"></i>linha <b>${brl(vL)}</b></div>`);
         if (d > 0 && d <= diaFim) { const dia = real(d) - real(d - 1); if (dia > 0.005) lin.push(`<div>no dia <b>${brl(dia)}</b></div>`); }
         if (d > 0 && d <= diaFim) { const fo = vL - real(d); lin.push(`<div class="fo ${fo < -0.5 ? 'ruim' : 'bom'}">${fo < -0.5 ? 'acima da linha' : 'folga'} <b>${brl(Math.abs(fo))}</b></div>`); }
         return { x: x(d), pts, html: `<strong>dia ${d}${d === diaFim && m.corrente ? ' · hoje' : ''}</strong>${lin.join('')}` };
       },
-      flutuante: { curvas: (d) => [d <= diaFim ? y(real(d)) : null, proj && d >= diaFim ? y(proj[d]) : null, y(d === 0 ? 0 : m.linhaFase[d])] },
+      flutuante: { curvas: (d) => [d <= diaFim ? y(RA.v[d]) : null, proj && d >= diaFim ? y(projD(d)) : null, y(d === 0 ? 0 : m.linhaFase[d])] },
       ocioso: m.corrente && diaFim > 0 ? (() => { const fo = m.linhaFase[diaFim] - real(diaFim); return `<strong>hoje · dia ${diaFim}</strong><div>gasto <b>${brl(real(diaFim))}</b></div><div>linha <b>${brl(m.linhaFase[diaFim])}</b></div><div class="fo ${fo < -0.5 ? 'ruim' : 'bom'}">${fo < -0.5 ? 'acima da linha' : 'folga hoje'} <b>${brl(Math.abs(fo))}</b></div>`; })() : null,
     });
     { const pd = alvo.onpointerdown, pl = alvo.onpointerleave, pc = alvo.onpointercancel;      // clicar para ler: esconde os rótulos
@@ -16923,7 +17105,11 @@ window.VERSAO_APP = 'v0.73 · 14/12 11:26';
     if (t.dataset.ac) { ev.preventDefault(); if (TelaAcertos.acao(ctxVirada(), t.dataset.ac)) return; }
     if (t.dataset.es) { ev.preventDefault(); if (TelaEstrat.acao(ctxVirada(), t.dataset.es)) return; }
     if (t.dataset.dir) {
+      // v0.74: trocar de gráfico mantém a tela no gráfico (antes a rolagem ficava onde estava e um gráfico mais baixo
+      // deixava o orçamento no lugar dele): o cartão do gráfico volta para a mesma altura, ou logo abaixo do topo
+      const pn = graficoPainel(), y0 = pn ? pn.getBoundingClientRect().top : null, topoH = alturaTopo();
       E.dir = t.dataset.dir; try { localStorage.setItem(CHAVE_DIR, E.dir); } catch (e) { /* */ } render();
+      if (y0 !== null) manterGrafico(y0 < topoH ? topoH : y0);
       return;
     }
     if (t.dataset.irmes) { E.mes = t.dataset.irmes; if (E.aba !== 'painel' && E.aba !== 'lancamentos') E.aba = 'painel'; render(); return; }
@@ -17100,8 +17286,9 @@ window.VERSAO_APP = 'v0.73 · 14/12 11:26';
   setTimeout(checarVersao, 3000);
   let tRes = null;
   Graf.dicaGlobal();
-  window.addEventListener('resize', () => { clearTimeout(tRes); tRes = setTimeout(() => { if (E.aba === 'painel' && E.res) { if (mesesOrcamento() !== E.orcN || ehCel() !== E.celAnt) render(); else { desenharRitmo(); Explorar.depois(ctxVirada()); } } }, 150); });
+  window.addEventListener('resize', () => { clearTimeout(tRes); tRes = setTimeout(() => { if (E.aba === 'painel' && E.res) { if (mesesOrcamento() !== E.orcN || ehCel() !== E.celAnt) render(); else { desenharRitmo(); Explorar.depois(ctxVirada()); prepararSeletor(document); } } }, 150); });
   window.addEventListener('scroll', () => { const p = document.getElementById('pop'); if (p && p.classList.contains('pop-dica')) fecharPop(); }, { passive: true });
+  document.addEventListener('scroll', (ev) => { const el = ev.target; if (el && el.classList && el.classList.contains('seg-graf')) marcarRolagem(el); }, { passive: true, capture: true });
   iniciarSupa().then(render).catch((e) => console.error(e));
 })();
 
