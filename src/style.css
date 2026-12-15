@@ -2317,3 +2317,21 @@ dialog::before { cursor: grab; touch-action: none; }
   .dz-ac button { transform: none; }
   .mi-sp-cap, .ex-barra i[data-filtro] { transition: none; }
 }
+
+/* ---------- v0.82 · item 27 no computador: gota na lateral e leque do Novo ---------- */
+.lat-g { display: none; }
+@media (min-width: 1000px) {
+  .lat-g { display: block; position: absolute; left: 5px; top: 0; width: 4px; height: 22px; border-radius: var(--r-s); background: var(--acento); transform-origin: 50% 50%; pointer-events: none; z-index: 1; box-shadow: 0 0 10px -2px var(--acento); transition: opacity var(--rapido); }
+  .lat-novo-w { position: relative; margin: 0 0 14px; }
+  .lat-novo-w .lat-novo { width: 100%; margin: 0; }
+  .lat-novo .ic { display: grid; place-items: center; }
+  .lat-novo .ic svg { transition: none; }
+  .lat-leque { position: absolute; left: 0; right: 0; top: 100%; height: 0; z-index: 30; pointer-events: none; }
+  .lat-leque button { position: absolute; left: 0; right: 0; top: 0; height: 42px; display: flex; align-items: center; gap: 10px; padding: 0 12px; border: 1px solid var(--fio); border-radius: var(--r-m); background: var(--card); color: var(--txt); font-weight: 700; font-size: var(--fs-m); cursor: pointer; box-shadow: var(--sombra); opacity: 0; pointer-events: none; transform: translateY(-14px) scale(.82); }
+  .lat-leque button svg { width: 18px; height: 18px; color: var(--acento); flex: none; }
+  .lat-leque button span { flex: 1; text-align: left; }
+  .lat-leque button kbd { font-family: inherit; font-size: 12px; font-weight: 600; line-height: 1; color: var(--sub); border: 1px solid var(--fio); border-radius: var(--r-s); padding: 3px 6px; }
+  .lat-leque button:hover, .lat-leque button:focus-visible { background: var(--campo); }
+  .lat-novo-w.on::after { content: ''; position: fixed; inset: 0 0 0 var(--lateral); background: color-mix(in srgb, var(--bg) 45%, transparent); backdrop-filter: blur(2px); -webkit-backdrop-filter: blur(2px); z-index: 20; pointer-events: none; }
+}
+@media (prefers-reduced-motion: reduce) { .lat-g { box-shadow: none; } }
