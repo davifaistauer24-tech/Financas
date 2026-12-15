@@ -17,7 +17,7 @@
   const kmil = (v) => (Math.abs(v) >= 1e6 ? n1(v / 1e6).replace(/,0$/, '') + ' mi' : Math.abs(v) >= 1000 ? nf0.format(Math.round(v / 1000)) + ' mil' : nf0.format(Math.round(v)));
   const kc = (v) => (Math.abs(v) >= 1000 ? n1(v / 1000).replace(/,0$/, '') + 'k' : nf0.format(Math.round(v)));
   const info = (C, t) => `<button class="info" type="button" data-dica="${C.esc(t)}" aria-label="O que é isto?">i</button>`;
-  const vazio = (C, tit, msg, link) => `<h2>${tit}</h2><p class="det">${msg}</p>${link ? `<p class="det"><a href="#" data-ir="${link[0]}">${link[1]}</a></p>` : ''}`;
+  const vazio = (C, tit, msg, link) => `<h2>${tit}</h2><p class="det vz">${msg}</p>${link ? `<p class="det"><a href="#" data-ir="${link[0]}">${link[1]}</a></p>` : ''}`;
   const passoBom = (max, n) => { const b = max / n, mag = Math.pow(10, Math.floor(Math.log10(b))), f = b / mag; return (f < 1.5 ? 1 : f < 3.5 ? 2 : f < 7.5 ? 5 : 10) * mag; };
   // dica de um grupo: total e as maiores compras (como na planilha)
   const dd = (d) => { const m = String(d || '').match(/^(\d{4})-(\d{2})-(\d{2})/); return m ? m[3] + '/' + m[2] : ''; };
@@ -129,11 +129,13 @@
     // v0.62 · o Pareto entrou aqui: a linha tracejada marca onde o acumulado passa de 80% (os poucos grupos que explicam quase tudo)
     let ac = 0, ate80 = 0; L.forEach(({ valor: v }, i) => { ac += v; if (ac / tot - v / tot < 0.8) ate80 = i + 1; });
     ac = 0;
-    const lin = L.map((g, i) => { ac += g.valor; return `<div class="gp-l" style="--c:${cor(i)};--i:${i}" data-tip="${esc(dicaGrupo(C, g, tot, 8) + `<div class="gx-s">acumulado ${p1(ac / tot)}</div>`)}">
+    const Lm = mod('Limites', 'limites.js'), lims = (Lm && Lm.lista(C.E.dados)) || {}, limDe = (n) => { const k = Object.keys(lims).find((x) => x.toLowerCase() === String(n).toLowerCase()); return k ? lims[k] : 0; };
+    const topJ = (g) => esc(JSON.stringify((g.itens || []).slice().sort((a, b) => b.valor - a.valor).slice(0, 5).map((x) => [String(x.desc).slice(0, 40), dd(x.data), Math.round(x.valor * 100) / 100])));
+    const lin = L.map((g, i) => { ac += g.valor; return `<div class="gp-l" style="--c:${cor(i)};--i:${i}" data-gnome="${esc(g.nome)}" data-n="${g.n || 1}" data-nt="${(g.itens || []).length}" data-lim="${limDe(g.nome)}" data-top="${topJ(g)}" data-tip="${esc(dicaGrupo(C, g, tot, 8) + `<div class="gx-s">acumulado ${p1(ac / tot)}</div>`)}">
       <span class="gp-n"><i></i>${esc(g.nome)}</span><div class="fl-tr gp-tr"><i style="width:${(g.valor / mx * 100).toFixed(1)}%"></i></div><b>${C.brl(g.valor)}</b><small>${p0(g.valor / tot)}</small></div>` +
       (i === ate80 - 1 && ate80 < L.length ? `<div class="gp-80" role="separator"><span>acima daqui: 80% do consumo</span></div>` : ''); }).join('');
     return `<div class="ex-cab"><div><h2>Gasto por grupo ${info(C, 'Consumo do dia a dia do mês por grupo, sem parcelas, sem o que a caixinha pagou e sem o arrasto do mês anterior (os mesmos grupos do Fluxo). A linha tracejada marca onde o acumulado passa de 80%: os grupos acima dela explicam a maior parte do gasto. Passe o mouse (ou toque) para ver as maiores compras de cada grupo.')}</h2><div class="sub">${C.nomeMes(mes)}${renda > 0 ? ' · ' + p0(tot / renda) + ' da renda' : ''}${L.length > 1 ? ' · ' + ate80 + (ate80 === 1 ? ' grupo faz' : ' grupos fazem') + ' 80%' : ''}</div></div><div class="ex-num"><b>${C.brl(tot)}</b><small>consumo</small></div></div>
-      <div class="cr-pilha">${pilha}</div><div class="gp-lista">${lin}</div>`;
+      <div class="cr-pilha">${pilha}</div><div class="gp-lista" data-mi="gs">${lin}</div>`;
   }
 
   // ====================================================================== MARCOS (SVG medido)
@@ -162,7 +164,7 @@
     Mc.pontos.forEach((p, i) => {
       if (p.anos === null) return;
       const x = px(p.anos), y = py(p.valor);
-      g += `<g class="mc-pt" style="animation-delay:${400 + i * 90}ms"><path d="M${x.toFixed(1)} ${y.toFixed(1)} V${H - b}" stroke="var(--acento)" stroke-dasharray="3 4" opacity=".4"/><circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="5" fill="var(--card)" stroke="var(--acento)" stroke-width="3"/>`;
+      g += `<g class="mc-pt" style="animation-delay:${400 + i * 90}ms"><path d="M${x.toFixed(1)} ${y.toFixed(1)} V${H - b}" stroke="var(--acento)" stroke-dasharray="3 4" opacity=".4"/><circle class="mk-c" cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="5" fill="var(--card)" stroke="var(--acento)" stroke-width="3"/>`;
       const cel = W < 520, mostra = !cel || p.k % 2 === 0 || p.k === Mc.n;
       if (mostra) g += `<text x="${(x - 6).toFixed(1)}" y="${(y - 11).toFixed(1)}" text-anchor="${p.k === Mc.n ? 'end' : 'middle'}" font-size="11" style="fill:var(--txt);font-weight:700">${esc(p.rotulo)}</text>`;
       if (p.anos > v0 + 0.02 && (!p._skip)) g += `<text x="${x.toFixed(1)}" y="${H - b + 36}" text-anchor="middle" font-size="11" style="fill:var(--acento);font-weight:700">+${durC(p.anos - v0)}</text>`;
@@ -174,8 +176,10 @@
       if (!cel0) { const dir = x < 170; tl.forEach((s2, i) => { g += `<text x="${(dir ? x + 4 : x - 10).toFixed(1)}" y="${(y - 34 + i * 13).toFixed(1)}" text-anchor="${dir ? 'start' : 'end'}" font-size="11" style="fill:var(--bom);font-weight:${i ? 600 : 800}">${esc(s2)}</text>`; }); }
       g += '</g>';
     }
+    const durMk = (x) => { const m = Math.max(0, Math.round(x * 12)), an = Math.floor(m / 12), me = m - an * 12; return (an ? an + (an === 1 ? ' ano' : ' anos') : '') + (an && me ? ' e ' : '') + (me || !an ? me + (me === 1 ? ' mês' : ' meses') : ''); };
+    const mkJ = C.esc(JSON.stringify(Mc.pontos.filter((p) => p.anos !== null).map((p) => ({ x: Math.round(px(p.anos) * 10) / 10, r: p.rotulo, ok: Mc.voce !== null && p.valor <= Mc.vocePat + 0.5, a: p.anos > v0 + 0.02 ? durMk(p.anos - v0) : '' }))));
     const vTxt = cel0 && Mc.voce !== null && Mc.voceNoGrafico ? `<div class="mc-voce">${Mc.voceTxt.split('\n').map((s2, i) => `<span class="${i ? 'f' : ''}">${esc(s2)}</span>`).join('')}</div>` : '';
-    alvo.innerHTML = vTxt + `<svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="Tempo até cada marco" style="display:block;overflow:visible;cursor:crosshair">${g}</svg>`;
+    alvo.innerHTML = vTxt + `<svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="Tempo até cada marco" style="display:block;overflow:visible;cursor:crosshair" data-mi="mk" data-j="${mkJ}">${g}</svg>`;
     const interp = (a) => { const c = Mc.curva; for (let i = 1; i < c.length; i++) if (c[i].anos >= a) { const f = (a - c[i - 1].anos) / ((c[i].anos - c[i - 1].anos) || 1); return (c[i - 1].y + f * (c[i].y - c[i - 1].y)) * Mc.topo; } return c[c.length - 1].y * Mc.topo; };
     Gf_.cursor({ alvo, W, H, x0: l, x1: W - r, T: t, B: b, idx: (xs) => Math.max(0, Math.min(Mc.anosTopo, (xs - l) / (W - l - r) * Mc.anosTopo)),
       info: (a) => {
@@ -272,7 +276,7 @@
       caixas.push({ x: x0, y: y + c[1] - 10, w, h: 13 });
       g += `<text x="${(x + c[0]).toFixed(1)}" y="${(y + c[1]).toFixed(1)}" text-anchor="${c[2]}" font-size="11" style="fill:var(--txt);font-weight:700;paint-order:stroke;stroke:var(--card);stroke-width:3px;pointer-events:none">${esc(nome)}</text>`;
     });
-    alvo.innerHTML = `<svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="Risco por retorno das classes" style="display:block;overflow:visible">${g}</svg>`;
+    alvo.innerHTML = `<svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="Risco por retorno das classes" style="display:block;overflow:visible" data-mi="fl">${g}</svg>`;
   }
 
   // ====================================================================== SAÚDE (igual ao visual da planilha)

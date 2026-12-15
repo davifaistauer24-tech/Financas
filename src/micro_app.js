@@ -847,6 +847,328 @@
     quandoVisivel(sv, roda);
   }
 
+
+  // ====================================================================== v0.81
+  const MES3 = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
+  const somaMes = (m, k) => { const a = +m.slice(0, 4), b = +m.slice(5, 7) - 1 + k; return (a + Math.floor(b / 12)) + '-' + String(((b % 12) + 12) % 12 + 1).padStart(2, '0'); };
+  const icone = (k) => (root.IconesSvg ? root.IconesSvg.svg(k) : '');
+
+  // ---------- 21. linhas que deslizam e se abrem (Explorar › Grupos e lista do Extrato) ----------
+  // Arrastar a linha para a esquerda (dedo ou mouse) mostra as ações; ← e → fazem o mesmo no teclado; Esc fecha.
+  // acoes: [{ t: 'Limite', ic: 'meta', cor: 'var(--acento)', f: () => {} }]
+  function deslizaLinha(row, acoes) {
+    if (!acoes.length) return null;
+    const ac = document.createElement('div'); ac.className = 'dz-ac';
+    ac.innerHTML = acoes.map((a, i) => `<button type="button" tabindex="-1" data-dzi="${i}" style="--dzc:${a.cor}">${icone(a.ic)}<span>${a.t}</span></button>`).join('');
+    row.appendChild(ac); row.classList.add('dz');
+    const A = 74 * acoes.length;
+    const m = new (M().Mola)(0, { k: 300, c: 26, eps: 0.1, on: (v) => { row.style.setProperty('--dx', v.toFixed(1) + 'px'); ac.style.setProperty('--dq', clamp(-v / A, 0, 1).toFixed(3)); } });
+    const abre = (sim) => { m.para(sim ? -A : 0, 0); row.classList.toggle('dz-on', sim); $$('button', ac).forEach((b) => { b.tabIndex = sim ? 0 : -1; }); };
+    let ini = 0, x0 = 0, arr = false, iy = 0;
+    M().arrasta(row, {
+      down: (p, e) => { if (e.target.closest('.dz-ac, input, select, textarea')) return false; ini = p.x; iy = p.y; x0 = m.t; arr = false; return undefined; },
+      move: (p) => { const d = p.x - ini; if (!arr && Math.abs(d) > 8 && Math.abs(d) > Math.abs(p.y - iy)) { arr = true; row.classList.add('dz-arr'); } if (!arr) return; let v = x0 + d; if (v > 0) v *= 0.25; if (v < -A) v = -A + (v + A) * 0.25; m.por(v); },
+      up: () => { row.classList.remove('dz-arr'); if (!arr) return; row._dzArr = Date.now(); const sim = m.x < -A / 2; if (sim !== (m.t !== 0)) M().buzz(5); abre(sim); }
+    });
+    // o clique logo depois de arrastar (ou com as ações abertas) não abre a linha
+    row.addEventListener('click', (e) => {
+      if (e.target.closest('.dz-ac')) return;
+      if (Date.now() - (row._dzArr || 0) < 350) { e.stopPropagation(); e.preventDefault(); return; }
+      if (m.t !== 0) { e.stopPropagation(); e.preventDefault(); abre(false); }
+    }, true);
+    ac.addEventListener('click', (e) => { const b = e.target.closest('[data-dzi]'); if (!b) return; e.stopPropagation(); e.preventDefault(); const a = acoes[+b.dataset.dzi]; if (root.IconesSvg && b.querySelector('svg')) root.IconesSvg.mexe(b.querySelector('svg'), a.ic); M().buzz(6); abre(false); a.f(); });
+    row.addEventListener('keydown', (e) => {
+      if (e.target !== row) return;
+      if (e.key === 'ArrowLeft') { e.preventDefault(); abre(true); } else if ((e.key === 'ArrowRight' || e.key === 'Escape') && m.t !== 0) { e.preventDefault(); abre(false); } else if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); row.click(); }
+    });
+    if (!row.hasAttribute('tabindex')) row.tabIndex = 0;
+    row.setAttribute('aria-keyshortcuts', 'ArrowLeft');
+    return { abre };
+  }
+  // abre um painel embaixo da linha com altura em mola (fecha devolvendo a altura a zero)
+  function gaveta(row, cls) {
+    let x = row.nextElementSibling;
+    if (!x || !x.classList.contains(cls)) { x = document.createElement('div'); x.className = cls; x.style.height = '0px'; row.after(x); }
+    if (!x._mola) x._mola = new (M().Mola)(0, { k: 240, c: 24, eps: 0.3, on: (h) => { x.style.height = h <= 0.3 ? '0px' : h.toFixed(1) + 'px'; } });
+    return x;
+  }
+  function gruposDesliza(lista, C) {
+    $$('.gp-l[data-gnome]', lista).forEach((row) => {
+      if (!uma(row, 'gs')) return;
+      const nome = row.dataset.gnome, top = json(row, 'top') || [], lim = +row.dataset.lim || 0, junto = +row.dataset.n > 1;
+      let modo = '';
+      row.setAttribute('role', 'button'); row.setAttribute('aria-expanded', 'false');
+      const mostra = (qual) => {
+        const x = gaveta(row, 'gs-x');
+        if (modo === qual) qual = '';
+        modo = qual; row.setAttribute('aria-expanded', String(!!qual)); row.classList.toggle('gs-ab', !!qual);
+        if (!qual) { x._mola.para(0); return; }
+        if (qual === 'top') x.innerHTML = `<div class="gs-in">${top.length ? top.map(([d, q, v]) => `<div class="gs-it"><span>${C.esc(d)}</span><em>${q}</em><b>${brl2(v)}</b></div>`).join('') : '<div class="gs-it"><span>Sem compras para mostrar.</span></div>'}${+row.dataset.nt > top.length ? `<div class="gs-mais">e mais ${+row.dataset.nt - top.length} compras</div>` : ''}</div>`;
+        else x.innerHTML = `<form class="gs-in gs-lim"><label>Limite de <b>${C.esc(nome)}</b> por mês<input class="campo" inputmode="decimal" placeholder="sem limite" value="${lim ? nf2.format(lim) : ''}"></label><button class="btn peq" type="submit">Salvar</button>${lim ? '<button class="btn peq sec" type="button" data-tira="1">Tirar</button>' : ''}<p class="gs-msg" aria-live="polite"></p></form>`;
+        x._mola.para(x.scrollHeight);
+        if (!M().calmo()) $$('.gs-it, .gs-lim > *', x).forEach((it, i) => it.animate([{ opacity: 0, transform: 'translateX(-12px)' }, { opacity: 1, transform: 'none' }], { duration: 300, delay: 40 + i * 60, easing: 'cubic-bezier(.2,.8,.2,1)', fill: 'backwards' }));
+        const fm = $('.gs-lim', x);
+        if (fm) {
+          const salva = (v) => { const L = root.Limites; if (!L) return; const err = L.definir(C.E.dados, nome, v); if (err) { $('.gs-msg', fm).textContent = err; M().buzz([10, 40, 10]); return; } M().buzz(12); C.mudou(); };
+          fm.addEventListener('submit', (e) => { e.preventDefault(); salva($('input', fm).value); });
+          const t = $('[data-tira]', fm); if (t) t.addEventListener('click', () => salva(''));
+          setTimeout(() => { try { $('input', fm).focus({ preventScroll: true }); } catch (e) { /* */ } }, 60);
+        }
+      };
+      const acoes = [{ t: 'Limite', ic: 'meta', cor: 'var(--acento)', f: () => mostra('lim') }];
+      if (!junto) acoes.push({ t: 'Extrato', ic: 'extrato', cor: 'var(--cat4, var(--sub))', f: () => { const E = C.E; E.aba = 'lancamentos'; E.lista = 'gastos'; E.filtro = 'tudo'; E.fGrupo = nome; E.exPer = 'mes'; E.busca = ''; C.render(); if (C.rolarTopo) C.rolarTopo(); } });
+      deslizaLinha(row, acoes);
+      row.addEventListener('click', (e) => { if (e.defaultPrevented || e.target.closest('.dz-ac')) return; M().buzz(4); mostra('top'); });
+    });
+  }
+  function extratoDesliza(card, C) {
+    $$('.ex-l[data-gasto]', card).forEach((row) => {
+      if (!uma(row, 'xd')) return;
+      const grp = row.dataset.grp, E = C.E, acoes = [];
+      if (grp && E.fGrupo !== grp) acoes.push({ t: 'Só ' + (grp.length > 9 ? grp.slice(0, 8) + '…' : grp), ic: 'camadas', cor: 'var(--acento)', f: () => { E.fGrupo = grp; C.render(); } });
+      acoes.push({ t: 'Editar', ic: 'etiqueta', cor: 'var(--sub)', f: () => { row._dzArr = 0; row.click(); } });
+      deslizaLinha(row, acoes);
+    });
+  }
+
+  // ---------- 22. faixa do mês que filtra a lista (topo do Extrato) ----------
+  // Os pedaços da faixa são botões (data-filtro, o mesmo filtro dos chips). Ao trocar, o pedaço escolhido pula e a lista entra deslizando.
+  let feUlt = null;
+  function faixaExtrato(el) {
+    if (!uma(el, 'fe')) return;
+    const f = el.dataset.f || 'tudo', ant = feUlt; feUlt = f;
+    $$('.ex-barra i[data-filtro]', el).forEach((s) => s.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); s.click(); } }));
+    if (ant === null || ant === f || M().calmo()) return;
+    M().buzz(5);
+    const on = $('.ex-barra i.on', el);
+    if (on) on.animate([{ transform: 'scaleY(1)' }, { transform: 'scaleY(1.7)' }, { transform: 'scaleY(.9)' }, { transform: 'none' }], { duration: 480, easing: 'cubic-bezier(.3,1.4,.5,1)' });
+    const lista = el.parentElement && $('.ex-lista', el.parentElement);
+    if (lista) $$('.ex-dia', lista).slice(0, 12).forEach((s, i) => s.animate([{ opacity: 0, transform: 'translateY(14px)' }, { opacity: 1, transform: 'none' }], { duration: 360, delay: i * 45, easing: 'cubic-bezier(.2,.8,.2,1)', fill: 'backwards' }));
+  }
+
+  // ---------- 23. bolinhas que flutuam e se empurram (Risco × retorno) ----------
+  // Cada bolha flutua devagar em volta do lugar dela; arrastar uma (dedo ou mouse) empurra as vizinhas; soltar, ela volta.
+  function bolhasFlutuam(svg) {
+    if (!uma(svg, 'fl')) return;
+    const vb = (svg.getAttribute('viewBox') || '0 0 300 200').split(/[\s,]+/).map(Number), W = vb[2], H = vb[3];
+    const B = [];
+    [...svg.children].filter((g) => g.tagName.toLowerCase() === 'g' && g.querySelector('circle')).forEach((g) => {
+      const c = g.querySelector('circle'), x0 = +c.getAttribute('cx'), y0 = +c.getAttribute('cy'), R = +c.getAttribute('r') || 6;
+      const w = nsEl('g', { class: 'fl-b' }); svg.insertBefore(w, g); w.appendChild(g);
+      const nx = w.nextElementSibling; if (nx && nx.tagName.toLowerCase() === 'text' && !nx.querySelector('*')) w.appendChild(nx);   // o rótulo anda junto
+      B.push({ w, x0, y0, x: x0, y: y0, vx: 0, vy: 0, R, ph: Math.random() * 6.3, e: 1, et: 1 });
+    });
+    if (B.length < 2) return;
+    svg.classList.add('fl-on');
+    let pega = null, t = 0, vis = false, ativo = false, moveu = false;
+    const tick = (dt) => {
+      dt = Math.min(dt, 0.033); t += dt; const cm = M().calmo();
+      B.forEach((b) => {
+        b.e += (b.et - b.e) * Math.min(1, dt * 12);
+        if (b === pega) { b.vx = b.vy = 0; return; }
+        const hx = b.x0 + (cm ? 0 : Math.sin(t * 0.7 + b.ph) * 2.2), hy = b.y0 + (cm ? 0 : Math.cos(t * 0.9 + b.ph) * 2.2);
+        b.vx += (-90 * (b.x - hx) - 9 * b.vx) * dt; b.vy += (-90 * (b.y - hy) - 9 * b.vy) * dt;
+      });
+      if (pega) for (let i = 0; i < B.length; i++) for (let j = i + 1; j < B.length; j++) {
+        const a = B[i], b = B[j], dx = b.x - a.x, dy = b.y - a.y, d = Math.hypot(dx, dy) || 0.01, min = a.R * a.e + b.R * b.e + 3;
+        if (d < min && (a === pega || b === pega || d < min * 0.8)) { const o = (min - d) * 18 * dt * 60; if (a !== pega) { a.vx -= dx / d * o; a.vy -= dy / d * o; } if (b !== pega) { b.vx += dx / d * o; b.vy += dy / d * o; } }
+      }
+      let quieto = true;
+      B.forEach((b) => { if (b !== pega) { b.x += b.vx * dt; b.y += b.vy * dt; } if (Math.abs(b.vx) + Math.abs(b.vy) > 0.5 || Math.abs(b.x - b.x0) > 0.6 || Math.abs(b.y - b.y0) > 0.6 || Math.abs(b.e - b.et) > 0.01) quieto = false;
+        const s = b.e, tx = b.x - b.x0 * s, ty = b.y - b.y0 * s; b.w.setAttribute('transform', `translate(${tx.toFixed(2)} ${ty.toFixed(2)}) scale(${s.toFixed(3)})`); });
+      const fim = !pega && !svg.isConnected ? true : !pega && (cm || !vis) && quieto;
+      if (fim) ativo = false;
+      return fim;
+    };
+    const liga = () => { if (!ativo) { ativo = true; M().anima(tick); } };
+    if (typeof IntersectionObserver !== 'undefined') new IntersectionObserver((es) => { vis = es.some((e) => e.isIntersecting); if (vis) liga(); }).observe(svg);
+    const pos = (p) => ({ x: p.x / p.w * W + vb[0], y: p.y / p.h * H + vb[1] });
+    M().arrasta(svg, {
+      down: (p) => { const q = pos(p); pega = B.find((b) => Math.hypot(b.x - q.x, b.y - q.y) < b.R * b.e + 8) || null; if (!pega) return false; moveu = false; pega.ix = q.x; pega.iy = q.y; pega.et = 1.3; svg.classList.add('fl-pega'); M().buzz(5); liga(); return undefined; },
+      move: (p) => { if (!pega) return; const q = pos(p); if (!moveu && Math.hypot(q.x - pega.ix, q.y - pega.iy) > 5) moveu = true; if (moveu) { pega.x = clamp(q.x, vb[0] + 6, vb[0] + W - 6); pega.y = clamp(q.y, vb[1] + 6, vb[1] + H - 6); } },
+      up: () => { if (!pega) return; pega.et = 1; if (moveu) svg._flArr = Date.now(); pega = null; svg.classList.remove('fl-pega'); liga(); }
+    });
+    // depois de arrastar, o clique não seleciona a classe
+    svg.addEventListener('click', (e) => { if (Date.now() - (svg._flArr || 0) < 300) { e.stopPropagation(); e.preventDefault(); } }, true);
+    // teclado: Tab passa pelas bolhas; as setas empurram a escolhida e Esc devolve
+    B.forEach((b) => {
+      b.w.setAttribute('tabindex', '0'); b.w.setAttribute('role', 'img');
+      const tip = b.w.querySelector('[data-tip]'); if (tip) b.w.setAttribute('aria-label', String(tip.dataset.tip).replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim());
+      b.w.addEventListener('focus', () => { b.et = 1.25; liga(); }); b.w.addEventListener('blur', () => { b.et = 1; if (pega === b) pega = null; liga(); });
+      b.w.addEventListener('keydown', (e) => {
+        const d = { ArrowLeft: [-8, 0], ArrowRight: [8, 0], ArrowUp: [0, -8], ArrowDown: [0, 8] }[e.key];
+        if (e.key === 'Escape') { pega = null; liga(); return; }
+        if (!d) return; e.preventDefault(); if (pega !== b) { pega = b; } b.x = clamp(b.x + d[0], vb[0] + 6, vb[0] + W - 6); b.y = clamp(b.y + d[1], vb[1] + 6, vb[1] + H - 6); liga();
+      });
+    });
+    liga();
+  }
+  // Peso × parte do risco (barras): tocar ou passar o mouse numa classe faz as duas barras pularem e diz quantas vezes o risco pesa mais que o dinheiro
+  function pesoRisco(el) {
+    if (!uma(el, 'pp')) return;
+    const cap = capDepois(el, 'mi-pp-cap'), orig = 'Toque numa classe para comparar o peso com a parte do risco.';
+    cap.textContent = orig;
+    const mostra = (row) => {
+      $$('.co-p', el).forEach((r) => r.classList.toggle('pp-on', r === row));
+      if (!row) { cap.textContent = orig; return; }
+      const p = +row.dataset.pp, r = +row.dataset.pr, nome = row.dataset.pn || '';
+      cap.innerHTML = `<b>${nome}</b>: ${(p * 100).toFixed(1).replace('.', ',')}% do dinheiro e ${(r * 100).toFixed(1).replace('.', ',')}% do risco` + (p > 0.001 ? ` (${(r / p).toFixed(1).replace('.', ',')} vez${r / p >= 1.95 ? 'es' : ''} o tamanho)` : '');
+      if (!M().calmo()) $$('.co-pb b', row).forEach((b, i) => b.animate([{ transform: 'scaleY(1)' }, { transform: 'scaleY(1.6)' }, { transform: 'none' }], { duration: 380, delay: i * 70, easing: 'cubic-bezier(.3,1.4,.5,1)' }));
+      M().buzz(4);
+    };
+    $$('.co-p', el).forEach((row) => {
+      row.tabIndex = 0;
+      row.addEventListener('click', () => mostra(row.classList.contains('pp-on') ? null : row));
+      row.addEventListener('pointerenter', (e) => { if (mouse(e)) mostra(row); });
+      row.addEventListener('focus', () => mostra(row));
+      row.addEventListener('keydown', (e) => { if (e.key === 'Escape') mostra(null); });
+    });
+    el.addEventListener('pointerleave', (e) => { if (mouse(e)) mostra(null); });
+  }
+
+  // ---------- 24. minigráfico que abre ao segurar (saldo projetado de cada caixinha) ----------
+  // Segurar o minigráfico (ou passar o mouse) faz ele crescer; passando o dedo lê cada mês; soltar volta ao tamanho de cartão.
+  function sparkAbre(sv) {
+    if (!uma(sv, 'sp')) return;
+    const V = json(sv, 'j') || [], m0 = sv.dataset.m0 || ''; if (V.length < 3) return;
+    const card = sv.parentElement, cap = document.createElement('div'); cap.className = 'mi-sp-cap'; cap.setAttribute('aria-live', 'polite'); sv.after(cap);
+    const vb = (sv.getAttribute('viewBox') || '0 0 200 40').split(/\s+/).map(Number), cur = nsEl('line', { class: 'mi-sp-cl', y1: 0, y2: vb[3], 'vector-effect': 'non-scaling-stroke', opacity: 0 }); sv.appendChild(cur);
+    const h = new (M().Mola)(0, { k: 230, c: 22, eps: 0.003, on: (q) => { sv.style.height = (40 + q * 90).toFixed(1) + 'px'; sv.classList.toggle('mi-sp-ab', q > 0.02); } });
+    const rot = (i) => (i === 0 ? 'hoje' : m0 ? (() => { const m = somaMes(m0, i - 1); return 'fim de ' + MES3[+m.slice(5) - 1] + '/' + m.slice(2, 4); })() : 'mês ' + i);
+    const le = (fx) => { const i = clamp(Math.round(fx * (V.length - 1)), 0, V.length - 1), x = i / (V.length - 1) * vb[2]; cur.setAttribute('x1', x); cur.setAttribute('x2', x); cur.setAttribute('opacity', 1);
+      const d = i ? V[i] - V[i - 1] : 0; cap.innerHTML = `<b>${rot(i)}</b>: ${brl(V[i])}${i && Math.abs(d) >= 1 ? ` <span class="${d >= 0 ? 'bom' : 'ruim'}">${d >= 0 ? '+' : '−'}${brl(Math.abs(d))}</span>` : ''}`; cap.classList.add('on'); };
+    let tm = 0, aberto = false, segurou = 0;
+    const abre = (p) => { aberto = true; sv.classList.add('noscroll'); M().buzz(10); h.para(1); le(p.x / p.w); };
+    const fecha = () => { clearTimeout(tm); if (!aberto) return; aberto = false; sv.classList.remove('noscroll'); h.para(0); cur.setAttribute('opacity', 0); cap.classList.remove('on'); };
+    sv.addEventListener('pointerenter', (e) => { if (mouse(e)) { const r = sv.getBoundingClientRect(); abre({ x: e.clientX - r.left, w: r.width }); } });
+    sv.addEventListener('pointermove', (e) => { if (mouse(e) && aberto) { const r = sv.getBoundingClientRect(); le((e.clientX - r.left) / (r.width || 1)); } });
+    sv.addEventListener('pointerleave', (e) => { if (mouse(e)) fecha(); });
+    M().arrasta(sv, {
+      down: (p, e) => { if (mouse(e)) return false; tm = setTimeout(() => { segurou = Date.now(); abre(p); }, M().calmo() ? 0 : 280); return undefined; },
+      move: (p) => { if (aberto) le(p.x / p.w); else if (Math.abs(p.y - p.h / 2) > 30) clearTimeout(tm); },
+      up: () => { clearTimeout(tm); if (aberto) fecha(); }
+    });
+    // segurar não abre o cartão ao soltar
+    if (card) card.addEventListener('click', (e) => { if (Date.now() - segurou < 400) { e.stopPropagation(); e.preventDefault(); } }, true);
+    sv.removeAttribute('aria-hidden'); sv.setAttribute('role', 'img'); sv.setAttribute('aria-label', 'Saldo projetado: ' + V.map((v, i) => rot(i) + ' ' + brl(v)).join(', '));
+  }
+
+  // ---------- 25. chips com bolha elástica (todos os grupos de botões com um ativo) e selo carimbado (compra marcada como paga) ----------
+  // Ao trocar a escolha, uma bolha estica na direção do toque e depois alcança, como uma gota.
+  const CHIPS = '.seg-graf, .seg-dir, .filtros, .ex-vis, .ex-chs, .lb-abas, .pp-meses, .ds-chips, .qd-filtro';
+  const ATIVO = (b) => b.classList.contains('ativo') || b.classList.contains('sel') || b.classList.contains('on');
+  const chipUlt = {};
+  function bolhaChips(raiz) {
+    const cont = {};
+    $$(CHIPS, raiz).forEach((g) => {
+      const bs = [...g.children].filter((b) => b.tagName === 'BUTTON'); if (bs.length < 2) return;
+      const base = g.getAttribute('aria-label') || g.className.replace(/\s*mi-bolhando/g, ''), n = cont[base] = (cont[base] || 0) + 1, key = base + '#' + n;
+      const i = bs.findIndex(ATIVO); if (i < 0) return;
+      const ant = chipUlt[key]; chipUlt[key] = i;
+      if (g._miBol === i) return; g._miBol = i;
+      if (ant === undefined || ant === i || !bs[ant] || M().calmo() || !g.offsetParent) return;
+      const nb = bs[i], ob = bs[ant], cor = getComputedStyle(nb).backgroundColor; if (!cor || cor === 'rgba(0, 0, 0, 0)' || cor === 'transparent') return;
+      if (getComputedStyle(g).position === 'static') g.style.position = 'relative';
+      const bol = document.createElement('span'); bol.className = 'mi-bolha'; bol.style.background = cor; g.prepend(bol); g.classList.add('mi-bolhando');
+      const lado = (b) => [b.offsetLeft, b.offsetLeft + b.offsetWidth, b.offsetTop, b.offsetHeight];
+      const [l0, r0] = lado(ob), [l1, r1, t1, h1] = lado(nb), dir = l1 > l0;
+      bol.style.top = t1 + 'px'; bol.style.height = h1 + 'px';
+      let fim = 0;
+      const pinta = () => { bol.style.left = L.x + 'px'; bol.style.width = Math.max(4, R.x - L.x) + 'px'; };
+      const acaba = () => { if (++fim === 2) { bol.remove(); g.classList.remove('mi-bolhando'); } };
+      const L = new (M().Mola)(l0, { k: dir ? 140 : 420, c: dir ? 18 : 30, eps: 0.3, on: pinta }), R = new (M().Mola)(r0, { k: dir ? 420 : 140, c: dir ? 30 : 18, eps: 0.3, on: pinta });
+      pinta();
+      const espera = (m, alvo) => { m.para(alvo); const f = () => { if (Math.abs(m.x - alvo) < 0.5 && Math.abs(m.v) < 1) { acaba(); return true; } return false; }; M().anima(f); };
+      espera(L, l1); espera(R, r1);
+      setTimeout(() => { if (bol.isConnected) { bol.remove(); g.classList.remove('mi-bolhando'); } }, 1400);
+    });
+  }
+  let ctUlt = null;
+  function seloPaga(raiz) {
+    const its = $$('.ct-item[data-ct]', raiz); if (!its.length) { ctUlt = null; return; }
+    const agora = new Set(its.filter((x) => x.classList.contains('sel')).map((x) => x.dataset.ct));
+    const ant = ctUlt; ctUlt = agora; if (!ant) return;
+    its.forEach((x) => {
+      if (!x.classList.contains('sel') || ant.has(x.dataset.ct) || x._miSelo) return; x._miSelo = true;
+      const ck = $('.ck', x); if (!ck) return;
+      M().buzz([24]);
+      if (M().calmo()) return;
+      ck.animate([{ transform: 'rotate(-14deg) scale(2.3)', opacity: 0 }, { transform: 'rotate(-14deg) scale(.9)', opacity: 1, offset: 0.7 }, { transform: 'none', opacity: 1 }], { duration: 340, easing: 'cubic-bezier(.5,0,.8,.4)' });
+      setTimeout(() => {
+        x.animate([{ transform: 'none' }, { transform: 'translateY(2px)' }, { transform: 'none' }], { duration: 160 });
+        for (let k = 0; k < 10; k++) { const d = document.createElement('i'); d.className = 'mi-po'; ck.appendChild(d); const a = Math.random() * 6.28, v = 14 + Math.random() * 18;
+          d.animate([{ transform: 'translate(-50%,-50%) scale(1)', opacity: 0.7 }, { transform: `translate(calc(-50% + ${(Math.cos(a) * v).toFixed(1)}px),calc(-50% + ${(Math.sin(a) * v * 0.6).toFixed(1)}px)) scale(.3)`, opacity: 0 }], { duration: 420 + Math.random() * 260, easing: 'cubic-bezier(.2,.8,.2,1)' }).onfinish = () => d.remove(); }
+      }, 230);
+    });
+  }
+
+  // ---------- 26. marcos que crescem no centro (Liberdade › Marcos e Explorar › Marcos) ----------
+  // O marco mais perto do dedo (ou do mouse) cresce; ← e → passam de um marco a outro; tocar num marco já alcançado comemora.
+  function marcosCrescem(el) {
+    if (!uma(el, 'mk')) return;
+    const svg = el.tagName.toLowerCase() === 'svg' ? el : $('svg', el); if (!svg) return;
+    const D = json(el, 'j') || [], cs = $$('circle.mk-c', svg); if (!D.length || cs.length !== D.length) return;
+    const caixa = svg.parentElement, cap = capDepois(svg, 'mi-mk-cap');
+    const ms = cs.map((c) => new (M().Mola)(1, { k: 260, c: 16, eps: 0.003, on: (s) => { c.style.transform = `scale(${s.toFixed(3)})`; } }));
+    let at = -1;
+    const proximo = Math.max(0, D.findIndex((d) => !d.ok));
+    const vai = (i, quieto) => {
+      i = clamp(i, 0, D.length - 1); if (i === at) return; at = i;
+      ms.forEach((m, k) => m.para(k === i ? 1.9 : 1));
+      cs.forEach((c, k) => c.classList.toggle('mk-on', k === i));
+      const d = D[i]; cap.innerHTML = d.ok ? `<b>${d.r}</b>: já alcançado.` : `<b>${d.r}</b>: ${d.a ? 'daqui a ' + d.a : 'no caminho'}.`;
+      if (!quieto) M().buzz(3);
+    };
+    const perto = (e) => { const q = noSvg(svg, e); let b = -1, bd = 1e9; D.forEach((d, k) => { const dd = Math.abs(d.x - q.x); if (dd < bd) { bd = dd; b = k; } }); return bd < 70 ? b : -1; };
+    svg.addEventListener('pointermove', (e) => { const k = perto(e); if (k >= 0) vai(k); });
+    svg.addEventListener('pointerdown', (e) => { const k = perto(e); if (k >= 0) vai(k); });
+    svg.addEventListener('click', (e) => { const k = perto(e); if (k < 0 || !D[k].ok) return; const host = caixa.closest('.painel, section, .sl') || caixa; if (getComputedStyle(host).position === 'static') host.style.position = 'relative';
+      const r = cs[k].getBoundingClientRect(), pr = host.getBoundingClientRect(); M().confete(host, r.left - pr.left + r.width / 2, r.top - pr.top, 40); M().buzz(15); });
+    svg.addEventListener('pointerleave', (e) => { if (mouse(e)) vai(proximo, true); });
+    if (!el.hasAttribute('tabindex')) el.tabIndex = 0;
+    el.setAttribute('aria-keyshortcuts', 'ArrowLeft ArrowRight');
+    el.addEventListener('keydown', (e) => { if (e.key === 'ArrowRight') { e.preventDefault(); vai(at + 1); } else if (e.key === 'ArrowLeft') { e.preventDefault(); vai(at - 1); } else if (e.key === 'Home') { e.preventDefault(); vai(0); } else if (e.key === 'End') { e.preventDefault(); vai(D.length - 1); } });
+    // o próximo marco cresce sozinho quando o gráfico aparece
+    quandoVisivel(el, () => setTimeout(() => vai(proximo, true), M().calmo() ? 0 : 700));
+  }
+
+  // ---------- melhorias de interface ----------
+  // centavos menores: "R$ 1.234,56" vira "R$ 1.234" + ",56" menor (o texto continua o mesmo para quem lê ou copia)
+  const RX_CT = /^(\s*−?-?R\$\s?[\d.]+)(,\d{2})(\s*)$/;
+  function centavos(raiz) {
+    if (typeof document === 'undefined' || !document.createTreeWalker) return;
+    const w = document.createTreeWalker(raiz, 4), achou = [];
+    for (let n = w.nextNode(); n; n = w.nextNode()) {
+      const p = n.parentElement; if (!p || !RX_CT.test(n.nodeValue)) continue;
+      if (p.closest('svg, textarea, select, option, .odo, [data-contar], .cts, .hero-val, [contenteditable]')) continue;
+      achou.push(n);
+    }
+    achou.forEach((n) => { const m = n.nodeValue.match(RX_CT), s = document.createElement('span'); s.className = 'cts'; s.textContent = m[2]; const f = document.createDocumentFragment(); f.append(m[1], s); if (m[3]) f.append(m[3]); n.replaceWith(f); });
+  }
+  // folhas: as janelas (dialog) fecham puxando a alça para baixo, com o dedo ou o mouse
+  function folhasPuxam() {
+    if (typeof document === 'undefined' || document._miFolhas) return; document._miFolhas = true;
+    document.addEventListener('pointerdown', (e) => {
+      const d = e.target.closest && e.target.closest('dialog[open]'); if (!d || e.button > 0 || e.target.closest('input, select, textarea, button, a, label, [contenteditable]')) return;
+      const r = d.getBoundingClientRect(); if (e.clientY - r.top > 36 || d.classList.contains('qd-ver')) return;
+      const y0 = e.clientY; let dy = 0;
+      const mv = (ev) => { dy = Math.max(0, ev.clientY - y0); d.style.transform = `translateY(${dy}px)`; d.style.transition = 'none'; };
+      const up = () => { document.removeEventListener('pointermove', mv); document.removeEventListener('pointerup', up); document.removeEventListener('pointercancel', up);
+        if (dy > 90) { M().buzz(6); d.style.transition = 'transform .18s ease-in'; d.style.transform = `translateY(${r.height}px)`; setTimeout(() => { d.style.transform = ''; d.style.transition = ''; try { d.close(); } catch (er) { /* */ } }, M().calmo() ? 0 : 170); }
+        else { d.style.transition = 'transform .32s cubic-bezier(.3,1.4,.5,1)'; d.style.transform = ''; setTimeout(() => { d.style.transition = ''; }, 340); } };
+      document.addEventListener('pointermove', mv); document.addEventListener('pointerup', up); document.addEventListener('pointercancel', up);
+    });
+  }
+  // vibração curta ao trocar de aba, filtro ou escolha (sem vibração no aparelho, não faz nada)
+  function vibraEscolhas() {
+    if (typeof document === 'undefined' || document._miVibra) return; document._miVibra = true;
+    document.addEventListener('click', (e) => {
+      const b = e.target.closest && e.target.closest('.seg-graf button, .seg-dir button, .filtros button, .ex-vis button, .ex-ch, .ex-barra [data-filtro], .lb-abas button, .abas-int button, .menu-topo button, .ds-chips button, .pp-meses button');
+      if (b && !ATIVO(b)) M().buzz(4);
+    });
+    document.addEventListener('submit', (e) => { if (e.target.closest && e.target.closest('dialog')) M().buzz(10); });
+  }
+
   function liga(raiz, C) {
     if (!root.Micro || !raiz) return;
     const E = C && C.E;
@@ -868,6 +1190,15 @@
     $$('.cal7', raiz).forEach(calendarioVira);
     $$('.cl-abaixo', raiz).forEach(folhaDia);
     if (E) moedaCx(raiz, E);
+    // v0.81
+    $$('.gp-lista[data-mi="gs"]', raiz).forEach((el) => gruposDesliza(el, C));
+    $$('.ex-lista', raiz).forEach((el) => extratoDesliza(el, C));
+    $$('[data-mi="fe"]', raiz).forEach(faixaExtrato);
+    $$('[data-mi="fl"]', raiz).forEach(bolhasFlutuam);
+    $$('.co-pr', raiz).forEach(pesoRisco);
+    $$('[data-mi="sp"]', raiz).forEach(sparkAbre);
+    $$('[data-mi="mk"]', raiz).forEach(marcosCrescem);
+    bolhaChips(raiz); seloPaga(raiz); centavos(raiz); folhasPuxam(); vibraEscolhas();
     // gráficos que as telas desenham depois do render (medidos na largura real): liga quando aparecem
     if (!raiz._miObs && typeof MutationObserver !== 'undefined') {
       let pend = 0;

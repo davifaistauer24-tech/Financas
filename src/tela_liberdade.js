@@ -66,11 +66,14 @@
     Mc.pontos.forEach((q, i) => {
       if (q.anos === null) return;
       const x = X(q.anos), y = Y(q.valor);
-      sv += `<g class="pv-pop" style="animation-delay:${300 + i * 70}ms" data-tip="${C.esc(q.rotulo)} · ${n1(q.anos)} anos${q.trecho ? ' · +' + n1(q.trecho) + ' desde o anterior' : ''}"><line x1="${x.toFixed(1)}" x2="${x.toFixed(1)}" y1="${y.toFixed(1)}" y2="${Y(0).toFixed(1)}" stroke="var(--acento)" stroke-dasharray="3 3" opacity=".5"/><circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="5" fill="var(--card)" stroke="var(--acento)" stroke-width="2.6"/></g>`;
+      sv += `<g class="pv-pop" style="animation-delay:${300 + i * 70}ms" data-tip="${C.esc(q.rotulo)} · ${n1(q.anos)} anos${q.trecho ? ' · +' + n1(q.trecho) + ' desde o anterior' : ''}"><line x1="${x.toFixed(1)}" x2="${x.toFixed(1)}" y1="${y.toFixed(1)}" y2="${Y(0).toFixed(1)}" stroke="var(--acento)" stroke-dasharray="3 3" opacity=".5"/><circle class="mk-c" cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="5" fill="var(--card)" stroke="var(--acento)" stroke-width="2.6"/></g>`;
       if (i % (Mc.pontos.length > 7 ? 2 : 1) === 0) sv += `<text x="${(x - 8).toFixed(1)}" y="${(y - 9).toFixed(1)}" text-anchor="${q.k === Mc.n ? 'end' : 'middle'}" font-size="11" font-weight="700" fill="var(--txt)">${C.esc(q.rotulo)}</text>`;
     });
     if (Mc.voceNoGrafico && Mc.voce !== null) sv += `<g class="pv-pop" data-tip="${C.esc(Mc.voceTxt.replace(/\n/g, ' · '))}"><circle cx="${X(Mc.voce).toFixed(1)}" cy="${Y(Mc.vocePat).toFixed(1)}" r="7" fill="var(--bom)" stroke="var(--card)" stroke-width="2.5"/><text x="${(X(Mc.voce) + 11).toFixed(1)}" y="${(Y(Mc.vocePat) + 4).toFixed(1)}" font-size="11.5" font-weight="800" fill="var(--bom)">você</text></g>`;
-    alvo.innerHTML = svgBase(W, H, sv, 'Tempo até cada marco');
+    const durMk = (x) => { const m = Math.max(0, Math.round(x * 12)), an = Math.floor(m / 12), me = m - an * 12; return (an ? an + (an === 1 ? ' ano' : ' anos') : '') + (an && me ? ' e ' : '') + (me || !an ? me + (me === 1 ? ' mês' : ' meses') : ''); };
+    const v0 = Mc.voce !== null && Mc.voceNoGrafico ? Mc.voce : 0;
+    const mkJ = C.esc(JSON.stringify(Mc.pontos.filter((q) => q.anos !== null).map((q) => ({ x: Math.round(X(q.anos) * 10) / 10, r: q.rotulo, ok: Mc.voce !== null && q.valor <= Mc.vocePat + 0.5, a: q.anos > v0 + 0.02 ? durMk(q.anos - v0) : '' }))));
+    alvo.innerHTML = svgBase(W, H, sv, 'Tempo até cada marco').replace('<svg ', () => `<svg data-mi="mk" data-j="${mkJ}" `);
     G.cursor({ alvo, W, H, x0: g.l, x1: W - g.r, T: g.t, B: g.b, idx: (xs) => Math.max(0, Math.min(cv.length - 1, Math.round((xs - g.l) / g.w * (cv.length - 1)))),
       info: (i) => { const q = cv[i]; return { x: X(q.anos), pts: [{ y: Y(q.y * mx), cor: 'var(--acento)' }], html: `<strong>${n1(q.anos)} anos</strong><div>acumulado<b>${r0(q.y * mx)}</b></div>` }; } });
   }

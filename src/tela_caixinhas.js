@@ -109,7 +109,7 @@
     const G = Graf_(), xy = tot.map((p, k) => [k * sx, y(p)]), xyEu = tot.map((p, k) => [k * sx, y(p - ela[k])]), d = G.suave(xy), duo = ela.some((v) => v > 0.5);
     // em caixinha conjunta, a parte da Alice é a mesma cor mais clara em cima da sua (v0.57)
     const camadas = duo ? `<path d="${G.faixa(xy, xyEu)}" fill="var(--ela)"/><path d="${G.suave(xyEu)}L${W} ${H}L0 ${H}Z" fill="url(#cxg)"/>` : `<path d="${d}L${W} ${H}L0 ${H}Z" fill="url(#cxg)"/>`;
-    return `<svg class="cx-sp" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-hidden="true"><defs><linearGradient id="cxg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="var(--cor)" stop-opacity=".38"/><stop offset="1" stop-color="var(--cor)" stop-opacity=".04"/></linearGradient></defs>${camadas}<path class="cx-spl" d="${d}" fill="none" stroke="var(--cor)" stroke-width="2.2" vector-effect="non-scaling-stroke" stroke-linecap="round"/></svg>`;
+    return `<svg class="cx-sp" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-hidden="true" data-mi="sp" data-m0="${S.cur || ''}" data-j="${JSON.stringify(tot.map((v) => Math.round(v)))}"><defs><linearGradient id="cxg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="var(--cor)" stop-opacity=".38"/><stop offset="1" stop-color="var(--cor)" stop-opacity=".04"/></linearGradient></defs>${camadas}<path class="cx-spl" d="${d}" fill="none" stroke="var(--cor)" stroke-width="2.2" vector-effect="non-scaling-stroke" stroke-linecap="round"/></svg>`;
   }
   const Graf_ = () => (typeof module !== 'undefined' && module.exports ? require('./graf.js') : root.Graf);
   function abaCaixinhas(C, S, Cx) {
