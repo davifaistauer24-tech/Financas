@@ -199,8 +199,10 @@
     const medir = medirTexto() || ((t, px, b) => String(t).length * px * (b ? 0.62 : 0.58));
     L.titulos.forEach((t, i) => {
       const an = t.an ? ` class="fx-rl" data-an="fluxo:${esc(t.an)}"` : '';
-      texto(`h|${t.t}`, `x="${t.x || 0}" y="${n2(t.y)}"${an} style="font-size:${t.forte ? 13 : 11}px" font-weight="${t.forte ? 800 : 500}" fill="var(--${t.forte ? 'txt' : 'sub'})"`, esc(t.t));
-      if (t.v != null) texto(`hv|${t.t}|${t.v}`, `x="${W}" y="${n2(t.y)}" text-anchor="end" style="font-size:12px" font-weight="700" fill="var(--txt)"`, esc(brl(t.v)));
+      // v0.85: título dentro da barra do dinheiro do mês (letra clara) e, à direita, o valor com o % do total
+      const fill = t.dentro ? '#fff' : `var(--${t.forte ? 'txt' : 'sub'})`, anc = t.fim ? ' text-anchor="end"' : '';
+      texto(`h|${t.t}|${n2(t.y)}`, `x="${t.x || 0}" y="${n2(t.y)}"${an}${anc} style="font-size:${t.dentro ? 12 : t.forte ? 13 : 11}px" font-weight="${t.forte ? 800 : 500}" fill="${fill}"`, esc(t.t) + (t.titulo && t.titulo !== t.t ? `<title>${esc(t.titulo)}</title>` : ''));
+      if (t.v != null) texto(`hv|${t.t}|${t.v}`, `x="${W}" y="${n2(t.y)}" text-anchor="end" style="font-size:12px" font-weight="700" fill="var(--txt)"`, esc(brl(t.v) + (t.pct || '')));
     });
     // v0.80: o cano (entradas → dinheiro do mês → destino aberto), num desenho só
     (L.tronco || []).forEach((t) => ctx.tronco(t));
@@ -211,11 +213,14 @@
       texto(`ln|${f.nome}|${f.cy}`, `class="fx-rl" x="${16}" y="${n2(f.cy + 4)}" data-an="fluxo:f:${esc(f.nome)}" style="font-size:12px"`, `<tspan class="n">${esc(caber)}</tspan><title>${esc(nm)}</title>`);
       texto(`lv|${f.nome}|${f.cy}|${f.v}`, `class="fx-rl" x="${W}" y="${n2(f.cy + 4)}" text-anchor="end" data-an="fluxo:f:${esc(f.nome)}"`, `<tspan class="v">${esc(val)}</tspan>`);
     });
+    (L.guias || []).forEach((g) => ctx.guia(g));
     L.blocos.forEach(ctx.bloco);
     L.rotulos.forEach((r) => {
       const an = r.an ? ` data-an="fluxo:${esc(r.an)}"` : '', cls = `fx-rl${r.livre ? ' livre' : ''}`;
       texto(`rn|${r.k}|${n2(r.cy)}`, `class="${cls}" x="${r.x}" y="${n2(r.cy - 2)}"${an} style="font-size:12px"`, `<tspan class="n"${r.forte ? ' font-weight="800"' : ''}>${esc(r.nome)}</tspan><title>${esc(r.titulo)}</title>`);
-      texto(`rv|${r.k}|${n2(r.cy)}|${r.valor}`, `class="${cls}" x="${r.x}" y="${n2(r.cy + 12)}"${an}`, `<tspan class="v">${esc(brl(r.valor) + r.pct)}</tspan>`);
+      // v0.85: nome comprido em duas linhas (rótulos deitados, lado a lado)
+      if (r.nome2) texto(`rn2|${r.k}|${n2(r.cy)}`, `class="${cls}" x="${r.x}" y="${n2(r.cy + 12)}"${an} style="font-size:12px"`, `<tspan class="n"${r.forte ? ' font-weight="800"' : ''}>${esc(r.nome2)}</tspan><title>${esc(r.titulo)}</title>`);
+      texto(`rv|${r.k}|${n2(r.cy)}|${r.valor}`, `class="${cls}" x="${r.x}" y="${n2(r.cy + (r.nome2 ? 26 : 12))}"${an}`, `<tspan class="v">${esc(brl(r.valor) + r.pct)}</tspan>`);
     });
     const [gf, gc, gb, gt] = ctx.ret(), sel = ctx.sel;
     const P = (id, c) => `<pattern id="${id}" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="6" height="6" fill="color-mix(in srgb,${c} 30%,var(--card))"/><rect width="3" height="6" fill="${c}"/></pattern>`;
@@ -261,7 +266,8 @@
       tronco: (t) => { gb = `<path class="fx-tr" data-k="${esc('t|' + t.k)}" data-an="fluxo:${esc(t.an)}" d="${t.d}" fill="${cor(t.cor)}" stroke="var(--txt)" stroke-width="1" stroke-linejoin="round"/>` + gb; },
       bloco: (b) => {
       const y = n2(b.y), h = n2(Math.max(b.h, 1.5));
-      gb += `<rect class="fx-b" data-k="${esc('b|' + b.k)}" style="animation-delay:${Math.round((b.x / W) * 420)}ms" rx="3" data-an="fluxo:${b.chave}:${esc(b.nome)}" x="${b.x}" y="${y}" width="${nW}" height="${h}" fill="${cor(b.cor)}" stroke="var(--txt)" stroke-width="1"/>`; } });
+      gb += `<rect class="fx-b" data-k="${esc('b|' + b.k)}" style="animation-delay:${Math.round((b.x / W) * 420)}ms" rx="3" data-an="fluxo:${b.chave}:${esc(b.nome)}" x="${b.x}" y="${y}" width="${b.w || nW}" height="${h}" fill="${cor(b.cor)}" stroke="var(--txt)" stroke-width="1"/>`; },
+      guia: (g) => { gb += `<path class="fx-gu" data-k="${esc('g|' + g.k)}" d="${g.d}" fill="none" stroke="var(--sub)" stroke-width="1" pointer-events="none"/>`; } });
     if (!L.unica) L.fontes.forEach((f) => { bloco(L.xc[0], f.y, f.h, f.cor, 'f', f.nome); rot(L.xc[0], f.y, nomeVis(f.nome, est_), f.v, tot, false, ncol(W * (est_ ? 0.27 : 0.3) - 6)); });
     const nomeMeio = (F.mFaltou > 0.005 ? 'Gasto do ' : 'Dinheiro do ') + 'mês';
     bloco(L.xc[1], miolo.y, miolo.h, 'dest', 'm', nomeMeio); rot(L.xc[1], miolo.y, L.unica ? nomeVis(L.fontes[0].nome, est_) : nomeMeio, miolo.v, 0, false, ncol(W * (est_ ? 0.25 : 0.3) - 6));

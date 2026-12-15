@@ -353,120 +353,194 @@
     return { titulo, linhas: l.slice(0, 8), mais: l.length > 8 ? { n: l.length - 8, v: l.slice(8).reduce((s, x) => s + x[1], 0) } : null, total: l.reduce((s, x) => s + x[1], 0) };
   }
 
-  // v0.80 · Layout do celular (largura < 520): o fluxo inteiro num desenho só, de cima para baixo, sem partes soltas.
-  // Um "cano" à esquerda leva o dinheiro: cada entrada chega da direita e engrossa o cano; no meio ele é o dinheiro do mês
-  // inteiro; depois cada destino sai para a direita e o cano afina; o destino aberto (sem escolha, o Livre p/ o mês) segue
-  // no cano, que abre como uma lupa e se reparte nos itens dele. Os rótulos ficam sempre na coluna da direita, inteiros,
-  // um por linha de altura própria (nunca encostam), e as faixas só passam na faixa entre o cano e os blocos.
-  // Os números são os mesmos do calcular(): só muda o desenho. medir(texto, px, negrito) devolve a largura do texto
-  // (no navegador, um canvas com a fonte do app); sem ela, uma estimativa folgada.
+  // Celular (v0.85): o Fluxo do computador girado para descer. Cada etapa é uma linha de barras na horizontal
+  // (entradas → dinheiro do mês → destinos → itens do destino aberto) e as faixas descem de uma linha para a outra.
+  // Os rótulos ficam na horizontal, em faixas de linhas acima (entradas) ou abaixo (destinos e itens) das barras,
+  // ligados à barra por um fio; nenhum rótulo encosta em outro nem cruza o fio de outro.
   function layoutCel(F, W, abrir, medir) {
-    const nW = 12, ROW = 32, G4 = 6, d0 = F.destinos[0];
+    const nW = 12, GAP = 6, FX = 52, LANE = 32, PAD = 10, MH = 24, d0 = F.destinos[0];
     const larg = medir || ((t, px, b) => String(t).length * px * (b ? 0.62 : 0.58));
-    const xB = Math.round(Math.max(96, Math.min(150, W * 0.33))), xL = xB + nW + 8, wL = W - xL;
-    const Tm = Math.round(Math.min(64, xB * 0.48)), xT = Tm + 10;       // largura máxima do cano e onde começam os títulos
     const caber = (t, px, b, w) => { t = String(t); if (larg(t, px, b) <= w) return t; let n = t.length; while (n > 1 && larg(t.slice(0, n) + '…', px, b) > w) n--; return t.slice(0, n) + '…'; };
-    const out = { cel: true, nW, xB, xL, W, Tm, titulos: [], lista: [], blocos: [], faixas: [], tronco: [], rotulos: [], aberto: '', caber };
+    const out = { cel: true, vert: true, nW, W, titulos: [], lista: [], blocos: [], faixas: [], tronco: [], rotulos: [], guias: [], aberto: '', caber };
     const n2 = (v) => Math.round(v * 10) / 10;
     const pctDe = (v, base) => { if (!(base > 0)) return ''; const p = v / base * 100; return ' · ' + (p > 0 && p < 1 ? '<1' : Math.round(p)) + '%'; };
-    // faixa que CHEGA ao cano (entrada): do bloco (xB, yN..yN+w) até a fatia [a, b] do cano na altura yj
-    const chega = (a, b, yj, yN, w) => {
-      const k = 0.55, ya = yN + w;
-      return { d: `M${n2(xB)},${n2(yN)} C${n2(xB - k * (xB - a))},${n2(yN)} ${n2(a)},${n2(yN + k * (yj - yN))} ${n2(a)},${n2(yj)} L${n2(b)},${n2(yj)} C${n2(b)},${n2(ya + k * (yj - ya))} ${n2(xB - k * (xB - b))},${n2(ya)} ${n2(xB)},${n2(ya)} Z`,
-        dc: `M${n2(xB)},${n2(yN + w / 2)} C${n2(xB - k * (xB - (a + b) / 2))},${n2(yN + w / 2)} ${n2((a + b) / 2)},${n2(yN + w / 2 + k * (yj - yN - w / 2))} ${n2((a + b) / 2)},${n2(yj)}` };
+    const brl0 = (v) => 'R$ ' + Math.round(v).toLocaleString('pt-BR');
+    const nomeMeio = (F.mFaltou > 0.005 ? 'Gasto do ' : 'Dinheiro do ') + 'mês';
+    // faixa que desce: do trecho [xa, xa+wa] na altura y1 até o trecho [xb, xb+wb] na altura y2
+    const desce = (xa, wa, y1, xb, wb, y2) => {
+      const ym = (y1 + y2) / 2;
+      return { d: `M${n2(xa)},${n2(y1)} C${n2(xa)},${n2(ym)} ${n2(xb)},${n2(ym)} ${n2(xb)},${n2(y2)} L${n2(xb + wb)},${n2(y2)} C${n2(xb + wb)},${n2(ym)} ${n2(xa + wa)},${n2(ym)} ${n2(xa + wa)},${n2(y1)} Z`,
+        dc: `M${n2(xa + wa / 2)},${n2(y1)} C${n2(xa + wa / 2)},${n2(ym)} ${n2(xb + wb / 2)},${n2(ym)} ${n2(xb + wb / 2)},${n2(y2)}` };
     };
-    // faixa que SAI do cano (destino ou item): da fatia [a, b] na altura yc até o bloco (xB, yN..yN+w)
-    const sai = (a, b, yc, yN, w) => {
-      const k = 0.55, ya = yN + w;
-      return { d: `M${n2(b)},${n2(yc)} C${n2(b)},${n2(yc + k * (yN - yc))} ${n2(xB - k * (xB - b))},${n2(yN)} ${n2(xB)},${n2(yN)} L${n2(xB)},${n2(ya)} C${n2(xB - k * (xB - a))},${n2(ya)} ${n2(a)},${n2(yc + k * (ya - yc))} ${n2(a)},${n2(yc)} Z`,
-        dc: `M${n2((a + b) / 2)},${n2(yc)} C${n2((a + b) / 2)},${n2(yc + k * (yN + w / 2 - yc))} ${n2(xB - k * (xB - (a + b) / 2))},${n2(yN + w / 2)} ${n2(xB)},${n2(yN + w / 2)}` };
+    // uma linha de barras: largura de cada uma pelo valor, com um vão entre elas, centrada na tela (ou a partir de x0)
+    const linha = (itens, sc, x0, xMax) => {
+      const ws = itens.map((x) => Math.max(x.livre ? 4 : 2, x.v * sc)), tot = ws.reduce((a, w) => a + w, 0) + Math.max(0, itens.length - 1) * GAP;
+      let x = x0 != null ? x0 : Math.max(0, (xMax - tot) / 2);
+      return itens.map((it, i) => { const r = { ...it, x, w: ws[i], wf: it.v * sc, cx: x + ws[i] / 2 }; x += ws[i] + GAP; return r; });
     };
-    // linhas de uma parte: cada item numa linha de altura própria; o bloco no meio da linha
-    const linhas = (itens, sc, y0) => { let y = y0; return itens.map((x) => { const h = Math.max(x.livre ? 4 : 1.5, x.v * sc), slot = Math.max(h + 8, ROW), r = { ...x, h, w: x.v * sc, yN: y + (slot - h) / 2, cy: y + slot / 2, y, slot }; y += slot + G4; return r; }); };
-    let y = 0;
+    const escala = (itens, wDisp) => { const s = itens.reduce((a, x) => a + x.v, 0), mins = itens.length * 4 + Math.max(0, itens.length - 1) * GAP; return Math.max(0.0001, (wDisp - mins) / Math.max(s, 0.01)); };
+    // rótulos em faixas de linhas: cada um fica o mais perto possível da sua barra, sem encostar em outro rótulo e
+    // sem passar por cima do fio de outro. xMin/xMax: espaço livre para os rótulos (fora do cano do destino aberto)
+    const colocar = (lista, xMin, xMax) => {
+      if (!lista.length) return 0;
+      const meio = (xMin + xMax) / 2, cl = (x, lw) => Math.max(xMin, Math.min(xMax - lw, x));
+      const cobre = (it, x, o) => o !== it && o.cx > x - 1.5 && o.cx < x + it.lw + 1.5;
+      // cada rótulo escolhe a caixa que cobre menos fios dos outros; depois, enquanto houver um ciclo (um cobre o fio
+      // do outro e vice-versa, sem ordem possível), troca a caixa que desfaz o ciclo com menos fios cobertos
+      // posições possíveis de cada caixa (sempre com o próprio fio dentro): centrada, começando ou terminando no fio, e
+      // logo antes ou logo depois do fio de cada vizinho
+      const n = lista.length;
+      const xs = lista.map((it) => {
+        const lo = Math.max(xMin, it.cx - it.lw + 4), hi = Math.min(xMax - it.lw, it.cx - 4);
+        if (lo > hi) return [cl(it.cx - it.lw / 2, it.lw)];
+        const c = [Math.min(hi, Math.max(lo, it.cx - it.lw / 2)), lo, hi];
+        lista.forEach((o) => { if (o !== it) { c.push(o.cx + 1.5, o.cx - 1.5 - it.lw); } });
+        return [...new Set(c.filter((x) => x >= lo - 0.01 && x <= hi + 0.01).map((x) => Math.round(x * 10) / 10))];
+      });
+      const nCob = (i, x) => lista.reduce((a, o) => a + (cobre(lista[i], x, o) ? 1 : 0), 0);
+      const esc = lista.map((it, i) => xs[i].reduce((b, _, m) => (nCob(i, xs[i][m]) < nCob(i, xs[i][b]) ? m : b), 0));
+      const avaliar = (e) => {
+        const ent = new Array(n).fill(0), arestas = [];
+        for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) if (cobre(lista[j], xs[j][e[j]], lista[i])) { arestas.push([i, j]); ent[j]++; }
+        const fila = []; ent.forEach((v, j) => { if (!v) fila.push(j); }); let tirou = 0;
+        while (fila.length) { const i = fila.pop(); tirou++; arestas.forEach(([a, b]) => { if (a === i && --ent[b] === 0) fila.push(b); }); }
+        return { presos: n - tirou, arestas: arestas.length };
+      };
+      let atual = avaliar(esc);
+      for (let rodada = 0; rodada < 3 * n && atual.presos; rodada++) {
+        let melhor = null;
+        for (let i = 0; i < n; i++) for (let m = 0; m < xs[i].length; m++) {
+          if (m === esc[i]) continue;
+          const e = esc.slice(); e[i] = m; const r = avaliar(e);
+          if (!melhor || r.presos < melhor.r.presos || (r.presos === melhor.r.presos && r.arestas < melhor.r.arestas)) melhor = { i, m, r };
+        }
+        if (!melhor || (melhor.r.presos >= atual.presos && melhor.r.arestas >= atual.arestas)) break;
+        esc[melhor.i] = melhor.m; atual = melhor.r;
+      }
+      lista.forEach((it, i) => { it.x = xs[i][esc[i]]; });
+      // linhas: quem cobre o fio de outro fica numa linha mais baixa que ele; na mesma linha, ninguém encosta
+      const postos = [], falta = new Set(lista);
+      const ok = (it, lane) => postos.every((p) => {
+        if (p.lane === lane) return it.x + it.lw + PAD <= p.x1 || it.x >= p.x2 + PAD;
+        if (p.lane < lane) return it.cx <= p.x1 - 1.5 || it.cx >= p.x2 + 1.5;
+        return p.cx <= it.x - 1.5 || p.cx >= it.x + it.lw + 1.5;
+      });
+      while (falta.size) {
+        const pend = [...falta].sort((a, b) => a.cx - b.cx);
+        const it = pend.find((j) => !pend.some((i) => cobre(j, j.x, i))) || pend[0];
+        falta.delete(it);
+        let lane = 0; postos.forEach((p) => { if (cobre(it, it.x, p.it)) lane = Math.max(lane, p.lane + 1); });
+        const l0 = lane;
+        while (lane < l0 + n && !ok(it, lane)) lane++;
+        // sem saída (raro, só com muitos nomes compridos): a primeira linha onde ele não encosta em ninguém
+        if (lane >= l0 + n) { lane = 0; while (postos.some((p) => p.lane === lane && !(it.x + it.lw + PAD <= p.x1 || it.x >= p.x2 + PAD))) lane++; }
+        it.lane = lane; postos.push({ x1: it.x, x2: it.x + it.lw, lane, cx: it.cx, it });
+      }
+      return Math.max(...postos.map((p) => p.lane)) + 1;
+    };
+    // rótulo: nome (em duas linhas se for comprido, para caber mais rótulos lado a lado) e, embaixo, valor e %
+    const rotulo = (r, nome, valor, pct, an, k, extra) => {
+      const val = brl0(valor) + pct, cap = Math.max(96, W * 0.4), wMax = W * 0.64;
+      let n1 = caber(nome, 12, true, wMax), n2_ = '';
+      if (larg(nome, 12, true) > cap && nome.indexOf(' ') > 0) {
+        const ps = nome.split(' '); let melhor = null;
+        for (let i = 1; i < ps.length; i++) { const a = ps.slice(0, i).join(' '), b = ps.slice(i).join(' '), w = Math.max(larg(a, 12, true), larg(b, 12, true)); if (!melhor || w < melhor.w) melhor = { a, b, w }; }
+        if (melhor && melhor.w < larg(nome, 12, true) - 8) { n1 = caber(melhor.a, 12, true, wMax); n2_ = caber(melhor.b, 12, true, wMax); }
+      }
+      const lw = Math.max(larg(n1, 12, true), n2_ ? larg(n2_, 12, true) : 0, larg(val, 11, false)) + 4;
+      return { cx: r.cx, lw, nome: n1, nome2: n2_, titulo: nome, valor, pct, an, k, ...(extra || {}) };
+    };
+    const alturaLinha = (labs) => (labs.some((l) => l.nome2) ? LANE + 14 : LANE);
+    const assentar = (labs, y0, acima, yBarra) => {
+      const LH = alturaLinha(labs);
+      labs.forEach((l) => {
+        const yt = acima ? y0 - (l.lane + 1) * LH : y0 + l.lane * LH;
+        out.rotulos.push({ x: n2(l.x), cy: n2(yt + 12), nome: l.nome, nome2: l.nome2 || '', titulo: l.titulo, valor: l.valor, pct: l.pct, an: l.an, k: l.k, livre: !!l.livre, forte: !!l.forte });
+        const ya = acima ? yt + LH - 4 : yt - 2;
+        out.guias.push({ k: l.k, d: `M${n2(l.cx)},${n2(yBarra)} V${n2(ya)}` });
+      });
+    };
 
-    // 1. entradas: chegam ao cano pela direita, uma depois da outra, e o cano engrossa
     const fontes = F.fontes.filter((x) => x.v >= 0.5), dest = F.destinos.filter((x) => x.v >= 0.5);
     const somaF = fontes.reduce((a, x) => a + x.v, 0), somaD = dest.reduce((a, x) => a + x.v, 0), base = Math.max(somaF, somaD, 0.01);
-    const sc = Tm / base;
-    out.titulos.push({ x: 0, y: y + 14, t: 'De onde veio', forte: true, v: F.total }); y += 26;
-    const rf = linhas(fontes, sc, y);
-    const parede = [];                                                   // [y, largura do cano a partir daqui]
-    let T = 0, yj = 0;
-    rf.forEach((r, i) => {
-      out.blocos.push({ x: xB, y: r.yN, h: r.h, cor: r.cor, chave: 'f', nome: r.nome, k: 'e|' + r.nome });
-      yj = Math.max(r.yN + r.h + 12, yj + 2);
-      const a = T, b = T + r.w, g = chega(a, b, yj, r.yN, r.w);
-      out.faixas.push({ de: 'f', nome: r.nome, cor: r.cor, x1: n2(a), x2: xB, y1: yj, y2: r.yN, h: r.w, v: r.v, dn: 'f:' + r.nome, gn: '', k: 'e', d: g.d, dc: g.dc });
-      out.rotulos.push({ x: xL, cy: r.cy, nome: caber(r.nome, 12, true, wL), titulo: r.nome, valor: r.v, pct: pctDe(r.v, F.total), an: 'f:' + r.nome, k: 'e|' + r.nome });
-      parede.push([yj, b]); T = b;
-      y = r.y + r.slot + G4;
+    // o destino aberto vai primeiro (à esquerda, como o Livre no computador) e desce como um cano até os itens dele
+    const dAb = (abrir && dest.find((x) => x.nome === abrir)) || dest.find((x) => x.nome === d0.nome) || dest[0];
+    const ordem = (dAb ? [dAb] : []).concat(dest.filter((x) => x !== dAb));
+    const sc = Math.min(escala(fontes, W), escala(ordem, W), W / base);
+    let y = 0;
+    out.titulos.push({ x: 0, y: y + 14, t: 'De onde veio', forte: true, v: F.total }); y += 24;
+
+    // 1. entradas: rótulos em cima, barras, e as faixas descem até o dinheiro do mês
+    const rf = linha(fontes, sc, null, W);
+    const lf = rf.map((r) => rotulo(r, r.nome, r.v, pctDe(r.v, F.total), 'f:' + r.nome, 'e|' + r.nome));
+    const nLf = colocar(lf, 0, W);
+    y += nLf * alturaLinha(lf) + 4;
+    const yF = y;
+    assentar(lf, yF - 4, true, yF);
+    rf.forEach((r) => out.blocos.push({ x: n2(r.x), y: yF, w: n2(r.w), h: nW, cor: r.cor, chave: 'f', nome: r.nome, k: 'e|' + r.nome }));
+    const wM = base * sc, xM = Math.max(0, (W - wM) / 2), yM = yF + nW + FX;
+    let off = 0;
+    rf.forEach((r) => {
+      const g = desce(r.x, r.wf, yF + nW, xM + off, r.wf, yM);
+      out.faixas.push({ de: 'f', nome: r.nome, cor: r.cor, x1: n2(r.x), x2: n2(xM + off), y1: yF + nW, y2: yM, h: r.wf, v: r.v, dn: 'f:' + r.nome, gn: '', k: 'e', d: g.d, dc: g.dc });
+      off += r.wf;
     });
-    y = Math.max(y - G4, yj) + 10;
-    // 2. o dinheiro do mês inteiro no cano
-    out.titulos.push({ x: xT, y: y + 14, t: 'Dinheiro do mês', forte: true, v: F.total, an: 'm:' + ((F.mFaltou > 0.005 ? 'Gasto do ' : 'Dinheiro do ') + 'mês') });
-    y += 26;
-    out.titulos.push({ x: xT, y: y + 12, t: 'Para onde foi', forte: true }); y += 22;
-    // 3. destinos: saem para a direita e o cano afina; o aberto fica por último e segue no cano
-    const dAb = (abrir && dest.find((x) => x.nome === abrir)) || dest.find((x) => x.nome === d0.nome) || dest[dest.length - 1];
-    const ordem = dest.filter((x) => x !== dAb).concat(dAb ? [dAb] : []);
-    const rd = linhas(ordem.map((d) => ({ ...d })), sc, y);
-    let yc = y;
+    // 2. o dinheiro do mês: uma barra larga, com o nome e o valor dentro
+    const anM = 'm:' + nomeMeio;
+    out.blocos.push({ x: n2(xM), y: yM, w: n2(wM), h: MH, cor: 'dest', chave: 'm', nome: nomeMeio, k: 'm' });
+    const vM = brl0(F.total), cabeM = caber(nomeMeio, 12, true, Math.max(30, wM - 24 - larg(vM, 12, true)));
+    out.titulos.push({ x: n2(xM + 8), y: yM + 16, t: cabeM, forte: true, dentro: true, an: anM });
+    out.titulos.push({ x: n2(xM + wM - 8), y: yM + 16, t: vM, forte: true, dentro: true, fim: true, an: anM });
+
+    // 3. destinos: as faixas descem do dinheiro do mês até a barra de cada um; rótulos embaixo
+    const yD = yM + MH + FX;
+    const rd = linha(ordem, sc, null, W);
+    off = 0;
     rd.forEach((r) => {
-      const aberto = r.nome === (dAb && dAb.nome);
-      if (aberto) {                                                       // segue no cano: rótulo ao lado do cano, sem bloco
-        out.rotulos.push({ x: xT, cy: r.cy, nome: caber(r.nome, 12, true, W - xT), titulo: r.nome, valor: r.v, pct: pctDe(r.v, F.total), an: 'd:' + r.nome, forte: true, segue: true, k: 'c1|' + r.nome });
-        return;
-      }
-      yc = Math.max(r.yN - 14, yc + 2);
-      const b = T, a = Math.max(0, T - r.w), g = sai(a, b, yc, r.yN, r.w);
-      out.blocos.push({ x: xB, y: r.yN, h: r.h, cor: r.cor, chave: 'd', nome: r.nome, k: 'c1|' + r.nome });
-      out.faixas.push({ de: 'd', nome: r.nome, cor: r.cor, x1: n2(a), x2: xB, y1: yc, y2: r.yN, h: r.w, v: r.v, dn: r.nome, gn: '', k: 'c1', d: g.d, dc: g.dc });
-      out.rotulos.push({ x: xL, cy: r.cy, nome: caber(r.nome, 12, true, wL), titulo: r.nome, valor: r.v, pct: pctDe(r.v, F.total), an: 'd:' + r.nome, k: 'c1|' + r.nome });
-      parede.push([yc, a]); T = a;
+      const g = desce(xM + off, r.wf, yM + MH, r.x, r.wf, yD);
+      out.blocos.push({ x: n2(r.x), y: yD, w: n2(r.w), h: nW, cor: r.cor, chave: 'd', nome: r.nome, k: 'c1|' + r.nome });
+      out.faixas.push({ de: 'd', nome: r.nome, cor: r.cor, x1: n2(xM + off), x2: n2(r.x), y1: yM + MH, y2: yD, h: r.wf, v: r.v, dn: r.nome, gn: '', k: 'c1', d: g.d, dc: g.dc });
+      off += r.wf;
     });
-    const ultimo = rd[rd.length - 1];
-    y = ultimo ? ultimo.y + ultimo.slot : y;
-    // o cano da parte de cima: parede da direita em degraus (cresce nas entradas, afina nos destinos)
-    if (parede.length) {
-      const y0 = parede[0][0];
-      let d = `M0,${n2(y0)}`; parede.forEach(([py, w], i) => { if (i) d += ` L${n2(parede[i - 1][1])},${n2(py)}`; d += ` L${n2(w)},${n2(py)}`; });
-      d += ` L${n2(T)},${n2(y)} L0,${n2(y)} Z`;
-      out.tronco.push({ d, cor: 'dest', k: 't1', an: 'm:' + ((F.mFaltou > 0.005 ? 'Gasto do ' : 'Dinheiro do ') + 'mês') });
-    }
-    // 4. destino aberto: o cano abre como uma lupa e se reparte nos itens
+    // o destino aberto afunila num cano fino logo abaixo da barra dele; os rótulos dos outros ficam à direita do cano
+    const FN = 16, rAb = dAb ? rd[0] : null, pw = rAb ? Math.min(rAb.w, 14) : 0, xLiv = rAb ? rAb.x + pw + 10 : 0;
+    const ld = rd.filter((r) => r !== rAb).map((r) => rotulo(r, r.nome, r.v, pctDe(r.v, F.total), 'd:' + r.nome, 'c1|' + r.nome));
+    const nLd = colocar(ld, xLiv, W);
+    y = yD + nW + FN + 4;
+    assentar(ld, y, false, yD + nW);
+    y += nLd * alturaLinha(ld);
+
+    // 4. destino aberto: o cano dele desce ao lado do título e se abre (como uma lupa) nos itens, na largura toda
     let itens = [];
     if (dAb && dAb.nome === d0.nome) itens = (F.grupos || []).filter((g) => g.v >= 0.5).map((g) => ({ nome: g.nome, v: g.v, livre: !!g.livre, cor: g.livre ? 'livre' : 'consumo', chave: 'g', an: g.nome, de: 'g', dn: d0.nome, gn: g.nome, base: g.livre ? 0 : d0.v }));
     else if (dAb) itens = abertura(F, dAb.nome, dAb.v, 6).filter((x) => x.v >= 0.5).map((x) => ({ nome: x.nome, v: x.v, cor: dAb.cor, chave: 'd', an: '', de: 'd', dn: dAb.nome, gn: x.nome, base: dAb.v }));
     const soma = itens.reduce((a, x) => a + x.v, 0);
     out.aberto = abrir && dAb ? dAb.nome : '';
     if (dAb) {
-      out.titulos.push({ x: xT, y: y + 16, t: 'Dentro de ' + dAb.nome, forte: true, v: dAb.v });
-      out.titulos.push({ x: xT, y: y + 33, t: abrir ? 'Toque de novo para voltar ao Livre.' : 'Toque num destino para abrir os itens dele.' });
-      const yF0 = y, yF1 = y + 44, w0 = T;
-      y = yF1 + 6;
+      const wT = W - xLiv, vT = brl0(dAb.v) + pctDe(dAb.v, F.total);
+      out.titulos.push({ x: n2(xLiv), y: y + 16, t: caber('Dentro de ' + dAb.nome, 13, true, Math.max(40, wT - larg(vT, 12, true) - 10)), titulo: 'Dentro de ' + dAb.nome, forte: true, v: dAb.v, pct: pctDe(dAb.v, F.total), an: 'd:' + dAb.nome });
+      out.titulos.push({ x: n2(xLiv), y: y + 33, t: caber(abrir ? 'Toque de novo para voltar ao Livre.' : 'Toque num destino para abrir os itens dele.', 11, false, wT) });
+      const yS = y + 44;
+      // o cano: a barra do destino aberto afunila e desce até a lupa
+      const y0 = yD + nW, y1 = y0 + FN;
+      out.cano = { x: rAb.x, w: pw, y1, y2: yS };
+      out.tronco.push({ d: `M${n2(rAb.x)},${n2(y0)} L${n2(rAb.x + rAb.w)},${n2(y0)} C${n2(rAb.x + rAb.w)},${n2(y0 + FN * 0.6)} ${n2(rAb.x + pw)},${n2(y1 - FN * 0.6)} ${n2(rAb.x + pw)},${n2(y1)} L${n2(rAb.x + pw)},${n2(yS)} L${n2(rAb.x)},${n2(yS)} Z`, cor: dAb.cor, k: 't2', an: 'd:' + dAb.nome });
       if (itens.length && Math.abs(soma - dAb.v) <= 0.5) {
-        const sc2 = Tm / Math.max(soma, 0.01), ri = linhas(itens, sc2, y);
-        let T2 = Tm, yc2 = y;
-        const par2 = [];
+        const yI = yS + FX + 8, sc2 = escala(itens, W), ri = linha(itens, sc2, null, W);
+        let o = 0;
         ri.forEach((r) => {
-          yc2 = Math.max(r.yN - 14, yc2 + 2);
-          const b = T2, a = Math.max(0, T2 - r.w), g = sai(a, b, yc2, r.yN, r.w);
-          out.blocos.push({ x: xB, y: r.yN, h: r.h, cor: r.cor, chave: r.chave, nome: r.an || dAb.nome, sub: r.nome, k: 'c2:' + dAb.nome + '|' + r.nome });
-          out.faixas.push({ de: r.de, nome: r.de === 'g' ? r.nome : dAb.nome, cor: r.cor, x1: n2(a), x2: xB, y1: yc2, y2: r.yN, h: r.w, v: r.v, dn: r.dn, gn: r.gn || '', k: 'c2', d: g.d, dc: g.dc });
-          out.rotulos.push({ x: xL, cy: r.cy, nome: caber(r.nome, 12, true, wL), titulo: r.nome, valor: r.v, pct: pctDe(r.v, r.base), an: r.an ? r.chave + ':' + r.an : '', livre: !!r.livre, k: 'c2:' + dAb.nome + '|' + r.nome });
-          par2.push([yc2, a]); T2 = a;
+          const wa = r.v * (pw / Math.max(dAb.v, 0.01)), g = desce(rAb.x + o, wa, yS, r.x, r.wf, yI);
+          out.blocos.push({ x: n2(r.x), y: yI, w: n2(r.w), h: nW, cor: r.cor, chave: r.chave, nome: r.an || dAb.nome, sub: r.nome, k: 'c2:' + dAb.nome + '|' + r.nome });
+          out.faixas.push({ de: r.de, nome: r.de === 'g' ? r.nome : dAb.nome, cor: r.cor, x1: n2(rAb.x + o), x2: n2(r.x), y1: yS, y2: yI, h: r.wf, v: r.v, dn: r.dn, gn: r.gn || '', k: 'c2', d: g.d, dc: g.dc });
+          o += wa;
         });
-        const fim = ri.length ? ri[ri.length - 1].y + ri[ri.length - 1].slot : y;
-        // lupa: o cano do destino (largura w0) abre até a largura cheia; depois afina em degraus a cada item
-        let d = `M0,${n2(yF0)} L${n2(w0)},${n2(yF0)} C${n2(w0)},${n2(yF0 + 22)} ${n2(Tm)},${n2(yF1 - 22)} ${n2(Tm)},${n2(yF1)}`;
-        let wAnt = Tm; par2.forEach(([py, w]) => { d += ` L${n2(wAnt)},${n2(py)} L${n2(w)},${n2(py)}`; wAnt = w; });
-        d += ` L${n2(T2)},${n2(fim)} L0,${n2(fim)} Z`;
-        out.tronco.push({ d, cor: dAb.cor, k: 't2', an: 'd:' + dAb.nome });
-        y = fim;
+        const li = ri.map((r) => rotulo(r, r.nome, r.v, pctDe(r.v, r.base), r.an ? r.chave + ':' + r.an : '', 'c2:' + dAb.nome + '|' + r.nome, { livre: !!r.livre }));
+        const nLi = colocar(li, 0, W);
+        y = yI + nW + 6;
+        assentar(li, y, false, yI + nW);
+        y += nLi * alturaLinha(li);
       } else {
-        out.tronco.push({ d: `M0,${n2(yF0)} L${n2(w0)},${n2(yF0)} L${n2(w0)},${n2(yF0 + 10)} Q${n2(w0 / 2)},${n2(yF0 + 18)} 0,${n2(yF0 + 10)} Z`, cor: dAb.cor, k: 't2', an: 'd:' + dAb.nome });
-        out.titulos.push({ x: xT, y: yF1 + 6, t: 'Sem itens para abrir neste destino.' }); y = yF1 + 14;
+        out.titulos.push({ x: n2(xLiv), y: yS + 4, t: 'Sem itens para abrir neste destino.' }); y = yS + 12;
       }
     }
     out.H = Math.ceil(y + 6);
