@@ -946,6 +946,7 @@
     return h + '</div>';
   }
   // Gráfico do Ritmo: Real, linha da fase, Projeção e a faixa P10–P90 do fim do mês
+  const SIG_RITMO = 0.6;   // quanto a linha real do Ritmo é alisada, em dias (0 = passa em cada ponto, com degraus)
   function desenharRitmo() {
     const alvo = $('#grafRitmo'); if (!alvo) return;
     const m = E.res.ritmo.meses[E.mes]; if (!m) return;
@@ -966,10 +967,11 @@
     const x = (d) => L + (W - L - Rr) * ((d - z0) / (z1 - z0)), y = (v) => T + (H - T - B) * (1 - (v - min) / (max - min));
     const serie = (f, a, b) => { const r = []; for (let d = a; d <= b; d++) r.push([x(d), y(f(d))]); return r; };
     const real = realD;
-    // v0.74: linha real alisada (sem os degraus de cada compra; começa em 0 e termina no gasto de hoje) e projeção que sai
-    // dela com a mesma inclinação e vai se juntando à projeção do motor, que continua terminando no mesmo valor
-    const sig = Math.max(1.5, Math.min(3, n / 10)), RA = Graf.alisar(Array.from({ length: diaFim + 1 }, (_, d) => real(d)), sig);
-    const projV = proj ? Graf.emendar(Array.from({ length: n - diaFim + 1 }, (_, i) => proj[diaFim + i]), Math.max(0, RA.fim), sig) : null;
+    // v0.75: linha real só um pouco mais fluida (os cantos de cada dia arredondados, mas o gasto de cada dia continua
+    // visível: sigma de 0,6 dia; em v0.74, com sigma de 3 dias, virava quase uma reta). Começa em 0 e termina no gasto de hoje.
+    // A projeção sai dela com a mesma inclinação e vai se juntando à projeção do motor, que continua terminando no mesmo valor.
+    const RA = Graf.alisar(Array.from({ length: diaFim + 1 }, (_, d) => real(d)), SIG_RITMO);
+    const projV = proj ? Graf.emendar(Array.from({ length: n - diaFim + 1 }, (_, i) => proj[diaFim + i]), Math.max(0, RA.fim), Math.max(1.5, Math.min(3, n / 10))) : null;
     const projD = (d) => projV[d - diaFim];
     const ptsReal = RA.v.map((v, d) => [x(d), y(v)]), ptsLinha = serie((d) => (d === 0 ? 0 : m.linhaFase[d]), 0, n);
     const chave = E.mes + '|' + n + '|' + diaFim, anima = E.ritmoAnim !== chave; E.ritmoAnim = chave;
