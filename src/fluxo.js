@@ -6,6 +6,7 @@
   'use strict';
   const M_ = () => (typeof module !== 'undefined' && module.exports ? require('./engine.js') : root.Motor);
   const V_ = () => (typeof module !== 'undefined' && module.exports ? require('./virada.js') : root.Virada);
+  const A_ = () => (typeof module !== 'undefined' && module.exports ? require('./aporte.js') : root.Aporte);
   const MAX_FONTES = 3, MAX_GRUPOS = 4;
   const NOMES_MES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
   const nomeMes = (k) => NOMES_MES[+k.slice(5, 7) - 1];
@@ -23,6 +24,51 @@
     const out = lista.slice(0, nTop).map((x) => ({ nome: x[0], v: x[1] }));
     if (resto > 0.005) out.push({ nome: nomeResto, v: resto });
     return out;
+  }
+
+  // v0.83 · a linha automática "Carteira: aportes" abre no que ela é: cada ativo comprado no Brasil, cada ativo comprado
+  // lá fora com o dinheiro enviado, as taxas do envio (câmbio pago acima do comercial) e o que ficou parado na conta do exterior.
+  // Refaz a mesma conta do Aporte.sincronizarGastos (rendimentos parados descontados das compras), então a soma bate com a linha.
+  // Devolve { itens: {nome: v}, soma, pend } ou null; pend = aporte em andamento com compras ainda por fazer.
+  function detalharAportes(dados, meses) {
+    const Ap = A_(), C = dados.carteira; if (!Ap || !C || !Ap.MES_INICIO) return null;
+    const eqi = (a, b) => String(a || '').trim().toLowerCase() === String(b || '').trim().toLowerCase();
+    const noP = {}; meses.forEach((k) => { noP[k] = true; });
+    const ext = (tk) => { const a = (C.ativos || []).find((x) => eqi(x.ticker, tk)); return a ? Ap.ehExterior(C, a) : false; };
+    const out = {}, add = (k, v) => { if (v > 0.004) out[k] = (out[k] || 0) + v; };
+    // compras no Brasil, com o mesmo desconto dos rendimentos parados do plano
+    const rend = {}; (dados.carteiraRendimentos || []).forEach((r) => { if (r.aporte) rend[r.aporte] = (rend[r.aporte] || 0) + (+r.rendBR || 0); });
+    const P = dados.carteiraPlano; if (P && P.rendBR) rend[P.nome] = Math.max(rend[P.nome] || 0, P.rendBR);
+    const resto = { ...rend };
+    (dados.carteiraCompras || []).forEach((c) => {
+      const mes = (c.data || '').slice(0, 7); let v = +c.valor || 0; if (mes < Ap.MES_INICIO || !v || ext(c.ticker)) return;
+      if (v > 0 && resto[c.aporte] > 0) { const u = Math.min(v, resto[c.aporte]); v -= u; resto[c.aporte] -= u; }
+      if (noP[mes]) add(String(c.ticker || '').trim() || '(sem ticker)', v);
+    });
+    // envios ao exterior: taxa + o que virou ativo lá fora + o que ficou parado na conta
+    const liqTot = {}, noPer = {};
+    (dados.carteiraRemessas || []).forEach((r) => {
+      const mes = (r.data || '').slice(0, 7), v = +r.enviado || 0; if (mes < Ap.MES_INICIO || !v) return;
+      const k = r.aporte || '', taxa = Math.max(0, Math.min(v, +r.custoR || 0)), liq = v - taxa;
+      liqTot[k] = (liqTot[k] || 0) + liq;
+      if (noP[mes]) { const e = noPer[k] = noPer[k] || { taxa: 0, liq: 0 }; e.taxa += taxa; e.liq += liq; }
+    });
+    Object.keys(noPer).forEach((k) => {
+      const e = noPer[k]; add('Taxas do envio ao exterior', e.taxa);
+      const fora = {}; let X = 0;
+      if (k) (dados.carteiraCompras || []).forEach((c) => { const v = +c.valor || 0; if (c.aporte === k && v > 0 && ext(c.ticker)) { const t = String(c.ticker || '').trim(); fora[t] = (fora[t] || 0) + v; X += v; } });
+      const parte = liqTot[k] > 0 ? e.liq / liqTot[k] : 0;          // a parte deste período no que foi enviado neste aporte
+      let comprado = X * parte; const f = comprado > e.liq ? e.liq / comprado : 1; comprado *= f;
+      Object.keys(fora).forEach((t) => add(t + ' (exterior)', fora[t] * parte * f));
+      add('Parado na conta no exterior', e.liq - comprado);
+    });
+    let soma = 0; Object.keys(out).forEach((k) => { soma += out[k]; });
+    let pend = null;
+    if (P && (P.linhas || []).length) {
+      const falta = P.linhas.filter((l) => !l.feito), feitas = P.linhas.length - falta.length;
+      if (falta.length && noP[String(P.criado || '').slice(0, 7)]) pend = { nome: P.nome, n: falta.length, feitas, v: falta.reduce((s, l) => s + (+l.aporte || 0), 0) };
+    }
+    return { itens: out, soma, pend };
   }
 
   // mesFim: período de vários meses (semestre), como o PeriodoDoPainel da planilha; vazio = só o mês
@@ -69,6 +115,20 @@
         }
       }
     });
+
+    // v0.83 · "Carteira: aportes" vira o que foi comprado, as taxas e o que sobrou na conta (só se a soma bater com a linha)
+    let aporteAtivo = null;
+    const ap = (() => { try { return detalharAportes(dados, meses); } catch (e) { return null; } })();
+    if (ap) {
+      aporteAtivo = ap.pend;
+      const inv0 = itens.Investimentos, DA = A_().DESC_APORTES;
+      if (inv0 && inv0[DA] > 0.005 && Object.keys(ap.itens).length && Math.abs(ap.soma - inv0[DA]) <= 0.5) {
+        const v0 = inv0[DA]; delete inv0[DA];
+        const ks = Object.keys(ap.itens), dif = v0 - ap.soma;      // centavos de arredondamento vão para o maior item
+        let kM = ks[0]; ks.forEach((k) => { if (ap.itens[k] > ap.itens[kM]) kM = k; });
+        ks.forEach((k) => { inv0[k] = (inv0[k] || 0) + ap.itens[k] + (k === kM ? dif : 0); });
+      }
+    }
 
     // 3. plano futuro (Investir e Caixinhas previstos: mês atual até 12 meses à frente)
     let prevInv = 0, prevCx = 0; meses.forEach((k) => { const pl = res.plano[k] || {}; prevInv += pl.inv || 0; prevCx += pl.cx || 0; });
@@ -146,7 +206,7 @@
     const total = s + alem;
     return {
       ok: true, mes, mesFim, total, entrou: total - mFaltou, mFaltou, fontes: fList, destinos: dest, grupos: gl, rendaFluxo, nu, alem, aviso, esperado, itens,
-      projetado, nomeLivre, nomeAlem, atual, soma: { s, d }, grupoLista: grupos,
+      projetado, nomeLivre, nomeAlem, atual, soma: { s, d }, grupoLista: grupos, aporteAtivo,
     };
   }
 
@@ -413,7 +473,7 @@
     return out;
   }
 
-  const api = { calcular, layout, layoutLargo, layoutCel, dicaDe, maiores, abertura };
+  const api = { calcular, detalharAportes, layout, layoutLargo, layoutCel, dicaDe, maiores, abertura };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.Fluxo = api;
 })(typeof window !== 'undefined' ? window : globalThis);

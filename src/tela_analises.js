@@ -428,6 +428,9 @@
     if (d) { h += d.linhas.map((x) => `<div><span>${esc(x[0])}</span><span>${brl(x[1])}</span></div>`).join(''); if (d.mais) h += `<div><span>e mais ${d.mais.n}</span><span>${brl(d.mais.v)}</span></div>`; }
     if (tipo === 'f' && /^Cartão empurrado/.test(nome)) h += `<div><span style="color:var(--sub);white-space:normal">o que você gastou no cartão além do dinheiro deste mês: entra na fatura do mês seguinte</span><span></span></div>`;
     if (exp[sel]) h += `<div><span style="color:var(--sub);white-space:normal">${esc(exp[sel])}</span><span></span></div>`;
+    if (sel === 'd:Investimentos' && d && d.linhas.some((x) => /exterior/.test(x[0]))) h += `<div><span style="color:var(--sub);white-space:normal">taxas do envio = o que você pagou acima do dólar comercial; parado na conta = dólares que chegaram e ainda não viraram ativo</span><span></span></div>`;
+    const pa = F.aporteAtivo;
+    if ((sel === 'd:Investimentos' || sel === 'd:Investir previsto') && pa) h += `<div><span style="white-space:normal"><b>${esc(pa.nome)}</b> em andamento: ${pa.feitas} compra${pa.feitas === 1 ? '' : 's'} feita${pa.feitas === 1 ? '' : 's'}, falta${pa.n === 1 ? '' : 'm'} ${pa.n}${pa.v > 0.005 ? ` (${brl(pa.v)})` : ''}. Cada compra entra aqui quando você marca no Aporte.</span><span></span></div>`;
     return h + '</div>';
   }
   const larguraFluxo = (cheia) => { const w = typeof window !== 'undefined' ? window.innerWidth : 700; return w <= 900 ? Math.max(330, w - 40) : cheia ? Math.min(1400, w - 330) : 470; };
@@ -489,7 +492,7 @@
     return false;
   }
 
-  const api = { carteira, calor, fluxo, fluxoDesenho, resumoCarteira, resumoCalor, resumoFluxo, acao, entrada, est, _anim: { ANIM, easeIO, misturaD, larguraEscorre, quadro, fimPlano, morfar }, _fluxoSvg: fluxoSvg };
+  const api = { carteira, calor, fluxo, fluxoDesenho, resumoCarteira, resumoCalor, resumoFluxo, acao, entrada, est, _anim: { ANIM, easeIO, misturaD, larguraEscorre, quadro, fimPlano, morfar }, _fluxoSvg: fluxoSvg, _fluxoDica: fluxoDica };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.TelaAnalises = api;
 })(typeof window !== 'undefined' ? window : globalThis);
