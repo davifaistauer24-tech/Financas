@@ -85,3 +85,18 @@ test('textos cortados: regras de CSS e marcação que evitam corte (v0.74)', () 
   assert.match(css, /\.seg-dir\.seg-graf\.ro-d \{/);
   assert.match(ler('app.js'), /manterGrafico\(y0 < topoH \? topoH : y0\)/);
 });
+
+test('Ritmo v0.75: linha real só um pouco alisada, o gasto de cada dia continua visível', () => {
+  const app = fs.readFileSync(path.join(__dirname, '..', 'src', 'app.js'), 'utf8');
+  const sig = +(app.match(/const SIG_RITMO = ([\d.]+);/) || [])[1];
+  assert.ok(sig > 0 && sig <= 0.8, 'sigma ' + sig);
+  assert.match(app, /Graf\.alisar\([^;]*SIG_RITMO\)/);
+  const inc = [0, 50, 0, 0, 320, 10, 0, 80, 0, 0, 0, 250, 40, 0, 0, 15], v = [0];
+  for (let i = 1; i < inc.length; i++) v.push(v[i - 1] + inc[i]);
+  const A = G.alisar(v, sig);
+  // cada ponto fica perto do real: no máximo ~25% da compra do dia vizinho
+  v.forEach((x, d) => assert.ok(Math.abs(A.v[d] - x) <= 0.25 * 320 + 1, `dia ${d}: ${A.v[d]} vs ${x}`));
+  // o dia da compra grande continua sendo o maior salto da linha
+  const saltos = A.v.slice(1).map((x, i) => x - A.v[i]);
+  assert.equal(saltos.indexOf(Math.max(...saltos)), 3);
+});
