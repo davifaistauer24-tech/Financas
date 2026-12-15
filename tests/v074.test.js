@@ -100,3 +100,15 @@ test('Ritmo v0.75: linha real só um pouco alisada, o gasto de cada dia continua
   const saltos = A.v.slice(1).map((x, i) => x - A.v[i]);
   assert.equal(saltos.indexOf(Math.max(...saltos)), 3);
 });
+
+test('Calor v0.77: no celular, quadrados maiores e sem a coluna de totais da semana', () => {
+  const css = fs.readFileSync(path.join(__dirname, '..', 'src', 'style.css'), 'utf8');
+  const i = css.indexOf('/* v0.77'), bloco = css.slice(i, css.indexOf('\n}\n', i));
+  assert.ok(i > 0 && /@media \(max-width: 640px\)/.test(bloco));
+  assert.match(bloco, /\.cl-w \.cal7\.cal8 \{ grid-template-columns: repeat\(7, minmax\(0, 1fr\)\); \}/);
+  assert.match(bloco, /\.cl-w \.cal8 \.sem, \.cl-w \.cal8 \.sem-cab \{ display: none; \}/);
+  assert.match(bloco, /gap: 3px; margin-left: -12px; margin-right: -12px/);
+  // 7 colunas no celular: quadrado de pelo menos 38px a 330px de tela (16 + 16 de respiro, 12 devolvidos de cada lado)
+  const lado = (W) => ((W - 64 + 24) - 6 * 3) / 7;
+  assert.ok(lado(330) >= 38 && lado(360) >= 43, lado(330) + ' ' + lado(360));
+});

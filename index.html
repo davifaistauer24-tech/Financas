@@ -1985,6 +1985,16 @@ nav.abas .nb { position: absolute; top: -2px; right: 8px; min-width: 17px; heigh
   .cl-w .cal8 .sem b { font-size: 15px; }
   .cl-w .cal8 .sem small { font-size: 11px; }
 }
+/* v0.77 · celular: quadrados do Calor o maior possível. Sai a coluna de totais da semana (o total do mês fica em cima),
+   o vão entre quadrados cai para 3px e o calendário ocupa também o respiro lateral do cartão */
+@media (max-width: 640px) {
+  .cl-w .cal7.cal8 { grid-template-columns: repeat(7, minmax(0, 1fr)); }
+  .cl-w .cal8 .sem, .cl-w .cal8 .sem-cab { display: none; }
+  .cl-w .cal7, .sh-det .mh-cal { gap: 3px; margin-left: -12px; margin-right: -12px; width: auto; max-width: none; }
+  .cl-w .cal7 .dia, .sh-det .mh-cal .dia { padding: 4px 3px 3px; border-radius: var(--r-s); }
+  .cl-w .cal7 .dia span, .sh-det .mh-cal .dia span { font-size: 12px; }
+  .cl-w .cal7 .dia b, .sh-det .mh-cal .dia b { font-size: clamp(12px, 3.6vw, 14px); }
+}
 
 /* v0.69 · ciclo real do cartão (fechamento e vencimento) */
 .ct-ciclo { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; font-size: 13px; } .ct-ciclo > span { font-weight: 700; min-width: 64px; }
@@ -2048,7 +2058,7 @@ nav.abas .nb { position: absolute; top: -2px; right: 8px; min-width: 17px; heigh
 <dialog id="dlg"></dialog>
 <script>
 window.addEventListener('DOMContentLoaded', function () {
-window.VERSAO_APP = 'dev · 14/12 23:34';
+window.VERSAO_APP = 'v0.77 · 14/12 23:57';
 // Ferramentas comuns dos gráficos do app: curva suave, linha vertical que segue o mouse/dedo com os valores,
 // dica flutuante (data-tip) e animações de entrada. Sem dependência do resto do app.
 (function (root) {
