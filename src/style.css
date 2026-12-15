@@ -2245,3 +2245,75 @@ svg[data-mi="pr"] .mi-pr-cab { fill: var(--card); stroke: var(--acento); stroke-
 .mi-folha-al { display: block; width: 100%; height: 22px; margin: 0 0 4px; border: 0; background: transparent; cursor: grab; position: relative; }
 .mi-folha-al::before { content: ''; position: absolute; left: 50%; top: 8px; width: 40px; height: 5px; margin-left: -20px; border-radius: 3px; background: var(--fio-forte); }
 @media (prefers-reduced-motion: reduce) { .cal7.mi-cal { will-change: auto; } .cl-abaixo.mi-folha { transition: none !important; } }
+
+/* ===================== v0.81 · grupos que deslizam, faixa do Extrato, bolhas, minigráficos, chips, marcos e interface ===================== */
+/* 21 · linhas que deslizam: o conteúdo anda com --dx e as ações aparecem por baixo, à direita */
+.dz { position: relative; overflow: hidden; touch-action: pan-y; }
+.dz > :not(.dz-ac) { transform: translateX(var(--dx, 0px)); }
+.dz.dz-arr > :not(.dz-ac) { transition: none; }
+.dz::before { z-index: 1; }
+.dz-ac { position: absolute; top: 0; right: 0; bottom: 0; display: flex; z-index: 2; pointer-events: none; opacity: var(--dq, 0); }
+.dz-on .dz-ac { pointer-events: auto; }
+.dz-ac button { width: 74px; border: 0; background: var(--dzc); color: #fff; display: grid; place-items: center; align-content: center; gap: 2px; font-size: var(--fs-xs, 12px); font-weight: 700; cursor: pointer; padding: 0 4px; transform: translateX(calc((1 - var(--dq, 0)) * 30px)); }
+.dz-ac button svg { width: 18px; height: 18px; }
+.dz-ac button span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 66px; }
+.dz-ac button:first-child { border-radius: var(--r-s) 0 0 var(--r-s); }
+.dz:focus-visible { outline: 2px solid var(--acento); outline-offset: -2px; }
+.gp-l.dz { cursor: pointer; }
+.gp-l.gs-ab { background: color-mix(in srgb, var(--c) 10%, transparent); }
+.gs-x { overflow: hidden; height: 0; margin: -4px 0 0; }
+.gs-in { padding: 6px 8px 10px 14px; border-left: 3px solid var(--fio-forte); margin-left: 4px; display: grid; gap: 4px; }
+.gs-it { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 10px; font-size: var(--fs-s); align-items: baseline; }
+.gs-it span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .gs-it em { color: var(--sub); font-style: normal; font-size: var(--fs-xs, 12px); } .gs-it b { text-align: right; }
+.gs-mais { color: var(--sub); font-size: var(--fs-xs, 12px); }
+.gs-lim { grid-template-columns: minmax(0, 1fr) auto auto; align-items: end; gap: 8px; }
+.gs-lim label { display: grid; gap: 4px; font-size: var(--fs-s); } .gs-lim .campo { margin: 0; }
+.gs-msg { grid-column: 1 / -1; margin: 0; color: var(--ruim); font-size: var(--fs-xs, 12px); } .gs-msg:empty { display: none; }
+/* 22 · faixa do Extrato: cada pedaço é um botão; o escolhido fica, os outros esmaecem */
+.ex-barra i[data-filtro] { cursor: pointer; transition: opacity var(--rapido), filter var(--rapido); }
+.ex-barra i[data-filtro]:hover { filter: brightness(1.1); }
+.ex-barra i[data-filtro]:focus-visible { outline: 2px solid var(--txt); outline-offset: 1px; }
+.ex-barra.tem-on i:not(.on) { opacity: .32; }
+.ex-barra { height: 16px; }
+/* 23 · bolhas que flutuam */
+svg.fl-on .fl-b { cursor: grab; outline: none; }
+svg.fl-pega, svg.fl-pega .fl-b { cursor: grabbing; }
+svg.fl-on { touch-action: pan-y; }
+svg.fl-on .fl-b:focus-visible circle { stroke: var(--txt); stroke-width: 2.5; }
+.co-p { cursor: pointer; border-radius: var(--r-s); transition: background var(--rapido); }
+.co-p.pp-on { background: color-mix(in srgb, var(--acento) 10%, transparent); }
+.co-pb b { transform-origin: left center; }
+.mi-pp-cap, .mi-mk-cap { font-size: var(--fs-s); color: var(--sub); margin: 8px 0 0; min-height: 1.4em; }
+.mi-pp-cap b, .mi-mk-cap b { color: var(--txt); }
+/* 24 · minigráfico que abre ao segurar */
+.cx-sp[data-mi="sp"] { touch-action: pan-y; cursor: ew-resize; transition: filter var(--rapido); }
+.cx-sp.mi-sp-ab { filter: drop-shadow(0 8px 14px color-mix(in srgb, var(--txt) 18%, transparent)); }
+.mi-sp-cl { stroke: var(--txt); stroke-width: 1.4; stroke-dasharray: 3 3; }
+.mi-sp-cap { font-size: var(--fs-s); color: var(--sub); max-height: 0; overflow: hidden; opacity: 0; transition: max-height var(--rapido), opacity var(--rapido); }
+.mi-sp-cap.on { max-height: 2.4em; opacity: 1; } .mi-sp-cap b { color: var(--txt); } .mi-sp-cap .bom { color: var(--bom); } .mi-sp-cap .ruim { color: var(--ruim); }
+/* 25 · bolha elástica dos chips e selo carimbado */
+.mi-bolha { position: absolute; border-radius: 999px; z-index: 0; pointer-events: none; }
+.mi-bolhando > button { position: relative; z-index: 1; }
+.mi-bolhando > button.ativo, .mi-bolhando > button.sel, .mi-bolhando > button.on { background: transparent !important; box-shadow: none !important; }
+.ct-item .ck { position: relative; overflow: visible; }
+.mi-po { position: absolute; left: 50%; top: 50%; width: 5px; height: 5px; border-radius: 50%; background: var(--acento); pointer-events: none; }
+/* 26 · marcos que crescem */
+circle.mk-c { transform-box: fill-box; transform-origin: center; transition: fill var(--rapido); }
+circle.mk-c.mk-on { fill: var(--acento); }
+svg[data-mi="mk"]:focus-visible { outline: 2px solid var(--acento); outline-offset: 4px; border-radius: var(--r-s); }
+/* centavos menores */
+.cts { font-size: .78em; opacity: .78; font-weight: inherit; }
+/* estados com ícone: lista vazia, gráfico sem dados e avisos */
+.vazio::before, .sh-vazio::before, .det.vz::before { content: ''; display: block; width: 34px; height: 34px; margin: 0 auto 10px; background: currentColor; opacity: .5; -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m12 3 9 5-9 5-9-5z'/%3E%3Cpath d='m3 13 9 5 9-5'/%3E%3C/svg%3E") center / contain no-repeat; mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m12 3 9 5-9 5-9-5z'/%3E%3Cpath d='m3 13 9 5 9-5'/%3E%3C/svg%3E") center / contain no-repeat; }
+.det.vz { text-align: center; padding: 18px 8px 6px; }
+.msg::before { width: 18px; height: 18px; border-radius: 0; margin-top: 0; background: var(--aviso); -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 4 2.8 19.5h18.4z'/%3E%3Cpath d='M12 10v4.5M12 17v.01'/%3E%3C/svg%3E") center / contain no-repeat; mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 4 2.8 19.5h18.4z'/%3E%3Cpath d='M12 10v4.5M12 17v.01'/%3E%3C/svg%3E") center / contain no-repeat; }
+/* esqueleto: o espaço do gráfico brilha enquanto ele é desenhado */
+.ex-graf:empty, [data-lbg]:empty, [data-pjg]:empty, [data-cog]:empty { min-height: 180px; border-radius: var(--r-m); background: linear-gradient(100deg, var(--campo) 30%, color-mix(in srgb, var(--campo) 55%, var(--card)) 50%, var(--campo) 70%) 0 0 / 300% 100%; animation: esqueleto 1.3s linear infinite; }
+@keyframes esqueleto { from { background-position: 100% 0; } to { background-position: 0 0; } }
+/* folhas: a alça mostra que dá para puxar para baixo */
+dialog::before { cursor: grab; touch-action: none; }
+@media (prefers-reduced-motion: reduce) {
+  .ex-graf:empty, [data-lbg]:empty, [data-pjg]:empty, [data-cog]:empty { animation: none; }
+  .dz-ac button { transform: none; }
+  .mi-sp-cap, .ex-barra i[data-filtro] { transition: none; }
+}

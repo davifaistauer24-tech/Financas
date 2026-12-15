@@ -78,7 +78,7 @@
     h += '<div class="sh-dt" style="margin-top:4px"><h2>Peso × parte do risco</h2></div><div class="co-pr">';
     c.classes.forEach((nm, i) => {
       const p = c.pesoCls[i], r = c.parteRisco[i], alto = r > p * 1.4;
-      h += `<div class="co-p" data-tip="<b>${esc(nm)}</b><br>peso ${pc(p, 1)} · risco ${pc(r, 1)}"><span class="co-rn"><i style="background:${cores[i]}"></i>${esc(nm)}</span><div class="co-pb"><div><b style="width:${p / Math.max(pm, ...c.parteRisco) * 100}%;background:color-mix(in srgb, var(--txt) 26%, var(--card));animation-delay:${i * 50}ms"></b></div><div><b style="width:${r / Math.max(pm, ...c.parteRisco) * 100}%;background:${alto ? 'var(--ruim)' : cores[i]};animation-delay:${i * 50 + 120}ms"></b></div></div><em class="${alto ? 'ruim' : ''}">${pc(p)} → ${pc(r)}</em></div>`;
+      h += `<div class="co-p" data-pn="${esc(nm)}" data-pp="${p}" data-pr="${r}" data-tip="<b>${esc(nm)}</b><br>peso ${pc(p, 1)} · risco ${pc(r, 1)}"><span class="co-rn"><i style="background:${cores[i]}"></i>${esc(nm)}</span><div class="co-pb"><div><b style="width:${p / Math.max(pm, ...c.parteRisco) * 100}%;background:color-mix(in srgb, var(--txt) 26%, var(--card));animation-delay:${i * 50}ms"></b></div><div><b style="width:${r / Math.max(pm, ...c.parteRisco) * 100}%;background:${alto ? 'var(--ruim)' : cores[i]};animation-delay:${i * 50 + 120}ms"></b></div></div><em class="${alto ? 'ruim' : ''}">${pc(p)} → ${pc(r)}</em></div>`;
     });
     return h + '</div><div class="sh-leg"><span><i style="background:color-mix(in srgb, var(--txt) 26%, var(--card))"></i>peso</span><span><i style="background:var(--ruim)"></i>parte do risco (vermelho = pesa mais que o tamanho)</span></div>';
   }
@@ -118,7 +118,7 @@
         g += `<g data-co="sel:${i}" data-tip="<b>${esc(c.classes[i])}</b><br>risco ${pc(c.volCls[i], 1)} · retorno ${pc(c.retCls[i], 1)}<br>peso ${pc(c.pesoCls[i], 1)}" style="cursor:pointer"><circle class="co-bol" cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="${rr.toFixed(1)}" fill="${cores[i]}" opacity="${sel ? '.9' : '.6'}" stroke="${sel ? 'var(--txt)' : 'var(--card)'}" stroke-width="${sel ? 2 : 1.5}" style="animation-delay:${k * 70}ms"/>`;
         g += `<text x="${cx.toFixed(1)}" y="${(cy - rr - 4).toFixed(1)}" font-size="11" font-weight="700" fill="var(--txt)" text-anchor="${cx > W - 80 ? 'end' : cx < l + 40 ? 'start' : 'middle'}" pointer-events="none">${esc(curto(c.classes[i], 18))}</text></g>`;
       });
-      alvo.innerHTML = `<svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="Risco por retorno das classes" style="display:block;overflow:visible">${g}</svg>`;
+      alvo.innerHTML = `<svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="Risco por retorno das classes" style="display:block;overflow:visible" data-mi="fl">${g}</svg>`;
     } else if (alvo.dataset.cog === 'mat') {
       const N = c.nomes.length, W = Math.max(280, alvo.clientWidth || 600), cs = Math.max(4, Math.min(14, (W - 14) / N)), faixa = 6, S = N * cs + faixa;
       const cl = c.ativos.reduce((m, a) => { m[a.ativo] = c.classes.indexOf(a.classe); return m; }, {});
