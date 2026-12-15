@@ -2361,7 +2361,7 @@ dialog::before { cursor: grab; touch-action: none; }
 <dialog id="dlg"></dialog>
 <script>
 window.addEventListener('DOMContentLoaded', function () {
-window.VERSAO_APP = 'v0.83 · 15/12 04:36';
+window.VERSAO_APP = 'v0.84 · 15/12 05:10';
 // Ferramentas comuns dos gráficos do app: curva suave, linha vertical que segue o mouse/dedo com os valores,
 // dica flutuante (data-tip) e animações de entrada. Sem dependência do resto do app.
 (function (root) {
@@ -12302,17 +12302,18 @@ function mexe(el, n) { if (calmo() || !el || !el.animate) return; el.animate(MEX
     const out = { cel: true, nW, xB, xL, W, Tm, titulos: [], lista: [], blocos: [], faixas: [], tronco: [], rotulos: [], aberto: '', caber };
     const n2 = (v) => Math.round(v * 10) / 10;
     const pctDe = (v, base) => { if (!(base > 0)) return ''; const p = v / base * 100; return ' · ' + (p > 0 && p < 1 ? '<1' : Math.round(p)) + '%'; };
-    // faixa que CHEGA ao cano (entrada): do bloco (xB, yN..yN+w) até a fatia [a, b] do cano na altura yj
+    // faixas em ângulo reto (v0.84): só trechos retos, na horizontal e na vertical
+    // faixa que CHEGA ao cano (entrada): sai do bloco (xB, yN..yN+w) para a esquerda até a fatia [a, b] e desce até yj
     const chega = (a, b, yj, yN, w) => {
-      const k = 0.55, ya = yN + w;
-      return { d: `M${n2(xB)},${n2(yN)} C${n2(xB - k * (xB - a))},${n2(yN)} ${n2(a)},${n2(yN + k * (yj - yN))} ${n2(a)},${n2(yj)} L${n2(b)},${n2(yj)} C${n2(b)},${n2(ya + k * (yj - ya))} ${n2(xB - k * (xB - b))},${n2(ya)} ${n2(xB)},${n2(ya)} Z`,
-        dc: `M${n2(xB)},${n2(yN + w / 2)} C${n2(xB - k * (xB - (a + b) / 2))},${n2(yN + w / 2)} ${n2((a + b) / 2)},${n2(yN + w / 2 + k * (yj - yN - w / 2))} ${n2((a + b) / 2)},${n2(yj)}` };
+      const ya = yN + w, yf = Math.max(yj, ya), m = (a + b) / 2;
+      return { d: `M${n2(xB)},${n2(yN)} L${n2(a)},${n2(yN)} L${n2(a)},${n2(yf)} L${n2(b)},${n2(yf)} L${n2(b)},${n2(ya)} L${n2(xB)},${n2(ya)} Z`,
+        dc: `M${n2(xB)},${n2(yN + w / 2)} L${n2(m)},${n2(yN + w / 2)} L${n2(m)},${n2(yf)}` };
     };
-    // faixa que SAI do cano (destino ou item): da fatia [a, b] na altura yc até o bloco (xB, yN..yN+w)
+    // faixa que SAI do cano (destino ou item): desce da fatia [a, b] na altura yc e vira para a direita até o bloco (xB, yN..yN+w)
     const sai = (a, b, yc, yN, w) => {
-      const k = 0.55, ya = yN + w;
-      return { d: `M${n2(b)},${n2(yc)} C${n2(b)},${n2(yc + k * (yN - yc))} ${n2(xB - k * (xB - b))},${n2(yN)} ${n2(xB)},${n2(yN)} L${n2(xB)},${n2(ya)} C${n2(xB - k * (xB - a))},${n2(ya)} ${n2(a)},${n2(yc + k * (ya - yc))} ${n2(a)},${n2(yc)} Z`,
-        dc: `M${n2((a + b) / 2)},${n2(yc)} C${n2((a + b) / 2)},${n2(yc + k * (yN + w / 2 - yc))} ${n2(xB - k * (xB - (a + b) / 2))},${n2(yN + w / 2)} ${n2(xB)},${n2(yN + w / 2)}` };
+      const ya = yN + w, yi = Math.min(yc, yN), m = (a + b) / 2;
+      return { d: `M${n2(a)},${n2(yi)} L${n2(a)},${n2(ya)} L${n2(xB)},${n2(ya)} L${n2(xB)},${n2(yN)} L${n2(b)},${n2(yN)} L${n2(b)},${n2(yi)} Z`,
+        dc: `M${n2(m)},${n2(yi)} L${n2(m)},${n2(yN + w / 2)} L${n2(xB)},${n2(yN + w / 2)}` };
     };
     // linhas de uma parte: cada item numa linha de altura própria; o bloco no meio da linha
     const linhas = (itens, sc, y0) => { let y = y0; return itens.map((x) => { const h = Math.max(x.livre ? 4 : 1.5, x.v * sc), slot = Math.max(h + 8, ROW), r = { ...x, h, w: x.v * sc, yN: y + (slot - h) / 2, cy: y + slot / 2, y, slot }; y += slot + G4; return r; }); };
@@ -12391,14 +12392,14 @@ function mexe(el, n) { if (calmo() || !el || !el.animate) return; el.animate(MEX
           par2.push([yc2, a]); T2 = a;
         });
         const fim = ri.length ? ri[ri.length - 1].y + ri[ri.length - 1].slot : y;
-        // lupa: o cano do destino (largura w0) abre até a largura cheia; depois afina em degraus a cada item
-        let d = `M0,${n2(yF0)} L${n2(w0)},${n2(yF0)} C${n2(w0)},${n2(yF0 + 22)} ${n2(Tm)},${n2(yF1 - 22)} ${n2(Tm)},${n2(yF1)}`;
+        // lupa: o cano do destino (largura w0) abre num degrau reto até a largura cheia; depois afina em degraus a cada item
+        let d = `M0,${n2(yF0)} L${n2(w0)},${n2(yF0)} L${n2(w0)},${n2(yF0 + 22)} L${n2(Tm)},${n2(yF0 + 22)} L${n2(Tm)},${n2(yF1)}`;
         let wAnt = Tm; par2.forEach(([py, w]) => { d += ` L${n2(wAnt)},${n2(py)} L${n2(w)},${n2(py)}`; wAnt = w; });
         d += ` L${n2(T2)},${n2(fim)} L0,${n2(fim)} Z`;
         out.tronco.push({ d, cor: dAb.cor, k: 't2', an: 'd:' + dAb.nome });
         y = fim;
       } else {
-        out.tronco.push({ d: `M0,${n2(yF0)} L${n2(w0)},${n2(yF0)} L${n2(w0)},${n2(yF0 + 10)} Q${n2(w0 / 2)},${n2(yF0 + 18)} 0,${n2(yF0 + 10)} Z`, cor: dAb.cor, k: 't2', an: 'd:' + dAb.nome });
+        out.tronco.push({ d: `M0,${n2(yF0)} L${n2(w0)},${n2(yF0)} L${n2(w0)},${n2(yF0 + 10)} L0,${n2(yF0 + 10)} Z`, cor: dAb.cor, k: 't2', an: 'd:' + dAb.nome });
         out.titulos.push({ x: xT, y: yF1 + 6, t: 'Sem itens para abrir neste destino.' }); y = yF1 + 14;
       }
     }
