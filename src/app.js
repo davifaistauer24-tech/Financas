@@ -642,11 +642,13 @@
 
   // ---------- lateral (computador) e barra de baixo (celular) ----------
   function lateralApp(sec) {
-    const it = (k, t, aba, ativo, n) => `<button class="lat-it${ativo ? ' ativo' : ''}" data-ir="${aba}">${ICN[k]}${t}${n ? `<i class="lat-n">${n}</i>` : ''}</button>`;
+    const it = (k, t, aba, ativo, n, sk) => `<button class="lat-it${ativo ? ' ativo' : ''}" data-ir="${aba}"${sk ? ` data-aba="${sk}"` : ''}${ativo ? ' aria-current="page"' : ''}>${ICN[k]}${t}${n ? `<i class="lat-n">${n}</i>` : ''}</button>`;
     const nSem = seguro(() => Grupos.filaSemGrupo(E.dados, E.res).length, 0);
     return `<aside class="lateral-app"><div class="marca"><i>${ICN.patrimonio}</i>Minhas finanças</div>
-      <button class="lat-novo" id="btNovoGasto">${ICN.mais1}Novo gasto</button>
-      ${SECOES.map((s) => it(s.k, s.t, s.raiz, sec === s.k)).join('')}<div class="lat-esp"></div>
+      <span class="lat-g" aria-hidden="true"></span>
+      <div class="lat-novo-w"><button class="lat-novo" id="latNovo" aria-expanded="false" aria-controls="latLeque"><span class="ic">${ICN.mais1}</span>Novo</button>
+      <div class="lat-leque" id="latLeque" aria-hidden="true"><button data-novo="gasto" tabindex="-1">${ICN.gasto}<span>Gasto</span><kbd>G</kbd></button><button data-novo="renda" tabindex="-1">${ICN.entrada}<span>Entrada</span><kbd>E</kbd></button><button data-novo="planej" tabindex="-1">${ICN.cal}<span>Programado</span><kbd>P</kbd></button></div></div>
+      ${SECOES.map((s) => it(s.k, s.t, s.raiz, sec === s.k, 0, s.k)).join('')}<div class="lat-esp"></div>
       ${it('sino', 'Pendências', 'inicio', E.aba === 'inicio', nPend())}${it('tabela', 'Grupos e regras', 'regras', E.aba === 'regras', E.res ? nSem : 0)}${it('quadro', 'Quadro', 'quadro', E.aba === 'quadro', nQuadro())}${it('config', 'Configurações', 'config', E.aba === 'config')}
       <div class="lat-rodape"><i class="${E.usuario ? '' : 'off'}"></i><span id="syncLat">${esc(E.statusSync)}</span></div></aside>`;
   }
@@ -699,8 +701,38 @@
     Micro.buzz(lequeAberto ? 8 : 4);
     if (lequeAberto && bs[0]) bs[0].focus({ preventScroll: true });
   }
+  // v0.82 · no computador: a mesma gota escorre na lateral até a seção nova, e o Novo abre um leque que desce em mola
+  let latGY = null, latGM = null;
+  function moverGotaLat() {
+    const lat = document.querySelector('.lateral-app'); if (!lat || typeof Micro === 'undefined') return;
+    const g = lat.querySelector('.lat-g'), a = lat.querySelector('.lat-it.ativo');
+    if (!g) return;
+    if (!a || !a.offsetHeight) { g.style.opacity = '0'; latGY = null; return; }
+    const y = a.offsetTop + a.offsetHeight / 2 - 11;
+    g.style.opacity = '';
+    if (!latGM) latGM = new Micro.Mola(y, { k: 210, c: 19, eps: 0.2, on: (v) => { const el = document.querySelector('.lateral-app .lat-g'); if (el) el.style.transform = `translateY(${v.toFixed(1)}px) scaleY(${(1 + Micro.clamp(Math.abs(latGM.v) / 700, 0, 1.2)).toFixed(3)})`; } });
+    if (latGY === null) latGM.por(y); else { latGM.por(latGY); latGM.para(y); }
+    latGY = y;
+  }
+  let latAberto = false, latM = null;
+  function latLeque(abrir) {
+    const w = document.querySelector('.lat-novo-w'); if (!w || typeof Micro === 'undefined') { latAberto = false; return; }
+    const bt = w.querySelector('#latNovo'), lq = w.querySelector('#latLeque'); if (!bt || !lq) return;
+    latAberto = abrir === undefined ? !latAberto : !!abrir;
+    bt.setAttribute('aria-expanded', String(latAberto)); lq.setAttribute('aria-hidden', String(!latAberto)); w.classList.toggle('on', latAberto);
+    const bs = [...lq.querySelectorAll('button')];
+    bs.forEach((b) => { b.tabIndex = latAberto ? 0 : -1; });
+    latM = latM || { rotX: 0, bs: [] };
+    new Micro.Mola(latM.rotX, { k: 260, c: 16, eps: 0.2, on: (a) => { latM.rotX = a; const i = document.querySelector('#latNovo .ic svg'); if (i) i.style.transform = `rotate(${a}deg)`; } }).para(latAberto ? 135 : 0);
+    bs.forEach((b, i) => {
+      const y = 6 + i * 48, q0 = latM.bs[i] || 0;
+      const m = new Micro.Mola(q0, { k: 220 + i * 40, c: 16, eps: 0.002, on: (q) => { latM.bs[i] = q; b.style.transform = `translateY(${(y * q - 14 * (1 - q)).toFixed(1)}px) scale(${(0.82 + q * 0.18).toFixed(3)})`; b.style.opacity = String(Micro.clamp(q * 1.4, 0, 1)); b.style.pointerEvents = q > 0.5 ? 'auto' : 'none'; } });
+      setTimeout(() => m.para(latAberto ? 1 : 0), Micro.calmo() ? 0 : (latAberto ? i : bs.length - 1 - i) * 45);
+    });
+    if (latAberto && bs[0]) bs[0].focus({ preventScroll: true });
+  }
   function novoDoLeque(k) {
-    leque(false); if (!E.dados) E.dados = dadosVazios();
+    leque(false); latLeque(false); if (!E.dados) E.dados = dadosVazios();
     if (k === 'renda') abrirRenda(); else if (k === 'planej') abrirPlanejado(null); else abrirGasto();
   }
   // o menu do topo: Pendências, Grupos e regras, Quadro e Configurações (antes ficavam na aba Mais)
@@ -719,7 +751,7 @@
     const roladas = [], cln = (c) => c.replace(/\s*\bro-[ed]\b/g, ''); if (root) root.querySelectorAll('*').forEach((el) => { if (el.scrollLeft > 0 && el.scrollWidth > el.clientWidth && typeof el.className === 'string' && el.className) { const c = cln(el.className), mesmos = [...root.getElementsByClassName(c)].filter((q) => cln(q.className) === c); roladas.push([c, mesmos.indexOf(el), el.scrollLeft]); } });
     if (!E.mes) E.mes = E.hoje.slice(0, 7);
     if (ANTIGAS[E.aba]) E.aba = ANTIGAS[E.aba];   // #/mais e #/analises de antes da v0.78
-    lequeAberto = false;
+    lequeAberto = false; latAberto = false;
     const trocou = ultimaAba !== null && ultimaAba !== E.aba;
     if (E.aba !== ultimaAba && !voltando) {
       const h = '#/' + E.aba;
@@ -778,8 +810,8 @@
       <main class="principal${anim}${fluir ? ' fluir' : ''}">${corpo}</main>${avisoTxt ? `<div class="toast" id="fecharAviso" role="status">${esc(avisoTxt)}</div>` : toastDesf()}<div class="sync rodape-sync" id="sync">${esc(E.statusSync)}${E.res ? ' · hoje ' + dataBR(E.hoje) : ''}</div></div></div>`;
     if (!trocou) roladas.forEach(([cl, ix, sl]) => { const q = [...root.getElementsByClassName(cl)].filter((e) => e.className === cl)[ix]; if (q) q.scrollLeft = sl; });
     $('#abas').innerHTML = barraBaixo(sec);
-    moverGota();
-    if (E.mexerAba && typeof IconesSvg !== 'undefined') { const i = document.querySelector('#abas button.ativo .ic svg'); IconesSvg.mexe(i, E.mexerAba === 'futuro' ? 'futuro' : E.mexerAba); if (typeof Micro !== 'undefined') Micro.buzz(4); }
+    moverGota(); moverGotaLat();
+    if (E.mexerAba && typeof IconesSvg !== 'undefined') { const i = document.querySelector('#abas button.ativo .ic svg') || ((document.querySelector('.lateral-app') || {}).offsetWidth ? document.querySelector('.lateral-app .lat-it.ativo svg') : null); IconesSvg.mexe(i, E.mexerAba === 'futuro' ? 'futuro' : E.mexerAba); if (typeof Micro !== 'undefined') Micro.buzz(4); }
     E.mexerAba = '';
     prepararSeletor(root);
     if (E.aba === 'painel' && E.res) { desenharRitmo(); Explorar.depois(ctxVirada()); if (E.animarHero) { if (ehCel()) contarHero(); E.animarHero = false; } }
@@ -2059,8 +2091,16 @@
 
   // ---------- eventos ----------
   document.addEventListener('keydown', (ev) => { if (ev.key === 'Escape' && lequeAberto) { leque(false); const f = document.getElementById('fab'); if (f) f.focus(); } });
+  document.addEventListener('keydown', (ev) => {
+    if (!latAberto) return;
+    if (ev.key === 'Escape') { latLeque(false); const f = document.getElementById('latNovo'); if (f) f.focus(); return; }
+    const k = { g: 'gasto', e: 'renda', p: 'planej' }[(ev.key || '').toLowerCase()];
+    if (k && !ev.ctrlKey && !ev.metaKey && !ev.altKey) { ev.preventDefault(); novoDoLeque(k); return; }
+    if (ev.key === 'ArrowDown' || ev.key === 'ArrowUp') { const bs = [...document.querySelectorAll('#latLeque button')], i = bs.indexOf(document.activeElement); if (bs.length) { ev.preventDefault(); bs[(i + (ev.key === 'ArrowDown' ? 1 : -1) + bs.length) % bs.length].focus(); } }
+  });
   document.addEventListener('click', async (ev) => {
     if (lequeAberto && !ev.target.closest('#fab,#leque')) leque(false);
+    if (latAberto && !ev.target.closest('#latNovo,#latLeque')) latLeque(false);
     const nv = ev.target.closest('[data-novo]'); if (nv) { novoDoLeque(nv.dataset.novo); return; }
     const mb = ev.target.closest('#btMenu');
     if (mb) { const ja = document.getElementById('pop'); if (ja && ja.classList.contains('pop-menu')) fecharPop(); else abrirMenu(mb); return; }
@@ -2158,7 +2198,7 @@
     if (t.dataset.irmes) { E.mes = t.dataset.irmes; if (E.aba !== 'painel' && E.aba !== 'lancamentos') E.aba = 'painel'; render(); return; }
     if (t.dataset.ano) { E.mes = (+E.mes.slice(0, 4) + +t.dataset.ano) + E.mes.slice(4); render(); return; }
     if (t.dataset.voltar) { voltar(); return; }
-    if (t.dataset.ir) { ev.preventDefault(); const de = E.aba; E.aba = t.dataset.ir; E.mexerAba = t.dataset.aba && t.closest('#abas') ? t.dataset.aba : ''; if (de === 'virada' && E.aba !== de) E.veioDe = { de, para: E.aba }; render(); rolarTopo(); return; }
+    if (t.dataset.ir) { ev.preventDefault(); const de = E.aba; E.aba = t.dataset.ir; E.mexerAba = t.dataset.aba && t.closest('#abas, .lateral-app') ? t.dataset.aba : ''; if (de === 'virada' && E.aba !== de) E.veioDe = { de, para: E.aba }; render(); rolarTopo(); return; }
     if (t.dataset.mes !== undefined) { const n = +t.dataset.mes; E.mes = n === 0 ? E.hoje.slice(0, 7) : Motor.somaMes(E.mes, n); render(); return; }
     if (t.dataset.lista) { E.lista = t.dataset.lista; render(); return; }
     if (t.dataset.perx) { E.exPer = t.dataset.perx; render(); return; }
@@ -2181,6 +2221,7 @@
     if (t.dataset.acao === 'ritmo') { E.aba = 'lancamentos'; E.lista = 'gastos'; E.filtro = 'consumo'; render(); rolarTopo(); return; }
     switch (t.id) {
       case 'fab': leque(); break;
+      case 'latNovo': latLeque(); break;
       case 'btNovoGasto': if (!E.dados) E.dados = dadosVazios(); if (E.aba === 'lancamentos' && E.lista === 'renda') abrirRenda(); else abrirGasto(); break;
       case 'btAssNova': abrirAssinatura(null); break;
       case 'btAssConf': E.assConf = E.assConf ? null : Auto.conferirAssinaturas(E.dados); render(); break;
