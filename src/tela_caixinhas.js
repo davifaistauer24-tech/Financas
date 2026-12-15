@@ -162,6 +162,8 @@
     h += `<div class="cx-kp">${kp('Saldo hoje', i.temSaldo ? brl(S.parte(i, i.hoje, i.hojeDela)) : '—', i.temSaldo ? (i.soGuardado ? 'só o guardado' : 'saldo do app ' + brl2(C, i.saldo) + ' em ' + C.dataBR(i.saldoEm) + ' (' + S.diasDoSaldo(i) + ' d)') + (i.hojeDela > 0.5 ? ' · parte da Alice ' + brl2(C, i.hojeDela) : '') + (i.soMinha ? ' · mostrando só a sua parte' : '') : 'digite o saldo do app')}`
       + (!consumo && i.temSaldo ? kp('Em ' + C.mesCurto(S.meses[alvo]), brl(S.parte(i, i.serie[alvo], i.serieDela[alvo])), S.rendimentoAte(i, alvo) > 0.5 ? 'rende ' + brl(S.rendimentoAte(i, alvo)) : '') : '')
       + (i.temDif ? kp('Conferência', Math.abs(i.dif) < 1 ? '✓ bateu' : (i.dif > 0 ? '+' : '−') + brl(Math.abs(i.dif)), 'diferença do saldo do app na última conferência') : '') + '</div>';
+    // v0.79 · barra da meta no detalhe: é nela que a moeda cai quando você guarda mais
+    if (i.meta > 0 && i.temSaldo) { const hv = S.parte(i, i.hoje, i.hojeDela), pm = Math.max(0, Math.min(100, hv / i.meta * 100)); h += `<div class="cx-dpm" data-mi="cxm" data-v="${hv}" data-de="${hv}" data-meta="${i.meta}"><div class="pp-tr"><i style="width:${pm.toFixed(1)}%;background:var(--cor)"></i><u class="cx-anel"></u></div><small>${Math.round(pm)}% da meta de ${brl(i.meta)}</small></div>`; }
     if (ana.tem) h += `<div class="cx-meta ${ana.estado === 1 ? 'ok' : ana.estado === -1 ? 'ruim' : ''}" data-tip="${esc((ana.linha2 || '').replace(/\n/g, ' · '))}"><b>Meta ${brl(i.meta)}${i.metaAte ? ' até ' + C.mesCurto(i.metaAte) : ''}</b> · ${esc(ana.linha1)}</div>`;
     if (!consumo && !saldoT) h += `<div class="cx-gb"><h3>Saldo projetado</h3><div class="pv-g" data-cxg></div></div>`;
     if (!saldoT) {
@@ -687,8 +689,8 @@
     }
     const i = itemSel(C, S); if (!i) return false;
     if (a === 'saldo') dlgSaldo(C, S, i);
-    else if (a === 'avulso') dlgValor(C, S, i, 'Quanto você guardou a mais hoje? (R$)', 'Sai do livre e entra no saldo. Não conta como o depósito do mês.', 'Guardar', (v) => { if (v <= 0) return erroForm('Digite um valor positivo.'); Cx.guardarAvulso(S, i, v); msg(C, i.nome + ': guardou ' + brl2(C, v) + ' a mais (avulso).'); C.mudou(); });
-    else if (a === 'moversaldo') dlgValor(C, S, i, 'Quanto você guardou? (tirou = negativo)', 'Continua no livre: só muda o “na conta”.', 'Salvar', (v) => { Cx.moverSaldo(S, i, v); msg(C, i.nome + ': ' + (v > 0 ? 'guardou ' : 'tirou ') + brl2(C, Math.abs(v)) + '.'); C.mudou(); });
+    else if (a === 'avulso') dlgValor(C, S, i, 'Quanto você guardou a mais hoje? (R$)', 'Sai do livre e entra no saldo. Não conta como o depósito do mês.', 'Guardar', (v) => { if (v <= 0) return erroForm('Digite um valor positivo.'); C.E.microCx = { antes: S.parte(i, i.hoje, i.hojeDela) }; Cx.guardarAvulso(S, i, v); msg(C, i.nome + ': guardou ' + brl2(C, v) + ' a mais (avulso).'); C.mudou(); });
+    else if (a === 'moversaldo') dlgValor(C, S, i, 'Quanto você guardou? (tirou = negativo)', 'Continua no livre: só muda o “na conta”.', 'Salvar', (v) => { if (v > 0) C.E.microCx = { antes: S.parte(i, i.hoje, i.hojeDela) }; Cx.moverSaldo(S, i, v); msg(C, i.nome + ': ' + (v > 0 ? 'guardou ' : 'tirou ') + brl2(C, Math.abs(v)) + '.'); C.mudou(); });
     else if (a === 'meta') dlgMeta(C, S, i);
     else if (a === 'ajustes') dlgAjustes(C, S, i);
     else if (a === 'pct') dlgPct(C, S, i);

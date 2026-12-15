@@ -2087,6 +2087,83 @@ nav.abas.leque-on::before { content: ''; position: fixed; inset: 0 0 calc(var(--
 .as-ic svg, .cx-ic svg, .ap-ic svg { width: 58%; height: 58%; color: var(--cor, var(--acento)); }
 svg.ic-in { width: 1.05em; height: 1.05em; vertical-align: -.15em; }
 @media (prefers-reduced-motion: reduce) { nav.abas .bb-g { transition: none; } }
+
+/* ---------- v0.79 · microinterações 1 a 7 ---------- */
+.odo { display: inline-flex; } .odo > span { display: inline-block; height: 1.1em; line-height: 1.1em; overflow: hidden; } .odo > span > em { display: block; font-style: normal; } .odo > span > em > i { display: block; height: 1.1em; font-style: normal; } .odo > span.sep { overflow: visible; }
+@keyframes treme { 0%, 100% { translate: 0; } 20% { translate: -4px; } 40% { translate: 4px; } 60% { translate: -3px; } 80% { translate: 2px; } }
+.treme { animation: treme .38s 2; }
+@keyframes pulsa { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.13); } }
+.pulsa { animation: pulsa var(--pulso, 1s) ease-in-out infinite; }
+@keyframes brilha { 0% { filter: drop-shadow(0 0 0 transparent); } 40% { filter: drop-shadow(0 0 12px var(--bom)); } 100% { filter: drop-shadow(0 0 0 transparent); } }
+svg.brilha { animation: brilha 1.2s ease-out; }
+/* 1 · barra que transborda */
+.ob-t { position: relative; transform-origin: left center; cursor: ew-resize; touch-action: pan-y; overflow: hidden; }
+.lim-tr.ob-t { height: 12px; } .ob-t:focus-visible { outline: 2px solid var(--acento); outline-offset: 3px; }
+.ob-t .ob-f, .ob-t .ob-g, .ob-t .ob-x { position: absolute; top: 0; bottom: 0; left: 0; display: block; }
+.ob-t .ob-f { border-radius: 99px; background: var(--acento); transition: background .3s; } .ob-t.ob-av .ob-f { background: var(--aviso); } .ob-t.ob-ru .ob-f { background: var(--ruim); }
+.ob-t .ob-g { width: 0; opacity: 0; background: repeating-linear-gradient(-45deg, color-mix(in srgb, var(--acento) 40%, transparent) 0 5px, transparent 5px 10px); transition: opacity .2s; }
+.ob-t .ob-x { width: 0; border-radius: 0 99px 99px 0; background: repeating-linear-gradient(-45deg, var(--ruim) 0 6px, color-mix(in srgb, var(--ruim) 55%, transparent) 6px 12px); }
+.ob-t .ob-lim, .ob-t .ob-80 { position: absolute; top: 0; bottom: 0; width: 2px; margin-left: -1px; background: var(--txt); opacity: .55; text-decoration: none; z-index: 1; } .ob-t .ob-80 { opacity: .25; }
+.ob-mini { height: 7px; cursor: default; } .lim-l small b.ruim { color: var(--ruim); }
+/* 2 · moeda que cai na caixinha */
+.cx-dpm { display: grid; gap: 4px; margin: 10px 0 4px; } .cx-dpm .pp-tr { overflow: visible; } .cx-dpm small { color: var(--sub); font-size: var(--fs-xs); }
+.cx-anel { position: absolute; top: 50%; left: 0; width: 22px; height: 22px; margin: -11px 0 0 -11px; border-radius: 50%; border: 3px solid var(--cor, var(--acento)); opacity: 0; text-decoration: none; pointer-events: none; }
+@keyframes cxAnel { from { opacity: .9; transform: scale(.4); } to { opacity: 0; transform: scale(2.2); } }
+.cx-anel.vai { animation: cxAnel .6s ease-out; }
+.mi-moeda { position: absolute; left: 0; top: 0; width: 28px; height: 28px; border-radius: 50%; background: var(--assin, var(--aviso)); color: var(--acento-txt); font-size: 12px; font-weight: 800; line-height: 28px; font-style: normal; text-align: center; pointer-events: none; z-index: 6; box-shadow: inset 0 -3px 0 color-mix(in srgb, #000 20%, transparent); }
+@keyframes pulo { 40% { transform: scale(1.12); } }
+.pulo { display: inline-block; animation: pulo .45s ease-out; }
+/* 3 · assinatura que vira */
+.as-c { will-change: transform; } .as-c:focus-visible { outline: 2px solid var(--acento); outline-offset: 2px; }
+.as-bk { display: none; grid-column: 1 / -1; gap: 6px; min-width: 0; }
+.as-c.virado > :not(.as-bk) { display: none; } .as-c.virado .as-bk { display: grid; } .as-c.virado { background: color-mix(in srgb, var(--cor, var(--acento)) 7%, var(--card)); }
+.as-l { display: flex; justify-content: space-between; gap: 10px; font-size: 13px; } .as-l > span { color: var(--sub); } .as-l b { text-align: right; }
+.as-cic { display: grid; gap: 4px; margin-top: 2px; } .as-cic small { font-size: var(--fs-xs); color: var(--sub); font-weight: 600; } .as-cic small.aviso { color: var(--aviso); }
+.as-trk { position: relative; height: 6px; border-radius: 4px; background: color-mix(in srgb, var(--txt) 9%, var(--card)); } .as-trk i { position: absolute; inset: 0 auto 0 0; border-radius: 4px; background: var(--cor, var(--acento)); } .as-trk u { position: absolute; top: 50%; width: 12px; height: 12px; margin: -6px 0 0 -6px; border-radius: 50%; background: var(--card); box-shadow: 0 0 0 2px var(--cor, var(--acento)); }
+.as-bt { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 4px; } .as-bt small { color: var(--sub); font-size: var(--fs-xs); }
+.as-ic.pulsa { animation-name: pulsa; }
+/* 4 · aporte que encaixa na meta */
+.apo-prev { display: grid; gap: 6px; background: var(--card); border-radius: var(--r-xl); padding: 14px 16px; box-shadow: var(--sombra); margin-top: 12px; }
+.ap-lt { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; font-size: 13px; } .ap-lt .ap-n { color: var(--sub); font-size: 12px; white-space: nowrap; } .apo-prev .ap-v { font-size: 20px; font-variant-numeric: tabular-nums; }
+.ap-s { position: relative; padding: 14px 0; cursor: ew-resize; touch-action: pan-y; } .ap-s:focus-visible { outline: 2px solid var(--acento); outline-offset: 2px; border-radius: var(--r-s); }
+.ap-tr { position: relative; height: 8px; border-radius: 99px; background: var(--campo); } .ap-tr > i { position: absolute; inset: 0 auto 0 0; border-radius: 99px; }
+.ap-p { background: var(--acento); }
+.ap-k { position: absolute; top: 50%; display: grid; place-items: center; width: 34px; height: 34px; margin: -17px 0 0 -17px; border-radius: 50%; background: var(--card); color: var(--acento); box-shadow: 0 2px 8px color-mix(in srgb, var(--txt) 30%, transparent), 0 0 0 3px var(--acento); } .ap-k svg { width: 18px; height: 18px; }
+.ap-l { display: grid; gap: 10px; } .ap-i .ap-tr { height: 9px; margin-top: 4px; }
+.ap-i .ap-a { background: var(--c); } .ap-i .ap-b { background: repeating-linear-gradient(-45deg, var(--c) 0 4px, color-mix(in srgb, var(--c) 45%, transparent) 4px 8px); border-radius: 99px; }
+.ap-m { position: absolute; top: 50%; width: 18px; height: 18px; margin-top: -9px; border-radius: 50%; background: var(--card); box-shadow: 0 0 0 2px var(--c); display: grid; place-items: center; color: var(--card); text-decoration: none; transform: translateX(-50%); } .ap-m svg { width: 12px; height: 12px; }
+.ap-i.ok .ap-m { background: var(--bom); box-shadow: 0 0 0 2px var(--bom); }
+/* 5 · segurar para comprar */
+.ds-esp { display: flex; justify-content: space-between; gap: 8px; font-size: 12px; color: var(--sub); margin-top: 6px; } .ds-esp b { color: var(--txt); } .ds-esp b.ok { color: var(--bom); }
+.ds-esp-t { height: 5px; border-radius: 4px; background: var(--campo); overflow: hidden; } .ds-esp-t i { display: block; height: 100%; border-radius: 4px; background: var(--c, var(--acento)); }
+.ds-seg { position: relative; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; } .ds-seg span { position: relative; }
+.de-r { position: absolute; inset: -3px; width: calc(100% + 6px); height: calc(100% + 6px); pointer-events: none; overflow: visible; }
+.de-r rect { fill: none; stroke: var(--bom); stroke-width: 3; stroke-dasharray: 100; stroke-dashoffset: 100; }
+.ds-seg.ok { background: var(--bom); border-color: var(--bom); }
+.ds-seg-cap { display: block; min-height: 0; font-size: 12px; color: var(--sub); margin-top: 4px; } .ds-seg-cap:empty { display: none; } .ds-seg-cap .ruim { color: var(--ruim); }
+/* 6 · dias do mês no topo do Hoje */
+.dias[data-mi], .dias-mini[data-mi] { cursor: ew-resize; touch-action: pan-y; } .dias[data-mi]:focus-visible, .dias-mini[data-mi]:focus-visible { outline: 2px solid var(--acento-txt); outline-offset: 4px; border-radius: 6px; }
+.dias i, .dias-mini i { transform-origin: bottom; } .dias-mini { align-items: flex-end; height: 16px; } .dias-mini i { transition: background .2s; }
+.mi-dia { min-height: 1.2em; font-size: var(--fs-xs); font-weight: 700; text-align: center; opacity: .85; } .mi-dia:empty { min-height: 0; }
+.hero .mi-dia { color: var(--acento-txt); } .kpi-dia .mi-dia { color: var(--sub); text-align: left; margin-top: 4px; }
+.hero-val .int.odo { font-variant-numeric: tabular-nums; }
+/* 7 · anéis */
+.lb-anel[data-mi] { cursor: grab; touch-action: none; } .lb-anel[data-mi]:focus-visible { outline: 2px solid var(--acento); outline-offset: 4px; border-radius: 50%; }
+.lb-anel circle.mi-fan { stroke: color-mix(in srgb, var(--bom) 35%, transparent); stroke-width: 11; stroke-linecap: round; }
+.lb-anel .mi-knob circle { fill: var(--card); stroke: var(--bom); stroke-width: 3; filter: drop-shadow(0 1px 3px color-mix(in srgb, var(--txt) 35%, transparent)); }
+.lb-anel .mi-knob path { stroke: var(--sub); stroke-width: 1.4; stroke-linecap: round; fill: none; }
+.mi-lb-cap { display: block; margin-top: 6px; font-size: 12.5px; color: var(--sub); } .mi-lb-cap b { color: var(--txt); }
+.mi-seg-w { position: relative; flex: none; display: grid; place-items: center; } .mi-seg-w.mi-on { width: 58px; height: 58px; cursor: grab; touch-action: none; } .mi-seg-w.mi-on .sh-dot { position: absolute; width: 12px; height: 12px; }
+.vr-anel[data-mi] { cursor: grab; touch-action: none; } .vr-anel svg.mi-seg { width: 96px; height: 96px; } .mi-seg-w svg.mi-seg { width: 58px; height: 58px; }
+.mi-seg-w:focus-visible, .vr-anel[data-mi]:focus-visible { outline: 2px solid var(--acento); outline-offset: 3px; border-radius: 50%; }
+svg.mi-seg circle { fill: none; stroke-width: 8; stroke-linecap: butt; transition: stroke-width .2s; } .mi-seg-w svg.mi-seg circle { stroke-width: 7; }
+svg.mi-seg circle.e2 { stroke: var(--bom); } svg.mi-seg circle.e1 { stroke: var(--ruim); } svg.mi-seg circle.e0 { stroke: color-mix(in srgb, var(--txt) 18%, var(--card)); } .vr-anel svg.mi-seg circle.e1 { stroke: var(--aviso); }
+svg.mi-seg circle.sel { stroke-width: 11; } svg.mi-seg circle.mi-knob2 { fill: var(--card); stroke: var(--txt); stroke-width: 2; filter: drop-shadow(0 1px 3px color-mix(in srgb, var(--txt) 35%, transparent)); }
+.mi-seg-n { font-size: 12px; font-weight: 700; color: var(--sub); min-height: 0; } .mi-seg-n:empty { display: none; }
+.vr-hero { flex-wrap: wrap; } .vr-hero .mi-seg-n { flex-basis: 100%; }
+@keyframes miPisca { 0%, 100% { box-shadow: none; } 30% { box-shadow: 0 0 0 3px var(--acento); } }
+.mi-pisca { animation: miPisca 1.1s ease-out; }
+@media (prefers-reduced-motion: reduce) { .treme, .pulsa, svg.brilha, .cx-anel.vai, .pulo, .mi-pisca, .as-ic.pulsa { animation: none; } }
 </style>
 <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js" defer></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js" defer></script>
@@ -2098,7 +2175,7 @@ svg.ic-in { width: 1.05em; height: 1.05em; vertical-align: -.15em; }
 <dialog id="dlg"></dialog>
 <script>
 window.addEventListener('DOMContentLoaded', function () {
-window.VERSAO_APP = 'v0.78 · 15/12 02:12';
+window.VERSAO_APP = 'v0.79 · 15/12 02:26';
 // Ferramentas comuns dos gráficos do app: curva suave, linha vertical que segue o mouse/dedo com os valores,
 // dica flutuante (data-tip) e animações de entrada. Sem dependência do resto do app.
 (function (root) {
@@ -6606,7 +6683,9 @@ window.VERSAO_APP = 'v0.78 · 15/12 02:12';
   function secaoHero(C, chk) {
     const { esc } = C, tot = chk.itens.length, ok = chk.feitos, pend = chk.itens.filter((x) => x.estado !== 2), R = 36, circ = 2 * Math.PI * R;
     const pronto = pend.length === 0;
-    let h = `<section class="vr-hero ${pronto ? 'ok' : ''}"><div class="vr-anel"><svg viewBox="0 0 88 88" width="96" height="96"><circle cx="44" cy="44" r="${R}" fill="none" stroke="color-mix(in srgb, var(--txt) 9%, var(--card))" stroke-width="9"/><circle class="vr-arco" cx="44" cy="44" r="${R}" fill="none" stroke="${pronto ? 'var(--bom)' : 'var(--acento)'}" stroke-width="9" stroke-linecap="round" transform="rotate(-90 44 44)" style="--c:${circ.toFixed(1)};--f:${(circ * (1 - ok / Math.max(1, tot))).toFixed(1)}" stroke-dasharray="${circ.toFixed(1)}"/></svg><b>${ok}<small>/${tot}</small></b></div>
+    // v0.79 · um pedaço do anel por passo: girar a bolinha (ou tocar num pedaço) leva ao passo na lista
+    const jseg = esc(JSON.stringify({ it: chk.itens.map((x) => [x.chave, x.titulo, x.estado]), sel: (pend[0] || chk.itens[0] || {}).chave }));
+    let h = `<section class="vr-hero ${pronto ? 'ok' : ''}"><div class="vr-anel" data-mi="seg" data-alvo="vr" data-j="${jseg}" tabindex="0" role="slider" aria-label="Passos da virada: gire a bolinha ou use as setas e Enter para ir até um"><svg viewBox="0 0 88 88" width="96" height="96"><circle cx="44" cy="44" r="${R}" fill="none" stroke="color-mix(in srgb, var(--txt) 9%, var(--card))" stroke-width="9"/><circle class="vr-arco" cx="44" cy="44" r="${R}" fill="none" stroke="${pronto ? 'var(--bom)' : 'var(--acento)'}" stroke-width="9" stroke-linecap="round" transform="rotate(-90 44 44)" style="--c:${circ.toFixed(1)};--f:${(circ * (1 - ok / Math.max(1, tot))).toFixed(1)}" stroke-dasharray="${circ.toFixed(1)}"/></svg><b>${ok}<small>/${tot}</small></b></div>
       <div class="vr-ht"><div class="vr-mm"><span>${esc(V().mesExtenso(chk.fim))}</span><i>›</i><span>${esc(V().mesExtenso(chk.ini))}</span></div><div class="vr-sub">${pronto ? 'Tudo pronto para a virada.' : esc(V().faltaTexto(chk))}</div>`;
     if (!pronto) h += `<div class="vr-chips">${pend.map((x) => `<a href="#" class="vr-chip e${x.estado}" ${lk(x)}>${IC[x.chave] || ''}<span>${CURTO[x.chave] || esc(x.titulo)}</span></a>`).join('')}</div>`;
     return h + '</div></section>';
@@ -6621,7 +6700,7 @@ window.VERSAO_APP = 'v0.78 · 15/12 02:12';
       h += `<section class="vr-gr"><div class="vr-gt"><b>${esc(tit)}</b><span class="sh-chip ${f === its.length ? 'ok' : ''}">${f}/${its.length}</span><i></i></div><div class="vr-tl">`;
       its.forEach((x, k) => {
         const rot = x.chave === 'ritmo' && x.estado === 2 ? 'Recalibrar de novo' : '';
-        h += `<a href="#" class="vr-t e${x.estado}" ${lk(x)} style="animation-delay:${(gi * 3 + k) * 45}ms"><span class="vr-ic">${IC[x.chave] || ''}<em>${x.estado === 2 ? '<svg viewBox="0 0 12 12" width="10" height="10" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M2 6.5 5 9.5 10 3"/></svg>' : x.estado === 1 ? '!' : ''}</em></span><span class="vr-tx"><b>${esc(x.titulo)}</b><small>${esc(x.detalhe)}</small></span><span class="vr-go" data-tip="${esc(rot || x.botao || '')}"><svg viewBox="0 0 14 14" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 2.5 9.5 7 5 11.5"/></svg></span></a>`;
+        h += `<a href="#" class="vr-t e${x.estado}" data-chave="${esc(x.chave)}" ${lk(x)} style="animation-delay:${(gi * 3 + k) * 45}ms"><span class="vr-ic">${IC[x.chave] || ''}<em>${x.estado === 2 ? '<svg viewBox="0 0 12 12" width="10" height="10" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M2 6.5 5 9.5 10 3"/></svg>' : x.estado === 1 ? '!' : ''}</em></span><span class="vr-tx"><b>${esc(x.titulo)}</b><small>${esc(x.detalhe)}</small></span><span class="vr-go" data-tip="${esc(rot || x.botao || '')}"><svg viewBox="0 0 14 14" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 2.5 9.5 7 5 11.5"/></svg></span></a>`;
       });
       h += '</div></section>';
     });
@@ -8503,6 +8582,284 @@ function mexe(el, n) { if (calmo() || !el || !el.animate) return; el.animate(MEX
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.IconesSvg = api;
 })(typeof window !== 'undefined' ? window : globalThis);
 
+// v0.79 · Microinterações do app, ligadas depois de cada render (MicroApp.liga(raiz, C)).
+// Cada peça procura o seu marcador data-mi no HTML que as telas já desenham, então sem JS (ou nos testes) a tela fica como está.
+// Toque e mouse: arrastar funciona com os dois (pointer events); no computador o passar do mouse faz a prévia; teclado usa as setas.
+// Com "reduzir movimento" as molas pulam direto para o fim (Micro.calmo) e o CSS desliga tremidas e brilhos.
+(function (root) {
+  'use strict';
+  const M = () => root.Micro;
+  const $ = (s, r) => (r || document).querySelector(s), $$ = (s, r) => [...(r || document).querySelectorAll(s)];
+  const nf0 = new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 0 }), nf2 = new Intl.NumberFormat('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const brl = (v) => (v < -0.5 ? '−' : '') + 'R$ ' + nf0.format(Math.abs(Math.round(v)));
+  const brl2 = (v) => (v < -0.005 ? '−' : '') + 'R$ ' + nf2.format(Math.abs(v));
+  const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
+  const json = (el, k) => { try { return JSON.parse(el.dataset[k] || 'null'); } catch (e) { return null; } };
+  const mouse = (e) => e && e.pointerType === 'mouse';
+  // liga uma vez por elemento (o render troca o HTML; elementos novos ligam de novo)
+  const uma = (el, k) => { if (el['_mi' + k]) return false; el['_mi' + k] = true; return true; };
+  // espera o elemento aparecer na tela para animar a entrada (sem IntersectionObserver, anima na hora)
+  function quandoVisivel(el, f) {
+    if (typeof IntersectionObserver === 'undefined') { f(); return; }
+    const io = new IntersectionObserver((es) => { if (es.some((e) => e.isIntersecting)) { io.disconnect(); f(); } }, { rootMargin: '40px' });
+    io.observe(el);
+  }
+
+  // ---------- 1. barra de orçamento que transborda (limites por grupo e linhas do orçamento) ----------
+  // HTML: <div class="ob-t" data-mi="ob" data-g="gasto" data-l="limite" data-d="dias que faltam"><i class="ob-f"></i><i class="ob-g"></i><u class="ob-80"></u><u class="ob-lim"></u><i class="ob-x"></i></div>
+  const ESC = 1.25;
+  function barraOb(el) {
+    if (!uma(el, 'ob')) return;
+    const g = +el.dataset.g || 0, L = +el.dataset.l || 0, dias = Math.max(1, +el.dataset.d || 1); if (!(L > 0)) return;
+    const f = $('.ob-f', el), gh = $('.ob-g', el), x = $('.ob-x', el), cap = el.dataset.cap ? $(el.dataset.cap, el.parentElement) : null, capOrig = cap ? cap.innerHTML : '';
+    const pinta = (y) => {
+      const p = y / L, dentro = Math.min(p, 1), fora = Math.max(0, p - 1);
+      f.style.width = (dentro / ESC * 100).toFixed(2) + '%'; x.style.width = (Math.min(fora, ESC - 1) / ESC * 100).toFixed(2) + '%';
+      el.classList.toggle('ob-av', p >= 0.8 && p <= 1); el.classList.toggle('ob-ru', p > 1);
+    };
+    const m = new (M().Mola)(0, { k: 120, c: 11, eps: 0.2, on: pinta });
+    const sq = new (M().Mola)(0, { k: 260, c: 9, eps: 0.0008, on: (s) => { el.style.transform = s ? `scale(${1 + s * 0.4},${1 - s * 1.2})` : ''; } });
+    pinta(M().calmo() ? g : 0);
+    quandoVisivel(el, () => { m.para(g, 0); if (g > L) setTimeout(() => { sq.chute(1.4); el.classList.add('treme'); }, M().calmo() ? 0 : 520); else if (g >= L * 0.8) setTimeout(() => sq.chute(0.7), 520); });
+    if (!cap) return;
+    // prévia: arrastar (ou passar o mouse) diz quanto sobra por dia gastando mais
+    const previa = (alvo) => {
+      const mais = Math.max(0, alvo - g), s = L - g - mais;
+      gh.style.left = (Math.min(g / L, ESC) / ESC * 100).toFixed(2) + '%'; gh.style.width = (Math.min(mais / L, ESC) / ESC * 100).toFixed(2) + '%'; gh.style.opacity = 1;
+      cap.innerHTML = mais < 0.5 ? capOrig : `Gastando mais <b>${brl(mais)}</b>: ${s >= 0 ? 'sobram ' + brl2(s / dias) + ' por dia' : '<b class="ruim">passa ' + brl(-s) + ' do limite</b>'}`;
+      el.setAttribute('aria-valuenow', Math.round(alvo));
+    };
+    const volta = () => { gh.style.opacity = 0; cap.innerHTML = capOrig; el._k = g; };
+    const daPos = (p) => clamp(p.x / p.w, 0, 1) * ESC * L;
+    el._k = g;
+    M().arrasta(el, { down: (p) => previa(daPos(p)), move: (p) => previa(daPos(p)), up: volta });
+    el.addEventListener('pointermove', (e) => { if (mouse(e) && !e.buttons) { const r = el.getBoundingClientRect(); previa(daPos({ x: e.clientX - r.left, w: r.width })); } });
+    el.addEventListener('pointerleave', (e) => { if (mouse(e)) volta(); });
+    el.addEventListener('keydown', (e) => { if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return; e.preventDefault(); el._k = clamp(el._k + (e.key === 'ArrowRight' ? 1 : -1) * L * 0.05, g, ESC * L); previa(el._k); });
+    el.addEventListener('blur', volta);
+  }
+
+  // ---------- 2. moeda que cai na caixinha (Guardar mais / Guardar) ----------
+  function moedaCx(raiz, E) {
+    const q = E.microCx; if (!q) return; E.microCx = null;
+    const det = $('.cx-det', raiz); if (!det) return;
+    const bar = $('[data-mi="cxm"]', det), alvoEl = bar || $('.cx-k b', det), bt = $('.cx-acoes .btn:nth-child(2)', det) || $('.cx-acoes', det); if (!alvoEl || !bt) return;
+    const fim = () => {
+      M().buzz(10);
+      if (bar) {
+        const de = +bar.dataset.de, ate = +bar.dataset.v, meta = +bar.dataset.meta, fill = $('i', bar), anel = $('.cx-anel', bar);
+        const pc = (v) => clamp(v / meta, 0, 1) * 100;
+        new (M().Mola)(de, { k: 90, c: 10, eps: 0.5, on: (y) => { fill.style.width = pc(y).toFixed(2) + '%'; } }).por(q.antes).para(ate, 900);
+        if (anel) { anel.style.left = pc(ate) + '%'; anel.classList.remove('vai'); void anel.offsetWidth; anel.classList.add('vai'); }
+        if (q.antes < meta && ate >= meta) { M().buzz([30, 50, 30]); const r = det.getBoundingClientRect(), b = bar.getBoundingClientRect(); M().confete(det, b.left - r.left + b.width * pc(ate) / 100, b.top - r.top); }
+      } else { alvoEl.classList.remove('pulo'); void alvoEl.offsetWidth; alvoEl.classList.add('pulo'); }
+    };
+    if (bar) { const fill = $('i', bar); fill.style.width = clamp(q.antes / (+bar.dataset.meta || 1), 0, 1) * 100 + '%'; }
+    if (M().calmo()) { fim(); return; }
+    det.style.position = det.style.position || 'relative';
+    const moeda = document.createElement('i'); moeda.className = 'mi-moeda'; moeda.setAttribute('aria-hidden', 'true'); moeda.textContent = 'R$'; det.appendChild(moeda);
+    const P = det.getBoundingClientRect(), B = bt.getBoundingClientRect(), T = alvoEl.getBoundingClientRect();
+    const x0 = B.left - P.left + B.width / 2, y0 = B.top - P.top, x1 = T.left - P.left + (bar ? T.width * clamp(q.antes / (+bar.dataset.meta || 1), 0, 1) : T.width / 2), y1 = T.top - P.top + T.height / 2;
+    const dur = 0.62, gv = 1500, vx = (x1 - x0) / dur, vy = (y1 - y0 - 0.5 * gv * dur * dur) / dur; let t = 0;
+    M().anima((dt) => { t += dt; const k = Math.min(t, dur); moeda.style.transform = `translate(${x0 + vx * k - 14}px,${y0 + vy * k + 0.5 * gv * k * k - 14}px) rotate(${k * 720}deg) scaleX(${Math.cos(k * 18)})`; if (t >= dur) { moeda.remove(); fim(); return true; } return false; });
+  }
+
+  // ---------- 3. assinatura que vira o cartão ----------
+  function assinatura(el, C) {
+    if (!uma(el, 'as')) return;
+    let lado = 0, trocou = false;
+    const vira = new (M().Mola)(0, { k: 120, c: 13, eps: 0.3, on: (a) => {
+      const costas = a > 90; if (costas !== trocou) { trocou = costas; el.classList.toggle('virado', costas); el.setAttribute('aria-pressed', costas ? 'true' : 'false'); }
+      el.style.transform = a > 0.5 && a < 179.5 ? `perspective(900px) rotateY(${costas ? a - 180 : a}deg)` : '';
+    } });
+    const virar = () => { lado = 1 - lado; vira.para(lado * 180, vira.v + (lado ? 400 : -400)); M().buzz(4); };
+    el.addEventListener('click', (e) => { if (e.target.closest('[data-ass]')) return; virar(); });
+    el.addEventListener('keydown', (e) => { if (e.target !== el) return; if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); virar(); } });
+  }
+
+  // ---------- 4. aporte que encaixa na meta (prévia por classe, com a mesma regra do Calcular) ----------
+  // data-j = { tot, cl: [[nome, meta, atual(R$), cor]], ap (aporte inicial), max }
+  function aporte(el) {
+    if (!uma(el, 'ap')) return;
+    const J = json(el, 'j'); if (!J || !J.cl || !J.cl.length) return;
+    const MAXA = J.max, CL = J.cl, inp = document.querySelector('[data-apin="aporte"]');
+    const sl = $('.ap-s', el), L = $('.ap-l', el), cap = $('.ap-cap', el), v = $('.ap-v', el);
+    const maxPct = Math.max(...CL.map((c) => Math.max(c[1], c[2] / (J.tot || 1)))) * 1.25 || 0.5;
+    L.innerHTML = CL.map(([n, , , c]) => `<div class="ap-i" style="--c:${c}"><div class="ap-lt"><span>${n}</span><span class="ap-n"></span></div><div class="ap-tr"><i class="ap-a"></i><i class="ap-b"></i><u class="ap-m">${root.IconesSvg ? root.IconesSvg.svg('ok', 'ic', 2.2) : ''}</u></div></div>`).join('');
+    const it = $$('.ap-i', L), ok = CL.map(() => false), odo = M().Odo(v);
+    const mk = it.map((e) => new (M().Mola)(1, { k: 300, c: 12, eps: 0.002, on: (s) => { $('.ap-m', e).style.transform = `translateX(-50%) scale(${s})`; } }));
+    // mesma conta do Aporte.calcular por classe: enche o que falta para a meta; se sobrar, divide pela meta
+    const calc = (a) => {
+      const T = J.tot + a, def = CL.map((c) => Math.max(0, c[1] * T - c[2])), sd = def.reduce((s, x) => s + x, 0), sm = CL.reduce((s, c) => s + c[1], 0) || 1;
+      return CL.map((c, i) => { const add = sd >= a && sd > 0 ? a * def[i] / sd : def[i] + (a - sd) * c[1] / sm; return { add, novo: T > 0 ? (c[2] + add) / T : 0, ant: J.tot > 0 ? c[2] / J.tot : 0, meta: c[1] }; });
+    };
+    const pc = (x) => (x * 100).toFixed(1).replace('.', ',') + '%';
+    function desenha(a, gesto) {
+      odo.set(brl(a)); $('.ap-p', el).style.width = a / MAXA * 100 + '%'; $('.ap-k', el).style.left = a / MAXA * 100 + '%';
+      sl.setAttribute('aria-valuenow', Math.round(a)); sl.setAttribute('aria-valuetext', brl(a));
+      calc(a).forEach((x, i) => {
+        const e = it[i], base = Math.min(x.ant, x.novo);
+        $('.ap-a', e).style.width = base / maxPct * 100 + '%'; $('.ap-b', e).style.left = base / maxPct * 100 + '%'; $('.ap-b', e).style.width = Math.max(0, x.novo - base) / maxPct * 100 + '%';
+        $('.ap-m', e).style.left = x.meta / maxPct * 100 + '%';
+        $('.ap-n', e).textContent = (x.add >= 1 ? '+' + brl(x.add) + ' · ' : '') + pc(x.novo) + ' (meta ' + pc(x.meta) + ')';
+        const chegou = x.novo >= x.meta - 0.002;
+        if (chegou && !ok[i] && gesto) { M().buzz(9); mk[i].por(0.4).para(1, 14); }
+        e.classList.toggle('ok', chegou); ok[i] = chegou;
+      });
+      const nOk = ok.filter(Boolean).length; cap.innerHTML = `<b>${nOk} de ${CL.length}</b> classes na meta com esse aporte`;
+    }
+    let a = clamp(J.ap || 0, 0, MAXA);
+    desenha(a, false);
+    const de = (p) => Math.round(clamp(p.x / p.w, 0, 1) * MAXA / 50) * 50;
+    const usa = (x) => { a = x; desenha(a, true); if (inp) { inp.value = a > 0 ? nf2.format(a) : ''; inp.dispatchEvent(new Event('change', { bubbles: true })); } };
+    M().arrasta(sl, { down: (p) => usa(de(p)), move: (p) => usa(de(p)) });
+    sl.addEventListener('keydown', (e) => { if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return; e.preventDefault(); usa(clamp(a + (e.key === 'ArrowRight' ? 50 : -50), 0, MAXA)); });
+    if (inp) inp.addEventListener('input', (e) => { if (!e.isTrusted) return; const x = root.Motor ? root.Motor.lerValor(inp.value) : parseFloat(inp.value); if (isFinite(x)) { a = clamp(x, 0, MAXA); desenha(a, true); } });
+  }
+
+  // ---------- 5. segurar para comprar (Desejos) ----------
+  // HTML: <button class="ds-seg" data-mi="de" data-i="índice" data-falta="dias" data-esp="dias de espera"><svg class="de-r">…</svg><span>Segure para comprar</span></button>
+  function desejo(b, C) {
+    if (!uma(b, 'de')) return;
+    const anel = $('.de-r rect', b), txt = $('span', b), card = b.closest('.ds-c'), cap = card ? $('.ds-seg-cap', card) : null, falta = +b.dataset.falta || 0, idx = b.dataset.i, T = 1300;
+    const orig = txt.textContent;
+    let t0 = 0, seg = false, avisou = false;
+    const sh = new (M().Mola)(0, { k: 520, c: 10, eps: 0.05, on: (x) => { b.style.transform = x ? `translateX(${x}px)` : ''; } });
+    const anelP = new (M().Mola)(0, { k: 140, c: 20, eps: 0.2, on: (x) => { anel.style.strokeDashoffset = 100 - x; } });
+    const diz = (h) => { if (cap) cap.innerHTML = h; };
+    const compra = () => { M().buzz(25); b.classList.add('ok'); txt.textContent = 'Comprado'; const r = card.getBoundingClientRect(), bb = b.getBoundingClientRect(); M().confete(card, bb.left - r.left + bb.width / 2, bb.top - r.top, 40); setTimeout(() => root.TelaDesejos.acao(C, 'dec:' + idx + ':Comprado'), M().calmo() ? 0 : 650); };
+    const fim = () => {
+      if (falta > 0 && !avisou) { avisou = true; M().buzz([15, 40, 15]); sh.chute(-1400); anelP.para(0); txt.textContent = 'Segure de novo para comprar mesmo assim'; diz(`<b class="ruim">Ainda faltam ${falta} dia${falta > 1 ? 's' : ''} de espera.</b> Esperando, você decide com a cabeça fria.`); return; }
+      compra();
+    };
+    const passo = () => { if (!seg) return true; const k = Math.min(1, (performance.now() - t0) / T); anelP.por(k * 100); if (k >= 1) { seg = false; fim(); return true; } return false; };
+    const comeca = () => { if (b.classList.contains('ok')) return; seg = true; t0 = performance.now(); diz('Segurando...'); if (M().calmo()) setTimeout(() => { if (seg) { seg = false; fim(); } }, T); else M().anima(passo); };
+    const solta = () => { if (!seg) return; seg = false; anelP.para(0); diz(avisou ? `Ainda faltam ${falta} dias. Segure até a borda fechar para comprar mesmo assim.` : 'Soltou antes. Segure até a borda fechar.'); };
+    b.addEventListener('pointerdown', (e) => { if (e.button > 0) return; e.preventDefault(); comeca(); });
+    ['pointerup', 'pointerleave', 'pointercancel'].forEach((ev) => b.addEventListener(ev, solta));
+    b.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); });
+    b.addEventListener('contextmenu', (e) => e.preventDefault());
+    b.addEventListener('keydown', (e) => { if ((e.key === 'Enter' || e.key === ' ') && !seg && !e.repeat) { e.preventDefault(); comeca(); } });
+    b.addEventListener('keyup', (e) => { if (e.key === 'Enter' || e.key === ' ') solta(); });
+    txt.textContent = orig;
+  }
+
+  // ---------- 6. dias do mês no topo do Hoje ----------
+  // data-j = { h: dia de hoje, m: 'dez', d: [[rotulo, valor, folga, futuro]] } (um por dia)
+  function diasHoje(box, C) {
+    if (!uma(box, 'hj')) return;
+    const J = json(box, 'j'); if (!J || !J.d || !J.d.length) return;
+    const card = box.closest('.hero, .kpi-dia'); if (!card) return;
+    const hero = card.classList.contains('hero'), N = J.d.length, pts = $$('i', box);
+    const rot = hero ? $('.hero-rot span', card) : $('.rot', card), rotTxt = rot ? rot.firstChild.textContent : '';
+    const intEl = hero ? $('.hero-val .int', card) : null, cent = hero ? $('.hero-val .cent', card) : null, por = hero ? $('.hero-val .por', card) : null, val = hero ? null : $('.val', card);
+    const fo = $('.hero-folga', card), lbl = document.createElement('div'); lbl.className = 'mi-dia'; lbl.setAttribute('aria-live', 'polite'); box.after(lbl);
+    const orig = { int: intEl ? intEl.textContent : '', cent: cent ? cent.textContent : '', por: por ? por.textContent : '', val: val ? val.innerHTML : '', fo: fo ? fo.outerHTML : '' };
+    let odo = null, dAt = J.h, ativo = false;
+    const molas = pts.map((p) => new (M().Mola)(0, { k: 260, c: 16, eps: 0.004, on: (s) => { p.style.transform = s > 0.002 ? `scaleY(${1 + s * (hero ? 1.6 : 2.2)})` : ''; } }));
+    const folgaHtml = (f, d) => { const na = Math.abs(f) < 0.5, ruim = f < -0.5; return `<div class="hero-folga${ruim ? ' acima' : ''}${hero ? '' : ' peq'}"><span>${na ? 'Na linha no dia ' + d : ruim ? 'Acima da linha no dia ' + d : 'Folga no dia ' + d}</span>${na ? '' : `<b>${brl(Math.abs(f))}</b>`}</div>`; };
+    const troca = (h) => { const f2 = $('.hero-folga', card); if (f2) f2.outerHTML = h; };
+    const mostra = (d) => {
+      const [r, v, f, fut] = J.d[d - 1], a = Math.abs(v), i = Math.floor(a + 1e-9), c = Math.round((a - i) * 100), sI = (v < 0 ? '−' : '') + nf0.format(i), sC = ',' + String(c === 100 ? 0 : c).padStart(2, '0');
+      if (rot) rot.firstChild.textContent = d === J.h ? rotTxt : r;
+      if (hero) { if (!odo) { card.querySelector('.dias.anima') && card.querySelector('.dias').classList.remove('anima'); odo = M().Odo(intEl); } odo.set(sI); cent.textContent = sC; if (por) por.textContent = fut || /Passou/.test(r) ? '' : 'por dia'; }
+      else val.innerHTML = `${v < 0 ? '−' : ''}R$ ${nf0.format(i)}<small>${sC}</small>${fut || /Passou/.test(r) ? '' : '<small class="por">/dia</small>'}`;
+      if (d === J.h) troca(orig.fo); else if (fut) troca(`<div class="hero-folga${hero ? '' : ' peq'}"><span>Até lá, sem passar da linha do mês</span></div>`); else troca(folgaHtml(f, d));
+      lbl.textContent = d === J.h ? 'hoje, ' + d + ' ' + J.m : d + ' ' + J.m + (fut ? ' · previsto' : '');
+      box.setAttribute('aria-valuenow', d); box.setAttribute('aria-valuetext', lbl.textContent);
+    };
+    const onda = (x) => molas.forEach((m, i) => m.para(Math.exp(-((i - x) ** 2) / 5)));
+    const ir = (p, ini) => { ativo = true; card.classList.add('mi-hj-on'); const x = clamp(p.x / p.w * N - 0.5, 0, N - 1), d = Math.round(x) + 1; onda(x); if (d !== dAt || ini) { dAt = d; mostra(d); M().buzz(3); } };
+    const volta = () => { if (!ativo) return; ativo = false; card.classList.remove('mi-hj-on'); molas.forEach((m) => m.para(0)); dAt = J.h; mostra(J.h); lbl.textContent = ''; if (!hero) val.innerHTML = orig.val; };
+    let mexeu = false;
+    M().arrasta(box, { down: (p, e) => { mexeu = false; if (mouse(e)) return; ir(p, true); }, move: (p) => { mexeu = true; ir(p); }, up: (p, e) => { if (!mouse(e)) volta(); } });
+    box.addEventListener('pointermove', (e) => { if (mouse(e)) { const r = box.getBoundingClientRect(); ir({ x: e.clientX - r.left, w: r.width }); } });
+    box.addEventListener('pointerleave', (e) => { if (mouse(e)) volta(); });
+    box.addEventListener('click', (e) => { if (mexeu) { e.stopPropagation(); mexeu = false; } });
+    box.addEventListener('keydown', (e) => { if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return; e.preventDefault(); e.stopPropagation(); ativo = true; dAt = clamp(dAt + (e.key === 'ArrowRight' ? 1 : -1), 1, N); onda(dAt - 1); mostra(dAt); });
+    box.addEventListener('blur', volta);
+  }
+
+  // ---------- 7. anel que você gira ----------
+  // Liberdade: a bolinha escolhe o aporte extra por mês; o ano da liberdade e a parte clara (onde você estaria em 10 anos) acompanham.
+  // data-j = { meta, pat, ret, ap, hoje:'2026-12', pct }
+  function anelLiberdade(w) {
+    if (!uma(w, 'lb')) return;
+    const J = json(w, 'j'); if (!J || !(J.meta > 0)) return;
+    const svg = $('svg', w), R = 52, circ = 2 * Math.PI * R, NS = 'http://www.w3.org/2000/svg', MAXE = 3000;
+    const mk = (tag, at) => { const e = document.createElementNS(NS, tag); Object.keys(at).forEach((k) => e.setAttribute(k, at[k])); return e; };
+    const fan = mk('circle', { cx: 64, cy: 64, r: R, class: 'mi-fan', 'stroke-dasharray': '0 999' }); svg.insertBefore(fan, svg.firstChild.nextSibling);
+    const k = mk('g', { class: 'mi-knob' }); k.appendChild(mk('circle', { r: 9 })); k.appendChild(mk('path', { d: 'M-3-2h6M-3 2h6' })); svg.appendChild(k);
+    const cap = $('.mi-lb-cap', w.closest('.lb-hero') || w.parentElement), centro = $('div', w), centroOrig = centro ? centro.innerHTML : '';
+    const tx = Math.pow(1 + J.ret, 1 / 12) - 1;
+    const fv = (n, a) => (tx === 0 ? J.pat + a * n : J.pat * Math.pow(1 + tx, n) + a * (Math.pow(1 + tx, n) - 1) / tx);
+    const meses = (a) => { if (J.pat >= J.meta) return 0; for (let n = 1; n <= 12 * 80; n++) if (fv(n, a) >= J.meta) return n; return null; };
+    const ano = (n) => { if (n === null) return null; const m = +J.hoje.slice(5, 7) - 1 + n; return +J.hoje.slice(0, 4) + Math.floor(m / 12); };
+    const ano0 = ano(meses(J.ap));
+    let ext = 0, cheio = false;
+    const ar = new (M().Mola)(0, { k: 160, c: 18, eps: 0.05, on: (q) => {
+      const p10 = clamp(fv(120, J.ap + q) / J.meta, 0, 1); fan.setAttribute('stroke-dasharray', (p10 * circ).toFixed(1) + ' 999');
+      const ang = (q / MAXE) * 330, rad = ang * Math.PI / 180;   // o svg do anel já está girado -90° pelo CSS k.setAttribute('transform', `translate(${(64 + R * Math.cos(rad)).toFixed(2)},${(64 + R * Math.sin(rad)).toFixed(2)})`);
+    } }).por(0);
+    const set = (e, gesto) => {
+      ext = e; ar.para(e); const a = ano(meses(J.ap + e)), p10 = fv(120, J.ap + e) / J.meta;
+      w.setAttribute('aria-valuenow', e); w.setAttribute('aria-valuetext', brl(e) + ' a mais por mês');
+      if (cap) cap.innerHTML = e === 0 ? `Gire a bolinha para ver quanto um aporte extra adianta a liberdade${ano0 ? ' (hoje: ' + ano0 + ')' : ''}.` : `Com <b>${brl(e)}</b> a mais por mês, a liberdade chega em <b>${a || 'mais de 80 anos'}</b>${a && ano0 && a < ano0 ? ', ' + (ano0 - a) + (ano0 - a > 1 ? ' anos antes' : ' ano antes') : ''}. Em 10 anos: ${Math.round(Math.min(1, p10) * 100)}% do caminho.`;
+      if (centro && gesto) centro.innerHTML = e === 0 ? centroOrig : `<b>${a || '—'}</b><small>com +${brl(e).replace('R$ ', 'R$')}</small>`;
+      if (p10 >= 1 && !cheio && gesto) { cheio = true; M().buzz([20, 30, 40]); svg.classList.remove('brilha'); void svg.getBoundingClientRect(); svg.classList.add('brilha'); } if (p10 < 1) cheio = false;
+    };
+    set(0, false);
+    let a0 = 0;
+    const ang = (p) => { const x = p.x / p.w * 128 - 64, y = p.y / p.h * 128 - 64; let a = Math.atan2(y, x) * 180 / Math.PI + 90; if (a < 0) a += 360; return a; };
+    M().arrasta(svg, { down: (p) => { a0 = ang(p); const e = Math.round(clamp(a0 / 330, 0, 1) * MAXE / 50) * 50; set(e, true); }, move: (p) => { const a = ang(p); if (a > 345 && a0 < 180) return; a0 = a; const e = Math.round(clamp(a / 330, 0, 1) * MAXE / 50) * 50; if (e !== ext) { set(e, true); if (e % 500 === 0) M().buzz(4); } } });
+    svg.addEventListener('wheel', (ev) => { ev.preventDefault(); set(clamp(ext + (ev.deltaY < 0 ? 100 : -100), 0, MAXE), true); }, { passive: false });
+    w.addEventListener('keydown', (ev) => { if (!/Arrow(Right|Left|Up|Down)/.test(ev.key)) return; ev.preventDefault(); set(clamp(ext + (/Right|Up/.test(ev.key) ? 100 : -100), 0, MAXE), true); });
+  }
+  // Saúde e Virada: um pedaço do anel por checagem ou passo; girar a bolinha (ou tocar num pedaço) escolhe o item.
+  // data-j = { it: [[id, rótulo, estado 0 falta / 1 atenção / 2 ok]], sel: id } · data-alvo = 'sa' (Saúde, data-sa sel:) ou 'vr' (Virada, rola até o passo)
+  function anelPedacos(w, C) {
+    if (!uma(w, 'ap2')) return;
+    const J = json(w, 'j'); if (!J || !J.it || J.it.length < 2) return;
+    const NS = 'http://www.w3.org/2000/svg', n = J.it.length, R = 36, cx = 44, gap = 3.2, total = 2 * Math.PI * R, seg = total / n;
+    const svg = document.createElementNS(NS, 'svg'); svg.setAttribute('viewBox', '0 0 88 88'); svg.setAttribute('class', 'mi-seg'); svg.setAttribute('aria-hidden', 'true');
+    const partes = J.it.map(([id, , st], i) => { const c = document.createElementNS(NS, 'circle'); c.setAttribute('cx', cx); c.setAttribute('cy', cx); c.setAttribute('r', R); c.setAttribute('class', 'e' + st); c.setAttribute('stroke-dasharray', `0 ${total}`); c.setAttribute('stroke-dashoffset', (-(i * seg) + gap / 2).toFixed(2)); c.setAttribute('transform', `rotate(-90 ${cx} ${cx})`); svg.appendChild(c); return c; });
+    const knob = document.createElementNS(NS, 'circle'); knob.setAttribute('r', 6.5); knob.setAttribute('class', 'mi-knob2'); svg.appendChild(knob);
+    const velho = $('svg', w); if (velho) velho.style.display = 'none'; w.insertBefore(svg, w.firstChild); w.classList.add('mi-on');
+    const nomeEl = document.createElement('div'); nomeEl.className = 'mi-seg-n'; nomeEl.setAttribute('aria-live', 'polite'); (w.parentElement || w).appendChild(nomeEl);
+    // enche um pedaço de cada vez
+    const enche = () => partes.forEach((c, i) => { const m = new (M().Mola)(0, { k: 140, c: 16, eps: 0.05, on: (x) => c.setAttribute('stroke-dasharray', `${Math.max(0, x).toFixed(2)} ${total}`) }); setTimeout(() => m.para(seg - gap, 0), M().calmo() ? 0 : 120 + i * 70); });
+    quandoVisivel(w, () => { enche(); if (J.it.every((x) => x[2] === 2)) setTimeout(() => { svg.classList.add('brilha'); }, M().calmo() ? 0 : 120 + n * 70 + 300); });
+    let at = Math.max(0, J.it.findIndex((x) => x[0] === J.sel));
+    const poe = (i) => { const a = ((i + 0.5) / n) * 2 * Math.PI - Math.PI / 2; knob.setAttribute('cx', (cx + R * Math.cos(a)).toFixed(2)); knob.setAttribute('cy', (cx + R * Math.sin(a)).toFixed(2)); partes.forEach((c, k) => c.classList.toggle('sel', k === i)); };
+    poe(at);
+    const nome = (i) => { const [, r, st] = J.it[i]; nomeEl.textContent = r + (st === 2 ? ' · ok' : st === 1 ? ' · atenção' : ' · falta'); w.setAttribute('aria-valuetext', nomeEl.textContent); };
+    const escolhe = (i) => { const [id] = J.it[i]; if (w.dataset.alvo === 'sa') root.TelaSaude.acao(C, 'sel:' + id); else { const el = document.querySelector(`.vr-t[data-chave="${id}"]`); if (el) { el.scrollIntoView({ block: 'center', behavior: M().calmo() ? 'auto' : 'smooth' }); el.classList.remove('mi-pisca'); void el.offsetWidth; el.classList.add('mi-pisca'); } } };
+    const idx = (p) => { const x = p.x / p.w * 88 - cx, y = p.y / p.h * 88 - cx; let a = Math.atan2(y, x) + Math.PI / 2; if (a < 0) a += 2 * Math.PI; return Math.min(n - 1, Math.floor(a / (2 * Math.PI) * n)); };
+    let mexeu = false;
+    M().arrasta(svg, { down: (p) => { mexeu = false; const i = idx(p); if (i !== at) { at = i; poe(i); M().buzz(4); } nome(i); }, move: (p) => { mexeu = true; const i = idx(p); if (i !== at) { at = i; poe(i); nome(i); M().buzz(4); } }, up: () => { escolhe(at); setTimeout(() => { nomeEl.textContent = ''; }, 1400); } });
+    svg.addEventListener('pointermove', (e) => { if (mouse(e) && !e.buttons) { const r = svg.getBoundingClientRect(), i = idx({ x: e.clientX - r.left, y: e.clientY - r.top, w: r.width, h: r.height }); nome(i); } });
+    svg.addEventListener('pointerleave', (e) => { if (mouse(e)) nomeEl.textContent = ''; });
+    w.addEventListener('keydown', (e) => { if (!/Arrow(Right|Left|Up|Down)|Enter/.test(e.key)) return; e.preventDefault(); if (e.key === 'Enter') { escolhe(at); return; } at = (at + (/Right|Down/.test(e.key) ? 1 : -1) + n) % n; poe(at); nome(at); });
+    void mexeu;
+  }
+
+  function liga(raiz, C) {
+    if (!root.Micro || !raiz) return;
+    const E = C && C.E;
+    $$('[data-mi="ob"]', raiz).forEach(barraOb);
+    $$('[data-mi="as"]', raiz).forEach((el) => assinatura(el, C));
+    $$('[data-mi="ap"]', raiz).forEach(aporte);
+    $$('[data-mi="de"]', raiz).forEach((el) => desejo(el, C));
+    $$('[data-mi="hj"]', raiz).forEach((el) => diasHoje(el, C));
+    $$('[data-mi="lb"]', raiz).forEach(anelLiberdade);
+    $$('[data-mi="seg"]', raiz).forEach((el) => anelPedacos(el, C));
+    if (E) moedaCx(raiz, E);
+  }
+
+  const api = { liga, ESC };
+  if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.MicroApp = api;
+})(typeof window !== 'undefined' ? window : globalThis);
+
 // Ícone e cor de caixinhas e assinaturas (porte de ModuloIconesCx e ModuloIconesAss): mesma escolha automática por
 // palavras do nome, paleta fixa de 8 cores e escolha manual (caixinha.icone/cor; assinatura.categoria/cor).
 // Desenho: ícones de traço do icones_svg.js (v0.78); as chaves e cores são as da planilha.
@@ -8725,6 +9082,8 @@ function mexe(el, n) { if (calmo() || !el || !el.animate) return; el.animate(MEX
     h += `<div class="cx-kp">${kp('Saldo hoje', i.temSaldo ? brl(S.parte(i, i.hoje, i.hojeDela)) : '—', i.temSaldo ? (i.soGuardado ? 'só o guardado' : 'saldo do app ' + brl2(C, i.saldo) + ' em ' + C.dataBR(i.saldoEm) + ' (' + S.diasDoSaldo(i) + ' d)') + (i.hojeDela > 0.5 ? ' · parte da Alice ' + brl2(C, i.hojeDela) : '') + (i.soMinha ? ' · mostrando só a sua parte' : '') : 'digite o saldo do app')}`
       + (!consumo && i.temSaldo ? kp('Em ' + C.mesCurto(S.meses[alvo]), brl(S.parte(i, i.serie[alvo], i.serieDela[alvo])), S.rendimentoAte(i, alvo) > 0.5 ? 'rende ' + brl(S.rendimentoAte(i, alvo)) : '') : '')
       + (i.temDif ? kp('Conferência', Math.abs(i.dif) < 1 ? '✓ bateu' : (i.dif > 0 ? '+' : '−') + brl(Math.abs(i.dif)), 'diferença do saldo do app na última conferência') : '') + '</div>';
+    // v0.79 · barra da meta no detalhe: é nela que a moeda cai quando você guarda mais
+    if (i.meta > 0 && i.temSaldo) { const hv = S.parte(i, i.hoje, i.hojeDela), pm = Math.max(0, Math.min(100, hv / i.meta * 100)); h += `<div class="cx-dpm" data-mi="cxm" data-v="${hv}" data-de="${hv}" data-meta="${i.meta}"><div class="pp-tr"><i style="width:${pm.toFixed(1)}%;background:var(--cor)"></i><u class="cx-anel"></u></div><small>${Math.round(pm)}% da meta de ${brl(i.meta)}</small></div>`; }
     if (ana.tem) h += `<div class="cx-meta ${ana.estado === 1 ? 'ok' : ana.estado === -1 ? 'ruim' : ''}" data-tip="${esc((ana.linha2 || '').replace(/\n/g, ' · '))}"><b>Meta ${brl(i.meta)}${i.metaAte ? ' até ' + C.mesCurto(i.metaAte) : ''}</b> · ${esc(ana.linha1)}</div>`;
     if (!consumo && !saldoT) h += `<div class="cx-gb"><h3>Saldo projetado</h3><div class="pv-g" data-cxg></div></div>`;
     if (!saldoT) {
@@ -9250,8 +9609,8 @@ function mexe(el, n) { if (calmo() || !el || !el.animate) return; el.animate(MEX
     }
     const i = itemSel(C, S); if (!i) return false;
     if (a === 'saldo') dlgSaldo(C, S, i);
-    else if (a === 'avulso') dlgValor(C, S, i, 'Quanto você guardou a mais hoje? (R$)', 'Sai do livre e entra no saldo. Não conta como o depósito do mês.', 'Guardar', (v) => { if (v <= 0) return erroForm('Digite um valor positivo.'); Cx.guardarAvulso(S, i, v); msg(C, i.nome + ': guardou ' + brl2(C, v) + ' a mais (avulso).'); C.mudou(); });
-    else if (a === 'moversaldo') dlgValor(C, S, i, 'Quanto você guardou? (tirou = negativo)', 'Continua no livre: só muda o “na conta”.', 'Salvar', (v) => { Cx.moverSaldo(S, i, v); msg(C, i.nome + ': ' + (v > 0 ? 'guardou ' : 'tirou ') + brl2(C, Math.abs(v)) + '.'); C.mudou(); });
+    else if (a === 'avulso') dlgValor(C, S, i, 'Quanto você guardou a mais hoje? (R$)', 'Sai do livre e entra no saldo. Não conta como o depósito do mês.', 'Guardar', (v) => { if (v <= 0) return erroForm('Digite um valor positivo.'); C.E.microCx = { antes: S.parte(i, i.hoje, i.hojeDela) }; Cx.guardarAvulso(S, i, v); msg(C, i.nome + ': guardou ' + brl2(C, v) + ' a mais (avulso).'); C.mudou(); });
+    else if (a === 'moversaldo') dlgValor(C, S, i, 'Quanto você guardou? (tirou = negativo)', 'Continua no livre: só muda o “na conta”.', 'Salvar', (v) => { if (v > 0) C.E.microCx = { antes: S.parte(i, i.hoje, i.hojeDela) }; Cx.moverSaldo(S, i, v); msg(C, i.nome + ': ' + (v > 0 ? 'guardou ' : 'tirou ') + brl2(C, Math.abs(v)) + '.'); C.mudou(); });
     else if (a === 'meta') dlgMeta(C, S, i);
     else if (a === 'ajustes') dlgAjustes(C, S, i);
     else if (a === 'pct') dlgPct(C, S, i);
@@ -9940,7 +10299,9 @@ function mexe(el, n) { if (calmo() || !el || !el.animate) return; el.animate(MEX
     if (!it.some((x) => x.id === st.sel)) st.sel = (al[0] || it[0]).id;
     h += `<div class="sh-top"><h1 class="sl-t">Saúde financeira</h1><button class="sh-gear ${st.cfg ? 'on' : ''}" data-sa="cfg" aria-label="Premissas"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button></div>`;
     if (st.cfg) h += cfgBox(C, S);
-    h += `<section class="sh-hero ${al.length ? 'aten' : 'ok'}"><span class="sh-dot"></span><div><b>${al.length ? al.length + (al.length > 1 ? ' pontos de atenção' : ' ponto de atenção') : 'Tudo em ordem'}</b>${al.length ? `<div class="sh-pend">${al.map((x) => `<button data-sa="sel:${x.id}">${x.rot}</button>`).join('')}</div>` : `<small>${esc(S.indicesTxt)}</small>`}</div></section>`;
+    // v0.79 · um pedaço do anel por checagem: girar a bolinha (ou tocar num pedaço) abre o detalhe daquela checagem
+    const jseg = esc(JSON.stringify({ it: it.map((x) => [x.id, x.rot, x.al ? 1 : 2]), sel: st.sel }));
+    h += `<section class="sh-hero ${al.length ? 'aten' : 'ok'}"><span class="mi-seg-w" data-mi="seg" data-alvo="sa" data-j="${jseg}" tabindex="0" role="slider" aria-label="Checagens: gire a bolinha ou use as setas e Enter para abrir uma"><span class="sh-dot"></span></span><div><b>${al.length ? al.length + (al.length > 1 ? ' pontos de atenção' : ' ponto de atenção') : 'Tudo em ordem'}</b>${al.length ? `<div class="sh-pend">${al.map((x) => `<button data-sa="sel:${x.id}">${x.rot}</button>`).join('')}</div>` : `<small>${esc(S.indicesTxt)}</small>`}</div></section>`;
     h += `<div class="sh-tiles">${it.map((x, i) => `<button class="sh-t ${x.id === st.sel ? 'sel' : ''} ${x.al ? 'al' : ''}" data-sa="sel:${x.id}" style="animation-delay:${i * 40}ms">${ring(x.f, corDe(x.al, x.neutro), x.mid)}<span class="sh-tx"><small>${x.rot}</small><b>${esc(x.big)}</b><em>${esc(x.sub)}</em></span></button>`).join('')}</div>`;
     const cur = it.find((x) => x.id === st.sel), det = { reserva: detReserva, parcelas: detParcelas, estilo: detEstilo, carteira: detCarteira, poupanca: detPoupanca, liberdade: detLiberdade, cdi: detCdi }[st.sel];
     h += `<section class="sh-det" key="${st.sel}"><div class="sh-dt"><h2>${cur.rot}</h2>${cur.al ? chip('atenção', 'ruim') : chip('ok', 'ok')}</div>${det(C, S)}</section>`;
@@ -10103,8 +10464,10 @@ function mexe(el, n) { if (calmo() || !el || !el.animate) return; el.animate(MEX
     if (st.cfg) h += cfgBox(C, L);
     // cartão principal: anel do caminho + números
     const R = 52, circ = 2 * Math.PI * R, f = Math.max(0, Math.min(1, L.pct)), fb = Math.max(0, Math.min(1, L.pctBas));
-    h += `<section class="lb-hero"><div class="lb-anel"><svg viewBox="0 0 128 128"><circle cx="64" cy="64" r="${R}" class="bg"/>${L.metaBas > 0 ? `<circle cx="64" cy="64" r="${R - 10}" class="bg b"/><circle cx="64" cy="64" r="${R - 10}" class="fg b" style="stroke-dasharray:${(fb * 2 * Math.PI * (R - 10)).toFixed(1)} 999;--c:${(2 * Math.PI * (R - 10)).toFixed(1)}"/>` : ''}<circle cx="64" cy="64" r="${R}" class="fg" style="stroke-dasharray:${(f * circ).toFixed(1)} 999;--c:${circ.toFixed(1)}"/></svg><div><b>${Math.round(L.pct * 100)}%</b><small>do caminho</small></div></div>
-      <div class="lb-nums"><div class="lb-em"><small>Liberdade em</small><b>${esc(T.em)}</b><span>${esc(T.emDet)}</span></div>
+    // v0.79 · anel que você gira: a bolinha escolhe um aporte extra por mês e mostra o novo ano da liberdade
+    const jg = L.meta > 0 && L.pct < 1 ? ` data-mi="lb" data-j="${esc(JSON.stringify({ meta: L.meta, pat: L.pat, ret: p.ret, ap: L.aporte || 0, hoje: E.hoje.slice(0, 7) }))}" tabindex="0" role="slider" aria-valuemin="0" aria-valuemax="3000" aria-label="Aporte extra por mês: gire a bolinha ou use as setas"` : '';
+    h += `<section class="lb-hero"><div class="lb-anel"${jg}><svg viewBox="0 0 128 128"><circle cx="64" cy="64" r="${R}" class="bg"/>${L.metaBas > 0 ? `<circle cx="64" cy="64" r="${R - 10}" class="bg b"/><circle cx="64" cy="64" r="${R - 10}" class="fg b" style="stroke-dasharray:${(fb * 2 * Math.PI * (R - 10)).toFixed(1)} 999;--c:${(2 * Math.PI * (R - 10)).toFixed(1)}"/>` : ''}<circle cx="64" cy="64" r="${R}" class="fg" style="stroke-dasharray:${(f * circ).toFixed(1)} 999;--c:${circ.toFixed(1)}"/></svg><div><b>${Math.round(L.pct * 100)}%</b><small>do caminho</small></div></div>
+      <div class="lb-nums"><div class="lb-em"><small>Liberdade em</small><b>${esc(T.em)}</b><span>${esc(T.emDet)}</span>${jg ? '<small class="mi-lb-cap"></small>' : ''}</div>
       <div class="lb-ms"><div class="sh-m" data-tip="${esc(T.metaDet)}"><small>Meta</small><b>${brl(L.meta).replace(/,\d+$/, '')}</b></div><div class="sh-m"><small>Patrimônio</small><b>${r0(L.pat)}</b></div><div class="sh-m" data-tip="${esc(T.aporteDet)}"><small>Aporte/mês</small><b>${r0(L.aporte)}</b></div>${L.metaBas > 0 ? `<div class="sh-m" data-tip="${esc(T.basDet)}"><small>Básica (anel interno)</small><b>${Math.round(L.pctBas * 100)}% · ${esc(T.bas)}</b></div>` : `<div class="sh-m"><small>Renda passiva hoje</small><b>${r0(L.rendaHoje)}/mês</b></div>`}</div></div></section>`;
     // gráfico com abas
     h += `<section class="sh-det"><div class="ex-vis lb-abas">${ABAS.map(([k, t]) => `<button class="${st.aba === k ? 'ativo' : ''}" data-lb="aba:${k}">${t}</button>`).join('')}</div>${st.aba === 'mc' ? '<div class="lb-mc sh-nota"></div>' : ''}${st.aba === 'proj' ? `<div class="sh-leg"><span><i style="background:var(--acento)"></i>base ${Math.round(p.ret * 100)}%</span><span><i style="background:color-mix(in srgb, var(--acento) 25%, var(--card))"></i>retorno ±2 p.p.</span><span>em reais de hoje</span></div>` : ''}<div class="lb2-g" data-lbg="${st.aba}"></div></section>`;
@@ -11735,15 +12098,18 @@ function mexe(el, n) { if (calmo() || !el || !el.animate) return; el.animate(MEX
   // ---------- v0.69 · limite mensal por grupo ----------
   const mesNome = (k) => ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'][+k.slice(5, 7) - 1];
   function barraLimite(C, x) {
-    const esc = C.esc, w = Math.min(1, x.pct) * 100, cls = x.nivel === 2 ? 'ruim' : x.nivel === 1 ? 'aviso' : '';
+    const esc = C.esc, cls = x.nivel === 2 ? 'ruim' : x.nivel === 1 ? 'aviso' : '';
     const txt = x.nivel === 2 ? 'passou ' + rs(-x.falta) : 'faltam ' + rs(x.falta);
-    return `<div class="lim-l ${cls}"><div class="lim-t"><b>${esc(x.grupo)}</b><span>${rs(x.gasto)} de ${rs(x.limite)} · ${x.nivel ? (x.nivel === 2 ? '▲ ' : '! ') : ''}${p0(x.pct)}</span></div><div class="lim-tr"><i style="width:${w.toFixed(1)}%"></i><u style="left:80%"></u></div><small>${txt}</small></div>`;
+    // v0.79 · barra que transborda: escala até 125% do limite, o excesso escorre depois do traço do limite; arrastar mostra quanto sobra por dia
+    const E_ = (root.MicroApp && root.MicroApp.ESC) || 1.25, hj = C.E.hoje, dRest = Math.max(1, new Date(+hj.slice(0, 4), +hj.slice(5, 7), 0).getDate() - +hj.slice(8, 10) + 1);
+    const pd = Math.min(1, x.pct) / E_ * 100, px = Math.min(Math.max(0, x.pct - 1), E_ - 1) / E_ * 100;
+    return `<div class="lim-l ${cls}"><div class="lim-t"><b>${esc(x.grupo)}</b><span>${rs(x.gasto)} de ${rs(x.limite)} · ${x.nivel ? (x.nivel === 2 ? '▲ ' : '! ') : ''}${p0(x.pct)}</span></div><div class="lim-tr ob-t" data-mi="ob" data-g="${x.gasto}" data-l="${x.limite}" data-d="${dRest}" data-cap="small" tabindex="0" role="slider" aria-valuemin="0" aria-valuemax="${Math.round(x.limite * E_)}" aria-valuenow="${Math.round(x.gasto)}" aria-label="${esc(x.grupo)}: arraste para ver quanto sobra por dia"><i class="ob-f" style="width:${pd.toFixed(1)}%"></i><i class="ob-g"></i><u class="ob-80" style="left:${(80 / E_).toFixed(1)}%"></u><u class="ob-lim" style="left:${(100 / E_).toFixed(1)}%"></u><i class="ob-x" style="left:${(100 / E_).toFixed(1)}%;width:${px.toFixed(1)}%"></i></div><small>${txt}</small></div>`;
   }
   // em Para onde vai o dinheiro: só aparece com algum limite definido
   function limitesMes(C) {
     const E = C.E, mes = E.hoje.slice(0, 7), L = Li().doMes(E.dados, E.res, mes);
     if (!L.length) return '';
-    return `<section class="sh-det lim"><div class="sh-dt"><h2>Limites de ${mesNome(mes)}</h2><a href="#" class="sh-chip" data-es="aba:limites">editar</a></div>${L.map((x) => barraLimite(C, x)).join('')}<p class="sh-nota">O traço marca 80% do limite. Consumo e assinaturas do mês, pela data da compra.</p></section>`;
+    return `<section class="sh-det lim"><div class="sh-dt"><h2>Limites de ${mesNome(mes)}</h2><a href="#" class="sh-chip" data-es="aba:limites">editar</a></div>${L.map((x) => barraLimite(C, x)).join('')}<p class="sh-nota">O traço fino marca 80% do limite e o forte, o limite; o que passa escorre depois dele. Arraste na barra para ver quanto sobra por dia. Consumo e assinaturas do mês, pela data da compra.</p></section>`;
   }
   // em Grupos e regras: um campo por grupo
   function limitesCfg(C) {
@@ -12534,11 +12900,17 @@ function mexe(el, n) { if (calmo() || !el || !el.animate) return; el.animate(MEX
     h += vis.map((l, k) => {
       const c = COR[l.prioridade] || 'var(--sub)', pc = l.valor > 0 ? Math.max(0, Math.min(100, x.sobra / l.valor * 100)) : 0, lib = l.situacao === 'Liberado', d = dec(l);
       return `<article class="ds-c${d ? ' dec' : ''}${lib && !d ? ' lib' : ''}" style="--c:${c};animation-delay:${Math.min(k, 12) * 40}ms"><div class="ds-ct"><div class="ds-nm"><b>${esc(l.item)}</b><small><i class="ds-pri">${esc(l.prioridade)}</i> · desde ${dBR(l.adicionado)}${l.liberado ? ' · liberado ' + dBR(l.liberado) : ''}</small></div><div class="ds-vl"><b>${rs(l.valor)}</b><span class="ds-sit ${d ? 'd' : lib ? 'ok' : ''}">${esc(d ? l.decisao === 'Desisti' ? 'Desisti' : l.decisao : l.situacao)}</span></div></div>
-        ${d ? '' : `<div class="ds-bar" data-tip="Sobra do mês cobre ${pc.toFixed(0)}% deste item"><i style="width:${pc.toFixed(0)}%"></i></div><small class="ds-cabe">${esc(l.cabe || '')}${l.faltam != null && l.faltam !== '' ? ' · faltam ' + esc(String(l.faltam)) : ''}</small>`}
+        ${d ? '' : `<div class="ds-bar" data-tip="Sobra do mês cobre ${pc.toFixed(0)}% deste item"><i style="width:${pc.toFixed(0)}%"></i></div><small class="ds-cabe">${esc(l.cabe || '')}${l.faltam != null && l.faltam !== '' ? ' · faltam ' + esc(String(l.faltam)) : ''}</small>${espera(C, l)}`}
         ${l.obs ? `<small class="ds-obs">${esc(l.obs)}</small>` : ''}
-        <div class="ds-ac">${d ? `<button class="btn peq" data-ds="dec:${l.i}:">Reabrir</button>` : `<button class="btn peq pri" data-ds="dec:${l.i}:Comprado">Comprei</button><button class="btn peq" data-ds="dec:${l.i}:Desisti">Desisti</button>`}<button class="ac-x" data-ds="del:${l.i}" aria-label="Apagar">×</button></div></article>`;
+        <div class="ds-ac">${d ? `<button class="btn peq" data-ds="dec:${l.i}:">Reabrir</button>` : `<button class="btn peq pri ds-seg" data-mi="de" data-i="${l.i}" data-falta="${l.faltam > 0 ? l.faltam : 0}" aria-label="Segure para marcar ${esc(l.item)} como comprado"><svg class="de-r" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><rect x="2" y="2" width="96" height="96" rx="12" pathLength="100" vector-effect="non-scaling-stroke"/></svg><span>Segure: comprei</span></button><button class="btn peq" data-ds="dec:${l.i}:Desisti">Desisti</button>`}<button class="ac-x" data-ds="del:${l.i}" aria-label="Apagar">×</button></div>${d ? '' : '<small class="ds-seg-cap" aria-live="polite"></small>'}</article>`;
     }).join('') || '<p class="det" style="text-align:center">Nada aqui.</p>';
-    return h + '</div><p class="peq">"Comprei" abre o Novo gasto já preenchido com o item e o valor.</p></div>';
+    return h + '</div><p class="peq">Segure "Comprei" até a borda fechar: abre o Novo gasto já preenchido com o item e o valor. Se a espera ainda não acabou, ele avisa antes; segurando de novo, compra mesmo assim.</p></div>';
+  }
+  // v0.79 · a espera do item como uma barra que enche até o dia em que ele libera
+  function espera(C, l) {
+    const tot = De().esperaDias(C.E.dados, +l.valor || 0); if (!(tot > 0)) return '';
+    const falta = l.situacao === 'Liberado' ? 0 : Math.max(0, Math.min(tot, +l.faltam || 0)), q = (tot - falta) / tot;
+    return `<div class="ds-esp"><span>espera de ${tot} dia${tot > 1 ? 's' : ''}</span><b class="${falta ? '' : 'ok'}">${falta ? 'faltam ' + falta + (falta > 1 ? ' dias' : ' dia') : 'espera cumprida'}</b></div><div class="ds-esp-t"><i style="width:${(q * 100).toFixed(1)}%"></i></div>`;
   }
   function entrada(C, el) { st.f[el.dataset.dsin] = el.value; }
   function acao(C, v) {
@@ -12922,6 +13294,17 @@ function mexe(el, n) { if (calmo() || !el || !el.animate) return; el.animate(MEX
     h += `<section class="apo-hero"><div class="apo-q"><label class="apo-f grande"><span>Quanto vou aportar (R$)</span><input inputmode="decimal" data-apin="aporte" value="${esc(f.aporte)}" placeholder="0,00"></label>
       <button class="btn pri" data-ap="calc">${P ? 'Recalcular' : 'Calcular'}</button>${P ? '<button class="btn" data-ap="limpar">Descartar</button>' : ''}</div>
       ${pl ? `<small class="det">Planejado para ${esc(C.mesCurto(E.hoje.slice(0, 7)))}: ${rs(pl)} (aba Renda)</small>` : ''}</section>`;
+    // v0.79 · prévia por classe: arrastar a moeda escolhe o aporte e cada classe enche o que falta para a meta; o valor vai para o campo de cima
+    try {
+      const K = root.Carteira.calcular(D), cl = K.classes.filter((c) => c.meta > 0), ap0 = ler(f.aporte) || pl || 0;
+      if (cl.length && K.totalAtivos > 0) {
+        const mx = Math.max(2000, Math.ceil(Math.max(ap0 * 2, 3000) / 1000) * 1000);
+        const j = { tot: K.totalAtivos, max: mx, ap: ap0, cl: cl.map((c) => [c.classe, c.meta, c.atual, cor[c.classe] || 'var(--acento)']) };
+        h += `<section class="apo-prev" data-mi="ap" data-j="${esc(JSON.stringify(j))}"><div class="ap-lt"><b>Como o aporte encaixa nas metas</b><b class="ap-v"></b></div>
+          <div class="ap-s" tabindex="0" role="slider" aria-valuemin="0" aria-valuemax="${mx}" aria-label="Valor do aporte: arraste a moeda"><div class="ap-tr"><i class="ap-p"></i></div><b class="ap-k" aria-hidden="true">${root.IconesSvg ? root.IconesSvg.svg('invest', 'ic', 2) : ''}</b></div>
+          <div class="ap-l"></div><small class="ap-cap det"></small><small class="det">Estimativa por classe, com a regra do Calcular (primeiro o que falta para a meta). Quanto comprar de cada ativo sai no Calcular.</small></section>`;
+      }
+    } catch (e) { /* sem prévia */ }
     if (P) {
       const feitos = P.linhas.filter((l) => l.feito).length, tot = P.linhas.length, pc = tot ? feitos / tot * 100 : 0;
       h += `<section class="apo-prog"><div class="apo-pt"><b>${esc(P.nome)}</b><span class="${feitos === tot ? 'ok' : ''}">${feitos}/${tot} feitos</span></div><div class="apo-bar"><i style="width:${pc.toFixed(0)}%"></i></div>
@@ -16129,6 +16512,19 @@ function mexe(el, n) { if (calmo() || !el || !el.animate) return; el.animate(MEX
     const na = Math.abs(fo) < 0.5, ruim = fo < -0.5;
     return `<div class="hero-folga${ruim ? ' acima' : ''}${peq ? ' peq' : ''}"><span>${na ? 'Na linha hoje' : ruim ? 'Acima da linha hoje' : 'Folga hoje'}</span>${na ? '' : `<b>${brl(Math.abs(fo))}</b>`}</div>`;
   }
+  // v0.79 · dados de cada dia para passar o dedo (ou o mouse) pelos dias do topo do Hoje: [rótulo, valor, folga, futuro]
+  // dias que já foram: o "dá para gastar por dia" com o gasto até aquele dia (a mesma conta do número de hoje); dias que vêm: quanto ainda cabe na linha até lá
+  function diasJ(rt, c, diaH) {
+    const r2 = (v) => Math.round(v * 100) / 100, nd = rt.dias;
+    const d = Array.from({ length: nd }, (_, k) => {
+      const dd = k + 1;
+      if (dd > diaH) return ['Cabe gastar até o dia ' + dd, r2(Math.max(0, (rt.linhaFase[dd] || 0) - rt.real[diaH])), 0, 1];
+      const gs = rt.real[dd], rest = Math.max(1, nd - dd + 1), est = c.dispMeta - gs < 0, fase = (c.marcoFase - gs) / rest;
+      return [est ? 'Passou da meta do mês em' : 'Dá para gastar por dia', r2(est ? gs - c.dispMeta : fase >= 0 ? fase : (c.dispMeta - gs) / rest), r2((rt.linhaFase[dd] || 0) - gs), 0];
+    });
+    return esc(JSON.stringify({ h: diaH, m: MESES[+rt.mes.slice(5) - 1].slice(0, 3).toLowerCase(), d }));
+  }
+  const ariaDias = (diaH, nd) => `role="slider" tabindex="0" aria-valuemin="1" aria-valuemax="${nd}" aria-valuenow="${diaH}" aria-label="Dias do mês: passe o dedo ou o mouse para ver cada dia"`;
   function heroHoje() {
     const R = E.res, mes = E.mes, mh = E.hoje.slice(0, 7), rt = R.ritmo.meses[mes], nomeM = MESES[+mes.slice(5) - 1];
     const partes = (v) => { const a = Math.abs(v), i = Math.floor(a + 1e-9), c = Math.round((a - i) * 100); return { i: (v < 0 ? '−' : '') + nf0.format(i), c: String(c === 100 ? 0 : c).padStart(2, '0'), n: i }; };
@@ -16141,7 +16537,7 @@ function mexe(el, n) { if (calmo() || !el || !el.animate) return; el.animate(MEX
       // v0.60 · o cartão de hoje fica com o número do dia, a folga (bem à vista) e o minigráfico dos dias; a linha, o fim do mês e o % ficam no card Consumo e no Ritmo
       det = folgaHoje(c.folga);
       const diaH = +E.hoje.slice(8, 10), nd = rt.dias, semana = (d) => new Date(mes + '-' + String(d).padStart(2, '0') + 'T12:00').getDay() === 1;
-      dias = `<div class="dias${E.animarHero ? ' anima' : ''}" aria-hidden="true">${Array.from({ length: nd }, (_, k) => `<i class="${k + 1 < diaH ? 'foi' : k + 1 === diaH ? 'hoje' : ''}${semana(k + 1) && k + 1 !== diaH ? ' semana' : ''}" style="animation-delay:${k * 12}ms"></i>`).join('')}</div>`;
+      dias = `<div class="dias${E.animarHero ? ' anima' : ''}" data-mi="hj" data-j="${diasJ(rt, c, diaH)}" ${ariaDias(diaH, nd)}>${Array.from({ length: nd }, (_, k) => `<i class="${k + 1 < diaH ? 'foi' : k + 1 === diaH ? 'hoje' : ''}${semana(k + 1) && k + 1 !== diaH ? ' semana' : ''}" style="animation-delay:${k * 12}ms"></i>`).join('')}</div>`;
     } else if (rt) {
       const fim = rt.real[rt.dias], linha = rt.linhaFase[rt.dias], p = partes(fim); alvo = p.n;
       rot = 'Consumo de ' + nomeM; val = p.i; cent = ',' + p.c;
@@ -16163,7 +16559,7 @@ function mexe(el, n) { if (calmo() || !el || !el.animate) return; el.animate(MEX
     const el = document.querySelector('.hero [data-contar]'); if (!el) return;
     const alvo = +el.dataset.contar, txt = el.textContent; if (!(alvo > 0) || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
     const t0 = performance.now(), dur = 700;
-    const passo = (t) => { const k = Math.min(1, (t - t0) / dur), e = 1 - Math.pow(1 - k, 3); el.textContent = k < 1 ? nf0.format(Math.round(alvo * e)) : txt; if (k < 1) requestAnimationFrame(passo); };
+    const passo = (t) => { if (el.classList.contains('odo')) return; const k = Math.min(1, (t - t0) / dur), e = 1 - Math.pow(1 - k, 3); el.textContent = k < 1 ? nf0.format(Math.round(alvo * e)) : txt; if (k < 1) requestAnimationFrame(passo); };
     requestAnimationFrame(passo);
   }
 
@@ -16310,6 +16706,7 @@ function mexe(el, n) { if (calmo() || !el || !el.animate) return; el.animate(MEX
     E.mexerAba = '';
     prepararSeletor(root);
     if (E.aba === 'painel' && E.res) { desenharRitmo(); Explorar.depois(ctxVirada()); if (E.animarHero) { if (ehCel()) contarHero(); E.animarHero = false; } }
+    if (typeof MicroApp !== 'undefined' && E.res) seguro(() => MicroApp.liga(root, ctxVirada()), null);   // v0.79 · microinterações das telas
   }
   function renderSync() { const s = $('#sync'); if (s) s.textContent = E.statusSync + (E.res ? ' · hoje ' + dataBR(E.hoje) : ''); const l = $('#syncLat'); if (l) l.textContent = E.statusSync; }
   function seletorMes() {
@@ -16462,7 +16859,7 @@ function mexe(el, n) { if (calmo() || !el || !el.animate) return; el.animate(MEX
       sub = folgaHoje(c.folga, true);   // v0.60 · só a folga; meta e "p/ ficar na meta" seguem na dica (i)
       dica = 'Quanto você pode gastar por dia, até o fim do mês, sem passar da linha da fase atual. Folga = quanto você está abaixo da linha hoje.' + (c.fase < c.nFases - 1 ? ' Para ficar na meta do mês: ' + brl2(Math.max(0, c.ritmoMeta)) + '/dia.' : '') + (c.arrasto > 0 ? ' Arrasto do mês anterior: ' + brl(c.arrasto) + '.' : '');
       const dh = +E.hoje.slice(8, 10);
-      dias = `<div class="dias-mini" aria-hidden="true">${Array.from({ length: rt.dias }, (_, k) => `<i class="${k + 1 < dh ? 'foi' : k + 1 === dh ? 'hoje' : ''}"></i>`).join('')}</div>`;
+      dias = `<div class="dias-mini" data-mi="hj" data-j="${diasJ(rt, c, dh)}" ${ariaDias(dh, rt.dias)}>${Array.from({ length: rt.dias }, (_, k) => `<i class="${k + 1 < dh ? 'foi' : k + 1 === dh ? 'hoje' : ''}"></i>`).join('')}</div>`;
     } else if (rt) {
       const fim = rt.real[rt.dias], linha = rt.linhaFase[rt.dias];
       rot = 'Consumo de ' + nomeM; val = vv(fim);
@@ -16549,7 +16946,7 @@ function mexe(el, n) { if (calmo() || !el || !el.animate) return; el.animate(MEX
     o.linhas.forEach((l) => {
       const u = l.plano ? l.gastei / l.plano : null;
       h += `<tr><td>${l.linha}</td><td>${l.pct !== null ? nf1.format(l.pct) + '%' : '—'}</td><td>${l.plano !== null ? brl(l.plano) : '—'}</td><td>${brl(l.gastei)}</td>
-        <td>${u !== null ? `<div style="display:flex;gap:6px;align-items:center;justify-content:flex-end"><div class="barra" style="flex:1"><div class="${u > 1.005 ? 'passou' : ''}" style="width:${Math.min(100, u * 100)}%"></div></div>${pct(u)}</div>` : '—'}</td><td>${pct(l.pctRenda)}</td></tr>`;
+        <td>${u !== null ? `<div style="display:flex;gap:6px;align-items:center;justify-content:flex-end"><div class="barra ob-t ob-mini${u > 1.005 ? ' ob-ru' : u >= 0.8 ? ' ob-av' : ''}" data-mi="ob" data-g="${l.gastei}" data-l="${l.plano}" style="flex:1"><i class="ob-f" style="width:${(Math.min(1, u) / 1.25 * 100).toFixed(1)}%"></i><i class="ob-g"></i><u class="ob-lim" style="left:80%"></u><i class="ob-x" style="left:80%;width:${(Math.min(Math.max(0, u - 1), 0.25) / 1.25 * 100).toFixed(1)}%"></i></div>${pct(u)}</div>` : '—'}</td><td>${pct(l.pctRenda)}</td></tr>`;
     });
     if (o.pendente) h += `<tr><td>Pendente</td><td>—</td><td>—</td><td>${brl(o.pendente)}</td><td></td><td></td></tr>`;
     h += `<tr class="total"><td>Total</td><td></td><td>${o.totalPlano ? brl(o.totalPlano) : '—'}</td><td>${brl(o.total)}</td><td>${o.totalPlano ? pct(o.total / o.totalPlano) : ''}</td><td>${pct(o.rendaPainel ? o.total / o.rendaPainel : null)}</td></tr></tbody></table></div>`;
@@ -17476,14 +17873,24 @@ function mexe(el, n) { if (calmo() || !el || !el.animate) return; el.animate(MEX
       <div class="as-dias" aria-label="Dias de cobrança">${Array.from({ length: dias }, (_, i) => { const d = i + 1, L = porDia[d] || [], tot = L.reduce((a, x) => a + x.valor, 0); return `<span class="${L.length ? 'tem' : ''}${d <= diaHoje && L.length ? ' feito' : ''}${d === diaHoje ? ' hoje' : ''}"${L.length ? ` data-tip="Dia ${d}: ${esc(L.map((x) => x.nome).join(', '))} · ${brl2(tot)}"` : ''}><em>${d}</em>${L.length ? `<b style="height:${Math.min(100, 28 + L.length * 22)}%;background:${L[0].vi.cor}"></b>` : ''}</span>`; }).join('')}</div></section>
       <div class="as-ord"><div class="ex-vis">${[['valor', 'Maiores'], ['dia', 'Por dia'], ['nome', 'A–Z']].map(([k, t]) => `<button class="${ord === k ? 'ativo' : ''}" data-assord="${k}">${t}</button>`).join('')}</div></div>
       <div class="as-grade">${lista.map((x, i) => { const cobrada = /dia \d/.test(x.quando) && !/de \d\d\/\d\d/.test(x.quando) && x.dia <= diaHoje, sem = /sem cobrança/.test(x.quando);
-        return `<button class="as-c${x.ativa ? '' : ' off'}" data-ass="${x.idx}" style="--cor:${x.vi.cor};animation-delay:${Math.min(i, 12) * 40}ms"><span class="as-ic">${x.vi.svg}</span><span class="as-nm"><b>${esc(x.nome)}</b><small>${esc(x.frequencia)}${x.dia < 99 ? ' · dia ' + x.dia : ''}</small></span><span class="as-v">${brl2(x.valor)}</span>
-          <span class="as-bar"><i style="width:${x.ativa ? Math.max(3, x.ano / (top[0] ? top[0].ano : 1) * 100) : 0}%"></i></span><span class="as-st ${cobrada ? 'ok' : sem ? 'sem' : ''}">${x.ativa ? (cobrada ? '✓ cobrada' : sem ? 'sem cobrança' : 'a cobrar') : 'desativada'}</span></button>`; }).join('')}</div>`;
+        // v0.79 · o cartão vira: na frente o de sempre; atrás o ano, o peso, o ciclo até a próxima cobrança e o Editar
+        const cic = cicloAss(x, mes, dias, diaHoje), perto = cic && cic.falta <= 3;
+        return `<div class="as-c${x.ativa ? '' : ' off'}" data-mi="as" role="button" tabindex="0" aria-pressed="false" aria-label="${esc(x.nome)}: toque para virar e ver o ano e a próxima cobrança" style="--cor:${x.vi.cor};animation-delay:${Math.min(i, 12) * 40}ms"><span class="as-ic${perto ? ' pulsa' : ''}"${perto ? ` style="--pulso:${(0.45 + cic.falta * 0.25).toFixed(2)}s"` : ''}>${x.vi.svg}</span><span class="as-nm"><b>${esc(x.nome)}</b><small>${esc(x.frequencia)}${x.dia < 99 ? ' · dia ' + x.dia : ''}</small></span><span class="as-v">${brl2(x.valor)}</span>
+          <span class="as-bar"><i style="width:${x.ativa ? Math.max(3, x.ano / (top[0] ? top[0].ano : 1) * 100) : 0}%"></i></span><span class="as-st ${cobrada ? 'ok' : sem ? 'sem' : ''}">${x.ativa ? (cobrada ? '✓ cobrada' : sem ? 'sem cobrança' : 'a cobrar') : 'desativada'}</span>
+          <span class="as-bk"><b>${esc(x.nome)}</b><span class="as-l"><span>Por ano</span><b>${brl2(x.ano)}</b></span><span class="as-l"><span>Parte das assinaturas</span><b>${Math.round(x.ano / somaAno * 100)}%</b></span><span class="as-l"><span>Em ${esc(mesCurto(mes))}</span><b>${esc(x.quando)}</b></span>${cic ? `<span class="as-cic"><span class="as-trk"><i style="width:${(cic.q * 100).toFixed(1)}%"></i><u style="left:${(cic.q * 100).toFixed(1)}%"></u></span><small class="${cic.falta <= 3 ? 'aviso' : ''}">${cic.falta === 0 ? 'cobra hoje' : 'cobra em ' + cic.falta + (cic.falta > 1 ? ' dias' : ' dia')} · ${cic.data}</small></span>` : ''}<span class="as-bt"><button class="btn peq" data-ass="${x.idx}">Editar</button><small>toque para voltar</small></span></span></div>`; }).join('')}</div>`;
     if (inat.length) h += `<details class="as-inat"><summary>${inat.length} desativada${inat.length > 1 ? 's' : ''}</summary><div class="as-grade">${inat.map((x) => `<button class="as-c off" data-ass="${x.idx}"><span class="as-nm"><b>${esc(x.nome)}</b><small>${esc(x.frequencia)} · dia ${x.dia}</small></span><span class="as-v">${brl2(x.valor || 0)}</span></button>`).join('')}</div></details>`;
     if (E.assConf) {
       const c = E.assConf, bl = (t, l) => (l.length ? `<b>${t}</b><br>${l.map((x) => '• ' + esc(x)).join('<br>')}<br>` : '');
       h += `<div class="det">${c.dup.length + c.orf.length + c.conf.length + c.cad.length ? bl('Mesmo mês lançado mais de uma vez:', c.dup) + bl('Lançamentos sem assinatura no cadastro (nome diferente?):', c.orf) + bl('Preços de assinatura que não está no cadastro:', c.conf) + bl('Cadastro:', c.cad) + 'Nada foi alterado.' : 'Tudo certo: sem repetidas nem soltas.'}</div>`;
     }
     return h + '<div class="seg"><button class="btn pri" id="btAssNova">+ Nova assinatura</button><button class="btn" id="btAssConf">Conferir</button></div></div>';
+  }
+  // ciclo da assinatura mensal no mês atual: quanto do mês já passou desde a última cobrança e quantos dias faltam para a próxima
+  function cicloAss(x, mes, dias, diaHoje) {
+    if (!x.ativa || x.dia > 31 || x.frequencia !== 'Mensal' || mes !== E.hoje.slice(0, 7)) return null;
+    const dia = Math.min(x.dia, dias), prox = dia >= diaHoje ? dia : x.dia, falta = dia >= diaHoje ? dia - diaHoje : dias - diaHoje + Math.min(x.dia, Motor.diasNoMes ? Motor.diasNoMes(Motor.somaMes(mes, 1)) : 28);
+    const mp = dia >= diaHoje ? mes : Motor.somaMes(mes, 1);
+    return { falta, q: Math.max(0, Math.min(1, 1 - falta / dias)), data: String(prox).padStart(2, '0') + '/' + mp.slice(5, 7) };
   }
   function abrirAssinatura(idx) {
     const novo = idx === null, d = $('#dlg'); d.className = '';

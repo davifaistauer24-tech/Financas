@@ -113,15 +113,18 @@
   // ---------- v0.69 · limite mensal por grupo ----------
   const mesNome = (k) => ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'][+k.slice(5, 7) - 1];
   function barraLimite(C, x) {
-    const esc = C.esc, w = Math.min(1, x.pct) * 100, cls = x.nivel === 2 ? 'ruim' : x.nivel === 1 ? 'aviso' : '';
+    const esc = C.esc, cls = x.nivel === 2 ? 'ruim' : x.nivel === 1 ? 'aviso' : '';
     const txt = x.nivel === 2 ? 'passou ' + rs(-x.falta) : 'faltam ' + rs(x.falta);
-    return `<div class="lim-l ${cls}"><div class="lim-t"><b>${esc(x.grupo)}</b><span>${rs(x.gasto)} de ${rs(x.limite)} · ${x.nivel ? (x.nivel === 2 ? '▲ ' : '! ') : ''}${p0(x.pct)}</span></div><div class="lim-tr"><i style="width:${w.toFixed(1)}%"></i><u style="left:80%"></u></div><small>${txt}</small></div>`;
+    // v0.79 · barra que transborda: escala até 125% do limite, o excesso escorre depois do traço do limite; arrastar mostra quanto sobra por dia
+    const E_ = (root.MicroApp && root.MicroApp.ESC) || 1.25, hj = C.E.hoje, dRest = Math.max(1, new Date(+hj.slice(0, 4), +hj.slice(5, 7), 0).getDate() - +hj.slice(8, 10) + 1);
+    const pd = Math.min(1, x.pct) / E_ * 100, px = Math.min(Math.max(0, x.pct - 1), E_ - 1) / E_ * 100;
+    return `<div class="lim-l ${cls}"><div class="lim-t"><b>${esc(x.grupo)}</b><span>${rs(x.gasto)} de ${rs(x.limite)} · ${x.nivel ? (x.nivel === 2 ? '▲ ' : '! ') : ''}${p0(x.pct)}</span></div><div class="lim-tr ob-t" data-mi="ob" data-g="${x.gasto}" data-l="${x.limite}" data-d="${dRest}" data-cap="small" tabindex="0" role="slider" aria-valuemin="0" aria-valuemax="${Math.round(x.limite * E_)}" aria-valuenow="${Math.round(x.gasto)}" aria-label="${esc(x.grupo)}: arraste para ver quanto sobra por dia"><i class="ob-f" style="width:${pd.toFixed(1)}%"></i><i class="ob-g"></i><u class="ob-80" style="left:${(80 / E_).toFixed(1)}%"></u><u class="ob-lim" style="left:${(100 / E_).toFixed(1)}%"></u><i class="ob-x" style="left:${(100 / E_).toFixed(1)}%;width:${px.toFixed(1)}%"></i></div><small>${txt}</small></div>`;
   }
   // em Para onde vai o dinheiro: só aparece com algum limite definido
   function limitesMes(C) {
     const E = C.E, mes = E.hoje.slice(0, 7), L = Li().doMes(E.dados, E.res, mes);
     if (!L.length) return '';
-    return `<section class="sh-det lim"><div class="sh-dt"><h2>Limites de ${mesNome(mes)}</h2><a href="#" class="sh-chip" data-es="aba:limites">editar</a></div>${L.map((x) => barraLimite(C, x)).join('')}<p class="sh-nota">O traço marca 80% do limite. Consumo e assinaturas do mês, pela data da compra.</p></section>`;
+    return `<section class="sh-det lim"><div class="sh-dt"><h2>Limites de ${mesNome(mes)}</h2><a href="#" class="sh-chip" data-es="aba:limites">editar</a></div>${L.map((x) => barraLimite(C, x)).join('')}<p class="sh-nota">O traço fino marca 80% do limite e o forte, o limite; o que passa escorre depois dele. Arraste na barra para ver quanto sobra por dia. Consumo e assinaturas do mês, pela data da compra.</p></section>`;
   }
   // em Grupos e regras: um campo por grupo
   function limitesCfg(C) {

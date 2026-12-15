@@ -22,6 +22,17 @@
     h += `<section class="apo-hero"><div class="apo-q"><label class="apo-f grande"><span>Quanto vou aportar (R$)</span><input inputmode="decimal" data-apin="aporte" value="${esc(f.aporte)}" placeholder="0,00"></label>
       <button class="btn pri" data-ap="calc">${P ? 'Recalcular' : 'Calcular'}</button>${P ? '<button class="btn" data-ap="limpar">Descartar</button>' : ''}</div>
       ${pl ? `<small class="det">Planejado para ${esc(C.mesCurto(E.hoje.slice(0, 7)))}: ${rs(pl)} (aba Renda)</small>` : ''}</section>`;
+    // v0.79 · prévia por classe: arrastar a moeda escolhe o aporte e cada classe enche o que falta para a meta; o valor vai para o campo de cima
+    try {
+      const K = root.Carteira.calcular(D), cl = K.classes.filter((c) => c.meta > 0), ap0 = ler(f.aporte) || pl || 0;
+      if (cl.length && K.totalAtivos > 0) {
+        const mx = Math.max(2000, Math.ceil(Math.max(ap0 * 2, 3000) / 1000) * 1000);
+        const j = { tot: K.totalAtivos, max: mx, ap: ap0, cl: cl.map((c) => [c.classe, c.meta, c.atual, cor[c.classe] || 'var(--acento)']) };
+        h += `<section class="apo-prev" data-mi="ap" data-j="${esc(JSON.stringify(j))}"><div class="ap-lt"><b>Como o aporte encaixa nas metas</b><b class="ap-v"></b></div>
+          <div class="ap-s" tabindex="0" role="slider" aria-valuemin="0" aria-valuemax="${mx}" aria-label="Valor do aporte: arraste a moeda"><div class="ap-tr"><i class="ap-p"></i></div><b class="ap-k" aria-hidden="true">${root.IconesSvg ? root.IconesSvg.svg('invest', 'ic', 2) : ''}</b></div>
+          <div class="ap-l"></div><small class="ap-cap det"></small><small class="det">Estimativa por classe, com a regra do Calcular (primeiro o que falta para a meta). Quanto comprar de cada ativo sai no Calcular.</small></section>`;
+      }
+    } catch (e) { /* sem prévia */ }
     if (P) {
       const feitos = P.linhas.filter((l) => l.feito).length, tot = P.linhas.length, pc = tot ? feitos / tot * 100 : 0;
       h += `<section class="apo-prog"><div class="apo-pt"><b>${esc(P.nome)}</b><span class="${feitos === tot ? 'ok' : ''}">${feitos}/${tot} feitos</span></div><div class="apo-bar"><i style="width:${pc.toFixed(0)}%"></i></div>
