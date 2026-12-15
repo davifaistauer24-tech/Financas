@@ -132,6 +132,9 @@
     sv += `<path ${draw(0)} d="${G.suave(L.map((l) => [X(l.d), Y(l.modelo)]))}" fill="none" stroke="var(--acento)" stroke-width="2.6" stroke-linecap="round"/>`;
     [L[0].d, 10, 20, s.ate].filter((d, i, a) => d >= L[0].d && d <= s.ate && a.indexOf(d) === i).forEach((d) => { sv += `<text x="${X(d).toFixed(1)}" y="${H - 6}" text-anchor="middle" font-size="11" fill="var(--sub)">dia ${d}</text>`; });
     alvo.innerHTML = `<svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="Evolução da previsão" style="display:block;overflow:visible;cursor:crosshair">${sv}</svg>`;
+    // v0.80 · 11. previsão com rastro: pontos da linha para a régua do dia (MicroApp)
+    const sv0 = alvo.firstElementChild;
+    if (sv0) { sv0.setAttribute('data-mi', 'pr'); sv0.setAttribute('data-j', JSON.stringify({ x: L.map((l) => +X(l.d).toFixed(1)), y: L.map((l) => +Y(l.modelo).toFixed(1)), d: L.map((l) => l.d), v: L.map((l) => Math.round(l.modelo)), meta: Math.round(s.meta) })); }
     G.cursor({ alvo, W, H, x0: g.l, x1: W - g.r, T: g.t, B: g.b, idx: (xs) => { const d = Math.round(L[0].d + (xs - g.l) / g.w * (s.ate - L[0].d)); return Math.max(L[0].d, Math.min(s.ate, d)); },
       info: (d) => { const l = L.find((x) => x.d === d) || L[0]; return { x: X(l.d), pts: [{ y: Y(l.modelo), cor: 'var(--acento)' }], html: `<strong>dia ${l.d}</strong><div>previsão<b>${r0(l.modelo)}</b></div>${l.p10 != null ? `<div>faixa<b>${r0(l.p10)} a ${r0(l.p90)}</b></div>` : ''}<div>gasto até o dia<b>${r0(l.gasto)}</b></div>`, }; } });
   }

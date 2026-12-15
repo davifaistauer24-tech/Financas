@@ -117,7 +117,7 @@
       h += `<b class="mh-tot mh-med">${G.mediaTotal === null ? '' : G.mediaTotal.toLocaleString('pt-BR')}</b></div><p class="sh-nota">* mês em andamento (fora da média). Toque num dia para ver as compras, ou no mês para abrir o calendário.</p>`;
       if (est.calorSel) h += detalheDia(C, est.calorSel);
     } else {
-      const col = (tit, l, rot, hl) => { const m = Math.max(...l.map((x) => x.rs || 0), 1); return `<div><div class="sh-dt"><h2>${tit}</h2></div><div class="mh-bars">${l.map((x, i) => `<div class="mh-b ${i === hl ? 'max' : ''}" data-tip="<b>${esc(x.rot)}</b><br>${x.rs === null ? 'sem dado' : brl(x.rs) + ' por mês · ' + pct0(x.pct) + (x.rsDia != null ? ' · ' + brl(x.rsDia) + ' por dia (' + String(Math.round(x.dias * 10) / 10).replace('.', ',') + ' dias)' : '')}">${'<em>' + (x.rs === null ? '–' : Math.round(x.rs)) + '</em>'}<div class="mh-bt"><i style="height:${(x.rs || 0) / m * 100}%;animation-delay:${i * 60}ms"></i></div><span>${rot[i]}</span></div>`).join('')}</div></div>`; };
+      const col = (tit, l, rot, hl) => { const m = Math.max(...l.map((x) => x.rs || 0), 1); return `<div><div class="sh-dt"><h2>${tit}</h2></div><div class="mh-bars" data-mi="bi" data-bi-sel=".mh-b" data-bi-g=".mh-bt i" data-bi-o="por mês">${l.map((x, i) => `<div class="mh-b ${i === hl ? 'max' : ''}" data-bv="${Math.round(x.rs || 0)}" data-br="${esc(x.rot)}" data-tip="<b>${esc(x.rot)}</b><br>${x.rs === null ? 'sem dado' : brl(x.rs) + ' por mês · ' + pct0(x.pct) + (x.rsDia != null ? ' · ' + brl(x.rsDia) + ' por dia (' + String(Math.round(x.dias * 10) / 10).replace('.', ',') + ' dias)' : '')}">${'<em>' + (x.rs === null ? '–' : Math.round(x.rs)) + '</em>'}<div class="mh-bt"><i style="height:${(x.rs || 0) / m * 100}%;animation-delay:${i * 60}ms"></i></div><span>${rot[i]}</span></div>`).join('')}</div></div>`; };
       h += `<div class="lb-duo">${col('Dia da semana', G.dow, G.dow.map((x) => x.rot.slice(0, 3)), id)}${col('Semana do mês', G.semana, ['1–7', '8–14', '15–21', '22+'], is)}</div><p class="sh-nota">R$ por mês, média dos meses fechados (${G.nFechados}). O bloco 22+ tem 7 a 10 dias: compare pelo R$ por dia (na dica).</p>`;
     }
     return h + '</section></div>';
@@ -198,9 +198,12 @@
     const esc = C.esc, brl = C.brl, n2 = (v) => Math.round(v * 10) / 10, { texto, cor } = ctx, tot = F.total;
     const medir = medirTexto() || ((t, px, b) => String(t).length * px * (b ? 0.62 : 0.58));
     L.titulos.forEach((t, i) => {
-      texto(`h|${t.t}`, `x="0" y="${n2(t.y)}" style="font-size:${t.forte ? 13 : 11}px" font-weight="${t.forte ? 800 : 500}" fill="var(--${t.forte ? 'txt' : 'sub'})"`, esc(t.t));
+      const an = t.an ? ` class="fx-rl" data-an="fluxo:${esc(t.an)}"` : '';
+      texto(`h|${t.t}`, `x="${t.x || 0}" y="${n2(t.y)}"${an} style="font-size:${t.forte ? 13 : 11}px" font-weight="${t.forte ? 800 : 500}" fill="var(--${t.forte ? 'txt' : 'sub'})"`, esc(t.t));
       if (t.v != null) texto(`hv|${t.t}|${t.v}`, `x="${W}" y="${n2(t.y)}" text-anchor="end" style="font-size:12px" font-weight="700" fill="var(--txt)"`, esc(brl(t.v)));
     });
+    // v0.80: o cano (entradas → dinheiro do mês → destino aberto), num desenho só
+    (L.tronco || []).forEach((t) => ctx.tronco(t));
     L.lista.forEach((f) => {
       const val = brl(f.v) + ' · ' + Math.round(f.v / tot * 100) + '%', wv = medir(val, 11, false), nm = nomeVis(f.nome, false);
       const caber = L.caber(nm, 12, true, Math.max(40, W - 16 - wv - 10));
@@ -239,10 +242,12 @@
     const faixa = (f) => { if (f.h <= 0.01) return; f = { ...f, h: Math.max(f.h, f.cor === 'livre' ? 3 : 1.2) }; const xm = n2((f.x1 + f.x2) / 2), i = k_++, yc = f.h / 2;
       const x1 = n2(f.x1), x2 = n2(f.x2), y1 = n2(f.y1), y2 = n2(f.y2), h = n2(f.h), on = sel && ligada(f.dn || '', f.gn || '', f.de, sel, d0);
       const k = `f|${Math.round(f.x1)}|${f.de}|${f.dn || ''}|${f.gn || ''}|${f.nome}`;
-      const d = `M${x1},${y1} C${xm},${y1} ${xm},${y2} ${x2},${y2} L${x2},${n2(y2 + h)} C${xm},${n2(y2 + h)} ${xm},${n2(y1 + h)} ${x1},${n2(y1 + h)} Z`;
+      const d = f.d || `M${x1},${y1} C${xm},${y1} ${xm},${y2} ${x2},${y2} L${x2},${n2(y2 + h)} C${xm},${n2(y2 + h)} ${xm},${n2(y1 + h)} ${x1},${n2(y1 + h)} Z`;
       gf += `<path class="fx-f${f.cor === 'livre' ? ' fx-livre' : ''}${on ? ' on' : ''}" data-k="${esc(k)}" style="animation-delay:${i * 45}ms" data-an="fluxo:${f.de}:${esc(f.nome)}" data-fd="${esc(f.dn || '')}" data-fg="${esc(f.gn || '')}" d="${d}" fill="${cor(f.cor)}"><title>${esc(f.nome)}</title></path>`;
-      if (f.h >= 3) { const dc = `M${x1},${n2(y1 + yc)} C${xm},${n2(y1 + yc)} ${xm},${n2(y2 + yc)} ${x2},${n2(y2 + yc)}`;
-        gc += `<path class="fx-corre" data-k="c${esc(k)}" style="animation-delay:${(i * 37) % 700}ms;stroke-width:${Math.min(3.4, Math.max(1.4, f.h * 0.28)).toFixed(1)}" pointer-events="none" d="${dc}" fill="none" stroke="#fff" stroke-linecap="round" stroke-dasharray="0.1 20"/>`; } };
+      // moedinhas: mais rápidas e mais juntas onde passa mais dinheiro (v0.80); com um caminho escolhido, as dele ficam douradas
+      if (f.h >= (f.dc ? 1.5 : 3)) { const dc = f.dc || `M${x1},${n2(y1 + yc)} C${xm},${n2(y1 + yc)} ${xm},${n2(y2 + yc)} ${x2},${n2(y2 + yc)}`;
+        const vel = Math.max(1.8, Math.min(5.2, 5.2 - f.h * 0.11)).toFixed(2), vao = Math.round(Math.max(12, Math.min(34, 34 - f.h * 0.55)));
+        gc += `<path class="fx-corre${on ? ' on' : ''}" data-k="c${esc(k)}" data-fd="${esc(f.dn || '')}" data-fg="${esc(f.gn || '')}" data-an="fluxo:${f.de}:${esc(f.nome)}" style="animation-delay:${(i * 37) % 700}ms;animation-duration:${vel}s;stroke-width:${Math.min(3.4, Math.max(1.4, f.h * 0.28)).toFixed(1)}" pointer-events="none" d="${dc}" fill="none" stroke="#fff" stroke-linecap="round" stroke-dasharray="0.1 ${vao}"/>`; } };
     L.faixas.forEach(faixa);
     const bloco = (x, y, h, c, chave, nome, sub) => { y = n2(y); h = n2(h);
       gb += `<rect class="fx-b" data-k="${esc('b|' + Math.round(x) + '|' + chave + '|' + nome + '|' + (sub || ''))}" style="animation-delay:${Math.round((x / W) * 420)}ms" rx="3" data-an="fluxo:${chave}:${esc(nome)}" x="${x}" y="${y}" width="${nW}" height="${h}" fill="${cor(c)}" stroke="var(--txt)" stroke-width="1"/>`; };
@@ -252,7 +257,9 @@
       texto(`t|${Math.round(x)}|${nome}|${y}`, `x="${xa}" y="${n2(y - 14)}" text-anchor="${anc}" font-weight="${forte ? 800 : 700}" fill="var(--txt)"`, `${nm}<title>${esc(nome)}</title>`);
       texto(`v|${Math.round(x)}|${nome}|${y}|${v}`, `x="${xa}" y="${n2(y - 3)}" text-anchor="${anc}" fill="var(--sub)"`, `${brl(v)}${base > 0 ? ' · ' + Math.round(v / base * 100) + '%' : ''}`);
     };
-    if (L.cel) return fluxoCel(C, F, L, W, H, { cor, texto, sel, d0, est_, ret: () => [gf, gc, gb, gt], bloco: (b) => {
+    if (L.cel) return fluxoCel(C, F, L, W, H, { cor, texto, sel, d0, est_, ret: () => [gf, gc, gb, gt],
+      tronco: (t) => { gb = `<path class="fx-tr" data-k="${esc('t|' + t.k)}" data-an="fluxo:${esc(t.an)}" d="${t.d}" fill="${cor(t.cor)}" stroke="var(--txt)" stroke-width="1" stroke-linejoin="round"/>` + gb; },
+      bloco: (b) => {
       const y = n2(b.y), h = n2(Math.max(b.h, 1.5));
       gb += `<rect class="fx-b" data-k="${esc('b|' + b.k)}" style="animation-delay:${Math.round((b.x / W) * 420)}ms" rx="3" data-an="fluxo:${b.chave}:${esc(b.nome)}" x="${b.x}" y="${y}" width="${nW}" height="${h}" fill="${cor(b.cor)}" stroke="var(--txt)" stroke-width="1"/>`; } });
     if (!L.unica) L.fontes.forEach((f) => { bloco(L.xc[0], f.y, f.h, f.cor, 'f', f.nome); rot(L.xc[0], f.y, nomeVis(f.nome, est_), f.v, tot, false, ncol(W * (est_ ? 0.27 : 0.3) - 6)); });
@@ -382,17 +389,17 @@
   let focoOk = false;
   function instalarFoco() {
     if (focoOk || typeof document === 'undefined') return; focoOk = true;
-    const limpa = (sv) => { sv.classList.remove('foco'); sv.querySelectorAll('.fx-f.on').forEach((p) => p.classList.remove('on')); };
+    const limpa = (sv) => { sv.classList.remove('foco'); sv.querySelectorAll('.fx-f.on, .fx-corre.on').forEach((p) => p.classList.remove('on')); };
     document.addEventListener('pointerover', (ev) => {
       if (ev.pointerType && ev.pointerType !== 'mouse') return;
       const sv = ev.target && ev.target.closest ? ev.target.closest('.fx-svg') : null;
       if (!sv || est.fluxoSel) return;                         // com um bloco escolhido, vale a escolha
       limpa(sv);
-      const t = ev.target.closest('.fx-f, .fx-b, .fx-rl'); if (!t) return;
+      const t = ev.target.closest('.fx-f, .fx-b, .fx-rl, .fx-tr'); if (!t) return;
       const p = (t.getAttribute('data-an') || '').split(':'); if (!p[1]) return;
       const sel = p[1] + ':' + p.slice(2).join(':'), d0 = sv.getAttribute('data-d0') || '';
       sv.classList.add('foco');
-      sv.querySelectorAll('.fx-f').forEach((f) => { if (ligada(f.getAttribute('data-fd') || '', f.getAttribute('data-fg') || '', (f.getAttribute('data-an') || '').split(':')[1], sel, d0)) f.classList.add('on'); });
+      sv.querySelectorAll('.fx-f, .fx-corre').forEach((f) => { if (ligada(f.getAttribute('data-fd') || '', f.getAttribute('data-fg') || '', (f.getAttribute('data-an') || '').split(':')[1], sel, d0)) f.classList.add('on'); });
     });
     document.addEventListener('pointerout', (ev) => { const sv = ev.target && ev.target.closest ? ev.target.closest('.fx-svg') : null; if (sv && !est.fluxoSel && !(ev.relatedTarget && sv.contains(ev.relatedTarget))) limpa(sv); });
   }

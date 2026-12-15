@@ -293,61 +293,122 @@
     return { titulo, linhas: l.slice(0, 8), mais: l.length > 8 ? { n: l.length - 8, v: l.slice(8).reduce((s, x) => s + x[1], 0) } : null, total: l.reduce((s, x) => s + x[1], 0) };
   }
 
-  // v0.74 · Layout do celular (largura < 520): as 4 colunas com rótulos em cima dos blocos não cabem num celular
-  // (nomes cortados, rótulos encavalados nas faixas). Aqui o fluxo vira três partes empilhadas, todas com o rótulo
-  // inteiro ao lado do bloco, numa faixa de altura própria (nunca encosta no vizinho):
-  //  1. "De onde veio": lista das entradas (nome à esquerda, valor e % à direita);
-  //  2. "Para onde foi": o total à esquerda escorrendo para cada destino, rótulo de 2 linhas à direita;
-  //  3. "Dentro de X": o destino escolhido (sem escolha, o Livre p/ o mês) aberto nos itens dele.
+  // v0.80 · Layout do celular (largura < 520): o fluxo inteiro num desenho só, de cima para baixo, sem partes soltas.
+  // Um "cano" à esquerda leva o dinheiro: cada entrada chega da direita e engrossa o cano; no meio ele é o dinheiro do mês
+  // inteiro; depois cada destino sai para a direita e o cano afina; o destino aberto (sem escolha, o Livre p/ o mês) segue
+  // no cano, que abre como uma lupa e se reparte nos itens dele. Os rótulos ficam sempre na coluna da direita, inteiros,
+  // um por linha de altura própria (nunca encostam), e as faixas só passam na faixa entre o cano e os blocos.
   // Os números são os mesmos do calcular(): só muda o desenho. medir(texto, px, negrito) devolve a largura do texto
   // (no navegador, um canvas com a fonte do app); sem ela, uma estimativa folgada.
   function layoutCel(F, W, abrir, medir) {
-    const nW = 12, ROW = 32, G4 = 6, LIN = 22, d0 = F.destinos[0];
+    const nW = 12, ROW = 32, G4 = 6, d0 = F.destinos[0];
     const larg = medir || ((t, px, b) => String(t).length * px * (b ? 0.62 : 0.58));
     const xB = Math.round(Math.max(96, Math.min(150, W * 0.33))), xL = xB + nW + 8, wL = W - xL;
+    const Tm = Math.round(Math.min(64, xB * 0.48)), xT = Tm + 10;       // largura máxima do cano e onde começam os títulos
     const caber = (t, px, b, w) => { t = String(t); if (larg(t, px, b) <= w) return t; let n = t.length; while (n > 1 && larg(t.slice(0, n) + '…', px, b) > w) n--; return t.slice(0, n) + '…'; };
-    const out = { cel: true, nW, xB, xL, W, titulos: [], lista: [], blocos: [], faixas: [], rotulos: [], aberto: '', caber };
-    let y = 0;
-    // 1. entradas
-    const fontes = F.fontes.filter((x) => x.v >= 0.5);
-    out.titulos.push({ y: y + 14, t: 'De onde veio', forte: true, v: F.total }); y += 24;
-    fontes.forEach((f) => { out.lista.push({ ...f, y, cy: y + LIN / 2 }); y += LIN; });
-    y += 18;
-    // 2 e 3: um bloco à esquerda escorrendo para linhas à direita, cada uma com o rótulo ao lado
-    const coluna = (orig, itens, alt, tipo) => {
-      const tot = itens.reduce((a, x) => a + x.v, 0); if (!(tot > 0.005)) return;
-      const sc = alt / tot;
-      const rows = itens.map((x) => { const h = Math.max(x.livre ? 5 : 2.5, x.v * sc); return { ...x, h, slot: Math.max(h + 4, ROW) }; });
-      const altB = rows.reduce((a, r) => a + r.slot, 0) + (rows.length - 1) * G4, hA = tot * sc;
-      const yA = y + Math.max(0, (altB - hA) / 2);
-      out.blocos.push({ x: 0, y: yA, h: hA, cor: orig.cor, chave: orig.chave, nome: orig.nome, k: tipo + '|' + orig.nome });
-      let yy = y, off = 0;
-      rows.forEach((r) => {
-        const by = yy + (r.slot - r.h) / 2, cy = yy + r.slot / 2;
-        out.blocos.push({ x: xB, y: by, h: r.h, cor: r.cor, chave: r.chave, nome: r.an || orig.nome, sub: r.nome, k: tipo + '|' + orig.nome + '|' + r.nome });
-        out.faixas.push({ de: r.de, nome: r.fnome, cor: r.cor, x1: nW, y1: yA + off, x2: xB, y2: by + (r.h - r.v * sc) / 2, h: r.v * sc, dn: r.dn, gn: r.gn || '', k: tipo });
-        const p = r.base > 0 ? r.v / r.base * 100 : 0, pct = r.base > 0 ? ' · ' + (p > 0 && p < 1 ? '<1' : Math.round(p)) + '%' : '';
-        out.rotulos.push({ x: xL, cy, nome: caber(r.nome, 12, true, wL), titulo: r.nome, valor: r.v, pct, an: r.an ? r.chave + ':' + r.an : '', livre: !!r.livre, forte: !!r.forte, k: tipo + '|' + orig.nome + '|' + r.nome });
-        off += r.v * sc; yy += r.slot + G4;
-      });
-      y = Math.max(yy - G4, yA + hA);
+    const out = { cel: true, nW, xB, xL, W, Tm, titulos: [], lista: [], blocos: [], faixas: [], tronco: [], rotulos: [], aberto: '', caber };
+    const n2 = (v) => Math.round(v * 10) / 10;
+    const pctDe = (v, base) => { if (!(base > 0)) return ''; const p = v / base * 100; return ' · ' + (p > 0 && p < 1 ? '<1' : Math.round(p)) + '%'; };
+    // faixa que CHEGA ao cano (entrada): do bloco (xB, yN..yN+w) até a fatia [a, b] do cano na altura yj
+    const chega = (a, b, yj, yN, w) => {
+      const k = 0.55, ya = yN + w;
+      return { d: `M${n2(xB)},${n2(yN)} C${n2(xB - k * (xB - a))},${n2(yN)} ${n2(a)},${n2(yN + k * (yj - yN))} ${n2(a)},${n2(yj)} L${n2(b)},${n2(yj)} C${n2(b)},${n2(ya + k * (yj - ya))} ${n2(xB - k * (xB - b))},${n2(ya)} ${n2(xB)},${n2(ya)} Z`,
+        dc: `M${n2(xB)},${n2(yN + w / 2)} C${n2(xB - k * (xB - (a + b) / 2))},${n2(yN + w / 2)} ${n2((a + b) / 2)},${n2(yN + w / 2 + k * (yj - yN - w / 2))} ${n2((a + b) / 2)},${n2(yj)}` };
     };
-    const dest = F.destinos.filter((x) => x.v >= 0.5);
-    const dAb = (abrir && dest.find((x) => x.nome === abrir)) || d0;
-    out.titulos.push({ y: y + 14, t: 'Para onde foi', forte: true }); y += 26;
-    coluna({ nome: 'Dinheiro do mês', cor: 'dest', chave: 'm' }, dest.map((d) => ({ nome: d.nome, v: d.v, cor: d.cor, chave: 'd', an: d.nome, de: 'd', fnome: d.nome, dn: d.nome, base: F.total, forte: !!abrir && d.nome === dAb.nome })),
-      Math.max(150, Math.min(260, dest.length * 26)), 'c1');
-    y += 28;
-    // 3. destino aberto: o Livre abre nos grupos (como no computador); os outros, nos itens deles
+    // faixa que SAI do cano (destino ou item): da fatia [a, b] na altura yc até o bloco (xB, yN..yN+w)
+    const sai = (a, b, yc, yN, w) => {
+      const k = 0.55, ya = yN + w;
+      return { d: `M${n2(b)},${n2(yc)} C${n2(b)},${n2(yc + k * (yN - yc))} ${n2(xB - k * (xB - b))},${n2(yN)} ${n2(xB)},${n2(yN)} L${n2(xB)},${n2(ya)} C${n2(xB - k * (xB - a))},${n2(ya)} ${n2(a)},${n2(yc + k * (ya - yc))} ${n2(a)},${n2(yc)} Z`,
+        dc: `M${n2((a + b) / 2)},${n2(yc)} C${n2((a + b) / 2)},${n2(yc + k * (yN + w / 2 - yc))} ${n2(xB - k * (xB - (a + b) / 2))},${n2(yN + w / 2)} ${n2(xB)},${n2(yN + w / 2)}` };
+    };
+    // linhas de uma parte: cada item numa linha de altura própria; o bloco no meio da linha
+    const linhas = (itens, sc, y0) => { let y = y0; return itens.map((x) => { const h = Math.max(x.livre ? 4 : 1.5, x.v * sc), slot = Math.max(h + 8, ROW), r = { ...x, h, w: x.v * sc, yN: y + (slot - h) / 2, cy: y + slot / 2, y, slot }; y += slot + G4; return r; }); };
+    let y = 0;
+
+    // 1. entradas: chegam ao cano pela direita, uma depois da outra, e o cano engrossa
+    const fontes = F.fontes.filter((x) => x.v >= 0.5), dest = F.destinos.filter((x) => x.v >= 0.5);
+    const somaF = fontes.reduce((a, x) => a + x.v, 0), somaD = dest.reduce((a, x) => a + x.v, 0), base = Math.max(somaF, somaD, 0.01);
+    const sc = Tm / base;
+    out.titulos.push({ x: 0, y: y + 14, t: 'De onde veio', forte: true, v: F.total }); y += 26;
+    const rf = linhas(fontes, sc, y);
+    const parede = [];                                                   // [y, largura do cano a partir daqui]
+    let T = 0, yj = 0;
+    rf.forEach((r, i) => {
+      out.blocos.push({ x: xB, y: r.yN, h: r.h, cor: r.cor, chave: 'f', nome: r.nome, k: 'e|' + r.nome });
+      yj = Math.max(r.yN + r.h + 12, yj + 2);
+      const a = T, b = T + r.w, g = chega(a, b, yj, r.yN, r.w);
+      out.faixas.push({ de: 'f', nome: r.nome, cor: r.cor, x1: n2(a), x2: xB, y1: yj, y2: r.yN, h: r.w, v: r.v, dn: 'f:' + r.nome, gn: '', k: 'e', d: g.d, dc: g.dc });
+      out.rotulos.push({ x: xL, cy: r.cy, nome: caber(r.nome, 12, true, wL), titulo: r.nome, valor: r.v, pct: pctDe(r.v, F.total), an: 'f:' + r.nome, k: 'e|' + r.nome });
+      parede.push([yj, b]); T = b;
+      y = r.y + r.slot + G4;
+    });
+    y = Math.max(y - G4, yj) + 10;
+    // 2. o dinheiro do mês inteiro no cano
+    out.titulos.push({ x: xT, y: y + 14, t: 'Dinheiro do mês', forte: true, v: F.total, an: 'm:' + ((F.mFaltou > 0.005 ? 'Gasto do ' : 'Dinheiro do ') + 'mês') });
+    y += 26;
+    out.titulos.push({ x: xT, y: y + 12, t: 'Para onde foi', forte: true }); y += 22;
+    // 3. destinos: saem para a direita e o cano afina; o aberto fica por último e segue no cano
+    const dAb = (abrir && dest.find((x) => x.nome === abrir)) || dest.find((x) => x.nome === d0.nome) || dest[dest.length - 1];
+    const ordem = dest.filter((x) => x !== dAb).concat(dAb ? [dAb] : []);
+    const rd = linhas(ordem.map((d) => ({ ...d })), sc, y);
+    let yc = y;
+    rd.forEach((r) => {
+      const aberto = r.nome === (dAb && dAb.nome);
+      if (aberto) {                                                       // segue no cano: rótulo ao lado do cano, sem bloco
+        out.rotulos.push({ x: xT, cy: r.cy, nome: caber(r.nome, 12, true, W - xT), titulo: r.nome, valor: r.v, pct: pctDe(r.v, F.total), an: 'd:' + r.nome, forte: true, segue: true, k: 'c1|' + r.nome });
+        return;
+      }
+      yc = Math.max(r.yN - 14, yc + 2);
+      const b = T, a = Math.max(0, T - r.w), g = sai(a, b, yc, r.yN, r.w);
+      out.blocos.push({ x: xB, y: r.yN, h: r.h, cor: r.cor, chave: 'd', nome: r.nome, k: 'c1|' + r.nome });
+      out.faixas.push({ de: 'd', nome: r.nome, cor: r.cor, x1: n2(a), x2: xB, y1: yc, y2: r.yN, h: r.w, v: r.v, dn: r.nome, gn: '', k: 'c1', d: g.d, dc: g.dc });
+      out.rotulos.push({ x: xL, cy: r.cy, nome: caber(r.nome, 12, true, wL), titulo: r.nome, valor: r.v, pct: pctDe(r.v, F.total), an: 'd:' + r.nome, k: 'c1|' + r.nome });
+      parede.push([yc, a]); T = a;
+    });
+    const ultimo = rd[rd.length - 1];
+    y = ultimo ? ultimo.y + ultimo.slot : y;
+    // o cano da parte de cima: parede da direita em degraus (cresce nas entradas, afina nos destinos)
+    if (parede.length) {
+      const y0 = parede[0][0];
+      let d = `M0,${n2(y0)}`; parede.forEach(([py, w], i) => { if (i) d += ` L${n2(parede[i - 1][1])},${n2(py)}`; d += ` L${n2(w)},${n2(py)}`; });
+      d += ` L${n2(T)},${n2(y)} L0,${n2(y)} Z`;
+      out.tronco.push({ d, cor: 'dest', k: 't1', an: 'm:' + ((F.mFaltou > 0.005 ? 'Gasto do ' : 'Dinheiro do ') + 'mês') });
+    }
+    // 4. destino aberto: o cano abre como uma lupa e se reparte nos itens
     let itens = [];
-    if (dAb.nome === d0.nome) itens = (F.grupos || []).filter((g) => g.v >= 0.5).map((g) => ({ nome: g.nome, v: g.v, livre: !!g.livre, cor: g.livre ? 'livre' : 'consumo', chave: 'g', an: g.nome, de: 'g', fnome: g.nome, dn: d0.nome, gn: g.nome, base: g.livre ? 0 : d0.v }));
-    else itens = abertura(F, dAb.nome, dAb.v, 6).filter((x) => x.v >= 0.5).map((x) => ({ nome: x.nome, v: x.v, cor: dAb.cor, chave: 'd', an: '', de: 'd', fnome: dAb.nome, dn: dAb.nome, gn: x.nome, base: dAb.v }));
+    if (dAb && dAb.nome === d0.nome) itens = (F.grupos || []).filter((g) => g.v >= 0.5).map((g) => ({ nome: g.nome, v: g.v, livre: !!g.livre, cor: g.livre ? 'livre' : 'consumo', chave: 'g', an: g.nome, de: 'g', dn: d0.nome, gn: g.nome, base: g.livre ? 0 : d0.v }));
+    else if (dAb) itens = abertura(F, dAb.nome, dAb.v, 6).filter((x) => x.v >= 0.5).map((x) => ({ nome: x.nome, v: x.v, cor: dAb.cor, chave: 'd', an: '', de: 'd', dn: dAb.nome, gn: x.nome, base: dAb.v }));
     const soma = itens.reduce((a, x) => a + x.v, 0);
-    out.aberto = abrir ? dAb.nome : '';
-    out.titulos.push({ y: y + 14, t: 'Dentro de ' + dAb.nome, forte: true, v: dAb.v });
-    out.titulos.push({ y: y + 31, t: abrir ? 'Toque de novo no destino para voltar ao Livre.' : 'Toque num destino acima para abrir os itens dele.' }); y += 44;
-    if (itens.length && Math.abs(soma - dAb.v) <= 0.5) coluna({ nome: dAb.nome, cor: dAb.cor, chave: 'd' }, itens, Math.max(120, Math.min(240, itens.length * 24)), 'c2:' + dAb.nome);
-    else { out.titulos.push({ y: y + 12, t: 'Sem itens para abrir neste destino.' }); y += 20; }
+    out.aberto = abrir && dAb ? dAb.nome : '';
+    if (dAb) {
+      out.titulos.push({ x: xT, y: y + 16, t: 'Dentro de ' + dAb.nome, forte: true, v: dAb.v });
+      out.titulos.push({ x: xT, y: y + 33, t: abrir ? 'Toque de novo para voltar ao Livre.' : 'Toque num destino para abrir os itens dele.' });
+      const yF0 = y, yF1 = y + 44, w0 = T;
+      y = yF1 + 6;
+      if (itens.length && Math.abs(soma - dAb.v) <= 0.5) {
+        const sc2 = Tm / Math.max(soma, 0.01), ri = linhas(itens, sc2, y);
+        let T2 = Tm, yc2 = y;
+        const par2 = [];
+        ri.forEach((r) => {
+          yc2 = Math.max(r.yN - 14, yc2 + 2);
+          const b = T2, a = Math.max(0, T2 - r.w), g = sai(a, b, yc2, r.yN, r.w);
+          out.blocos.push({ x: xB, y: r.yN, h: r.h, cor: r.cor, chave: r.chave, nome: r.an || dAb.nome, sub: r.nome, k: 'c2:' + dAb.nome + '|' + r.nome });
+          out.faixas.push({ de: r.de, nome: r.de === 'g' ? r.nome : dAb.nome, cor: r.cor, x1: n2(a), x2: xB, y1: yc2, y2: r.yN, h: r.w, v: r.v, dn: r.dn, gn: r.gn || '', k: 'c2', d: g.d, dc: g.dc });
+          out.rotulos.push({ x: xL, cy: r.cy, nome: caber(r.nome, 12, true, wL), titulo: r.nome, valor: r.v, pct: pctDe(r.v, r.base), an: r.an ? r.chave + ':' + r.an : '', livre: !!r.livre, k: 'c2:' + dAb.nome + '|' + r.nome });
+          par2.push([yc2, a]); T2 = a;
+        });
+        const fim = ri.length ? ri[ri.length - 1].y + ri[ri.length - 1].slot : y;
+        // lupa: o cano do destino (largura w0) abre até a largura cheia; depois afina em degraus a cada item
+        let d = `M0,${n2(yF0)} L${n2(w0)},${n2(yF0)} C${n2(w0)},${n2(yF0 + 22)} ${n2(Tm)},${n2(yF1 - 22)} ${n2(Tm)},${n2(yF1)}`;
+        let wAnt = Tm; par2.forEach(([py, w]) => { d += ` L${n2(wAnt)},${n2(py)} L${n2(w)},${n2(py)}`; wAnt = w; });
+        d += ` L${n2(T2)},${n2(fim)} L0,${n2(fim)} Z`;
+        out.tronco.push({ d, cor: dAb.cor, k: 't2', an: 'd:' + dAb.nome });
+        y = fim;
+      } else {
+        out.tronco.push({ d: `M0,${n2(yF0)} L${n2(w0)},${n2(yF0)} L${n2(w0)},${n2(yF0 + 10)} Q${n2(w0 / 2)},${n2(yF0 + 18)} 0,${n2(yF0 + 10)} Z`, cor: dAb.cor, k: 't2', an: 'd:' + dAb.nome });
+        out.titulos.push({ x: xT, y: yF1 + 6, t: 'Sem itens para abrir neste destino.' }); y = yF1 + 14;
+      }
+    }
     out.H = Math.ceil(y + 6);
     return out;
   }

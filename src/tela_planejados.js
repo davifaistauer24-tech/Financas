@@ -52,7 +52,7 @@
     if (!lin.length) {
       h += `<div class="pj-vazio"><b>Nenhum item em ${st.ano}${st.filtro ? ' neste filtro' : ''}.</b><span>Crie um item ou veja as sugestões do histórico.</span></div>`;
     } else {
-      h += `<div class="pj-rol"><div class="pj-g" role="table"><div class="pj-h"><span></span>${MES.map((m, k) => `<span class="${meses[k] === mesHoje ? 'hj' : ''}">${m}</span>`).join('')}<span>total</span></div>`;
+      h += `<div class="pj-rol"><div class="pj-g" role="table" data-mi="pj"><div class="pj-h"><span></span>${MES.map((m, k) => `<span class="${meses[k] === mesHoje ? 'hj' : ''}">${m}</span>`).join('')}<span>total</span></div>`;
       lin.forEach((x, r) => {
         const it = x.it, tot = meses.reduce((s, _, k) => s + val(x, k), 0);
         h += `<div class="pj-r${it.ativo ? '' : ' off'}${st.edit.startsWith(it.id + '|') ? ' sel' : ''}" style="--r:${r}">
@@ -73,11 +73,11 @@
           }
           if (mm === mesHoje) cls += ' hj';
           if (st.edit === it.id + '|' + mm) cls += ' pick';
-          h += `<button class="${cls}" style="${sty};--i:${i}" data-pa="cel:${it.id}|${mm}|${plan}" data-tip="${esc(tip)}">${txt}</button>`;
+          h += `<button class="${cls}" style="${sty};--i:${i};--k2:${k}" data-v="${v.toFixed(2)}" data-pa="cel:${it.id}|${mm}|${plan}" data-tip="${esc(tip)}">${txt}</button>`;
         });
         h += `<b class="pj-tt">${tot >= 0.5 ? C.brl(tot) : '·'}</b></div>`;
       });
-      h += `<div class="pj-f"><span>Total</span>${totMes.map((v, k) => `<span class="${meses[k] === mesHoje ? 'hj' : ''}">${v >= 0.5 ? curto(v) : '·'}</span>`).join('')}<b>${C.brl(totAno)}</b></div></div></div>`;
+      h += `<div class="pj-f"><span>Total</span>${totMes.map((v, k) => `<span class="${meses[k] === mesHoje ? 'hj' : ''}" data-v="${v.toFixed(2)}">${v >= 0.5 ? curto(v) : '·'}</span>`).join('')}<b>${C.brl(totAno)}</b></div></div></div>`;
       h += `<p class="pj-leg">${st.real ? '<i class="ok"></i>dentro do programado <i class="mais"></i>passou <i class="nao"></i>programado e não achado' : '<i class="k1"></i>menor <i class="k3"></i>maior <i class="mu"></i>mês mudado à mão'}</p>`;
     }
     h += `<div class="pj-acoes"><button class="btn pri" data-pa="novo">+ Novo item</button><button class="btn${st.modo === 'sug' ? ' sel' : ''}" data-pa="sug">Sugestões${nSug ? ` <em>${nSug}</em>` : ''}</button><button class="btn${st.modo === 'copia' ? ' sel' : ''}" data-pa="copia">Copiar ${st.ano}</button></div>`;

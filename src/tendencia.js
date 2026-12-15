@@ -155,10 +155,10 @@
       const sel1 = m.ch === sel;
       const rot = !m.ok ? curto(m.ch) : m.R > 0 ? curto(m.ch) + ' · ' + pc0(m.g / m.R) : curto(m.ch);
       s += `<text x="${xc}" y="${labY}" text-anchor="middle" font-size="11" ${sel1 ? 'font-weight="700"' : ''} ${!m.ok ? 'font-style="italic"' : ''} style="fill:${sel1 ? 'var(--txt)' : 'var(--sub)'}" opacity="${m.ok ? 1 : 0.5}">${rot}</text>`;
-      g += `<g data-tmes="${m.ch}" style="cursor:pointer"><rect x="${(xc - slot / 2).toFixed(1)}" y="0" width="${slot.toFixed(1)}" height="${H}" fill="${sel1 ? 'var(--acento)' : 'transparent'}" opacity=".06"/>${s}<title>${esc(T.dicas.meses[m.ch])}</title></g>`;
+      g += `<g data-tmes="${m.ch}" data-bv="${Math.round(m.g || 0)}" data-br="${esc(curto(m.ch))}" style="cursor:pointer"><rect x="${(xc - slot / 2).toFixed(1)}" y="0" width="${slot.toFixed(1)}" height="${H}" fill="${sel1 ? 'var(--acento)' : 'transparent'}" opacity=".06"/><g class="bi-g" style="transform-box:view-box;transform-origin:${xc.toFixed(1)}px ${plotBot}px">${s}</g><title>${esc(T.dicas.meses[m.ch])}</title></g>`;
     });
     if (primOk > 1) { const xd = 4 + slot * (primOk - 1); g += `<path d="M${xd.toFixed(1)} ${plotTop} V${labY + 4}" stroke="var(--borda)" stroke-dasharray="3 3"/>`; }
-    return `<svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="Tendência do orçamento, últimos 6 meses">${g}</svg>`;
+    return `<svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="Tendência do orçamento, últimos 6 meses" data-mi="bi" data-bi-sel="[data-tmes]" data-bi-g=".bi-g" data-bi-o="gasto">${g}</svg>`;
   }
   function cartao(c, chave, dica) {
     const barra = c.barra >= 0 ? `<div class="td-barra"><div style="width:${Math.max(3, Math.min(1, c.barra / c.meta) * 100).toFixed(1)}%"></div><i></i></div>` : '';

@@ -259,6 +259,594 @@
     void mexeu;
   }
 
+  // ---------- 13. barras que se inclinam para o dedo (Mês a mês, Tendência, Padrões, Plano × gasto, Carro) ----------
+  // HTML: um contêiner data-mi="bi" data-bi-sel="seletor das barras" data-bi-g="seletor do que cresce dentro da barra";
+  // cada barra com data-bv (valor) e data-br (nome). Passar o dedo ou o mouse levanta a barra de baixo e inclina as vizinhas
+  // como grama; segurar numa barra a fixa e a legenda passa a dar a diferença das outras para ela. Toque curto segue
+  // abrindo o mês, como antes. Teclado: setas andam, Enter fixa.
+  function barrasInclinam(box) {
+    if (!uma(box, 'bi')) return;
+    const bars = $$(box.dataset.biSel, box); if (bars.length < 2) return;
+    const gsel = box.dataset.biG, obj = box.dataset.biO || '';
+    const alvo = (b) => (gsel ? (b.matches(gsel) ? b : $(gsel, b)) || b : b);
+    const els = bars.map(alvo), N = bars.length;
+    const val = bars.map((b) => +b.dataset.bv || 0), nome = bars.map((b) => b.dataset.br || '');
+    els.forEach((e) => { if (!(e instanceof SVGElement)) e.style.transformOrigin = '50% 100%'; });
+    const st = els.map(() => ({ l: 0, k: 0 }));
+    const pinta = (i) => { const q = st[i]; els[i].style.transform = Math.abs(q.l) + Math.abs(q.k) < 0.002 ? '' : `scaleY(${(1 + q.l * 0.12).toFixed(4)}) skewX(${(q.k * 7).toFixed(2)}deg)`; };
+    const mL = els.map((e, i) => new (M().Mola)(0, { k: 240, c: 15, eps: 0.003, on: (x) => { st[i].l = x; pinta(i); } }));
+    const mK = els.map((e, i) => new (M().Mola)(0, { k: 200, c: 11, eps: 0.003, on: (x) => { st[i].k = x; pinta(i); } }));
+    let cap = box.nextElementSibling && box.nextElementSibling.classList.contains('mi-bi-cap') ? box.nextElementSibling : null;
+    if (!cap) { cap = document.createElement('div'); cap.className = 'mi-bi-cap'; cap.setAttribute('aria-live', 'polite'); box.after(cap); }
+    const DICA = 'Passe o dedo nas barras; segure numa para comparar.';
+    cap.textContent = DICA;
+    let at = -1, pin = -1, segura = null, segurou = false, x0 = 0;
+    const dif = (v) => (v > 0.5 ? '+' : '') + brl(v);
+    const texto = (i) => {
+      if (i < 0) return pin >= 0 ? `${nome[pin]} fixada: ${brl(val[pin])}. Passe nas outras para comparar.` : DICA;
+      if (pin < 0 || pin === i) return `${nome[i]}: ${brl(val[i])}${obj ? ' ' + obj : ''}${pin === i ? ' (fixada)' : ''}`;
+      return `${nome[i]}: ${brl(val[i])} · ${dif(val[i] - val[pin])} em relação a ${nome[pin]}`;
+    };
+    const onda = (x) => { els.forEach((e, i) => { const d = i - x, f = Math.exp(-(d * d) / 1.6); mL[i].para(Math.abs(d) < 0.5 ? 1 : f * 0.45); mK[i].para(Math.abs(d) < 0.5 ? 0 : Math.sign(d) * Math.exp(-Math.abs(d) / 1.3)); }); };
+    const calma = () => { els.forEach((e, i) => { mL[i].para(0); mK[i].para(0); }); };
+    const idx = (cx) => { let m = 0, dm = 1e9; bars.forEach((b, i) => { const r = b.getBoundingClientRect(), d = Math.abs(r.left + r.width / 2 - cx); if (d < dm) { dm = d; m = i; } }); return m; };
+    const marca = (i) => { if (i === at) return; at = i; bars.forEach((b, k) => b.classList.toggle('bi-at', k === i)); cap.textContent = texto(i); if (i >= 0) M().buzz(3); };
+    const fixa = (i) => { pin = pin === i ? -1 : i; bars.forEach((b, k) => b.classList.toggle('bi-pin', k === pin)); box.classList.toggle('bi-com-pin', pin >= 0); cap.textContent = texto(at >= 0 ? at : -1); M().buzz(pin >= 0 ? [8, 40, 8] : 6); };
+    const vai = (cx) => { const i = idx(cx); if (!M().calmo()) onda(i); marca(i); };
+    const sai = () => { clearTimeout(segura); calma(); marca(-1); cap.textContent = texto(-1); };
+    box.style.touchAction = 'pan-y';
+    box.addEventListener('pointerdown', (e) => {
+      if (e.button > 0) return; segurou = false; x0 = e.clientX; vai(e.clientX);
+      clearTimeout(segura); segura = setTimeout(() => { segurou = true; fixa(idx(x0)); }, 480);
+    });
+    box.addEventListener('pointermove', (e) => { if (Math.abs(e.clientX - x0) > 8) clearTimeout(segura); if (mouse(e) || e.buttons || e.pressure > 0) vai(e.clientX); });
+    box.addEventListener('pointerup', (e) => { clearTimeout(segura); if (!mouse(e)) setTimeout(() => { calma(); }, 220); });
+    box.addEventListener('pointercancel', sai);
+    box.addEventListener('pointerleave', (e) => { if (mouse(e)) sai(); });
+    box.addEventListener('click', (e) => { if (segurou) { e.stopPropagation(); e.preventDefault(); segurou = false; } }, true);
+    if (!box.hasAttribute('tabindex') && !bars.some((b) => b.tabIndex >= 0)) box.tabIndex = 0;
+    box.addEventListener('keydown', (e) => {
+      if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') { e.preventDefault(); const i = clamp((at < 0 ? (e.key === 'ArrowRight' ? -1 : N) : at) + (e.key === 'ArrowRight' ? 1 : -1), 0, N - 1); if (!M().calmo()) onda(i); marca(i); try { if (bars[i].tabIndex >= 0) bars[i].focus({ preventScroll: true }); } catch (er) { /* */ } }
+      else if ((e.key === 'p' || e.key === 'P') && at >= 0) { e.preventDefault(); fixa(at); }
+    });
+    box.addEventListener('focusin', (e) => { const i = bars.findIndex((b) => b === e.target || b.contains(e.target)); if (i >= 0) marca(i); });
+    box.addEventListener('focusout', (e) => { if (!box.contains(e.relatedTarget)) sai(); });
+  }
+
+  // coordenadas do ponteiro dentro do viewBox de um SVG
+  const noSvg = (sv, e) => { const r = sv.getBoundingClientRect(), vb = sv.viewBox && sv.viewBox.baseVal, w = vb && vb.width ? vb.width : r.width, h = vb && vb.height ? vb.height : r.height; return { x: (e.clientX - r.left) * w / (r.width || 1), y: (e.clientY - r.top) * h / (r.height || 1) }; };
+  const NS = 'http://www.w3.org/2000/svg';
+  const nsEl = (tag, at) => { const e = document.createElementNS(NS, tag); Object.keys(at || {}).forEach((k) => e.setAttribute(k, at[k])); return e; };
+  const capDepois = (el, cls) => { let c = el.nextElementSibling; if (c && c.classList.contains(cls)) return c; c = document.createElement('div'); c.className = cls; c.setAttribute('aria-live', 'polite'); el.after(c); return c; };
+
+  // ---------- 10. puxar a ponta da curva (Liberdade › Projeção do patrimônio) ----------
+  // A bolinha da ponta sobe ou desce; a curva nova segue como uma corda (a ponta primeiro) e mostra quanto guardar a mais
+  // por mês para terminar ali. Quando passa da meta, uma bandeira cai no ano em que chega. Teclado: setas ±R$ 100/mês.
+  function puxaCurva(sv) {
+    if (!uma(sv, 'pc')) return;
+    const J = json(sv, 'j'); if (!J || !J.x || J.x.length < 3 || !root.Graf) return;
+    const n = J.x.length - 1, rm = Math.pow(1 + (J.r || 0), 1 / 12) - 1;
+    const Fa = (i) => (Math.abs(rm) < 1e-9 ? 12 * i : (Math.pow(1 + rm, 12 * i) - 1) / rm);
+    const Y = (v) => J.t + (1 - clamp(v, 0, J.mx) / J.mx) * J.h, V = (y) => (1 - (y - J.t) / J.h) * J.mx;
+    const chegaEm = (f) => { for (let i = 0; i <= n; i++) if (f(i) >= J.meta) return i; return -1; };
+    const iBase = chegaEm((i) => J.b[i]);
+    const novo = nsEl('path', { class: 'mi-pc-novo', fill: 'none' }), flag = nsEl('g', { class: 'mi-pc-flag' }), fio = nsEl('line', { class: 'mi-pc-fio' });
+    const hit = nsEl('circle', { class: 'mi-pc-hit', r: 18, tabindex: 0, role: 'slider', 'aria-label': 'Ponta da curva: quanto guardar por mês' }), knob = nsEl('circle', { class: 'mi-pc-k', r: 7 });
+    flag.innerHTML = '<line y1="0" y2="-26" class="mi-pc-mastro"/><path d="M0,-26 L14,-21 L0,-16 Z" class="mi-pc-pano"/><text y="-30" text-anchor="middle" class="mi-pc-ano"></text>';
+    sv.append(novo, fio, flag, knob, hit);
+    const cap = capDepois(sv, 'mi-pc-cap');
+    const DICA = 'Arraste a bolinha da ponta para ver quanto guardar por mês.';
+    cap.textContent = DICA;
+    let extra = 0, iF = -2;
+    const e = J.x.map(() => 0);
+    let pend = false;
+    const pede = () => { if (pend) return; pend = true; requestAnimationFrame(() => { pend = false; desenha(); }); };
+    const desenha = () => {
+      const pts = J.x.map((x, i) => [x, Y(J.b[i] + e[i] * Fa(i))]);
+      novo.setAttribute('d', root.Graf.suave(pts));
+      const yP = pts[n][1]; knob.setAttribute('cx', J.x[n]); knob.setAttribute('cy', yP); hit.setAttribute('cx', J.x[n]); hit.setAttribute('cy', yP);
+      fio.setAttribute('x1', J.x[n]); fio.setAttribute('x2', J.x[n]); fio.setAttribute('y1', Y(J.b[n])); fio.setAttribute('y2', yP);
+      sv.classList.toggle('mi-pc-on', Math.abs(e[n]) > 0.5);
+    };
+    const molas = J.x.map((x, i) => new (M().Mola)(0, { k: 60 + 380 * Math.pow(i / n, 1.4), c: 9 + 8 * (i / n), eps: 0.05, on: (v) => { e[i] = v; pede(); } }));
+    const bandeira = (i) => {
+      if (i === iF) return; iF = i;
+      if (i < 0) { flag.style.opacity = '0'; return; }
+      flag.setAttribute('transform', `translate(${J.x[i]},${Y(J.meta)})`); $('text', flag).textContent = J.a[i];
+      flag.style.opacity = '1';
+      if (!M().calmo()) { flag.classList.remove('cai'); void flag.getBoundingClientRect(); flag.classList.add('cai'); M().buzz(10); }
+    };
+    const texto = () => {
+      const i = chegaEm((k) => J.b[k] + extra * Fa(k));
+      bandeira(Math.abs(extra) < 0.5 ? -1 : i);
+      if (Math.abs(extra) < 0.5) { cap.textContent = DICA; return; }
+      const q = brl(Math.abs(extra)) + (extra > 0 ? ' a mais' : ' a menos') + ' por mês';
+      let fim;
+      if (i < 0) fim = `não chega na meta até ${J.a[n]}`;
+      else if (iBase < 0) fim = `a meta chega em ${J.a[i]}`;
+      else { const dif = iBase - i; fim = `a meta chega em ${J.a[i]}` + (dif > 0 ? ` (${dif} ${dif > 1 ? 'anos' : 'ano'} antes)` : dif < 0 ? ` (${-dif} ${dif < -1 ? 'anos' : 'ano'} depois)` : ' (no mesmo ano)'); }
+      cap.innerHTML = `Guardando <b>${q}</b>, ${fim}. <button type="button" class="lk mi-pc-volta">voltar</button>`;
+      hit.setAttribute('aria-valuetext', cap.textContent.replace(' voltar', ''));
+    };
+    const poe = (x) => { extra = clamp(Math.round(x / 10) * 10, -(J.ap || 0), 50000); molas.forEach((m) => m.para(extra)); texto(); };
+    hit.addEventListener('pointerdown', (ev) => {
+      if (ev.button > 0) return; ev.stopPropagation(); ev.preventDefault();
+      try { hit.setPointerCapture(ev.pointerId); } catch (er) { /* */ }
+      sv.classList.add('mi-pc-arr');
+      const mv = (e2) => { const p = noSvg(sv, e2); poe((V(p.y) - J.b[n]) / Fa(n)); };
+      const up = () => { sv.classList.remove('mi-pc-arr'); hit.removeEventListener('pointermove', mv); hit.removeEventListener('pointerup', up); hit.removeEventListener('pointercancel', up); };
+      hit.addEventListener('pointermove', mv); hit.addEventListener('pointerup', up); hit.addEventListener('pointercancel', up);
+    });
+    hit.addEventListener('dblclick', (ev) => { ev.stopPropagation(); poe(0); });
+    hit.addEventListener('keydown', (ev) => { const d = { ArrowUp: 100, ArrowRight: 100, ArrowDown: -100, ArrowLeft: -100, PageUp: 500, PageDown: -500 }[ev.key]; if (d) { ev.preventDefault(); poe(extra + d); } else if (ev.key === 'Escape' || ev.key === 'Home') { ev.preventDefault(); poe(0); } });
+    cap.addEventListener('click', (ev) => { if (ev.target.closest('.mi-pc-volta')) { ev.preventDefault(); ev.stopPropagation(); poe(0); hit.focus && hit.focus(); } });
+    desenha();
+  }
+
+  // ---------- 11. previsão com rastro (Previsão › Como a previsão foi mudando) ----------
+  // Uma régua escolhe o dia em que a previsão foi feita: a linha acende até ali, a cabeça deixa um rastro dos dias
+  // anteriores e a legenda diz quanto a previsão andou desde o primeiro dia. "Rodar o mês" passa tudo sozinho.
+  function previsaoRastro(sv) {
+    if (!uma(sv, 'pr')) return;
+    const J = json(sv, 'j'); if (!J || !J.x || J.x.length < 2) return;
+    const N = J.x.length, ult = N - 1, lerp = (a, b, t) => a + (b - a) * t;
+    const aceso = nsEl('path', { class: 'mi-pr-aceso', fill: 'none' }), rabo = nsEl('g', { class: 'mi-pr-rabo' }), cab = nsEl('circle', { class: 'mi-pr-cab', r: 5.5 });
+    for (let k = 0; k < 6; k++) rabo.appendChild(nsEl('circle', { r: (4.2 - k * 0.55).toFixed(2), opacity: (0.55 - k * 0.08).toFixed(2) }));
+    sv.append(aceso, rabo, cab);
+    const box = document.createElement('div'); box.className = 'mi-pr';
+    box.innerHTML = `<div class="mi-pr-s" tabindex="0" role="slider" aria-label="Dia em que a previsão foi feita" aria-valuemin="${J.d[0]}" aria-valuemax="${J.d[ult]}"><div class="mi-pr-trk"><i></i></div><b></b></div><div class="mi-pr-l"><span>previsão feita no dia</span><button type="button" class="chip mi-pr-play">Rodar o mês</button></div><div class="mi-pr-cap" aria-live="polite"></div>`;
+    sv.after(box);
+    const sl = $('.mi-pr-s', box), cap = $('.mi-pr-cap', box);
+    const em = (f) => { const a = Math.floor(f), b = Math.min(ult, a + 1), t = f - a; return [lerp(J.x[a], J.x[b], t), lerp(J.y[a], J.y[b], t)]; };
+    let iAt = -1;
+    const poe = (f) => {
+      f = clamp(f, 0, ult); const [x, y] = em(f);
+      let d = `M${J.x[0]},${J.y[0]}`; for (let i = 1; i <= Math.floor(f); i++) d += `L${J.x[i]},${J.y[i]}`; d += `L${x.toFixed(1)},${y.toFixed(1)}`;
+      aceso.setAttribute('d', d); cab.setAttribute('cx', x.toFixed(1)); cab.setAttribute('cy', y.toFixed(1));
+      [...rabo.children].forEach((c, k) => { const q = f - (k + 1) * 0.6, [rx, ry] = em(Math.max(0, q)); c.setAttribute('cx', rx.toFixed(1)); c.setAttribute('cy', ry.toFixed(1)); c.style.display = q < 0 ? 'none' : ''; });
+      sv.classList.toggle('mi-pr-on', f < ult - 0.02);
+      const p = f / (ult || 1) * 100; $('i', sl).style.width = p + '%'; $('b', sl).style.left = p + '%';
+      const i = Math.round(f); $('b', sl).textContent = J.d[i];
+      if (i !== iAt) { if (iAt >= 0 && !M().calmo()) M().buzz(2); iAt = i; }
+      const dv = J.v[i] - J.v[0], pass = J.meta > 0 && J.v[i] > J.meta + 0.5;
+      cap.innerHTML = `No dia ${J.d[i]}, a previsão do fim do mês era <b>${brl(J.v[i])}</b>` + (i > 0 ? ` (${dv >= 0 ? '+' : '−'}${brl(Math.abs(dv))} desde o dia ${J.d[0]})` : '') + (J.meta > 0 ? (pass ? ', acima da meta.' : ', dentro da meta.') : '.');
+      sl.setAttribute('aria-valuenow', J.d[i]); sl.setAttribute('aria-valuetext', cap.textContent);
+    };
+    const m = new (M().Mola)(ult, { k: 110, c: 16, eps: 0.004, on: poe });
+    const ir = (f) => m.para(clamp(f, 0, ult));
+    M().arrasta(sl, { down: (p) => ir(p.x / (p.w || 1) * ult), move: (p) => ir(p.x / (p.w || 1) * ult) });
+    sl.addEventListener('keydown', (e) => { const k = { ArrowLeft: -1, ArrowDown: -1, ArrowRight: 1, ArrowUp: 1 }[e.key]; if (k) { e.preventDefault(); ir(Math.round(m.t) + k); } else if (e.key === 'Home') { e.preventDefault(); ir(0); } else if (e.key === 'End') { e.preventDefault(); ir(ult); } });
+    let rodando = null;
+    $('.mi-pr-play', box).addEventListener('click', (e) => {
+      e.preventDefault();
+      if (M().calmo()) { m.por(ult); return; }
+      if (rodando) M().solta(rodando);
+      let t = 0; const T = Math.min(4, 0.9 + ult * 0.1); m.por(0);
+      rodando = (dt) => { t += dt; m.por(Math.min(1, t / T) * ult); if (t >= T) { rodando = null; return true; } return false; };
+      M().anima(rodando);
+    });
+    m.por(ult);
+  }
+
+  // ---------- 14. cascata de blocos que caem (Hoje › Cascata do mês) ----------
+  // Quando aparece, cada bloco cai do alto e quica até o lugar. Um gasto pode sair do mês para ver "e se não tivesse":
+  // com o mouse, clique; no toque, segure (o toque curto continua abrindo a dica); no teclado, Enter. O bloco despenca,
+  // os seguintes se reacomodam e a sobra cresce. Nada muda nos dados: "Devolver tudo" volta ao mês real.
+  function cascataBlocos(box) {
+    if (!uma(box, 'cs')) return;
+    const cols = $$('.cs-c', box).map((el) => ({ el, v: +el.dataset.v || 0, k: el.dataset.k, n: el.dataset.n || '', fora: false,
+      z: $('.cs-z', el), u: $('u', el), i: $('i', el), em: $('em', el) }));
+    if (cols.length < 2) return;
+    const tot = cols[cols.length - 1], sobra0 = tot.v;
+    const cur = (v) => { const a = Math.abs(v); return (v < 0 ? '−' : '') + (a >= 10000 ? (a / 1000).toFixed(a >= 100000 ? 0 : 1).replace('.', ',') + 'k' : nf0.format(Math.round(a))); };
+    const cap = capDepois(box, 'mi-cs-cap');
+    const DICA = 'Clique num gasto (no celular, segure) para ver o mês sem ele.';
+    // geometria de cada coluna, em % da altura: [zero, linha do saldo, base do bloco, altura do bloco, topo do rótulo]
+    const geo = () => {
+      const tira = cols.reduce((q, c) => q + (c.fora ? -c.v : 0), 0);
+      let run = 0;
+      const pos = cols.map((c) => { if (c === tot) { run = sobra0 + tira; return { a: 0, b: run }; } const a = run; if (!c.fora) run += c.v; return { a, b: c.fora ? a + c.v : run, fim: run }; });
+      const lo = Math.min(0, ...pos.map((q) => Math.min(q.a, q.b))), hi = Math.max(1, ...pos.map((q) => Math.max(q.a, q.b))), amp = (hi - lo) * 1.12, P = (v) => (v - lo) / amp * 100;
+      return { tira, g: pos.map((q) => [P(0), P(q.fim != null ? q.fim : q.b), P(Math.min(q.a, q.b)), Math.max(0.8, Math.abs(q.b - q.a) / amp * 100), P(Math.max(q.a, q.b))]) };
+    };
+    let G = geo().g;
+    const aplica = (g) => cols.forEach((c, i) => {
+      const [z, u, b, h, t] = g[i];
+      if (c.z) c.z.style.bottom = z.toFixed(2) + '%'; if (c.u) c.u.style.bottom = u.toFixed(2) + '%';
+      if (c.i) { c.i.style.bottom = b.toFixed(2) + '%'; c.i.style.height = h.toFixed(2) + '%'; }
+      if (c.em) c.em.style.bottom = `calc(${t.toFixed(2)}% + 3px)`;
+    });
+    let de = G, para = G;
+    const m = new (M().Mola)(1, { k: 150, c: 15, eps: 0.002, on: (t) => { G = de.map((q, i) => q.map((v, j) => v + (para[i][j] - v) * t)); aplica(G); } });
+    const texto = (tira) => {
+      const fora = cols.filter((c) => c.fora);
+      if (tot.em) tot.em.textContent = cur(sobra0 + tira);
+      tot.el.classList.toggle('mi-cs-mais', fora.length > 0);
+      if (!fora.length) { cap.textContent = DICA; return; }
+      const nomes = fora.map((c) => c.n.toLowerCase()), lista = nomes.length > 1 ? nomes.slice(0, -1).join(', ') + ' e ' + nomes[nomes.length - 1] : nomes[0];
+      cap.innerHTML = `Sem ${lista}, sobrariam <b>${brl(sobra0 + tira)}</b> (+${brl(tira).replace('−', '')}). <button type="button" class="lk mi-cs-volta">Devolver tudo</button>`;
+    };
+    const muda = () => {
+      const N = geo(); de = G; para = N.g; texto(N.tira);
+      if (M().calmo()) { G = para; aplica(G); return; }
+      m.por(0); m.para(1);
+    };
+    const troca = (c) => {
+      c.fora = !c.fora; c.el.classList.toggle('mi-cs-fora', c.fora); c.el.setAttribute('aria-pressed', String(c.fora));
+      M().buzz(c.fora ? 12 : 6);
+      if (c.i && !M().calmo() && c.i.animate) {
+        const r = (cols.indexOf(c) % 2 ? 1 : -1) * 14;
+        if (c.fora) c.i.animate([{ transform: 'none', opacity: 1 }, { transform: `translateY(-10%) rotate(${r / 3}deg)`, opacity: 1, offset: 0.2 }, { transform: `translateY(160%) rotate(${r}deg)`, opacity: 0 }], { duration: 520, easing: 'cubic-bezier(.5,0,.9,.6)', fill: 'forwards' });
+        else c.i.animate([{ transform: 'translateY(-220%)', opacity: 0 }, { transform: 'translateY(6%)', opacity: 1, offset: 0.7 }, { transform: 'none', opacity: 1 }], { duration: 460, easing: 'cubic-bezier(.3,0,.6,1)', fill: 'forwards' });
+      }
+      muda();
+    };
+    cols.forEach((c) => {
+      if (c.k !== 'out') return;
+      c.el.classList.add('mi-cs-sai'); c.el.tabIndex = 0; c.el.setAttribute('role', 'button'); c.el.setAttribute('aria-pressed', 'false');
+      c.el.setAttribute('aria-label', `${c.n}: tirar do mês para ver a sobra sem este gasto`);
+      let segura = 0, segurou = false, x0 = 0, y0 = 0, tipo = '';
+      c.el.addEventListener('pointerdown', (e) => {
+        tipo = e.pointerType || '';
+        if (mouse(e) || e.button > 0) return; segurou = false; x0 = e.clientX; y0 = e.clientY;
+        c.el.classList.add('mi-cs-apertando'); clearTimeout(segura);
+        segura = setTimeout(() => { segurou = true; c.el.classList.remove('mi-cs-apertando'); troca(c); }, 450);
+      });
+      const larga = () => { clearTimeout(segura); c.el.classList.remove('mi-cs-apertando'); };
+      c.el.addEventListener('pointermove', (e) => { if (!mouse(e) && Math.hypot(e.clientX - x0, e.clientY - y0) > 10) larga(); });
+      c.el.addEventListener('pointerup', larga); c.el.addEventListener('pointercancel', larga); c.el.addEventListener('pointerleave', larga);
+      c.el.addEventListener('contextmenu', (e) => { if (segurou) e.preventDefault(); });
+      c.el.addEventListener('click', (e) => { if (segurou) { segurou = false; e.preventDefault(); return; } const t = e.pointerType || tipo; tipo = ''; if (t && t !== 'mouse') return; troca(c); });
+      c.el.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); troca(c); } });
+    });
+    cap.addEventListener('click', (e) => {
+      if (!e.target.closest('.mi-cs-volta')) return; e.preventDefault();
+      cols.forEach((c) => { if (c.fora) { c.fora = false; c.el.classList.remove('mi-cs-fora'); c.el.setAttribute('aria-pressed', 'false'); if (c.i && c.i.getAnimations) c.i.getAnimations().forEach((a) => a.cancel()); } });
+      muda();
+    });
+    texto(0);
+    // entrada: os blocos caem do alto um a um e quicam (com movimento reduzido ficam parados no lugar)
+    if (M().calmo() || !cols[0].i || !cols[0].i.animate) { box.classList.add('mi-cs-pronto'); return; }
+    quandoVisivel(box, () => {
+      box.classList.add('mi-cs-pronto');
+      cols.forEach((c, k) => {
+        if (!c.i) return;
+        c.i.animate([{ transform: 'translateY(-260%)', opacity: 0 }, { transform: 'translateY(0)', opacity: 1, offset: 0.55 }, { transform: 'translateY(-12%)', offset: 0.72 }, { transform: 'translateY(0)', offset: 0.86 }, { transform: 'translateY(-3%)', offset: 0.93 }, { transform: 'none', opacity: 1 }], { duration: 720, delay: k * 90, easing: 'cubic-bezier(.45,0,.55,1)', fill: 'backwards' });
+        if (c.em) c.em.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 260, delay: k * 90 + 420, fill: 'backwards' });
+      });
+      setTimeout(() => M().buzz(4), cols.length * 90 + 400);
+    });
+  }
+
+  // ---------- 15. parcelas que voam para este mês (Parcelas) e onda nos Gastos programados ----------
+  // Parcelas: tocar (ou clicar, ou Enter) no nome de uma compra acende as parcelas dela em onda pelos meses.
+  // "Ver antecipada" faz todas voarem e empilharem no mês atual; o total de cada mês mostra o efeito. Nada é lançado:
+  // "Antecipar de verdade" leva à ação da lista, que continua sendo a única que muda os dados.
+  function parcelasVoam(gr) {
+    if (!uma(gr, 'pa')) return;
+    const N = +gr.dataset.n || 14, ehTela = gr.dataset.tela === '1';
+    const nomes = $$('.pc-nome[data-r]', gr), tots = $$('.pc-tot[data-j]', gr);
+    if (!nomes.length) return;
+    const t0 = tots.map((t) => +t.dataset.v || 0), escreve = (vs) => tots.forEach((t, j) => { t.textContent = vs[j] > 0.005 ? nf0.format(Math.round(vs[j])) : '–'; });
+    const rol = gr.closest('.pc-rol') || gr, cap = capDepois(rol, 'mi-pa-cap');
+    const DICA = 'Toque no nome de uma compra para ver as parcelas dela e simular a antecipação.';
+    cap.textContent = DICA;
+    let sel = -1, voou = false;
+    const celulas = (r) => $$(`.pc-p[data-r="${r}"]`, gr);
+    const pousa = (r, vai) => {
+      const cs = celulas(r).filter((c) => +c.dataset.j > 0), alvo = $('.pc-cab.atual', gr) || $$('.pc-cab', gr)[1];
+      if (!alvo) return;
+      const ax = alvo.getBoundingClientRect(); let k = 0;
+      cs.forEach((c) => {
+        if (c.getAnimations) c.getAnimations().forEach((a) => a.cancel());
+        if (!vai) { c.style.transform = ''; c.classList.remove('mi-pa-voou'); return; }
+        const b = c.getBoundingClientRect(), dx = (ax.left + ax.width / 2) - (b.left + b.width / 2), dy = -Math.min(k, 5) * 3, fim = `translate(${dx.toFixed(1)}px, ${dy}px) scale(.86)`;
+        c.classList.add('mi-pa-voou');
+        if (!M().calmo() && c.animate) {
+          c.animate([{ transform: 'none' }, { transform: `translate(${(dx * 0.55).toFixed(1)}px, ${dy - 26}px) scale(1.08)`, offset: 0.55 }, { transform: fim }], { duration: 520 + k * 40, delay: k * 70, easing: 'cubic-bezier(.3,.6,.4,1)', fill: 'forwards' });
+          setTimeout(() => M().buzz(3), 520 + k * 110);
+        } else c.style.transform = fim;
+        k++;
+      });
+    };
+    const totais = (r, vai) => {
+      if (!vai) { escreve(t0); tots.forEach((t) => t.classList.remove('mi-pa-sobe', 'mi-pa-desce')); return; }
+      const vs = t0.slice(); let soma = 0;
+      celulas(r).forEach((c) => { const j = +c.dataset.j, v = +c.dataset.v || 0; if (j > 0) { vs[j] -= v; soma += v; } });
+      vs[0] += soma; escreve(vs);
+      tots.forEach((t, j) => { t.classList.toggle('mi-pa-sobe', j === 0 && soma > 0.5); t.classList.toggle('mi-pa-desce', j > 0 && vs[j] < t0[j] - 0.5); });
+      return soma;
+    };
+    const legenda = () => {
+      if (sel < 0) { cap.textContent = DICA; return; }
+      const nm = nomes[sel].dataset.nome || '', cs = celulas(sel), fut = cs.filter((c) => +c.dataset.j > 0), soma = fut.reduce((q, c) => q + (+c.dataset.v || 0), 0);
+      const real = ehTela ? ' <button type="button" class="lk mi-pa-real">Antecipar de verdade</button>' : '';
+      if (!fut.length) { cap.innerHTML = `<b>${nm}</b>: só a parcela deste mês ficou.${real}`; return; }
+      if (!voou) cap.innerHTML = `<b>${nm}</b>: ${fut.length} ${fut.length > 1 ? 'parcelas' : 'parcela'} depois deste mês, ${brl(soma)}. <button type="button" class="chip mi-pa-voa">Ver antecipada</button>${real}`;
+      else cap.innerHTML = `Antecipando <b>${nm}</b>, este mês recebe mais <b>${brl(soma)}</b> e os próximos ficam mais leves (sem contar desconto). <button type="button" class="lk mi-pa-volta">Voltar</button>${real}`;
+    };
+    const escolhe = (r) => {
+      if (voou && sel >= 0) { pousa(sel, false); totais(sel, false); voou = false; }
+      gr.classList.remove('mi-pa-onda'); $$('.mi-pa-sel', gr).forEach((e) => e.classList.remove('mi-pa-sel'));
+      nomes.forEach((n) => n.setAttribute('aria-pressed', 'false'));
+      sel = sel === r ? -1 : r;
+      if (sel >= 0) {
+        nomes[sel].classList.add('mi-pa-sel'); nomes[sel].setAttribute('aria-pressed', 'true');
+        celulas(sel).forEach((c) => c.classList.add('mi-pa-sel'));
+        void gr.offsetWidth; gr.classList.add('mi-pa-onda'); M().buzz(6);
+      }
+      legenda();
+    };
+    nomes.forEach((n, r) => {
+      n.tabIndex = 0; n.setAttribute('role', 'button'); n.setAttribute('aria-pressed', 'false'); n.classList.add('mi-pa-n');
+      n.addEventListener('click', (e) => { e.preventDefault(); escolhe(r); });
+      n.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); escolhe(r); } else if (e.key === 'Escape' && sel >= 0) { e.preventDefault(); escolhe(sel); } });
+    });
+    cap.addEventListener('click', (e) => {
+      const b = e.target.closest('button'); if (!b || sel < 0) return; e.preventDefault();
+      if (b.classList.contains('mi-pa-voa')) { voou = true; pousa(sel, true); totais(sel, true); legenda(); }
+      else if (b.classList.contains('mi-pa-volta')) { voou = false; pousa(sel, false); totais(sel, false); legenda(); }
+      else if (b.classList.contains('mi-pa-real')) {
+        const ch = nomes[sel].dataset.ch, q = (k) => document.querySelector(`[${k}="${(window.CSS && CSS.escape) ? CSS.escape(ch) : ch}"]`), alvo = q('data-selp') || q('data-pcel');
+        if (alvo) { try { alvo.scrollIntoView({ block: 'center', behavior: M().calmo() ? 'auto' : 'smooth' }); } catch (er) { /* */ } alvo.click(); }
+      }
+    });
+  }
+  // Gastos programados: passar o mouse num item (ou segurar o nome no toque, ou focar com o teclado) acende os meses dele
+  // em onda e mostra, no Total de cada mês, quanto é desse item.
+  function programadosOnda(gr) {
+    if (!uma(gr, 'pj')) return;
+    const rows = $$('.pj-r', gr), foot = $$('.pj-f > span', gr).slice(1);
+    if (!rows.length || foot.length < 12) return;
+    const base = foot.map((s) => s.innerHTML);
+    let at = null, segura = 0;
+    const acende = (row) => {
+      if (row === at) return; apaga(); at = row; if (!row) return;
+      row.classList.add('mi-pj-on'); gr.classList.add('mi-pj-onda');
+      const cs = $$('.pj-c', row);
+      foot.forEach((s, k) => {
+        const tot = parseFloat(s.dataset.v || '0'), v = cs[k] ? parseFloat(cs[k].dataset.v || '0') : 0;
+        if (!(tot > 0.5)) return;
+        s.classList.add('mi-pj-parte'); s.style.setProperty('--p', Math.min(1, v / tot).toFixed(3));
+      });
+    };
+    const apaga = () => { if (!at) return; at.classList.remove('mi-pj-on'); gr.classList.remove('mi-pj-onda'); foot.forEach((s, k) => { s.classList.remove('mi-pj-parte'); s.style.removeProperty('--p'); s.innerHTML = base[k]; }); at = null; };
+    rows.forEach((row) => {
+      row.addEventListener('pointerenter', (e) => { if (mouse(e)) acende(row); });
+      row.addEventListener('pointerleave', (e) => { if (mouse(e)) apaga(); });
+      const n = $('.pj-n', row); if (!n) return;
+      n.addEventListener('pointerdown', (e) => { if (mouse(e)) return; clearTimeout(segura); segura = setTimeout(() => { acende(row); M().buzz(6); }, 380); });
+      const solta = () => { clearTimeout(segura); };
+      n.addEventListener('pointerup', solta); n.addEventListener('pointercancel', () => { solta(); apaga(); });
+      n.addEventListener('focus', () => acende(row)); n.addEventListener('blur', apaga);
+    });
+    document.addEventListener('pointerdown', (e) => { if (at && !mouse(e) && !e.target.closest('.pj-r')) apaga(); }, { passive: true });
+  }
+
+  // ---------- 16. bolinhas que caem nas faixas (Para onde vai › Natureza › Tamanho dos gastos) ----------
+  // Cada bolinha é uma compra do período; a área é o valor. Elas caem e empilham por faixa de valor ou por grupo, e a
+  // altura da pilha mostra que poucas compras grandes pesam tanto quanto muitas pequenas. Toque (ou passe o mouse) numa
+  // bolinha para ver a compra; setas do teclado andam entre as colunas.
+  function bolinhasFaixas(box) {
+    if (!uma(box, 'bl')) return;
+    const J = json(box, 'j'); if (!J || !J.c || !J.c.length) return;
+    const FX = J.fx, GR = J.gr, H = 250, BASE = 42;
+    const cv = document.createElement('canvas'); cv.className = 'mi-bl-cv'; cv.height = H; cv.setAttribute('role', 'img');
+    cv.setAttribute('aria-label', `Bolinhas: ${J.c.length} compras por faixa de valor`);
+    cv.tabIndex = 0;
+    const barra = document.createElement('div'); barra.className = 'ex-vis mi-bl-modo'; barra.setAttribute('role', 'group'); barra.setAttribute('aria-label', 'Agrupar as bolinhas');
+    barra.innerHTML = '<button type="button" class="ativo" data-m="0" aria-pressed="true">Por tamanho</button><button type="button" data-m="1" aria-pressed="false">Por grupo</button>';
+    const cap = document.createElement('div'); cap.className = 'mi-bl-cap'; cap.setAttribute('aria-live', 'polite');
+    const DICA = `Cada bolinha é uma compra${J.amostra ? ` (${J.c.length} de ${J.n}, as maiores e uma amostra das outras)` : ''}; o tamanho é o valor. Toque numa para ver.`;
+    cap.textContent = DICA;
+    box.append(barra, cv, cap);
+    const g = cv.getContext && cv.getContext('2d'); if (!g) return;
+    const L = J.c.map((x, i) => ({ v: x[0], fx: x[1], gr: x[2], d: x[3], m: x[4], i, x: 0, y: 0, vx: 0, vy: 0, r: 3 }));
+    let W = 340, dpr = 1, modo = 0, sel = null, rodando = false, t = 0, seed = 7;
+    const rn = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+    const nCol = () => (modo ? GR.length : FX.length), col = (b) => (modo ? b.gr : b.fx);
+    const cor = (v) => getComputedStyle(document.documentElement).getPropertyValue(v).trim() || '#2F5D8A';
+    const raios = () => {
+      const Hh = H - BASE - 26, somaV = L.reduce((s, b) => s + b.v, 0) || 1;
+      const maxCol = (n, f) => { const s = new Array(n).fill(0); L.forEach((b) => { s[f(b)] += b.v; }); return Math.max(...s, 1); };
+      const k2 = Math.min(0.5 * W * Hh / (Math.PI * somaV), 0.55 * (W / FX.length) * Hh / (Math.PI * maxCol(FX.length, (b) => b.fx)), 0.55 * (W / GR.length) * Hh / (Math.PI * maxCol(GR.length, (b) => b.gr)));
+      const k = Math.sqrt(Math.max(k2, 0)), rmax = W / Math.max(FX.length, GR.length) / 2 - 3;
+      L.forEach((b) => { b.r = clamp(k * Math.sqrt(b.v), 1.8, rmax); });
+    };
+    const tam = () => { const w = cv.getBoundingClientRect().width || box.clientWidth || 340; if (Math.abs(w - W) > 1 || !cv.width) { W = w; dpr = Math.min(2, root.devicePixelRatio || 1); cv.width = W * dpr; cv.height = H * dpr; raios(); } };
+    const fmt = (v) => (v >= 10000 ? (v / 1000).toFixed(v >= 100000 ? 0 : 1).replace('.', ',') + 'k' : nf0.format(Math.round(v)));
+    const desenha = () => {
+      g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, W, H);
+      const n = nCol(), cw = W / n, sub = cor('--sub'), txt = cor('--txt'), nomes = modo ? GR : FX;
+      g.globalAlpha = 0.14; g.fillStyle = txt; for (let c = 1; c < n; c++) g.fillRect(c * cw - 0.5, 18, 1, H - BASE - 18); g.fillRect(0, H - BASE, W, 1); g.globalAlpha = 1;
+      const cs = ['--cat0', '--cat1', '--cat2', '--cat3', '--cat5', '--cat4'].map(cor);
+      L.forEach((b) => { g.fillStyle = cs[col(b) % cs.length]; g.globalAlpha = sel && sel !== b ? 0.3 : 0.88; g.beginPath(); g.arc(b.x, b.y, b.r, 0, 6.2832); g.fill(); });
+      if (sel) { g.globalAlpha = 1; g.strokeStyle = txt; g.lineWidth = 2; g.beginPath(); g.arc(sel.x, sel.y, sel.r + 2, 0, 6.2832); g.stroke(); }
+      g.globalAlpha = 1; g.textAlign = 'center';
+      for (let c = 0; c < n; c++) {
+        const it = L.filter((b) => col(b) === c), s = it.reduce((a, b) => a + b.v, 0), cx = c * cw + cw / 2;
+        g.font = '600 11px system-ui, sans-serif'; g.fillStyle = sub; g.fillText(String(nomes[c]).slice(0, cw < 70 ? 9 : 18), cx, H - BASE + 15);
+        g.font = '700 12px system-ui, sans-serif'; g.fillStyle = txt; g.fillText(fmt(s), cx, H - BASE + 30);
+        g.font = '600 11px system-ui, sans-serif'; g.fillStyle = sub; g.fillText(it.length + '×', cx, H - 1);
+      }
+    };
+    const solta = () => { const n = nCol(), cw = W / n; L.forEach((b, i) => { const c = col(b); b.x = c * cw + cw / 2 + (rn() - 0.5) * Math.max(0, cw - 2 * b.r); b.y = -20 - i * 6 - rn() * 30; b.vx = 0; b.vy = 0; }); t = 0; };
+    const passo = (dt) => {
+      const n = nCol(), cw = W / n, h = dt / 3, chao = H - BASE;
+      for (let s = 0; s < 3; s++) {
+        L.forEach((b) => {
+          b.vy += 1500 * h; b.vx *= 0.99; b.x += b.vx * h; b.y += b.vy * h;
+          const c = col(b), lo = c * cw + b.r + 1, hi = (c + 1) * cw - b.r - 1;
+          if (b.y > 18) { if (b.x < lo) { b.x = lo; b.vx = Math.abs(b.vx) * 0.3; } if (b.x > hi) { b.x = hi; b.vx = -Math.abs(b.vx) * 0.3; } } else b.x += ((c * cw + cw / 2) - b.x) * 0.08;
+          if (b.y > chao - b.r) { b.y = chao - b.r; b.vy *= -0.2; b.vx *= 0.8; }
+        });
+        for (let i = 0; i < L.length; i++) for (let j = i + 1; j < L.length; j++) {
+          const a = L[i], b = L[j], dx = b.x - a.x, dy = b.y - a.y, d2 = dx * dx + dy * dy, rr = a.r + b.r;
+          if (d2 < rr * rr && d2 > 0.0001) { const d = Math.sqrt(d2), o = (rr - d) / 2, nx = dx / d, ny = dy / d; a.x -= nx * o; a.y -= ny * o; b.x += nx * o; b.y += ny * o; const rv = (b.vx - a.vx) * nx + (b.vy - a.vy) * ny; if (rv < 0) { const im = rv * 0.6; a.vx += nx * im; a.vy += ny * im; b.vx -= nx * im; b.vy -= ny * im; } }
+        }
+      }
+      t += dt;
+    };
+    const quadro = (dt) => { passo(dt); desenha(); const fim = t > 6; if (fim) rodando = false; return fim; };
+    const roda = () => {
+      tam(); solta();
+      if (M().calmo()) { for (let k = 0; k < 360; k++) passo(1 / 60); desenha(); return; }
+      if (!rodando) { rodando = true; M().anima(quadro); }
+    };
+    const legenda = (b) => {
+      if (!b) { cap.textContent = DICA; return; }
+      cap.innerHTML = `<b>${brl2(b.v)}</b> · ${String(b.d).replace(/[<>&]/g, '')} · ${String(b.m || '').split('-').reverse().join('/')} · ${String(modo ? GR[b.gr] : FX[b.fx]).replace(/[<>&]/g, '')}`;
+    };
+    const acha = (e) => { const r = cv.getBoundingClientRect(), x = (e.clientX - r.left) * W / (r.width || W), y = (e.clientY - r.top) * H / (r.height || H); let best = null, bd = 1e9; L.forEach((b) => { const d = Math.hypot(b.x - x, b.y - y) - b.r; if (d < bd) { bd = d; best = b; } }); return bd < 8 ? best : null; };
+    cv.addEventListener('pointermove', (e) => { if (!mouse(e)) return; const b = acha(e); if (b !== sel) { sel = b; legenda(b); if (!rodando) desenha(); } });
+    cv.addEventListener('pointerleave', (e) => { if (mouse(e) && sel) { sel = null; legenda(null); if (!rodando) desenha(); } });
+    cv.addEventListener('click', (e) => { const b = acha(e); sel = b && b !== sel ? b : null; legenda(sel); if (sel) M().buzz(4); if (!rodando) desenha(); });
+    cv.addEventListener('keydown', (e) => {
+      const ord = L.slice().sort((a, b) => col(a) - col(b) || b.v - a.v), k = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key];
+      if (k) { e.preventDefault(); const i = sel ? ord.indexOf(sel) : (k > 0 ? -1 : ord.length); sel = ord[clamp(i + k, 0, ord.length - 1)]; legenda(sel); if (!rodando) desenha(); }
+      else if (e.key === 'Escape') { sel = null; legenda(null); if (!rodando) desenha(); }
+    });
+    barra.addEventListener('click', (e) => {
+      const b = e.target.closest('button[data-m]'); if (!b) return; e.preventDefault();
+      modo = +b.dataset.m; $$('button', barra).forEach((x) => { const on = x === b; x.classList.toggle('ativo', on); x.setAttribute('aria-pressed', String(on)); });
+      cv.setAttribute('aria-label', `Bolinhas: ${J.c.length} compras por ${modo ? 'grupo' : 'faixa de valor'}`);
+      M().buzz(6);
+      if (M().calmo()) { roda(); return; }
+      L.forEach((q) => { q.vy = -380 - Math.random() * 260; q.vx = (Math.random() - 0.5) * 140; }); t = 0;
+      if (!rodando) { rodando = true; M().anima(quadro); }
+    });
+    if (typeof ResizeObserver !== 'undefined') { const ro = new ResizeObserver(() => { const w = cv.getBoundingClientRect().width; if (w && Math.abs(w - W) > 2) roda(); }); ro.observe(cv); }
+    quandoVisivel(cv, roda);
+  }
+
+  // ---------- 18. calendário que vira de lado e abre o dia (Hoje › Gastos por dia e Mapa de calor) ----------
+  // Arrastar o calendário para o lado (dedo ou mouse) vira a página para o mês anterior ou o seguinte, usando o mesmo
+  // seletor de mês do topo; sem seletor, a página volta com elasticidade. No teclado: PageUp e PageDown.
+  // Tocar num dia continua abrindo o detalhe dele: no celular ele sobe numa folha que se fecha puxando para baixo.
+  const calUlt = { mes: '', sel: '', vira: 0, t: 0 };
+  function calendarioVira(cal) {
+    if (!uma(cal, 'cal')) return;
+    const dias = $$('.dia[data-an^="calor:dia:"]', cal); if (!dias.length) return;
+    const chave = (el) => el.dataset.an.slice(10), mes = chave(dias[0]).slice(0, 7), selEl = $('.dia.sel', cal), sel = selEl ? chave(selEl) : '';
+    const botao = (k) => document.querySelector(`.seletor [data-mes="${k}"]`) || document.querySelector(`[data-mes="${k}"]:not([data-mes="0"])`);
+    cal.classList.add('mi-cal');
+    if (!cal.hasAttribute('tabindex')) cal.tabIndex = 0;
+    cal.setAttribute('aria-roledescription', 'calendário: arraste para o lado ou use PageUp e PageDown para trocar o mês');
+    // entrada depois de virar: a página nova chega do lado de onde o dedo puxou
+    if (calUlt.vira && Date.now() - calUlt.t < 1600 && mes !== calUlt.mes && !M().calmo() && cal.animate) {
+      const de = calUlt.vira > 0 ? 70 : -70;
+      cal.animate([{ transform: `perspective(900px) rotateY(${de}deg)`, opacity: 0.2 }, { transform: `perspective(900px) rotateY(${-de * 0.08}deg)`, opacity: 1, offset: 0.7 }, { transform: 'none', opacity: 1 }], { duration: 460, easing: 'cubic-bezier(.2,.8,.2,1)' });
+    }
+    // o dia que acabou de ser escolhido abre: o quadrado pula e o detalhe vira para a frente
+    if (sel && sel !== calUlt.sel && !M().calmo()) {
+      if (selEl.animate) selEl.animate([{ transform: 'scale(1)' }, { transform: 'scale(1.18)', offset: 0.4 }, { transform: 'scale(1)' }], { duration: 360, easing: 'cubic-bezier(.3,1.4,.5,1)' });
+      const lado = cal.closest('.cl-w') && $('.cl-b', cal.closest('.cl-w'));
+      if (lado && lado.animate) lado.animate([{ transform: 'perspective(900px) rotateY(-80deg)', transformOrigin: 'left center', opacity: 0 }, { transform: 'none', transformOrigin: 'left center', opacity: 1 }], { duration: 420, easing: 'cubic-bezier(.2,.8,.2,1)' });
+    }
+    calUlt.mes = mes; calUlt.sel = sel; calUlt.vira = 0;
+    const vira = (dir) => {
+      const b = botao(dir > 0 ? 1 : -1);
+      if (!b) { elastico(dir); return; }
+      calUlt.vira = dir; calUlt.t = Date.now(); M().buzz(8);
+      if (M().calmo() || !cal.animate) { b.click(); return; }
+      const a = cal.animate([{ transform: cal.style.transform || 'none' }, { transform: `perspective(900px) rotateY(${dir > 0 ? -88 : 88}deg)`, opacity: 0.2 }], { duration: 200, easing: 'ease-in', fill: 'forwards' });
+      let ja = false; const vai = () => { if (ja) return; ja = true; b.click(); };
+      a.onfinish = vai; setTimeout(vai, 260);
+    };
+    const elastico = (dir) => {
+      M().buzz([4, 30, 4]);
+      if (M().calmo() || !cal.animate) { cal.style.transform = ''; return; }
+      const d = dir > 0 ? -1 : 1, de = cal.style.transform || 'none'; cal.style.transform = '';
+      cal.animate([{ transform: de }, { transform: `translateX(${d * 18}px) perspective(900px) rotateY(${-d * 10}deg)` }, { transform: `translateX(${-d * 6}px)` }, { transform: 'none' }], { duration: 520, easing: 'cubic-bezier(.3,1.3,.5,1)' });
+    };
+    let x0 = 0, y0 = 0, arr = false, foi = false, id = null;
+    cal.addEventListener('pointerdown', (e) => { if (e.button > 0) return; x0 = e.clientX; y0 = e.clientY; arr = false; foi = false; id = e.pointerId; });
+    cal.addEventListener('pointermove', (e) => {
+      if (id !== e.pointerId || (mouse(e) && !e.buttons)) return;
+      const dx = e.clientX - x0, dy = e.clientY - y0;
+      if (!arr) { if (Math.abs(dx) > 14 && Math.abs(dx) > Math.abs(dy) * 1.4) { arr = true; foi = true; try { cal.setPointerCapture(e.pointerId); } catch (er) { /* */ } cal.classList.add('mi-cal-arr'); } else return; }
+      const w = cal.clientWidth || 320, f = clamp(dx / w, -1, 1);
+      if (!M().calmo()) cal.style.transform = `translateX(${(dx * 0.25).toFixed(1)}px) perspective(900px) rotateY(${(f * 55).toFixed(1)}deg)`;
+    });
+    const fim = (e) => {
+      if (id !== e.pointerId) return; id = null;
+      if (!arr) return; arr = false; cal.classList.remove('mi-cal-arr');
+      const dx = e.clientX - x0, w = cal.clientWidth || 320;
+      if (Math.abs(dx) > w * 0.22) vira(dx < 0 ? 1 : -1); else elastico(dx < 0 ? 1 : -1);
+      setTimeout(() => { foi = false; }, 350);
+    };
+    cal.addEventListener('pointerup', fim); cal.addEventListener('pointercancel', fim);
+    cal.addEventListener('click', (e) => { if (foi) { foi = false; e.stopPropagation(); e.preventDefault(); } }, true);
+    cal.addEventListener('keydown', (e) => { if (e.key === 'PageDown') { e.preventDefault(); vira(1); } else if (e.key === 'PageUp') { e.preventDefault(); vira(-1); } });
+  }
+  // folha do dia (celular): o detalhe que aparece embaixo do calendário sobe como uma folha; puxar para baixo, tocar
+  // fora ou Esc fecha (o mesmo que tocar de novo no dia)
+  function folhaDia(el) {
+    if (!uma(el, 'fo')) return;
+    const w = el.closest('.cl-w'), selEl = w && $('.dia.sel', w); if (!selEl) return;
+    const fundo = document.createElement('div'); fundo.className = 'mi-folha-fundo';
+    // a folha vai para o fim do body (um pai com transform prenderia o position: fixed) e some quando a tela redesenha
+    const lugar = document.createComment('folha do dia'); el.before(lugar);
+    const tira = () => { clearInterval(vigia); fundo.remove(); el.remove(); lugar.remove(); };
+    const vigia = setInterval(() => { if (!selEl.isConnected) tira(); }, 400);
+    const fecha = () => { const ok = selEl.isConnected; tira(); if (ok) selEl.click(); };
+    document.body.append(fundo, el); el.classList.add('mi-folha'); el.setAttribute('role', 'dialog'); el.setAttribute('aria-label', 'Compras do dia');
+    const al = document.createElement('button'); al.type = 'button'; al.className = 'mi-folha-al'; al.setAttribute('aria-label', 'Fechar o dia'); el.prepend(al);
+    al.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); fecha(); });
+    fundo.addEventListener('click', (e) => { e.preventDefault(); fecha(); });
+    if (!M().calmo() && el.animate) { el.animate([{ transform: 'translateY(100%)' }, { transform: 'none' }], { duration: 320, easing: 'cubic-bezier(.2,.8,.2,1)' }); fundo.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 240 }); }
+    const esc = (e) => { if (e.key === 'Escape' && el.isConnected) { e.preventDefault(); fecha(); } if (!el.isConnected) document.removeEventListener('keydown', esc); };
+    document.addEventListener('keydown', esc);
+    let y0 = 0, dy = 0, id = null;
+    el.addEventListener('pointerdown', (e) => { if (el.scrollTop > 0 || e.button > 0) return; y0 = e.clientY; dy = 0; id = e.pointerId; });
+    el.addEventListener('pointermove', (e) => { if (id !== e.pointerId) return; dy = Math.max(0, e.clientY - y0); if (dy > 6) { el.style.transition = 'none'; el.style.transform = `translateY(${dy}px)`; fundo.style.opacity = String(clamp(1 - dy / 300, 0, 1)); } });
+    const solta = (e) => {
+      if (id !== e.pointerId) return; id = null;
+      if (dy > 90) { M().buzz(6); el.style.transition = 'transform .18s ease-in'; el.style.transform = 'translateY(110%)'; setTimeout(fecha, 170); }
+      else { el.style.transition = 'transform .3s cubic-bezier(.3,1.3,.5,1)'; el.style.transform = ''; fundo.style.opacity = ''; }
+    };
+    el.addEventListener('pointerup', solta); el.addEventListener('pointercancel', solta);
+    try { al.focus({ preventScroll: true }); } catch (er) { /* */ }
+  }
+
+  // ---------- 12. leque de cenários que cai como chuva (Monte Carlo da Liberdade e do Consolidado) ----------
+  // Os cenários saem de hoje um a um, como riscos de chuva, e depois o leque (faixa de 80% e a mediana) aparece por cima.
+  // O contador mostra quantos já terminaram chegando na meta. "Rodar de novo" repete.
+  function chuvaMc(sv) {
+    if (!uma(sv, 'mc')) return;
+    const cs = $$('.mc-c', sv); if (!cs.length) return;
+    const lq = $$('.mc-lq', sv), N = cs.length, ano = sv.dataset.ano || '';
+    const cap = capDepois(sv, 'mi-mc-cap');
+    const fim = () => { const ok = cs.filter((c) => c.classList.contains('ok')).length; cap.innerHTML = `<b>${ok} de ${N}</b> cenários chegam na meta${ano ? ' até ' + ano : ''}. <button type="button" class="lk mi-mc-rodar">Rodar de novo</button>`; };
+    let tm = [];
+    const roda = () => {
+      tm.forEach(clearTimeout); tm = [];
+      if (M().calmo()) { cs.forEach((c) => { c.style.opacity = ''; c.style.strokeDasharray = ''; c.style.strokeDashoffset = ''; }); lq.forEach((l) => { l.style.opacity = ''; }); fim(); return; }
+      sv.classList.add('mi-mc-rodando');
+      lq.forEach((l) => { l.style.transition = 'none'; l.style.opacity = '0'; });
+      let ok = 0;
+      cs.forEach((c, k) => {
+        let len = 600; try { len = c.getTotalLength ? c.getTotalLength() || 600 : 600; } catch (e) { /* */ }
+        c.style.transition = 'none'; c.style.opacity = '0'; c.style.strokeDasharray = len; c.style.strokeDashoffset = len;
+        tm.push(setTimeout(() => {
+          c.style.transition = 'stroke-dashoffset .55s cubic-bezier(.4,.1,.6,1), opacity .2s'; c.style.opacity = ''; c.style.strokeDashoffset = '0';
+          if (c.classList.contains('ok')) ok++;
+          cap.innerHTML = `Sorteando: <b>${ok} de ${k + 1}</b> chegam na meta`;
+          if (k % 10 === 9) M().buzz(2);
+        }, 40 + k * 22));
+      });
+      tm.push(setTimeout(() => {
+        sv.classList.remove('mi-mc-rodando');
+        lq.forEach((l, i) => { l.style.transition = `opacity .6s ${i * 120}ms`; l.style.opacity = ''; });
+        cs.forEach((c) => { c.style.strokeDasharray = ''; c.style.strokeDashoffset = ''; });
+        fim(); M().buzz([6, 30, 12]);
+      }, 40 + N * 22 + 600));
+    };
+    cap.addEventListener('click', (ev) => { if (ev.target.closest('.mi-mc-rodar')) { ev.preventDefault(); ev.stopPropagation(); roda(); } });
+    fim();
+    quandoVisivel(sv, roda);
+  }
+
   function liga(raiz, C) {
     if (!root.Micro || !raiz) return;
     const E = C && C.E;
@@ -269,7 +857,24 @@
     $$('[data-mi="hj"]', raiz).forEach((el) => diasHoje(el, C));
     $$('[data-mi="lb"]', raiz).forEach(anelLiberdade);
     $$('[data-mi="seg"]', raiz).forEach((el) => anelPedacos(el, C));
+    $$('[data-mi="bi"]', raiz).forEach(barrasInclinam);
+    $$('[data-mi="pc"]', raiz).forEach(puxaCurva);
+    $$('[data-mi="mc"]', raiz).forEach(chuvaMc);
+    $$('[data-mi="pr"]', raiz).forEach(previsaoRastro);
+    $$('[data-mi="cs"]', raiz).forEach(cascataBlocos);
+    $$('[data-mi="pa"]', raiz).forEach(parcelasVoam);
+    $$('[data-mi="pj"]', raiz).forEach(programadosOnda);
+    $$('[data-mi="bl"]', raiz).forEach(bolinhasFaixas);
+    $$('.cal7', raiz).forEach(calendarioVira);
+    $$('.cl-abaixo', raiz).forEach(folhaDia);
     if (E) moedaCx(raiz, E);
+    // gráficos que as telas desenham depois do render (medidos na largura real): liga quando aparecem
+    if (!raiz._miObs && typeof MutationObserver !== 'undefined') {
+      let pend = 0;
+      raiz._miObs = new MutationObserver(() => { if (pend) return; pend = setTimeout(() => { pend = 0; try { liga(raiz, raiz._miC); } catch (e) { /* */ } }, 60); });
+      raiz._miObs.observe(raiz, { childList: true, subtree: true });
+    }
+    raiz._miC = C;
   }
 
   const api = { liga, ESC };
