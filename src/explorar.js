@@ -242,7 +242,7 @@
   // ====================================================================== RISCO × RETORNO (SVG medido)
   function riscoHtml(C) {
     const cr = C.E.dados.carteira && C.E.dados.carteira.correlacao;
-    if (!cr || !cr.volCls) return vazio(C, 'Risco × retorno', 'Falta calcular a Correlação: abra Análises > Correlação e use "Atualizar cotações".', ['corr', 'Abrir a Correlação']);
+    if (!cr || !cr.volCls) return vazio(C, 'Risco × retorno', 'Falta calcular a Correlação: abra Futuro › Risco e use "Atualizar cotações".', ['corr', 'Abrir a Correlação']);
     return `<div class="ex-cab"><div><h2>Risco × retorno ${info(C, 'Cada bolha é uma classe da carteira: quanto mais para a direita, mais ela oscila; quanto mais alto, mais rendeu ao ano (em R$, preço sem dividendos). O tamanho é o peso na carteira. Idealmente: alto e à esquerda.')}</h2><div class="sub">${C.esc(cr.periodo || '')} · tamanho = peso na carteira</div></div></div><div class="ex-graf" data-ex="risco"></div>`;
   }
   function riscoSvg(C, alvo) {

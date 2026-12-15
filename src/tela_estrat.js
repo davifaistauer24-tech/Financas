@@ -1,4 +1,4 @@
-// Tela Estratificação (só os gráficos) e, desde a v0.62, a tela Grupos e regras (Sem grupo, Regras, Explorar, Palavras do carro), em Mais › Análises.
+// Tela Estratificação (só os gráficos) e, desde a v0.62, a tela Grupos e regras (Sem grupo, Regras, Explorar, Palavras do carro), no menu do topo (v0.78).
 // Contexto C do app.js: { E, $, esc, brl, pct, MESES, nomeMes, mesCurto, dataBR, mudou, render }.
 (function (root) {
   'use strict';

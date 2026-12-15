@@ -206,7 +206,7 @@ test('barra "voltar" opaca e trilho do Plano do mês sem largura toda', () => {
   assert.ok(r, 'regra com-voltar');
   assert.match(r[1], /background-color: var\(--fundo\)/); assert.match(r[1], /backdrop-filter: none/); assert.match(r[1], /mask-image: none/);
   assert.match(css, /\.vr-pb \{[^}]*background: transparent/);
-  assert.match(fs.readFileSync(path.join(__dirname, '..', 'src', 'app.js'), 'utf8'), /topo\$\{raiz \? '' : ' com-voltar'\}/);
+  assert.match(fs.readFileSync(path.join(__dirname, '..', 'src', 'app.js'), 'utf8'), /topo\$\{raiz \|\| comAbas \? '' : ' com-voltar'\}/);
 });
 
 // ---------- tipografia ----------

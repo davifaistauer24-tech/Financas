@@ -1,12 +1,15 @@
 // Ícone e cor de caixinhas e assinaturas (porte de ModuloIconesCx e ModuloIconesAss): mesma escolha automática por
 // palavras do nome, paleta fixa de 8 cores e escolha manual (caixinha.icone/cor; assinatura.categoria/cor).
-// O desenho dos ícones (hoje emoji) muda no redesenho; as chaves e cores são as da planilha.
+// Desenho: ícones de traço do icones_svg.js (v0.78); as chaves e cores são as da planilha.
 (function (root) {
   'use strict';
   const PALETA = [['Azul', '#2F6FD0'], ['Rosa', '#C93A64'], ['Roxo', '#6A4CB8'], ['Verde', '#2E8B57'], ['Laranja', '#C77C12'], ['Vermelho', '#C0392B'], ['Turquesa', '#1C8C93'], ['Ardósia', '#4B6170']];
   const ICONES = { casa: ['🏠', 'Casa'], carro: ['🚗', 'Carro'], aviao: ['✈️', 'Viagem'], sol: ['☀️', 'Praia / verão'], globo: ['🌎', 'Mundo'], escudo: ['🛡️', 'Proteção / emergência'], coracao: ['❤️', 'Coração / casal'], familia: ['👨‍👩‍👧', 'Família'],
     pessoas: ['👥', 'Pessoas / amigos'], saude: ['🩺', 'Saúde'], estudo: ['📚', 'Estudo'], trabalho: ['💼', 'Trabalho'], celular: ['📱', 'Celular / eletrônicos'], jogo: ['🎮', 'Jogos / lazer'], camera: ['📷', 'Fotos'], musica: ['🎵', 'Música / shows'],
     cafe: ['☕', 'Café / saídas'], carrinho: ['🛒', 'Compras'], loja: ['🏬', 'Loja'], etiqueta: ['🏷️', 'Presentes'], banco: ['🏦', 'Banco / guardar'], cartao: ['💳', 'Cartão'], raio: ['⚡', 'Turbo'], bandeira: ['🚩', 'Meta'] };
+  // v0.78 · ícones de traço (icones_svg.js) no lugar dos emojis; o emoji fica só nas listas de escolha (select não mostra SVG)
+  const SV = () => root.IconesSvg || (typeof require === 'function' ? require('./icones_svg.js') : null);
+  const desenho = (n) => { const I = SV(); return I && I.IC[n] ? I.svg(n, 'ic ic-vi') : ''; };
   const semAc = (s) => String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
   const cor = (n) => PALETA[(n >= 1 && n <= 8 ? n : 8) - 1][1];
   function corDoNome(nome) { let s = 0; for (let k = 1; k <= nome.length; k++) s = (s + nome.charCodeAt(k - 1) * k) % 9973; return (s % 8) + 1; }
@@ -25,7 +28,8 @@
     }
     if (cx.icone && ICONES[cx.icone]) chave = cx.icone;
     if (cx.cor >= 1 && cx.cor <= 8) n = cx.cor;
-    return { chave, icone: ICONES[chave][0], nomeIcone: ICONES[chave][1], nCor: n, cor: cor(n) };
+    const I = SV(), nomeSvg = I ? I.PARA_EMOJI[chave] : '';
+    return { chave, icone: ICONES[chave][0], nomeIcone: ICONES[chave][1], nCor: n, cor: cor(n), svg: desenho(nomeSvg) || ICONES[chave][0], nomeSvg };
   }
   const CAT = { 'Vídeo': ['🎬', 2], 'Música': ['🎵', 7], Academia: ['🏋️', 5], Nuvem: ['☁️', 1], Trabalho: ['💼', 8], IA: ['🤖', 3], Jogos: ['🎮', 4], Leitura: ['📖', 6], 'Internet e celular': ['📶', 1], Seguro: ['🛡️', 8], Comida: ['🍔', 5], Compras: ['🛍️', 1], Transporte: ['🚌', 8], Estudo: ['🎓', 4], 'Saúde': ['🩺', 6] };
   const BASE = ('netflix=Vídeo;prime video=Vídeo;disney=Vídeo;hbo=Vídeo; max =Vídeo;globoplay=Vídeo;paramount=Vídeo;apple tv=Vídeo;star+=Vídeo;crunchyroll=Vídeo;youtube=Vídeo;mubi=Vídeo;telecine=Vídeo;pluto=Vídeo;claro tv=Vídeo;sky=Vídeo;dazn=Vídeo;premiere=Vídeo;' +
@@ -44,7 +48,8 @@
     if (cat) { ic = CAT[cat][0]; n = CAT[cat][1]; } else cat = 'Assinatura';
     if (a && a.categoria) { cat = a.categoria; const c = CAT[cat]; ic = c ? c[0] : '🏷️'; n = c ? c[1] : 8; }
     if (a && a.cor >= 1 && a.cor <= 8) n = a.cor;
-    return { categoria: cat, icone: ic, nCor: n, cor: cor(n) };
+    const I = SV(), nomeSvg = I ? (I.PARA_CAT[cat] || 'etiqueta') : '';
+    return { categoria: cat, icone: ic, nCor: n, cor: cor(n), svg: desenho(nomeSvg) || ic, nomeSvg };
   }
   const CATEGORIAS = Object.keys(CAT).concat(['Assinatura']);
   const api = { caixinha, assinatura, PALETA, ICONES, CATEGORIAS, cor };

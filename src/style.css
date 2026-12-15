@@ -2032,3 +2032,43 @@ nav.abas .nb { position: absolute; top: -2px; right: 8px; min-width: 17px; heigh
 .pc-nome b, .pj-nome, .ex-nome, .tm-n, .cl-g span, .cx-n b, .ap-nm b, .lista .item .d div:first-child, .ct-item .ds {
   white-space: normal; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; min-width: 0; }
 .legenda span { max-width: 100%; }
+
+/* ---------- v0.78 · quatro abas, menu do topo, barra com gota e leque, ícones de traço ---------- */
+nav.abas .bb-g { position: absolute; left: 0; top: 2px; width: 6px; height: 6px; border-radius: 3px; background: var(--acento); pointer-events: none; transition: opacity var(--rapido); will-change: transform; }
+nav.abas button.ativo .ic svg { fill: color-mix(in srgb, var(--acento) 16%, transparent); }
+nav.abas button.novo .ic svg { transform-origin: 50% 50%; }
+nav.abas .leque { position: absolute; left: 50%; bottom: calc(var(--nav-h) + env(safe-area-inset-bottom) + 34px); width: 0; height: 0; z-index: 31; pointer-events: none; }
+nav.abas .leque button { position: absolute; left: 0; bottom: -32px; width: 68px; height: 64px; border: 0; border-radius: var(--r-l); background: var(--card); color: var(--acento); display: grid; place-items: center; align-content: center; gap: 3px;
+  font-size: var(--fs-xs); font-weight: 800; opacity: 0; pointer-events: none; box-shadow: var(--sombra-alta), 0 0 0 1px var(--fio); transform: translate(-50%, 0) scale(.3); }
+nav.abas .leque button svg { width: 22px; height: 22px; }
+nav.abas .leque button span { color: var(--txt); }
+nav.abas.leque-on::before { content: ''; position: fixed; inset: 0 0 calc(var(--nav-h) + env(safe-area-inset-bottom)) 0; background: color-mix(in srgb, var(--bg) 55%, transparent); backdrop-filter: blur(2px); -webkit-backdrop-filter: blur(2px); z-index: -1; }
+/* abas internas de Extrato, Planejar e Futuro */
+.abas-int { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; margin: -4px -2px 12px; padding: 2px; }
+.abas-int::-webkit-scrollbar { display: none; }
+.abas-int button { flex: none; display: inline-flex; align-items: center; gap: 6px; min-height: 36px; padding: 0 13px 0 10px; border: 0; border-radius: 999px; background: var(--card); color: var(--sub);
+  font: inherit; font-size: var(--fs-s); font-weight: 650; cursor: pointer; box-shadow: 0 0 0 1px var(--fio); transition: background var(--rapido), color var(--rapido); }
+.abas-int button svg { width: 17px; height: 17px; }
+.abas-int button:hover { color: var(--txt); }
+.abas-int button.ativo { background: var(--tinta-forte); color: var(--txt); box-shadow: 0 0 0 1px color-mix(in srgb, var(--acento) 35%, transparent); }
+.abas-int button.ativo svg { color: var(--acento); }
+/* menu do topo */
+.menu-bt { position: relative; }
+.menu-bt .nb { position: absolute; top: -3px; right: -3px; min-width: 18px; height: 18px; padding: 0 4px; border-radius: 999px; background: var(--aviso); color: var(--sobre-aviso); font: 800 12px/18px system-ui, sans-serif; font-style: normal; text-align: center; box-shadow: 0 0 0 2px var(--bg); }
+.pop-menu { width: min(300px, calc(100vw - 20px)); padding: 6px; background: var(--card); color: var(--txt); box-shadow: var(--sombra-alta), 0 0 0 1px var(--fio); }
+.pop-menu .mt-it { width: 100%; display: grid; grid-template-columns: 38px minmax(0, 1fr) auto; gap: 11px; align-items: center; text-align: left; border: 0; background: none; padding: 9px 8px; border-radius: var(--r-m); cursor: pointer; color: inherit; font: inherit; }
+.pop-menu .mt-it:hover, .pop-menu .mt-it:focus-visible { background: var(--campo); }
+.pop-menu .hi-ic { width: 38px; height: 38px; border-radius: var(--r-m); display: grid; place-items: center; background: var(--tinta); color: var(--acento); }
+.pop-menu .hi-ic svg { width: 19px; height: 19px; }
+.pop-menu .hi-t { font-weight: 700; display: block; } .pop-menu .hi-s { font-size: var(--fs-xs); color: var(--sub); display: block; }
+.pop-menu .mt-n { font-style: normal; font-weight: 800; font-size: var(--fs-xs); min-width: 22px; height: 22px; padding: 0 7px; border-radius: 999px; display: grid; place-items: center; background: var(--tinta-forte); }
+.pop-menu .mt-n.ruim { background: var(--aviso); color: var(--sobre-aviso); }
+.pop-menu .mt-sync { display: flex; align-items: center; gap: 7px; padding: 9px 10px 5px; margin-top: 4px; border-top: 1px solid var(--fio); font-size: var(--fs-xs); color: var(--sub); }
+.pop-menu .mt-sync i { width: 7px; height: 7px; border-radius: 50%; background: var(--bom); } .pop-menu .mt-sync i.off { background: var(--sub); }
+/* atalho do Ritmo para a Previsão do mês */
+.rt-prev { display: inline-flex; align-items: center; gap: 5px; margin-left: 8px; min-height: 30px; padding: 0 10px; border: 0; border-radius: 999px; background: var(--tinta); color: var(--acento); font: inherit; font-size: var(--fs-xs); font-weight: 750; cursor: pointer; flex: none; }
+.rt-prev svg { width: 14px; height: 14px; }
+/* ícones de traço no lugar dos emojis (caixinhas, assinaturas, aportes) */
+.as-ic svg, .cx-ic svg, .ap-ic svg { width: 58%; height: 58%; color: var(--cor, var(--acento)); }
+svg.ic-in { width: 1.05em; height: 1.05em; vertical-align: -.15em; }
+@media (prefers-reduced-motion: reduce) { nav.abas .bb-g { transition: none; } }

@@ -464,27 +464,43 @@
     casa: sv('<path d="M4 20V10l8-6 8 6v10z"/><path d="M9 20v-6h6v6"/>'),
     sino: sv('<path d="M6 16V11a6 6 0 1 1 12 0v5l1.5 2h-15z"/><path d="M10 20a2 2 0 0 0 4 0"/>'),
     nuvem: sv('<path d="M7 18a4.5 4.5 0 1 1 .8-8.9A6 6 0 0 1 19 11a3.5 3.5 0 0 1-.5 7z"/>'),
+    menu: sv('<path d="M4 7h16M4 12h16M4 17h10"/>'),
+    entrada: sv('<path d="M12 3v10M8 9l4 4 4-4"/><path d="M4 14v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4"/>'),
+    gasto: sv('<rect x="3" y="6" width="18" height="12" rx="2"/><circle cx="12" cy="12" r="2.6"/><path d="M6.5 9v.01M17.5 15v.01"/>'),
   };
-  // Seções do app (o que fica onde). Telas fora daqui = de configuração.
+  // Seções do app (v0.78): quatro abas por tempo (Hoje, Extrato, Planejar, Futuro) e o menu do topo.
+  // Nenhuma tela saiu: as antigas Análises e Mais viraram abas internas (a faixa de chips no topo de cada seção).
   const SECOES = [
-    { k: 'hoje', t: 'Hoje', raiz: 'painel', telas: ['painel', 'inicio'] },
-    { k: 'extrato', t: 'Extrato', raiz: 'lancamentos', telas: ['lancamentos'] },
-    { k: 'planejar', t: 'Planejar', raiz: 'planejar', telas: ['planejar', 'plano', 'cartoes', 'caixinhas', 'virada', 'assin', 'parcelas', 'planej', 'acertos', 'desejos'] },
-    { k: 'patrimonio', t: 'Patrimônio', raiz: 'patrimonio', telas: ['patrimonio', 'carteira', 'aporte', 'corr', 'saude', 'liberdade'] },
-    { k: 'analises', t: 'Análises', raiz: 'analises', telas: ['analises', 'mensal', 'calor', 'estrat', 'regras', 'prev', 'proj', 'cv'] },
+    { k: 'hoje', t: 'Hoje', raiz: 'painel', telas: ['painel', 'inicio', 'prev'] },
+    { k: 'extrato', t: 'Extrato', raiz: 'lancamentos', telas: ['lancamentos', 'mensal', 'calor', 'estrat', 'fluxo', 'cv', 'acertos'] },
+    { k: 'planejar', t: 'Planejar', raiz: 'planejar', telas: ['planejar', 'plano', 'cartoes', 'caixinhas', 'assin', 'parcelas', 'planej', 'desejos', 'virada'] },
+    { k: 'futuro', t: 'Futuro', raiz: 'patrimonio', telas: ['patrimonio', 'carteira', 'aporte', 'corr', 'saude', 'liberdade', 'proj'] },
   ];
-  const RAIZES = ['painel', 'lancamentos', 'planejar', 'patrimonio', 'analises', 'mais', 'config'];
-  const TITULOS = { painel: 'Hoje', lancamentos: 'Extrato', planejar: 'Planejar', patrimonio: 'Patrimônio', analises: 'Análises', mais: 'Mais', config: 'Configurações',
+  // abas internas de cada seção: [tela, nome curto, ícone]
+  const ABAS_INT = {
+    extrato: [['lancamentos', 'Lista', 'extrato'], ['mensal', 'Meses', 'tabela'], ['calor', 'Calor', 'calor'], ['estrat', 'Para onde vai', 'camadas'], ['fluxo', 'Fluxo', 'fluxo'], ['cv', 'Custo de vida', 'casa'], ['acertos', 'Pessoas', 'pessoas']],
+    planejar: [['planejar', 'Resumo', 'planejar'], ['plano', 'Orçamento', 'alvo'], ['cartoes', 'Cartões', 'cartao'], ['caixinhas', 'Caixinhas', 'cx'], ['assin', 'Assinaturas', 'repetir'], ['parcelas', 'Parcelas', 'cartao'], ['planej', 'Programados', 'cal'], ['desejos', 'Desejos', 'estrela'], ['virada', 'Virada', 'virada']],
+    futuro: [['patrimonio', 'Resumo', 'patrimonio'], ['carteira', 'Carteira', 'pizza'], ['aporte', 'Aporte', 'moeda'], ['corr', 'Risco', 'rede'], ['saude', 'Saúde', 'coracao'], ['liberdade', 'Liberdade', 'voo'], ['proj', '12 meses', 'futuro']],
+  };
+  const MENU_TELAS = ['inicio', 'regras', 'quadro', 'config'];   // abrem pelo menu do topo (e pela lateral no computador)
+  const ANTIGAS = { mais: 'painel', analises: 'mensal' };          // endereços de antes da v0.78
+  const RAIZES = ['painel', 'lancamentos', 'planejar', 'patrimonio', 'config'];
+  const TITULOS = { painel: 'Hoje', lancamentos: 'Extrato', planejar: 'Planejar', patrimonio: 'Futuro', config: 'Configurações',
     plano: 'Orçamento do mês', cartoes: 'Cartões e conta', caixinhas: 'Caixinhas', virada: 'Virada do mês', assin: 'Assinaturas', parcelas: 'Parcelas', planej: 'Gastos programados', acertos: 'Acertos', desejos: 'Desejos',
     carteira: 'Carteira', aporte: 'Aporte do mês', corr: 'Correlação', saude: 'Saúde financeira', liberdade: 'Liberdade financeira',
     mensal: 'Painel mensal', fluxo: 'Fluxo do dinheiro', calor: 'Mapa de calor', estrat: 'Para onde vai o dinheiro', regras: 'Grupos e regras', prev: 'Previsão do mês', proj: 'Projeção de 12 meses', cv: 'Custo de vida', inicio: 'Pendências', quadro: 'Quadro' };
-  const secaoDe = (a) => { const s = SECOES.find((x) => x.telas.includes(a)); return s ? s.k : 'mais'; };
+  const secaoDe = (a) => { const s = SECOES.find((x) => x.telas.includes(a)); return s ? s.k : 'menu'; };
+  // tela que é uma aba interna (ou a raiz) de Extrato, Planejar ou Futuro: o topo mostra o nome da seção e a faixa de abas
+  const abaInt = (a) => { const s = secaoDe(a); return !!(ABAS_INT[s] && ABAS_INT[s].some((x) => x[0] === a)); };
+  function faixaAbas(a) {
+    const L = ABAS_INT[secaoDe(a)]; if (!L) return '';
+    return `<nav class="abas-int seg-graf" aria-label="Partes de ${esc(TITULOS[(SECOES.find((x) => x.k === secaoDe(a)) || {}).raiz] || '')}">${L.map(([t, nome, ic]) => `<button data-ir="${t}" class="${t === a ? 'ativo' : ''}"${t === a ? ' aria-current="page"' : ''}>${ICN[ic] || ''}<span>${esc(nome)}</span></button>`).join('')}</nav>`;
+  }
   const SEM_TITULO = ['cartoes', 'caixinhas', 'virada', 'mensal', 'assin', 'parcelas', 'quadro'];   // telas que não escrevem o próprio título
   const ehCel = () => window.matchMedia('(max-width: 999px)').matches;
   function voltarPara() {
     const s = secaoDe(E.aba);
-    if (E.aba === 'config' || E.aba === 'quadro') return ehCel() ? 'mais' : 'painel';
-    if ((s === 'patrimonio' || s === 'analises') && ehCel()) return 'mais';
+    if (s === 'menu') return 'painel';
     if (s === 'hoje') return 'painel';
     return (SECOES.find((x) => x.k === s) || {}).raiz || 'painel';
   }
@@ -529,30 +545,23 @@
     const ass = () => seguro(() => { const V = Auto.visaoMes(D, mh, E.hoje); return { v: brl(V.total), s: V.nAtivas + ' ativas · cobranças do mês' }; }, { v: '', s: '' });
     const par = () => seguro(() => { const S = R.cartoes || Cartoes.carregar(D, E.hoje); if (!S) return { v: '', s: 'compras parceladas' }; const n = Cartoes.parcelas(S).length, f = Cartoes.faltaParcelas(S); return { v: f >= 0.5 ? brl(f) : '', s: n ? n + (n === 1 ? ' compra · falta pagar' : ' compras · falta pagar') : 'nenhuma em andamento' }; }, { v: '', s: 'compras parceladas' });
     const pla = () => seguro(() => { const n = Auto.lista(D).filter((x) => x.ativo).length; return { v: n ? String(n) : '', s: 'dentista, IPVA, presentes, viagens' }; }, { v: '', s: '' });
-    const ac = () => seguro(() => { const r = Acertos.aberto(D, 'Me devem').valor, p = Acertos.aberto(D, 'Eu devo').valor; return { v: r >= 0.5 ? brl(r) : p >= 0.5 ? '−' + brl(p).replace('R$', 'R$') : '', s: r >= 0.5 ? 'a receber' + (p >= 0.5 ? ' · ' + brl(p) + ' a pagar' : '') : p >= 0.5 ? 'a pagar' : 'quem te deve, quem você deve' }; }, { v: '', s: '' });
     const des = () => seguro(() => { const n = (D.desejos || []).filter((x) => !String(x.decisao || '').trim()).length; return { v: n ? String(n) : '', s: 'espera antes de comprar' }; }, { v: '', s: '' });
     const car = () => seguro(() => { const K = Carteira.calcular(D); return K.ok ? { v: brl(K.total), s: K.nAtivos + ' ativos em ' + K.classes.length + ' classes' } : { v: '', s: 'nenhum ativo ainda' }; }, { v: '', s: '' });
     const sau = () => seguro(() => { const S = Saude.calcular(D, R, E.hoje); return { v: '', s: S.resumo || 'reserva, parcelas, carteira × CDI', ruim: S.alerta }; }, { v: '', s: 'reserva, parcelas, carteira × CDI' });
     const lib = () => seguro(() => { const L = Liberdade.calcular(D, R, E.hoje); return { v: pct(L.pct), s: 'do caminho até viver de renda' }; }, { v: '', s: 'meta, marcos e projeção' });
-    const cv = () => seguro(() => { const c = R.custoVida(); return { v: c.meses ? brl(c.vida) : '', s: 'por mês · típico de ' + (c.mesesTxt || c.meses + ' meses') }; }, { v: '', s: '' });
-    const prev = () => seguro(() => { const c = R.ritmo.cartao; return c && c.fim ? { v: brl(c.fim.p50), s: 'consumo previsto no fim do mês' } : { v: '', s: 'fim do mês dia a dia' }; }, { v: '', s: '' });
     const proj = () => seguro(() => { const P = E.proj; return P ? { v: '', s: P.chanceDeficit >= 0.5 ? 'risco de faltar dinheiro' : 'sobra mês a mês, faixa P10–P90', ruim: P.chanceDeficit >= 0.5 } : { v: '', s: 'sobra mês a mês' }; }, { v: '', s: '' });
     const vir = () => seguro(() => { const b = TelaVirada.resumoBanner(ctxVirada()); return { v: '', s: b ? 'tem coisa para fechar' : 'fechamento e abertura do mês', ruim: !!b }; }, { v: '', s: '' });
     const G = {
       planejar: [['Este mês', [['plano', 'alvo', plano], ['cartoes', 'cartao', cart], ['caixinhas', 'cx', cx], ['virada', 'virada', vir]]],
-        ['Compromissos', [['assin', 'repetir', ass], ['parcelas', 'cartao', par], ['planej', 'cal', pla], ['acertos', 'pessoas', ac], ['desejos', 'estrela', des]]]],
+        ['Compromissos', [['assin', 'repetir', ass], ['parcelas', 'cartao', par], ['planej', 'cal', pla], ['desejos', 'estrela', des]]]],
       patrimonio: [['Investimentos', [['carteira', 'pizza', car], ['aporte', 'moeda', () => ({ v: '', s: 'quanto comprar de cada ativo' })], ['corr', 'rede', () => ({ v: '', s: 'risco e diversificação' })]]],
-        ['Metas', [['saude', 'coracao', sau], ['liberdade', 'voo', lib]]]],
-      analises: [['Mês a mês', [['mensal', 'tabela', () => ({ v: '', s: 'renda, gastos e sobra de cada mês' })], ['calor', 'calor', () => ({ v: '', s: 'em que dias o dinheiro sai' })]]],
-        ['Hábitos', [['estrat', 'camadas', () => ({ v: '', s: 'grupos, itens, natureza, plano e carro' })], ['regras', 'tabela', () => seguro(() => { const n = Grupos.filaSemGrupo(D, R).length; return { v: n ? String(n) : '', ruim: n > 0, s: n ? 'sem grupo · regras de grupo e palavras do carro' : 'regras de grupo e palavras do carro' }; }, { v: '', s: 'regras de grupo e palavras do carro' })], ['cv', 'casa', cv]]],
-        ['Futuro', [['prev', 'lupa', prev], ['proj', 'futuro', proj]]]],
+        ['Metas', [['saude', 'coracao', sau], ['liberdade', 'voo', lib]]], ['Projeções', [['proj', 'futuro', proj]]]],
     };
-    if (k === 'mais') return [['Patrimônio', G.patrimonio], ['Análises', G.analises], ['App', [['', [['inicio', 'sino', () => { const n = nPend(); return { v: n ? String(n) : '', ruim: n > 0, s: n ? 'pede sua ação' : 'nada pendente' }; }], ['quadro', 'quadro', () => { const n = ((E.dados.quadro || {}).itens || []).filter((x) => x.st !== 'feito').length; return { v: n ? String(n) : '', s: 'bugs e melhorias para o Claude' }; }], ['config', 'config', () => ({ v: '', s: 'dados, nuvem, tema e versão' })]]]]]];
+    // v0.78 · Acertos, Custo de vida e Previsão saíram dos hubs: ficam em Extrato › Pessoas, Extrato › Custo de vida e no Ritmo do Hoje
     return G[k] || [];
   }
   function telaHub(k) {
     const grupos = linhasHub(k);
-    if (k === 'mais') return grupos.map(([t, gs]) => `<h2 class="secao-tit">${esc(t)}</h2>` + (t === 'Patrimônio' ? patrimonioTopo() : '') + hubHtml(gs)).join('');
     return (k === 'patrimonio' ? patrimonioTopo() : '') + hubHtml(grupos);
   }
   // v0.69 · patrimônio líquido (carteira + caixinhas, sua parte) e a evolução pelas fotos mensais da Liberdade
@@ -620,10 +629,12 @@
 
   // ---------- lateral (computador) e barra de baixo (celular) ----------
   function lateralApp(sec) {
-    const it = (k, t, aba) => `<button class="lat-it${sec === k ? ' ativo' : ''}" data-ir="${aba}">${ICN[k]}${t}</button>`;
+    const it = (k, t, aba, ativo, n) => `<button class="lat-it${ativo ? ' ativo' : ''}" data-ir="${aba}">${ICN[k]}${t}${n ? `<i class="lat-n">${n}</i>` : ''}</button>`;
+    const nSem = seguro(() => Grupos.filaSemGrupo(E.dados, E.res).length, 0);
     return `<aside class="lateral-app"><div class="marca"><i>${ICN.patrimonio}</i>Minhas finanças</div>
       <button class="lat-novo" id="btNovoGasto">${ICN.mais1}Novo gasto</button>
-      ${SECOES.map((s) => it(s.k, s.t, s.raiz)).join('')}<div class="lat-esp"></div>${it('quadro', 'Quadro', 'quadro').replace('lat-it', 'lat-it' + (E.aba === 'quadro' ? ' ativo' : '')).replace(' ativo ativo', ' ativo').replace('Quadro</button>', 'Quadro' + (nQuadro() ? `<i class="lat-n">${nQuadro()}</i>` : '') + '</button>')}${it('config', 'Configurações', 'config').replace('lat-it', 'lat-it' + (E.aba === 'config' ? ' ativo' : '')).replace(' ativo ativo', ' ativo')}
+      ${SECOES.map((s) => it(s.k, s.t, s.raiz, sec === s.k)).join('')}<div class="lat-esp"></div>
+      ${it('sino', 'Pendências', 'inicio', E.aba === 'inicio', nPend())}${it('tabela', 'Grupos e regras', 'regras', E.aba === 'regras', E.res ? nSem : 0)}${it('quadro', 'Quadro', 'quadro', E.aba === 'quadro', nQuadro())}${it('config', 'Configurações', 'config', E.aba === 'config')}
       <div class="lat-rodape"><i class="${E.usuario ? '' : 'off'}"></i><span id="syncLat">${esc(E.statusSync)}</span></div></aside>`;
   }
   const nQuadro = () => (((E.dados && E.dados.quadro) || {}).itens || []).filter((x) => x.st !== 'feito').length;
@@ -634,12 +645,56 @@
     if (pendMemo.res !== E.res) { const p = seguro(() => Pendencias.conferir(E.dados, E.res, E.hoje), null); pendMemo = { res: E.res, n: p ? p.itens.filter((x) => x.tipo !== 'ok').length : 0 }; }
     return pendMemo.n;
   }
+  // v0.78 · barra de baixo: quatro abas, uma gota que escorre até a aba nova e o botão Novo que abre um leque (item 27)
   function barraBaixo(sec) {
-    const b = (k, t, aba, ativo) => `<button data-ir="${aba}" class="${ativo ? 'ativo' : ''}"><span class="ic">${ICN[k]}</span><span>${t}</span></button>`;
-    const naMais = !['hoje', 'extrato', 'planejar'].includes(sec);
-    return b('hoje', 'Hoje', 'painel', sec === 'hoje') + b('extrato', 'Extrato', 'lancamentos', sec === 'extrato') +
-      `<button class="novo" id="fab" aria-label="Novo gasto"><span class="ic">${ICN.mais1}</span><span>Novo</span></button>` +
-      b('planejar', 'Planejar', 'planejar', sec === 'planejar') + b('mais', 'Mais', 'mais', naMais).replace('</span><span>Mais', (nPend() ? `<i class="nb" aria-label="${nPend()} pendências">${nPend()}</i>` : '') + '</span><span>Mais');
+    const b = (k, t, aba) => `<button data-ir="${aba}" data-aba="${k}" class="${sec === k ? 'ativo' : ''}"${sec === k ? ' aria-current="page"' : ''}><span class="ic">${ICN[k]}</span><span>${t}</span></button>`;
+    return '<span class="bb-g" aria-hidden="true"></span>' + b('hoje', 'Hoje', 'painel') + b('extrato', 'Extrato', 'lancamentos') +
+      `<button class="novo" id="fab" aria-label="Novo" aria-expanded="false" aria-controls="leque"><span class="ic">${ICN.mais1}</span><span>Novo</span></button>` +
+      b('planejar', 'Planejar', 'planejar') + b('futuro', 'Futuro', 'patrimonio') +
+      `<div class="leque" id="leque" aria-hidden="true"><button data-novo="gasto" tabindex="-1">${ICN.gasto}<span>Gasto</span></button><button data-novo="renda" tabindex="-1">${ICN.entrada}<span>Entrada</span></button><button data-novo="planej" tabindex="-1">${ICN.cal}<span>Programado</span></button></div>`;
+  }
+  // a gota fica guardada entre um render e outro: ela sai de onde estava e escorre até a aba nova
+  let gotaX = null, gotaM = null;
+  function moverGota() {
+    const nav = $('#abas'); if (!nav || typeof Micro === 'undefined') return;
+    const g = nav.querySelector('.bb-g'), a = nav.querySelector('button.ativo[data-aba]');
+    if (!g) return;
+    if (!a) { g.style.opacity = '0'; return; }
+    const x = a.offsetLeft + a.offsetWidth / 2 - 3;
+    g.style.opacity = '';
+    if (!gotaM) gotaM = new Micro.Mola(x, { k: 210, c: 19, eps: 0.2, on: (v) => { const el = document.querySelector('#abas .bb-g'); if (el) el.style.transform = `translateX(${v.toFixed(1)}px) scaleX(${(1 + Micro.clamp(Math.abs(gotaM.v) / 900, 0, 0.9)).toFixed(3)})`; } });
+    if (gotaX === null || !x) gotaM.por(x); else { gotaM.por(gotaX); gotaM.para(x); }
+    gotaX = x;
+  }
+  // o leque do Novo: abre em mola, um atalho de cada vez; fecha ao escolher, ao tocar fora ou com Esc
+  let lequeAberto = false, lequeM = null;
+  function leque(abrir) {
+    const nav = $('#abas'); if (!nav || typeof Micro === 'undefined') return;
+    const bt = nav.querySelector('#fab'), lq = nav.querySelector('#leque'); if (!bt || !lq) return;
+    lequeAberto = abrir === undefined ? !lequeAberto : !!abrir;
+    bt.setAttribute('aria-expanded', String(lequeAberto)); lq.setAttribute('aria-hidden', String(!lequeAberto)); lq.classList.toggle('on', lequeAberto); nav.classList.toggle('leque-on', lequeAberto);
+    const bs = [...lq.querySelectorAll('button')];
+    bs.forEach((b) => { b.tabIndex = lequeAberto ? 0 : -1; });
+    lequeM = lequeM || { rot: null, bs: [] };
+    lequeM.rot = new Micro.Mola(lequeM.rotX || 0, { k: 260, c: 16, eps: 0.2, on: (a) => { lequeM.rotX = a; const i = document.querySelector('#fab .ic svg'); if (i) i.style.transform = `rotate(${a}deg)`; } });
+    lequeM.rot.para(lequeAberto ? 135 : 0);
+    bs.forEach((b, i) => {
+      const ang = (-150 + i * 60) * Math.PI / 180, q0 = lequeM.bs[i] || 0;
+      const m = new Micro.Mola(q0, { k: 200 + i * 40, c: 15, eps: 0.002, on: (q) => { lequeM.bs[i] = q; b.style.transform = `translate(calc(-50% + ${(Math.cos(ang) * 92 * q).toFixed(1)}px), ${(Math.sin(ang) * 84 * q).toFixed(1)}px) scale(${(0.3 + q * 0.7).toFixed(3)})`; b.style.opacity = String(Micro.clamp(q * 1.4, 0, 1)); b.style.pointerEvents = q > 0.5 ? 'auto' : 'none'; } });
+      setTimeout(() => m.para(lequeAberto ? 1 : 0), Micro.calmo() ? 0 : (lequeAberto ? i : bs.length - 1 - i) * 45);
+    });
+    Micro.buzz(lequeAberto ? 8 : 4);
+    if (lequeAberto && bs[0]) bs[0].focus({ preventScroll: true });
+  }
+  function novoDoLeque(k) {
+    leque(false); if (!E.dados) E.dados = dadosVazios();
+    if (k === 'renda') abrirRenda(); else if (k === 'planej') abrirPlanejado(null); else abrirGasto();
+  }
+  // o menu do topo: Pendências, Grupos e regras, Quadro e Configurações (antes ficavam na aba Mais)
+  function abrirMenu(ancora) {
+    const nSem = seguro(() => Grupos.filaSemGrupo(E.dados, E.res).length, 0), nP = nPend(), nQ = nQuadro();
+    const it = (aba, ic, t, sub, n, ruim) => `<button class="mt-it" data-ir="${aba}"><span class="hi-ic">${ICN[ic]}</span><span><span class="hi-t">${esc(t)}</span><span class="hi-s">${esc(sub)}</span></span>${n ? `<i class="mt-n${ruim ? ' ruim' : ''}">${n}</i>` : ''}</button>`;
+    abrirPop(ancora, `<div class="mt">${it('inicio', 'sino', 'Pendências', nP ? 'pede sua ação' : 'nada pendente', nP, true)}${it('regras', 'tabela', 'Grupos e regras', E.res && nSem ? nSem + ' sem grupo' : 'regras de grupo e palavras do carro', E.res ? nSem : 0, true)}${it('quadro', 'quadro', 'Quadro', 'bugs e melhorias para o Claude', nQ)}${it('config', 'config', 'Configurações', 'dados, nuvem, tema e versão', 0)}<div class="mt-sync"><i class="${E.usuario ? '' : 'off'}"></i>${esc(E.statusSync)}</div></div>`, 'pop-menu');
   }
 
   // ---------- render ----------
@@ -650,6 +705,8 @@
     // barras de abas roláveis (celular) guardam a posição: trocar de gráfico não leva a barra de volta ao início
     const roladas = [], cln = (c) => c.replace(/\s*\bro-[ed]\b/g, ''); if (root) root.querySelectorAll('*').forEach((el) => { if (el.scrollLeft > 0 && el.scrollWidth > el.clientWidth && typeof el.className === 'string' && el.className) { const c = cln(el.className), mesmos = [...root.getElementsByClassName(c)].filter((q) => cln(q.className) === c); roladas.push([c, mesmos.indexOf(el), el.scrollLeft]); } });
     if (!E.mes) E.mes = E.hoje.slice(0, 7);
+    if (ANTIGAS[E.aba]) E.aba = ANTIGAS[E.aba];   // #/mais e #/analises de antes da v0.78
+    lequeAberto = false;
     const trocou = ultimaAba !== null && ultimaAba !== E.aba;
     if (E.aba !== ultimaAba && !voltando) {
       const h = '#/' + E.aba;
@@ -665,7 +722,9 @@
     let corpo = '';
     if (E.dados && E.dados.gastos.length && !E.dados.temas && E.aba !== 'config') corpo += '<div class="msg" data-ir="config">Os dados vieram de uma versão anterior: importe o Gastos.xlsm de novo em Configurações para trazer cartões, modelo do Ritmo e temas.</div>';
     if (E.versaoNova) corpo += `<div class="msg" data-atualizarapp="1">Há uma versão nova do app (${esc(E.versaoNova)}). <b>Toque para atualizar.</b></div>`;
-    if (!raiz && SEM_TITULO.includes(E.aba)) corpo += `<h1 class="sl-t">${esc(TITULOS[E.aba])}</h1>`;
+    const comAbas = abaInt(E.aba) && !origem();   // aba interna: o topo diz a seção e a faixa diz a parte
+    if (comAbas) corpo += faixaAbas(E.aba);
+    else if (!raiz && SEM_TITULO.includes(E.aba)) corpo += `<h1 class="sl-t">${esc(TITULOS[E.aba])}</h1>`;
     if (E.aba === 'quadro') corpo += TelaQuadro.tela(ctxQuadro());
     else if (!E.res && E.aba !== 'config') {
       corpo += `<div class="vazio"><p>Comece trazendo seus dados</p><p>Importe o Gastos.xlsm${E.supa ? ' ou entre na sua conta para baixar da nuvem' : ''}.</p>
@@ -677,7 +736,7 @@
     else if (E.aba === 'config') corpo += telaConfig();
     else if (E.aba === 'assin') corpo += secaoAssinaturas();
     else if (E.aba === 'parcelas') corpo += telaParcelas();
-    else if (E.aba === 'planejar' || E.aba === 'patrimonio' || E.aba === 'analises' || E.aba === 'mais') corpo += telaHub(E.aba);
+    else if (E.aba === 'planejar' || E.aba === 'patrimonio') corpo += telaHub(E.aba);
     else if (E.aba === 'virada') corpo += TelaVirada.tela(ctxVirada());
     else if (E.aba === 'caixinhas') corpo += TelaCaixinhas.tela(ctxVirada());
     else if (E.aba === 'saude') corpo += TelaSaude.tela(ctxVirada());
@@ -698,13 +757,17 @@
     else if (E.aba === 'cv') corpo += TelaCV.tela(ctxVirada());
     else { E.aba = 'painel'; corpo += E.res ? telaPainel() : ''; }
     const comMes = E.aba === 'painel' || E.aba === 'lancamentos';
-    const titulo = E.aba === 'painel' ? (E.mes === mh ? 'Hoje' : nomeMes(E.mes)) : TITULOS[E.aba] || '';
-    const esq = E.aba === 'painel' && E.mes !== mh ? `<button class="voltar" data-mes="0">${ICN.voltar}Hoje</button>` : raiz ? `<h1>${esc(titulo)}</h1>` : `<button class="voltar" data-voltar="1">${ICN.voltar}${esc(nomeVoltar())}</button>`;
-    const dir = (comMes ? seletorMes() : '') + (raiz && E.aba !== 'config' ? `<button class="ic-bt so-cel" data-ir="config" aria-label="Configurações">${ICN.config}</button>` : '');
-    root.innerHTML = `<div class="casca">${lateralApp(sec)}<div class="conteudo"><header class="topo${raiz ? '' : ' com-voltar'}"><div class="topo-tit">${esq}</div>${dir}</header>
+    const titulo = E.aba === 'painel' ? (E.mes === mh ? 'Hoje' : nomeMes(E.mes)) : comAbas ? (SECOES.find((x) => x.k === sec) || {}).t || '' : TITULOS[E.aba] || '';
+    const esq = E.aba === 'painel' && E.mes !== mh ? `<button class="voltar" data-mes="0">${ICN.voltar}Hoje</button>` : raiz || comAbas ? `<h1>${esc(titulo)}</h1>` : `<button class="voltar" data-voltar="1">${ICN.voltar}${esc(nomeVoltar())}</button>`;
+    const nP = nPend();   // v0.78 · o menu do topo (celular) traz Pendências, Grupos e regras, Quadro e Configurações; o número de pendências vem com ele
+    const dir = (comMes ? seletorMes() : '') + ((raiz || comAbas) && E.aba !== 'config' ? `<button class="ic-bt so-cel menu-bt" id="btMenu" aria-label="Menu${nP ? ', ' + nP + ' pendências' : ''}" aria-haspopup="true">${ICN.menu}${nP ? `<i class="nb">${nP}</i>` : ''}</button>` : '');
+    root.innerHTML = `<div class="casca">${lateralApp(sec)}<div class="conteudo"><header class="topo${raiz || comAbas ? '' : ' com-voltar'}"><div class="topo-tit">${esq}</div>${dir}</header>
       <main class="principal${anim}${fluir ? ' fluir' : ''}">${corpo}</main>${avisoTxt ? `<div class="toast" id="fecharAviso" role="status">${esc(avisoTxt)}</div>` : toastDesf()}<div class="sync rodape-sync" id="sync">${esc(E.statusSync)}${E.res ? ' · hoje ' + dataBR(E.hoje) : ''}</div></div></div>`;
     if (!trocou) roladas.forEach(([cl, ix, sl]) => { const q = [...root.getElementsByClassName(cl)].filter((e) => e.className === cl)[ix]; if (q) q.scrollLeft = sl; });
     $('#abas').innerHTML = barraBaixo(sec);
+    moverGota();
+    if (E.mexerAba && typeof IconesSvg !== 'undefined') { const i = document.querySelector('#abas button.ativo .ic svg'); IconesSvg.mexe(i, E.mexerAba === 'futuro' ? 'futuro' : E.mexerAba); if (typeof Micro !== 'undefined') Micro.buzz(4); }
+    E.mexerAba = '';
     prepararSeletor(root);
     if (E.aba === 'painel' && E.res) { desenharRitmo(); Explorar.depois(ctxVirada()); if (E.animarHero) { if (ehCel()) contarHero(); E.animarHero = false; } }
   }
@@ -824,7 +887,7 @@
         if (desv !== 0) pil = `<span class="pil ${desv > 0 ? 'ruim' : 'bom'}"><b>${desv > 0 ? '+' : '−'}${brl(Math.abs(desv)).replace('−', '')}</b>${desv > 0 ? 'acima' : 'abaixo'} da linha da fase${rt.corrente ? ' no fim do mês' : ''}</span>`;
       }
       const pm = diaFim / rt.dias, pg = marco > 0 ? real / marco : 0;
-      h += `<div class="painel"><div class="cab"><div><h2>Ritmo ${info('Consumo do dia a dia somado ao longo do mês. A linha tracejada é a linha da fase: ela sobe por Sustentável − Sobra, depois Sustentável, e termina na Meta; os pontinhos são a projeção até o fim do mês e o colchete, a faixa de 80%. ' + (rt.corrente ? 'Toque no ponto de hoje para ampliar os dias em volta.' : ''))}</h2><div class="sub">${rt.corrente ? 'dia ' + diaFim + ' de ' + rt.dias : 'mês fechado'}${rt.marcos.length > 1 ? ' · fase ' + (rt.faseFim + 1) + ' de ' + rt.marcos.length : ''}</div></div>${pil}</div>
+      h += `<div class="painel"><div class="cab"><div><h2>Ritmo ${info('Consumo do dia a dia somado ao longo do mês. A linha tracejada é a linha da fase: ela sobe por Sustentável − Sobra, depois Sustentável, e termina na Meta; os pontinhos são a projeção até o fim do mês e o colchete, a faixa de 80%. ' + (rt.corrente ? 'Toque no ponto de hoje para ampliar os dias em volta.' : ''))}</h2><div class="sub">${rt.corrente ? 'dia ' + diaFim + ' de ' + rt.dias : 'mês fechado'}${rt.marcos.length > 1 ? ' · fase ' + (rt.faseFim + 1) + ' de ' + rt.marcos.length : ''}</div></div>${pil}${rt.corrente ? `<button class="rt-prev" data-ir="prev" title="Como a previsão do fim do mês foi mudando">${ICN.lupa}Previsão</button>` : ''}</div>
         <div class="legenda" id="legRitmo"></div><div id="grafRitmo"></div>
         ${rt.corrente ? `<div class="progs"><div class="prog"><span>mês ${pct(pm)}</span><div class="tr"><div style="width:${Math.min(100, pm * 100)}%"></div></div></div>
         <div class="prog${pg - pm > 0.05 ? ' ruim' : ''}"><span>linha da fase ${pct(pg)} · ${brl(real)} de ${brl(marco)}</span><div class="tr"><div style="width:${Math.min(100, pg * 100)}%"></div></div></div></div>` : ''}</div>`;
@@ -1512,7 +1575,7 @@
       ${cv.pendAss + cv.pendCx ? `<div class="det">${cv.pendAss ? cv.pendAss + ' assinatura(s)' : ''}${cv.pendAss && cv.pendCx ? ' e ' : ''}${cv.pendCx ? cv.pendCx + ' caixinha(s)' : ''} sem classificação.</div>` : ''}
       <div class="botoes">${cv.pendAss + cv.pendCx ? '<button class="btn" id="btCvClass">Classificar</button>' : ''}<button class="btn pri" id="btCancelar">Fechar</button></div></div>`;
     d.showModal(); $('#btCancelar', d).onclick = () => d.close();
-    // item 33 · a classificação já existe no app (Análises › Custo de vida): o botão leva para lá
+    // item 33 · a classificação já existe no app (Extrato › Custo de vida): o botão leva para lá
     const bc = $('#btCvClass', d); if (bc) bc.onclick = () => { d.close(); E.aba = 'cv'; render(); rolarTopo(); };
   }
 
@@ -1873,7 +1936,7 @@
       <div class="as-dias" aria-label="Dias de cobrança">${Array.from({ length: dias }, (_, i) => { const d = i + 1, L = porDia[d] || [], tot = L.reduce((a, x) => a + x.valor, 0); return `<span class="${L.length ? 'tem' : ''}${d <= diaHoje && L.length ? ' feito' : ''}${d === diaHoje ? ' hoje' : ''}"${L.length ? ` data-tip="Dia ${d}: ${esc(L.map((x) => x.nome).join(', '))} · ${brl2(tot)}"` : ''}><em>${d}</em>${L.length ? `<b style="height:${Math.min(100, 28 + L.length * 22)}%;background:${L[0].vi.cor}"></b>` : ''}</span>`; }).join('')}</div></section>
       <div class="as-ord"><div class="ex-vis">${[['valor', 'Maiores'], ['dia', 'Por dia'], ['nome', 'A–Z']].map(([k, t]) => `<button class="${ord === k ? 'ativo' : ''}" data-assord="${k}">${t}</button>`).join('')}</div></div>
       <div class="as-grade">${lista.map((x, i) => { const cobrada = /dia \d/.test(x.quando) && !/de \d\d\/\d\d/.test(x.quando) && x.dia <= diaHoje, sem = /sem cobrança/.test(x.quando);
-        return `<button class="as-c${x.ativa ? '' : ' off'}" data-ass="${x.idx}" style="--cor:${x.vi.cor};animation-delay:${Math.min(i, 12) * 40}ms"><span class="as-ic">${x.vi.icone}</span><span class="as-nm"><b>${esc(x.nome)}</b><small>${esc(x.frequencia)}${x.dia < 99 ? ' · dia ' + x.dia : ''}</small></span><span class="as-v">${brl2(x.valor)}</span>
+        return `<button class="as-c${x.ativa ? '' : ' off'}" data-ass="${x.idx}" style="--cor:${x.vi.cor};animation-delay:${Math.min(i, 12) * 40}ms"><span class="as-ic">${x.vi.svg}</span><span class="as-nm"><b>${esc(x.nome)}</b><small>${esc(x.frequencia)}${x.dia < 99 ? ' · dia ' + x.dia : ''}</small></span><span class="as-v">${brl2(x.valor)}</span>
           <span class="as-bar"><i style="width:${x.ativa ? Math.max(3, x.ano / (top[0] ? top[0].ano : 1) * 100) : 0}%"></i></span><span class="as-st ${cobrada ? 'ok' : sem ? 'sem' : ''}">${x.ativa ? (cobrada ? '✓ cobrada' : sem ? 'sem cobrança' : 'a cobrar') : 'desativada'}</span></button>`; }).join('')}</div>`;
     if (inat.length) h += `<details class="as-inat"><summary>${inat.length} desativada${inat.length > 1 ? 's' : ''}</summary><div class="as-grade">${inat.map((x) => `<button class="as-c off" data-ass="${x.idx}"><span class="as-nm"><b>${esc(x.nome)}</b><small>${esc(x.frequencia)} · dia ${x.dia}</small></span><span class="as-v">${brl2(x.valor || 0)}</span></button>`).join('')}</div></details>`;
     if (E.assConf) {
@@ -1971,9 +2034,15 @@
   }
 
   // ---------- eventos ----------
+  document.addEventListener('keydown', (ev) => { if (ev.key === 'Escape' && lequeAberto) { leque(false); const f = document.getElementById('fab'); if (f) f.focus(); } });
   document.addEventListener('click', async (ev) => {
+    if (lequeAberto && !ev.target.closest('#fab,#leque')) leque(false);
+    const nv = ev.target.closest('[data-novo]'); if (nv) { novoDoLeque(nv.dataset.novo); return; }
+    const mb = ev.target.closest('#btMenu');
+    if (mb) { const ja = document.getElementById('pop'); if (ja && ja.classList.contains('pop-menu')) fecharPop(); else abrirMenu(mb); return; }
     const pi = ev.target.closest('#pop');
     if (pi) {
+      const ir = ev.target.closest('[data-ir]'); if (ir) { fecharPop(); E.aba = ir.dataset.ir; render(); rolarTopo(); return; }
       const b = ev.target.closest('[data-popmes],[data-popano]'); if (!b) return;
       if (b.dataset.popano) { E.popAno = (E.popAno || +E.mes.slice(0, 4)) + +b.dataset.popano; const anc = document.querySelector('[data-mespick]'); if (anc) popMes(anc); return; }
       E.mes = b.dataset.popmes; E.popAno = 0; E.orcSel = ''; fecharPop(); render(); return;
@@ -2065,7 +2134,7 @@
     if (t.dataset.irmes) { E.mes = t.dataset.irmes; if (E.aba !== 'painel' && E.aba !== 'lancamentos') E.aba = 'painel'; render(); return; }
     if (t.dataset.ano) { E.mes = (+E.mes.slice(0, 4) + +t.dataset.ano) + E.mes.slice(4); render(); return; }
     if (t.dataset.voltar) { voltar(); return; }
-    if (t.dataset.ir) { ev.preventDefault(); const de = E.aba; E.aba = t.dataset.ir; if (de === 'virada' && E.aba !== de) E.veioDe = { de, para: E.aba }; render(); rolarTopo(); return; }
+    if (t.dataset.ir) { ev.preventDefault(); const de = E.aba; E.aba = t.dataset.ir; E.mexerAba = t.dataset.aba && t.closest('#abas') ? t.dataset.aba : ''; if (de === 'virada' && E.aba !== de) E.veioDe = { de, para: E.aba }; render(); rolarTopo(); return; }
     if (t.dataset.mes !== undefined) { const n = +t.dataset.mes; E.mes = n === 0 ? E.hoje.slice(0, 7) : Motor.somaMes(E.mes, n); render(); return; }
     if (t.dataset.lista) { E.lista = t.dataset.lista; render(); return; }
     if (t.dataset.perx) { E.exPer = t.dataset.perx; render(); return; }
@@ -2087,7 +2156,8 @@
     if (t.dataset.acao === 'projecao') { mostrarProjecao(); return; }
     if (t.dataset.acao === 'ritmo') { E.aba = 'lancamentos'; E.lista = 'gastos'; E.filtro = 'consumo'; render(); rolarTopo(); return; }
     switch (t.id) {
-      case 'fab': case 'btNovoGasto': if (!E.dados) E.dados = dadosVazios(); if (E.aba === 'lancamentos' && E.lista === 'renda') abrirRenda(); else abrirGasto(); break;
+      case 'fab': leque(); break;
+      case 'btNovoGasto': if (!E.dados) E.dados = dadosVazios(); if (E.aba === 'lancamentos' && E.lista === 'renda') abrirRenda(); else abrirGasto(); break;
       case 'btAssNova': abrirAssinatura(null); break;
       case 'btAssConf': E.assConf = E.assConf ? null : Auto.conferirAssinaturas(E.dados); render(); break;
       case 'btPlanNovo': abrirPlanejado(null); break;
@@ -2230,7 +2300,7 @@
   E.dados = carregarLocal() || dadosVazios();
   lerSyncGuardado();
   Bloqueio.iniciar({ render, esc, sair: async () => { if (E.supa) await E.supa.auth.signOut(); } });
-  { const a = (location.hash.match(/^#\/(\w+)/) || [])[1]; if (a && (TITULOS[a] || a === 'painel')) E.aba = a; }
+  { const a = (location.hash.match(/^#\/(\w+)/) || [])[1]; if (a && (TITULOS[a] || a === 'painel' || ANTIGAS[a])) E.aba = ANTIGAS[a] || a; }
   aplicarTema();
   recalcular();
   render();
