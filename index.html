@@ -2048,7 +2048,7 @@ nav.abas .nb { position: absolute; top: -2px; right: 8px; min-width: 17px; heigh
 <dialog id="dlg"></dialog>
 <script>
 window.addEventListener('DOMContentLoaded', function () {
-window.VERSAO_APP = 'v0.75 · 14/12 23:32';
+window.VERSAO_APP = 'dev · 14/12 23:34';
 // Ferramentas comuns dos gráficos do app: curva suave, linha vertical que segue o mouse/dedo com os valores,
 // dica flutuante (data-tip) e animações de entrada. Sem dependência do resto do app.
 (function (root) {
@@ -2430,8 +2430,167 @@ window.VERSAO_APP = 'v0.75 · 14/12 23:32';
   }
   // conhecida = { marca, versao } da última página baixada
   function precisaBaixarPagina(marcaAgora, conhecida) { return !marcaAgora || !conhecida || !conhecida.versao || marcaAgora !== conhecida.marca; }
-  const api = { CHAVE_SYNC, mesmoInstante, iguais, temDados, juntarPendente, decidirSincronizar, decidirEnviar, lerEstado, gravarEstado, decidirGravarAba, comCopia, temDiaria, acharRegistro, viradaDia, podeChecar, marcaDaPagina, precisaBaixarPagina };
+  // v0.76 · base para juntar: a versão da nuvem que este aparelho conhece (a do instante baseRemota), guardada neste navegador.
+  const CHAVE_BASE = 'financas.sync.dados';
+  function gravarBase(em, dados) { return JSON.stringify({ em: em || '', dados }); }
+  function lerBase(texto, baseRemota) {
+    let o = null; try { o = JSON.parse(texto || 'null'); } catch (e) { return null; }
+    return o && o.dados && typeof o.dados === 'object' && mesmoInstante(o.em, baseRemota) ? o.dados : null;
+  }
+  // sinal "a nuvem mudou" vindo de outro aparelho ({ em }): vale sincronizar se for um instante que este aparelho não tem
+  function sinalNovo(p, baseRemota) { return !(p && p.em && mesmoInstante(p.em, baseRemota)); }
+  const api = { CHAVE_SYNC, CHAVE_BASE, gravarBase, lerBase, sinalNovo, mesmoInstante, iguais, temDados, juntarPendente, decidirSincronizar, decidirEnviar, lerEstado, gravarEstado, decidirGravarAba, comCopia, temDiaria, acharRegistro, viradaDia, podeChecar, marcaDaPagina, precisaBaixarPagina };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Sincro = api;
+})(typeof window !== 'undefined' ? window : globalThis);
+
+// Juntar duas versões dos dados (v0.76): a deste aparelho e a da nuvem, as duas vindas da mesma base (a última versão
+// que este aparelho sincronizou). Puro (sem DOM, sem rede), testado no node.
+// Regra: o que só um lado mudou entra; o que os dois mudaram igual entra uma vez; lançamentos novos dos dois lados
+// entram todos; apagados dos dois lados saem. Conflito de verdade (o mesmo campo do mesmo registro mudado diferente
+// nos dois lados, ou editado de um lado e apagado do outro) volta em `conflitos` e o app pergunta qual versão fica.
+// Campos que o recalcular refaz sozinho (AUTO) nunca são conflito: fica o da nuvem e o recalcular acerta depois.
+(function (root) {
+  'use strict';
+  const AUTO = new Set(['atualizadoEm', 'faseProj', 'log', 'modeloRitmo', 'mesesForaModelo', 'planoCongelado', 'planoDias', 'fechamentos',
+    'fechamentosPlanilha', 'fotosLiberdade', 'ipca', 'cdi', 'provSemResposta', 'cxCampo']);
+  // campos automáticos dentro de registros (cotação, preço, data da cotação)
+  const AUTO_CAMPO = new Set(['cotEm', 'preco', 'cot', 'em', 'cambio', 'correlacao', 'snap']);
+  const ehObj = (x) => x !== null && typeof x === 'object' && !Array.isArray(x);
+  // JSON com chaves em ordem: o mesmo conteúdo dá o mesmo texto, seja qual for a ordem em que os campos foram criados
+  function chave(x) {
+    if (Array.isArray(x)) return '[' + x.map(chave).join(',') + ']';
+    if (ehObj(x)) return '{' + Object.keys(x).filter((k) => x[k] !== undefined).sort().map((k) => JSON.stringify(k) + ':' + chave(x[k])).join(',') + '}';
+    return x === undefined ? 'undefined' : JSON.stringify(x);
+  }
+  const igual = (a, b) => a === b || chave(a) === chave(b);
+
+  // Diferença entre duas listas de textos (Myers, O((n+m)·D)). Devolve os trechos trocados: { b0, b1, novos: [índices em b] }
+  // = base[b0..b1) virou b[novos].
+  function trechos(a, b) {
+    const n = a.length, m = b.length;
+    let ini = 0; while (ini < n && ini < m && a[ini] === b[ini]) ini++;
+    let fa = n, fb = m; while (fa > ini && fb > ini && a[fa - 1] === b[fb - 1]) { fa--; fb--; }
+    const A = a.slice(ini, fa), B = b.slice(ini, fb), N = A.length, M = B.length;
+    const pares = [];                                         // casamentos [i em A, j em B], em ordem
+    if (N && M) {
+      const max = N + M, off = max + 1, V = new Int32Array(2 * max + 3), hist = [];
+      let fim = false;
+      for (let d = 0; d <= max && !fim; d++) {
+        hist.push(V.slice());
+        for (let k = -d; k <= d; k += 2) {
+          let x = (k === -d || (k !== d && V[off + k - 1] < V[off + k + 1])) ? V[off + k + 1] : V[off + k - 1] + 1;
+          let y = x - k;
+          while (x < N && y < M && A[x] === B[y]) { x++; y++; }
+          V[off + k] = x;
+          if (x >= N && y >= M) { fim = true; break; }
+        }
+      }
+      // volta pelo histórico para achar os casamentos
+      let x = N, y = M;
+      for (let d = hist.length - 1; d >= 0 && (x > 0 || y > 0); d--) {
+        const Vd = hist[d], k = x - y;
+        let kp;
+        if (d === 0) kp = k; else kp = (k === -d || (k !== d && Vd[off + k - 1] < Vd[off + k + 1])) ? k + 1 : k - 1;
+        const xs = d === 0 ? 0 : Vd[off + kp], ys = xs - kp;
+        const xIni = d === 0 ? 0 : (kp === k + 1 ? xs : xs + 1);
+        const yIni = xIni - k;
+        while (x > xIni && y > yIni) { x--; y--; pares.push([x, y]); }
+        x = xs; y = ys;
+      }
+      pares.reverse();
+    }
+    const out = [];
+    let pa = 0, pb = 0;
+    const fecha = (ia, ib) => { if (ia > pa || ib > pb) { const novos = []; for (let j = pb; j < ib; j++) novos.push(ini + j); out.push({ b0: ini + pa, b1: ini + ia, novos }); } };
+    pares.forEach(([i, j]) => { fecha(i, j); pa = i + 1; pb = j + 1; });
+    fecha(N, M);
+    return out;
+  }
+
+  // junta uma lista (base, deste aparelho, da nuvem)
+  function juntarLista(base, loc, rem, caminho, conflitos) {
+    const kb = base.map(chave), kl = loc.map(chave), kr = rem.map(chave);
+    const tl = trechos(kb, kl).map((t) => ({ ...t, lado: 'l' })), tr = trechos(kb, kr).map((t) => ({ ...t, lado: 'r' }));
+    const todos = tl.concat(tr).sort((x, y) => x.b0 - y.b0 || x.b1 - y.b1);
+    // grupos de trechos que se tocam na base (inserção no mesmo ponto também se toca)
+    const grupos = [];
+    todos.forEach((t) => {
+      const g = grupos[grupos.length - 1];
+      const toca = g && (t.b0 < g.b1 || (t.b0 === g.b1 && (t.b0 === t.b1 || g.b0 === g.b1 || g.temIns)) || (t.b0 === g.b0));
+      if (toca) { g.itens.push(t); g.b1 = Math.max(g.b1, t.b1); g.temIns = g.temIns || t.b0 === t.b1; }
+      else grupos.push({ b0: t.b0, b1: t.b1, itens: [t], temIns: t.b0 === t.b1 });
+    });
+    const out = [];
+    let p = 0;
+    for (const g of grupos) {
+      for (; p < g.b0; p++) out.push(base[p]);
+      const segBase = base.slice(g.b0, g.b1);
+      const seg = (lado, lista) => {                          // como o trecho [b0,b1) ficou num lado
+        const r = []; let q = g.b0;
+        g.itens.filter((t) => t.lado === lado).forEach((t) => { for (; q < t.b0; q++) r.push(base[q]); t.novos.forEach((j) => r.push(lista[j])); q = t.b1; });
+        for (; q < g.b1; q++) r.push(base[q]);
+        return r;
+      };
+      const sl = seg('l', loc), sr = seg('r', rem);
+      const so = (lado) => g.itens.filter((t) => t.lado === lado);
+      const soInsere = (lado) => so(lado).every((t) => t.b0 === t.b1);
+      const soApaga = (lado) => so(lado).every((t) => !t.novos.length);
+      const mais = (seg, extra) => { const ja = new Map(); seg.forEach((x) => { const k = chave(x); ja.set(k, (ja.get(k) || 0) + 1); }); return seg.concat(extra.filter((x) => { const k = chave(x), c = ja.get(k) || 0; if (c) { ja.set(k, c - 1); return false; } return true; })); };
+      const novosDe = (lado, lista) => [].concat(...so(lado).map((t) => t.novos.map((j) => lista[j])));
+      let res = null;
+      if (igual(sl, sr)) res = sl;
+      else if (igual(sl, segBase)) res = sr;
+      else if (igual(sr, segBase)) res = sl;
+      else if (soInsere('r')) res = mais(sl, novosDe('r', rem));         // a nuvem só acrescentou: entra tudo
+      else if (soInsere('l')) res = mais(sr, novosDe('l', loc));         // este aparelho só acrescentou
+      else if (soApaga('l') && soApaga('r')) {                            // os dois só apagaram: sai o que qualquer um apagou
+        const fora = new Set(); g.itens.forEach((t) => { for (let i = t.b0; i < t.b1; i++) fora.add(i); });
+        res = segBase.filter((_, i) => !fora.has(g.b0 + i));
+      } else if (sl.length === segBase.length && sr.length === segBase.length) {   // os dois editaram os mesmos registros: campo a campo
+        res = segBase.map((b, i) => juntarValor(b, sl[i], sr[i], caminho.concat(g.b0 + i), conflitos));
+      } else {
+        // edição de um lado e apagado do outro, ou trocas diferentes: os registros novos dos dois lados entram;
+        // os que um lado mudou e o outro apagou/mudou diferente são conflito
+        conflitos.push(caminho.join('.') + '[' + g.b0 + '..' + g.b1 + ']');
+        res = sr;
+      }
+      res.forEach((x) => out.push(x));
+      p = Math.max(p, g.b1);
+    }
+    for (; p < base.length; p++) out.push(base[p]);
+    return out;
+  }
+
+  // junta um valor qualquer; conflito vai para a lista (e fica o da nuvem, para o app decidir)
+  function juntarValor(b, l, r, caminho, conflitos) {
+    if (igual(l, r)) return l;
+    if (igual(b, l)) return r;
+    if (igual(b, r)) return l;
+    if (ehObj(l) && ehObj(r) && (ehObj(b) || b === undefined || b === null)) {
+      const bb = ehObj(b) ? b : {}, out = {};
+      const ks = new Set(Object.keys(l).concat(Object.keys(r)));
+      ks.forEach((k) => {
+        const v = juntarValor(bb[k], l[k], r[k], caminho.concat(k), conflitos);
+        if (v !== undefined) out[k] = v;
+      });
+      return out;
+    }
+    if (Array.isArray(l) && Array.isArray(r)) return juntarLista(Array.isArray(b) ? b : [], l, r, caminho, conflitos);
+    const ultimo = caminho[caminho.length - 1];
+    if (AUTO.has(caminho[0]) || AUTO_CAMPO.has(ultimo)) return r;   // refeito pelo recalcular
+    conflitos.push(caminho.join('.'));
+    return r;
+  }
+
+  // base, local, remoto = dados inteiros. Devolve { ok, dados, conflitos }. ok = nada em conflito (pode usar sem perguntar).
+  function juntar(base, local, remoto) {
+    if (!ehObj(base) || !ehObj(local) || !ehObj(remoto)) return { ok: false, dados: null, conflitos: ['sem base'] };
+    const conflitos = [];
+    const dados = juntarValor(base, local, remoto, [], conflitos);
+    return { ok: conflitos.length === 0, dados, conflitos };
+  }
+  const api = { juntar, juntarLista, juntarValor, chave, igual, trechos, AUTO };
+  if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Juntar = api;
 })(typeof window !== 'undefined' ? window : globalThis);
 
 // Temas do app: a paleta vem da aba Temas da planilha (papéis de cor); aqui entram o que a planilha não tem:
@@ -15298,9 +15457,10 @@ window.VERSAO_APP = 'v0.75 · 14/12 23:32';
     E.supa = window.supabase.createClient(c.url, c.key, { auth: { persistSession: true, autoRefreshToken: true } });
     const { data } = await E.supa.auth.getSession();
     E.usuario = data.session ? data.session.user : null;
-    E.supa.auth.onAuthStateChange((_ev, sess) => { const u = sess ? sess.user : null; if ((u && u.id) === (E.usuario && E.usuario.id)) { E.usuario = u; return; } E.usuario = u; lerSyncGuardado(); render(); });
+    E.supa.auth.onAuthStateChange((_ev, sess) => { const u = sess ? sess.user : null; if ((u && u.id) === (E.usuario && E.usuario.id)) { E.usuario = u; return; } E.usuario = u; lerSyncGuardado(); ligarCanal(); render(); });
     lerSyncGuardado();
     if (E.usuario) await sincronizar(true);
+    ligarCanal();
     if (E.usuario && E.dados && E.dados.carteira && (!E.dados.carteira.cotEm || Date.now() - Date.parse(E.dados.carteira.cotEm) > 4 * 3600e3)) atualizarCotacoes(true);
   }
   // ---------- cotações (Edge Function "cotacoes") ----------
@@ -15352,14 +15512,15 @@ window.VERSAO_APP = 'v0.75 · 14/12 23:32';
   }
   // Ao abrir e ao voltar ao app. Decide pela base guardada (o atualizado_em da nuvem na última sincronização) e pelo
   // "falta subir" guardado, não pelos relógios dos aparelhos (Sincro.decidirSincronizar).
-  async function sincronizar(inicio) {
+  // silencioso = conferência de fundo (sinal de outro aparelho ou checagem periódica): não mostra "sincronizando…"
+  async function sincronizar(inicio, silencioso) {
     if (!E.supa || !E.usuario) return;
     try {
-      E.statusSync = 'sincronizando…'; renderSync();
+      if (!silencioso) { E.statusSync = 'sincronizando…'; renderSync(); }
       if (!inicio && E.baseRemota && !E.pendente) {           // nada mudou na nuvem: não baixa o JSON
         const q = await E.supa.from('financas').select('atualizado_em').eq('user_id', E.usuario.id).maybeSingle();
         if (q.error) throw q.error;
-        if (q.data && Sincro.mesmoInstante(q.data.atualizado_em, E.baseRemota)) { E.statusSync = 'salvo na nuvem'; renderSync(); return; }
+        if (q.data && Sincro.mesmoInstante(q.data.atualizado_em, E.baseRemota)) { if (!silencioso) { E.statusSync = 'salvo na nuvem'; renderSync(); } return; }
       }
       const r = await baixarRemoto();
       await aplicarDecisao(Sincro.decidirSincronizar({ local: E.dados, remoto: r, baseRemota: E.baseRemota, pendente: E.pendente }), r);
@@ -15368,21 +15529,39 @@ window.VERSAO_APP = 'v0.75 · 14/12 23:32';
   }
   // r = { dados, atualizado_em } da nuvem. Nenhuma versão é trocada por outra sem ficar uma cópia (exceto quando
   // a nuvem é a continuação do que está aqui).
-  async function aplicarDecisao(dec, r) {
+  async function aplicarDecisao(dec, r, nivel) {
     if (dec === 'nada') { E.statusSync = 'salvo na nuvem'; return; }
-    if (dec === 'base') { E.baseRemota = r.atualizado_em; E.pendente = false; gravarSync(); E.statusSync = 'salvo na nuvem'; return; }
+    if (dec === 'base') { E.baseRemota = r.atualizado_em; E.pendente = false; gravarSync(); gravarBaseDados(r.atualizado_em, JSON.stringify(r.dados)); E.statusSync = 'salvo na nuvem'; return; }
     if (dec === 'enviar') { await enviarAgora(true); return; }
     if (dec === 'baixarComCopia') { guardarCopia(E.dados, 'deste aparelho antes de baixar da nuvem'); usarRemoto(r); return; }
     if (dec === 'baixar') { usarRemoto(r); return; }
     if (dec === 'perguntar') {
+      // v0.76 · antes de perguntar, tenta juntar as duas versões a partir da última que este aparelho sincronizou
+      const base = lerBaseDados();
+      if (base) {
+        let j = null; try { j = Juntar.juntar(base, E.dados, r.dados); } catch (e) { console.error(e); j = null; }
+        if (j && j.ok) { await usarJuntado(j.dados, r, nivel); return; }
+        if (j) console.warn('Não juntou sozinho:', j.conflitos);
+      }
       const qual = await qualVersao(r);
       if (qual === '') { E.statusSync = 'não salvou: escolha qual versão fica'; return; }
       if (qual === 'local') { guardarCopia(r.dados, 'da nuvem, trocada pela deste aparelho'); await enviarAgora(true); }
       else { guardarCopia(E.dados, 'deste aparelho, trocada pela da nuvem'); usarRemoto(r); }
     }
   }
+  // as duas versões juntadas: fica uma cópia da deste aparelho, grava aqui e sobe (conferindo a nuvem de novo)
+  async function usarJuntado(d, r, nivel) {
+    guardarCopia(E.dados, 'deste aparelho antes de juntar com a nuvem');
+    E.dados = d; E.dados.atualizadoEm = new Date().toISOString();
+    E.baseRemota = r.atualizado_em; gravarBaseDados(r.atualizado_em, JSON.stringify(r.dados));
+    E.pendente = true; seqMudanca++; gravarSync();
+    Auto.log(E.dados, 'Mudanças deste aparelho juntadas com as de outro aparelho');
+    salvarLocal(true); aplicarTema(); recalcular();
+    E.statusSync = 'juntado com a nuvem';
+    await enviarAgora((nivel || 0) >= 2, (nivel || 0) + 1);
+  }
   function usarRemoto(r) {
-    E.dados = r.dados; E.baseRemota = r.atualizado_em; E.pendente = false; gravarSync();
+    E.dados = r.dados; E.baseRemota = r.atualizado_em; E.pendente = false; gravarSync(); gravarBaseDados(r.atualizado_em, JSON.stringify(r.dados));
     salvarLocal(); aplicarTema(); recalcular(); E.statusSync = 'salvo na nuvem';
   }
   // conflito: a nuvem mudou em outro aparelho e este tem mudanças que não subiram. Devolve 'nuvem', 'local' ou '' (decidir depois)
@@ -15398,17 +15577,71 @@ window.VERSAO_APP = 'v0.75 · 14/12 23:32';
     }).then((v) => { perguntandoVersao = null; return v; });
     return perguntandoVersao;
   }
+  // ---------- v0.76 · base para juntar e tempo real ----------
+  // base = a versão da nuvem que este aparelho conhece (instante baseRemota). Sem espaço no navegador, fica sem base
+  // (aí, num conflito, o app pergunta como antes).
+  function gravarBaseDados(em, txt) {
+    try { localStorage.setItem(Sincro.CHAVE_BASE, '{"em":' + JSON.stringify(em || '') + ',"dados":' + txt + '}'); }
+    catch (e) { try { localStorage.removeItem(Sincro.CHAVE_BASE); } catch (e2) { /* */ } }
+  }
+  function lerBaseDados() { let s = null; try { s = localStorage.getItem(Sincro.CHAVE_BASE); } catch (e) { /* */ } return Sincro.lerBase(s, E.baseRemota); }
+  // Canal do Supabase Realtime (broadcast): quem sobe avisa "mudou em X" (só o instante, sem dados); quem está com o app
+  // aberto confere a data e baixa só se for nova. Sem configuração no Supabase. Se o canal cair, uma checagem leve da data
+  // (a cada 30 s com o canal fora, 5 min com ele ligado) cobre.
+  let canal = null, canalOk = false, tSinal = null, sinalEspera = false, ultimaChecagemNuvem = Date.now();
+  function ligarCanal() {
+    if (!E.supa || !E.usuario) { desligarCanal(); return; }
+    if (canal && canal.u === E.usuario.id) return;
+    desligarCanal();
+    try {
+      const c = E.supa.channel('financas-' + E.usuario.id, { config: { broadcast: { self: false } } });
+      c.on('broadcast', { event: 'mudou' }, (m) => aoSinal(m && m.payload));
+      c.subscribe((st) => { canalOk = st === 'SUBSCRIBED'; });
+      c.u = E.usuario.id; canal = c;
+    } catch (e) { console.error(e); canal = null; canalOk = false; }
+  }
+  function desligarCanal() { if (canal && E.supa) { try { E.supa.removeChannel(canal); } catch (e) { /* */ } } canal = null; canalOk = false; }
+  function avisarOutros(em) { if (!canal) return; try { Promise.resolve(canal.send({ type: 'broadcast', event: 'mudou', payload: { em } })).catch(() => {}); } catch (e) { /* */ } }
+  // ocupado = diálogo aberto ou digitando num campo da tela: trocar os dados agora apagaria o que está sendo digitado
+  function ocupado() {
+    if (algumDialogoAberto()) return true;
+    const a = document.activeElement;
+    return !!(a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) && a.closest && a.closest('#app'));
+  }
+  function puxarNuvem() {
+    sinalEspera = false; ultimaChecagemNuvem = Date.now();
+    if (!E.usuario || document.visibilityState !== 'visible') return;
+    if (E.pendente) enviar(false); else sincronizar(false, true);   // com mudança aqui: sobe conferindo (junta se preciso)
+  }
+  let sinaisRecentes = [];
+  function aoSinal(p) {
+    if (!E.usuario || !Sincro.sinalNovo(p, E.baseRemota)) return;
+    // trava contra vai-e-vem (dois aparelhos refazendo mudanças automáticas um do outro): mais de 8 sinais em 1 min,
+    // para de puxar por sinal até acalmar (a checagem leve continua)
+    const t = Date.now(); sinaisRecentes = sinaisRecentes.filter((x) => t - x < 60e3).concat(t);
+    if (sinaisRecentes.length > 8) { if (sinaisRecentes.length === 9) console.warn('Muitos sinais da nuvem: pausa'); return; }
+    if (document.visibilityState !== 'visible') return;              // ao voltar para o app ele já confere a nuvem
+    clearTimeout(tSinal);
+    tSinal = setTimeout(() => { if (ocupado()) sinalEspera = true; else puxarNuvem(); }, 800);   // vários sinais seguidos = um download
+  }
+  function depoisDeOcupado() { if (sinalEspera) setTimeout(() => { if (sinalEspera && !ocupado()) puxarNuvem(); }, 50); }
+  setInterval(() => {
+    if (!E.usuario || document.visibilityState !== 'visible' || ocupado() || E.pendente) return;
+    if (Date.now() - ultimaChecagemNuvem < (canalOk ? 300e3 : 30e3)) return;
+    puxarNuvem();
+  }, 10e3);
+
   let timerEnvio = null;
   function agendarEnvio() {
     if (!E.supa || !E.usuario) return;
     E.statusSync = 'salvando…'; renderSync();
     clearTimeout(timerEnvio);
-    timerEnvio = setTimeout(() => { timerEnvio = null; enviar(false); }, 1200);
+    timerEnvio = setTimeout(() => { timerEnvio = null; enviar(false); }, 2000);   // junta digitações seguidas num envio só
   }
   // um envio por vez (timer, volta ao app e saída do app podem pedir juntos)
   let filaEnvio = Promise.resolve();
   function enviar(forcar) { const p = filaEnvio.then(() => enviarAgora(forcar)); filaEnvio = p.catch(() => {}); return p; }
-  async function enviarAgora(forcar) {
+  async function enviarAgora(forcar, nivel) {
     if (!E.supa || !E.usuario) return;
     try {
       if (!forcar) {
@@ -15418,14 +15651,15 @@ window.VERSAO_APP = 'v0.75 · 14/12 23:32';
         if (Sincro.decidirEnviar({ existeRemoto: !!q.data, remotoEm: q.data && q.data.atualizado_em, baseRemota: E.baseRemota }) === 'conferir') {
           const r = await baixarRemoto();
           const dec = Sincro.decidirSincronizar({ local: E.dados, remoto: r, baseRemota: E.baseRemota, pendente: E.pendente || true });
-          if (dec !== 'enviar') { await aplicarDecisao(dec, r); render(); return; }
+          if (dec !== 'enviar') { await aplicarDecisao(dec, r, nivel); render(); return; }
         }
       }
-      const agora = new Date().toISOString(), seq = seqMudanca;
-      const { error } = await E.supa.from('financas').upsert({ user_id: E.usuario.id, dados: E.dados, atualizado_em: agora });
+      const agora = new Date().toISOString(), seq = seqMudanca, txt = JSON.stringify(E.dados);   // foto do que sobe (vira a base para juntar)
+      const { error } = await E.supa.from('financas').upsert({ user_id: E.usuario.id, dados: JSON.parse(txt), atualizado_em: agora });
       if (error) throw error;
       E.baseRemota = agora; if (seq === seqMudanca) E.pendente = false;   // mudou algo durante o envio: continua pendente (o timer já está agendado)
-      gravarSync(); E.statusSync = 'salvo na nuvem';
+      gravarSync(); gravarBaseDados(agora, txt); E.statusSync = 'salvo na nuvem';
+      avisarOutros(agora);
     } catch (e) { E.statusSync = 'não salvou na nuvem'; aviso('Não salvou na nuvem: ' + (e.message || e)); }
     renderSync();
   }
@@ -16636,7 +16870,8 @@ window.VERSAO_APP = 'v0.75 · 14/12 23:32';
         <label>Senha<input id="lgSenha" type="password" autocomplete="current-password"></label>
         <div class="botoes"><button class="btn" id="btSupaDesligar">Desligar</button><button class="btn" id="btCriarConta">Criar conta</button><button class="btn pri" id="btEntrar">Entrar</button></div></div>`;
     } else {
-      h += `<p>Conectado como <b>${esc(E.usuario.email)}</b> · ${esc(E.statusSync)}</p><div class="seg"><button class="btn" id="btSincronizar">Sincronizar agora</button><button class="btn" id="btSair">Sair</button></div>`;
+      const kb = (() => { try { return Math.round(JSON.stringify(E.dados).length / 1024); } catch (e) { return 0; } })();
+      h += `<p>Conectado como <b>${esc(E.usuario.email)}</b> · ${esc(E.statusSync)} · tamanho dos dados ${kb} KB${canalOk ? ' · tempo real ligado' : ''}</p><div class="seg"><button class="btn" id="btSincronizar">Sincronizar agora</button><button class="btn" id="btSair">Sair</button></div>`;
     }
     h += '</section>';
     const tm = temaAtual(), nomesT = Object.keys((E.dados && E.dados.temas) || {});
@@ -17162,7 +17397,7 @@ window.VERSAO_APP = 'v0.75 · 14/12 23:32';
         if (!/^https:\/\/.+/.test(url) || key.length < 20) { aviso('Confira a URL e a chave.'); return; }
         localStorage.setItem(CHAVE_SUPA, JSON.stringify({ url, key })); await iniciarSupa(); render(); break;
       }
-      case 'btSupaDesligar': localStorage.removeItem(CHAVE_SUPA); E.supa = null; E.usuario = null; E.statusSync = 'só neste aparelho'; render(); break;
+      case 'btSupaDesligar': desligarCanal(); localStorage.removeItem(CHAVE_SUPA); E.supa = null; E.usuario = null; E.statusSync = 'só neste aparelho'; render(); break;
       case 'btEntrar': case 'btCriarConta': {
         const email = $('#lgEmail').value.trim(), password = $('#lgSenha').value;
         if (!email || password.length < 6) { aviso('Informe o e-mail e a senha (mínimo 6 caracteres).'); return; }
@@ -17172,7 +17407,7 @@ window.VERSAO_APP = 'v0.75 · 14/12 23:32';
         E.usuario = r.data.user; lerSyncGuardado(); await sincronizar(true); break;
       }
       case 'btSincronizar': await sincronizar(false); break;
-      case 'btSair': await E.supa.auth.signOut(); E.usuario = null; E.statusSync = 'desconectado'; render(); break;
+      case 'btSair': desligarCanal(); await E.supa.auth.signOut(); E.usuario = null; E.statusSync = 'desconectado'; render(); break;
       default:
     }
   });
@@ -17219,7 +17454,7 @@ window.VERSAO_APP = 'v0.75 · 14/12 23:32';
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState !== 'visible') { if (timerEnvio && E.pendente) { clearTimeout(timerEnvio); timerEnvio = null; enviar(false); } return; }   // saindo do app: sobe já o que falta
     conferirDia();
-    if (E.usuario) { if (E.pendente) enviar(false); else sincronizar(false); }   // falta subir: sobe (conferindo a nuvem antes)
+    if (E.usuario) { ultimaChecagemNuvem = Date.now(); sinalEspera = false; if (E.pendente) enviar(false); else sincronizar(false); }   // falta subir: sobe (conferindo a nuvem antes)
     checarVersao();
   });
   // virada de dia (ou de mês) com o app aberto: sem isso, depois da meia-noite o app seguia com a data de ontem
@@ -17237,7 +17472,8 @@ window.VERSAO_APP = 'v0.75 · 14/12 23:32';
     if (algumDialogoAberto()) { E.outraAbaEspera = true; return; }   // carrega quando o diálogo fechar (ou antes de ele gravar)
     recarregarDeOutraAba();
   });
-  document.addEventListener('close', () => { if (E.outraAbaEspera) setTimeout(() => { if (E.outraAbaEspera && !algumDialogoAberto()) recarregarDeOutraAba(); }, 0); }, true);
+  document.addEventListener('close', () => { if (E.outraAbaEspera) setTimeout(() => { if (E.outraAbaEspera && !algumDialogoAberto()) recarregarDeOutraAba(); }, 0); depoisDeOcupado(); }, true);
+  document.addEventListener('focusout', depoisDeOcupado, true);
 
   // ---------- versão do app (GitHub Pages guarda a página em cache: busca a publicada sem cache e recarrega por um endereço novo) ----------
   async function versaoPublicada() {

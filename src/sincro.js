@@ -108,6 +108,15 @@
   }
   // conhecida = { marca, versao } da última página baixada
   function precisaBaixarPagina(marcaAgora, conhecida) { return !marcaAgora || !conhecida || !conhecida.versao || marcaAgora !== conhecida.marca; }
-  const api = { CHAVE_SYNC, mesmoInstante, iguais, temDados, juntarPendente, decidirSincronizar, decidirEnviar, lerEstado, gravarEstado, decidirGravarAba, comCopia, temDiaria, acharRegistro, viradaDia, podeChecar, marcaDaPagina, precisaBaixarPagina };
+  // v0.76 · base para juntar: a versão da nuvem que este aparelho conhece (a do instante baseRemota), guardada neste navegador.
+  const CHAVE_BASE = 'financas.sync.dados';
+  function gravarBase(em, dados) { return JSON.stringify({ em: em || '', dados }); }
+  function lerBase(texto, baseRemota) {
+    let o = null; try { o = JSON.parse(texto || 'null'); } catch (e) { return null; }
+    return o && o.dados && typeof o.dados === 'object' && mesmoInstante(o.em, baseRemota) ? o.dados : null;
+  }
+  // sinal "a nuvem mudou" vindo de outro aparelho ({ em }): vale sincronizar se for um instante que este aparelho não tem
+  function sinalNovo(p, baseRemota) { return !(p && p.em && mesmoInstante(p.em, baseRemota)); }
+  const api = { CHAVE_SYNC, CHAVE_BASE, gravarBase, lerBase, sinalNovo, mesmoInstante, iguais, temDados, juntarPendente, decidirSincronizar, decidirEnviar, lerEstado, gravarEstado, decidirGravarAba, comCopia, temDiaria, acharRegistro, viradaDia, podeChecar, marcaDaPagina, precisaBaixarPagina };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Sincro = api;
 })(typeof window !== 'undefined' ? window : globalThis);

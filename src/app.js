@@ -170,9 +170,10 @@
     E.supa = window.supabase.createClient(c.url, c.key, { auth: { persistSession: true, autoRefreshToken: true } });
     const { data } = await E.supa.auth.getSession();
     E.usuario = data.session ? data.session.user : null;
-    E.supa.auth.onAuthStateChange((_ev, sess) => { const u = sess ? sess.user : null; if ((u && u.id) === (E.usuario && E.usuario.id)) { E.usuario = u; return; } E.usuario = u; lerSyncGuardado(); render(); });
+    E.supa.auth.onAuthStateChange((_ev, sess) => { const u = sess ? sess.user : null; if ((u && u.id) === (E.usuario && E.usuario.id)) { E.usuario = u; return; } E.usuario = u; lerSyncGuardado(); ligarCanal(); render(); });
     lerSyncGuardado();
     if (E.usuario) await sincronizar(true);
+    ligarCanal();
     if (E.usuario && E.dados && E.dados.carteira && (!E.dados.carteira.cotEm || Date.now() - Date.parse(E.dados.carteira.cotEm) > 4 * 3600e3)) atualizarCotacoes(true);
   }
   // ---------- cotações (Edge Function "cotacoes") ----------
@@ -224,14 +225,15 @@
   }
   // Ao abrir e ao voltar ao app. Decide pela base guardada (o atualizado_em da nuvem na última sincronização) e pelo
   // "falta subir" guardado, não pelos relógios dos aparelhos (Sincro.decidirSincronizar).
-  async function sincronizar(inicio) {
+  // silencioso = conferência de fundo (sinal de outro aparelho ou checagem periódica): não mostra "sincronizando…"
+  async function sincronizar(inicio, silencioso) {
     if (!E.supa || !E.usuario) return;
     try {
-      E.statusSync = 'sincronizando…'; renderSync();
+      if (!silencioso) { E.statusSync = 'sincronizando…'; renderSync(); }
       if (!inicio && E.baseRemota && !E.pendente) {           // nada mudou na nuvem: não baixa o JSON
         const q = await E.supa.from('financas').select('atualizado_em').eq('user_id', E.usuario.id).maybeSingle();
         if (q.error) throw q.error;
-        if (q.data && Sincro.mesmoInstante(q.data.atualizado_em, E.baseRemota)) { E.statusSync = 'salvo na nuvem'; renderSync(); return; }
+        if (q.data && Sincro.mesmoInstante(q.data.atualizado_em, E.baseRemota)) { if (!silencioso) { E.statusSync = 'salvo na nuvem'; renderSync(); } return; }
       }
       const r = await baixarRemoto();
       await aplicarDecisao(Sincro.decidirSincronizar({ local: E.dados, remoto: r, baseRemota: E.baseRemota, pendente: E.pendente }), r);
@@ -240,21 +242,39 @@
   }
   // r = { dados, atualizado_em } da nuvem. Nenhuma versão é trocada por outra sem ficar uma cópia (exceto quando
   // a nuvem é a continuação do que está aqui).
-  async function aplicarDecisao(dec, r) {
+  async function aplicarDecisao(dec, r, nivel) {
     if (dec === 'nada') { E.statusSync = 'salvo na nuvem'; return; }
-    if (dec === 'base') { E.baseRemota = r.atualizado_em; E.pendente = false; gravarSync(); E.statusSync = 'salvo na nuvem'; return; }
+    if (dec === 'base') { E.baseRemota = r.atualizado_em; E.pendente = false; gravarSync(); gravarBaseDados(r.atualizado_em, JSON.stringify(r.dados)); E.statusSync = 'salvo na nuvem'; return; }
     if (dec === 'enviar') { await enviarAgora(true); return; }
     if (dec === 'baixarComCopia') { guardarCopia(E.dados, 'deste aparelho antes de baixar da nuvem'); usarRemoto(r); return; }
     if (dec === 'baixar') { usarRemoto(r); return; }
     if (dec === 'perguntar') {
+      // v0.76 · antes de perguntar, tenta juntar as duas versões a partir da última que este aparelho sincronizou
+      const base = lerBaseDados();
+      if (base) {
+        let j = null; try { j = Juntar.juntar(base, E.dados, r.dados); } catch (e) { console.error(e); j = null; }
+        if (j && j.ok) { await usarJuntado(j.dados, r, nivel); return; }
+        if (j) console.warn('Não juntou sozinho:', j.conflitos);
+      }
       const qual = await qualVersao(r);
       if (qual === '') { E.statusSync = 'não salvou: escolha qual versão fica'; return; }
       if (qual === 'local') { guardarCopia(r.dados, 'da nuvem, trocada pela deste aparelho'); await enviarAgora(true); }
       else { guardarCopia(E.dados, 'deste aparelho, trocada pela da nuvem'); usarRemoto(r); }
     }
   }
+  // as duas versões juntadas: fica uma cópia da deste aparelho, grava aqui e sobe (conferindo a nuvem de novo)
+  async function usarJuntado(d, r, nivel) {
+    guardarCopia(E.dados, 'deste aparelho antes de juntar com a nuvem');
+    E.dados = d; E.dados.atualizadoEm = new Date().toISOString();
+    E.baseRemota = r.atualizado_em; gravarBaseDados(r.atualizado_em, JSON.stringify(r.dados));
+    E.pendente = true; seqMudanca++; gravarSync();
+    Auto.log(E.dados, 'Mudanças deste aparelho juntadas com as de outro aparelho');
+    salvarLocal(true); aplicarTema(); recalcular();
+    E.statusSync = 'juntado com a nuvem';
+    await enviarAgora((nivel || 0) >= 2, (nivel || 0) + 1);
+  }
   function usarRemoto(r) {
-    E.dados = r.dados; E.baseRemota = r.atualizado_em; E.pendente = false; gravarSync();
+    E.dados = r.dados; E.baseRemota = r.atualizado_em; E.pendente = false; gravarSync(); gravarBaseDados(r.atualizado_em, JSON.stringify(r.dados));
     salvarLocal(); aplicarTema(); recalcular(); E.statusSync = 'salvo na nuvem';
   }
   // conflito: a nuvem mudou em outro aparelho e este tem mudanças que não subiram. Devolve 'nuvem', 'local' ou '' (decidir depois)
@@ -270,17 +290,71 @@
     }).then((v) => { perguntandoVersao = null; return v; });
     return perguntandoVersao;
   }
+  // ---------- v0.76 · base para juntar e tempo real ----------
+  // base = a versão da nuvem que este aparelho conhece (instante baseRemota). Sem espaço no navegador, fica sem base
+  // (aí, num conflito, o app pergunta como antes).
+  function gravarBaseDados(em, txt) {
+    try { localStorage.setItem(Sincro.CHAVE_BASE, '{"em":' + JSON.stringify(em || '') + ',"dados":' + txt + '}'); }
+    catch (e) { try { localStorage.removeItem(Sincro.CHAVE_BASE); } catch (e2) { /* */ } }
+  }
+  function lerBaseDados() { let s = null; try { s = localStorage.getItem(Sincro.CHAVE_BASE); } catch (e) { /* */ } return Sincro.lerBase(s, E.baseRemota); }
+  // Canal do Supabase Realtime (broadcast): quem sobe avisa "mudou em X" (só o instante, sem dados); quem está com o app
+  // aberto confere a data e baixa só se for nova. Sem configuração no Supabase. Se o canal cair, uma checagem leve da data
+  // (a cada 30 s com o canal fora, 5 min com ele ligado) cobre.
+  let canal = null, canalOk = false, tSinal = null, sinalEspera = false, ultimaChecagemNuvem = Date.now();
+  function ligarCanal() {
+    if (!E.supa || !E.usuario) { desligarCanal(); return; }
+    if (canal && canal.u === E.usuario.id) return;
+    desligarCanal();
+    try {
+      const c = E.supa.channel('financas-' + E.usuario.id, { config: { broadcast: { self: false } } });
+      c.on('broadcast', { event: 'mudou' }, (m) => aoSinal(m && m.payload));
+      c.subscribe((st) => { canalOk = st === 'SUBSCRIBED'; });
+      c.u = E.usuario.id; canal = c;
+    } catch (e) { console.error(e); canal = null; canalOk = false; }
+  }
+  function desligarCanal() { if (canal && E.supa) { try { E.supa.removeChannel(canal); } catch (e) { /* */ } } canal = null; canalOk = false; }
+  function avisarOutros(em) { if (!canal) return; try { Promise.resolve(canal.send({ type: 'broadcast', event: 'mudou', payload: { em } })).catch(() => {}); } catch (e) { /* */ } }
+  // ocupado = diálogo aberto ou digitando num campo da tela: trocar os dados agora apagaria o que está sendo digitado
+  function ocupado() {
+    if (algumDialogoAberto()) return true;
+    const a = document.activeElement;
+    return !!(a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) && a.closest && a.closest('#app'));
+  }
+  function puxarNuvem() {
+    sinalEspera = false; ultimaChecagemNuvem = Date.now();
+    if (!E.usuario || document.visibilityState !== 'visible') return;
+    if (E.pendente) enviar(false); else sincronizar(false, true);   // com mudança aqui: sobe conferindo (junta se preciso)
+  }
+  let sinaisRecentes = [];
+  function aoSinal(p) {
+    if (!E.usuario || !Sincro.sinalNovo(p, E.baseRemota)) return;
+    // trava contra vai-e-vem (dois aparelhos refazendo mudanças automáticas um do outro): mais de 8 sinais em 1 min,
+    // para de puxar por sinal até acalmar (a checagem leve continua)
+    const t = Date.now(); sinaisRecentes = sinaisRecentes.filter((x) => t - x < 60e3).concat(t);
+    if (sinaisRecentes.length > 8) { if (sinaisRecentes.length === 9) console.warn('Muitos sinais da nuvem: pausa'); return; }
+    if (document.visibilityState !== 'visible') return;              // ao voltar para o app ele já confere a nuvem
+    clearTimeout(tSinal);
+    tSinal = setTimeout(() => { if (ocupado()) sinalEspera = true; else puxarNuvem(); }, 800);   // vários sinais seguidos = um download
+  }
+  function depoisDeOcupado() { if (sinalEspera) setTimeout(() => { if (sinalEspera && !ocupado()) puxarNuvem(); }, 50); }
+  setInterval(() => {
+    if (!E.usuario || document.visibilityState !== 'visible' || ocupado() || E.pendente) return;
+    if (Date.now() - ultimaChecagemNuvem < (canalOk ? 300e3 : 30e3)) return;
+    puxarNuvem();
+  }, 10e3);
+
   let timerEnvio = null;
   function agendarEnvio() {
     if (!E.supa || !E.usuario) return;
     E.statusSync = 'salvando…'; renderSync();
     clearTimeout(timerEnvio);
-    timerEnvio = setTimeout(() => { timerEnvio = null; enviar(false); }, 1200);
+    timerEnvio = setTimeout(() => { timerEnvio = null; enviar(false); }, 2000);   // junta digitações seguidas num envio só
   }
   // um envio por vez (timer, volta ao app e saída do app podem pedir juntos)
   let filaEnvio = Promise.resolve();
   function enviar(forcar) { const p = filaEnvio.then(() => enviarAgora(forcar)); filaEnvio = p.catch(() => {}); return p; }
-  async function enviarAgora(forcar) {
+  async function enviarAgora(forcar, nivel) {
     if (!E.supa || !E.usuario) return;
     try {
       if (!forcar) {
@@ -290,14 +364,15 @@
         if (Sincro.decidirEnviar({ existeRemoto: !!q.data, remotoEm: q.data && q.data.atualizado_em, baseRemota: E.baseRemota }) === 'conferir') {
           const r = await baixarRemoto();
           const dec = Sincro.decidirSincronizar({ local: E.dados, remoto: r, baseRemota: E.baseRemota, pendente: E.pendente || true });
-          if (dec !== 'enviar') { await aplicarDecisao(dec, r); render(); return; }
+          if (dec !== 'enviar') { await aplicarDecisao(dec, r, nivel); render(); return; }
         }
       }
-      const agora = new Date().toISOString(), seq = seqMudanca;
-      const { error } = await E.supa.from('financas').upsert({ user_id: E.usuario.id, dados: E.dados, atualizado_em: agora });
+      const agora = new Date().toISOString(), seq = seqMudanca, txt = JSON.stringify(E.dados);   // foto do que sobe (vira a base para juntar)
+      const { error } = await E.supa.from('financas').upsert({ user_id: E.usuario.id, dados: JSON.parse(txt), atualizado_em: agora });
       if (error) throw error;
       E.baseRemota = agora; if (seq === seqMudanca) E.pendente = false;   // mudou algo durante o envio: continua pendente (o timer já está agendado)
-      gravarSync(); E.statusSync = 'salvo na nuvem';
+      gravarSync(); gravarBaseDados(agora, txt); E.statusSync = 'salvo na nuvem';
+      avisarOutros(agora);
     } catch (e) { E.statusSync = 'não salvou na nuvem'; aviso('Não salvou na nuvem: ' + (e.message || e)); }
     renderSync();
   }
@@ -1508,7 +1583,8 @@
         <label>Senha<input id="lgSenha" type="password" autocomplete="current-password"></label>
         <div class="botoes"><button class="btn" id="btSupaDesligar">Desligar</button><button class="btn" id="btCriarConta">Criar conta</button><button class="btn pri" id="btEntrar">Entrar</button></div></div>`;
     } else {
-      h += `<p>Conectado como <b>${esc(E.usuario.email)}</b> · ${esc(E.statusSync)}</p><div class="seg"><button class="btn" id="btSincronizar">Sincronizar agora</button><button class="btn" id="btSair">Sair</button></div>`;
+      const kb = (() => { try { return Math.round(JSON.stringify(E.dados).length / 1024); } catch (e) { return 0; } })();
+      h += `<p>Conectado como <b>${esc(E.usuario.email)}</b> · ${esc(E.statusSync)} · tamanho dos dados ${kb} KB${canalOk ? ' · tempo real ligado' : ''}</p><div class="seg"><button class="btn" id="btSincronizar">Sincronizar agora</button><button class="btn" id="btSair">Sair</button></div>`;
     }
     h += '</section>';
     const tm = temaAtual(), nomesT = Object.keys((E.dados && E.dados.temas) || {});
@@ -2034,7 +2110,7 @@
         if (!/^https:\/\/.+/.test(url) || key.length < 20) { aviso('Confira a URL e a chave.'); return; }
         localStorage.setItem(CHAVE_SUPA, JSON.stringify({ url, key })); await iniciarSupa(); render(); break;
       }
-      case 'btSupaDesligar': localStorage.removeItem(CHAVE_SUPA); E.supa = null; E.usuario = null; E.statusSync = 'só neste aparelho'; render(); break;
+      case 'btSupaDesligar': desligarCanal(); localStorage.removeItem(CHAVE_SUPA); E.supa = null; E.usuario = null; E.statusSync = 'só neste aparelho'; render(); break;
       case 'btEntrar': case 'btCriarConta': {
         const email = $('#lgEmail').value.trim(), password = $('#lgSenha').value;
         if (!email || password.length < 6) { aviso('Informe o e-mail e a senha (mínimo 6 caracteres).'); return; }
@@ -2044,7 +2120,7 @@
         E.usuario = r.data.user; lerSyncGuardado(); await sincronizar(true); break;
       }
       case 'btSincronizar': await sincronizar(false); break;
-      case 'btSair': await E.supa.auth.signOut(); E.usuario = null; E.statusSync = 'desconectado'; render(); break;
+      case 'btSair': desligarCanal(); await E.supa.auth.signOut(); E.usuario = null; E.statusSync = 'desconectado'; render(); break;
       default:
     }
   });
@@ -2091,7 +2167,7 @@
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState !== 'visible') { if (timerEnvio && E.pendente) { clearTimeout(timerEnvio); timerEnvio = null; enviar(false); } return; }   // saindo do app: sobe já o que falta
     conferirDia();
-    if (E.usuario) { if (E.pendente) enviar(false); else sincronizar(false); }   // falta subir: sobe (conferindo a nuvem antes)
+    if (E.usuario) { ultimaChecagemNuvem = Date.now(); sinalEspera = false; if (E.pendente) enviar(false); else sincronizar(false); }   // falta subir: sobe (conferindo a nuvem antes)
     checarVersao();
   });
   // virada de dia (ou de mês) com o app aberto: sem isso, depois da meia-noite o app seguia com a data de ontem
@@ -2109,7 +2185,8 @@
     if (algumDialogoAberto()) { E.outraAbaEspera = true; return; }   // carrega quando o diálogo fechar (ou antes de ele gravar)
     recarregarDeOutraAba();
   });
-  document.addEventListener('close', () => { if (E.outraAbaEspera) setTimeout(() => { if (E.outraAbaEspera && !algumDialogoAberto()) recarregarDeOutraAba(); }, 0); }, true);
+  document.addEventListener('close', () => { if (E.outraAbaEspera) setTimeout(() => { if (E.outraAbaEspera && !algumDialogoAberto()) recarregarDeOutraAba(); }, 0); depoisDeOcupado(); }, true);
+  document.addEventListener('focusout', depoisDeOcupado, true);
 
   // ---------- versão do app (GitHub Pages guarda a página em cache: busca a publicada sem cache e recarrega por um endereço novo) ----------
   async function versaoPublicada() {
