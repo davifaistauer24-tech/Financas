@@ -26,11 +26,17 @@
     h += vis.map((l, k) => {
       const c = COR[l.prioridade] || 'var(--sub)', pc = l.valor > 0 ? Math.max(0, Math.min(100, x.sobra / l.valor * 100)) : 0, lib = l.situacao === 'Liberado', d = dec(l);
       return `<article class="ds-c${d ? ' dec' : ''}${lib && !d ? ' lib' : ''}" style="--c:${c};animation-delay:${Math.min(k, 12) * 40}ms"><div class="ds-ct"><div class="ds-nm"><b>${esc(l.item)}</b><small><i class="ds-pri">${esc(l.prioridade)}</i> · desde ${dBR(l.adicionado)}${l.liberado ? ' · liberado ' + dBR(l.liberado) : ''}</small></div><div class="ds-vl"><b>${rs(l.valor)}</b><span class="ds-sit ${d ? 'd' : lib ? 'ok' : ''}">${esc(d ? l.decisao === 'Desisti' ? 'Desisti' : l.decisao : l.situacao)}</span></div></div>
-        ${d ? '' : `<div class="ds-bar" data-tip="Sobra do mês cobre ${pc.toFixed(0)}% deste item"><i style="width:${pc.toFixed(0)}%"></i></div><small class="ds-cabe">${esc(l.cabe || '')}${l.faltam != null && l.faltam !== '' ? ' · faltam ' + esc(String(l.faltam)) : ''}</small>`}
+        ${d ? '' : `<div class="ds-bar" data-tip="Sobra do mês cobre ${pc.toFixed(0)}% deste item"><i style="width:${pc.toFixed(0)}%"></i></div><small class="ds-cabe">${esc(l.cabe || '')}${l.faltam != null && l.faltam !== '' ? ' · faltam ' + esc(String(l.faltam)) : ''}</small>${espera(C, l)}`}
         ${l.obs ? `<small class="ds-obs">${esc(l.obs)}</small>` : ''}
-        <div class="ds-ac">${d ? `<button class="btn peq" data-ds="dec:${l.i}:">Reabrir</button>` : `<button class="btn peq pri" data-ds="dec:${l.i}:Comprado">Comprei</button><button class="btn peq" data-ds="dec:${l.i}:Desisti">Desisti</button>`}<button class="ac-x" data-ds="del:${l.i}" aria-label="Apagar">×</button></div></article>`;
+        <div class="ds-ac">${d ? `<button class="btn peq" data-ds="dec:${l.i}:">Reabrir</button>` : `<button class="btn peq pri ds-seg" data-mi="de" data-i="${l.i}" data-falta="${l.faltam > 0 ? l.faltam : 0}" aria-label="Segure para marcar ${esc(l.item)} como comprado"><svg class="de-r" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><rect x="2" y="2" width="96" height="96" rx="12" pathLength="100" vector-effect="non-scaling-stroke"/></svg><span>Segure: comprei</span></button><button class="btn peq" data-ds="dec:${l.i}:Desisti">Desisti</button>`}<button class="ac-x" data-ds="del:${l.i}" aria-label="Apagar">×</button></div>${d ? '' : '<small class="ds-seg-cap" aria-live="polite"></small>'}</article>`;
     }).join('') || '<p class="det" style="text-align:center">Nada aqui.</p>';
-    return h + '</div><p class="peq">"Comprei" abre o Novo gasto já preenchido com o item e o valor.</p></div>';
+    return h + '</div><p class="peq">Segure "Comprei" até a borda fechar: abre o Novo gasto já preenchido com o item e o valor. Se a espera ainda não acabou, ele avisa antes; segurando de novo, compra mesmo assim.</p></div>';
+  }
+  // v0.79 · a espera do item como uma barra que enche até o dia em que ele libera
+  function espera(C, l) {
+    const tot = De().esperaDias(C.E.dados, +l.valor || 0); if (!(tot > 0)) return '';
+    const falta = l.situacao === 'Liberado' ? 0 : Math.max(0, Math.min(tot, +l.faltam || 0)), q = (tot - falta) / tot;
+    return `<div class="ds-esp"><span>espera de ${tot} dia${tot > 1 ? 's' : ''}</span><b class="${falta ? '' : 'ok'}">${falta ? 'faltam ' + falta + (falta > 1 ? ' dias' : ' dia') : 'espera cumprida'}</b></div><div class="ds-esp-t"><i style="width:${(q * 100).toFixed(1)}%"></i></div>`;
   }
   function entrada(C, el) { st.f[el.dataset.dsin] = el.value; }
   function acao(C, v) {

@@ -589,6 +589,19 @@
     const na = Math.abs(fo) < 0.5, ruim = fo < -0.5;
     return `<div class="hero-folga${ruim ? ' acima' : ''}${peq ? ' peq' : ''}"><span>${na ? 'Na linha hoje' : ruim ? 'Acima da linha hoje' : 'Folga hoje'}</span>${na ? '' : `<b>${brl(Math.abs(fo))}</b>`}</div>`;
   }
+  // v0.79 · dados de cada dia para passar o dedo (ou o mouse) pelos dias do topo do Hoje: [rótulo, valor, folga, futuro]
+  // dias que já foram: o "dá para gastar por dia" com o gasto até aquele dia (a mesma conta do número de hoje); dias que vêm: quanto ainda cabe na linha até lá
+  function diasJ(rt, c, diaH) {
+    const r2 = (v) => Math.round(v * 100) / 100, nd = rt.dias;
+    const d = Array.from({ length: nd }, (_, k) => {
+      const dd = k + 1;
+      if (dd > diaH) return ['Cabe gastar até o dia ' + dd, r2(Math.max(0, (rt.linhaFase[dd] || 0) - rt.real[diaH])), 0, 1];
+      const gs = rt.real[dd], rest = Math.max(1, nd - dd + 1), est = c.dispMeta - gs < 0, fase = (c.marcoFase - gs) / rest;
+      return [est ? 'Passou da meta do mês em' : 'Dá para gastar por dia', r2(est ? gs - c.dispMeta : fase >= 0 ? fase : (c.dispMeta - gs) / rest), r2((rt.linhaFase[dd] || 0) - gs), 0];
+    });
+    return esc(JSON.stringify({ h: diaH, m: MESES[+rt.mes.slice(5) - 1].slice(0, 3).toLowerCase(), d }));
+  }
+  const ariaDias = (diaH, nd) => `role="slider" tabindex="0" aria-valuemin="1" aria-valuemax="${nd}" aria-valuenow="${diaH}" aria-label="Dias do mês: passe o dedo ou o mouse para ver cada dia"`;
   function heroHoje() {
     const R = E.res, mes = E.mes, mh = E.hoje.slice(0, 7), rt = R.ritmo.meses[mes], nomeM = MESES[+mes.slice(5) - 1];
     const partes = (v) => { const a = Math.abs(v), i = Math.floor(a + 1e-9), c = Math.round((a - i) * 100); return { i: (v < 0 ? '−' : '') + nf0.format(i), c: String(c === 100 ? 0 : c).padStart(2, '0'), n: i }; };
@@ -601,7 +614,7 @@
       // v0.60 · o cartão de hoje fica com o número do dia, a folga (bem à vista) e o minigráfico dos dias; a linha, o fim do mês e o % ficam no card Consumo e no Ritmo
       det = folgaHoje(c.folga);
       const diaH = +E.hoje.slice(8, 10), nd = rt.dias, semana = (d) => new Date(mes + '-' + String(d).padStart(2, '0') + 'T12:00').getDay() === 1;
-      dias = `<div class="dias${E.animarHero ? ' anima' : ''}" aria-hidden="true">${Array.from({ length: nd }, (_, k) => `<i class="${k + 1 < diaH ? 'foi' : k + 1 === diaH ? 'hoje' : ''}${semana(k + 1) && k + 1 !== diaH ? ' semana' : ''}" style="animation-delay:${k * 12}ms"></i>`).join('')}</div>`;
+      dias = `<div class="dias${E.animarHero ? ' anima' : ''}" data-mi="hj" data-j="${diasJ(rt, c, diaH)}" ${ariaDias(diaH, nd)}>${Array.from({ length: nd }, (_, k) => `<i class="${k + 1 < diaH ? 'foi' : k + 1 === diaH ? 'hoje' : ''}${semana(k + 1) && k + 1 !== diaH ? ' semana' : ''}" style="animation-delay:${k * 12}ms"></i>`).join('')}</div>`;
     } else if (rt) {
       const fim = rt.real[rt.dias], linha = rt.linhaFase[rt.dias], p = partes(fim); alvo = p.n;
       rot = 'Consumo de ' + nomeM; val = p.i; cent = ',' + p.c;
@@ -623,7 +636,7 @@
     const el = document.querySelector('.hero [data-contar]'); if (!el) return;
     const alvo = +el.dataset.contar, txt = el.textContent; if (!(alvo > 0) || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
     const t0 = performance.now(), dur = 700;
-    const passo = (t) => { const k = Math.min(1, (t - t0) / dur), e = 1 - Math.pow(1 - k, 3); el.textContent = k < 1 ? nf0.format(Math.round(alvo * e)) : txt; if (k < 1) requestAnimationFrame(passo); };
+    const passo = (t) => { if (el.classList.contains('odo')) return; const k = Math.min(1, (t - t0) / dur), e = 1 - Math.pow(1 - k, 3); el.textContent = k < 1 ? nf0.format(Math.round(alvo * e)) : txt; if (k < 1) requestAnimationFrame(passo); };
     requestAnimationFrame(passo);
   }
 
@@ -770,6 +783,7 @@
     E.mexerAba = '';
     prepararSeletor(root);
     if (E.aba === 'painel' && E.res) { desenharRitmo(); Explorar.depois(ctxVirada()); if (E.animarHero) { if (ehCel()) contarHero(); E.animarHero = false; } }
+    if (typeof MicroApp !== 'undefined' && E.res) seguro(() => MicroApp.liga(root, ctxVirada()), null);   // v0.79 · microinterações das telas
   }
   function renderSync() { const s = $('#sync'); if (s) s.textContent = E.statusSync + (E.res ? ' · hoje ' + dataBR(E.hoje) : ''); const l = $('#syncLat'); if (l) l.textContent = E.statusSync; }
   function seletorMes() {
@@ -922,7 +936,7 @@
       sub = folgaHoje(c.folga, true);   // v0.60 · só a folga; meta e "p/ ficar na meta" seguem na dica (i)
       dica = 'Quanto você pode gastar por dia, até o fim do mês, sem passar da linha da fase atual. Folga = quanto você está abaixo da linha hoje.' + (c.fase < c.nFases - 1 ? ' Para ficar na meta do mês: ' + brl2(Math.max(0, c.ritmoMeta)) + '/dia.' : '') + (c.arrasto > 0 ? ' Arrasto do mês anterior: ' + brl(c.arrasto) + '.' : '');
       const dh = +E.hoje.slice(8, 10);
-      dias = `<div class="dias-mini" aria-hidden="true">${Array.from({ length: rt.dias }, (_, k) => `<i class="${k + 1 < dh ? 'foi' : k + 1 === dh ? 'hoje' : ''}"></i>`).join('')}</div>`;
+      dias = `<div class="dias-mini" data-mi="hj" data-j="${diasJ(rt, c, dh)}" ${ariaDias(dh, rt.dias)}>${Array.from({ length: rt.dias }, (_, k) => `<i class="${k + 1 < dh ? 'foi' : k + 1 === dh ? 'hoje' : ''}"></i>`).join('')}</div>`;
     } else if (rt) {
       const fim = rt.real[rt.dias], linha = rt.linhaFase[rt.dias];
       rot = 'Consumo de ' + nomeM; val = vv(fim);
@@ -1009,7 +1023,7 @@
     o.linhas.forEach((l) => {
       const u = l.plano ? l.gastei / l.plano : null;
       h += `<tr><td>${l.linha}</td><td>${l.pct !== null ? nf1.format(l.pct) + '%' : '—'}</td><td>${l.plano !== null ? brl(l.plano) : '—'}</td><td>${brl(l.gastei)}</td>
-        <td>${u !== null ? `<div style="display:flex;gap:6px;align-items:center;justify-content:flex-end"><div class="barra" style="flex:1"><div class="${u > 1.005 ? 'passou' : ''}" style="width:${Math.min(100, u * 100)}%"></div></div>${pct(u)}</div>` : '—'}</td><td>${pct(l.pctRenda)}</td></tr>`;
+        <td>${u !== null ? `<div style="display:flex;gap:6px;align-items:center;justify-content:flex-end"><div class="barra ob-t ob-mini${u > 1.005 ? ' ob-ru' : u >= 0.8 ? ' ob-av' : ''}" data-mi="ob" data-g="${l.gastei}" data-l="${l.plano}" style="flex:1"><i class="ob-f" style="width:${(Math.min(1, u) / 1.25 * 100).toFixed(1)}%"></i><i class="ob-g"></i><u class="ob-lim" style="left:80%"></u><i class="ob-x" style="left:80%;width:${(Math.min(Math.max(0, u - 1), 0.25) / 1.25 * 100).toFixed(1)}%"></i></div>${pct(u)}</div>` : '—'}</td><td>${pct(l.pctRenda)}</td></tr>`;
     });
     if (o.pendente) h += `<tr><td>Pendente</td><td>—</td><td>—</td><td>${brl(o.pendente)}</td><td></td><td></td></tr>`;
     h += `<tr class="total"><td>Total</td><td></td><td>${o.totalPlano ? brl(o.totalPlano) : '—'}</td><td>${brl(o.total)}</td><td>${o.totalPlano ? pct(o.total / o.totalPlano) : ''}</td><td>${pct(o.rendaPainel ? o.total / o.rendaPainel : null)}</td></tr></tbody></table></div>`;
@@ -1936,14 +1950,24 @@
       <div class="as-dias" aria-label="Dias de cobrança">${Array.from({ length: dias }, (_, i) => { const d = i + 1, L = porDia[d] || [], tot = L.reduce((a, x) => a + x.valor, 0); return `<span class="${L.length ? 'tem' : ''}${d <= diaHoje && L.length ? ' feito' : ''}${d === diaHoje ? ' hoje' : ''}"${L.length ? ` data-tip="Dia ${d}: ${esc(L.map((x) => x.nome).join(', '))} · ${brl2(tot)}"` : ''}><em>${d}</em>${L.length ? `<b style="height:${Math.min(100, 28 + L.length * 22)}%;background:${L[0].vi.cor}"></b>` : ''}</span>`; }).join('')}</div></section>
       <div class="as-ord"><div class="ex-vis">${[['valor', 'Maiores'], ['dia', 'Por dia'], ['nome', 'A–Z']].map(([k, t]) => `<button class="${ord === k ? 'ativo' : ''}" data-assord="${k}">${t}</button>`).join('')}</div></div>
       <div class="as-grade">${lista.map((x, i) => { const cobrada = /dia \d/.test(x.quando) && !/de \d\d\/\d\d/.test(x.quando) && x.dia <= diaHoje, sem = /sem cobrança/.test(x.quando);
-        return `<button class="as-c${x.ativa ? '' : ' off'}" data-ass="${x.idx}" style="--cor:${x.vi.cor};animation-delay:${Math.min(i, 12) * 40}ms"><span class="as-ic">${x.vi.svg}</span><span class="as-nm"><b>${esc(x.nome)}</b><small>${esc(x.frequencia)}${x.dia < 99 ? ' · dia ' + x.dia : ''}</small></span><span class="as-v">${brl2(x.valor)}</span>
-          <span class="as-bar"><i style="width:${x.ativa ? Math.max(3, x.ano / (top[0] ? top[0].ano : 1) * 100) : 0}%"></i></span><span class="as-st ${cobrada ? 'ok' : sem ? 'sem' : ''}">${x.ativa ? (cobrada ? '✓ cobrada' : sem ? 'sem cobrança' : 'a cobrar') : 'desativada'}</span></button>`; }).join('')}</div>`;
+        // v0.79 · o cartão vira: na frente o de sempre; atrás o ano, o peso, o ciclo até a próxima cobrança e o Editar
+        const cic = cicloAss(x, mes, dias, diaHoje), perto = cic && cic.falta <= 3;
+        return `<div class="as-c${x.ativa ? '' : ' off'}" data-mi="as" role="button" tabindex="0" aria-pressed="false" aria-label="${esc(x.nome)}: toque para virar e ver o ano e a próxima cobrança" style="--cor:${x.vi.cor};animation-delay:${Math.min(i, 12) * 40}ms"><span class="as-ic${perto ? ' pulsa' : ''}"${perto ? ` style="--pulso:${(0.45 + cic.falta * 0.25).toFixed(2)}s"` : ''}>${x.vi.svg}</span><span class="as-nm"><b>${esc(x.nome)}</b><small>${esc(x.frequencia)}${x.dia < 99 ? ' · dia ' + x.dia : ''}</small></span><span class="as-v">${brl2(x.valor)}</span>
+          <span class="as-bar"><i style="width:${x.ativa ? Math.max(3, x.ano / (top[0] ? top[0].ano : 1) * 100) : 0}%"></i></span><span class="as-st ${cobrada ? 'ok' : sem ? 'sem' : ''}">${x.ativa ? (cobrada ? '✓ cobrada' : sem ? 'sem cobrança' : 'a cobrar') : 'desativada'}</span>
+          <span class="as-bk"><b>${esc(x.nome)}</b><span class="as-l"><span>Por ano</span><b>${brl2(x.ano)}</b></span><span class="as-l"><span>Parte das assinaturas</span><b>${Math.round(x.ano / somaAno * 100)}%</b></span><span class="as-l"><span>Em ${esc(mesCurto(mes))}</span><b>${esc(x.quando)}</b></span>${cic ? `<span class="as-cic"><span class="as-trk"><i style="width:${(cic.q * 100).toFixed(1)}%"></i><u style="left:${(cic.q * 100).toFixed(1)}%"></u></span><small class="${cic.falta <= 3 ? 'aviso' : ''}">${cic.falta === 0 ? 'cobra hoje' : 'cobra em ' + cic.falta + (cic.falta > 1 ? ' dias' : ' dia')} · ${cic.data}</small></span>` : ''}<span class="as-bt"><button class="btn peq" data-ass="${x.idx}">Editar</button><small>toque para voltar</small></span></span></div>`; }).join('')}</div>`;
     if (inat.length) h += `<details class="as-inat"><summary>${inat.length} desativada${inat.length > 1 ? 's' : ''}</summary><div class="as-grade">${inat.map((x) => `<button class="as-c off" data-ass="${x.idx}"><span class="as-nm"><b>${esc(x.nome)}</b><small>${esc(x.frequencia)} · dia ${x.dia}</small></span><span class="as-v">${brl2(x.valor || 0)}</span></button>`).join('')}</div></details>`;
     if (E.assConf) {
       const c = E.assConf, bl = (t, l) => (l.length ? `<b>${t}</b><br>${l.map((x) => '• ' + esc(x)).join('<br>')}<br>` : '');
       h += `<div class="det">${c.dup.length + c.orf.length + c.conf.length + c.cad.length ? bl('Mesmo mês lançado mais de uma vez:', c.dup) + bl('Lançamentos sem assinatura no cadastro (nome diferente?):', c.orf) + bl('Preços de assinatura que não está no cadastro:', c.conf) + bl('Cadastro:', c.cad) + 'Nada foi alterado.' : 'Tudo certo: sem repetidas nem soltas.'}</div>`;
     }
     return h + '<div class="seg"><button class="btn pri" id="btAssNova">+ Nova assinatura</button><button class="btn" id="btAssConf">Conferir</button></div></div>';
+  }
+  // ciclo da assinatura mensal no mês atual: quanto do mês já passou desde a última cobrança e quantos dias faltam para a próxima
+  function cicloAss(x, mes, dias, diaHoje) {
+    if (!x.ativa || x.dia > 31 || x.frequencia !== 'Mensal' || mes !== E.hoje.slice(0, 7)) return null;
+    const dia = Math.min(x.dia, dias), prox = dia >= diaHoje ? dia : x.dia, falta = dia >= diaHoje ? dia - diaHoje : dias - diaHoje + Math.min(x.dia, Motor.diasNoMes ? Motor.diasNoMes(Motor.somaMes(mes, 1)) : 28);
+    const mp = dia >= diaHoje ? mes : Motor.somaMes(mes, 1);
+    return { falta, q: Math.max(0, Math.min(1, 1 - falta / dias)), data: String(prox).padStart(2, '0') + '/' + mp.slice(5, 7) };
   }
   function abrirAssinatura(idx) {
     const novo = idx === null, d = $('#dlg'); d.className = '';
