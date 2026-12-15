@@ -404,7 +404,7 @@
     // 2. para onde vai a renda + 12 meses
     h += `<section class="pp-card"><h2>Para onde vai a renda em ${esc(C.mesCurto(e.inicio))}</h2>
       <div class="pp-divide">${vals.map((v, i) => `<i class="pp-seg" ${bar('seg' + i, 'width', v / TT * 100, ';background:' + PP_COR[i])} data-tip="${nome[i]}: ${brl(v)} · ${rp(v)} da renda"></i>`).join('')}${sob > 0.5 ? `<i class="pp-seg sob" ${bar('segS', 'width', sob / TT * 100)} data-tip="Sobra: ${brl(sob)}"></i>` : ''}${TT > renda + 0.5 ? `<u class="pp-lim" style="left:${renda / TT * 100}%" data-tip="Renda ${brl(renda)}"></u>` : ''}</div>
-      <div class="pq-leg">${vals.map((v, i) => `<span><i style="background:${PP_COR[i]}"></i>${nome[i]}<b>${brl(v)}</b><small>${rp(v)}</small></span>`).join('')}<span class="${sob < -0.5 ? 'ruim' : 'ok'}"><i class="sob"></i>${sob < -0.5 ? 'Falta' : 'Sobra'}<b>${brl(Math.abs(sob))}</b><small>${rp(Math.abs(sob))}</small></span></div>
+      <div class="pq-leg">${vals.map((v, i) => `<span><i style="background:${PP_COR[i]}"></i><em>${nome[i]}</em><b>${brl(v)}</b><small>${rp(v)}</small></span>`).join('')}<span class="${sob < -0.5 ? 'ruim' : 'ok'}"><i class="sob"></i><em>${sob < -0.5 ? 'Falta' : 'Sobra'}</em><b>${brl(Math.abs(sob))}</b><small>${rp(Math.abs(sob))}</small></span></div>
       <div class="pq-tt pq-12"><h3>Sobra nos próximos 12 meses</h3><span class="pp-chip ${neg ? 'ruim' : 'ok'}">${neg ? neg + (neg === 1 ? ' mês falta' : ' meses faltam') : 'todos sobram'}</span></div>
       <div class="pq-mini" aria-label="Sobra mês a mês: acima da linha sobra, abaixo falta">${(() => {
         const mx = Math.max(0, ...sobM), mn = Math.max(0, ...sobM.map((x) => -x)), sp = mx + mn || 1, z = mx / sp * 100;

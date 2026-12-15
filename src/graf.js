@@ -28,6 +28,37 @@
     }
     return d;
   }
+  // v0.74 · Ritmo: alisa uma série acumulada (v[0..n], v[0] = começo) sem mudar o começo nem o fim.
+  // Os acréscimos de cada dia passam por um filtro gaussiano (sigma em dias; perto das pontas o peso é refeito só com
+  // os dias que existem) e são reescalados para somar o mesmo total: a curva continua saindo de v[0] e chegando em v[n],
+  // só que sem os degraus de cada compra. Devolve a série alisada e a inclinação no fim (por dia).
+  function alisar(v, sigma) {
+    const n = v.length - 1; if (n < 2 || !(sigma > 0)) return { v: v.slice(), fim: n >= 1 ? v[n] - v[n - 1] : 0, ini: n >= 1 ? v[1] - v[0] : 0 };
+    const inc = []; for (let d = 1; d <= n; d++) inc.push(v[d] - v[d - 1]);
+    const R = Math.ceil(sigma * 3), w = []; for (let k = -R; k <= R; k++) w.push(Math.exp(-(k * k) / (2 * sigma * sigma)));
+    const lis = inc.map((_, i) => { let s = 0, p = 0; for (let k = -R; k <= R; k++) { const j = i + k; if (j < 0 || j >= inc.length) continue; s += inc[j] * w[k + R]; p += w[k + R]; } return s / p; });
+    const tot = v[n] - v[0], som = lis.reduce((a, x) => a + x, 0);
+    if (Math.abs(som) > 1e-9 && Math.sign(som) === Math.sign(tot)) { const k = tot / som; for (let i = 0; i < lis.length; i++) lis[i] *= k; }
+    else { const dif = (tot - som) / lis.length; for (let i = 0; i < lis.length; i++) lis[i] += dif; }
+    const out = [v[0]]; for (let i = 0; i < lis.length; i++) out.push(out[i] + lis[i]);
+    out[n] = v[n];
+    return { v: out, fim: lis[lis.length - 1], ini: lis[0] };
+  }
+  // v0.74 · projeção que continua a linha real sem quebra: sai de p[0] com a inclinação s0 (a do fim da linha real alisada)
+  // e vai se juntando à projeção alisada em poucos dias; o ponto final (p[T]) não muda. p é a projeção a partir de hoje.
+  function emendar(p, s0, sigma) {
+    const T = p.length - 1; if (T < 1) return p.slice();
+    const A = alisar(p, sigma), q = A.v, q0 = A.ini;
+    const tau = Math.max(0.8, Math.min(2.5, T / 3)), eT = Math.exp(-T / tau), k1 = Math.exp(-1 / tau) - eT;
+    // o primeiro dia da projeção sobe exatamente s0 (o que a linha real subia no fim); a diferença some em poucos dias
+    let dl = k1 > 1e-6 ? (s0 - q0) / k1 : 0;
+    if (q0 > 0) dl = Math.min(dl, 7 * q0 / k1);
+    const out = q.map((y, u) => y + dl * (u * Math.exp(-u / tau) - u * eT));
+    for (let u = 1; u <= T; u++) if (out[u] < out[u - 1]) out[u] = out[u - 1];      // acumulado nunca desce
+    if (p[T] >= p[0]) for (let u = 0; u <= T; u++) out[u] = Math.min(out[u], p[T]);   // nem passa do fim
+    out[0] = p[0]; out[T] = p[T];
+    return out;
+  }
   // Faixa entre duas curvas (de cima e de baixo), também suave.
   function faixa(cima, baixo) { return suave(cima) + suave(baixo.slice().reverse(), true) + 'Z'; }
 
@@ -161,7 +192,7 @@
     contraste: contra,
   };
 
-  const api = { suave, faixa, cursor, dicaGlobal, rotuloK, passoRotulo, Paleta };
+  const api = { suave, alisar, emendar, faixa, cursor, dicaGlobal, rotuloK, passoRotulo, Paleta };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else { root.Graf = api; root.Paleta = Paleta; }
 })(typeof window !== 'undefined' ? window : globalThis);

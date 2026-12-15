@@ -1,0 +1,87 @@
+// v0.74 · textos cortados: Fluxo do celular em três partes empilhadas, sem rótulo cortado nem encavalado.
+// Rodar: node --test tests/
+'use strict';
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('fs');
+const path = require('path');
+const Fx = require(path.join(__dirname, '..', 'src', 'fluxo.js'));
+const TA = require(path.join(__dirname, '..', 'src', 'tela_analises.js'));
+const css = fs.readFileSync(path.join(__dirname, '..', 'src', 'style.css'), 'utf8');
+
+// um mês parecido com o da tela do Davi (nomes compridos de propósito)
+const F = {
+  total: 9850, entrou: 9850, mFaltou: 0,
+  fontes: [{ nome: 'Sobra de novembro', v: 1200, cor: 'naousado' }, { nome: 'Salário', v: 7800, cor: 'dest' }, { nome: 'Reembolsos e outras entradas', v: 850, cor: 'reemb' }],
+  destinos: [{ nome: 'Livre p/ o mês', v: 3100, cor: 'livre' }, { nome: 'Investir previsto', v: 3325, cor: 'invp' }, { nome: 'Caixinha: Carro novo', v: 2385, cor: 'cx' }, { nome: 'Consumo fixo', v: 1007, cor: 'consumo' }, { nome: 'Arrasto previsto', v: 33, cor: 'ref' }],
+  grupos: [{ nome: 'Mercado e padaria', v: 900 }, { nome: 'Restaurantes e delivery', v: 620 }, { nome: 'Transporte', v: 380 }, { nome: 'Livre (ainda não gasto)', v: 1200, livre: true }],
+  itens: { 'Investir previsto': { 'Tesouro IPCA 2035': 2000, 'Ações': 1000, 'Reserva': 325 }, 'Consumo fixo': { Luz: 300, Internet: 120, 'Aluguel da garagem': 587 } },
+};
+const caixa = (r, larg) => ({ x1: r.x, x2: r.x + larg(r.nome, 12, true), y1: r.cy - 12, y2: r.cy + 15 });
+const larg = (t, px, b) => String(t).length * px * (b ? 0.62 : 0.58);
+
+for (const W of [330, 360, 412]) {
+  for (const abrir of ['', 'Investir previsto', 'Consumo fixo']) {
+    test(`fluxo no celular (${W}px, aberto: ${abrir || 'Livre'}): rótulos dentro da tela e sem encostar`, () => {
+      const L = Fx.layoutCel(F, W, abrir, larg);
+      assert.ok(L.cel && L.H > 200);
+      // destinos somam o total; itens do destino aberto aparecem todos
+      assert.equal(L.rotulos.filter((r) => r.k.startsWith('c1|')).length, F.destinos.length);
+      const cx = L.rotulos.map((r) => caixa(r, larg));
+      cx.forEach((c, i) => { assert.ok(c.x2 <= W + 0.5, `rótulo ${L.rotulos[i].nome} sai da tela`); });
+      for (let i = 0; i < cx.length; i++) for (let j = i + 1; j < cx.length; j++) {
+        const a = cx[i], b = cx[j];
+        assert.ok(a.y2 <= b.y1 || b.y2 <= a.y1, `rótulos encostam: ${L.rotulos[i].nome} / ${L.rotulos[j].nome}`);
+      }
+      // nenhum nome comum fica cortado a 360px ou mais
+      if (W >= 360) L.rotulos.forEach((r) => assert.equal(r.nome, r.titulo));
+      // as faixas saem do bloco da esquerda e chegam no da direita, sem cruzar o rótulo
+      L.faixas.forEach((f) => { assert.equal(f.x1, L.nW); assert.equal(f.x2, L.xB); assert.ok(L.xL > L.xB + L.nW); });
+    });
+  }
+}
+
+test('fluxo no celular: o SVG usa o desenho novo, com chaves únicas para animar', () => {
+  const C = { esc: (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;'), brl: (v) => 'R$ ' + Math.round(v).toLocaleString('pt-BR') };
+  const s = TA._fluxoSvg(C, F, 360);
+  assert.match(s, /class="fx-svg fx-cel/);
+  assert.match(s, /De onde veio/); assert.match(s, /Para onde foi/); assert.match(s, /Dentro de Livre p\/ o mês/);
+  assert.doesNotMatch(s, /…/);
+  const ks = [...s.matchAll(/data-k="([^"]*)"/g)].map((m) => m[1]);
+  assert.equal(new Set(ks).size, ks.length, 'chaves repetidas');
+  const sL = TA._fluxoSvg(C, F, 900);
+  assert.doesNotMatch(sL, /fx-cel/);
+});
+
+const G = require(path.join(__dirname, '..', 'src', 'graf.js'));
+test('Ritmo: linha alisada começa em 0, termina no gasto de hoje e nunca desce', () => {
+  const inc = [0, 50, 0, 0, 320, 10, 0, 80, 0, 0, 0, 250, 40, 0, 0, 15], v = [0];
+  for (let i = 1; i < inc.length; i++) v.push(v[i - 1] + inc[i]);
+  const A = G.alisar(v, 3);
+  assert.equal(A.v[0], 0); assert.equal(A.v[A.v.length - 1], v[v.length - 1]);
+  for (let i = 1; i < A.v.length; i++) assert.ok(A.v[i] >= A.v[i - 1] - 1e-9);
+  // mais lisa: a maior variação de um dia para o outro cai bastante
+  const salto = (s) => Math.max(...s.slice(1).map((x, i) => x - s[i]));
+  assert.ok(salto(A.v) < salto(v) / 2);
+});
+test('Ritmo: projeção sai com a inclinação da linha real e termina no mesmo valor', () => {
+  const p = [1000, 1260]; for (let d = 2; d <= 15; d++) p.push(p[d - 1] + 45 + (d === 9 ? 400 : 0));
+  for (const s0 of [0, 20, 40, 120]) {
+    const q = G.emendar(p, s0, 3);
+    assert.equal(q[0], p[0]); assert.equal(q[q.length - 1], p[p.length - 1]);
+    for (let i = 1; i < q.length; i++) assert.ok(q[i] >= q[i - 1] - 1e-9);
+    assert.ok(Math.abs((q[1] - q[0]) - s0) < Math.max(25, s0 * 0.6), `começo ${q[1] - q[0]} longe de ${s0}`);
+  }
+});
+test('textos cortados: regras de CSS e marcação que evitam corte (v0.74)', () => {
+  const ler = (f) => fs.readFileSync(path.join(__dirname, '..', 'src', f), 'utf8');
+  assert.match(css, /\.pq-nm \{[^}]*flex-wrap: wrap/); assert.doesNotMatch(css, /\.pq-nm b \{[^}]*nowrap/);
+  assert.match(ler('tela_caixinhas.js'), /<em>\$\{nome\[i\]\}<\/em>/);
+  assert.match(css, /\.ex-cab \{ flex-wrap: wrap; \}/);
+  assert.match(css, /@container \(max-width: 560px\) \{ \.cl-w \.cal7 i\.rs/);
+  assert.match(ler('tela_analises.js'), /<span class="cl-ct">Sem\.<\/span>/);
+  assert.match(ler('tela_projecao.js'), /'−R\$\\u00a0' : 'R\$\\u00a0'/);
+  assert.match(css, /\.g-dir \.seg-dir\.seg-graf \{ position: sticky; top: calc\(var\(--topo-h/);
+  assert.match(css, /\.seg-dir\.seg-graf\.ro-d \{/);
+  assert.match(ler('app.js'), /manterGrafico\(y0 < topoH \? topoH : y0\)/);
+});

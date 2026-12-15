@@ -771,6 +771,10 @@ h2 .info { vertical-align: 2px; }
 
 /* ---------- v0.18: painéis do Explorar ---------- */
 .ex-cab { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; margin-bottom: 10px; }
+/* v0.74 · título e seletor na mesma linha só quando cabem; senão o seletor desce e usa a largura do cartão, sem sair dele */
+.ex-cab { flex-wrap: wrap; } .ex-cab > div:first-child { flex: 1 1 160px; min-width: 0; } .ex-cab > .ex-vis { max-width: 100%; overflow-x: auto; scrollbar-width: none; } .ex-cab > .ex-vis::-webkit-scrollbar { display: none; }
+@media (max-width: 640px) { .ex-cab > .ex-vis { display: flex; flex: 1 1 100%; } .ex-cab > .ex-vis button { flex: 1 1 auto; padding-left: 8px; padding-right: 8px; } }
+.ex-vis button .ct { display: none; } @media (max-width: 640px) { .ex-vis button .lg { display: none; } .ex-vis button .ct { display: inline; } }
 .ex-cab h2 { margin: 0; } .ex-cab .sub { margin-top: 3px; }
 .ex-num { text-align: right; flex: none; } .ex-num b { display: block; font-size: var(--fs-xl); line-height: 1.1; letter-spacing: -.02em; } .ex-num small { color: var(--sub); font-size: var(--fs-xs); }
 .ex-chips { display: flex; flex-wrap: wrap; gap: 6px 10px; margin: 0 0 10px; font-size: var(--fs-xs); color: var(--sub); }
@@ -1706,14 +1710,16 @@ header.topo.com-voltar { background-color: var(--fundo); background-image: var(-
 .pq-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "nm step" "rs step"; gap: 0 10px; align-items: center; padding: 9px 12px; border-radius: var(--r-m); background: var(--campo); border: 1px solid var(--borda-campo); }
 .pq-row.inv { border-left: 4px solid var(--c-guard); } .pq-row:not(.inv) { border-left: 4px solid var(--c-cx); }
 .pq-row.mud { border-color: var(--acento); box-shadow: 0 0 0 2px color-mix(in srgb, var(--acento) 18%, transparent); }
-.pq-nm { grid-area: nm; min-width: 0; display: flex; align-items: baseline; gap: 8px; } .pq-nm b { font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.pq-nm small { font-size: var(--fs-xs); color: var(--sub); white-space: nowrap; } .pq-nm em { font-style: normal; font-weight: 700; } .pq-nm em.ok { color: var(--bom); } .pq-nm em.ruim { color: var(--ruim); }
+/* v0.74 · nome inteiro: quebra linha em vez de virar "I…"; a nota desce para a linha de baixo quando não cabe */
+.pq-nm { grid-area: nm; min-width: 0; display: flex; flex-wrap: wrap; align-items: baseline; gap: 1px 8px; } .pq-nm b { font-size: 14px; min-width: 0; max-width: 100%; overflow-wrap: anywhere; line-height: 1.25; }
+.pq-nm small { font-size: var(--fs-xs); color: var(--sub); } .pq-nm em { font-style: normal; font-weight: 700; } .pq-nm em.ok { color: var(--bom); } .pq-nm em.ruim { color: var(--ruim); }
 .pq-rs { grid-area: rs; font-size: 21px; font-weight: 800; letter-spacing: -.01em; font-variant-numeric: tabular-nums; line-height: 1.2; }
 .pq-row .pp-step { grid-area: step; } .pq-row .pp-step button { width: 40px; height: 40px; font-size: 20px; } .pq-row .pp-in { width: 54px; font-size: 19px; }
 .pq-soma { margin-top: 10px; font-size: var(--fs-s); color: var(--sub); text-align: right; } .pq-soma b { color: var(--txt); font-variant-numeric: tabular-nums; }
-.pq-leg { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 6px 14px; margin-top: 10px; font-size: var(--fs-s); }
-.pq-leg span { display: grid; grid-template-columns: 10px minmax(0, 1fr) auto 36px; gap: 6px; align-items: center; } .pq-leg i { width: 10px; height: 10px; border-radius: 3px; } .pq-leg i.sob { background: color-mix(in srgb, var(--bom) 40%, var(--card)); }
-.pq-leg b { font-variant-numeric: tabular-nums; text-align: right; } .pq-leg small { color: var(--sub); text-align: right; } .pq-leg .ruim b { color: var(--ruim); } .pq-leg .ok b { color: var(--bom); }
+/* v0.74 · legenda: cada item numa linha com nome (que pode quebrar), valor e %; colunas só quando cabem os três sem encostar */
+.pq-leg { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(230px, 100%), 1fr)); gap: 6px 18px; margin-top: 10px; font-size: var(--fs-s); }
+.pq-leg span { display: grid; grid-template-columns: 10px minmax(0, 1fr) auto 38px; gap: 8px; align-items: center; } .pq-leg em { font-style: normal; min-width: 0; overflow-wrap: anywhere; line-height: 1.25; } .pq-leg i { width: 10px; height: 10px; border-radius: 3px; } .pq-leg i.sob { background: color-mix(in srgb, var(--bom) 40%, var(--card)); }
+.pq-leg b { font-variant-numeric: tabular-nums; text-align: right; white-space: nowrap; } .pq-leg small { color: var(--sub); text-align: right; } .pq-leg .ruim b { color: var(--ruim); } .pq-leg .ok b { color: var(--bom); }
 .pq-12 { margin-top: 16px; }
 .pq-meses { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 6px; margin-top: 8px; }
 .pq-meses button { display: grid; gap: 1px; padding: 6px 4px; border-radius: var(--r-s); border: 1px solid var(--borda-campo); background: color-mix(in srgb, var(--bom) 10%, var(--campo)); color: var(--txt); font: inherit; cursor: pointer; text-align: center; }
@@ -1870,10 +1876,16 @@ nav.abas .nb { position: absolute; top: -2px; right: 8px; min-width: 17px; heigh
 .gp-80 { display: flex; align-items: center; gap: 8px; font-size: var(--fs-xs); font-weight: 700; color: var(--aviso); margin: -2px 0; }
 .gp-80::before, .gp-80::after { content: ''; border-top: 1.5px dashed var(--aviso); flex: 1; opacity: .8; } .gp-80::after { flex: 0 0 18px; }
 .seg-dir.seg-graf { flex-wrap: wrap; overflow: visible; margin: 0 0 12px; padding: 0; gap: 6px; }
+/* v0.74 · seletor de gráficos preso logo abaixo do topo enquanto o gráfico está na tela (fundo do cartão por baixo) */
+.g-dir .seg-dir.seg-graf { position: sticky; top: calc(var(--topo-h, 60px) - 8px); z-index: 6; background: var(--card); margin-top: -6px; padding-top: 6px; padding-bottom: 6px; }
 /* v0.69 · no celular os 11 gráficos ficam numa linha que rola de lado (sem quebrar em três linhas) */
 @media (max-width: 640px) {
   .seg-dir.seg-graf { flex-wrap: nowrap; overflow-x: auto; margin: 0 -16px 12px; padding: 0 16px 2px; }
   .seg-dir.seg-graf button { padding: 6px 13px; font-size: var(--fs-s); }
+  /* v0.74 · a borda do lado que ainda tem gráficos esmaece: mostra que a linha rola */
+  .seg-dir.seg-graf.ro-d { -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 48px), transparent); mask-image: linear-gradient(to right, #000 calc(100% - 48px), transparent); }
+  .seg-dir.seg-graf.ro-e { -webkit-mask-image: linear-gradient(to right, transparent, #000 36px); mask-image: linear-gradient(to right, transparent, #000 36px); }
+  .seg-dir.seg-graf.ro-e.ro-d { -webkit-mask-image: linear-gradient(to right, transparent, #000 36px, #000 calc(100% - 48px), transparent); mask-image: linear-gradient(to right, transparent, #000 36px, #000 calc(100% - 48px), transparent); }
 }
 /* v0.62 · nota do mês no Extrato */
 .ex-nota { margin: 0 0 10px; padding: 12px 14px; }
@@ -1941,6 +1953,9 @@ nav.abas .nb { position: absolute; top: -2px; right: 8px; min-width: 17px; heigh
 .cal8 .sem.top b, .cal8 .sem.top small { color: var(--txt); }
 .cal8 .sem.top b { font-weight: 800; }
 @media (max-width: 640px) { .cal8 .sem { padding-left: 3px; } .cal8 .sem b { font-size: 11px; } .cal8 .sem small { font-size: 11px; } .cal8 .sem-cab { font-size: var(--fs-xs); padding-left: 3px; } }
+/* v0.74 · calendário estreito (celular): sem o "R$" nos quadrados e "Sem." no cabeçalho, para os números caberem inteiros */
+.cal7 i.rs { font-style: normal; } .cal7 .dia b, .cal8 .sem b { white-space: nowrap; } .cl-ct { display: none; }
+@container (max-width: 560px) { .cl-w .cal7 i.rs, .cl-w .cl-lg { display: none; } .cl-w .cl-ct { display: inline; } .cl-w .cal8 .sem small { display: none; } }
 /* v0.67: no Hoje o calendário do Calor usa a largura toda que tiver (antes parava em 560px); com largura, quadrados maiores */
 .cl-w .cal7 { max-width: none; }
 @container (min-width: 860px) {
@@ -2001,3 +2016,9 @@ nav.abas .nb { position: absolute; top: -2px; right: 8px; min-width: 17px; heigh
   .ct-eng { width: 40px; height: 40px; }
   .qd-tirar::before { content: ''; position: absolute; inset: -9px; }
 }
+
+/* v0.74 · nomes que eram cortados com "…" numa linha só (caixinhas, aportes, parcelas, planejados, extrato, listas):
+   agora usam até duas linhas antes de cortar, para o nome aparecer inteiro no celular */
+.pc-nome b, .pj-nome, .ex-nome, .tm-n, .cl-g span, .cx-n b, .ap-nm b, .lista .item .d div:first-child, .ct-item .ds {
+  white-space: normal; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; min-width: 0; }
+.legenda span { max-width: 100%; }

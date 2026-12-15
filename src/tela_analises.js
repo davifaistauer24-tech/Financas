@@ -140,22 +140,24 @@
   }
   // opção "Calor" do Consolidado: calendário do mês escolhido (seg a dom x semanas)
   // op.grupos: consumo do mês por grupo (do Hoje). Com largura, vira um painel ao lado do calendário (v0.65)
+  // "R$ " dos quadrados do Calor: some quando o calendário é estreito (celular), para o número caber inteiro (v0.74)
+  const RSi = '<i class="rs">R$\u00a0</i>';
   function resumoCalor(C, op) {
     const E = C.E, mes = E.mes, cal = Mc().calendario(E.res, E.hoje, mes, est.calorEsc), esc = C.esc;
     const G = (op && op.grupos) || [], sel = est.calorSel && est.calorSel.slice(0, 7) === mes ? est.calorSel : '';
     let h = `<div class="cl-w"><div class="cl-par"><div class="cl-a"><h2>Gastos por dia · ${C.nomeMes(mes)}</h2><div class="sub">consumo do dia a dia, sem parcelas e assinaturas · contorno = hoje${cal.totVir > 0 ? ' · tracejado = agendado/previsto' : ''}${cal.nVenc > 0 ? ' · vermelho = passou da data' : ''}</div>
       <div style="display:flex;justify-content:space-between;align-items:flex-end;flex-wrap:wrap;gap:6px;margin:6px 0"><div><b style="font-size:22px">${rs2(cal.total)}</b> <small>em ${cal.diasCom} dias com gasto</small>${cal.totVir > 0 ? '<br><small style="color:var(--aviso)">por vir (agendado/previsto) ' + C.brl(cal.totVir) + '</small>' : ''}</div>
       <div class="seg-dir" style="margin:0"><button data-an="calor:esc:hist" class="${est.calorEsc === 'hist' ? 'ativo' : ''}">Histórico</button><button data-an="calor:esc:mes" class="${est.calorEsc === 'mes' ? 'ativo' : ''}">Mês</button></div></div>
-      <div class="cal7 cal8">${DOW3.map((d) => `<div class="cab">${d.toUpperCase()}</div>`).join('')}<div class="cab sem-cab">Semana</div>${'<div></div>'.repeat(cal.desloc)}`;
+      <div class="cal7 cal8">${DOW3.map((d) => `<div class="cab">${d.toUpperCase()}</div>`).join('')}<div class="cab sem-cab"><span class="cl-lg">Semana</span><span class="cl-ct">Sem.</span></div>${'<div></div>'.repeat(cal.desloc)}`;
     // 8ª coluna: soma da semana (só os dias deste mês); a semana mais cara do mês fica marcada (v0.65)
     const sem = []; let sv = 0, sp = 0, sd = [];
     cal.dias.forEach((x, i) => { sv += x.v; sp += x.vir || 0; sd.push(x.d); if (x.dow === 7 || i === cal.dias.length - 1) { sem.push({ v: sv, p: sp, de: sd[0], ate: sd[sd.length - 1], fim: x.dow }); sv = 0; sp = 0; sd = []; } });
     const semMax = Math.max(...sem.map((q) => q.v), 0.01);
-    const celSem = (q) => `<div class="sem${q.v >= semMax - 0.005 && q.v > 0 ? ' top' : ''}" data-tip="${esc(`Dias ${q.de} a ${q.ate}: ${rs2(q.v)}${q.p > 0 ? ' · previsto ' + rs2(q.p) : ''}${q.v >= semMax - 0.005 && q.v > 0 ? ' · semana mais cara do mês' : ''}`)}"><b>${q.v > 0.005 ? 'R$ ' + Math.round(q.v) : q.v < -0.005 ? '−R$ ' + Math.round(-q.v) : '–'}</b>${q.v >= semMax - 0.005 && q.v > 0 ? '<small>maior</small>' : ''}</div>`;
+    const celSem = (q) => `<div class="sem${q.v >= semMax - 0.005 && q.v > 0 ? ' top' : ''}" data-tip="${esc(`Dias ${q.de} a ${q.ate}: ${rs2(q.v)}${q.p > 0 ? ' · previsto ' + rs2(q.p) : ''}${q.v >= semMax - 0.005 && q.v > 0 ? ' · semana mais cara do mês' : ''}`)}"><b>${q.v > 0.005 ? RSi + Math.round(q.v) : q.v < -0.005 ? '−' + RSi + Math.round(-q.v) : '–'}</b>${q.v >= semMax - 0.005 && q.v > 0 ? '<small>maior</small>' : ''}</div>`;
     let si = 0;
     cal.dias.forEach((x, i) => {
       const cls = (x.hoje ? ' hoje' : '') + (x.vir > 0 && x.v === 0 ? (x.venc ? ' venc' : ' vir') : '') + (est.calorSel === x.k ? ' sel' : '');
-      h += `<div class="dia${cls}" data-an="calor:dia:${x.k}" data-tip="${esc(dicaDia(C, x))}" style="--i:${x.d - 1 + cal.desloc};${x.v > 0 ? tinta(x.t) : ''}"><span>${x.d}</span><b>${x.v > 0 ? 'R$ ' + Math.round(x.v) : x.v < 0 ? '−R$ ' + Math.round(-x.v) : x.vir > 0 ? 'R$ ' + Math.round(x.vir) : '–'}</b></div>`;
+      h += `<div class="dia${cls}" data-an="calor:dia:${x.k}" data-tip="${esc(dicaDia(C, x))}" style="--i:${x.d - 1 + cal.desloc};${x.v > 0 ? tinta(x.t) : ''}"><span>${x.d}</span><b>${x.v > 0 ? RSi + Math.round(x.v) : x.v < 0 ? '−' + RSi + Math.round(-x.v) : x.vir > 0 ? RSi + Math.round(x.vir) : '–'}</b></div>`;
       if (x.dow === 7 || i === cal.dias.length - 1) { h += '<div></div>'.repeat(7 - x.dow) + celSem(sem[si++]); }
     });
     h += `</div><div class="det" style="margin-top:6px">média por dia com gasto ${C.brl(cal.media)} · maior dia ${cal.maiorDia ? cal.maiorDia + ' (' + C.brl(cal.maiorV) + ')' : '—'} · ${cal.diasSem} de ${cal.diasConta} dias sem gasto · escala ${est.calorEsc === 'mes' ? 'maior dia do mês' : 'P95 dos 12 meses (R$ ' + Math.round(cal.ref) + ')'}</div>`;
@@ -183,10 +185,47 @@
     if (t === 'f') return fd === 'f:' + n; if (t === 'd') return fd === n; if (t === 'g') return fd === d0 && (fg === n || !fg); if (t === 'm') return !fg; return false; };
   // nome mostrado: "Cartão empurrado p/ setembro" (nome do desenho da planilha, que o validar confere) vira um nome que se explica
   const nomeVis = (n, curto) => { const m = /^Cartão empurrado p\/ (.+)$/.exec(n); return m ? (curto ? 'Fatura de ' + m[1].slice(0, 3) : 'Vai para a fatura de ' + m[1]) : n; };
+  // largura real de um texto na fonte do app (canvas); sem navegador, a estimativa do layout
+  let ctxMedir = null;
+  const medirTexto = () => {
+    if (typeof document === 'undefined' || !document.createElement) return null;
+    try { if (!ctxMedir) ctxMedir = document.createElement('canvas').getContext('2d'); } catch (e) { return null; }
+    if (!ctxMedir) return null;
+    return (t, px, b) => { ctxMedir.font = `${b ? 700 : 500} ${px}px Manrope, system-ui, sans-serif`; return ctxMedir.measureText(String(t)).width * 1.04; };
+  };
+  // desenho do celular a partir do layoutCel: lista das entradas, títulos, faixas e rótulos de 2 linhas ao lado dos blocos
+  function fluxoCel(C, F, L, W, H, ctx) {
+    const esc = C.esc, brl = C.brl, n2 = (v) => Math.round(v * 10) / 10, { texto, cor } = ctx, tot = F.total;
+    const medir = medirTexto() || ((t, px, b) => String(t).length * px * (b ? 0.62 : 0.58));
+    L.titulos.forEach((t, i) => {
+      texto(`h|${t.t}`, `x="0" y="${n2(t.y)}" style="font-size:${t.forte ? 13 : 11}px" font-weight="${t.forte ? 800 : 500}" fill="var(--${t.forte ? 'txt' : 'sub'})"`, esc(t.t));
+      if (t.v != null) texto(`hv|${t.t}|${t.v}`, `x="${W}" y="${n2(t.y)}" text-anchor="end" style="font-size:12px" font-weight="700" fill="var(--txt)"`, esc(brl(t.v)));
+    });
+    L.lista.forEach((f) => {
+      const val = brl(f.v) + ' · ' + Math.round(f.v / tot * 100) + '%', wv = medir(val, 11, false), nm = nomeVis(f.nome, false);
+      const caber = L.caber(nm, 12, true, Math.max(40, W - 16 - wv - 10));
+      ctx.bloco({ x: 0, y: f.cy - 5, h: 10, cor: f.cor, chave: 'f', nome: f.nome, k: 'l|' + f.nome });
+      texto(`ln|${f.nome}|${f.cy}`, `class="fx-rl" x="${16}" y="${n2(f.cy + 4)}" data-an="fluxo:f:${esc(f.nome)}" style="font-size:12px"`, `<tspan class="n">${esc(caber)}</tspan><title>${esc(nm)}</title>`);
+      texto(`lv|${f.nome}|${f.cy}|${f.v}`, `class="fx-rl" x="${W}" y="${n2(f.cy + 4)}" text-anchor="end" data-an="fluxo:f:${esc(f.nome)}"`, `<tspan class="v">${esc(val)}</tspan>`);
+    });
+    L.blocos.forEach(ctx.bloco);
+    L.rotulos.forEach((r) => {
+      const an = r.an ? ` data-an="fluxo:${esc(r.an)}"` : '', cls = `fx-rl${r.livre ? ' livre' : ''}`;
+      texto(`rn|${r.k}|${n2(r.cy)}`, `class="${cls}" x="${r.x}" y="${n2(r.cy - 2)}"${an} style="font-size:12px"`, `<tspan class="n"${r.forte ? ' font-weight="800"' : ''}>${esc(r.nome)}</tspan><title>${esc(r.titulo)}</title>`);
+      texto(`rv|${r.k}|${n2(r.cy)}|${r.valor}`, `class="${cls}" x="${r.x}" y="${n2(r.cy + 12)}"${an}`, `<tspan class="v">${esc(brl(r.valor) + r.pct)}</tspan>`);
+    });
+    const [gf, gc, gb, gt] = ctx.ret(), sel = ctx.sel;
+    const P = (id, c) => `<pattern id="${id}" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="6" height="6" fill="color-mix(in srgb,${c} 30%,var(--card))"/><rect width="3" height="6" fill="${c}"/></pattern>`;
+    return `<svg class="fx-svg fx-cel${sel ? ' foco' : ''}" data-d0="${esc(ctx.d0)}" data-w="${W}" viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="Fluxo do dinheiro" style="display:block;font-size:11px">`
+      + `<defs>${P('fxPinv', FXC.inv)}${P('fxPcx', FXC.cx)}${P('fxPneg', FXC.neg)}</defs>`
+      + `<g class="fx-gf">${gf}</g><g class="fx-gc">${gc}</g><g class="fx-gb">${gb}</g><g class="fx-gt">${gt}</g></svg>`;
+  }
   function fluxoSvg(C, F, W) {
     const esc = C.esc, brl = C.brl, sel = est.fluxoSel || '', d0 = F.destinos[0].nome, abrir = sel.slice(0, 2) === 'd:' ? sel.slice(2) : '';
     let H = Math.round(Math.max(330, Math.min(480, W * 0.62))), L = null;
-    if (W >= 700 && Fx().layoutLargo) { L = Fx().layoutLargo(F, W, H - 26, altMax() - 26, abrir); if (L) H = L.H + 26; }
+    // celular (largura < 520): três partes empilhadas, rótulo inteiro ao lado de cada bloco (v0.74)
+    if (W < 520 && Fx().layoutCel) { L = Fx().layoutCel(F, W, abrir, medirTexto()); H = L.H; }
+    if (!L && W >= 700 && Fx().layoutLargo) { L = Fx().layoutLargo(F, W, H - 26, altMax() - 26, abrir); if (L) H = L.H + 26; }
     if (!L) L = Fx().layout(F, W, H - 26, abrir);
     instalarFoco();
     const nW = L.nW, tot = F.total, miolo = L.meio;
@@ -213,6 +252,9 @@
       texto(`t|${Math.round(x)}|${nome}|${y}`, `x="${xa}" y="${n2(y - 14)}" text-anchor="${anc}" font-weight="${forte ? 800 : 700}" fill="var(--txt)"`, `${nm}<title>${esc(nome)}</title>`);
       texto(`v|${Math.round(x)}|${nome}|${y}|${v}`, `x="${xa}" y="${n2(y - 3)}" text-anchor="${anc}" fill="var(--sub)"`, `${brl(v)}${base > 0 ? ' · ' + Math.round(v / base * 100) + '%' : ''}`);
     };
+    if (L.cel) return fluxoCel(C, F, L, W, H, { cor, texto, sel, d0, est_, ret: () => [gf, gc, gb, gt], bloco: (b) => {
+      const y = n2(b.y), h = n2(Math.max(b.h, 1.5));
+      gb += `<rect class="fx-b" data-k="${esc('b|' + b.k)}" style="animation-delay:${Math.round((b.x / W) * 420)}ms" rx="3" data-an="fluxo:${b.chave}:${esc(b.nome)}" x="${b.x}" y="${y}" width="${nW}" height="${h}" fill="${cor(b.cor)}" stroke="var(--txt)" stroke-width="1"/>`; } });
     if (!L.unica) L.fontes.forEach((f) => { bloco(L.xc[0], f.y, f.h, f.cor, 'f', f.nome); rot(L.xc[0], f.y, nomeVis(f.nome, est_), f.v, tot, false, ncol(W * (est_ ? 0.27 : 0.3) - 6)); });
     const nomeMeio = (F.mFaltou > 0.005 ? 'Gasto do ' : 'Dinheiro do ') + 'mês';
     bloco(L.xc[1], miolo.y, miolo.h, 'dest', 'm', nomeMeio); rot(L.xc[1], miolo.y, L.unica ? nomeVis(L.fontes[0].nome, est_) : nomeMeio, miolo.v, 0, false, ncol(W * (est_ ? 0.25 : 0.3) - 6));
@@ -440,7 +482,7 @@
     return false;
   }
 
-  const api = { carteira, calor, fluxo, fluxoDesenho, resumoCarteira, resumoCalor, resumoFluxo, acao, entrada, est, _anim: { ANIM, easeIO, misturaD, larguraEscorre, quadro, fimPlano, morfar } };
+  const api = { carteira, calor, fluxo, fluxoDesenho, resumoCarteira, resumoCalor, resumoFluxo, acao, entrada, est, _anim: { ANIM, easeIO, misturaD, larguraEscorre, quadro, fimPlano, morfar }, _fluxoSvg: fluxoSvg };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.TelaAnalises = api;
 })(typeof window !== 'undefined' ? window : globalThis);
