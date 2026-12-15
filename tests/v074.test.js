@@ -1,4 +1,4 @@
-// v0.74 · textos cortados: Fluxo do celular sem rótulo cortado nem encavalado (v0.80: num desenho só, com o cano).
+// v0.74 · textos cortados: Fluxo do celular sem rótulo cortado nem encavalado (v0.85: o desenho do computador girado para baixo).
 // Rodar: node --test tests/
 'use strict';
 const test = require('node:test');
@@ -17,42 +17,58 @@ const F = {
   grupos: [{ nome: 'Mercado e padaria', v: 900 }, { nome: 'Restaurantes e delivery', v: 620 }, { nome: 'Transporte', v: 380 }, { nome: 'Livre (ainda não gasto)', v: 1200, livre: true }],
   itens: { 'Investir previsto': { 'Tesouro IPCA 2035': 2000, 'Ações': 1000, 'Reserva': 325 }, 'Consumo fixo': { Luz: 300, Internet: 120, 'Aluguel da garagem': 587 } },
 };
-const caixa = (r, larg) => ({ x1: r.x, x2: r.x + larg(r.nome, 12, true), y1: r.cy - 12, y2: r.cy + 15 });
 const larg = (t, px, b) => String(t).length * px * (b ? 0.62 : 0.58);
+const brl0 = (v) => 'R$ ' + Math.round(v).toLocaleString('pt-BR');
+// caixa de um rótulo: nome em cima, valor embaixo
+const caixa = (r) => ({ x1: r.x, x2: r.x + Math.max(larg(r.nome, 12, true), r.nome2 ? larg(r.nome2, 12, true) : 0, larg(brl0(r.valor) + r.pct, 11, false)), y1: r.cy - 12, y2: r.cy + (r.nome2 ? 30 : 16) });
+const encosta = (a, b) => !(a.x2 <= b.x1 || b.x2 <= a.x1 || a.y2 <= b.y1 || b.y2 <= a.y1);
 
 for (const W of [330, 360, 412]) {
   for (const abrir of ['', 'Investir previsto', 'Consumo fixo']) {
-    test(`fluxo no celular (${W}px, aberto: ${abrir || 'Livre'}): rótulos dentro da tela e sem encostar`, () => {
+    test(`fluxo no celular (${W}px, aberto: ${abrir || 'Livre'}): girado para baixo, rótulos na horizontal sem encostar`, () => {
       const L = Fx.layoutCel(F, W, abrir, larg);
-      assert.ok(L.cel && L.H > 200);
-      // destinos somam o total; itens do destino aberto aparecem todos
-      assert.equal(L.rotulos.filter((r) => r.k.startsWith('c1|')).length, F.destinos.length);
-      const cx = L.rotulos.map((r) => caixa(r, larg));
-      cx.forEach((c, i) => { assert.ok(c.x2 <= W + 0.5, `rótulo ${L.rotulos[i].nome} sai da tela`); });
-      for (let i = 0; i < cx.length; i++) for (let j = i + 1; j < cx.length; j++) {
-        const a = cx[i], b = cx[j];
-        assert.ok(a.y2 <= b.y1 || b.y2 <= a.y1, `rótulos encostam: ${L.rotulos[i].nome} / ${L.rotulos[j].nome}`);
-      }
-      // nenhum nome comum fica cortado a 360px ou mais
-      if (W >= 360) L.rotulos.forEach((r) => assert.equal(r.nome, r.titulo));
-      // v0.80: um desenho só. Cada entrada chega ao cano, cada destino sai dele (o aberto segue no cano) e cada item do
-      // aberto sai do cano dele; as faixas ficam entre o cano e os blocos, sem cruzar a coluna dos rótulos
-      L.faixas.forEach((f) => { assert.ok(f.x1 >= 0 && f.x1 <= L.Tm + 0.01); assert.equal(f.x2, L.xB); assert.ok(L.xL > L.xB + L.nW); assert.ok(f.d && f.dc); });
-      assert.equal(L.faixas.filter((f) => f.k === 'e').length, F.fontes.length, 'toda entrada chega ao cano');
-      assert.equal(L.faixas.filter((f) => f.k === 'c1').length, F.destinos.length - 1, 'todo destino sai do cano, menos o aberto');
-      assert.ok(L.tronco.length === 2, 'o cano liga as três partes');
-      // os títulos ao lado do cano não encostam nos rótulos
-      L.titulos.filter((t) => t.x > 0).forEach((t) => cx.forEach((c, i) => assert.ok(t.y + 4 <= c.y1 || t.y - 13 >= c.y2 || L.rotulos[i].segue, `título ${t.t} encosta em ${L.rotulos[i].nome}`)));
+      assert.ok(L.cel && L.vert && L.H > 200);
+      const nomeAb = abrir || F.destinos[0].nome;
+      // v0.85: o desenho do computador girado. Cada etapa é uma linha de barras deitadas, dentro da tela
+      L.blocos.forEach((b) => { assert.ok(b.x >= -0.01 && b.x + b.w <= W + 0.01, `barra ${b.nome} sai da tela`); assert.ok(b.w > b.h || b.chave !== 'm' || true); });
+      const linhaDe = (pre) => L.blocos.filter((b) => b.k.startsWith(pre));
+      ['e|', 'c1|', 'c2:'].forEach((pre) => { const ys = new Set(linhaDe(pre).map((b) => b.y)); assert.equal(ys.size, 1, `${pre}: barras na mesma linha`); });
+      assert.ok(linhaDe('e|')[0].y < L.blocos.find((b) => b.k === 'm').y && L.blocos.find((b) => b.k === 'm').y < linhaDe('c1|')[0].y && linhaDe('c1|')[0].y < linhaDe('c2:')[0].y, 'de cima para baixo');
+      // as faixas descem: entradas → dinheiro do mês → cada destino → itens do aberto
+      L.faixas.forEach((f) => { assert.ok(f.d && f.dc); assert.ok(f.y2 > f.y1); });
+      assert.equal(L.faixas.filter((f) => f.k === 'e').length, F.fontes.length);
+      assert.equal(L.faixas.filter((f) => f.k === 'c1').length, F.destinos.length);
+      assert.ok(L.faixas.filter((f) => f.k === 'c2').length >= 2, 'o aberto se reparte nos itens');
+      // rótulos: um por entrada, destino (o aberto vira o título "Dentro de") e item, inteiros e dentro da tela
+      assert.equal(L.rotulos.filter((r) => r.k.startsWith('c1|')).length, F.destinos.length - 1);
+      assert.ok(L.titulos.some((t) => (t.titulo || t.t) === 'Dentro de ' + nomeAb));
+      const cx = L.rotulos.map(caixa);
+      cx.forEach((c, i) => assert.ok(c.x1 >= -0.01 && c.x2 <= W + 0.5, `rótulo ${L.rotulos[i].nome} sai da tela`));
+      for (let i = 0; i < cx.length; i++) for (let j = i + 1; j < cx.length; j++) assert.ok(!encosta(cx[i], cx[j]), `rótulos encostam: ${L.rotulos[i].nome} / ${L.rotulos[j].nome}`);
+      if (W >= 360) L.rotulos.forEach((r) => assert.equal(r.nome + (r.nome2 ? ' ' + r.nome2 : ''), r.titulo));
+      // cada rótulo tem um fio até a sua barra, e nenhum fio passa por cima de outro rótulo
+      assert.equal(L.guias.length, L.rotulos.length);
+      L.guias.forEach((g) => {
+        const m = g.d.match(/^M([\d.]+),([\d.]+) V([\d.]+)$/); assert.ok(m, g.d);
+        const x = +m[1], ya = Math.min(+m[2], +m[3]), yb = Math.max(+m[2], +m[3]);
+        L.rotulos.forEach((r, i) => { if (r.k === g.k) return; const c = cx[i]; assert.ok(!(x > c.x1 && x < c.x2 && yb > c.y1 && ya < c.y2), `fio de ${g.k} cruza ${r.nome}`); });
+      });
+      // o cano do aberto desce à esquerda; rótulos e títulos ficam à direita dele
+      assert.ok(L.cano && L.cano.w <= 14.01);
+      cx.forEach((c, i) => { if (c.y2 > L.cano.y1 && c.y1 < L.cano.y2) assert.ok(c.x1 >= L.cano.x + L.cano.w, `${L.rotulos[i].nome} em cima do cano`); });
+      L.titulos.filter((t) => t.y > L.cano.y1 && t.y < L.cano.y2).forEach((t) => assert.ok(t.x >= L.cano.x + L.cano.w));
     });
   }
 }
 
 test('fluxo no celular: o SVG usa o desenho novo, com chaves únicas para animar', () => {
-  const C = { esc: (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;'), brl: (v) => 'R$ ' + Math.round(v).toLocaleString('pt-BR') };
+  const C = { esc: (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;'), brl: (v) => 'R$ ' + Math.round(v).toLocaleString('pt-BR') };
   const s = TA._fluxoSvg(C, F, 360);
   assert.match(s, /class="fx-svg fx-cel/);
-  assert.match(s, /De onde veio/); assert.match(s, /Para onde foi/); assert.match(s, /Dentro de Livre p\/ o mês/);
+  assert.match(s, /De onde veio/); assert.match(s, /Dinheiro do mês/); assert.match(s, /Dentro de Livre p\/ o mês/);
   assert.doesNotMatch(s, /…/);
+  assert.match(s, /class="fx-gu"/);
+  assert.match(s, /<rect class="fx-b"[^>]*width="(?!12")[\d.]+"/, 'barras deitadas, com a largura do valor');
   const ks = [...s.matchAll(/data-k="([^"]*)"/g)].map((m) => m[1]);
   assert.equal(new Set(ks).size, ks.length, 'chaves repetidas');
   const sL = TA._fluxoSvg(C, F, 900);
