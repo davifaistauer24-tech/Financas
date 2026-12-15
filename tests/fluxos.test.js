@@ -261,10 +261,11 @@ test('diálogos: Pergunta.erro escreve a mensagem no formulário, antes dos bot�
 });
 
 // ---------- itens 26–30 e 17: código morto e dicas ----------
-test('projeção de 12 meses: fica em Análises › Futuro, ao lado da Previsão, e não volta mais para o Hoje', () => {
+test('projeção de 12 meses: fica no Futuro (v0.78: aba interna e grupo Projeções), e não volta mais para o Hoje', () => {
   const a = ler('app.js');
-  assert.match(a, /\['Futuro', \[\['prev', 'lupa', prev\], \['proj', 'futuro', proj\]\]\]/);
-  assert.match(a, /k: 'analises'[^\n]*telas: \[[^\]]*'proj'/);
+  assert.match(a, /\['Projeções', \[\['proj', 'futuro', proj\]\]\]/);
+  assert.match(a, /k: 'futuro'[^\n]*telas: \[[^\]]*'proj'/);
+  assert.match(a, /\['proj', '12 meses', 'futuro'\]/);
   assert.doesNotMatch(a, /E\.aba === 'proj'\) \{ E\.aba = 'painel'/);
   assert.doesNotMatch(a, /const IC = \{|const ABAS = \[/);         // navegação antiga
   assert.doesNotMatch(a, /const pl = null/);                       // comparação com a planilha desligada

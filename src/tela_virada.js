@@ -71,7 +71,7 @@
     return h;
   }
 
-  // item 42 · as pendências do app (Mais › Pendências) que pedem ação antes de fechar o mês, com o mesmo "Resolver";
+  // item 42 · as pendências do app (menu do topo › Pendências) que pedem ação antes de fechar o mês, com o mesmo "Resolver";
   // a de gastos programados vencidos já é o tópico "Foi gasto?" acima, então não repete
   const PD = () => (typeof module !== 'undefined' && module.exports ? require('./pendencias.js') : root.Pendencias);
   function secaoPendencias(C, chk) {
