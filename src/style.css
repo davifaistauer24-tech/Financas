@@ -134,6 +134,11 @@ nav.abas button.novo > span:not(.ic) { display: none; }
 .hero-folga.acima::before { content: ''; width: 7px; height: 7px; border-radius: 50%; background: var(--ruim); align-self: center; }
 .hero-folga.peq { margin-top: 6px; padding: 5px 11px; font-size: 12.5px; gap: 6px; }
 .hero-folga.peq b { font-size: 15.5px; }
+/* v0.86 · a Meta, menor, embaixo do Por dia */
+.hero-meta { margin-top: 6px; font-size: 13px; opacity: .85; }
+.hero-meta b { font-weight: 700; }
+.kpi-meta { margin-top: 5px; font-size: 12px; opacity: .82; }
+.kpi-meta b { font-weight: 700; }
 .dias { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 3px; align-items: end; height: 30px; margin: 18px 0 6px; }
 .dias i { display: block; height: 12px; border-radius: 3px; background: color-mix(in srgb, var(--acento-txt) 22%, transparent); }
 .dias i.foi { background: color-mix(in srgb, var(--acento-txt) 78%, transparent); }

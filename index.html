@@ -149,6 +149,11 @@ nav.abas button.novo > span:not(.ic) { display: none; }
 .hero-folga.acima::before { content: ''; width: 7px; height: 7px; border-radius: 50%; background: var(--ruim); align-self: center; }
 .hero-folga.peq { margin-top: 6px; padding: 5px 11px; font-size: 12.5px; gap: 6px; }
 .hero-folga.peq b { font-size: 15.5px; }
+/* v0.86 · a Meta, menor, embaixo do Por dia */
+.hero-meta { margin-top: 6px; font-size: 13px; opacity: .85; }
+.hero-meta b { font-weight: 700; }
+.kpi-meta { margin-top: 5px; font-size: 12px; opacity: .82; }
+.kpi-meta b { font-weight: 700; }
 .dias { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 3px; align-items: end; height: 30px; margin: 18px 0 6px; }
 .dias i { display: block; height: 12px; border-radius: 3px; background: color-mix(in srgb, var(--acento-txt) 22%, transparent); }
 .dias i.foi { background: color-mix(in srgb, var(--acento-txt) 78%, transparent); }
@@ -2361,7 +2366,7 @@ dialog::before { cursor: grab; touch-action: none; }
 <dialog id="dlg"></dialog>
 <script>
 window.addEventListener('DOMContentLoaded', function () {
-window.VERSAO_APP = 'v0.85 · 15/12 05:49';
+window.VERSAO_APP = 'v0.86 · 16/12 06:15';
 // Ferramentas comuns dos gráficos do app: curva suave, linha vertical que segue o mouse/dedo com os valores,
 // dica flutuante (data-tip) e animações de entrada. Sem dependência do resto do app.
 (function (root) {
@@ -4508,6 +4513,25 @@ window.VERSAO_APP = 'v0.85 · 15/12 05:49';
     return { linha, segs, faseFim: fase[n], faseRealHoje, fase };
   }
 
+  // v0.86 · "Por dia até o fim do mês": o alvo para na linha Sustentável. Antes, quando o gasto passava da
+  // Sustentável, a fase virava a Meta (que tem a sobra dos meses anteriores) e o Por dia voltava a subir:
+  // gastar mais liberava mais por dia. Agora, nas fases 2 e 3, o alvo fica na Sustentável; passou dela, o
+  // cartão mostra quanto passou, e a Meta vira só a linha de baixo ("até a Meta"). A fase e a linha do
+  // gráfico do Ritmo continuam como estavam.
+  function indiceSust(tipos) { const i = tipos.indexOf('S'); return i >= 0 ? i : tipos.length - 1; }
+  function porDiaNaLinha(k, c, mesHoje, dia, evs) {
+    const iS = indiceSust(c.tipos), alvo = Math.min(c.faseFim, iS), diasRest = k.diasRestantes;
+    k.linhaDia = c.marcos[alvo]; k.tipoLinhaDia = c.tipos[alvo]; k.sustentavel = c.marcos[iS];
+    k.porDia = (k.linhaDia - k.gasto) / diasRest;
+    k.passouLinha = Math.max(0, k.gasto - k.linhaDia);
+    k.ateMetaDia = Math.max(0, k.ritmoMeta);
+    k.temMetaAcima = k.dispMeta > k.linhaDia + 0.5;
+    if (c.faseFim > iS) {
+      // a linha de hoje como seria sem passar da Sustentável (mesma regra do faseDoMes, com as fases até ela)
+      const f = faseDoMes(mesHoje, c.dias, dia, c.real, c.marcos.slice(0, iS + 1), evs);
+      k.folgaDia = f.linha[dia] - k.gasto;
+    } else k.folgaDia = k.folga;
+  }
   function ritmo(dados, res) {
     const hoje = res.hoje, mesHoje = mesDe(hoje), diaHoje = +hoje.slice(8, 10);
     const M = res.mapas;
@@ -4558,6 +4582,7 @@ window.VERSAO_APP = 'v0.85 · 15/12 05:49';
         marcoFase: c.marcos[c.faseFim], tipoFase: c.tipos[c.faseFim], fase: c.faseFim, nFases: c.marcos.length,
         sustAnterior: c.faseFim > 0 ? c.marcos[c.faseFim - 1] : null,
       };
+      porDiaNaLinha(cartao, c, mesHoje, diaHoje, evsBase);
     }
     return { meses, cartao, varRitmo, parcelas, evsBase, mesMin };
   }
@@ -4818,6 +4843,7 @@ window.VERSAO_APP = 'v0.85 · 15/12 05:49';
       k.folga = c.linhaFase[t] - k.gasto;
       k.marcoFase = c.marcos[c.faseFim]; k.tipoFase = c.tipos[c.faseFim]; k.fase = c.faseFim;
       k.sustAnterior = c.faseFim > 0 ? c.marcos[c.faseFim - 1] : null;
+      porDiaNaLinha(k, c, mesHoje, t, evs);
       if (c.faixa) {
         k.fim = { fonte: 'modelo', p10: c.faixa.p10, p50: c.faixa.fim, p90: c.faixa.p90, chance: k.ritmoMeta >= 0 ? chancePassarDe(k.dispMeta, c.faixa.p10, c.faixa.fim, c.faixa.p90) : null };
       } else {
@@ -5228,7 +5254,12 @@ window.VERSAO_APP = 'v0.85 · 15/12 05:49';
 (function (root) {
   'use strict';
   const N_MESES = 12, N_CEN = 1000;
-  const MES_INICIO_HIST = '2026-02', HIST_MEIA_VIDA = 3, MES_INICIO_CURVA = '2026-09';
+  // v0.86: o histórico dos modelos começa em set/26 (antes disso a vida era outra e puxava a projeção). Os lançamentos
+  // antigos continuam guardados e aparecem nas telas de histórico; só não entram no consumo típico e na Projeção.
+  // Com menos de FAIXA_N0 meses, a Projeção mistura os meses vividos com uma faixa padrão em volta do típico
+  // (P10 a P90 de cerca de -18% a +18%), que vai perdendo peso a cada mês novo (como a faixa do Modelo do Ritmo).
+  const MES_INICIO_HIST = '2026-09', HIST_MEIA_VIDA = 3, MES_INICIO_CURVA = '2026-09';
+  const FAIXA_N0 = 6, FAIXA_SIGMA = 0.18 / 1.2816, FAIXA_Z = [-1.3830, -0.6745, -0.2104, 0.2104, 0.6745, 1.3830];
   const r2 = (x) => (x < 0 ? -1 : 1) * Math.round(Math.abs(x) * 100 + 1e-9) / 100;
   const roundXL = (x) => (x < 0 ? -1 : 1) * Math.round(Math.abs(x) + 1e-9);
   const somaMes = (k, n) => { let a = +k.slice(0, 4), m = +k.slice(5, 7) - 1 + n; a += Math.floor(m / 12); m = ((m % 12) + 12) % 12; return a + '-' + String(m + 1).padStart(2, '0'); };
@@ -5441,7 +5472,7 @@ window.VERSAO_APP = 'v0.85 · 15/12 05:49';
     const tip = consumoTipico(dados, res, { semPlanejados: true });
     const centro = tip.n ? tip.valor : percentilPonderado(hist, pesoH, hist.length, 0.5);
     const piso = 0.8 * Math.min(...hist);
-    let modeloOk = false, bt = null;
+    let modeloOk = false, bt = null, faixaPadrao = false;
     if (mm) {
       modeloOk = true; bt = { mae: mm.maeM, maeIngenuo: mm.maeN, dentro: mm.dentro, n: mm.nE };
       const me = percentilPonderado(mm.erros, mm.pesos, mm.nE, 0.5);           // erro mediano: o cenário do meio fica no típico
@@ -5449,6 +5480,15 @@ window.VERSAO_APP = 'v0.85 · 15/12 05:49';
     } else {
       const md = percentilPonderado(hist, pesoH, hist.length, 0.5);
       hist = hist.map((h) => Math.max(piso, h - md + centro));
+      // v0.86: poucos meses dão uma faixa estreita demais (3 meses parecidos = quase sem risco). Cada ponto da faixa
+      // padrão pesa como um mês; os meses vividos ficam com o peso que tinham, na proporção nr / (nr + FAIXA_N0).
+      const nr = hist.length;
+      if (nr < FAIXA_N0) {
+        const sw = pesoH.reduce((a, w) => a + w, 0);
+        pesoH = pesoH.map((w) => w * nr / (nr + FAIXA_N0));
+        FAIXA_Z.forEach((z) => { hist.push(Math.max(piso, centro * (1 + z * FAIXA_SIGMA))); pesoH.push(sw / (nr + FAIXA_N0)); });
+        faixaPadrao = true;
+      }
     }
     const nHist = hist.length, cumH = []; let somaPesoH = 0;
     for (let k = 0; k < nHist; k++) { somaPesoH += pesoH[k]; cumH.push(somaPesoH); }
@@ -5585,12 +5625,12 @@ window.VERSAO_APP = 'v0.85 · 15/12 05:49';
         : 'Falta dinheiro até ' + fim + ': pior saldo típico ' + rs0(piorCenario) + '  ·  chance ' + pct0(chanceDeficit);
     }
     return { podeP25, podeP50, podeMes, fim, texto1: t1, texto2: t2, alerta, faltaP50, faltaP90, pctPlano, chanceDeficit, piorMes, piorValor, piorCenario, totPlano,
-      s0, sobraCur, arrastoProx, restanteCur, restModelo, planTotal, nHist: nHistMeses, histIni, histFim, modeloOk, bt, tabela,
+      s0, sobraCur, arrastoProx, restanteCur, restModelo, planTotal, nHist: nHistMeses, histIni, histFim, modeloOk, faixaPadrao, bt, tabela,
       tipico: centro, tipicoMeses: tip.texto, consumoMediana: percentilPonderado(hist, pesoH, hist.length, 0.5),
       consumoMedia: (() => { const sw = pesoH.reduce((a, w) => a + w, 0); return sw > 0 ? hist.reduce((a, h, i) => a + h * pesoH[i], 0) / sw : 0; })() };
   }
 
-  // PesoMesHist (ModuloProjecao): peso do mês completo no consumo típico (meia-vida de 3 meses; só desde fev/26 e fora dos meses excluídos)
+  // PesoMesHist (ModuloProjecao): peso do mês completo no consumo típico (meia-vida de 3 meses; só desde set/26 e fora dos meses excluídos)
   function pesoMesHist(dados, cur) {
     const fora = ';' + String(dados.mesesForaModelo || '') + ';';
     return (ch) => (ch < MES_INICIO_HIST || ch >= cur || fora.includes(';' + ch + ';') ? 0 : Math.pow(0.5, Math.max(0, difMeses(ch, cur)) / HIST_MEIA_VIDA));
@@ -5598,7 +5638,7 @@ window.VERSAO_APP = 'v0.85 · 15/12 05:49';
   // ---------- Consumo típico (v0.69: uma definição só) ----------
   // Usado pelo Custo de vida (e por ele na Liberdade e na Saúde), pela Projeção de 12 meses e pelo Planejar %.
   // Consumo do dia a dia de cada mês fechado (sem parcelas, sem o que uma caixinha pagou, sem as linhas
-  // geradas pelos planejados), na janela de premissas.cvMeses meses (1 a 12; padrão 6), desde fev/26 e
+  // geradas pelos planejados), na janela de premissas.cvMeses meses (1 a 12; padrão 6), desde set/26 e
   // fora dos "meses fora do modelo". O típico é a mediana ponderada pela idade (meia-vida de 3 meses):
   // um mês velho e caro pesa menos que os recentes, e um mês só não puxa o número.
   // opts.semPlanejados: tira de cada mês o que foi gasto com os planejados (a Projeção e o Planejar %
@@ -17881,23 +17921,32 @@ function mexe(el, n) { if (calmo() || !el || !el.animate) return; el.animate(MEX
     const d = Array.from({ length: nd }, (_, k) => {
       const dd = k + 1;
       if (dd > diaH) return ['Cabe gastar até o dia ' + dd, r2(Math.max(0, (rt.linhaFase[dd] || 0) - rt.real[diaH])), 0, 1];
-      const gs = rt.real[dd], rest = Math.max(1, nd - dd + 1), est = c.dispMeta - gs < 0, fase = (c.marcoFase - gs) / rest;
-      return [est ? 'Passou da meta do mês em' : 'Dá para gastar por dia', r2(est ? gs - c.dispMeta : fase >= 0 ? fase : (c.dispMeta - gs) / rest), r2((rt.linhaFase[dd] || 0) - gs), 0];
+      // v0.86 · a mesma linha do número de hoje (a Sustentável, no máximo): passou dela, mostra quanto passou
+      const gs = rt.real[dd], rest = Math.max(1, nd - dd + 1), linha = c.linhaDia !== undefined ? c.linhaDia : c.marcoFase, passou = gs - linha > 0.005;
+      return [passou ? 'Passou da linha em' : 'Dá para gastar por dia', r2(passou ? gs - linha : (linha - gs) / rest), r2((rt.linhaFase[dd] || 0) - gs), 0];
     });
     return esc(JSON.stringify({ h: diaH, m: MESES[+rt.mes.slice(5) - 1].slice(0, 3).toLowerCase(), d }));
   }
   const ariaDias = (diaH, nd) => `role="slider" tabindex="0" aria-valuemin="1" aria-valuemax="${nd}" aria-valuenow="${diaH}" aria-label="Dias do mês: passe o dedo ou o mouse para ver cada dia"`;
+  // v0.86 · o "Por dia" fica na linha Sustentável (no máximo); a Meta vira uma linha menor embaixo
+  function porDiaCartao(c) {
+    const passou = c.passouLinha > 0.005;
+    let meta = '';
+    if (c.ritmoMeta < 0) meta = 'Passou da Meta em <b>' + brl2(c.estourou) + '</b>';
+    else if (c.temMetaAcima) meta = 'Até a Meta: <b>' + brl2(c.ateMetaDia) + '</b> por dia';
+    return { passou, v: passou ? c.passouLinha : c.porDia, rot: passou ? 'Passou da linha em' : 'Dá para gastar por dia', meta };
+  }
   function heroHoje() {
     const R = E.res, mes = E.mes, mh = E.hoje.slice(0, 7), rt = R.ritmo.meses[mes], nomeM = MESES[+mes.slice(5) - 1];
     const partes = (v) => { const a = Math.abs(v), i = Math.floor(a + 1e-9), c = Math.round((a - i) * 100); return { i: (v < 0 ? '−' : '') + nf0.format(i), c: String(c === 100 ? 0 : c).padStart(2, '0'), n: i }; };
     let rot, val, cent = '', por = '', det = '', pil = '', dias = '', trilho = '', rodape = '', alvo = 0;
     if (mes === mh && R.ritmo.cartao && rt) {
-      const c = R.ritmo.cartao, estourou = c.ritmoMeta < 0, v = estourou ? c.estourou : (c.ritmoFase >= 0 ? c.ritmoFase : c.ritmoMeta);
-      const p = partes(v); alvo = p.n;
-      rot = estourou ? 'Passou da meta do mês em' : 'Dá para gastar por dia';
-      val = p.i; cent = ',' + p.c; por = estourou ? '' : 'por dia';
+      const c = R.ritmo.cartao, pd = porDiaCartao(c);
+      const p = partes(pd.v); alvo = p.n;
+      rot = pd.rot;
+      val = p.i; cent = ',' + p.c; por = pd.passou ? '' : 'por dia';
       // v0.60 · o cartão de hoje fica com o número do dia, a folga (bem à vista) e o minigráfico dos dias; a linha, o fim do mês e o % ficam no card Consumo e no Ritmo
-      det = folgaHoje(c.folga);
+      det = folgaHoje(c.folgaDia) + (pd.meta ? `<div class="hero-meta">${pd.meta}</div>` : '');
       const diaH = +E.hoje.slice(8, 10), nd = rt.dias, semana = (d) => new Date(mes + '-' + String(d).padStart(2, '0') + 'T12:00').getDay() === 1;
       dias = `<div class="dias${E.animarHero ? ' anima' : ''}" data-mi="hj" data-j="${diasJ(rt, c, diaH)}" ${ariaDias(diaH, nd)}>${Array.from({ length: nd }, (_, k) => `<i class="${k + 1 < diaH ? 'foi' : k + 1 === diaH ? 'hoje' : ''}${semana(k + 1) && k + 1 !== diaH ? ' semana' : ''}" style="animation-delay:${k * 12}ms"></i>`).join('')}</div>`;
     } else if (rt) {
@@ -18247,11 +18296,11 @@ function mexe(el, n) { if (calmo() || !el || !el.animate) return; el.animate(MEX
     const vv = (v) => { const a = Math.abs(v), i = Math.floor(a + 1e-9), c = Math.round((a - i) * 100); return `${v < 0 ? '−' : ''}R$ ${nf0.format(i)}<small>,${String(c === 100 ? 0 : c).padStart(2, '0')}</small>`; };
     let rot, val, sub, dica, dias = '';
     if (mes === mh && R.ritmo.cartao && rt) {
-      const c = R.ritmo.cartao, est = c.ritmoMeta < 0;
-      rot = est ? 'Passou da meta' : 'Por dia até o fim do mês';
-      val = vv(est ? c.estourou : (c.ritmoFase >= 0 ? c.ritmoFase : c.ritmoMeta)) + (est ? '' : '<small class="por">/dia</small>');
-      sub = folgaHoje(c.folga, true);   // v0.60 · só a folga; meta e "p/ ficar na meta" seguem na dica (i)
-      dica = 'Quanto você pode gastar por dia, até o fim do mês, sem passar da linha da fase atual. Folga = quanto você está abaixo da linha hoje.' + (c.fase < c.nFases - 1 ? ' Para ficar na meta do mês: ' + brl2(Math.max(0, c.ritmoMeta)) + '/dia.' : '') + (c.arrasto > 0 ? ' Arrasto do mês anterior: ' + brl(c.arrasto) + '.' : '');
+      const c = R.ritmo.cartao, pd = porDiaCartao(c);
+      rot = pd.passou ? 'Passou da linha' : 'Por dia até o fim do mês';
+      val = vv(pd.v) + (pd.passou ? '' : '<small class="por">/dia</small>');
+      sub = folgaHoje(c.folgaDia, true) + (pd.meta ? `<div class="kpi-meta">${pd.meta}</div>` : '');   // v0.86 · a folga e, menor, a Meta
+      dica = 'Quanto você pode gastar por dia, até o fim do mês, sem passar da linha ' + (c.tipoLinhaDia === 'P' ? 'da fase atual' : 'Sustentável') + ' (' + brl(c.linhaDia) + '). Passou dela, o cartão mostra quanto passou, e o número não volta a subir. Folga = quanto você está abaixo da linha hoje.' + (c.temMetaAcima ? ' A Meta do mês (' + brl(c.dispMeta) + ') inclui a sobra dos meses anteriores e fica na linha de baixo.' : '') + (c.arrasto > 0 ? ' Arrasto do mês anterior: ' + brl(c.arrasto) + '.' : '');
       const dh = +E.hoje.slice(8, 10);
       dias = `<div class="dias-mini" data-mi="hj" data-j="${diasJ(rt, c, dh)}" ${ariaDias(dh, rt.dias)}>${Array.from({ length: rt.dias }, (_, k) => `<i class="${k + 1 < dh ? 'foi' : k + 1 === dh ? 'hoje' : ''}"></i>`).join('')}</div>`;
     } else if (rt) {

@@ -20,59 +20,66 @@ const g = (data, desc, valor, o) => Object.assign({ data, desc, valor, forma: 'P
 
 // Consumo do dia a dia: jun caro (3.000), jul a nov 1.000 (metade essencial, metade escolha).
 // Parcelas: 300/mês de jun a nov (já pagas) e só 120 em jan e fev/27 (futuras).
-function dadosConsumo() {
-  const gastos = [];
-  ['2026-06', '2026-07', '2026-08', '2026-09', '2026-10', '2026-11'].forEach((m) => {
-    if (m === '2026-06') gastos.push(g(m + '-10', 'Mercado', 3000));
+// v0.86: o histórico dos modelos começa em set/26; "desloca" leva os meses sintéticos para depois disso
+// (com um "hoje" deslocado junto), sem mudar a forma dos dados.
+const somaM = (m, k) => { const t = +m.slice(0, 4) * 12 + (+m.slice(5, 7) - 1) + k; return Math.floor(t / 12) + '-' + String(t % 12 + 1).padStart(2, '0'); };
+const hojeDesl = (k) => somaM('2026-12', k) + '-14';
+function dadosConsumo(desloca) {
+  const k = desloca || 0, gastos = [];
+  ['2026-06', '2026-07', '2026-08', '2026-09', '2026-10', '2026-11'].forEach((m0, i) => {
+    const m = somaM(m0, k);
+    if (i === 0) gastos.push(g(m + '-10', 'Mercado', 3000));
     else { gastos.push(g(m + '-10', 'Mercado', 500)); gastos.push(g(m + '-12', 'Cinema', 500, { precisava: 'Não' })); }
-    gastos.push(g(m + '-05', 'Notebook (' + (+m.slice(5)) + '/12)', 300));
+    gastos.push(g(m + '-05', 'Notebook (' + (i + 6) + '/12)', 300));
   });
-  gastos.push(g('2027-01-05', 'Fone (1/2)', 120), g('2027-02-05', 'Fone (2/2)', 120));
+  gastos.push(g(somaM('2027-01', k) + '-05', 'Fone (1/2)', 120), g(somaM('2027-02', k) + '-05', 'Fone (2/2)', 120));
   return dadosBase({ gastos });
 }
 
 test('consumo típico: mediana dos meses fechados, recentes pesam mais; meses no rótulo', () => {
-  const d = dadosConsumo(), res = Motor.calcular(d, HOJE);
+  const d = dadosConsumo(3), res = Motor.calcular(d, hojeDesl(3));
   const T = Projecao.consumoTipico(d, res);
   assert.equal(T.n, 6);
   perto(T.valor, 1000);                 // a média simples seria 1.333,33
   assert.ok(T.media > 1000 && T.media < 1333.34);
-  assert.equal(T.texto, 'jun/26 a nov/26');
+  assert.equal(T.texto, 'set/26 a fev/27');
   assert.equal(Projecao.textoMeses(['2026-06', '2026-08', '2026-09']), 'jun/26, ago/26 e set/26');
 });
 
 test('custo de vida usa o consumo típico e as parcelas futuras (não as já pagas)', () => {
-  const d = dadosConsumo(), res = Motor.calcular(d, HOJE), cv = res.custoVida();
+  const d = dadosConsumo(3), H = hojeDesl(3), res = Motor.calcular(d, H), cv = res.custoVida();
   perto(cv.consEss + cv.consEsc + cv.consPend, 1000);
   perto(cv.parcFut, 240 / 6);           // 120 + 120 nos próximos 6 meses
   perto(cv.parcHist, 300);              // só para comparar
   perto(cv.vida, 1000 + 40);
-  assert.equal(cv.mesesTxt, 'jun/26 a nov/26');
+  assert.equal(cv.mesesTxt, 'set/26 a fev/27');
   // essencial: jun 3.000 (tudo essencial) pesa pouco; jul a nov metade essencial
   assert.ok(cv.consEss > 500 && cv.consEss < 1000);
   // a meta da Liberdade acompanha (custo × 12 / taxa)
-  const L = Liberdade.calcular(d, res, HOJE);
+  const L = Liberdade.calcular(d, res, H);
   perto(L.custoPlan, cv.vida - cv.ticket);
-  assert.match(L.janela, /jun\/26 a nov\/26/);
+  assert.match(L.janela, /set\/26 a fev\/27/);
 });
 
 // Histórico de fev a nov com o gasto caindo (2.000 → 900): o caso em que a Projeção ficava otimista demais.
+// v0.86: deslocado 7 meses (set/26 a jun/27, hoje em jul/27), porque o histórico começa em set/26.
+const DQ = 7, HOJE_Q = hojeDesl(DQ);
 function dadosQueda() {
   const vals = { '2026-02': 2000, '2026-03': 2600, '2026-04': 1800, '2026-05': 2400, '2026-06': 1900, '2026-07': 2200, '2026-08': 1000, '2026-09': 950, '2026-10': 850, '2026-11': 1000 };
-  const gastos = Object.keys(vals).map((m) => g(m + '-10', 'Mercado', vals[m]));
+  const gastos = Object.keys(vals).map((m) => g(somaM(m, DQ) + '-10', 'Mercado', vals[m]));
   const renda = [];
-  for (let k = 0; k < 24; k++) { const a = 2026 + Math.floor((k + 1) / 12), m = ((k + 1) % 12) + 1; renda.push({ data: a + '-' + String(m).padStart(2, '0') + '-05', desc: 'Salário', valor: 5000, situacao: 'Real', pctInvestir: 0.2 }); }
+  for (let k = 0; k < 36; k++) renda.push({ data: somaM('2026-09', k) + '-05', desc: 'Salário', valor: 5000, situacao: 'Real', pctInvestir: 0.2 });
   return dadosBase({ gastos, renda });
 }
 
 test('Projeção de 12 meses: o cenário do meio é o consumo típico e nenhum fica abaixo de 80% do menor mês', () => {
-  const d = dadosQueda(), res = Motor.calcular(d, HOJE);
+  const d = dadosQueda(), res = Motor.calcular(d, HOJE_Q);
   const T = Projecao.consumoTipico(d, res, { semPlanejados: true });
   const P = Projecao.calcular(d, res);
   assert.ok(!P.erro, P.erro);
   perto(P.tipico, T.valor);
   perto(P.consumoMediana, T.valor, 1);
-  assert.equal(P.tipicoMeses, 'jun/26 a nov/26');
+  assert.equal(P.tipicoMeses, 'jan/27 a jun/27');
   assert.ok(P.consumoMedia >= 0.8 * 850);
   // a mediana dos cenários não fica abaixo do menor mês recente (antes: abaixo de qualquer mês vivido)
   assert.ok(P.consumoMediana >= 850, String(P.consumoMediana));
@@ -80,10 +87,10 @@ test('Projeção de 12 meses: o cenário do meio é o consumo típico e nenhum f
 
 test('Planejar % usa o mesmo consumo típico', () => {
   const Cx = src('caixinhas.js'), PP = src('planejarpct.js');
-  const d = dadosQueda(), res = Motor.calcular(d, HOJE), S = Cx.carregar(d, res.renda, HOJE);
+  const d = dadosQueda(), res = Motor.calcular(d, HOJE_Q), S = Cx.carregar(d, res.renda, HOJE_Q);
   const PPA = PP.carregar(d, res, S), T = Projecao.consumoTipico(d, res, { semPlanejados: true });
   perto(PPA.tipico, T.valor);
-  assert.equal(PPA.tipicoMeses, 'jun/26 a nov/26');
+  assert.equal(PPA.tipicoMeses, 'jan/27 a jun/27');
 });
 
 test('Plano × Realizado usa os mesmos números do Orçamento do mês (o que a caixinha pagou volta para Caixinhas)', () => {

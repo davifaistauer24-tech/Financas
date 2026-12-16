@@ -5,7 +5,12 @@
 (function (root) {
   'use strict';
   const N_MESES = 12, N_CEN = 1000;
-  const MES_INICIO_HIST = '2026-02', HIST_MEIA_VIDA = 3, MES_INICIO_CURVA = '2026-09';
+  // v0.86: o histórico dos modelos começa em set/26 (antes disso a vida era outra e puxava a projeção). Os lançamentos
+  // antigos continuam guardados e aparecem nas telas de histórico; só não entram no consumo típico e na Projeção.
+  // Com menos de FAIXA_N0 meses, a Projeção mistura os meses vividos com uma faixa padrão em volta do típico
+  // (P10 a P90 de cerca de -18% a +18%), que vai perdendo peso a cada mês novo (como a faixa do Modelo do Ritmo).
+  const MES_INICIO_HIST = '2026-09', HIST_MEIA_VIDA = 3, MES_INICIO_CURVA = '2026-09';
+  const FAIXA_N0 = 6, FAIXA_SIGMA = 0.18 / 1.2816, FAIXA_Z = [-1.3830, -0.6745, -0.2104, 0.2104, 0.6745, 1.3830];
   const r2 = (x) => (x < 0 ? -1 : 1) * Math.round(Math.abs(x) * 100 + 1e-9) / 100;
   const roundXL = (x) => (x < 0 ? -1 : 1) * Math.round(Math.abs(x) + 1e-9);
   const somaMes = (k, n) => { let a = +k.slice(0, 4), m = +k.slice(5, 7) - 1 + n; a += Math.floor(m / 12); m = ((m % 12) + 12) % 12; return a + '-' + String(m + 1).padStart(2, '0'); };
@@ -218,7 +223,7 @@
     const tip = consumoTipico(dados, res, { semPlanejados: true });
     const centro = tip.n ? tip.valor : percentilPonderado(hist, pesoH, hist.length, 0.5);
     const piso = 0.8 * Math.min(...hist);
-    let modeloOk = false, bt = null;
+    let modeloOk = false, bt = null, faixaPadrao = false;
     if (mm) {
       modeloOk = true; bt = { mae: mm.maeM, maeIngenuo: mm.maeN, dentro: mm.dentro, n: mm.nE };
       const me = percentilPonderado(mm.erros, mm.pesos, mm.nE, 0.5);           // erro mediano: o cenário do meio fica no típico
@@ -226,6 +231,15 @@
     } else {
       const md = percentilPonderado(hist, pesoH, hist.length, 0.5);
       hist = hist.map((h) => Math.max(piso, h - md + centro));
+      // v0.86: poucos meses dão uma faixa estreita demais (3 meses parecidos = quase sem risco). Cada ponto da faixa
+      // padrão pesa como um mês; os meses vividos ficam com o peso que tinham, na proporção nr / (nr + FAIXA_N0).
+      const nr = hist.length;
+      if (nr < FAIXA_N0) {
+        const sw = pesoH.reduce((a, w) => a + w, 0);
+        pesoH = pesoH.map((w) => w * nr / (nr + FAIXA_N0));
+        FAIXA_Z.forEach((z) => { hist.push(Math.max(piso, centro * (1 + z * FAIXA_SIGMA))); pesoH.push(sw / (nr + FAIXA_N0)); });
+        faixaPadrao = true;
+      }
     }
     const nHist = hist.length, cumH = []; let somaPesoH = 0;
     for (let k = 0; k < nHist; k++) { somaPesoH += pesoH[k]; cumH.push(somaPesoH); }
@@ -362,12 +376,12 @@
         : 'Falta dinheiro até ' + fim + ': pior saldo típico ' + rs0(piorCenario) + '  ·  chance ' + pct0(chanceDeficit);
     }
     return { podeP25, podeP50, podeMes, fim, texto1: t1, texto2: t2, alerta, faltaP50, faltaP90, pctPlano, chanceDeficit, piorMes, piorValor, piorCenario, totPlano,
-      s0, sobraCur, arrastoProx, restanteCur, restModelo, planTotal, nHist: nHistMeses, histIni, histFim, modeloOk, bt, tabela,
+      s0, sobraCur, arrastoProx, restanteCur, restModelo, planTotal, nHist: nHistMeses, histIni, histFim, modeloOk, faixaPadrao, bt, tabela,
       tipico: centro, tipicoMeses: tip.texto, consumoMediana: percentilPonderado(hist, pesoH, hist.length, 0.5),
       consumoMedia: (() => { const sw = pesoH.reduce((a, w) => a + w, 0); return sw > 0 ? hist.reduce((a, h, i) => a + h * pesoH[i], 0) / sw : 0; })() };
   }
 
-  // PesoMesHist (ModuloProjecao): peso do mês completo no consumo típico (meia-vida de 3 meses; só desde fev/26 e fora dos meses excluídos)
+  // PesoMesHist (ModuloProjecao): peso do mês completo no consumo típico (meia-vida de 3 meses; só desde set/26 e fora dos meses excluídos)
   function pesoMesHist(dados, cur) {
     const fora = ';' + String(dados.mesesForaModelo || '') + ';';
     return (ch) => (ch < MES_INICIO_HIST || ch >= cur || fora.includes(';' + ch + ';') ? 0 : Math.pow(0.5, Math.max(0, difMeses(ch, cur)) / HIST_MEIA_VIDA));
@@ -375,7 +389,7 @@
   // ---------- Consumo típico (v0.69: uma definição só) ----------
   // Usado pelo Custo de vida (e por ele na Liberdade e na Saúde), pela Projeção de 12 meses e pelo Planejar %.
   // Consumo do dia a dia de cada mês fechado (sem parcelas, sem o que uma caixinha pagou, sem as linhas
-  // geradas pelos planejados), na janela de premissas.cvMeses meses (1 a 12; padrão 6), desde fev/26 e
+  // geradas pelos planejados), na janela de premissas.cvMeses meses (1 a 12; padrão 6), desde set/26 e
   // fora dos "meses fora do modelo". O típico é a mediana ponderada pela idade (meia-vida de 3 meses):
   // um mês velho e caro pesa menos que os recentes, e um mês só não puxa o número.
   // opts.semPlanejados: tira de cada mês o que foi gasto com os planejados (a Projeção e o Planejar %
