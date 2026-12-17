@@ -2116,8 +2116,9 @@ svg.brilha { animation: brilha 1.2s ease-out; }
 @keyframes cxAnel { from { opacity: .9; transform: scale(.4); } to { opacity: 0; transform: scale(2.2); } }
 .cx-anel.vai { animation: cxAnel .6s ease-out; }
 .mi-moeda { position: absolute; left: 0; top: 0; width: 28px; height: 28px; border-radius: 50%; background: var(--assin, var(--aviso)); color: var(--acento-txt); font-size: 12px; font-weight: 800; line-height: 28px; font-style: normal; text-align: center; pointer-events: none; z-index: 6; box-shadow: inset 0 -3px 0 color-mix(in srgb, #000 20%, transparent); }
+.mi-selo { position: absolute; padding: 3px 9px; border: 3px solid var(--bom); border-radius: var(--r-s); color: var(--bom); background: color-mix(in srgb, var(--card) 70%, transparent); font-style: normal; font-weight: 800; letter-spacing: .12em; font-size: 15px; line-height: 1.2; pointer-events: none; z-index: 5; opacity: 0; white-space: nowrap; }
 @keyframes pulo { 40% { transform: scale(1.12); } }
-.pulo { display: inline-block; animation: pulo .45s ease-out; }
+.pulo { display: inline-block; animation: pulo .45s ease-out; } .ap-ic.pulo { display: grid; }
 /* 3 · assinatura que vira */
 .as-c { will-change: transform; } .as-c:focus-visible { outline: 2px solid var(--acento); outline-offset: 2px; }
 .as-bk { display: none; grid-column: 1 / -1; gap: 6px; min-width: 0; }
@@ -2366,7 +2367,7 @@ dialog::before { cursor: grab; touch-action: none; }
 <dialog id="dlg"></dialog>
 <script>
 window.addEventListener('DOMContentLoaded', function () {
-window.VERSAO_APP = 'v0.86 · 16/12 06:15';
+window.VERSAO_APP = 'v0.87 · 16/12 23:40';
 // Ferramentas comuns dos gráficos do app: curva suave, linha vertical que segue o mouse/dedo com os valores,
 // dica flutuante (data-tip) e animações de entrada. Sem dependência do resto do app.
 (function (root) {
@@ -8890,6 +8891,45 @@ function mexe(el, n) { if (calmo() || !el || !el.animate) return; el.animate(MEX
     M().anima((dt) => { t += dt; const k = Math.min(t, dur); moeda.style.transform = `translate(${x0 + vx * k - 14}px,${y0 + vy * k + 0.5 * gv * k * k - 14}px) rotate(${k * 720}deg) scaleX(${Math.cos(k * 18)})`; if (t >= dur) { moeda.remove(); fim(); return true; } return false; });
   }
 
+  // ---------- 2b. v0.87 · depósito do mês marcado como feito: a moeda sai do ✓, cai no ícone da caixinha e o selo FEITO carimba o cartão ----------
+  function moedaAporte(raiz, E) {
+    const q = E.microAp; if (!q) return;
+    if (Date.now() - q.t > 3000) { E.microAp = null; return; }
+    const card = $$('.ap-c[data-apk]', raiz).find((x) => x.dataset.apk === q.k); if (!card) return;
+    E.microAp = null;
+    const bt = $('.ap-ok', card), ic = $('.ap-ic', card), vl = $('.ap-vl', card); if (!bt || !ic) return;
+    M().buzz(10);
+    if (M().calmo()) return;
+    if (getComputedStyle(card).position === 'static') card.style.position = 'relative';
+    const P = card.getBoundingClientRect(), B = bt.getBoundingClientRect(), I = ic.getBoundingClientRect();
+    const carimba = () => {
+      const selo = document.createElement('i'); selo.className = 'mi-selo'; selo.setAttribute('aria-hidden', 'true'); selo.textContent = 'FEITO';
+      card.appendChild(selo);
+      const V = (vl || bt).getBoundingClientRect(), R = card.getBoundingClientRect();
+      const cx = V.left - R.left + V.width / 2, cy = V.top - R.top + V.height / 2;
+      selo.style.left = cx + 'px'; selo.style.top = cy + 'px';
+      selo.animate([{ transform: 'translate(-50%,-50%) rotate(-14deg) scale(2.3)', opacity: 0 }, { transform: 'translate(-50%,-50%) rotate(-14deg) scale(.9)', opacity: 1, offset: 0.7 }, { transform: 'translate(-50%,-50%) rotate(-14deg) scale(1)', opacity: 1 }], { duration: 340, easing: 'cubic-bezier(.5,0,.8,.4)', fill: 'forwards' });
+      setTimeout(() => {
+        M().buzz([24]);
+        card.animate([{ transform: 'none' }, { transform: 'translateY(2px)' }, { transform: 'none' }], { duration: 160 });
+        for (let k = 0; k < 10; k++) { const d = document.createElement('i'); d.className = 'mi-po'; d.style.left = cx + 'px'; d.style.top = cy + 'px'; card.appendChild(d); const a = Math.random() * 6.28, v = 18 + Math.random() * 22;
+          d.animate([{ transform: 'translate(-50%,-50%) scale(1)', opacity: 0.7 }, { transform: `translate(calc(-50% + ${(Math.cos(a) * v).toFixed(1)}px),calc(-50% + ${(Math.sin(a) * v * 0.6).toFixed(1)}px)) scale(.3)`, opacity: 0 }], { duration: 420 + Math.random() * 260, easing: 'cubic-bezier(.2,.8,.2,1)' }).onfinish = () => d.remove(); }
+      }, 230);
+      // o selo fica um instante e some (o cartão já fica verde com o ✓)
+      setTimeout(() => { if (!selo.isConnected) return; const f = selo.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 500, fill: 'forwards' }); f.onfinish = () => selo.remove(); }, 1500);
+    };
+    const moeda = document.createElement('i'); moeda.className = 'mi-moeda'; moeda.setAttribute('aria-hidden', 'true'); moeda.textContent = 'R$'; card.appendChild(moeda);
+    const x0 = B.left - P.left + B.width / 2, y0 = B.top - P.top + B.height / 2, x1 = I.left - P.left + I.width / 2, y1 = I.top - P.top + I.height / 2;
+    // arco: sobe acima do cartão e cai no ícone
+    const dur = 0.7, gv = 1600, vx = (x1 - x0) / dur, vy = (y1 - y0 - 0.5 * gv * dur * dur) / dur; let t = 0;
+    M().anima((dt) => {
+      t += dt; const k = Math.min(t, dur);
+      moeda.style.transform = `translate(${x0 + vx * k - 14}px,${y0 + vy * k + 0.5 * gv * k * k - 14}px) rotate(${k * 720}deg) scaleX(${Math.cos(k * 18)})`;
+      if (t >= dur) { moeda.remove(); ic.classList.remove('pulo'); void ic.offsetWidth; ic.classList.add('pulo'); M().buzz(8); carimba(); return true; }
+      return false;
+    });
+  }
+
   // ---------- 3. assinatura que vira o cartão ----------
   function assinatura(el, C) {
     if (!uma(el, 'as')) return;
@@ -9999,7 +10039,7 @@ function mexe(el, n) { if (calmo() || !el || !el.animate) return; el.animate(MEX
     $$('[data-mi="bl"]', raiz).forEach(bolinhasFaixas);
     $$('.cal7', raiz).forEach(calendarioVira);
     $$('.cl-abaixo', raiz).forEach(folhaDia);
-    if (E) moedaCx(raiz, E);
+    if (E) { moedaCx(raiz, E); moedaAporte(raiz, E); }
     // v0.81
     $$('.gp-lista[data-mi="gs"]', raiz).forEach((el) => gruposDesliza(el, C));
     $$('.ex-lista', raiz).forEach((el) => extratoDesliza(el, C));
@@ -10372,7 +10412,7 @@ function mexe(el, n) { if (calmo() || !el || !el.animate) return; el.animate(MEX
     const pctEd = pctTxt ? `<span class="ap-pct" data-tip="${eu ? 'Sua parte' : 'Parte da Alice'}: ${pctTxt} da renda">${pctTxt}</span>` : '';
     const dt = r.data ? r.data.split('-').reverse().slice(0, 2).join('/') : 'sem data';
     const ok = r.feito ? '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8.5l3.2 3.2L13 4.8" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>' : '';
-    return `<div class="ap-c${r.feito ? ' feito' : ''}${atras ? ' atras' : ''}${mudou ? ' mud' : ''}" style="--cor:${vi.cor}">
+    return `<div class="ap-c${r.feito ? ' feito' : ''}${atras ? ' atras' : ''}${mudou ? ' mud' : ''}" style="--cor:${vi.cor}" data-apk="${esc(r.nome + '|' + r.mes + '|' + r.tipo)}">
       <div class="ap-t"><span class="ap-ic">${vi.svg}</span><div class="ap-nm"><b>${esc(r.nome)}</b><small><i class="ap-quem ${eu ? 'eu' : 'ela'}">${eu ? 'Eu' : 'Alice'}</i> ${C.mesCurto(r.mes)} · ${dt}</small></div>
         <div class="ap-vl"><b>${brl2(C, r.valor)}</b>${pctEd}</div>
         <button class="ap-ok${r.feito ? ' on' : ''}" data-cx="marca:${n}" aria-label="${r.feito ? 'Feito' : 'Marcar como feito'}">${ok}</button></div>
@@ -10417,6 +10457,8 @@ function mexe(el, n) { if (calmo() || !el || !el.animate) return; el.animate(MEX
     t.ap = null;
     if (m) { t.desf = null; msg(C, r.nome + ' ' + Cx.rotuloMes(r.mes) + ': ' + m); C.render(); return; }
     t.desf = { antes, txt: r.nome + (eu ? '' : ' (Alice)') + ' · ' + C.mesCurto(r.mes) + ': ' + (r.feito ? brl2(C, valor) + ' feito' : 'voltou a previsto') + '.' };
+    // v0.87: ao marcar como feito, a moeda cai na caixinha e o selo FEITO carimba o cartão (micro_app.js · moedaAporte)
+    C.E.microAp = r.feito ? { k: r.nome + '|' + r.mes + '|' + r.tipo, t: Date.now() } : null;
     C.mudou();
   }
   function desfazerLinha(C) {

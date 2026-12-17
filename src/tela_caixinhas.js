@@ -290,7 +290,7 @@
     const pctEd = pctTxt ? `<span class="ap-pct" data-tip="${eu ? 'Sua parte' : 'Parte da Alice'}: ${pctTxt} da renda">${pctTxt}</span>` : '';
     const dt = r.data ? r.data.split('-').reverse().slice(0, 2).join('/') : 'sem data';
     const ok = r.feito ? '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8.5l3.2 3.2L13 4.8" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>' : '';
-    return `<div class="ap-c${r.feito ? ' feito' : ''}${atras ? ' atras' : ''}${mudou ? ' mud' : ''}" style="--cor:${vi.cor}">
+    return `<div class="ap-c${r.feito ? ' feito' : ''}${atras ? ' atras' : ''}${mudou ? ' mud' : ''}" style="--cor:${vi.cor}" data-apk="${esc(r.nome + '|' + r.mes + '|' + r.tipo)}">
       <div class="ap-t"><span class="ap-ic">${vi.svg}</span><div class="ap-nm"><b>${esc(r.nome)}</b><small><i class="ap-quem ${eu ? 'eu' : 'ela'}">${eu ? 'Eu' : 'Alice'}</i> ${C.mesCurto(r.mes)} · ${dt}</small></div>
         <div class="ap-vl"><b>${brl2(C, r.valor)}</b>${pctEd}</div>
         <button class="ap-ok${r.feito ? ' on' : ''}" data-cx="marca:${n}" aria-label="${r.feito ? 'Feito' : 'Marcar como feito'}">${ok}</button></div>
@@ -335,6 +335,8 @@
     t.ap = null;
     if (m) { t.desf = null; msg(C, r.nome + ' ' + Cx.rotuloMes(r.mes) + ': ' + m); C.render(); return; }
     t.desf = { antes, txt: r.nome + (eu ? '' : ' (Alice)') + ' · ' + C.mesCurto(r.mes) + ': ' + (r.feito ? brl2(C, valor) + ' feito' : 'voltou a previsto') + '.' };
+    // v0.87: ao marcar como feito, a moeda cai na caixinha e o selo FEITO carimba o cartão (micro_app.js · moedaAporte)
+    C.E.microAp = r.feito ? { k: r.nome + '|' + r.mes + '|' + r.tipo, t: Date.now() } : null;
     C.mudou();
   }
   function desfazerLinha(C) {

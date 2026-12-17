@@ -2101,8 +2101,9 @@ svg.brilha { animation: brilha 1.2s ease-out; }
 @keyframes cxAnel { from { opacity: .9; transform: scale(.4); } to { opacity: 0; transform: scale(2.2); } }
 .cx-anel.vai { animation: cxAnel .6s ease-out; }
 .mi-moeda { position: absolute; left: 0; top: 0; width: 28px; height: 28px; border-radius: 50%; background: var(--assin, var(--aviso)); color: var(--acento-txt); font-size: 12px; font-weight: 800; line-height: 28px; font-style: normal; text-align: center; pointer-events: none; z-index: 6; box-shadow: inset 0 -3px 0 color-mix(in srgb, #000 20%, transparent); }
+.mi-selo { position: absolute; padding: 3px 9px; border: 3px solid var(--bom); border-radius: var(--r-s); color: var(--bom); background: color-mix(in srgb, var(--card) 70%, transparent); font-style: normal; font-weight: 800; letter-spacing: .12em; font-size: 15px; line-height: 1.2; pointer-events: none; z-index: 5; opacity: 0; white-space: nowrap; }
 @keyframes pulo { 40% { transform: scale(1.12); } }
-.pulo { display: inline-block; animation: pulo .45s ease-out; }
+.pulo { display: inline-block; animation: pulo .45s ease-out; } .ap-ic.pulo { display: grid; }
 /* 3 · assinatura que vira */
 .as-c { will-change: transform; } .as-c:focus-visible { outline: 2px solid var(--acento); outline-offset: 2px; }
 .as-bk { display: none; grid-column: 1 / -1; gap: 6px; min-width: 0; }
