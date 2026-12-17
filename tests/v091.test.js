@@ -16,7 +16,7 @@ test('3 abas embaixo: Hoje, Extrato, Novo e Futuro; Planejar sumiu sem perder te
   assert.match(app, /planejar: 'painel'/);
   // as telas do antigo Planejar continuam alcançáveis
   for (const t of ["'plano'", "'caixinhas'", "'virada'", "'assin'", "'parcelas'", "'planej'", "'desejos'"]) assert.ok(app.includes(t), t);
-  assert.match(ler('style.css'), /nav\.abas[^}]*repeat\(4/);
+  assert.match(ler('style.css'), /nav\.abas[^}]*repeat\(5/);   // v0.99: + Menu, para o + ficar no meio
 });
 
 test('Hoje traz o cartão Liberdade e os atalhos do mês', () => {

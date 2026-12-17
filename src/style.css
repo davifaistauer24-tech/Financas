@@ -83,7 +83,7 @@ header.topo { position: sticky; top: 0; z-index: 20; display: flex; align-items:
 .rodape-sync { text-align: center; margin-top: 32px; }
 
 nav.abas { position: fixed; left: 0; right: 0; bottom: 0; z-index: 30; height: calc(var(--nav-h) + env(safe-area-inset-bottom)); padding: 8px 8px env(safe-area-inset-bottom);
-  display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); align-items: center;
+  display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); align-items: center;
   background: color-mix(in srgb, var(--card) 92%, transparent); backdrop-filter: saturate(1.6) blur(18px); -webkit-backdrop-filter: saturate(1.6) blur(18px);
   border-top: 1px solid var(--fio); }
 nav.abas button { border: 0; background: none; padding: 0; display: flex; flex-direction: column; align-items: center; gap: 3px; font-size: var(--fs-xs); font-weight: 700; color: var(--sub); cursor: pointer; }
@@ -2054,7 +2054,7 @@ nav.abas .nb { position: absolute; top: -2px; right: 8px; min-width: 17px; heigh
 nav.abas .bb-g { position: absolute; left: 0; top: 2px; width: 6px; height: 6px; border-radius: 3px; background: var(--acento); pointer-events: none; transition: opacity var(--rapido); will-change: transform; }
 nav.abas button.ativo .ic svg { fill: color-mix(in srgb, var(--acento) 16%, transparent); }
 nav.abas button.novo .ic svg { transform-origin: 50% 50%; }
-nav.abas .leque { position: absolute; left: 62.5%; bottom: calc(var(--nav-h) + env(safe-area-inset-bottom) + 34px); width: 0; height: 0; z-index: 31; pointer-events: none; }
+nav.abas .leque { position: absolute; left: 50%; bottom: calc(var(--nav-h) + env(safe-area-inset-bottom) + 34px); width: 0; height: 0; z-index: 31; pointer-events: none; }
 nav.abas .leque button { position: absolute; left: 0; bottom: -32px; width: 68px; height: 64px; border: 0; border-radius: var(--r-l); background: var(--card); color: var(--acento); display: grid; place-items: center; align-content: center; gap: 3px;
   font-size: var(--fs-xs); font-weight: 800; opacity: 0; pointer-events: none; box-shadow: var(--sombra-alta), 0 0 0 1px var(--fio); transform: translate(-50%, 0) scale(.3); }
 nav.abas .leque button svg { width: 22px; height: 22px; }
@@ -2778,3 +2778,13 @@ button[data-ic="ajuste"] .ic { width: 18px; height: 18px; }
   .cx-card:active, .kpi.clicavel:active, .ha-it:active, .hub-it:active, .ct-item:active, .info:hover, .info:active, .painel:hover h2 > .tt-ic, .painel:hover h3 > .tt-ic { transform: none; }
   .ct-item.sel .ck { animation: none; }
 }
+
+/* v0.99 · Guardado a mais (avulsos da caixinha, com Desfazer) */
+.cx-av { margin: 16px 0 8px; padding-top: 8px; border-top: 1px solid var(--fio); }
+.cx-av h3 { margin: 0 0 8px; font-size: var(--fs-s); font-weight: 700; color: var(--sub); }
+.cx-avl { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 4px 8px; padding: 8px 0; border-bottom: 1px solid var(--fio); }
+.cx-avl:last-child { border-bottom: 0; }
+.cx-avd { color: var(--sub); font-size: var(--fs-s); font-variant-numeric: tabular-nums; }
+.cx-avt { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cx-avl b { font-variant-numeric: tabular-nums; }
+.cx-avb { grid-column: 1 / -1; display: flex; justify-content: flex-end; gap: 8px; }

@@ -165,6 +165,14 @@
       if (!ch || v === 0) return;
       (mov[ch] = mov[ch] || []).push({ d: x.data, v, mes: x.data.slice(0, 7), marcado: false, avulso: false, o: 'guardar/tirar', desc: x.desc || '' });
     });
+    // v0.99 · dinheiro de outra pessoa direto na caixinha (Caixinhas_Terceiros): entra no saldo como avulso, mas não é renda,
+    // não sai do livre e não mexe no Ritmo (o motor nem lê essa lista)
+    (dados.caixinhasTerceiros || []).forEach((x) => {
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(x.data || '')) return;
+      const ch = chave(x.caixinha), v = +x.valor || 0;
+      if (!ch || v <= 0) return;
+      (mov[ch] = mov[ch] || []).push({ d: x.data, v, mes: x.data.slice(0, 7), marcado: false, avulso: true, terceiros: true, o: x.de ? 'de ' + x.de : 'de outra pessoa', desc: x.obs || '' });
+    });
     // aporte dela (Caixinhas_Dela); linha "previsto (...)" feita sozinha em versões antigas não conta
     const dela = {}, delaLinha = {};
     (dados.caixinhasDela || []).forEach((x, idx) => {
@@ -214,6 +222,7 @@
       (mov[it.chave] || []).forEach((m) => fl.push({ dn: dn(m.d), v: m.v, dela: false, mes: m.mes, avulso: m.avulso, o: m.o, desc: m.desc }));
       (dela[it.chave] || []).forEach((m) => fl.push({ dn: m.dReal ? dn(m.dReal) : dataDela(m.mes), v: m.v, dela: true, mes: m.mes, avulso: false, o: 'aporte da Alice' + (m.dReal ? '' : ' (data prevista)'), desc: '' }));
       it.fluxos = fl;                                              // diagnóstico: de onde vem o saldo
+      it.deTerceiros = r2((mov[it.chave] || []).reduce((a, m) => a + (m.terceiros && m.d <= hoje ? m.v : 0), 0));   // v0.99: não veio do livre
       for (let k = 0; k <= HOR; k++) {
         it.aporte[k] = 0; it.aporteProj[k] = false; it.delaMes[k] = 0; it.delaProj[k] = false; it.delaReg[k] = false; it.temResg[k] = false; it.saidaPlan[k] = 0;
         it.contrib[k] = 0; it.contribDela[k] = 0; it.serie[k] = 0; it.serieDela[k] = 0;
@@ -545,6 +554,42 @@
     S.dados.gastos.push({ data: S.hoje, desc: 'Caixinha: ' + it.nome, valor: r2(valor), precisava: '—', forma: 'Reserva', obs: MARCA_AVULSO, idCartao: '' });
     ordenaGastos(S.dados); return true;
   }
+  // v0.99 · dinheiro de outra pessoa direto na caixinha: entra no saldo; não é renda, não sai do livre, não mexe no Ritmo
+  function aporteTerceiros(S, it, valor, de, obs, data) {
+    if (!(valor > 0)) return false;
+    const dados = S.dados; dados.caixinhasTerceiros = dados.caixinhasTerceiros || [];
+    dados.caixinhasTerceiros.push({ data: data || S.hoje, caixinha: it.nome, valor: r2(valor), de: String(de || '').trim(), obs: String(obs || '').trim() });
+    return true;
+  }
+  // avulsos recentes da caixinha (Guardar mais e de outra pessoa), os mais novos primeiro: para desfazer ou trocar
+  function avulsosDe(S, it, dias) {
+    const lim = isoDe(dn(S.hoje) - (dias || 62)), out = [];
+    (S.dados.gastos || []).forEach((x, idx) => {
+      if (/^\d{4}-\d{2}-\d{2}$/.test(x.data || '') && x.data >= lim && eqTxt(x.forma, 'Reserva') && caixinhaDoTexto(x.desc) === it.chave && (+x.valor || 0) > 0 && obsAvulso(x.obs)) out.push({ tipo: 'guardar', idx, data: x.data, valor: +x.valor });
+    });
+    (S.dados.caixinhasTerceiros || []).forEach((x, idx) => {
+      if (String(x.data || '') >= lim && chave(x.caixinha) === it.chave) out.push({ tipo: 'terceiros', idx, data: x.data, valor: +x.valor || 0, de: x.de || '' });
+    });
+    return out.sort((a, b) => (a.data < b.data ? 1 : a.data > b.data ? -1 : b.idx - a.idx));
+  }
+  const avulsoAinda = (L, a) => { const x = L && L[a.idx]; return !!x && x.data === a.data && Math.abs((+x.valor || 0) - a.valor) < 0.005; };
+  // Desfazer: tira o lançamento. Se o saldo do app foi digitado no mesmo dia depois dele, o saldo digitado fica como está.
+  function desfazerAvulso(S, it, a) {
+    const L = a.tipo === 'terceiros' ? S.dados.caixinhasTerceiros : S.dados.gastos;
+    if (!avulsoAinda(L, a)) return false;
+    L.splice(a.idx, 1);
+    const c = cadastro(S, it);
+    if (c && c.saldoEm === a.data && typeof c.saldoDia === 'number' && c.saldoDia >= a.valor - 0.005) c.saldoDia = r2(c.saldoDia - a.valor);
+    return true;
+  }
+  // "Era de outra pessoa": troca um Guardar mais pelo mesmo valor, no mesmo dia, vindo de outra pessoa (o saldo da caixinha não muda)
+  function converterEmTerceiros(S, it, a, de) {
+    if (a.tipo !== 'guardar' || !avulsoAinda(S.dados.gastos, a)) return false;
+    S.dados.gastos.splice(a.idx, 1);
+    return aporteTerceiros(S, it, a.valor, de, '', a.data);
+  }
+  // outra entrada (dados.ganhos) do mesmo dia e valor: o mesmo dinheiro lançado também como entrada no livre
+  const entradaIgual = (dados, data, valor) => (dados.ganhos || []).findIndex((g) => g.data === data && Math.abs((+g.valor || 0) - valor) < 0.005 && g.tipo !== 'Reembolso');
   // Caixinha de Saldo: guardar (+) ou tirar (-), com a data de hoje (Caixinhas_Saldo). Só muda o "na conta".
   function moverSaldo(S, it, valor) {
     if (!valor) return false;
@@ -641,7 +686,7 @@
     (dados.caixinhasPct || []).forEach((x) => { if (eqTxt(x.nome, antigo)) x.nome = novo; });
     dados.gastos.forEach((x) => { if (eqTxt(x.forma, 'Reserva') && caixinhaDoTexto(x.desc) === it.chave) x.desc = ((+x.valor || 0) < 0 ? 'Resgate: ' : 'Caixinha: ') + novo; });
     dados.gastos.forEach((x) => { if (x.cx && chave(x.cx) === it.chave) x.cx = novo; });
-    [dados.caixinhasDela, dados.caixinhasSaidas].forEach((l) => (l || []).forEach((x) => { if (chave(x.caixinha) === it.chave) x.caixinha = novo; }));
+    [dados.caixinhasDela, dados.caixinhasSaidas, dados.caixinhasTerceiros].forEach((l) => (l || []).forEach((x) => { if (chave(x.caixinha) === it.chave) x.caixinha = novo; }));
     (dados.caixinhasSaldo || []).forEach((x) => { if (chave(x.caixinha) === it.chave) x.caixinha = novo; });
     return true;
   }
@@ -842,7 +887,7 @@
 
   const api = { carregar, opcoes, T_RES, T_CONS, T_SALDO, D_NAO, D_IGUAL, D_PCT, D_FIXO, HOR, DIAS_VELHO, CLASSES_CV, rotuloMes, rs, rs2, pctTexto, tempoTexto, delaTexto, delaCodigo, tipoNormal, caixinhaDoTexto, dataTransferida,
     salvarSaldo, conferirSaldo, salvarMeta, salvarTipo, salvarEmergencia, salvarSoMinha, salvarTaxa, salvarDela, salvarCustoVida, salvarVisual, definirOpcao, definirRendimento, definirTaxa, definirAlvo,
-    definirVisaoConsumo, definirPeriodoGastos, guardarAvulso, moverSaldo, adiantarMeu, salvarDelaMes, apagarDelaMes, adicionarSaida, removerSaida, mover, salvarPct, situacaoNome, criar, renomear,
+    definirVisaoConsumo, definirPeriodoGastos, guardarAvulso, aporteTerceiros, avulsosDe, desfazerAvulso, converterEmTerceiros, entradaIgual, moverSaldo, adiantarMeu, salvarDelaMes, apagarDelaMes, adicionarSaida, removerSaida, mover, salvarPct, situacaoNome, criar, renomear,
     desativar, sincronizarAportes, gastoDaCaixinha, sugestoesPagosPorCaixinha, trocarResgatePorGasto, gastosParaMarcar, marcarPagos, pagarComCaixinha, tirarCaixinha, pagosPor, migrarPagosCx, caixinhaQuePagou, podeCx, somaMes };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.Caixinhas = api;

@@ -706,6 +706,8 @@
     return '<span class="bb-g" aria-hidden="true"></span>' + b('hoje', 'Hoje', 'painel') + b('extrato', 'Extrato', 'lancamentos') +
       `<button class="novo" id="fab" aria-label="Novo" aria-expanded="false" aria-controls="leque"><span class="ic">${ICN.mais1}</span><span>Novo</span></button>` +
       b('futuro', 'Futuro', 'patrimonio') +
+      // v0.99 · o menu (Pendências, Grupos, Quadro, Configurações) desce do topo para a barra: com ele, o + fica no meio
+      (() => { const nP = nPend(); return `<button class="bb-menu" id="btMenu" aria-label="Menu${nP ? ', ' + nP + ' pendências' : ''}" aria-haspopup="true"><span class="ic">${ICN.menu}${nP ? `<i class="nb">${nP}</i>` : ''}</span><span>Menu</span></button>`; })() +
       `<div class="leque" id="leque" aria-hidden="true"><button data-novo="gasto" tabindex="-1">${ICN.gasto}<span>Gasto</span></button><button data-novo="renda" tabindex="-1">${ICN.entrada}<span>Entrada</span></button><button data-novo="planej" tabindex="-1">${ICN.cal}<span>Programado</span></button></div>`;
   }
   // a gota fica guardada entre um render e outro: ela sai de onde estava e escorre até a aba nova
@@ -849,7 +851,7 @@
     const titulo = E.aba === 'painel' ? (E.mes === mh ? 'Hoje' : nomeMes(E.mes)) : comAbas ? (SECOES.find((x) => x.k === sec) || {}).t || '' : TITULOS[E.aba] || '';
     const esq = E.aba === 'painel' && E.mes !== mh ? `<button class="voltar" data-mes="0">${ICN.voltar}Hoje</button>` : raiz || comAbas ? `<h1>${esc(titulo)}</h1>` : `<button class="voltar" data-voltar="1">${ICN.voltar}${esc(nomeVoltar())}</button>`;
     const nP = nPend();   // v0.78 · o menu do topo (celular) traz Pendências, Grupos e regras, Quadro e Configurações; o número de pendências vem com ele
-    const dir = (comMes ? seletorMes() : '') + ((raiz || comAbas) && E.aba !== 'config' ? `<button class="ic-bt so-cel menu-bt" id="btMenu" aria-label="Menu${nP ? ', ' + nP + ' pendências' : ''}" aria-haspopup="true">${ICN.menu}${nP ? `<i class="nb">${nP}</i>` : ''}</button>` : '');
+    const dir = comMes ? seletorMes() : '';   // v0.99: o botão do menu (celular) foi para a barra de baixo
     const toast = avisoTxt ? `<div class="toast" id="fecharAviso" role="status">${esc(avisoTxt)}</div>` : toastDesf();
     if (folha) {
       // abriu agora: guarda a tela de baixo como está (sem ids, para não repetir) e onde ela estava rolada
@@ -2251,7 +2253,7 @@
     fecharPop();
     const tt = ev.target.closest('[data-tmes],[data-tcard]');
     if (tt) { E.tendSel = tt.dataset.tmes || tt.dataset.tcard; render(); return; }
-    const t = ev.target.closest('[data-voltar],[data-pj],[data-cx],[data-assmes],[data-assord],[data-ass],[data-plan],[data-ctdif],[data-selp],[data-pcel],[data-pacao],[data-ct],[data-ctmes],[data-ctcfg],[data-ctaba],[data-ctop],[data-pg],[data-dir],[data-an],[data-es],[data-pa],[data-atualizarapp],[data-pmf],[data-temaacao],[data-co],[data-cot],[data-pv],[data-ini],[data-ac],[data-sa],[data-lb],[data-ds],[data-ap],[data-pl],[data-cv],[data-irmes],[data-ano],[data-ir],[data-vir],[data-mes],[data-lista],[data-perx],[data-rper],[data-rsal],[data-filtro],[data-exfil],[data-exlimpa],[data-fprec],[data-gasto],[data-renda],[data-ganho],[data-ajuste],[data-pago],[data-acao],#fecharAviso,#ctMsg,button');
+    const t = ev.target.closest('[data-voltar],[data-pj],[data-cx],[data-assmes],[data-assord],[data-ass],[data-plan],[data-ctdif],[data-selp],[data-pcel],[data-pacao],[data-ct],[data-ctmes],[data-ctcfg],[data-ctaba],[data-ctop],[data-pg],[data-dir],[data-an],[data-es],[data-pa],[data-atualizarapp],[data-pmf],[data-temaacao],[data-co],[data-cot],[data-pv],[data-ini],[data-ac],[data-sa],[data-lb],[data-ds],[data-ap],[data-pl],[data-cv],[data-irmes],[data-ano],[data-ir],[data-vir],[data-mes],[data-lista],[data-perx],[data-rper],[data-rsal],[data-rout],[data-filtro],[data-exfil],[data-exlimpa],[data-fprec],[data-gasto],[data-renda],[data-ganho],[data-ajuste],[data-pago],[data-acao],#fecharAviso,#ctMsg,button');
     if (!t) return;
     if (t.id === 'fecharAviso') { avisoTxt = ''; render(); return; }
     if (t.id === 'ctMsg') { E.ct.msg = ''; render(); return; }
@@ -2334,7 +2336,8 @@
     if (t.dataset.lista) { E.lista = t.dataset.lista; render(); return; }
     if (t.dataset.perx) { E.exPer = t.dataset.perx; render(); return; }
     if (t.dataset.rper) { E.rPer = t.dataset.rper; render(); return; }
-    if (t.dataset.rsal) { E.rSal = !E.rSal; render(); return; }
+    if (t.dataset.rsal) { E.rSal = !E.rSal; if (E.rSal) E.rOut = false; render(); return; }
+    if (t.dataset.rout) { E.rOut = !E.rOut; if (E.rOut) E.rSal = false; render(); return; }
     if (t.dataset.filtro) { E.filtro = t.dataset.filtro; try { localStorage.setItem(CHAVE_EXF, E.filtro); } catch (e) { /* sem storage */ } render(); return; }
     if (t.dataset.exfil) { E.exFil = !E.exFil; render(); return; }   // v0.60 · Extrato: abre/fecha o painel de filtros
     if (t.dataset.exlimpa) { const k = t.dataset.exlimpa; if (k === 'per') E.exPer = 'mes'; else E['f' + k] = ''; render(); return; }
