@@ -19368,7 +19368,7 @@ function mexe(el, n) { if (calmo() || !el || !el.animate) return; el.animate(MEX
       const S = Cartoes.carregar(E.dados, E.hoje), paga = pl.alvo.some((i) => { const id = String(E.dados.gastos[i].idCartao || '').trim(), x = id && S.compras[S.idx[id]]; return x && x.pago >= 0.005; });
       if (paga) { E.ct.msg = 'Uma dessas parcelas já está paga numa fatura. Desfaça o pagamento em Cartões e conta › Pagos e tente de novo.'; render(); return; }
       const m1 = pl.volta.map((v) => v.data.slice(0, 7)).sort(), faixa = mesCurto(m1[0]) + (m1.length > 1 ? ' a ' + mesCurto(m1[m1.length - 1]) : '');
-      const txt = 'Parcelas ' + pl.de + (pl.ate !== pl.de ? ' a ' + pl.ate : '') + ' saem de ' + dataBR(pl.dataAnt) + ' e voltam para ' + faixa + ', somando ' + brl2(pl.depois) + ' (hoje ' + brl2(pl.antes) + ').' +
+      const txt = (pl.ate !== pl.de ? 'Parcelas ' + pl.de + ' a ' + pl.ate + ' saem de ' : 'Parcela ' + pl.de + ' sai de ') + dataBR(pl.dataAnt) + (pl.ate !== pl.de ? ' e voltam para ' : ' e volta para ') + faixa + ', somando ' + brl2(pl.depois) + ' (hoje ' + brl2(pl.antes) + ').' +
         (pl.estimado ? ' Antecipação antiga: datas pela 1ª parcela, valor igual ao das outras (' + brl2(pl.volta[0].valor) + ').' : '');
       if (!(await Pergunta.confirmar('Desfazer a antecipação?', txt, 'Desfazer', 'Voltar'))) return;
       const r = Parcelas.desfazerAntecipacao(E.dados, p); fim(r, 'Antecipação desfeita: parcelas ' + r.de + (r.ate !== r.de ? ' a ' + r.ate : '') + ' de volta aos meses delas.');
@@ -19408,14 +19408,14 @@ function mexe(el, n) { if (calmo() || !el || !el.animate) return; el.animate(MEX
         if (pl.erro) { info.textContent = pl.erro; return; }
         if (resetaValor || x.qtd !== ultQ) { f.pago.value = String(pl.soma.toFixed(2)).replace('.', ','); ultQ = x.qtd; }
         const pago = lerNum(f.pago.value);
-        info.textContent = 'Parcelas ' + pl.de + ' a ' + pl.ate + ' (' + pl.alvo.length + ' de ' + pl.pend.length + ' a vencer) vão para ' + dataBR(x.data) + ', somando ' + brl2(isFinite(pago) ? pago : pl.soma) + (isFinite(pago) && Math.abs(pago - pl.soma) > 0.004 ? ' (desconto de ' + brl2(pl.soma - pago) + ')' : '') + '. Valor cheio: ' + brl2(pl.soma) + '.';
+        info.textContent = (pl.alvo.length === 1 ? 'Parcela ' + pl.de + ' (1 de ' + pl.pend.length + ' a vencer) vai para ' : 'Parcelas ' + pl.de + ' a ' + pl.ate + ' (' + pl.alvo.length + ' de ' + pl.pend.length + ' a vencer) vão para ') + dataBR(x.data) + ', somando ' + brl2(isFinite(pago) ? pago : pl.soma) + (isFinite(pago) && Math.abs(pago - pl.soma) > 0.004 ? ' (desconto de ' + brl2(pl.soma - pago) + ')' : '') + '. Valor cheio: ' + brl2(pl.soma) + '.';
       };
       f.data.onchange = () => atualizar(true); f.qtd.oninput = () => atualizar(false); f.pago.oninput = () => atualizar(false); atualizar(true);
       f.onsubmit = (ev) => {
         ev.preventDefault(); const x = ler(), r = Parcelas.antecipar(E.dados, p, x.data, x.qtd, x.pago);
         if (r.erro) { info.textContent = r.erro; return; }
         d.close(); const ms = typeof MicroApp !== 'undefined' && MicroApp.voarAntecipacao ? seguro(() => MicroApp.voarAntecipacao(E.ct.selP, r.qtd), 0) : 0;
-        setTimeout(() => fim(r, 'Antecipação gravada: parcelas ' + r.de + ' a ' + r.ate + ' (' + r.qtd + ') em ' + dataBR(x.data) + ', ' + brl2(r.pago) + (Math.abs(r.desconto) >= 0.005 ? ' (desconto de ' + brl2(r.desconto) + ')' : '') + '.'), ms ? ms + 150 : 0);
+        setTimeout(() => fim(r, 'Antecipação gravada: ' + (r.qtd === 1 ? 'parcela ' + r.de : 'parcelas ' + r.de + ' a ' + r.ate) + ' em ' + dataBR(x.data) + ', ' + brl2(r.pago) + (Math.abs(r.desconto) >= 0.005 ? ' (desconto de ' + brl2(r.desconto) + ')' : '') + '.'), ms ? ms + 150 : 0);
       };
     }
   }
