@@ -2564,6 +2564,12 @@ dialog.qd-ver { border: 0; }
 .ct-ult-ic svg { width: 16px; height: 16px; }
 .ct-ult.ok .ct-ult-ic { color: var(--bom); } .ct-ult.aviso .ct-ult-ic { color: var(--aviso); }
 .ct-avulso { display: flex; align-items: center; gap: 8px; margin-top: 16px; }
+
+/* v0.95 · parcelas antecipadas no mesmo mês: o quadrado mostra a pilha (as de trás aparecem por cima, deslocadas) */
+.pc-p.pilha { box-shadow: 3px -3px 0 -1px color-mix(in srgb, var(--acento) 55%, var(--card)), 0 2px 6px -1px color-mix(in srgb, var(--acento) 55%, transparent); }
+.pc-p.pilha.p3 { box-shadow: 3px -3px 0 -1px color-mix(in srgb, var(--acento) 55%, var(--card)), 6px -6px 0 -2px color-mix(in srgb, var(--acento) 30%, var(--card)), 0 2px 6px -1px color-mix(in srgb, var(--acento) 55%, transparent); }
+.pc-p.ult.pilha { box-shadow: 3px -3px 0 -1px color-mix(in srgb, var(--bom) 55%, var(--card)), 0 0 0 4px color-mix(in srgb, var(--bom) 25%, transparent); }
+.pc-p.ult.pilha.p3 { box-shadow: 3px -3px 0 -1px color-mix(in srgb, var(--bom) 55%, var(--card)), 6px -6px 0 -2px color-mix(in srgb, var(--bom) 30%, var(--card)), 0 0 0 4px color-mix(in srgb, var(--bom) 25%, transparent); }
 </style>
 <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js" defer></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js" defer></script>
@@ -2575,7 +2581,7 @@ dialog.qd-ver { border: 0; }
 <dialog id="dlg"></dialog>
 <script>
 window.addEventListener('DOMContentLoaded', function () {
-window.VERSAO_APP = 'v0.95 · 17/12 05:33';
+window.VERSAO_APP = 'v0.95 · 17/12 05:36';
 // Ferramentas comuns dos gráficos do app: curva suave, linha vertical que segue o mouse/dedo com os valores,
 // dica flutuante (data-tip) e animações de entrada. Sem dependência do resto do app.
 (function (root) {
@@ -17031,7 +17037,7 @@ function mexe(el, n) { if (calmo() || !el || !el.animate) return; el.animate(MEX
     // cada parcela vem da compra lançada no mês (o número está na descrição, "(6/18)"); mês sem compra = parcela já antecipada
     const L = Ct().parcelas(S).map((p) => {
       const cel = new Array(N).fill(null);
-      p.ids.forEach((id) => { const x = porId[id]; if (!x) return; const j = meses.indexOf(x.data.slice(0, 7)); if (j < 0) return; const m = x.desc.match(/\(\s*(\d+)\s*\/\s*(\d+)\s*\)/); cel[j] = { n: m ? +m[1] : 0, t: m ? +m[2] : 0, v: (cel[j] ? cel[j].v : 0) + x.valor }; });
+      p.ids.forEach((id) => { const x = porId[id]; if (!x) return; const j = meses.indexOf(x.data.slice(0, 7)); if (j < 0) return; const m = x.desc.match(/\(\s*(\d+)\s*\/\s*(\d+)\s*\)/), n = m ? +m[1] : 0, o = cel[j]; cel[j] = { n: o ? Math.max(o.n, n) : n, a: o ? Math.min(o.a, n) : n, k: (o ? o.k : 0) + 1, t: m ? +m[2] : 0, v: (o ? o.v : 0) + x.valor }; });   // v0.95 · antecipadas caem no mesmo mês: k conta a pilha
       return { p, cel, fim: p.fim.slice(0, 7) };
     }).filter((o) => o.fim >= mh).sort((a, b) => a.fim.localeCompare(b.fim) || a.p.nome.localeCompare(b.p.nome));
     if (!L.length) return vazio(C, 'Parcelas', 'Nenhuma parcela daqui para a frente.');
@@ -17049,8 +17055,8 @@ function mexe(el, n) { if (calmo() || !el || !el.animate) return; el.animate(MEX
       if (pri >= 0 && ultL > pri) g += `<i class="pc-linha" style="grid-column:${pri + 2} / ${ultL + 3};grid-row:${row};--r:${r}"></i>`;
       o.cel.forEach((c, j) => {
         if (!c) return;
-        const ehUlt = j === ult, tip = `<strong>${esc(p.nome)}</strong><div>${nm(meses[j])}/${meses[j].slice(2, 4)}${c.n ? ' · parcela ' + c.n + (c.t ? '/' + c.t : '') : ''}<b>${rs2(c.v)}</b></div>${ehUlt ? '<div class="gx-s">última parcela</div>' : ''}`;
-        g += `<span class="pc-p${ehUlt ? ' ult' : ''}" data-tip="${esc(tip)}" data-r="${r}" data-j="${j}" data-v="${c.v.toFixed(2)}" style="grid-column:${j + 2};grid-row:${row};--j:${j};--r:${r}">${c.n || ''}</span>`;
+        const ehUlt = j === ult, tip = `<strong>${esc(p.nome)}</strong><div>${nm(meses[j])}/${meses[j].slice(2, 4)}${c.k > 1 && c.a ? ' · parcelas ' + c.a + ' a ' + c.n + (c.t ? '/' + c.t : '') : c.n ? ' · parcela ' + c.n + (c.t ? '/' + c.t : '') : ''}<b>${rs2(c.v)}</b></div>${ehUlt ? '<div class="gx-s">última parcela</div>' : ''}`;
+        g += `<span class="pc-p${ehUlt ? ' ult' : ''}${c.k > 1 ? ' pilha' + (c.k > 2 ? ' p3' : '') : ''}"${c.k > 1 ? ` aria-label="${c.k} parcelas neste mês"` : ''} data-tip="${esc(tip)}" data-r="${r}" data-j="${j}" data-v="${c.v.toFixed(2)}" style="grid-column:${j + 2};grid-row:${row};--j:${j};--r:${r}">${c.n || ''}</span>`;
       });
       const acaba = o.fim === mh ? '<b class="dest">acaba este mês</b>' : `<b>acaba ${nm(o.fim)}/${o.fim.slice(2, 4)}</b><small>${p.faltam} ${p.faltam === 1 ? 'parcela falta' : 'parcelas faltam'}</small>`;
       g += `<span class="pc-fim" style="grid-row:${row};grid-column:${N + 2}">${acaba}</span>`;
@@ -19347,7 +19353,7 @@ function mexe(el, n) { if (calmo() || !el || !el.animate) return; el.animate(MEX
       if (paga) { E.ct.msg = 'Uma dessas parcelas já está paga numa fatura. Desfaça o pagamento em Cartões e conta › Pagos e tente de novo.'; render(); return; }
       const m1 = pl.volta.map((v) => v.data.slice(0, 7)).sort(), faixa = mesCurto(m1[0]) + (m1.length > 1 ? ' a ' + mesCurto(m1[m1.length - 1]) : '');
       const txt = 'Parcelas ' + pl.de + (pl.ate !== pl.de ? ' a ' + pl.ate : '') + ' saem de ' + dataBR(pl.dataAnt) + ' e voltam para ' + faixa + ', somando ' + brl2(pl.depois) + ' (hoje ' + brl2(pl.antes) + ').' +
-        (pl.estimado ? ' Esta antecipação é de antes do Desfazer: as datas saem da 1ª parcela e o valor é o das outras parcelas (' + brl2(pl.volta[0].valor) + ').' : '');
+        (pl.estimado ? ' Antecipação antiga: datas pela 1ª parcela, valor igual ao das outras (' + brl2(pl.volta[0].valor) + ').' : '');
       if (!(await Pergunta.confirmar('Desfazer a antecipação?', txt, 'Desfazer', 'Voltar'))) return;
       const r = Parcelas.desfazerAntecipacao(E.dados, p); fim(r, 'Antecipação desfeita: parcelas ' + r.de + (r.ate !== r.de ? ' a ' + r.ate : '') + ' de volta aos meses delas.');
     } else if (a === 'tro') {
