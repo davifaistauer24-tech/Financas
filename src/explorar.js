@@ -41,7 +41,7 @@
     // cada parcela vem da compra lançada no mês (o número está na descrição, "(6/18)"); mês sem compra = parcela já antecipada
     const L = Ct().parcelas(S).map((p) => {
       const cel = new Array(N).fill(null);
-      p.ids.forEach((id) => { const x = porId[id]; if (!x) return; const j = meses.indexOf(x.data.slice(0, 7)); if (j < 0) return; const m = x.desc.match(/\(\s*(\d+)\s*\/\s*(\d+)\s*\)/); cel[j] = { n: m ? +m[1] : 0, t: m ? +m[2] : 0, v: (cel[j] ? cel[j].v : 0) + x.valor }; });
+      p.ids.forEach((id) => { const x = porId[id]; if (!x) return; const j = meses.indexOf(x.data.slice(0, 7)); if (j < 0) return; const m = x.desc.match(/\(\s*(\d+)\s*\/\s*(\d+)\s*\)/), n = m ? +m[1] : 0, o = cel[j]; cel[j] = { n: o ? Math.min(o.n, n) : n, ns: (o ? o.ns : []).concat(n || []).sort((a, b) => a - b), k: (o ? o.k : 0) + 1, t: m ? +m[2] : 0, v: (o ? o.v : 0) + x.valor }; });   // v0.95 · antecipadas caem no mesmo mês: k conta a pilha e o quadrado mostra a parcela do mês (a menor)
       return { p, cel, fim: p.fim.slice(0, 7) };
     }).filter((o) => o.fim >= mh).sort((a, b) => a.fim.localeCompare(b.fim) || a.p.nome.localeCompare(b.p.nome));
     if (!L.length) return vazio(C, 'Parcelas', 'Nenhuma parcela daqui para a frente.');
@@ -59,8 +59,8 @@
       if (pri >= 0 && ultL > pri) g += `<i class="pc-linha" style="grid-column:${pri + 2} / ${ultL + 3};grid-row:${row};--r:${r}"></i>`;
       o.cel.forEach((c, j) => {
         if (!c) return;
-        const ehUlt = j === ult, tip = `<strong>${esc(p.nome)}</strong><div>${nm(meses[j])}/${meses[j].slice(2, 4)}${c.n ? ' · parcela ' + c.n + (c.t ? '/' + c.t : '') : ''}<b>${rs2(c.v)}</b></div>${ehUlt ? '<div class="gx-s">última parcela</div>' : ''}`;
-        g += `<span class="pc-p${ehUlt ? ' ult' : ''}" data-tip="${esc(tip)}" data-r="${r}" data-j="${j}" data-v="${c.v.toFixed(2)}" style="grid-column:${j + 2};grid-row:${row};--j:${j};--r:${r}">${c.n || ''}</span>`;
+        const ehUlt = j === ult, tip = `<strong>${esc(p.nome)}</strong><div>${nm(meses[j])}/${meses[j].slice(2, 4)}${c.k > 1 && c.ns.length ? ' · parcelas ' + c.ns.slice(0, -1).join(', ') + ' e ' + c.ns[c.ns.length - 1] + (c.t ? ' de ' + c.t : '') : c.n ? ' · parcela ' + c.n + (c.t ? '/' + c.t : '') : ''}<b>${rs2(c.v)}</b></div>${ehUlt ? '<div class="gx-s">última parcela</div>' : ''}`;
+        g += `<span class="pc-p${ehUlt ? ' ult' : ''}${c.k > 1 ? ' pilha' + (c.k > 2 ? ' p3' : '') : ''}"${c.k > 1 ? ` aria-label="${c.k} parcelas neste mês"` : ''} data-tip="${esc(tip)}" data-r="${r}" data-j="${j}" data-v="${c.v.toFixed(2)}" style="grid-column:${j + 2};grid-row:${row};--j:${j};--r:${r}">${c.n || ''}</span>`;
       });
       const acaba = o.fim === mh ? '<b class="dest">acaba este mês</b>' : `<b>acaba ${nm(o.fim)}/${o.fim.slice(2, 4)}</b><small>${p.faltam} ${p.faltam === 1 ? 'parcela falta' : 'parcelas faltam'}</small>`;
       g += `<span class="pc-fim" style="grid-row:${row};grid-column:${N + 2}">${acaba}</span>`;

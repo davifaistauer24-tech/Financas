@@ -359,7 +359,19 @@
         p.faltam++; p.restante = r2(p.restante + x.valor);
         if (Math.abs(x.pago) >= 0.005) p.adiant++;
         if (!p.atual) { p.atual = '0/' + tot; p.valor = x.valor; }
-      } else if (num >= p.numAt) { p.numAt = num; p.atual = num + '/' + tot; p.valor = x.valor; }
+      } else {
+        (p.ns || (p.ns = [])).push(num); (p.vs || (p.vs = {}))[num] = x.valor;
+        if (num >= p.numAt) { p.numAt = num; p.atual = num + '/' + tot; p.valor = x.valor; }
+      }
+    });
+    // v0.95 · antecipadas trazem as últimas para o mês atual: a parcela "atual" é a da sequência sem salto (1/10, não 10/10),
+    // e as que vieram adiantadas contam à parte
+    lista.forEach((p) => {
+      const ns = (p.ns || []).filter((n) => n > 0).sort((a, b) => a - b), vs = p.vs || {}; delete p.ns; delete p.vs;
+      if (ns.length < 2) return;
+      let fim = ns[0]; for (let i = 1; i < ns.length && ns[i] === fim + 1; i++) fim = ns[i];
+      const fora = ns.filter((n) => n > fim).length;
+      if (fora && p.faltam) { p.antec = fora; p.atual = fim + '/' + p.atual.split('/')[1]; p.valor = vs[fim]; }
     });
     return lista.filter((p) => p.faltam > 0 || mesDe(p.fim) === mh);
   }

@@ -2538,3 +2538,26 @@ dialog.qd-ver { border: 0; }
 .rem-c { font-variant-numeric: tabular-nums; }
 .rem-it .ic-bt { width: 40px; height: 40px; flex: none; border: 0; border-radius: 50%; background: none; color: var(--sub); display: grid; place-items: center; cursor: pointer; }
 .rem-it .ic-bt:hover { background: var(--campo); color: var(--txt); } .rem-it .ic-bt.perigo:hover { color: var(--ruim); }
+/* v0.95 · Cartões e conta: selos no lugar das frases (mês pago, quanto falta, crédito), última conferência com ícone */
+.ct-selos { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 8px; }
+.ct-selo { display: inline-flex; align-items: center; gap: 4px; min-height: 24px; padding: 0 8px; border-radius: 999px; background: color-mix(in srgb, var(--txt) 6%, transparent); font-size: 12px; font-weight: 700; color: var(--sub); font-variant-numeric: tabular-nums; }
+.ct-selo svg { width: 14px; height: 14px; }
+.ct-selo.ok { color: var(--bom); background: color-mix(in srgb, var(--bom) 12%, transparent); }
+.ct-selo.aviso { color: var(--txt); background: color-mix(in srgb, var(--aviso) 18%, transparent); }
+.ct-ult { display: inline-flex; align-items: center; gap: 4px; }
+.ct-ult-ic { width: 16px; height: 16px; display: grid; place-items: center; }
+.ct-ult-ic svg { width: 16px; height: 16px; }
+.ct-ult.ok .ct-ult-ic { color: var(--bom); } .ct-ult.aviso .ct-ult-ic { color: var(--aviso); }
+.ct-avulso { display: flex; align-items: center; gap: 8px; margin-top: 16px; }
+
+/* v0.95 · parcelas antecipadas no mesmo mês: o quadrado mostra a pilha (as de trás aparecem por cima, deslocadas) */
+.pc-p.pilha { box-shadow: 3px -3px 0 -1px color-mix(in srgb, var(--acento) 55%, var(--card)), 0 2px 6px -1px color-mix(in srgb, var(--acento) 55%, transparent); }
+.pc-p.pilha.p3 { box-shadow: 3px -3px 0 -1px color-mix(in srgb, var(--acento) 55%, var(--card)), 6px -6px 0 -2px color-mix(in srgb, var(--acento) 30%, var(--card)), 0 2px 6px -1px color-mix(in srgb, var(--acento) 55%, transparent); }
+.pc-p.ult.pilha { box-shadow: 3px -3px 0 -1px color-mix(in srgb, var(--bom) 55%, var(--card)), 0 2px 6px -1px color-mix(in srgb, var(--bom) 55%, transparent); }
+.pc-p.ult.pilha.p3 { box-shadow: 3px -3px 0 -1px color-mix(in srgb, var(--bom) 55%, var(--card)), 6px -6px 0 -2px color-mix(in srgb, var(--bom) 30%, var(--card)), 0 2px 6px -1px color-mix(in srgb, var(--bom) 55%, transparent); }
+
+/* v0.95 · confirmação: mesmo bloco do aviso, em verde e com ✓ (sucesso não usa o triângulo de alerta) */
+.msg.ok { background: color-mix(in srgb, var(--bom) 12%, var(--card)); }
+.msg.ok::before { background: var(--bom); -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12.5l4.5 4.5L19 7.5'/%3E%3C/svg%3E"); mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12.5l4.5 4.5L19 7.5'/%3E%3C/svg%3E"); }
+/* v0.95 · Cancelar e Salvar andam juntos (no celular não se separam em linhas) */
+.ct-rod-bts { display: flex; gap: 8px; margin-left: auto; }

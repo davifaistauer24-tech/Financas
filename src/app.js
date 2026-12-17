@@ -555,9 +555,9 @@
     const cx = () => seguro(() => { const S = Caixinhas.carregar(D, R.renda, E.hoje); return { v: brl(S.hojeDe(null)), s: S.itens.length + ' caixinhas · saldo de hoje' }; }, { v: '', s: 'saldo, metas e depósitos' });
     const ass = () => seguro(() => { const V = Auto.visaoMes(D, mh, E.hoje); return { v: brl(V.total), s: V.nAtivas + ' ativas · cobranças do mês' }; }, { v: '', s: '' });
     // v0.95 · as linhas compactas do Hoje: o número que importa à direita e um status (✓ ou ponto) no lugar da frase
-    const assHj = () => seguro(() => { const V = Auto.visaoMes(D, mh, E.hoje), p = Auto.proximaCobranca(D, E.hoje); return { v: brl(V.total), s: p ? 'próxima ' + dm(p.data) + ' · ' + p.nome : V.nAtivas + ' ativas' }; }, { v: '', s: '' });
+    const assHj = () => seguro(() => { const V = Auto.visaoMes(D, mh, E.hoje), p = Auto.proximaCobranca(D, E.hoje); return { v: brl(V.total), s: p ? 'próxima ' + dm(p.data) + ' · ' + p.nome : V.nAtivas ? V.nAtivas + (V.nAtivas === 1 ? ' ativa' : ' ativas') : 'cobranças do mês' }; }, { v: '', s: '' });
     const planoHj = () => seguro(() => { const o = R.orcamento(mh); return o.congelado ? { v: pct(o.total / o.totalPlano), s: brl(o.total) + ' de ' + brl(o.totalPlano), est: o.total > o.totalPlano + 0.5 ? 'aviso' : '' } : { v: '', s: 'sem orçamento congelado', est: 'aviso' }; }, { v: '', s: '' });
-    const cxHj = () => seguro(() => { const S = Caixinhas.carregar(D, R.renda, E.hoje); return { v: brl(S.hojeDe(null)), s: S.itens.length + ' caixinhas' }; }, { v: '', s: '' });
+    const cxHj = () => seguro(() => { const S = Caixinhas.carregar(D, R.renda, E.hoje); return { v: brl(S.hojeDe(null)), s: S.itens.length === 1 ? '1 caixinha' : S.itens.length + ' caixinhas' }; }, { v: '', s: '' });
     const virHj = () => seguro(() => { const b = TelaVirada.resumoBanner(ctxVirada()); return { v: '', s: b ? 'tem passo para fechar' : 'mês em dia', est: b ? 'aviso' : 'ok' }; }, { v: '', s: '' });
     const ctHj = () => seguro(() => cartoesHoje(), { v: '', s: '' });
     const par = () => seguro(() => { const S = R.cartoes || Cartoes.carregar(D, E.hoje); if (!S) return { v: '', s: 'compras parceladas' }; const n = Cartoes.parcelas(S).length, f = Cartoes.faltaParcelas(S); return { v: f >= 0.5 ? brl(f) : '', s: n ? n + (n === 1 ? ' compra · falta pagar' : ' compras · falta pagar') : 'nenhuma em andamento' }; }, { v: '', s: 'compras parceladas' });
@@ -973,7 +973,7 @@
   // v0.89 · Cartões era uma faixa fina embaixo dos quatro números; v0.95 · vira a primeira linha do "Este mês":
   // um ponto de cor por cartão (verde = paga, âmbar = em aberto, vermelho = vence em até 3 dias) e o total em aberto à direita
   function cartoesHoje() {
-    const S = E.res.cartoes, mh = E.hoje.slice(0, 7);
+    const S = E.res.cartoes || Cartoes.carregar(E.dados, E.hoje);   // res.cartoes só existe depois do 1º pagamento
     if (!S || !S.cartoes.length) return { v: '', s: 'nenhum cartão' };
     const ciclos = seguro(() => Ciclo.doEstado(E.dados, S), {});
     let aberto = 0, urg = false;
@@ -1367,7 +1367,7 @@
     if (card) {
       L = Cartoes.listaCartao(S, card, prefsCt());
       const chave = card + '|' + JSON.stringify(prefsCt()) + '|' + L.itens.length + '|' + (E.dados.atualizadoEm || '');
-      if (E.ct.chave !== chave) { E.ct.chave = chave; E.ct.sel = L.sel; E.ct.saiuManual = false; }
+      if (E.ct.chave !== chave) { E.ct.chave = chave; E.ct.sel = L.sel; E.ct.saiuManual = false; E.ct.saiuTxt = ''; E.ct.rodLivre = false; }
     }
     return { S, card, L };
   }
@@ -1400,7 +1400,7 @@
     const nc = E.res.naConta();
     let h = `<div class="painel ct-topo"><div class="cab"><div><h2>Conta corrente${info('Digite o saldo que o app do banco mostra: a conferência sai enquanto você digita.')}</h2></div><button class="ct-eng${E.ct.cfg ? ' on' : ''}" data-ctcfg="abre" aria-label="Personalizar cartões" data-tip="Personalizar cartões">⚙</button></div>`;
     if (E.ct.cfg) h += cfgCartoes(S);
-    h += `<div class="ct-conf"><label class="det">Saldo da conta no app do banco <input class="campo" id="ctConta" inputmode="decimal" placeholder="0,00" value="${esc(E.ct.conta || '')}"></label>
+    h += `<div class="ct-conf"><label class="det">Saldo no banco <input class="campo" id="ctConta" inputmode="decimal" placeholder="0,00" value="${esc(E.ct.conta || '')}"></label>
       <button class="btn peq" id="btAjustar" style="display:none"></button></div>
       <div class="ct-res" id="ctContaRes">${nc ? '' : 'O mês atual ainda não está no Painel mensal.'}</div></div>`;
     h += `<div class="ct-abas">${S.cartoes.map((c) => `<button data-ctaba="${esc(c)}" class="${E.ct.aba === c ? 'ativo' : ''}">${esc(c)}</button>`).join('')}<button data-ir="parcelas">Parcelas ›</button><button data-ctaba="#Pagos" class="${E.ct.aba === '#Pagos' ? 'ativo' : ''}">Pagos</button><button data-ctaba="#Hist" class="${E.ct.aba === '#Hist' ? 'ativo' : ''}">Conferências</button></div><div class="ct-corpo">`;
@@ -1408,7 +1408,7 @@
     else if (E.ct.aba === '#Hist') h += corpoConferencias();
     else h += corpoPagos(S);
     h += '</div>';
-    if (E.ct.msg) h += `<div class="msg" id="ctMsg" style="margin-top:8px">${esc(E.ct.msg)}</div>`;
+    if (E.ct.msg) h += `<div class="msg${E.ct.msg === E.ct.msgOk ? ' ok' : ''}" id="ctMsg" style="margin-top:8px">${esc(E.ct.msg)}</div>`;
     setTimeout(() => { conferirConta(false); if (card) conferirApp(false); }, 0);
     return h;
   }
@@ -1441,15 +1441,19 @@
   }
   function corpoCartao(S, card, L) {
     const r = Cartoes.resumo(S, card), op = prefsCt(), mh = E.hoje.slice(0, 7);
-    let h = `<div class="det"><b>${MESES[+mh.slice(5) - 1]}:</b> fatura ${brl2(r.fatura)} · pago ${brl2(r.pago)} · em aberto ${brl2(r.aberto)}${r.credito >= 0.005 ? ' · crédito ' + brl2(r.credito) : ''}</div>`;
+    // v0.95 · a linha do mês vira selos: as compras do mês (com o pago no título), o em aberto até hoje (ou ✓) e o crédito
+    const mc = MESES[+mh.slice(5) - 1].slice(0, 3).toLowerCase();
+    let h = '<div class="ct-selos">' + `<span class="ct-selo" title="${esc('Compras de ' + nomeMes(mh).toLowerCase() + ': ' + brl2(r.fatura) + ' · pago ' + brl2(r.pago))}">${esc(mc)} ${brl2(r.fatura)}</span>`
+      + (r.aberto < 0.005 ? `<span class="ct-selo ok">${ICN.ok}tudo pago</span>` : `<span class="ct-selo aviso" title="Compras até este mês que ainda não foram pagas">em aberto ${brl2(r.aberto)}</span>`)
+      + (r.credito >= 0.005 ? `<span class="ct-selo">crédito ${brl2(r.credito)}</span>` : '') + '</div>';
     h += cicloCartao(S, card);
-    h += `<div class="ct-conf" style="margin-top:8px"><label class="det">O app do ${esc(card)} mostra <input class="campo" id="ctApp" inputmode="decimal" placeholder="crédito com −" value="${esc(E.ct.app[card] || '')}"></label></div><div class="ct-res" id="ctAppRes"></div>`;
-    h += `<div class="ct-barra"><button class="pilula${op.ocultar ? ' ativo' : ''}" data-ctop="ocultar">Ocultar pagas</button>
-      <span class="duplo"><button class="${!op.tudo ? 'ativo' : ''}" data-ctop="comp">Competência</button><button class="${op.tudo ? 'ativo' : ''}" data-ctop="tudo">Tudo</button></span>
+    h += `<div class="ct-conf" style="margin-top:8px"><label class="det">App do ${esc(card)}${info('Digite o valor que o app do ' + card + ' mostra (crédito vai com sinal de menos). A conferência sai enquanto você digita e fica gravada em Conferências.')} <input class="campo" id="ctApp" inputmode="decimal" placeholder="crédito com −" value="${esc(E.ct.app[card] || '')}"></label></div><div class="ct-res" id="ctAppRes"></div>`;
+    h += `<div class="ct-barra"><span class="duplo"><button class="${!op.tudo ? 'ativo' : ''}" data-ctop="comp">Competência</button><button class="${op.tudo ? 'ativo' : ''}" data-ctop="tudo">Tudo</button></span>
+      <button class="pilula${op.ocultar ? ' ativo' : ''}" data-ctop="ocultar">Ocultar pagas</button>
       <button class="pilula${op.futuras ? ' ativo' : ''}" data-ctop="futuras">Próximos meses</button></div>`;
     const avisos = [];
-    if (L.nOcultas) avisos.push('Competência desde ' + nomeMes(L.inicio).toLowerCase() + ' (' + L.nOcultas + ' paga(s) antes, em "Tudo")');
-    if (L.nPagas) avisos.push(L.nPagas + ' paga(s) oculta(s)');
+    if (L.nOcultas) avisos.push((L.nOcultas === 1 ? '1 paga' : L.nOcultas + ' pagas') + ' antes de ' + mesCurto(L.inicio) + ' em Tudo');
+    if (L.nPagas) avisos.push(L.nPagas === 1 ? '1 paga oculta' : L.nPagas + ' pagas ocultas');
     if (avisos.length) h += `<div class="det">${esc(avisos.join(' · '))}</div>`;
     h += '<div class="ct-lista">';
     let ult = '';
@@ -1471,9 +1475,12 @@
       if (Cartoes.temDiferenca(x)) h += `<div class="ct-dif">Valor mudou depois de pago: pago ${brl2(x.snap)} · agora ${brl2(x.valor)} <button class="btn peq" data-ctdif="+" data-id="${esc(x.id)}">Atualizar valor</button><button class="btn peq" data-ctdif="-" data-id="${esc(x.id)}">Voltar ao valor pago</button></div>`;
       h += '</div>';
     });
-    if (!L.itens.length) h += `<p class="det">${L.nOcultas + L.nPagas ? 'Tudo pago neste cartão. ✓' : 'Nada para mostrar neste cartão.'}</p>`;
+    if (!L.itens.length) h += L.nOcultas + L.nPagas ? `<p class="ct-selos"><span class="ct-selo ok">${ICN.ok}Tudo pago</span></p>` : '<p class="det">Nada para mostrar neste cartão.</p>';
     h += '</div>';
-    h += `<div class="ct-rodape"><div class="txt" id="ctRodape"></div><label>Saiu da conta <input class="campo" id="ctSaiu" inputmode="decimal"></label><button class="btn pri" id="btCtSalvar">Salvar</button></div>`;
+    // v0.95 · a barra Saiu/Salvar só aparece com compra marcada (ou desmarcada), valor digitado ou "Pagamento avulso"
+    const tt = Cartoes.totais(S, card, L.itens, E.ct.sel);
+    if (tt.nN || tt.nV || E.ct.saiuManual || E.ct.rodLivre) h += `<div class="ct-rodape"><div class="txt" id="ctRodape"></div><label>Saiu da conta <input class="campo" id="ctSaiu" inputmode="decimal"></label><span class="ct-rod-bts">${tt.nN || tt.nV ? '' : '<button class="btn" id="btCtAvulsoX">Cancelar</button>'}<button class="btn pri" id="btCtSalvar">Salvar</button></span></div>`;
+    else h += `<div class="ct-avulso"><button class="btn peq" id="btCtAvulso">Pagamento avulso</button>${info('Para registrar um valor que saiu da conta para o ' + card + ' sem marcar compras: ele fica de crédito no cartão e paga as próximas que você marcar.')}</div>`;
     setTimeout(atualizarRodape, 0);
     return h;
   }
@@ -1481,19 +1488,19 @@
     const { S, card, L } = estadoCt(); if (!card) return;
     const t = Cartoes.totais(S, card, L.itens, E.ct.sel);
     let s;
-    if (!t.nN && !t.nV) s = 'Nada mudou. Marque as compras que você está pagando.';
+    if (!t.nN && !t.nV) s = 'Sem compras marcadas: o valor fica de crédito no ' + card + '.';
     else {
       s = 'Marcado agora ' + brl2(t.novos) + ' (' + t.nN + ')' + (t.nV ? ' · desmarcado ' + brl2(t.volta) + ' (' + t.nV + ')' : '');
       if (t.usa >= 0.005) s += '\nUsa ' + brl2(t.usa) + ' do crédito';
       if (t.cred - t.usa >= 0.005) s += (t.usa >= 0.005 ? ' · ' : '\n') + 'fica de crédito ' + brl2(t.cred - t.usa);
     }
     const el = $('#ctRodape'); if (el) el.textContent = s;
-    const inp = $('#ctSaiu'); if (inp && !E.ct.saiuManual) inp.value = nf2.format(t.saiu);
+    const inp = $('#ctSaiu'); if (inp) inp.value = E.ct.saiuManual ? E.ct.saiuTxt || '' : E.ct.rodLivre && !t.nN && !t.nV ? '' : nf2.format(t.saiu);
   }
   // v0.61 · Parcelas numa tela só: a linha do tempo (com o falta pagar total) em cima e a lista com as ações embaixo
   function telaParcelas() {
     const { S } = estadoCt();
-    return `<section class="painel pc-tela">${Explorar.html(ctxVirada(), 'parcelas')}</section>${E.ct.msg ? `<div class="msg" style="margin-top:8px">${esc(E.ct.msg)}</div>` : ''}<section class="painel" style="margin-top:12px">${corpoParcelas(S)}</section>`;
+    return `<section class="painel pc-tela">${Explorar.html(ctxVirada(), 'parcelas')}</section>${E.ct.msg ? `<div class="msg${E.ct.msg === E.ct.msgOk ? ' ok' : ''}" style="margin-top:8px">${esc(E.ct.msg)}</div>` : ''}<section class="painel" style="margin-top:12px">${corpoParcelas(S)}</section>`;
   }
   function corpoParcelas(S) {
     const ps = Cartoes.parcelas(S);
@@ -1502,13 +1509,13 @@
     if (ehCel()) {                                   // v0.48 · no celular: cartões; tocar numa compra abre as ações dela
       return `<div class="det">Toque numa compra para antecipar, trocar o cartão, renomear ou cancelar.</div>
         <div class="pc-lista" style="margin-top:8px"><div class="pc-grupo">${ps.map((p) => `<div class="pc-item clicavel" data-pcel="${esc(chave(p))}" role="button" tabindex="0">
-          <div class="pc-m"><b>${esc(p.nome)}${p.adiant ? ' <span class="etq">' + p.adiant + ' adiantada</span>' : ''}</b><small>${esc(p.card)} · parcela ${p.atual} de ${brl2(p.valor)}</small><small>${p.faltam ? 'faltam ' + p.faltam : 'última'} · até ${mesCurto(p.fim.slice(0, 7))}</small></div>
+          <div class="pc-m"><b>${esc(p.nome)}${p.adiant ? ' <span class="etq">' + p.adiant + ' adiantada</span>' : ''}${p.antec ? ' <span class="etq">+' + p.antec + ' antecipada' + (p.antec > 1 ? 's' : '') + '</span>' : ''}</b><small>${esc(p.card)} · parcela ${p.atual} de ${brl2(p.valor)}</small><small>${p.faltam ? 'faltam ' + p.faltam : 'última'} · até ${mesCurto(p.fim.slice(0, 7))}</small></div>
           <div class="pc-v">${brl2(p.restante)}<small>restante</small></div></div>`).join('') || '<div class="pc-item"><div class="pc-m">Nenhuma compra parcelada em andamento.</div></div>'}</div></div>`;
     }
     const sel = !!E.ct.selP, b = (a, t, dica) => `<button class="btn peq" data-pacao="${a}" data-tip="${esc(esc(dica))}"${sel ? '' : ' disabled'}>${t}</button>`;
     return `<div class="det">Toque numa compra e use os botões para antecipar, trocar o cartão, renomear ou cancelar.</div>
       <div class="rolar" style="margin-top:8px"><table id="tbParcelas"><thead><tr><th></th><th>Compra</th><th>Cartão</th><th>Parcela</th><th>Valor</th><th>Faltam</th><th>Restante</th><th>Até</th></tr></thead><tbody>
-      ${ps.map((p) => `<tr class="clicavel${chave(p) === E.ct.selP ? ' sel' : ''}" data-selp="${esc(chave(p))}"><td>${chave(p) === E.ct.selP ? '●' : '○'}</td><td>${esc(p.nome)}${p.adiant ? ' <span class="etq">' + p.adiant + ' adiantada</span>' : ''}</td><td>${esc(p.card)}</td><td>${p.atual}</td><td>${brl2(p.valor)}</td><td>${p.faltam || 'última'}</td><td>${brl2(p.restante)}</td><td>${mesCurto(p.fim.slice(0, 7))}</td></tr>`).join('') || '<tr><td colspan="8">Nenhuma compra parcelada em andamento.</td></tr>'}</tbody></table></div>
+      ${ps.map((p) => `<tr class="clicavel${chave(p) === E.ct.selP ? ' sel' : ''}" data-selp="${esc(chave(p))}"><td>${chave(p) === E.ct.selP ? '●' : '○'}</td><td>${esc(p.nome)}${p.adiant ? ' <span class="etq">' + p.adiant + ' adiantada</span>' : ''}${p.antec ? ' <span class="etq">+' + p.antec + ' antecipada' + (p.antec > 1 ? 's' : '') + '</span>' : ''}</td><td>${esc(p.card)}</td><td>${p.atual}</td><td>${brl2(p.valor)}</td><td>${p.faltam || 'última'}</td><td>${brl2(p.restante)}</td><td>${mesCurto(p.fim.slice(0, 7))}</td></tr>`).join('') || '<tr><td colspan="8">Nenhuma compra parcelada em andamento.</td></tr>'}</tbody></table></div>
       <div class="ct-barra" style="margin-top:8px">${b('ant', 'Antecipar', 'Traz as últimas parcelas para a data do pagamento (com desconto, se houver)')}${sel && podeDesfazer(parcelaSelecionada()) ? b('des', 'Desfazer antecipação', 'Volta a data e o valor das parcelas da última antecipação') : ''}${b('tro', 'Trocar cartão', 'Move todas as parcelas para o outro cartão')}${b('ren', 'Renomear', 'Troca a descrição de todas as parcelas')}${b('can', 'Cancelar compra', 'Apaga as parcelas que ainda não venceram')}</div>`;
   }
   // ações das parcelas (ModuloParcelas.ParcelaAcao): alteram os lançamentos "(n/m)" e recalculam
@@ -1520,7 +1527,7 @@
   async function acaoParcela(a) {
     const p = parcelaSelecionada();
     if (!p) { E.ct.msg = 'Escolha uma compra na lista.'; render(); return; }
-    const fim = (r, txt) => { if (r.erro) { E.ct.msg = r.erro; render(); return; } E.ct.msg = txt; E.ct.chave = null; mudou(); };
+    const fim = (r, txt) => { if (r.erro) { E.ct.msg = r.erro; render(); return; } E.ct.msg = E.ct.msgOk = txt; E.ct.chave = null; mudou(); };   // v0.95 · msgOk: o aviso vira confirmação (✓) só quando o texto é o de sucesso
     if (a === 'des') {
       const pl = Parcelas.planoDesfazer(E.dados, p);
       if (pl.erro) { E.ct.msg = pl.erro; render(); return; }
@@ -1528,8 +1535,8 @@
       const S = Cartoes.carregar(E.dados, E.hoje), paga = pl.alvo.some((i) => { const id = String(E.dados.gastos[i].idCartao || '').trim(), x = id && S.compras[S.idx[id]]; return x && x.pago >= 0.005; });
       if (paga) { E.ct.msg = 'Uma dessas parcelas já está paga numa fatura. Desfaça o pagamento em Cartões e conta › Pagos e tente de novo.'; render(); return; }
       const m1 = pl.volta.map((v) => v.data.slice(0, 7)).sort(), faixa = mesCurto(m1[0]) + (m1.length > 1 ? ' a ' + mesCurto(m1[m1.length - 1]) : '');
-      const txt = 'Parcelas ' + pl.de + (pl.ate !== pl.de ? ' a ' + pl.ate : '') + ' saem de ' + dataBR(pl.dataAnt) + ' e voltam para ' + faixa + ', somando ' + brl2(pl.depois) + ' (hoje ' + brl2(pl.antes) + ').' +
-        (pl.estimado ? ' Esta antecipação é de antes do Desfazer: as datas saem da 1ª parcela e o valor é o das outras parcelas (' + brl2(pl.volta[0].valor) + ').' : '');
+      const txt = (pl.ate !== pl.de ? 'Parcelas ' + pl.de + ' a ' + pl.ate + ' saem de ' : 'Parcela ' + pl.de + ' sai de ') + dataBR(pl.dataAnt) + (pl.ate !== pl.de ? ' e voltam para ' : ' e volta para ') + faixa + ', somando ' + brl2(pl.depois) + ' (hoje ' + brl2(pl.antes) + ').' +
+        (pl.estimado ? ' Antecipação antiga: datas pela 1ª parcela, valor igual ao das outras (' + brl2(pl.volta[0].valor) + ').' : '');
       if (!(await Pergunta.confirmar('Desfazer a antecipação?', txt, 'Desfazer', 'Voltar'))) return;
       const r = Parcelas.desfazerAntecipacao(E.dados, p); fim(r, 'Antecipação desfeita: parcelas ' + r.de + (r.ate !== r.de ? ' a ' + r.ate : '') + ' de volta aos meses delas.');
     } else if (a === 'tro') {
@@ -1568,20 +1575,20 @@
         if (pl.erro) { info.textContent = pl.erro; return; }
         if (resetaValor || x.qtd !== ultQ) { f.pago.value = String(pl.soma.toFixed(2)).replace('.', ','); ultQ = x.qtd; }
         const pago = lerNum(f.pago.value);
-        info.textContent = 'Parcelas ' + pl.de + ' a ' + pl.ate + ' (' + pl.alvo.length + ' de ' + pl.pend.length + ' a vencer) vão para ' + dataBR(x.data) + ', somando ' + brl2(isFinite(pago) ? pago : pl.soma) + (isFinite(pago) && Math.abs(pago - pl.soma) > 0.004 ? ' (desconto de ' + brl2(pl.soma - pago) + ')' : '') + '. Valor cheio: ' + brl2(pl.soma) + '.';
+        info.textContent = (pl.alvo.length === 1 ? 'Parcela ' + pl.de + ' (1 de ' + pl.pend.length + ' a vencer) vai para ' : 'Parcelas ' + pl.de + ' a ' + pl.ate + ' (' + pl.alvo.length + ' de ' + pl.pend.length + ' a vencer) vão para ') + dataBR(x.data) + ', somando ' + brl2(isFinite(pago) ? pago : pl.soma) + (isFinite(pago) && Math.abs(pago - pl.soma) > 0.004 ? ' (desconto de ' + brl2(pl.soma - pago) + ')' : '') + '. Valor cheio: ' + brl2(pl.soma) + '.';
       };
       f.data.onchange = () => atualizar(true); f.qtd.oninput = () => atualizar(false); f.pago.oninput = () => atualizar(false); atualizar(true);
       f.onsubmit = (ev) => {
         ev.preventDefault(); const x = ler(), r = Parcelas.antecipar(E.dados, p, x.data, x.qtd, x.pago);
         if (r.erro) { info.textContent = r.erro; return; }
         d.close(); const ms = typeof MicroApp !== 'undefined' && MicroApp.voarAntecipacao ? seguro(() => MicroApp.voarAntecipacao(E.ct.selP, r.qtd), 0) : 0;
-        setTimeout(() => fim(r, 'Antecipação gravada: parcelas ' + r.de + ' a ' + r.ate + ' (' + r.qtd + ') em ' + dataBR(x.data) + ', ' + brl2(r.pago) + (Math.abs(r.desconto) >= 0.005 ? ' (desconto de ' + brl2(r.desconto) + ')' : '') + '.'), ms ? ms + 150 : 0);
+        setTimeout(() => fim(r, 'Antecipação gravada: ' + (r.qtd === 1 ? 'parcela ' + r.de : 'parcelas ' + r.de + ' a ' + r.ate) + ' em ' + dataBR(x.data) + ', ' + brl2(r.pago) + (Math.abs(r.desconto) >= 0.005 ? ' (desconto de ' + brl2(r.desconto) + ')' : '') + '.'), ms ? ms + 150 : 0);
       };
     }
   }
   function corpoPagos(S) {
     const ps = S.pags.slice().sort((a, b) => (a.data < b.data ? -1 : a.data > b.data ? 1 : 0));
-    let h = '<div class="det">Pagamentos de fatura (o que saiu da conta), por mês. Toque num pagamento para ver as compras ou desfazer.</div><div class="rolar" style="margin-top:8px"><table><thead><tr><th>Data</th><th>Cartão</th><th>Saiu da conta</th><th>Compras</th><th>Crédito</th><th>Obs.</th></tr></thead><tbody>';
+    let h = '<div class="det">Toque num pagamento para ver as compras ou desfazer.</div><div class="rolar" style="margin-top:8px"><table><thead><tr><th>Data</th><th>Cartão</th><th>Saiu da conta</th><th>Compras</th><th>Crédito</th><th>Obs.</th></tr></thead><tbody>';
     let ult = '';
     ps.forEach((p) => {
       const m = p.data.slice(0, 7);
@@ -1603,15 +1610,21 @@
     $('#btCancelar', d).onclick = () => d.close();
     $('#btDesfazerPg', d).onclick = async () => {
       if (!(await Pergunta.confirmar('Desfazer este pagamento?', 'As compras que ele cobria voltam a ficar em aberto.', 'Desfazer pagamento', 'Voltar', true))) return;
-      Cartoes.desfazerPagamento(S, cod); d.close(); E.ct.msg = 'Pagamento desfeito.'; mudou();
+      Cartoes.desfazerPagamento(S, cod); d.close(); E.ct.msg = E.ct.msgOk = 'Pagamento desfeito.'; mudou();
     };
+  }
+  // v0.95 · última conferência em uma linha: ✓ ou ! com a data; a frase inteira fica no título e na aba Conferências
+  function confCurta(onde) {
+    const u = seguro(() => Cartoes.ultimaConferencia(E.dados, onde, true), ''); if (!u) return '';
+    const longo = seguro(() => Cartoes.ultimaConferencia(E.dados, onde), '');
+    return `<span class="ct-ult ${u.ok ? 'ok' : 'aviso'}" title="${esc(longo)}"><span class="ct-ult-ic" aria-hidden="true">${u.ok ? ICN.ok : ICN.alerta}</span><span class="sr">Última conferência: </span>${esc(u.data)} · ${esc(u.txt)}</span>`;
   }
   function conferirConta(gravar) {
     const el = $('#ctContaRes'), bt = $('#btAjustar'); if (!el) return;
     const nc = E.res && E.res.naConta(); if (!nc) return;
     const txt = String(E.ct.conta || '').trim();
     bt.style.display = 'none';
-    if (!txt) { el.textContent = Cartoes.ultimaConferencia(E.dados, 'Conta'); el.className = 'ct-res'; return; }
+    if (!txt) { el.innerHTML = confCurta('Conta'); el.className = 'ct-res'; return; }
     const v = lerNum(txt); if (!isFinite(v)) return;
     const vr = Cartoes.veredito(v, nc.conta, Cartoes.candidatosConta(E.dados, E.hoje), 'na conta', Cartoes.ultimaVezQueBateu(E.dados, 'Conta'));
     el.textContent = vr.txt; el.className = 'ct-res ' + (vr.sit === 'Bate' || vr.sit === 'Centavos' ? 'ok' : vr.sit === 'Explicada' ? '' : 'ruim');
@@ -1623,7 +1636,7 @@
     const el = $('#ctAppRes'); if (!el) return;
     const S = Cartoes.carregar(E.dados, E.hoje), card = E.ct.aba;
     const txt = String(E.ct.app[card] || '').trim();
-    if (!txt) { el.textContent = 'Digite o que o app do ' + card + ' mostra (crédito com sinal de menos). ' + Cartoes.ultimaConferencia(E.dados, card); el.className = 'ct-res'; return; }
+    if (!txt) { el.innerHTML = confCurta(card); el.className = 'ct-res'; return; }
     const v = lerNum(txt); if (!isFinite(v)) return;
     const esp = Cartoes.esperadoApp(S, card);
     const vr = Cartoes.veredito(v, esp, Cartoes.candidatosApp(S, card), 'planilha', Cartoes.ultimaVezQueBateu(E.dados, card));
@@ -1637,7 +1650,7 @@
     if (Math.abs(novo) < 0.005) delete E.dados.entradas.ajuste[mes]; else E.dados.entradas.ajuste[mes] = novo;
     const v = lerNum(E.ct.conta);
     Cartoes.gravarConferencia(E.dados, 'Conta', v, v - dif, 'Ajustada', 'ajuste do mês de ' + MESES[+mes.slice(5) - 1]);
-    E.ct.msg = 'Ajuste somado. A conta passa a bater.'; mudou();
+    E.ct.msg = E.ct.msgOk = 'Ajuste somado. A conta passa a bater.'; mudou();
   }
   function salvarCartao() {
     const { S, card, L } = estadoCt(); if (!card) return;
@@ -2211,7 +2224,7 @@
     if (t.dataset.ctdif) {
       const S = Cartoes.carregar(E.dados, E.hoje);
       if (t.dataset.ctdif === '+') Cartoes.atualizarValor(S, t.dataset.id); else Cartoes.voltarValor(S, t.dataset.id);
-      E.ct.msg = t.dataset.ctdif === '+' ? 'Valor atualizado.' : 'Valor voltou ao que foi pago.'; E.ct.chave = null; mudou(); return;
+      E.ct.msg = E.ct.msgOk = t.dataset.ctdif === '+' ? 'Valor atualizado.' : 'Valor voltou ao que foi pago.'; E.ct.chave = null; mudou(); return;
     }
     if (t.dataset.cx) { if (TelaCaixinhas.acao(ctxVirada(), t.dataset.cx, t)) return; }
     if (t.dataset.vir) { ev.preventDefault(); TelaVirada.acao(ctxVirada(), t.dataset.vir); return; }
@@ -2314,6 +2327,8 @@
       case 'btPlanNovo': abrirPlanejado(null); break;
       case 'btAjustar': ajustarConta(); break;
       case 'btCtSalvar': salvarCartao(); break;
+      case 'btCtAvulso': E.ct.rodLivre = true; render(); setTimeout(() => { const i = $('#ctSaiu'); if (i) i.focus(); }, 0); break;
+      case 'btCtAvulsoX': E.ct.rodLivre = false; E.ct.saiuManual = false; E.ct.saiuTxt = ''; render(); break;
       case 'btImportar': try { sessionStorage.setItem('financas.imp', String(Date.now())); } catch (e) { /* */ } impSt('Abrindo o seletor de arquivos…'); $('#arqXlsm').click(); break;
       case 'btExportarCsv': {
         if (!E.dados) break;
@@ -2348,7 +2363,7 @@
   document.addEventListener('input', (ev) => {
     if (ev.target.id === 'ctConta') { E.ct.conta = ev.target.value; conferirConta(false); return; }
     if (ev.target.id === 'ctApp') { E.ct.app[E.ct.aba] = ev.target.value; conferirApp(false); return; }
-    if (ev.target.id === 'ctSaiu') { E.ct.saiuManual = ev.target.value.trim() !== ''; return; }
+    if (ev.target.id === 'ctSaiu') { E.ct.saiuTxt = ev.target.value; E.ct.saiuManual = ev.target.value.trim() !== ''; return; }
     if (ev.target.dataset && ev.target.dataset.fl === 'Min') { E['f' + ev.target.dataset.fl] = ev.target.value; const pos = ev.target.selectionStart; render(); const q = document.querySelector('[data-fl=Min]'); if (q) { q.focus(); q.setSelectionRange(pos, pos); } return; }
     if (ev.target.id === 'busca') {
       E.busca = ev.target.value;

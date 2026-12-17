@@ -139,3 +139,45 @@ test('remessas: tela própria, botões com nome para leitor de tela, apagar pede
   assert.match(t, /Pergunta\.confirmar/);
   assert.match(app, /remessas: 'Remessas ao exterior'/);
 });
+
+// ---------- Cartões e conta: menos texto, sem perder função ----------
+test('Cartões: fatura em selos, conferência curta com ícone e barra Saiu/Salvar só quando há o que salvar', () => {
+  const app = ler('app.js'), css = ler('style.css');
+  assert.match(app, /class="ct-selos"/);
+  assert.match(app, /ct-selo ok/);
+  const cc = corpo(app, 'confCurta');
+  assert.match(cc, /ct-ult/); assert.match(cc, /class="sr">Última conferência/);
+  // a barra aparece com compras marcadas, valor digitado ou pagamento avulso; sem isso, o botão Pagamento avulso
+  assert.match(app, /if \(tt\.nN \|\| tt\.nV \|\| E\.ct\.saiuManual \|\| E\.ct\.rodLivre\) h \+= `<div class="ct-rodape">/);
+  assert.match(app, /id="btCtAvulso">Pagamento avulso</);
+  assert.match(app, /case 'btCtAvulso': E\.ct\.rodLivre = true/);
+  assert.match(app, /case 'btCtAvulsoX': E\.ct\.rodLivre = false; E\.ct\.saiuManual = false; E\.ct\.saiuTxt = ''/);
+  assert.match(app, /Sem compras marcadas: o valor fica de crédito no/);
+  assert.match(css, /\.ct-selo\b/); assert.match(css, /\.ct-avulso\b/);
+});
+
+test('Parcelas: antecipadas no mesmo mês aparecem como pilha, com quantas são', () => {
+  const ex = ler('explorar.js'), css = ler('style.css');
+  assert.match(ex, /k: \(o \? o\.k : 0\) \+ 1/);
+  assert.match(ex, /' pilha' \+ \(c\.k > 2 \? ' p3' : ''\)/);
+  assert.match(ex, /parcelas neste mês/);
+  assert.match(css, /\.pc-p\.pilha\.p3/);
+});
+
+test('Parcelas: depois de antecipar, a parcela atual é a da sequência (1/10) e as antecipadas contam à parte', () => {
+  const Cartoes = src('cartoes.js');
+  const d = { gastos: [], config: {} };
+  for (let n = 1; n <= 10; n++) d.gastos.push({ data: n === 1 || n >= 8 ? '2026-12-05' : '2027-' + String(n - 1).padStart(2, '0') + '-05', desc: 'Celular (' + n + '/10)', valor: n >= 8 ? 170 : 180, forma: 'Cartão Nubank', precisava: 'Sim', obs: 'parc: P002', idCartao: 'C' + n });
+  const S = Cartoes.carregar(d, '2026-12-17');
+  const p = Cartoes.parcelas(S).find((x) => x.cod === 'P002');
+  assert.ok(p, 'achou a compra');
+  assert.equal(p.atual, '1/10'); assert.equal(p.antec, 3); assert.equal(p.valor, 180); assert.equal(p.faltam, 6);
+});
+
+test('v0.95 · confirmação de sucesso usa .msg.ok com ✓, erro continua aviso', () => {
+  const app = fs.readFileSync(path.join(__dirname, '..', 'src', 'app.js'), 'utf8');
+  const css = fs.readFileSync(path.join(__dirname, '..', 'src', 'style.css'), 'utf8');
+  assert.match(app, /E\.ct\.msg = E\.ct\.msgOk = txt/);
+  assert.match(app, /E\.ct\.msg === E\.ct\.msgOk \? ' ok' : ''/);
+  assert.match(css, /\.msg\.ok::before \{[^}]*var\(--bom\)/);
+});
