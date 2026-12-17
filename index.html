@@ -661,7 +661,7 @@ h2 .info { vertical-align: 2px; }
 .kb-tr i { position: absolute; inset: 0 auto 0 0; border-radius: 999px; background: var(--acento); }
 .kb.ruim .kb-tr i { background: var(--ruim); }
 .kb-tr b { position: absolute; top: -3px; bottom: -3px; width: 2px; margin-left: -1px; border-radius: 1px; background: var(--txt); opacity: .55; }
-.kb span { display: block; font-size: var(--fs-xs); color: var(--sub); margin-top: 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.kb span { display: block; font-size: var(--fs-xs); color: var(--sub); margin-top: 4px; }   /* v0.91: quebra em vez de cortar (número exato nunca some) */
 .kpi-dia { background: var(--acento); color: var(--acento-txt); box-shadow: 0 14px 34px -18px color-mix(in srgb, var(--acento) 80%, transparent); }
 .kpi-dia .rot, .kpi-dia .det { color: color-mix(in srgb, var(--acento-txt) 82%, transparent); }
 .kpi-dia .val { font-size: 28px; letter-spacing: -.035em; }
@@ -784,6 +784,8 @@ h2 .info { vertical-align: 2px; }
 .fluir .barras .b:nth-child(4) .tr > div, .fluir .ol:nth-child(4) .ol-tr > div { animation-delay: 210ms; } .fluir .barras .b:nth-child(n+5) .tr > div, .fluir .ol:nth-child(n+5) .ol-tr > div { animation-delay: 280ms; }
 @keyframes enche { from { transform: scaleX(0); opacity: .4; } }
 .kb-tr b { z-index: 2; }
+/* v0.91 · o preenchimento da barra do cartão é um <i>: precisa ser bloco absoluto, senão a regra de cima (relative) o deixa com largura 0 */
+.kb-tr > i { position: absolute; inset: 0 auto 0 0; display: block; }
 
 /* linha vertical e dica dos gráficos */
 .gx-cur line { stroke: var(--txt); stroke-width: 1.4; opacity: .35; stroke-dasharray: 3 3; }
@@ -2439,7 +2441,7 @@ html[data-grupo=escuro] .folha-veu { background: rgba(0, 0, 0, .55); }
 <dialog id="dlg"></dialog>
 <script>
 window.addEventListener('DOMContentLoaded', function () {
-window.VERSAO_APP = 'dev · 17/12 01:45';
+window.VERSAO_APP = 'v0.91 · 17/12 01:46';
 // Ferramentas comuns dos gráficos do app: curva suave, linha vertical que segue o mouse/dedo com os valores,
 // dica flutuante (data-tip) e animações de entrada. Sem dependência do resto do app.
 (function (root) {
@@ -18362,7 +18364,7 @@ function mexe(el, n) { if (calmo() || !el || !el.animate) return; el.animate(MEX
       } else if (ren > 0) L.push(['renda', brl(ren)]);
       d += ' A barra é o gasto do mês (consumo, fixos, parcelas, caixinhas e investimento) sobre a renda.' + (nc ? ' Toque para ver a conta.' : '');
       h += kpi('Livre', brl(lp.sobra), L, lp.sobra < -0.5, nc ? 'naconta' : '', d,
-        ren > 0 ? { v: orc.total / ren, t: 'gasto ' + brl(orc.total) + ' de ' + brl(ren) + ' (' + pct(orc.total / ren) + ')', ruim: orc.total > ren + 0.5 } : null, 'kpi-livre');
+        ren > 0 ? { v: orc.total / ren, t: 'gasto ' + brl(orc.total) + ' de ' + brl(ren) + ' · ' + pct(orc.total / ren), ruim: orc.total > ren + 0.5 } : null, 'kpi-livre');
     } else h += kpi('Gasto do mês', brl(orc.total), [], false, '', 'Tudo que saiu no mês: consumo, fixos, parcelas, caixinhas e investimento.', null, 'kpi-livre');
     // taxa de investimento (v0.89 · sem a média e o "com o plano"; a média fica na dica)
     {
