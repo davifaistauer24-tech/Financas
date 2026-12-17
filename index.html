@@ -149,6 +149,10 @@ nav.abas button.novo > span:not(.ic) { display: none; }
 .hero-folga.acima::before { content: ''; width: 7px; height: 7px; border-radius: 50%; background: var(--ruim); align-self: center; }
 .hero-folga.peq { margin-top: 6px; padding: 5px 11px; font-size: 12.5px; gap: 6px; }
 .hero-folga.peq b { font-size: 15.5px; }
+/* v0.90 · a folga sobre o destaque: fundo do cartão e texto normal, como a pílula de acima da linha. O fundo antigo era o próprio
+   texto do botão a 18%, e em temas de texto escuro (Pistache e afins) ficava escuro sobre escuro. */
+.hero-folga:not(.acima) { background: var(--card); color: var(--txt); box-shadow: 0 6px 16px -10px rgba(0, 0, 0, .45); }
+.hero-folga:not(.acima) b { color: var(--bom); }
 /* v0.86 · a Meta, menor, embaixo do Por dia */
 .hero-meta { margin-top: 6px; font-size: 13px; opacity: .85; }
 .hero-meta b { font-weight: 700; }
@@ -2376,7 +2380,7 @@ dialog::before { cursor: grab; touch-action: none; }
 <dialog id="dlg"></dialog>
 <script>
 window.addEventListener('DOMContentLoaded', function () {
-window.VERSAO_APP = 'v0.89 · 16/12 23:59';
+window.VERSAO_APP = 'v0.90 · 17/12 01:03';
 // Ferramentas comuns dos gráficos do app: curva suave, linha vertical que segue o mouse/dedo com os valores,
 // dica flutuante (data-tip) e animações de entrada. Sem dependência do resto do app.
 (function (root) {
