@@ -736,10 +736,7 @@ h2 .info { vertical-align: 2px; }
 .cart-faixa .cf-ir { margin-left: auto; display: inline-flex; align-items: center; gap: 4px; font-weight: 700; color: var(--acento); }
 .cart-faixa .hi-seta { width: 16px; height: 16px; }
 @media (min-width: 1000px) {
-  :root { --vao: 14px; }
-  .kpis-topo { grid-template-columns: minmax(0, 1.2fr) repeat(2, minmax(0, 1fr)); }
-  .kpis-topo .kpi-dia { grid-row: span 2; display: flex; flex-direction: column; }
-  .kpis-topo .kpi-dia .dias { margin-top: auto; padding-top: 16px; }   /* os dias descem para a base: o cartão alto não fica com buraco */
+  :root { --vao: 16px; }
   .hoje-graf { grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); }
   .hoje-graf { align-items: start; }
   .hoje-graf.so-dir { grid-template-columns: minmax(0, 1fr); }
@@ -2431,6 +2428,41 @@ html[data-grupo=escuro] .folha-veu { background: rgba(0, 0, 0, .55); }
 }
 @keyframes folhaLado { from { transform: translateX(100%); } to { transform: none; } }
 @media (prefers-reduced-motion: reduce) { .folha.abre, .folha-veu.abre { animation: none; } }
+
+/* ===================== v0.92 · o Hoje no computador em duas colunas ===================== */
+/* o Ritmo saiu de dentro de .hoje-graf: tem o próprio espaço (no celular, logo abaixo dos atalhos) */
+.g-ritmo { min-width: 0; margin: 0 0 var(--vao); }
+.g-ritmo:empty { display: none; }
+.g-ritmo > .painel { margin: 0; }
+/* o Por dia: os dias do mês ficam na base do cartão, para ele não ter buraco quando a linha estica */
+.kpi.kpi-dia { display: flex; flex-direction: column; }
+.kpi.kpi-dia .dias-mini { margin-top: auto; padding-top: 16px; }
+/* destaque do Por dia: um anel fino na cor de destaque por dentro, além da superfície tonal (ver temas.js, tomHero) */
+.kpi.kpi-dia, .hero { box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--acento) 30%, transparent), var(--sombra); }
+@media (min-width: 1000px) {
+  .hoje-grade { display: grid; gap: var(--vao); margin: 0 0 var(--vao); }
+  .hoje-grade .kpi-dia, .hoje-grade .kpis-topo, .hoje-grade .cart-faixa, .hoje-grade .hoje-atalhos, .hoje-grade .g-ritmo { margin: 0; }
+  .hoje-grade .kpis-topo { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  /* de 1000 a 1299 px: Por dia | 2 × 2 em cima; faixa dos cartões, atalhos e Ritmo na largura toda */
+  .hoje-grade { grid-template-columns: minmax(0, 1fr) minmax(0, 1.35fr); grid-template-areas: "dia kp" "cf cf" "at at" "rit rit"; }
+  .hg-esq, .hg-dir { display: contents; }
+  .hoje-grade .kpi-dia { grid-area: dia; }
+  .hoje-grade .kpis-topo { grid-area: kp; }
+  .hoje-grade .cart-faixa { grid-area: cf; }
+  .hoje-grade .hoje-atalhos { grid-area: at; }
+  .hoje-grade .g-ritmo { grid-area: rit; }
+}
+@media (min-width: 1300px) {
+  /* 1300 px ou mais: à esquerda Por dia e o Ritmo (que cresce até a base da coluna da direita);
+     à direita os quatro números, a faixa dos cartões e os atalhos um embaixo do outro */
+  .hoje-grade { grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); grid-template-areas: none; align-items: stretch; }
+  .hg-esq, .hg-dir { display: flex; flex-direction: column; gap: var(--vao); min-width: 0; }
+  .hoje-grade .kpi-dia, .hoje-grade .kpis-topo, .hoje-grade .cart-faixa, .hoje-grade .hoje-atalhos, .hoje-grade .g-ritmo { grid-area: auto; }
+  .hoje-grade .g-ritmo { flex: 1; display: flex; flex-direction: column; }
+  .hoje-grade .g-ritmo > .painel { flex: 1; }
+  .hoje-grade .hoje-atalhos { grid-template-columns: minmax(0, 1fr); }
+  .hoje-grade .cart-faixa { margin: 0; }
+}
 </style>
 <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js" defer></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js" defer></script>
@@ -2442,7 +2474,7 @@ html[data-grupo=escuro] .folha-veu { background: rgba(0, 0, 0, .55); }
 <dialog id="dlg"></dialog>
 <script>
 window.addEventListener('DOMContentLoaded', function () {
-window.VERSAO_APP = 'v0.92 · 17/12 02:13';
+window.VERSAO_APP = 'v0.92 · 17/12 02:16';
 // Ferramentas comuns dos gráficos do app: curva suave, linha vertical que segue o mouse/dedo com os valores,
 // dica flutuante (data-tip) e animações de entrada. Sem dependência do resto do app.
 (function (root) {
@@ -3035,6 +3067,22 @@ window.VERSAO_APP = 'v0.92 · 17/12 02:13';
     v[bLonge ? '--bom' : '--ruim'] = longe; v[bLonge ? '--ruim' : '--bom'] = perto;
   }
 
+  // v0.92 · o Por dia tem de se destacar do fundo da página e dos outros cartões. Em alguns temas a tinta do destaque
+  // deixava a superfície tonal quase igual ao fundo (o fundo também é tingido). A tinta sobe em passos de 3% até ter
+  // MIN_SUP de contraste contra cada ponto do fundo e MIN_CARD contra o cartão comum; se nenhuma passa, fica a melhor.
+  const MIN_SUP = 1.15, MIN_CARD = 1.08;
+  function tomHero(est, esc, fundo, campo, acc, seg) {
+    const k = esc ? 0.1 : 0.13;
+    const fundos = est === 'neon' ? [fundo, mix(fundo, acc, 0.24)] : est === 'bolha' ? [mix(fundo, acc, 0.2), mix(fundo, seg, 0.18)] : [fundo, mix(fundo, acc, k), mix(fundo, seg, k)];
+    const a0 = est === 'neon' ? 0.22 : est === 'bolha' ? 0.24 : 0.14;
+    const tons = (a) => (est === 'neon' ? [mix(campo, acc, a)] : [mix(campo, acc, a), mix(campo, seg, a * 0.88)]);
+    const nota = (a) => Math.min(...tons(a).map((t) => Math.min(pior(t, fundos) / MIN_SUP, contraste(t, campo) / MIN_CARD)));
+    let melhorA = a0, melhorN = -1;
+    for (let a = a0; a <= 0.4501; a += 0.03) { const n = nota(a); if (n >= 1) { melhorA = a; break; } if (n > melhorN) { melhorN = n; melhorA = a; } }
+    const t = tons(melhorA);
+    return t.length > 1 ? t : [t[0], campo];
+  }
+
   // estilo de cada tema da planilha (os temas novos caem no padrão do grupo)
   const ESTILO = {
     Oliva: 'contorno', 'Ardósia': 'contorno', Areia: 'contorno', Terracota: 'contorno',
@@ -3059,14 +3107,14 @@ window.VERSAO_APP = 'v0.92 · 17/12 02:13';
     const col = (k, d) => (HEX.test(t[k] || '') ? t[k] : d);
     const fundo = col('fundo', esc ? '#16181c' : '#f0f1f3'), campo = col('campo', esc ? '#20232a' : '#ffffff'), txt = col('texto', esc ? '#eee' : '#222'), acc = col('destaque', '#2F5D8A');
     const [h, s, l] = hsl(acc), seg = fromHsl((h + (esc ? 330 : 35)) % 360, s, l), ang = Math.round(120 + h / 360 * 100);
-    const v = {};
+    const v = {}, heroT = tomHero(est, esc, fundo, campo, acc, seg);
     if (est === 'suave') {
       v['--bg-img'] = `linear-gradient(${ang}deg, ${fundo} 0%, ${mix(fundo, acc, esc ? 0.1 : 0.13)} 55%, ${mix(fundo, seg, esc ? 0.1 : 0.13)} 100%)`;
       v['--card-img'] = `linear-gradient(180deg, ${campo}, ${mix(campo, acc, esc ? 0.07 : 0.05)})`;
       v['--hero-img'] = `linear-gradient(${ang}deg, ${acc}, ${seg})`;
       v['--btn-img'] = `linear-gradient(135deg, ${acc}, ${seg})`;
       v['--lat-img'] = `linear-gradient(180deg, ${mix(campo, acc, 0.08)}, ${mix(campo, seg, 0.1)})`;
-      v['--hero-sup'] = `linear-gradient(${ang}deg, ${mix(campo, acc, 0.14)}, ${mix(campo, seg, 0.12)})`;
+      v['--hero-sup'] = `linear-gradient(${ang}deg, ${heroT[0]}, ${heroT[1]})`;
     } else if (est === 'contorno') {
       const linha = mix(txt, campo, 0.72);
       v['--sombra'] = `0 0 0 1.5px ${mix(txt, campo, 0.6)}, 4px 4px 0 ${mix(acc, campo, 0.55)}`;
@@ -3092,7 +3140,7 @@ window.VERSAO_APP = 'v0.92 · 17/12 02:13';
       v['--card-img'] = `linear-gradient(180deg, ${mix(campo, acc, 0.08)}, ${campo} 70%)`;
       v['--sombra'] = `0 0 0 1px ${rgba(acc, 0.42)}, 0 0 24px -8px ${rgba(acc, 0.45)}`;
       v['--r-l'] = '8px'; v['--r-xl'] = '16px'; v['--r-m'] = '8px';
-      v['--hero-sup'] = `linear-gradient(160deg, ${mix(campo, acc, 0.22)}, ${campo} 80%)`;
+      v['--hero-sup'] = `linear-gradient(160deg, ${heroT[0]}, ${campo} 80%)`;
       v['--hero-img'] = `linear-gradient(135deg, ${acc}, ${mix(acc, '#000000', 0.32)})`;
       v['--btn-img'] = `linear-gradient(135deg, ${acc}, ${mix(acc, '#000000', 0.28)})`;
       v['--lat-img'] = `linear-gradient(180deg, ${mix(campo, acc, 0.1)}, ${campo})`;
@@ -3101,7 +3149,7 @@ window.VERSAO_APP = 'v0.92 · 17/12 02:13';
       v['--card-img'] = `linear-gradient(180deg, ${campo}, ${mix(campo, seg, 0.1)})`;
       v['--sombra'] = `0 0 0 1px ${mix(acc, campo, 0.78)}, 0 16px 30px -16px ${rgba(acc, 0.5)}`;
       v['--r-l'] = '32px'; v['--r-xl'] = '40px'; v['--r-m'] = '16px';
-      v['--hero-sup'] = `linear-gradient(150deg, ${mix(campo, acc, 0.24)}, ${mix(campo, seg, 0.22)})`;
+      v['--hero-sup'] = `linear-gradient(150deg, ${heroT[0]}, ${heroT[1]})`;
       v['--hero-img'] = `linear-gradient(150deg, ${acc}, ${seg})`;
       v['--btn-img'] = `linear-gradient(150deg, ${acc}, ${seg})`;
       v['--lat-img'] = `linear-gradient(180deg, ${mix(campo, acc, 0.14)}, ${mix(campo, seg, 0.14)})`;
@@ -3109,7 +3157,7 @@ window.VERSAO_APP = 'v0.92 · 17/12 02:13';
     // v0.69 · contraste: as cores salvas do tema não mudam; só as variáveis derivadas abaixo são escurecidas
     // (ou clareadas, nos escuros) até 4,5:1 contra as superfícies de cartão do estilo
     // v0.91 · 60/30/10: o Por dia fica numa superfície tonal (não mais na cor de destaque), com texto normal por cima
-    const sup = superficies(est, esc, fundo, campo, txt, acc, seg).concat([mix(campo, acc, 0.24), mix(campo, seg, 0.22)]);
+    const sup = superficies(est, esc, fundo, campo, txt, acc, seg).concat(heroT);
     v['--sub'] = ajustar(col('suave', mix(txt, campo, 0.45)), txt, sup, MIN_TXT);
     // "bom" = verde semântico: papel positivo, se houver; a cor de receita só quando já é verde; senão um verde padrão
     const rec = col('receita', ''), hr = rec ? hsl(rec) : null, verde = hr && hr[0] >= 75 && hr[0] <= 185 && hr[1] >= 0.2;
@@ -18352,7 +18400,9 @@ function mexe(el, n) { if (calmo() || !el || !el.animate) return; el.animate(MEX
     const faixaLim = limA.length ? `<button class="lim-av${limA.some((x) => x.nivel === 2) ? ' ruim' : ''}" data-ir="estrat"><span>${limA.slice(0, 2).map((x) => `${esc(x.grupo)} <b>${x.nivel === 2 ? 'passou do limite' : pct(x.pct) + ' do limite'}</b>`).join(' · ')}${limA.length > 2 ? ' e mais ' + (limA.length - 2) : ''}</span>${ICN.seta}</button>` : '';
     const faixaPend = pAlerta.length ? `<button class="pend" data-ir="inicio"><span class="pend-n">${pAlerta.length}</span><span>${esc(pAlerta[0].txt)}${pAlerta.length > 1 ? ' e mais ' + (pAlerta.length - 1) : ''}</span>${ICN.seta}</button>` : '';
     const cel = ehCel(); E.celAnt = cel;
-    let h = TelaVirada.resumoBanner(ctxVirada()) + (cel ? heroHoje() : '') + faixaPend + faixaLim + '<div class="kpis kpis-topo">' + (cel ? '' : cartaoDia());
+    // v0.92 · no computador o Hoje vira duas colunas: à esquerda o Por dia e, logo abaixo, o Ritmo (o detalhe dele);
+    // à direita os quatro números em 2 × 2, a faixa dos cartões e os atalhos do mês. Depois, na largura toda, o gráfico escolhido e o Orçamento.
+    let h = TelaVirada.resumoBanner(ctxVirada()) + (cel ? heroHoje() : '') + faixaPend + faixaLim + (cel ? '' : '<div class="hoje-grade"><div class="hg-esq">' + cartaoDia() + '%%RITMO%%</div><div class="hg-dir">') + '<div class="kpis kpis-topo">';
     // v0.89 · Livre: Na conta e Sobras no mesmo cartão; o gasto do mês vira a barra (o cartão Gasto do mês saiu)
     if (lp) {
       const ren = lp.renda, nc = atual ? R.naConta() : null, L = [];
@@ -18378,9 +18428,9 @@ function mexe(el, n) { if (calmo() || !el || !el.animate) return; el.animate(MEX
         tx.mes !== null && meta > 0 ? { v: tx.mes / (2 * meta), marca: 0.5, t: 'meta ' + pct(meta), ruim: ruimInv } : null);
     }
     h += cartaoProjecao() + cartaoLiberdade();
-    h += '</div>' + faixaCartoes() + atalhosMes();
-    // gráficos lado a lado
-    h += `<div class="hoje-graf so-dir"><div class="g-ritmo">`;
+    h += '</div>' + faixaCartoes() + atalhosMes() + (cel ? '' : '</div></div>');
+    // o Ritmo: no celular vem aqui; no computador entra na coluna da esquerda (no lugar de %%RITMO%%)
+    let gr = '<div class="g-ritmo">';
     if (rt) {
       const diaFim = rt.corrente ? +E.hoje.slice(8, 10) : rt.dias, real = rt.real[diaFim], marco = rt.linhaFase[rt.dias];
       let pil = '';
@@ -18389,11 +18439,13 @@ function mexe(el, n) { if (calmo() || !el || !el.animate) return; el.animate(MEX
         const desv = Math.round(fimP - marco);
         if (desv !== 0) pil = `<span class="pil ${desv > 0 ? 'ruim' : 'bom'}"><b>${desv > 0 ? '+' : '−'}${brl(Math.abs(desv)).replace('−', '')}</b>${desv > 0 ? 'acima' : 'abaixo'} da linha da fase${rt.corrente ? ' no fim do mês' : ''}</span>`;
       }
-      h += `<div class="painel"><div class="cab"><div><h2>Ritmo ${info('Consumo do dia a dia somado ao longo do mês. A linha tracejada é a linha da fase: ela sobe por Sustentável − Sobra, depois Sustentável, e termina na Meta; os pontinhos são a projeção até o fim do mês e o colchete, a faixa de 80%. ' + (rt.corrente ? 'Toque no ponto de hoje para ampliar os dias em volta.' : ''))}</h2><div class="sub">${rt.corrente ? 'dia ' + diaFim + ' de ' + rt.dias : 'mês fechado'}${rt.marcos.length > 1 ? ' · fase ' + (rt.faseFim + 1) + ' de ' + rt.marcos.length : ''}</div></div>${pil}${rt.corrente ? `<button class="rt-prev" data-ir="prev" title="Como a previsão do fim do mês foi mudando">${ICN.lupa}Previsão</button>` : ''}</div>
+      gr += `<div class="painel"><div class="cab"><div><h2>Ritmo ${info('Consumo do dia a dia somado ao longo do mês. A linha tracejada é a linha da fase: ela sobe por Sustentável − Sobra, depois Sustentável, e termina na Meta; os pontinhos são a projeção até o fim do mês e o colchete, a faixa de 80%. ' + (rt.corrente ? 'Toque no ponto de hoje para ampliar os dias em volta.' : ''))}</h2><div class="sub">${rt.corrente ? 'dia ' + diaFim + ' de ' + rt.dias : 'mês fechado'}${rt.marcos.length > 1 ? ' · fase ' + (rt.faseFim + 1) + ' de ' + rt.marcos.length : ''}</div></div>${pil}${rt.corrente ? `<button class="rt-prev" data-ir="prev" title="Como a previsão do fim do mês foi mudando">${ICN.lupa}Previsão</button>` : ''}</div>
         <div class="legenda" id="legRitmo"></div><div id="grafRitmo"></div>
 </div>`;
-    } else if (lp) h += painelCascata(lp, nomeM);
-    h += '</div></div><div class="g-baixo g-dir">' + areaDireita(mes, lp, rm, orc) + '</div>';
+    } else if (lp) gr += painelCascata(lp, nomeM);
+    gr += '</div>';
+    if (cel) h += gr; else h = h.replace('%%RITMO%%', () => gr);
+    h += '<div class="hoje-graf so-dir"><div class="g-baixo g-dir">' + areaDireita(mes, lp, rm, orc) + '</div></div>';
     h += orcamentoPainel(mes);
     if (R.avisos.length) h += `<div class="msg">${R.avisos.map(esc).join('<br>')}</div>`;
     return h;
@@ -18600,10 +18652,18 @@ function mexe(el, n) { if (calmo() || !el || !el.animate) return; el.animate(MEX
   }
   // Gráfico do Ritmo: Real, linha da fase, Projeção e a faixa P10–P90 do fim do mês
   const SIG_RITMO = 0.6;   // quanto a linha real do Ritmo é alisada, em dias (0 = passa em cada ponto, com degraus)
+  // v0.92 · no computador largo o Ritmo fica embaixo do Por dia e vai até a base da coluna da direita (os números e os atalhos)
+  function alturaRitmo(alvo, padrao) {
+    const esq = alvo.closest('.hg-esq'), dir = esq && esq.parentElement.querySelector('.hg-dir');
+    if (!dir || getComputedStyle(esq).display !== 'flex' || !dir.lastElementChild) return padrao;
+    const painel = alvo.closest('.painel'), pb = painel ? parseFloat(getComputedStyle(painel).paddingBottom) || 0 : 0;
+    const sobra = dir.lastElementChild.getBoundingClientRect().bottom - alvo.getBoundingClientRect().top - pb;
+    return Math.round(Math.max(padrao, Math.min(440, sobra)));
+  }
   function desenharRitmo() {
     const alvo = $('#grafRitmo'); if (!alvo) return;
     const m = E.res.ritmo.meses[E.mes]; if (!m) return;
-    const W = Math.max(300, Math.min(1500, alvo.clientWidth || 640)), H = Math.round(Math.min(360, Math.max(220, W * 0.4)));
+    const W = Math.max(300, Math.min(1500, alvo.clientWidth || 640)), H = alturaRitmo(alvo, Math.round(Math.min(360, Math.max(220, W * 0.4))));
     const cel = W < 480, L = cel ? 6 : 40, Rr = cel ? 8 : 124, T = 14, B = 10;       // sem eixo x; no celular também sem eixo y
     const n = m.dias, diaFim = m.corrente ? +E.hoje.slice(8, 10) : n;
     const proj = m.corrente && m.projecao ? m.projecao : null, fx = m.corrente ? m.faixa : null;
