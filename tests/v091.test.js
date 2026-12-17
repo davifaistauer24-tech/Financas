@@ -64,5 +64,5 @@ test('Por dia em superfície tonal: cada estilo de tema tem a sua, e os temas se
   const n = (t.match(/v\['--hero-sup'\] =/g) || []).length;
   assert.ok(n >= 5, 'um --hero-sup por estilo (' + n + ')');
   const css = ler('style.css');
-  assert.match(css, /background-color: var\(--hero-cor, var\(--tinta\)\)/);
+  assert.match(css, /background-color: var\(--hero-cor, var\(--hero-base\)\)/);
 });

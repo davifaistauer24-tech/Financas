@@ -21,6 +21,7 @@
   --fio-forte: color-mix(in srgb, var(--txt) 16%, transparent);
   --tinta: color-mix(in srgb, var(--acento) 11%, var(--card));
   --tinta-forte: color-mix(in srgb, var(--acento) 20%, var(--card));
+  --hero-base: color-mix(in srgb, var(--acento) 16%, var(--card));   /* v0.92 · Por dia sem tema derivado: 16% separa do fundo (1,12:1) e mantém o texto suave legível (4,5:1) */
   --campo: color-mix(in srgb, var(--txt) 4%, var(--card));
   --sombra: 0 1px 0 color-mix(in srgb, var(--txt) 5%, transparent), 0 10px 30px -18px color-mix(in srgb, var(--txt) 35%, transparent);
   --sombra-alta: 0 18px 50px -20px color-mix(in srgb, var(--txt) 55%, transparent);
@@ -721,10 +722,7 @@ h2 .info { vertical-align: 2px; }
 .cart-faixa .cf-ir { margin-left: auto; display: inline-flex; align-items: center; gap: 4px; font-weight: 700; color: var(--acento); }
 .cart-faixa .hi-seta { width: 16px; height: 16px; }
 @media (min-width: 1000px) {
-  :root { --vao: 14px; }
-  .kpis-topo { grid-template-columns: minmax(0, 1.2fr) repeat(2, minmax(0, 1fr)); }
-  .kpis-topo .kpi-dia { grid-row: span 2; display: flex; flex-direction: column; }
-  .kpis-topo .kpi-dia .dias { margin-top: auto; padding-top: 16px; }   /* os dias descem para a base: o cartão alto não fica com buraco */
+  :root { --vao: 16px; }
   .hoje-graf { grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); }
   .hoje-graf { align-items: start; }
   .hoje-graf.so-dir { grid-template-columns: minmax(0, 1fr); }
@@ -1456,7 +1454,7 @@ html { background-image: var(--bg-img, none); background-attachment: fixed; back
 .sl-mini .kpi { background-image: none; }
 /* v0.91 · 60/30/10: o Por dia sai da cor de destaque e vira uma superfície tonal do tema (cada estilo com a sua, ver temas.js).
    Texto normal por cima; o destaque fica só nas marcas (dias, trilho, barra), que são os 10%. */
-.hero, .kpi.kpi-dia { --acento-txt: var(--acento); background-color: var(--hero-cor, var(--tinta)); background-image: var(--hero-sup, none); color: var(--txt);
+.hero, .kpi.kpi-dia { --acento-txt: var(--acento); background-color: var(--hero-cor, var(--hero-base)); background-image: var(--hero-sup, none); color: var(--txt);
   -webkit-backdrop-filter: var(--blur, none); backdrop-filter: var(--blur, none); box-shadow: var(--sombra); }
 .hero-rot, .hero-meta, .kpi-meta, .hero-rodape { color: var(--sub); opacity: 1; }
 .hero-val .moeda, .hero-val .cent, .hero-val .por { color: var(--sub); opacity: 1; }
@@ -2373,8 +2371,12 @@ dialog::before { cursor: grab; touch-action: none; }
 .kpis-topo .kpi .rot { line-height: 20px; }
 .kpis-topo .kpi .val { font-size: clamp(20px, 6vw, 28px); line-height: 32px; margin: 4px 0 8px; }
 .kpis-topo .kpi .kb { margin: 0 0 8px; }
-.kpis-topo .kpi-dia .val { font-size: 28px; }
-@media (min-width: 1000px) { .kpis-topo .kpi-dia .val { font-size: 44px; line-height: 48px; } }
+.kpis-topo .kpi-dia .val, .kpi.kpi-dia .val { font-size: 28px; }
+@media (min-width: 1000px) { .kpis-topo .kpi-dia .val, .kpi.kpi-dia .val { font-size: 44px; line-height: 48px; } }
+/* v0.92 · fora da grade dos números, o Por dia segue o mesmo desenho de cartão */
+.kpi.kpi-dia { justify-content: flex-start; gap: 0; }
+.kpi.kpi-dia .rot { display: flex; align-items: center; white-space: nowrap; line-height: 20px; }
+.kpi.kpi-dia .val { margin: 4px 0 8px; }
 
 /* atalhos do mês (o que era Planejar › Este mês): Orçamento, Caixinhas, Virada */
 .hoje-atalhos { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin: 0 0 var(--vao); }
@@ -2416,3 +2418,40 @@ html[data-grupo=escuro] .folha-veu { background: rgba(0, 0, 0, .55); }
 }
 @keyframes folhaLado { from { transform: translateX(100%); } to { transform: none; } }
 @media (prefers-reduced-motion: reduce) { .folha.abre, .folha-veu.abre { animation: none; } }
+
+/* ===================== v0.92 · o Hoje no computador em duas colunas ===================== */
+/* o Ritmo saiu de dentro de .hoje-graf: tem o próprio espaço (no celular, logo abaixo dos atalhos) */
+.g-ritmo { min-width: 0; margin: 0 0 var(--vao); }
+.g-ritmo:empty { display: none; }
+.g-ritmo > .painel { margin: 0; }
+/* o Por dia: os dias do mês ficam na base do cartão, para ele não ter buraco quando a linha estica */
+.kpi.kpi-dia { display: flex; flex-direction: column; }
+.kpi.kpi-dia .dias-mini { margin-top: auto; padding-top: 16px; }
+/* destaque do Por dia: um anel fino na cor de destaque por dentro, além da superfície tonal (ver temas.js, tomHero) */
+.kpi.kpi-dia, .hero { box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--acento) 30%, transparent), var(--sombra); }
+@media (min-width: 1000px) {
+  .hoje-grade { display: grid; gap: var(--vao); margin: 0 0 var(--vao); }
+  .hoje-grade .kpi-dia, .hoje-grade .kpis-topo, .hoje-grade .cart-faixa, .hoje-grade .hoje-atalhos, .hoje-grade .g-ritmo { margin: 0; }
+  .hoje-grade .kpis-topo { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  /* de 1000 a 1299 px não cabem duas colunas boas: Por dia na largura toda, os quatro números numa linha,
+     a faixa dos cartões, os atalhos e o Ritmo (o Por dia ao lado do 2 × 2 ficava com um buraco no meio) */
+  .hoje-grade { grid-template-columns: minmax(0, 1fr); grid-template-areas: "dia" "kp" "cf" "at" "rit"; }
+  .hg-esq, .hg-dir { display: contents; }
+  .hoje-grade .kpi-dia { grid-area: dia; }
+  .hoje-grade .kpis-topo { grid-area: kp; }
+  .hoje-grade .cart-faixa { grid-area: cf; }
+  .hoje-grade .hoje-atalhos { grid-area: at; }
+  .hoje-grade .g-ritmo { grid-area: rit; }
+}
+@media (min-width: 1300px) {
+  /* 1300 px ou mais: à esquerda Por dia e o Ritmo (que cresce até a base da coluna da direita);
+     à direita os quatro números, a faixa dos cartões e os atalhos um embaixo do outro */
+  .hoje-grade { grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); grid-template-areas: none; align-items: stretch; }
+  .hg-esq, .hg-dir { display: flex; flex-direction: column; gap: var(--vao); min-width: 0; }
+  .hoje-grade .kpis-topo { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .hoje-grade .kpi-dia, .hoje-grade .kpis-topo, .hoje-grade .cart-faixa, .hoje-grade .hoje-atalhos, .hoje-grade .g-ritmo { grid-area: auto; }
+  .hoje-grade .g-ritmo { flex: 1; display: flex; flex-direction: column; }
+  .hoje-grade .g-ritmo > .painel { flex: 1; }
+  .hoje-grade .hoje-atalhos { grid-template-columns: minmax(0, 1fr); grid-auto-rows: 1fr; flex: 1; }   /* se o Ritmo ficar mais alto, os atalhos esticam e as duas colunas terminam juntas */
+  .hoje-grade .cart-faixa { margin: 0; }
+}

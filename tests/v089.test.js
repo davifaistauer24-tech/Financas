@@ -49,9 +49,10 @@ test('gráficos: 12 meses sai do seletor do Hoje e continua no Futuro', () => {
   assert.match(app, /'proj'/);   // a tela 12 meses do Futuro continua
 });
 
-test('grade do topo (v0.91): 2 × 2 até 999px e Por dia + 2 × 2 no computador', () => {
+test('grade do topo (v0.92): 2 × 2 até 999px e, no computador, Por dia ao lado do 2 × 2', () => {
   const css = ler('style.css');
   assert.match(css, /\.kpis-topo \{ grid-template-columns: repeat\(2, minmax\(0, 1fr\)\); \}/);
-  assert.match(css, /\.kpis-topo \{ grid-template-columns: minmax\(0, 1\.2fr\) repeat\(2, minmax\(0, 1fr\)\); \}\s*\.kpis-topo \.kpi-dia \{ grid-row: span 2;/);
+  assert.match(css, /\.hoje-grade \.kpis-topo \{ grid-template-columns: repeat\(4, minmax\(0, 1fr\)\); \}/);
+  assert.match(css, /@media \(min-width: 1300px\) \{[\s\S]*?\.hoje-grade \.kpis-topo \{ grid-template-columns: repeat\(2, minmax\(0, 1fr\)\); \}/);
   assert.ok(!/\.kpis-topo \.kpi-livre \{ grid-column: span 2; \}/.test(css), 'o Livre não ocupa mais a linha toda');
 });
