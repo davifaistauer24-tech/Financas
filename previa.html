@@ -11101,7 +11101,7 @@ function mexe(el, n) { if (calmo() || !el || !el.animate) return; el.animate(MEX
     // compras do cartão: ícone da categoria pelo nome
     base.querySelectorAll('.ct-item .ds').forEach((d) => { const k = ISv().porNome(textoProprio(d), '-'); if (k !== '-') poeIc(d, k, 'cat'); });
     // botões de ação pelo verbo; o "+ " do texto sai (o ícone já diz)
-    base.querySelectorAll('button.btn, button.lk, .pilula, button.peq').forEach((b) => {
+    base.querySelectorAll('button.btn, button.lk, .pilula, button.peq, .ex-fbt').forEach((b) => {
       if (b._ttIc || temIc(b)) return; const t = semAc(b.textContent); const a = ACAO_IC.find(([re]) => re.test(t)); if (!a) return;
       const s = poeIc(b, a[1], 'acao'); if (!s) return;
       const tn = Array.from(b.childNodes).find((n) => n.nodeType === 3 && /^\s*\+\s*/.test(n.nodeValue)); if (tn) tn.nodeValue = tn.nodeValue.replace(/^\s*\+\s*/, '');
@@ -11109,7 +11109,7 @@ function mexe(el, n) { if (calmo() || !el || !el.animate) return; el.animate(MEX
     // ⚙ em texto vira o ícone de ajuste
     base.querySelectorAll('button').forEach((b) => { if (!b._ttIc && b.textContent.trim() === '⚙') { b._ttIc = 1; b.innerHTML = ISv().svg('ajuste', 'ic'); b.dataset.ic = 'ajuste'; } });
     // status: em aberto, falta pagar, pago, agendado, bateu
-    base.querySelectorAll('.ct-selo, .ct-mes > span').forEach((el) => {
+    base.querySelectorAll('.ct-selo, .ct-mes > span, .ex-hoje.fut').forEach((el) => {
       if (el._ttIc || temIc(el)) return; const t = semAc(el.textContent);
       let k = (STATUS_IC.find(([re]) => re.test(t)) || [])[1];
       if (!k && /falta pagar/.test(t)) k = el.parentNode.classList.contains('atrasado') ? 'atrasado' : 'pendente';
@@ -17448,8 +17448,10 @@ function mexe(el, n) { if (calmo() || !el || !el.animate) return; el.animate(MEX
     // v0.97 · forma de pagamento e categoria viram ícone (o texto só fica onde o ícone não diz tudo)
     const IS = root.IconesSvg;
     const fk = IS ? IS.porNome(forma, 'dinheiro') : '';
-    const fNome = /^cart[aã]o\s+/i.test(forma) ? forma.replace(/^cart[aã]o\s+/i, '') : fk === 'pix' || fk === 'dinheiro' ? '' : forma;
-    const fIc = IS ? `<span class="ex-fm" data-tip="${esc(forma)}" aria-label="${esc(forma)}">${IS.svg(fk === 'cartao' || fk === 'pix' || fk === 'dinheiro' ? fk : 'dinheiro', 'ic')}${fNome ? esc(fNome) : ''}</span>` : '';
+    // PIX, dinheiro, assinatura e investimento: só o ícone; cartão: ícone + nome do cartão; o resto (ex.: caixinha) leva o nome
+    const soIc = { pix: 1, dinheiro: 1, assin: 1, invest: 1 };
+    const fNome = /^cart[aã]o\s+/i.test(forma) ? forma.replace(/^cart[aã]o\s+/i, '') : soIc[fk] ? '' : forma;
+    const fIc = IS ? `<span class="ex-fm" data-tip="${esc(forma)}" aria-label="${esc(forma)}">${IS.svg(IS.IC[fk] ? fk : 'dinheiro', 'ic')}${fNome ? esc(fNome) : ''}</span>` : '';
     const subTxt = [IS ? '' : forma, cxNome ? 'caixinha ' + cxNome : '', obsLimpa(g.obs)].filter(Boolean).join(' · ');
     const sub = subTxt;
     let rowIc = T.ic;
