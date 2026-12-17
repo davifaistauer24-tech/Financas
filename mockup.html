@@ -1,0 +1,1529 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Microinterações e nova UI</title>
+<meta name="claude:search" content="Proposta de microinterações para os gráficos de um app de finanças pessoais, cada uma funcionando numa tela de celular para tocar, arrastar e segurar: barras que transbordam, moedas que caem na caixinha, leque de cenários, cascata com blocos que caem, fluxo com moedas correndo. Depois vem um plano para juntar telas do app sem perder funções, com antes e depois, e um conjunto de ícones animados com melhorias de interface comparadas lado a lado.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#EEF1F4,#0E1217);--card:light-dark(#FFFFFF,#171C23);--txt:light-dark(#18212B,#E6EAF0);--sub:light-dark(#5D6773,#9AA4B0);
+--ac:light-dark(#2F5D8A,#7FB0E8);--on:light-dark(#FFFFFF,#0E1217);--ruim:light-dark(#B3261E,#F2766D);--bom:light-dark(#2E7D5B,#5CC795);--aviso:light-dark(#B7791F,#E3B04D);--assin:light-dark(#B08A3E,#D9B36A);
+--c0:light-dark(#2F6FD0,#6FA3F0);--c1:light-dark(#B85400,#F08A3C);--c2:light-dark(#5B3FA8,#9A72F0);--c3:light-dark(#0E7C8C,#3FC1CF);--c4:light-dark(#3F4852,#D5DBE2);--c5:light-dark(#C0418A,#EE7FB8);--c6:light-dark(#7A5C3E,#B98A63);--c7:light-dark(#8A6A00,#E3C34D);
+--campo:color-mix(in srgb,var(--txt) 7%,var(--card));--fio:color-mix(in srgb,var(--txt) 10%,transparent);--tinta:color-mix(in srgb,var(--ac) 12%,var(--card));
+--ease:cubic-bezier(.2,.8,.2,1)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--txt);font:500 16px/1.5 Manrope,system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;font-feature-settings:'tnum' 1;overflow-x:clip;-webkit-font-smoothing:antialiased}
+html{scroll-padding-top:72px}
+.band{padding:clamp(26px,4vw,56px) max(5vw,16px)}
+.in{max-width:1240px;margin:0 auto}
+h1{font-size:clamp(32px,6vw,50px);line-height:1.05;margin:0 0 12px;letter-spacing:-.02em;font-weight:800}
+h2{font-size:clamp(24px,3.6vw,34px);line-height:1.1;margin:0 0 8px;letter-spacing:-.015em;font-weight:800}
+h3{font-size:17px;margin:0;line-height:1.25}
+h4{font-size:15px;margin:22px 0 4px;color:var(--sub);font-weight:700}
+p{margin:0}
+.lede{color:var(--sub);max-width:64ch}
+.top{background:var(--ac);color:var(--on)}
+.top .lede{color:color-mix(in srgb,var(--on) 84%,transparent)}
+.top-g{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:28px;align-items:center}
+@media(max-width:820px){.top-g{grid-template-columns:minmax(0,1fr)}}
+.verdict{display:grid;gap:10px;margin-top:20px}
+.verdict div{display:flex;gap:12px;align-items:flex-start;background:color-mix(in srgb,var(--on) 12%,transparent);border-radius:16px;padding:12px 14px}
+.verdict b{display:block}
+.verdict span{color:color-mix(in srgb,var(--on) 82%,transparent);font-size:15px}
+.verdict svg{flex:none;width:28px;height:28px;margin-top:2px}
+.nav{position:sticky;top:0;z-index:20;background:color-mix(in srgb,var(--bg) 88%,transparent);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border-bottom:1px solid var(--fio)}
+.scroll{overflow-x:auto;scrollbar-width:none}
+.nav .scroll{display:flex;gap:8px;padding:10px max(5vw,16px);max-width:1240px;margin:0 auto}
+.nav a{flex:none;text-decoration:none;color:var(--txt);font-weight:700;font-size:14px;padding:8px 14px;border-radius:999px;background:var(--card);box-shadow:0 0 0 1px var(--fio)}
+.nav a:hover{background:var(--tinta)}
+@media(max-width:900px){.nav{position:static}}
+.grp{margin-top:34px}
+.grp>h3{font-size:20px;display:flex;align-items:center;gap:10px}
+.grp>h3 svg{width:26px;height:26px;color:var(--ac)}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,330px),1fr));gap:28px 22px;margin-top:16px}
+.demo h3{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.tag{font-size:12px;font-weight:800;padding:2px 9px;border-radius:999px;background:color-mix(in srgb,var(--ac) 16%,transparent);color:var(--ac)}
+.demo .how{margin:10px 2px 0;font-size:15px}
+.demo .how b{color:var(--ac)}
+.demo .why{margin:4px 2px 0;color:var(--sub);font-size:14px}
+.ph{margin-top:10px;background:var(--card);border-radius:22px;padding:16px;max-width:400px;box-shadow:0 1px 0 var(--fio),0 14px 34px -20px color-mix(in srgb,var(--txt) 45%,transparent);position:relative;overflow:hidden;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+.ph-h{font-weight:800;font-size:15px;display:flex;justify-content:space-between;gap:8px;align-items:baseline}
+.ph-h small{font-weight:600;color:var(--sub);font-size:13px}
+.sub{color:var(--sub);font-size:13px}
+.cap{font-size:13.5px;color:var(--sub);margin-top:8px;min-height:21px}
+.cap b{color:var(--txt)}
+.ru{color:var(--ruim)!important}.bo{color:var(--bom)!important}.av{color:var(--aviso)!important}
+.btn{min-height:44px;padding:0 16px;border:0;border-radius:12px;background:var(--ac);color:var(--on);font-weight:800;font-size:15px;cursor:pointer;touch-action:manipulation;transition:transform .15s var(--ease)}
+.btn:active{transform:scale(.95)}
+.btn.sec{background:var(--campo);color:var(--txt)}
+.btn:focus-visible,a:focus-visible,[tabindex]:focus-visible{outline:3px solid color-mix(in srgb,var(--ac) 70%,transparent);outline-offset:2px}
+.acts{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+svg.ch{display:block;width:100%;height:auto;overflow:visible}
+svg text{font-family:Manrope,system-ui,sans-serif;font-feature-settings:'tnum' 1}
+.ic{width:24px;height:24px;flex:none}
+.tile{display:inline-grid;place-items:center;width:38px;height:38px;border-radius:12px;background:color-mix(in srgb,var(--c,var(--ac)) 16%,transparent);color:var(--c,var(--ac));flex:none}
+.tile svg{width:22px;height:22px}
+.trk{position:relative;height:12px;border-radius:999px;background:var(--campo)}
+.trk>i{position:absolute;left:0;top:0;bottom:0;border-radius:999px;background:var(--ac)}
+.lbl{display:flex;justify-content:space-between;gap:8px;font-size:14px;align-items:baseline}
+.lbl b{font-weight:800}
+.noscroll{touch-action:none}
+.pany{touch-action:pan-y}
+.odo{display:inline-flex;overflow:hidden;height:1.1em;line-height:1.1em;vertical-align:bottom}
+.odo>span{display:inline-block;width:.62em;text-align:center;position:relative}
+.odo>span>em{position:absolute;left:0;right:0;top:0;font-style:normal;display:flex;flex-direction:column}
+.odo>span>em>i{font-style:normal;height:1.1em}
+.odo>.sep{width:auto}
+.chips{display:flex;gap:6px;flex-wrap:wrap}
+.chip{min-height:36px;padding:0 12px;border-radius:999px;border:0;background:var(--campo);color:var(--txt);font:inherit;font-size:13.5px;font-weight:700;cursor:pointer;transition:transform .18s var(--ease),background .2s,color .2s}
+.chip:active{transform:scale(.92)}
+.chip.on{background:var(--ac);color:var(--on)}
+canvas{display:block;width:100%}
+.reduz{display:none;margin-top:16px;font-size:14px;background:color-mix(in srgb,var(--on) 14%,transparent);padding:8px 12px;border-radius:12px}
+@media (prefers-reduced-motion:reduce){.reduz{display:block}*{scroll-behavior:auto!important}}
+.foot{color:var(--sub);font-size:14px}
+.note{font-size:13px;color:var(--sub);margin-top:6px}
+section.band+section.band{border-top:1px solid var(--fio)}
+.alt{background:var(--card)}
+.alt .ph{background:var(--bg)}
+</style>
+<style>
+.odo>span{height:1.1em}
+.num{display:inline-grid;place-items:center;min-width:26px;height:26px;border-radius:9px;background:var(--campo);font-size:13px;font-weight:800;color:var(--sub)}
+.demo .quero{margin-top:10px;gap:6px;display:inline-flex;align-items:center}
+.demo .quero svg{width:18px;height:18px}
+.demo{scroll-margin-top:80px}
+@keyframes treme{0%,100%{translate:0}20%{translate:-4px}40%{translate:4px}60%{translate:-3px}80%{translate:2px}}
+.treme{animation:treme .38s 2}
+@keyframes pulsa{0%,100%{transform:scale(1)}50%{transform:scale(1.13)}}
+.pulsa{animation:pulsa var(--pulso,1s) ease-in-out infinite}
+@keyframes brilha{0%{filter:drop-shadow(0 0 0 transparent)}40%{filter:drop-shadow(0 0 14px var(--bom))}100%{filter:drop-shadow(0 0 0 transparent)}}
+svg.brilha{animation:brilha 1.2s ease-out}
+@media (prefers-reduced-motion:reduce){.treme,.pulsa,svg.brilha{animation:none}}
+/* 1 barra que transborda */
+.ob{padding:8px 0;cursor:ew-resize}
+.ob-t{position:relative;height:18px;border-radius:999px;background:var(--campo);transform-origin:left center}
+.ob-f,.ob-g,.ob-x{position:absolute;top:0;bottom:0;left:0}
+.ob-f{border-radius:999px;background:var(--ac);transition:background .3s}
+.ob-g{opacity:0;border-radius:0 999px 999px 0;background:repeating-linear-gradient(-45deg,color-mix(in srgb,var(--ac) 35%,transparent) 0 5px,transparent 5px 10px);transition:opacity .2s}
+.ob-x{border-radius:0 999px 999px 0;background:repeating-linear-gradient(-45deg,var(--ruim) 0 6px,color-mix(in srgb,var(--ruim) 55%,transparent) 6px 12px)}
+.ob-lim{position:absolute;top:-6px;bottom:-6px;width:2px;margin-left:-1px;background:var(--txt);opacity:.55;border-radius:2px;text-decoration:none}
+/* 2 caixinha */
+.cx-t{position:relative;height:22px;border-radius:999px;background:var(--campo)}
+.cx-f{position:absolute;inset:0 auto 0 0;border-radius:999px;background:var(--c3);overflow:hidden}
+.cx-onda{position:absolute;inset:0;background:linear-gradient(90deg,transparent,color-mix(in srgb,#fff 35%,transparent),transparent);background-size:60% 100%;background-repeat:no-repeat;animation:onda 2.4s linear infinite}
+@keyframes onda{from{background-position:-60% 0}to{background-position:160% 0}}
+.cx-anel{position:absolute;top:50%;width:22px;height:22px;margin:-11px 0 0 -11px;border-radius:50%;border:3px solid var(--c3);opacity:0;text-decoration:none;pointer-events:none}
+.cx-anel.vai{animation:anel .6s ease-out}
+@keyframes anel{from{transform:scale(.4);opacity:.9}to{transform:scale(2.6);opacity:0}}
+.moeda{position:absolute;left:0;top:0;width:28px;height:28px;border-radius:50%;background:var(--assin);color:var(--on);font:800 10px/28px Manrope,sans-serif;font-style:normal;text-align:center;opacity:0;pointer-events:none;z-index:4;box-shadow:inset 0 -3px 0 color-mix(in srgb,#000 20%,transparent)}
+/* 3 assinatura */
+.as-c{perspective:900px;cursor:pointer}
+.as-in{position:relative;transform-style:preserve-3d;min-height:150px}
+.as-f,.as-b{backface-visibility:hidden;-webkit-backface-visibility:hidden}
+.as-b{position:absolute;inset:0;transform:rotateY(180deg);background:var(--tinta);border-radius:14px;padding:12px 14px}
+.as-l{display:flex;justify-content:space-between;font-size:14px;margin-top:6px}
+.as-trk{position:relative;padding:8px 0;cursor:ew-resize}
+.as-p{background:var(--c2)!important}
+.as-k,.ap-k{position:absolute;top:50%;width:26px;height:26px;margin:-13px 0 0 -13px;border-radius:50%;background:var(--card);box-shadow:0 2px 8px color-mix(in srgb,var(--txt) 35%,transparent),0 0 0 3px var(--c2)}
+/* 4 aporte */
+.ap-s{position:relative;padding:12px 0;margin-top:10px;cursor:ew-resize}
+.ap-k{display:grid;place-items:center;width:34px;height:34px;margin:-17px 0 0 -17px;box-shadow:0 2px 8px color-mix(in srgb,var(--txt) 35%,transparent),0 0 0 3px var(--ac);color:var(--ac)}
+.ap-k svg{width:18px;height:18px}
+.ap-l{display:grid;gap:10px;margin-top:10px}
+.ap-i .trk{height:9px;margin-top:4px}
+.ap-a{background:var(--c)!important}
+.ap-b{position:absolute;top:0;bottom:0;background:repeating-linear-gradient(-45deg,var(--c) 0 4px,color-mix(in srgb,var(--c) 45%,transparent) 4px 8px);border-radius:999px}
+.ap-m{position:absolute;top:50%;width:20px;height:20px;margin-top:-10px;border-radius:50%;background:var(--card);box-shadow:0 0 0 2px var(--c);display:grid;place-items:center;color:var(--card);text-decoration:none}
+.ap-m svg{width:13px;height:13px}
+.ap-i.ok .ap-m{background:var(--bom);box-shadow:0 0 0 2px var(--bom)}
+/* 5 desejos */
+.de-t{cursor:ew-resize;height:10px}
+.de-p{background:var(--c0)!important}
+.de-gelo{transition:opacity .3s}
+.de-w{margin-top:16px}
+.de-b{position:relative;width:100%;min-height:52px;background:var(--campo);color:var(--txt);overflow:visible;touch-action:none}
+.de-b span{position:relative}
+.de-r{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.de-r rect{fill:none;stroke:var(--ac);stroke-width:4;stroke-dasharray:100;stroke-dashoffset:100}
+.de-b.ok{background:var(--bom);color:var(--on)}
+.de-d{transition:color .2s}
+/* 6 topo do Hoje */
+.hj-v{display:flex;align-items:baseline;gap:6px;font-weight:800;margin-top:2px}
+.hj-m{font-size:20px;color:var(--sub)}.hj-n{font-size:44px;letter-spacing:-.02em}.hj-p{font-size:15px;color:var(--sub);font-weight:600}
+.hj-f{font-size:14px;font-weight:700;min-height:21px}
+.hj-d{display:flex;gap:3px;align-items:flex-end;height:44px;margin-top:10px;cursor:ew-resize;padding-top:20px}
+.hj-d i{flex:1;height:8px;border-radius:3px;background:var(--campo);transform-origin:bottom}
+.hj-d i.foi{background:color-mix(in srgb,var(--ac) 45%,var(--campo))}
+.hj-d i.hoje{background:var(--ac)}
+/* 7 anel */
+.an-w{max-width:240px;margin:0 auto}
+.an-bg,.an-fan,.an-at{fill:none;stroke-width:16;transform:rotate(-90deg);transform-origin:100px 100px}
+.an-bg{stroke:var(--campo)}
+.an-fan{stroke:color-mix(in srgb,var(--bom) 35%,transparent);stroke-dasharray:0 100;stroke-linecap:round}
+.an-at{stroke:var(--bom);stroke-linecap:round}
+.an-k circle{fill:var(--card);stroke:var(--bom);stroke-width:3;filter:drop-shadow(0 2px 4px color-mix(in srgb,var(--txt) 35%,transparent))}
+.an-k path{stroke:var(--sub);stroke-width:1.6;stroke-linecap:round}
+.an-k{cursor:grab}
+.an-s{font-size:12px;fill:var(--sub);font-weight:600}.an-a{font-size:34px;font-weight:800;fill:var(--txt)}
+/* gráficos em SVG */
+.gd{stroke:var(--fio);stroke-width:1}
+.tk{font-size:10.5px;fill:var(--sub);font-weight:600}
+.meta{stroke:var(--sub);stroke-width:1.2;stroke-dasharray:4 4;opacity:.7}
+.banda{fill:color-mix(in srgb,var(--ac) 14%,transparent)}
+.proj{fill:none;stroke:var(--ac);stroke-width:2;stroke-dasharray:5 4}
+.real{fill:none;stroke:var(--ac);stroke-width:2.6;stroke-linejoin:round;stroke-linecap:round}
+.pt{fill:var(--ac)}
+.hoje{fill:var(--card);stroke:var(--ac);stroke-width:3}
+.cl{stroke:var(--txt);stroke-width:1.2;opacity:.45}
+.cd{fill:var(--ac);stroke:var(--card);stroke-width:2.5}
+.fio{stroke:var(--txt);stroke-width:1.2;opacity:.5}
+.tg{fill:var(--txt)}
+.tg1{font-size:12px;font-weight:800;fill:var(--on)}
+.tg2{font-size:11px;font-weight:700;fill:color-mix(in srgb,var(--on) 85%,transparent)}
+.tg2.ru{fill:light-dark(#FFB4AE,#B3261E)}.tg2.bo{fill:light-dark(#A6E8C8,#1F6B4B)}
+.cv .tg1,.mm .tg1,.cv-l~.flag .tg1{fill:var(--txt)}
+.lp .tg2{fill:var(--sub)}
+.lfundo{fill:var(--card)}
+.aro{fill:none;stroke:var(--ac);stroke-width:2.5;filter:drop-shadow(0 4px 10px color-mix(in srgb,var(--txt) 30%,transparent))}
+.cv-l{fill:none;stroke:var(--c3);stroke-width:3;stroke-linejoin:round}
+.cv-a{fill:color-mix(in srgb,var(--c3) 15%,transparent)}
+.kn{fill:var(--card);stroke:var(--c3);stroke-width:3.5;cursor:ns-resize;filter:drop-shadow(0 2px 5px color-mix(in srgb,var(--txt) 35%,transparent))}
+.fl{fill:var(--bom)}
+.fant{fill:none;stroke:var(--ac);stroke-width:1.5}
+.rastro{fill:none;stroke:var(--aviso);stroke-width:1.5}
+.pv-s{position:relative;padding:14px 0 6px;margin-top:6px;cursor:ew-resize}
+.pv-s .trk{height:8px}
+.pv-s b{position:absolute;top:3px;transform:translateX(-50%);min-width:28px;height:28px;border-radius:999px;background:var(--ac);color:var(--on);font-size:12px;display:grid;place-items:center;box-shadow:0 2px 6px color-mix(in srgb,var(--txt) 30%,transparent)}
+.pv-play svg{width:16px;height:16px;vertical-align:-3px}
+.mc-b{min-height:40px;font-size:14px}
+.bar{fill:var(--ac);transition:fill .2s}.bar.ruim{fill:var(--ruim)}
+.mm g.fixo .bar{fill:var(--aviso)}
+.cs-g.cs-n{cursor:pointer}
+.cs-r{filter:drop-shadow(0 1px 0 color-mix(in srgb,#000 15%,transparent))}
+.cs-v{font-weight:800;fill:var(--txt)}
+.pa-ch .chip{font-size:12.5px}
+.pa-r{transform-box:fill-box;transform-origin:bottom;transition:opacity .25s}
+.bl{cursor:pointer}
+/* 17 calor */
+.hm{display:grid;grid-template-columns:28px repeat(31,1fr);gap:2px;align-items:center}
+.hm-m{font-size:11px;color:var(--sub);font-weight:700}
+.hm i{aspect-ratio:1;border-radius:3px;background:color-mix(in srgb,var(--c1) calc(var(--q) * 100%),var(--campo));cursor:pointer}
+.hm i.vz{background:transparent;box-shadow:inset 0 0 0 1px var(--fio)}
+.hm i.sel{outline:2px solid var(--txt);outline-offset:1px}
+/* 18 calendário */
+.cl-w{overflow:hidden;margin-top:8px;cursor:grab}
+.cl-s{display:flex;width:300%}
+.cl-p{width:33.3333%;display:grid;grid-template-columns:repeat(7,1fr);gap:3px;padding:2px;text-align:center}
+.cl-p>span{font-size:11px;font-weight:700}
+.cl-p button{position:relative;border:0;background:var(--campo);color:var(--txt);font:inherit;font-size:12px;font-weight:700;border-radius:9px;aspect-ratio:1;min-height:34px;cursor:pointer;padding:0}
+.cl-p button:disabled{background:transparent;color:var(--sub);opacity:.5;cursor:default}
+.cl-p button.hoje{box-shadow:inset 0 0 0 2px var(--ac)}
+.cl-p button i{position:absolute;left:50%;bottom:4px;width:calc(4px + var(--s) * 10px);height:4px;border-radius:2px;transform:translateX(-50%);background:var(--c1);opacity:calc(.25 + var(--s))}
+.cl-f{position:absolute;left:8px;right:8px;bottom:0;background:var(--card);border-radius:20px 20px 0 0;padding:10px 16px 18px;box-shadow:0 -10px 30px -10px color-mix(in srgb,var(--txt) 45%,transparent);transform:translateY(105%);touch-action:none;z-index:3}
+.alt .cl-f{background:var(--card)}
+.cl-pu{width:40px;height:5px;border-radius:3px;background:var(--fio);margin:0 auto 10px}
+.cl-l{margin-top:6px;display:grid;gap:6px;font-size:14px}
+/* 19 fluxo */
+.fx-f{fill:none;stroke-opacity:.28;transition:stroke-opacity .3s}
+.fx-g{cursor:pointer;transition:opacity .3s}
+.fx-g.apaga{opacity:.25}
+.fx-g:hover .fx-f{stroke-opacity:.42}
+.fx-t{fill:var(--txt);font-weight:700}
+.fx-c{fill:var(--card);stroke:var(--txt);stroke-opacity:.35;stroke-width:.8;pointer-events:none}
+.fx-c.ouro{fill:var(--assin);stroke:none}
+/* 20 carteira */
+.ct-b{position:relative;height:46px;border-radius:14px;overflow:visible;margin-top:6px}
+.ct-b i{position:absolute;top:0;bottom:0;display:grid;place-items:center;overflow:hidden;color:#fff;font-size:11.5px;font-weight:800;font-style:normal;white-space:nowrap}
+.ct-b i:first-child{border-radius:14px 0 0 14px}.ct-b i:nth-child(4){border-radius:0 14px 14px 0}
+.ct-b i span{padding:0 4px;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+.ct-b b{position:absolute;top:-6px;bottom:-6px;width:28px;margin-left:-14px;cursor:ew-resize;touch-action:none;z-index:2}
+.ct-b b::after{content:'';position:absolute;left:11px;top:0;bottom:0;width:6px;border-radius:3px;background:var(--card);box-shadow:0 1px 5px color-mix(in srgb,var(--txt) 45%,transparent);transition:transform .15s}
+.ct-b b.ag::after{transform:scaleX(1.5) scaleY(1.06)}
+.ct-l{display:grid;gap:6px;margin-top:14px;font-size:14px}
+.ct-l .pt,.ct-l i.pt{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px}
+/* 21 grupos */
+.gp{display:grid;gap:8px}
+.gp-r{position:relative;border-radius:14px;overflow:hidden;background:var(--campo)}
+.gp-ac{position:absolute;right:0;top:0;height:62px;display:flex}
+.gp-b{width:70px;border:0;color:#fff;font:inherit;font-size:11.5px;font-weight:800;display:grid;place-items:center;align-content:center;gap:2px;cursor:pointer}
+.gp-b svg{width:20px;height:20px}
+.gp-f{position:relative;display:flex;gap:10px;align-items:center;padding:12px;background:var(--card);min-height:62px;cursor:pointer;border-radius:14px;box-shadow:0 0 0 1px var(--fio)}
+.alt .gp-f{background:var(--bg)}
+.gp-m{flex:1}
+.gp-x{height:0;overflow:hidden;padding:0 14px;font-size:14px}
+.gp-x .lbl{padding:6px 0;border-top:1px solid var(--fio)}
+/* 22 faixa do extrato */
+.fe{display:flex;height:40px;gap:3px}
+.fe button{flex:1 1 0;border:0;border-radius:10px;color:#fff;font:inherit;font-size:11.5px;font-weight:800;cursor:pointer;overflow:hidden;padding:0 4px;transition:filter .2s}
+.fe button span{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.fe button.on{filter:saturate(1.15);box-shadow:inset 0 0 0 2px color-mix(in srgb,#fff 60%,transparent)}
+.fe-l{display:grid;gap:2px;margin-top:10px}
+.fe-i{display:grid;grid-template-columns:32px 1fr auto;gap:10px;align-items:center;padding:6px 2px;font-size:14px;border-bottom:1px solid var(--fio)}
+.fe-i .tile svg{width:18px;height:18px}
+/* 23 risco */
+.rr-g{cursor:grab;transition:opacity .3s}
+.rr-g circle{stroke:var(--card);stroke-width:1.5}
+.rr-g.apaga{opacity:.35}
+/* 24 sparkline */
+.sp{border-radius:16px;padding:12px;background:var(--tinta);cursor:pointer;transform-origin:center;will-change:transform}
+.sp-s{height:40px;margin-top:10px}
+.sp-l{fill:none;stroke:var(--c3);stroke-width:2.2;stroke-linejoin:round}
+/* 25 chips e selo */
+.sg{position:relative;display:flex;background:var(--campo);border-radius:999px;padding:4px}
+.sg button{position:relative;flex:1;min-height:38px;border:0;background:transparent;color:var(--sub);font:inherit;font-size:13.5px;font-weight:800;cursor:pointer;z-index:1;transition:color .2s}
+.sg button.on{color:var(--on)}
+.sg-b{position:absolute;top:4px;bottom:4px;left:0;border-radius:999px;background:var(--ac)}
+.cb{position:relative;display:flex;gap:12px;align-items:center;margin-top:14px;padding:12px;border-radius:14px;background:var(--tinta);overflow:hidden}
+.cb-s{position:absolute;right:14px;top:50%;margin-top:-17px;padding:4px 10px;border:3px solid var(--bom);border-radius:8px;color:var(--bom);font-weight:800;letter-spacing:.12em;font-size:16px;transform:rotate(-14deg);opacity:0}
+.cb-s.on{opacity:1}
+.po{position:absolute;width:7px;height:7px;border-radius:50%;background:var(--bom);pointer-events:none;z-index:4}
+/* 26 marcos */
+.mc-r{display:flex;gap:10px;padding:14px 0 8px;scroll-snap-type:x mandatory}
+.mc-sp{flex:none;width:30%}
+.mc-k{position:relative;flex:none;width:138px;scroll-snap-align:center;border:0;background:var(--tinta);color:var(--txt);border-radius:16px;padding:12px;text-align:left;font:inherit;display:grid;gap:4px;cursor:pointer;transform-origin:center bottom}
+.mc-k b{font-size:14px;line-height:1.2}
+.mc-k.ok{background:color-mix(in srgb,var(--bom) 14%,var(--card))}
+.mc-ck{position:absolute;right:10px;top:10px;width:22px;height:22px;border-radius:50%;background:var(--bom);color:var(--on);display:grid;place-items:center}
+.mc-ck svg{width:14px;height:14px}
+/* 27 barra de baixo */
+.bb-tela{position:relative;height:270px;border-radius:16px;background:var(--tinta);overflow:hidden}
+.bb-c{padding:16px}
+.bb-n{font-size:22px}
+.bb{position:absolute;left:0;right:0;bottom:0;display:flex;align-items:center;background:var(--card);padding:6px 4px 10px;box-shadow:0 -1px 0 var(--fio)}
+.bb button{position:relative;flex:1;border:0;background:transparent;color:var(--sub);font:inherit;font-size:11px;font-weight:700;display:grid;justify-items:center;gap:2px;cursor:pointer;min-height:48px;z-index:1;transition:color .2s}
+.bb button.on{color:var(--ac)}
+.bb button.on svg{fill:color-mix(in srgb,var(--ac) 18%,transparent)}
+.bb-g{position:absolute;left:0;top:4px;width:6px;height:6px;border-radius:3px;background:var(--ac)}
+.bb .bb-novo{flex:none;width:54px;height:54px;min-height:0;margin:-26px 6px 0;border-radius:18px;background:var(--ac);color:var(--on);box-shadow:0 6px 16px -4px color-mix(in srgb,var(--ac) 70%,transparent);display:grid;place-items:center}
+.bb-fan{position:absolute;left:50%;bottom:92px;width:0;height:0;z-index:2}
+.bb-fan button{position:absolute;left:0;bottom:-30px;width:64px;height:64px;border:0;border-radius:20px;background:var(--card);color:var(--ac);font:inherit;font-size:11px;font-weight:800;display:grid;place-items:center;align-content:center;gap:2px;opacity:0;pointer-events:none;box-shadow:0 6px 18px -6px color-mix(in srgb,var(--txt) 45%,transparent);cursor:pointer}
+/* mapa de telas */
+.mapa{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:16px}
+@media(max-width:720px){.mapa{grid-template-columns:1fr}}
+.mp-c{background:var(--bg);border-radius:20px;padding:14px;display:grid;gap:10px;align-content:start}
+.mp-h{display:flex;justify-content:space-between;align-items:baseline}
+.mp-o .sub{font-weight:700}
+.mp-d{background:var(--card);border-radius:14px;padding:10px 12px;box-shadow:0 0 0 1px var(--fio)}
+.mp-d .ic{color:var(--ac);width:20px;height:20px}
+.mp-d.some{opacity:.8;box-shadow:0 0 0 1px var(--fio);background:transparent;border:1px dashed var(--fio)}
+.mp-d.some .ic{color:var(--sub)}
+.mp-s{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px;min-height:8px}
+.mp-k{position:relative;border:0;border-radius:999px;background:var(--card);color:var(--txt);font:inherit;font-size:13px;font-weight:700;padding:6px 11px;min-height:34px;cursor:pointer;box-shadow:0 0 0 1px var(--fio)}
+.mp-d .mp-k{background:var(--tinta);box-shadow:none}
+.mp-d.some .mp-k{text-decoration:line-through;color:var(--sub)}
+.nav-cmp{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:12px;margin-top:8px}
+.nc{background:var(--bg);border-radius:16px;padding:10px 12px}
+.nc-b{display:flex;align-items:center;justify-content:space-around;margin-top:6px}
+.nc-b>span{display:grid;justify-items:center;color:var(--sub)}
+.nc-b>span.on{color:var(--ac)}
+.nc-b small{font-size:11px;font-weight:700}
+.nc-n{width:44px;height:44px;border-radius:14px;background:var(--ac);color:var(--on)!important;place-items:center!important}
+.nav-cmp .note{grid-column:1/-1}
+.tb{border-collapse:collapse;width:100%;min-width:560px;font-size:14px;margin-top:6px}
+.tb th{text-align:left;color:var(--sub);font-size:12.5px;padding:6px 8px;border-bottom:2px solid var(--fio)}
+.tb td{padding:7px 8px;border-bottom:1px solid var(--fio);vertical-align:top}
+.regras{padding-left:20px;display:grid;gap:8px;max-width:72ch}
+/* ícones */
+.ic-f{margin-top:14px}
+.ic-f>.sub{font-weight:700}
+.ic-g{display:grid;grid-template-columns:repeat(auto-fill,minmax(76px,1fr));gap:6px;margin-top:6px}
+.ic-b{border:0;background:transparent;color:var(--txt);font:inherit;display:grid;justify-items:center;gap:4px;padding:8px 2px;border-radius:14px;cursor:pointer}
+.ic-b:hover{background:var(--campo)}
+.ic-b small{font-size:11.5px;font-weight:600;color:var(--sub);text-align:center}
+#icones[data-m=tile] .ic-b .tile{--c:var(--ac)!important}
+#icones[data-m=tr] .ic-b .tile{background:transparent;color:var(--txt)}
+#icones .chips{margin-top:12px}
+/* antes e depois */
+.cmp-w h3{margin-bottom:8px}
+.cmp{position:relative;height:430px;border-radius:24px;overflow:hidden;background:var(--bg);cursor:ew-resize;box-shadow:0 0 0 1px var(--fio);max-width:380px}
+.cmp>.fk{position:absolute;inset:0;padding:16px;overflow:hidden}
+.cmp-a{background:var(--bg)}
+.cmp-d{background:var(--bg);clip-path:inset(0 0 0 50%)}
+.cmp-r{position:absolute;top:0;bottom:0;width:4px;margin-left:-2px;background:var(--ac);z-index:2}
+.cmp-r svg{position:absolute;top:50%;left:50%;width:34px;height:34px;padding:5px;margin:-17px 0 0 -17px;border-radius:50%;background:var(--ac);color:var(--on)}
+.cmp-t{position:absolute;bottom:10px;font-size:11.5px;font-weight:800;padding:3px 9px;border-radius:999px;background:color-mix(in srgb,var(--txt) 75%,transparent);color:var(--bg);z-index:2}
+.cmp-t.a{left:10px}.cmp-t.d{right:10px;background:var(--ac);color:var(--on)}
+.fk{font-size:13px}
+.fk-h{font-size:20px;font-weight:800;display:flex;justify-content:space-between;align-items:center;margin-bottom:8px}
+.fk-av{width:32px;height:32px;border-radius:50%;background:var(--campo);display:grid;place-items:center;color:var(--sub)}
+.fk-av svg{width:18px;height:18px}
+.fk-s{color:var(--sub);font-size:12.5px}
+.fk-big{font-size:34px;font-weight:800;letter-spacing:-.02em}
+.fk-big small{font-size:18px;color:var(--sub)}
+.fk-chips{display:flex;gap:5px;overflow:hidden;margin:10px 0}
+.fk-chips span{flex:none;padding:5px 9px;border-radius:999px;background:var(--card);font-weight:700;font-size:11.5px}
+.fk-chips span.on{background:var(--ac);color:var(--on)}
+.fk-card{background:var(--card);border-radius:16px;padding:10px 12px;margin-top:10px}
+.fk-l{display:flex;justify-content:space-between;align-items:center;padding:5px 0}
+.fk-i{display:flex;gap:8px;align-items:center}
+.fk-i .tile,.fk-r2 .tile,.fk-o .tile{width:30px;height:30px;border-radius:10px}
+.fk-i .tile svg,.fk-r2 .tile svg,.fk-o .tile svg{width:17px;height:17px}
+.fk-pts{display:flex;gap:2px;margin:8px 0}
+.fk-pts i{flex:1;height:7px;border-radius:2px;background:var(--campo)}
+.fk-pts i.foi{background:color-mix(in srgb,var(--ac) 45%,var(--campo))}.fk-pts i.hoje{background:var(--ac)}
+.fk-pen{display:flex;gap:10px;align-items:center;background:color-mix(in srgb,var(--aviso) 14%,var(--card));border-radius:14px;padding:10px;color:var(--aviso)}
+.fk-pen>span{flex:1;color:var(--txt)}
+.fk-seta{width:18px;height:18px;color:var(--sub)}
+.fk-r{display:grid;grid-template-columns:24px 1fr auto;gap:8px;align-items:center;padding:8px 2px;border-bottom:1px solid var(--fio)}
+.fk-fx{display:flex;gap:2px;height:14px;margin-bottom:8px}.fk-fx i{border-radius:4px}
+.fk-r2{display:grid;grid-template-columns:30px 1fr auto;gap:10px;align-items:center;padding:7px 2px}
+.fk-r2.pend{background:color-mix(in srgb,var(--aviso) 12%,transparent);border-radius:12px;padding:7px 6px}
+.fk-v{font-weight:800}.fk-v small{font-size:11px;color:var(--sub)}
+.ic.mini{width:14px;height:14px;vertical-align:-2px;margin-right:3px}
+.fk-hub{display:grid;grid-template-columns:28px 1fr auto;gap:8px;align-items:center;background:var(--card);border-radius:12px;padding:7px 10px;margin-top:5px}
+.fk-dot{width:24px;height:24px;border-radius:8px;background:var(--campo)}
+.fk-tabs{display:flex;gap:4px;overflow:hidden;margin-bottom:10px}
+.fk-tabs span{flex:none;padding:5px 9px;border-radius:999px;background:var(--campo);font-weight:700;font-size:11.5px}
+.fk-tabs span.on{background:var(--ac);color:var(--on)}
+.fk-o{display:grid;grid-template-columns:30px 1fr;gap:10px;align-items:center;background:var(--card);border-radius:14px;padding:9px 10px;margin-top:6px}
+/* melhorias */
+.melh{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr));gap:10px;margin-top:10px}
+.ml{display:flex;gap:12px;align-items:flex-start;background:var(--card);border-radius:16px;padding:14px;cursor:pointer}
+.ml p{margin-top:3px}
+.ex{font-weight:800;color:var(--txt);font-size:15px}.ex small{font-size:11px;color:var(--sub)}
+/* escolhas */
+.esc{white-space:pre-wrap;background:var(--bg);border-radius:14px;padding:14px;font:600 14px/1.6 Manrope,system-ui,sans-serif;margin-top:12px;max-width:72ch}
+</style>
+</head>
+<body>
+<header class="band top">
+ <div class="in top-g">
+  <div>
+   <h1>Cada gráfico do app ganha um gesto, e 31 telas viram 9</h1>
+   <p class="lede">Uma proposta para escolher: microinterações que funcionam de verdade (toque, arraste e segure), um mapa para juntar telas sem perder nenhuma função, e um conjunto de ícones com a interface revista. Os valores são de exemplo; os rótulos e cores são os do app.</p>
+   <p class="reduz">Seu aparelho pede menos movimento, então as animações aparecem já no ponto final.</p>
+  </div>
+  <div class="verdict">
+   <div><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 13c3-1 5-4 6-8 1 4 3 7 6 8-3 1-5 4-6 8-1-4-3-7-6-8z"/><path d="M18 3v4M16 5h4"/></svg><p><b>Comece por nove gestos</b><span>Barra que transborda, moeda na caixinha, segurar para comprar, etiqueta no Ritmo, leque de cenários, cascata que cai, fluxo com moedinhas, selo de conta paga e a barra de baixo nova. São os que mais ajudam a frear gasto e a entender o mês</span></p></div>
+   <div><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/><path d="M14 17.5h7M17.5 14v7"/></svg><p><b>Organize por tempo: agora, passado, plano e futuro</b><span>Hoje, Extrato, Planejar e Futuro na barra de baixo. Os 4 menus de links somem e cada função mora num lugar só.</span></p></div>
+   <div><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M7 4h10a3 3 0 0 1 3 3v10a3 3 0 0 1-3 3H7a3 3 0 0 1-3-3V7a3 3 0 0 1 3-3z"/><path d="M8 15l3-3 2 2 3-4"/></svg><p><b>Troque os emojis por um conjunto só de ícones</b><span>Um ícone por grupo de gasto, usado no Extrato, nos Grupos, no Fluxo e nas caixinhas, sempre na cor do tema.</span></p></div>
+  </div>
+ </div>
+</header>
+<nav class="nav" aria-label="Seções"><div class="scroll">
+ <a href="#micro">Microinterações</a><a href="#telas">Menos telas</a><a href="#ui">Ícones e UI</a><a href="#escolhas">Minhas escolhas</a>
+</div></nav>
+
+<section class="band" id="micro">
+ <div class="in">
+  <h2>Microinterações, uma para cada elemento</h2>
+  <p class="lede">Cada cartão é uma tela de celular funcionando. As que têm a marca <span class="tag">recomendo</span> são as que eu faria primeiro. No Android, os momentos importantes também dão uma vibração curta. Toque em <b>Quero esta</b> nas que você gostar para montar sua lista no fim da página.</p>
+  <div id="grupos"></div>
+ </div>
+</section>
+
+<section class="band alt" id="telas">
+ <div class="in">
+  <h2>Menos telas, as mesmas funções</h2>
+  <p class="lede">Hoje o app tem 31 telas, sendo 4 só listas de links (Planejar, Patrimônio, Análises e Mais). A proposta junta tudo em 4 abas organizadas por tempo e um menu no topo. Toque numa tela de hoje para ver para onde ela vai, ou mova todas de uma vez.</p>
+  <div class="acts"><button class="btn" id="mvTudo">Mover todas</button><button class="btn sec" id="mvVolta">Voltar ao começo</button></div>
+  <div class="mapa" id="mapa"></div>
+  <div id="mapaDet" class="cap" aria-live="polite"></div>
+  <h4>Como fica a barra de baixo</h4>
+  <div class="nav-cmp" id="navCmp"></div>
+  <h4>Onde cada função vai parar</h4>
+  <div class="scroll"><table class="tb" id="tbMapa"></table></div>
+  <h4>Três regras para não perder função</h4>
+  <ol class="regras">
+   <li><b>Detalhe rápido vira folha que sobe.</b> Pendências, Virada, dia do calendário e detalhe de compra abrem por cima da tela e fecham arrastando para baixo. Nada some, só deixa de ser uma tela com botão de voltar.</li>
+   <li><b>Assuntos irmãos viram abas dentro da mesma tela.</b> Assinaturas, Parcelas e Gastos programados são todos compromissos futuros: uma linha do tempo com filtro. Carteira, Aporte e Correlação viram abas da Carteira.</li>
+   <li><b>O seletor de 11 gráficos do Hoje vira 3 cartões que você escolhe.</b> Os outros gráficos continuam onde moram (Extrato e Futuro), com um toque longo no cartão para trocar qual aparece.</li>
+  </ol>
+ </div>
+</section>
+
+<section class="band" id="ui">
+ <div class="in">
+  <h2>Ícones e uma interface mais clara</h2>
+  <p class="lede">Um conjunto de traço único (o mesmo jeito dos ícones da barra de baixo de hoje), com uma versão cheia para o item ativo. Cada ícone se mexe do seu jeito quando você toca. Ele substitui os emojis das caixinhas e assinaturas, que mudam de desenho em cada celular e não seguem o tema.</p>
+  <div id="icones"></div>
+  <h4>Antes e depois</h4>
+  <p class="sub">Arraste a divisória de cada tela para comparar.</p>
+  <div class="grid" id="cmps"></div>
+  <h4>Melhorias de interface que vêm junto</h4>
+  <div class="melh" id="melh"></div>
+ </div>
+</section>
+
+<section class="band alt" id="escolhas">
+ <div class="in">
+  <h2>Minhas escolhas</h2>
+  <p class="lede">O que você marcou com Quero esta aparece aqui. Copie e cole no chat, ou só me diga quais quer.</p>
+  <pre class="esc" id="escTxt">Nada marcado ainda.</pre>
+  <div class="acts"><button class="btn" id="btCopiar">Copiar a lista</button><span class="cap" id="copiado" aria-live="polite"></span></div>
+  <p class="foot" style="margin-top:22px">Nada do app mudou: isto é só proposta. Quando você escolher, eu faço as mudanças no repositório.</p>
+ </div>
+</section>
+<script>
+{
+// ===================== ferramentas =====================
+const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
+const RM = matchMedia('(prefers-reduced-motion: reduce)'), calmo = () => RM.matches;
+const buzz = (ms = 8) => { try { if (navigator.vibrate) navigator.vibrate(ms); } catch (e) { /* sem vibração */ } };
+const nf0 = new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 0 }), nf2 = new Intl.NumberFormat('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const brl = (v) => (v < -0.5 ? '−' : '') + 'R$ ' + nf0.format(Math.abs(Math.round(v)));
+const brl2 = (v) => (v < -0.005 ? '−' : '') + 'R$ ' + nf2.format(Math.abs(v));
+const clamp = (x, a, b) => Math.max(a, Math.min(b, x)), lerp = (a, b, t) => a + (b - a) * t;
+const NS = 'http://www.w3.org/2000/svg';
+function S(tag, at, pai) { const e = document.createElementNS(NS, tag); for (const k in at) e.setAttribute(k, at[k]); if (pai) pai.appendChild(e); return e; }
+function semente(n) { let s = n >>> 0 || 1; return () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; }; }
+const cor = (v) => getComputedStyle(document.documentElement).getPropertyValue(v).trim() || '#2F5D8A';
+
+// um laço só de animação: cada função devolve true quando terminou
+const ativos = new Set(); let raf = 0, tAnt = 0;
+function quadro(t) {
+  const dt = Math.min(0.033, (t - tAnt) / 1000 || 0.016); tAnt = t;
+  for (const f of [...ativos]) { let fim = true; try { fim = f(dt, t); } catch (e) { console.error(e); } if (fim) ativos.delete(f); }
+  raf = ativos.size ? requestAnimationFrame(quadro) : 0;
+}
+function anima(f) { ativos.add(f); if (!raf) { tAnt = performance.now(); raf = requestAnimationFrame(quadro); } }
+function solta(f) { ativos.delete(f); }
+
+// mola amortecida (massa 1): k = rigidez, c = atrito
+class Mola {
+  constructor(x, o = {}) { this.x = x; this.v = 0; this.t = x; this.k = o.k ?? 170; this.c = o.c ?? 18; this.eps = o.eps ?? 0.002; this.on = o.on || null; this.f = (dt) => this.passo(dt); }
+  para(t, v) { this.t = t; if (v !== undefined) this.v = v; if (calmo()) { this.x = t; this.v = 0; if (this.on) this.on(t); return this; } anima(this.f); return this; }
+  por(x) { solta(this.f); this.x = this.t = x; this.v = 0; if (this.on) this.on(x); return this; }
+  chute(v) { this.v += v; if (!calmo()) anima(this.f); return this; }
+  passo(dt) {
+    const n = 4, h = dt / n;
+    for (let i = 0; i < n; i++) { const a = -this.k * (this.x - this.t) - this.c * this.v; this.v += a * h; this.x += this.v * h; }
+    const fim = Math.abs(this.x - this.t) < this.eps && Math.abs(this.v) < this.eps * 10;
+    if (fim) { this.x = this.t; this.v = 0; }
+    if (this.on) this.on(this.x);
+    return fim;
+  }
+}
+// arrastar com o dedo ou o mouse; as coordenadas são relativas ao elemento
+function arrasta(el, o) {
+  el.addEventListener('pointerdown', (e) => {
+    if (e.button > 0) return;
+    const r = el.getBoundingClientRect();
+    const P = (ev) => ({ x: ev.clientX - r.left, y: ev.clientY - r.top, w: r.width, h: r.height, t: ev.timeStamp });
+    if (o.down && o.down(P(e), e) === false) return;
+    try { el.setPointerCapture(e.pointerId); } catch (er) { /* */ }
+    const mv = (ev) => { if (o.move) o.move(P(ev), ev); };
+    const up = (ev) => { el.removeEventListener('pointermove', mv); el.removeEventListener('pointerup', up); el.removeEventListener('pointercancel', up); if (o.up) o.up(P(ev), ev); };
+    el.addEventListener('pointermove', mv); el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up);
+  });
+}
+// número que rola como odômetro, cada dígito com a sua mola
+function Odo(el) {
+  let cols = [], forma = '';
+  el.classList.add('odo');
+  function monta(s) {
+    el.textContent = ''; cols = [];
+    for (const ch of s) {
+      const sp = document.createElement('span');
+      if (/\d/.test(ch)) {
+        const em = document.createElement('em'); em.innerHTML = '0123456789'.split('').map((d) => `<i>${d}</i>`).join('');
+        sp.appendChild(em);
+        cols.push(new Mola(+ch, { k: 150, c: 17, eps: 0.003, on: (x) => { em.style.transform = `translateY(${-x * 1.1}em)`; } }).por(+ch));
+      } else { sp.className = 'sep'; sp.textContent = ch; cols.push(null); }
+      el.appendChild(sp);
+    }
+    forma = s.replace(/\d/g, '0');
+  }
+  return { set(s) { el.setAttribute('aria-label', s); if (s.replace(/\d/g, '0') !== forma) monta(s); [...s].forEach((ch, i) => { if (cols[i]) cols[i].para(+ch); }); } };
+}
+// confete por cima do cartão
+function confete(ph, x, y, n = 70) {
+  if (calmo()) return;
+  const cv = document.createElement('canvas'), r = ph.getBoundingClientRect(), dpr = Math.min(2, devicePixelRatio || 1);
+  cv.width = r.width * dpr; cv.height = r.height * dpr; cv.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:5';
+  ph.appendChild(cv);
+  const g = cv.getContext('2d'), cs = ['--ac', '--bom', '--aviso', '--c1', '--c2', '--c5', '--c3'].map(cor), rr = Math.random;
+  const P = Array.from({ length: n }, () => ({ x, y, vx: (rr() - 0.5) * 520, vy: -rr() * 560 - 160, a: rr() * 6, va: (rr() - 0.5) * 14, c: cs[(rr() * cs.length) | 0], w: 4 + rr() * 5, h: 3 + rr() * 4, vida: 1.6 + rr() * 0.8 }));
+  anima((dt) => {
+    g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, r.width, r.height); let vivo = false;
+    for (const p of P) {
+      p.vida -= dt; if (p.vida <= 0) continue; vivo = true;
+      p.vy += 900 * dt; p.vx *= 0.99; p.x += p.vx * dt; p.y += p.vy * dt; p.a += p.va * dt;
+      g.save(); g.translate(p.x, p.y); g.rotate(p.a); g.globalAlpha = Math.min(1, p.vida * 2); g.fillStyle = p.c; g.fillRect(-p.w / 2, -p.h / 2, p.w, p.h * Math.abs(Math.cos(p.a * 1.7)) + 1); g.restore();
+    }
+    if (!vivo) cv.remove(); return !vivo;
+  });
+}
+// cartão visível? (animações contínuas param fora da tela)
+const io = new IntersectionObserver((es) => es.forEach((e) => { e.target._vis = e.isIntersecting; if (e.isIntersecting && e.target._volta) e.target._volta(); }), { rootMargin: '80px' });
+
+// ===================== ícones =====================
+const IC = {
+  hoje: '<path d="M4 10.5 12 4l8 6.5V19a1 1 0 0 1-1 1h-4.5v-5.5h-5V20H5a1 1 0 0 1-1-1z"/>',
+  extrato: '<path d="M7 4h10a1 1 0 0 1 1 1v15l-3-2-3 2-3-2-3 2V5a1 1 0 0 1 1-1z"/><path d="M9 9h6M9 13h4"/>',
+  planejar: '<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="4"/><circle cx="12" cy="12" r=".6" fill="currentColor"/>',
+  futuro: '<path d="M4 18 9.5 12l3.5 3 7-8"/><path d="M15 7h5v5"/>',
+  menu: '<circle cx="12" cy="8" r="3.4"/><path d="M5 20a7 7 0 0 1 14 0"/>',
+  novo: '<path d="M12 5v14M5 12h14"/>',
+  cartao: '<rect x="3" y="6" width="18" height="13" rx="2.5"/><path d="M3 10h18M7 15h3"/>',
+  pix: '<path d="M12 3.5l3 3-3 3-3-3zM12 14.5l3 3-3 3-3-3zM3.5 12l3-3 3 3-3 3zM14.5 12l3-3 3 3-3 3z"/>',
+  dinheiro: '<rect x="3" y="6" width="18" height="12" rx="2"/><circle cx="12" cy="12" r="2.6"/><path d="M6.5 9v.01M17.5 15v.01"/>',
+  caixinha: '<path d="M4.5 11.5A6 5.2 0 0 1 10.5 6.3h3.2a6 5 0 0 1 5.4 3.1l1.9.5v3.4l-1.7.6a6 5 0 0 1-2.3 2.7V19h-2.6v-1.7h-4V19H7.8v-2.8a5 5 0 0 1-3.3-4.7z"/><path d="M10.5 6.3 9.6 3.8h2.6M15.8 10.4v.01"/>',
+  invest: '<ellipse cx="12" cy="6" rx="7" ry="2.5"/><path d="M5 6v4c0 1.4 3.1 2.5 7 2.5s7-1.1 7-2.5V6M5 10v4c0 1.4 3.1 2.5 7 2.5s7-1.1 7-2.5v-4M5 14v4c0 1.4 3.1 2.5 7 2.5s7-1.1 7-2.5v-4"/>',
+  assin: '<path d="M17 2l3 3-3 3"/><path d="M4 11V9a4 4 0 0 1 4-4h12M7 22l-3-3 3-3"/><path d="M20 13v2a4 4 0 0 1-4 4H4"/>',
+  parcela: '<rect x="3" y="6" width="18" height="13" rx="2.5"/><path d="M8.5 6v13M14 6v13" stroke-dasharray="2.2 2.2"/>',
+  renda: '<path d="M12 3v10M8 9l4 4 4-4"/><path d="M4 14v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4"/>',
+  reembolso: '<path d="M9 14 4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/>',
+  pessoas: '<circle cx="9" cy="8" r="3.2"/><path d="M3 20a6 6 0 0 1 12 0M16 4.5a3.2 3.2 0 0 1 0 6.2M18 14.5a6 6 0 0 1 3 5.5"/>',
+  mercado: '<path d="M3 4h2l2.2 10.2a2 2 0 0 0 2 1.6h7.6a2 2 0 0 0 2-1.5L20.5 8H6"/><circle cx="10" cy="20" r="1.3"/><circle cx="17" cy="20" r="1.3"/>',
+  delivery: '<circle cx="6.5" cy="17" r="2.5"/><circle cx="17.5" cy="17" r="2.5"/><path d="M9 17h6M15 17l-2-7h-2.5M13 10h3l2.5 4.6"/><path d="M3 8.5h5V13H3z"/>',
+  gasolina: '<path d="M5 20V5a1 1 0 0 1 1-1h7a1 1 0 0 1 1 1v15M3 20h13M5 10h9"/><path d="M14 8h2a2 2 0 0 1 2 2v6a1.5 1.5 0 0 0 3 0V9l-3-3"/>',
+  carro: '<path d="M5.5 16v2.5M18.5 16v2.5M3.5 16h17v-4a2 2 0 0 0-.6-1.4L18 8.5l-1.4-2.9a1.5 1.5 0 0 0-1.3-.6H8.7a1.5 1.5 0 0 0-1.3.6L6 8.5l-1.9 2.1a2 2 0 0 0-.6 1.4z"/><path d="M6 8.5h12M7 12.5h1.5M15.5 12.5H17"/>',
+  casa: '<path d="M4 20V10l8-6 8 6v10z"/><path d="M9 20v-6h6v6"/>',
+  saude: '<path d="M3 12h4l2-4.5 4 9 2-4.5h6"/>',
+  farmacia: '<path d="M7.6 16.4a3.4 3.4 0 0 1 0-4.8l4-4a3.4 3.4 0 0 1 4.8 4.8l-4 4a3.4 3.4 0 0 1-4.8 0z"/><path d="M9.6 9.6l4.8 4.8"/>',
+  academia: '<path d="M6.5 7v10M17.5 7v10M3.5 9.5v5M20.5 9.5v5M6.5 12h11"/>',
+  lazer: '<path d="M7 8h10a4 4 0 0 1 3.9 4.9l-.8 3.4a2 2 0 0 1-3.5.8L15 15H9l-1.6 2.1a2 2 0 0 1-3.5-.8l-.8-3.4A4 4 0 0 1 7 8z"/><path d="M8 10.5v3M6.5 12h3M15.5 11.5h.01M17.5 13h.01"/>',
+  estudo: '<path d="M4 5.5A1.5 1.5 0 0 1 5.5 4H11v16H5.5A1.5 1.5 0 0 1 4 18.5zM20 5.5A1.5 1.5 0 0 0 18.5 4H13v16h5.5a1.5 1.5 0 0 0 1.5-1.5z"/>',
+  presente: '<rect x="4" y="9" width="16" height="11" rx="1.5"/><path d="M3 9h18M12 9v11M12 9c-1.5-3.5-5-3.5-5-1.5S10 9 12 9zM12 9c1.5-3.5 5-3.5 5-1.5S14 9 12 9z"/>',
+  viagem: '<path d="M3 17h18M5 13.5l3.2-.8L12 6l2 .4-1.6 5.2 4.6-1.2 1.6-2 1.4.4-1 3.6-12.6 3.4z"/>',
+  pet: '<path d="M5 20v-8L4 5l4 3.5h8L20 5l-1 7v8z"/><path d="M9.5 13v.01M14.5 13v.01M11 16h2"/>',
+  cafe: '<path d="M4 9h12v5a5 5 0 0 1-5 5H9a5 5 0 0 1-5-5z"/><path d="M16 10h1.5a2.5 2.5 0 0 1 0 5H16M8 3.5c-.6 1 .6 1.6 0 2.6M12 3.5c-.6 1 .6 1.6 0 2.6"/>',
+  roupa: '<path d="M8 4 4 6.5l1.5 4L8 9.5V20h8V9.5l2.5 1 1.5-4L16 4c-.5 1.5-2 2.5-4 2.5S8.5 5.5 8 4z"/>',
+  contas: '<path d="M13 3 5 13.5h6L10 21l8-10.5h-6z"/>',
+  celular: '<rect x="7" y="3" width="10" height="18" rx="2.5"/><path d="M11 18h2"/>',
+  musica: '<path d="M9 18V5l11-2v13"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="17.5" cy="16" r="2.5"/>',
+  ok: '<circle cx="12" cy="12" r="8.5"/><path d="m8.3 12.3 2.5 2.5 5-5.2"/>',
+  alerta: '<path d="M12 4 2.8 19.5h18.4z"/><path d="M12 10v4.5M12 17v.01"/>',
+  passou: '<path d="M4 16h16" stroke-dasharray="2 2.5"/><path d="M12 20V6M7.5 10.5 12 6l4.5 4.5"/>',
+  pendente: '<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/>',
+  cadeado: '<rect x="5" y="10.5" width="14" height="10" rx="2"/><path d="M8 10.5V8a4 4 0 0 1 8 0v2.5"/>',
+  nuvem: '<path d="M7 18a4.5 4.5 0 1 1 .8-8.9A6 6 0 0 1 19 11a3.5 3.5 0 0 1-.5 7z"/><path d="m9.5 13.5 2 2 3.5-3.5"/>',
+  sino: '<path d="M6 16V11a6 6 0 1 1 12 0v5l1.5 2h-15z"/><path d="M10 20a2 2 0 0 0 4 0"/>',
+  meta: '<path d="M5 21V4M5 4h11l-2 4 2 4H5"/>',
+  calendario: '<rect x="4" y="5" width="16" height="15" rx="2.5"/><path d="M4 10h16M9 3v4M15 3v4"/>',
+  lupa: '<circle cx="11" cy="11" r="6.5"/><path d="m20 20-4.2-4.2"/>',
+  fluxo: '<path d="M3 6h5c4 0 4 12 8 12h5M3 18h5c1.6 0 2.5-1.8 3.3-4M13 10c.8-2.2 1.6-4 3-4h5"/>',
+  calor: '<rect x="4" y="4" width="4.5" height="4.5" rx="1"/><rect x="9.8" y="4" width="4.5" height="4.5" rx="1"/><rect x="15.5" y="4" width="4.5" height="4.5" rx="1"/><rect x="4" y="9.8" width="4.5" height="4.5" rx="1"/><rect x="9.8" y="9.8" width="4.5" height="4.5" rx="1"/><rect x="4" y="15.5" width="4.5" height="4.5" rx="1"/>',
+  camadas: '<path d="m12 3 9 5-9 5-9-5z"/><path d="m3 13 9 5 9-5"/>',
+  barras: '<path d="M5 20V11M10 20V5M15 20v-7M20 20v-4"/>',
+  anel: '<path d="M12 3.5a8.5 8.5 0 1 1-8.5 8.5"/><path d="M12 7a5 5 0 1 1-5 5" opacity=".5"/>',
+  pontos: '<circle cx="6" cy="16" r="1.6"/><circle cx="10" cy="9" r="1.6"/><circle cx="15" cy="13" r="1.6"/><circle cx="18" cy="6" r="1.6"/><path d="M3 3v18h18"/>',
+  brilho: '<path d="M4 13c3-1 5-4 6-8 1 4 3 7 6 8-3 1-5 4-6 8-1-4-3-7-6-8z"/><path d="M18 3v4M16 5h4"/>',
+  coracao: '<path d="M12 20s-7.5-4.6-7.5-10.2A4.3 4.3 0 0 1 12 7.3a4.3 4.3 0 0 1 7.5 2.5C19.5 15.4 12 20 12 20z"/>',
+  ampulheta: '<path d="M7 3h10M7 21h10M8 3c0 5 8 5 8 9s-8 4-8 9M16 3c0 5-8 5-8 9s8 4 8 9"/>',
+};
+const ic = (n, cls = 'ic', sw = 1.8) => `<svg class="${cls}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${IC[n] || ''}</svg>`;
+// como cada ícone se mexe ao toque (Web Animations; nada com menos movimento)
+const MEXE = {
+  pulo: [{ transform: 'translateY(0)' }, { transform: 'translateY(-7px) scale(1.06,.94)' }, { transform: 'translateY(0) scale(.96,1.04)' }, { transform: 'translateY(0)' }],
+  giro: [{ transform: 'rotate(0)' }, { transform: 'rotate(380deg)' }, { transform: 'rotate(360deg)' }],
+  sino: [{ transform: 'rotate(0)' }, { transform: 'rotate(18deg)' }, { transform: 'rotate(-14deg)' }, { transform: 'rotate(9deg)' }, { transform: 'rotate(-5deg)' }, { transform: 'rotate(0)' }],
+  bate: [{ transform: 'scale(1)' }, { transform: 'scale(1.25)' }, { transform: 'scale(.95)' }, { transform: 'scale(1.15)' }, { transform: 'scale(1)' }],
+  treme: [{ transform: 'translateX(0)' }, { transform: 'translateX(-3px) rotate(-6deg)' }, { transform: 'translateX(3px) rotate(6deg)' }, { transform: 'translateX(-2px)' }, { transform: 'translateX(0)' }],
+  voa: [{ transform: 'translate(0,0)' }, { transform: 'translate(10px,-10px) rotate(-10deg)', opacity: 0 }, { transform: 'translate(-10px,8px)', opacity: 0 }, { transform: 'translate(0,0)', opacity: 1 }],
+  anda: [{ transform: 'translateX(0)' }, { transform: 'translateX(8px)' }, { transform: 'translateX(-3px)' }, { transform: 'translateX(0)' }],
+  vira: [{ transform: 'perspective(80px) rotateY(0)' }, { transform: 'perspective(80px) rotateY(180deg)' }, { transform: 'perspective(80px) rotateY(360deg)' }],
+  estica: [{ transform: 'scaleY(1)' }, { transform: 'scaleY(1.3)' }, { transform: 'scaleY(.9)' }, { transform: 'scaleY(1)' }],
+};
+const MEXE_DE = { hoje: 'pulo', extrato: 'estica', planejar: 'giro', futuro: 'voa', menu: 'pulo', novo: 'giro', cartao: 'vira', pix: 'giro', dinheiro: 'vira', caixinha: 'treme', invest: 'estica', assin: 'giro', parcela: 'anda', renda: 'pulo', reembolso: 'anda', pessoas: 'pulo', mercado: 'anda', delivery: 'anda', gasolina: 'treme', carro: 'anda', casa: 'pulo', saude: 'bate', farmacia: 'giro', academia: 'estica', lazer: 'treme', estudo: 'vira', presente: 'pulo', viagem: 'voa', pet: 'pulo', cafe: 'treme', roupa: 'treme', contas: 'bate', celular: 'treme', musica: 'bate', ok: 'bate', alerta: 'treme', passou: 'pulo', pendente: 'giro', cadeado: 'treme', nuvem: 'pulo', sino: 'sino', meta: 'treme', coracao: 'bate', ampulheta: 'giro' };
+function mexe(el, n) { if (calmo() || !el || !el.animate) return; el.animate(MEXE[MEXE_DE[n] || 'pulo'], { duration: 620, easing: 'cubic-bezier(.3,.7,.3,1)' }); }
+
+// ===================== microinterações =====================
+// cada uma: g (grupo), t (título), rec (recomendo), html, como (o gesto), por (por que ajuda), init(raiz, ph)
+const DEMOS = [];
+const D = (o) => DEMOS.push(o);
+
+// ---------- 1. barra de orçamento que transborda ----------
+D({ g: 'barras', t: 'Barra de orçamento que transborda', rec: true,
+  html: `<div class="lbl"><span style="display:flex;gap:10px;align-items:center"><span class="tile" style="--c:var(--c1)">${ic('delivery')}</span><b>Delivery</b></span><span><b class="v">R$ 210</b> <span class="sub">de R$ 300</span></span></div>
+  <div class="ob noscroll" style="margin-top:14px"><div class="ob-t"><i class="ob-f"></i><i class="ob-g"></i><u class="ob-lim"></u><i class="ob-x"></i></div></div>
+  <div class="cap">Sobram <b>R$ 90</b>, dá R$ 5,63 por dia até o fim do mês</div>
+  <div class="acts"><button class="btn">Lançar R$ 40</button><button class="btn sec">Zerar</button></div>`,
+  como: '<b>Toque em Lançar</b> e veja a barra pular e assentar. Passando de 80% ela fica amarela; passando do limite, o excesso escorre para fora e a barra treme. <b>Arraste na barra</b> para ver quanto sobraria por dia.',
+  por: 'O estouro fica físico: dá para sentir que passou, não só ler um número.',
+  init(r) {
+    const LIM = 300, ESC = 1.3, DIAS = 16, f = $('.ob-f', r), g = $('.ob-g', r), x = $('.ob-x', r), t = $('.ob-t', r), cap = $('.cap', r), v = $('.v', r);
+    $('.ob-lim', r).style.left = (100 / ESC) + '%';
+    let val = 210, faixa = 0;
+    const sq = new Mola(0, { k: 260, c: 9, eps: 0.0008, on: (s) => { t.style.transform = `scale(${1 + s * 0.6},${1 - s * 1.8})`; } });
+    const m = new Mola(210, { k: 120, c: 11, eps: 0.2, on: (y) => {
+      const p = y / LIM, dentro = Math.min(p, 1), fora = Math.max(0, p - 1);
+      f.style.width = (dentro / ESC * 100) + '%'; x.style.left = (100 / ESC) + '%'; x.style.width = (Math.min(fora, ESC - 1) / ESC * 100) + '%';
+      f.style.background = p > 1 ? 'var(--ruim)' : p >= 0.8 ? 'var(--aviso)' : 'var(--ac)';
+      v.textContent = brl(y); v.className = 'v ' + (p > 1 ? 'ru' : p >= 0.8 ? 'av' : '');
+    } }).por(210);
+    const texto = (gasto) => { const s = LIM - gasto; cap.innerHTML = s >= 0 ? `Sobram <b>${brl(s)}</b>, dá ${brl2(s / DIAS)} por dia até o fim do mês` : `<b class="ru">Passou ${brl(-s)}</b> do limite do mês`; };
+    const btn = $$('.btn', r);
+    btn[0].onclick = () => {
+      val += 40; m.para(val, m.v + 260);
+      const nf = val > LIM ? 2 : val >= LIM * 0.8 ? 1 : 0;
+      if (nf > faixa) { buzz(nf === 2 ? [20, 40, 20] : 12); sq.chute(nf === 2 ? 1.6 : 0.8); if (nf === 2) t.classList.add('treme'); }
+      faixa = nf; texto(val);
+    };
+    btn[1].onclick = () => { val = 210; faixa = 0; t.classList.remove('treme'); m.para(val); texto(val); };
+    arrasta($('.ob', r), {
+      down: (p) => { g.style.opacity = 1; this._mv(p); },
+      move: (p) => this._mv(p),
+      up: () => { g.style.opacity = 0; texto(val); },
+    });
+    this._mv = (p) => { const alvo = clamp(p.x / p.w, 0, 1) * ESC * LIM, mais = Math.max(0, alvo - val); g.style.left = Math.min(val / LIM, ESC) / ESC * 100 + '%'; g.style.width = (mais / LIM / ESC * 100) + '%'; const s = LIM - val - mais; cap.innerHTML = `Gastando mais <b>${brl(mais)}</b>: ${s >= 0 ? 'sobram ' + brl2(s / DIAS) + ' por dia' : '<b class="ru">passa ' + brl(-s) + ' do limite</b>'}`; };
+  } });
+
+// ---------- 2. moeda que cai na caixinha ----------
+D({ g: 'barras', t: 'Moeda que cai na caixinha', rec: true,
+  html: `<div class="lbl"><span style="display:flex;gap:10px;align-items:center"><span class="tile" style="--c:var(--c3)">${ic('viagem')}</span><span><b>Viagem</b><br><span class="sub">meta R$ 10.000</span></span></span><b class="v" style="font-size:20px"></b></div>
+  <div class="cx-t" style="margin-top:16px"><div class="cx-f"><i class="cx-onda"></i></div><u class="cx-anel"></u></div>
+  <div class="cap"></div>
+  <div class="acts"><button class="btn cx-bt">${ic('caixinha', 'ic', 2)} Guardar R$ 600</button><button class="btn sec">Recomeçar</button></div>
+  <i class="moeda" aria-hidden="true">R$</i>`,
+  como: '<b>Toque em Guardar</b>: a moeda faz um arco, cai na barra e o nível sobe com uma onda. Ao bater a meta, confete.',
+  por: 'Guardar dinheiro ganha uma recompensa visível, do mesmo tamanho do esforço.',
+  init(r, ph) {
+    const META = 10000, f = $('.cx-f', r), v = $('.v', r), cap = $('.cap', r), moeda = $('.moeda', r), tr = $('.cx-t', r), anel = $('.cx-anel', r);
+    let val = 7600, voando = false;
+    const odo = Odo(v);
+    const m = new Mola(val, { k: 90, c: 10, eps: 0.5, on: (y) => { f.style.width = clamp(y / META, 0, 1) * 100 + '%'; } }).por(val);
+    const txt = () => { odo.set(brl(val)); const falta = META - val; cap.innerHTML = falta > 0 ? `Faltam <b>${brl(falta)}</b>. Guardando R$ 800 por mês, chega em ${['janeiro', 'fevereiro', 'março', 'abril'][Math.min(3, Math.ceil(falta / 800) - 1)]}.` : '<b class="bo">Meta da Viagem batida!</b>'; };
+    txt();
+    const cai = () => {
+      if (voando || val >= META) return;
+      const bt = $('.cx-bt', r).getBoundingClientRect(), P = ph.getBoundingClientRect(), T = tr.getBoundingClientRect();
+      const x0 = bt.left - P.left + 30, y0 = bt.top - P.top, x1 = T.left - P.left + T.width * clamp(val / META, 0, 1), y1 = T.top - P.top + T.height / 2;
+      const chega = () => { voando = false; moeda.style.opacity = 0; val += 600; m.para(Math.min(val, META), m.v + 900); buzz(10); anel.style.left = clamp(val / META, 0, 1) * 100 + '%'; anel.classList.remove('vai'); void anel.offsetWidth; anel.classList.add('vai'); txt(); if (val >= META) { buzz([30, 50, 30]); confete(ph, x1, y1); } };
+      if (calmo()) { chega(); return; }
+      voando = true; const dur = 0.62, gv = 1500, vx = (x1 - x0) / dur, vy = (y1 - y0 - 0.5 * gv * dur * dur) / dur; let t = 0;
+      moeda.style.opacity = 1;
+      anima((dt) => { t += dt; const k = Math.min(t, dur); moeda.style.transform = `translate(${x0 + vx * k - 14}px,${y0 + vy * k + 0.5 * gv * k * k - 14}px) rotate(${k * 720}deg) scaleX(${Math.cos(k * 18)})`; if (t >= dur) { chega(); return true; } return false; });
+    };
+    $('.cx-bt', r).onclick = cai;
+    $$('.btn', r)[1].onclick = () => { val = 7600; m.para(val); anel.style.left = '76%'; txt(); };
+  } });
+
+// ---------- 3. assinatura: ciclo até a próxima cobrança + cartão que vira ----------
+D({ g: 'barras', t: 'Assinatura que vira o cartão',
+  html: `<div class="as-c" tabindex="0" role="button" aria-label="Virar o cartão da assinatura"><div class="as-in">
+   <div class="as-f"><div class="lbl"><span style="display:flex;gap:10px;align-items:center"><span class="tile as-tile" style="--c:var(--c2)">${ic('musica')}</span><span><b>Spotify</b><br><span class="sub">R$ 21,90 por mês</span></span></span><span class="sub">toque para virar</span></div>
+    <div class="as-trk noscroll" style="margin-top:16px"><div class="trk"><i class="as-p"></i></div><b class="as-k" aria-hidden="true"></b></div>
+    <div class="lbl" style="margin-top:8px"><span class="sub">pago dia 10</span><b class="as-d">cobra em 5 dias</b></div></div>
+   <div class="as-b"><b>Spotify, desde março de 2024</b><div class="as-l"><span>Por ano</span><b>R$ 262,80</b></div><div class="as-l"><span>Preço mudou</span><b>R$ 19,90 → R$ 21,90</b></div><div class="as-l"><span>Próxima revisão</span><b>12 de janeiro</b></div><div class="as-l"><span>Cartão</span><b>BTG</b></div></div>
+  </div></div>`,
+  como: '<b>Arraste a bolinha</b> pelo mês: quanto mais perto da cobrança, mais rápido o ícone pulsa. <b>Toque no cartão</b> para virar e ver preço por ano, histórico e revisão.',
+  por: 'Junta o "quando cobra" e o "quanto custa no ano" num gesto, sem abrir outra tela.',
+  init(r) {
+    const c = $('.as-c', r), inn = $('.as-in', r), p = $('.as-p', r), k = $('.as-k', r), d = $('.as-d', r), tile = $('.as-tile', r);
+    let lado = 0, mexeu = false;
+    const vira = new Mola(0, { k: 120, c: 13, eps: 0.3, on: (a) => { inn.style.transform = `rotateY(${a}deg)`; } });
+    const pos = (q) => { p.style.width = q * 100 + '%'; k.style.left = q * 100 + '%'; const falta = Math.round((1 - q) * 30); d.textContent = falta <= 0 ? 'cobra hoje' : `cobra em ${falta} dia${falta > 1 ? 's' : ''}`; d.className = 'as-d ' + (falta <= 3 ? 'av' : ''); tile.style.setProperty('--pulso', (0.35 + (falta / 30) * 2.2) + 's'); tile.classList.toggle('pulsa', falta <= 7); };
+    pos(25 / 30);
+    arrasta($('.as-trk', r), { down: (q) => { mexeu = true; pos(clamp(q.x / q.w, 0, 1)); }, move: (q) => { const a = clamp(q.x / q.w, 0, 1); const ant = d.textContent; pos(a); if (d.textContent !== ant && a > 0.9) buzz(4); } });
+    const virar = () => { if (mexeu) { mexeu = false; return; } lado = 1 - lado; vira.para(lado * 180, vira.v + (lado ? 400 : -400)); };
+    c.addEventListener('click', virar);
+    c.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); mexeu = false; virar(); } });
+  } });
+
+// ---------- 4. aporte que enche até o traço da meta ----------
+D({ g: 'barras', t: 'Aporte que encaixa na meta',
+  html: `<div class="lbl"><b>Aporte do mês</b><b class="ap-v" style="font-size:20px"></b></div>
+  <div class="ap-s noscroll"><div class="trk"><i class="ap-p"></i></div><b class="ap-k" aria-hidden="true">${ic('invest', 'ic', 2)}</b></div>
+  <div class="ap-l"></div><div class="cap"></div>`,
+  como: '<b>Arraste a moeda</b> para escolher o valor do aporte. Cada classe enche primeiro o que falta para a meta; quando chega no traço, ele estala com um visto.',
+  por: 'Mostra a regra do Diagrama do Cerrado acontecendo, em vez de uma tabela de quanto comprar.',
+  init(r) {
+    const TOT = 48000, CL = [['Ações BR', 0.30, 0.26, '--c0'], ['FIIs', 0.20, 0.22, '--c3'], ['Exterior', 0.25, 0.19, '--c2'], ['Renda fixa', 0.25, 0.33, '--c7']], MAXA = 8000, ESC = 0.4;
+    const L = $('.ap-l', r);
+    L.innerHTML = CL.map(([n, , , c]) => `<div class="ap-i" style="--c:var(${c})"><div class="lbl"><span>${n}</span><span class="sub ap-n"></span></div><div class="trk"><i class="ap-a"></i><i class="ap-b"></i><u class="ap-m">${ic('ok', 'ic', 2.2)}</u></div></div>`).join('');
+    const it = $$('.ap-i', L), ok = CL.map(() => false), odo = Odo($('.ap-v', r));
+    const mk = it.map((e) => new Mola(1, { k: 300, c: 12, eps: 0.002, on: (s) => { $('.ap-m', e).style.transform = `translateX(-50%) scale(${s})`; } }));
+    function calc(a) {
+      const T = TOT + a, at = CL.map((c) => c[2] * TOT), def = CL.map((c, i) => Math.max(0, c[1] * T - at[i])), sd = def.reduce((s, x) => s + x, 0);
+      return CL.map((c, i) => { const add = sd > 0 ? Math.min(def[i], a * def[i] / sd) : 0; return { add, novo: (at[i] + add) / T, ant: at[i] / T, meta: c[1] }; });
+    }
+    function desenha(a) {
+      odo.set(brl(a)); $('.ap-p', r).style.width = a / MAXA * 100 + '%'; $('.ap-k', r).style.left = a / MAXA * 100 + '%';
+      calc(a).forEach((x, i) => {
+        const e = it[i]; $('.ap-a', e).style.width = Math.min(x.ant, x.novo) / ESC * 100 + '%';
+        $('.ap-b', e).style.left = Math.min(x.ant, x.novo) / ESC * 100 + '%'; $('.ap-b', e).style.width = Math.max(0, x.novo - x.ant) / ESC * 100 + '%';
+        $('.ap-m', e).style.left = x.meta / ESC * 100 + '%';
+        $('.ap-n', e).textContent = (x.add >= 1 ? '+' + brl(x.add) + ' · ' : '') + (x.novo * 100).toFixed(1).replace('.', ',') + '% (meta ' + x.meta * 100 + '%)';
+        const chegou = x.novo >= x.meta - 0.002; if (chegou && !ok[i]) { buzz(9); mk[i].por(0.4).para(1, 14); e.classList.add('ok'); } if (!chegou) e.classList.remove('ok'); ok[i] = chegou;
+      });
+      const nOk = ok.filter(Boolean).length; $('.cap', r).innerHTML = nOk ? `<b>${nOk} de 4</b> classes na meta` : 'Nenhuma classe abaixo da meta ficou completa ainda';
+    }
+    let a = 1500; desenha(a);
+    arrasta($('.ap-s', r), { down: (p) => { a = Math.round(clamp(p.x / p.w, 0, 1) * MAXA / 50) * 50; desenha(a); }, move: (p) => { a = Math.round(clamp(p.x / p.w, 0, 1) * MAXA / 50) * 50; desenha(a); } });
+  } });
+
+// ---------- 5. desejos: segurar para comprar ----------
+D({ g: 'barras', t: 'Segurar para comprar (Desejos)', rec: true,
+  html: `<div class="lbl"><span style="display:flex;gap:10px;align-items:center"><span class="tile" style="--c:var(--c5)">${ic('celular')}</span><span><b>Fone bluetooth</b><br><span class="sub">R$ 389 · 12,7 h de trabalho</span></span></span><span class="tile de-gelo" style="--c:var(--c0)">${ic('ampulheta')}</span></div>
+  <div class="lbl" style="margin-top:14px"><span class="sub">espera de 30 dias</span><b class="de-d">faltam 12 dias</b></div>
+  <div class="trk de-t noscroll" style="margin-top:6px"><i class="de-p"></i></div>
+  <div class="de-w"><button class="de-b btn"><svg class="de-r" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><rect x="2" y="2" width="96" height="96" rx="14" pathLength="100" vector-effect="non-scaling-stroke"/></svg><span>Segure para comprar</span></button></div>
+  <div class="cap" aria-live="polite"></div>`,
+  como: '<b>Segure o botão</b>: a borda enche devagar. Se a espera ainda não acabou, ele te empurra de volta e diz quanto falta. <b>Arraste a barra</b> até o fim da espera e segure de novo.',
+  por: 'Um freio que dá para sentir na mão, no mesmo espírito da projeção que fica vermelha.',
+  init(r) {
+    const b = $('.de-b', r), anel = $('.de-r rect', r), cap = $('.cap', r), p = $('.de-p', r), d = $('.de-d', r), gelo = $('.de-gelo', r);
+    let dias = 18, t0 = 0, seg = false, feito = false;
+    const sh = new Mola(0, { k: 520, c: 10, eps: 0.05, on: (x) => { b.style.transform = `translateX(${x}px)`; } });
+    const anelP = new Mola(0, { k: 140, c: 20, eps: 0.2, on: (x) => { anel.style.strokeDashoffset = 100 - x; } });
+    const pos = (q) => { dias = Math.round(q * 30); p.style.width = q * 100 + '%'; const f = 30 - dias; d.textContent = f > 0 ? `faltam ${f} dia${f > 1 ? 's' : ''}` : 'espera cumprida'; d.className = 'de-d ' + (f > 0 ? '' : 'bo'); gelo.style.opacity = 0.35 + f / 30 * 0.65; };
+    pos(18 / 30);
+    arrasta($('.de-t', r), { down: (q) => pos(clamp(q.x / q.w, 0, 1)), move: (q) => pos(clamp(q.x / q.w, 0, 1)) });
+    const passo = () => { if (!seg) return true; const k = Math.min(1, (performance.now() - t0) / 1600); anelP.por(k * 100);
+      if (k >= 1) { seg = false; fim(); return true; } return false; };
+    const fim = () => {
+      const f = 30 - dias;
+      if (f > 0) { buzz([15, 40, 15]); sh.chute(-1400); anelP.para(0); cap.innerHTML = `<b class="ru">Ainda faltam ${f} dias.</b> Se esperar, você decide com a cabeça fria.`; }
+      else { feito = true; buzz(25); b.classList.add('ok'); b.querySelector('span').textContent = 'Cabe no orçamento'; cap.innerHTML = '<b class="bo">Pode comprar:</b> R$ 389 de R$ 640 livres neste mês.'; confete(r.closest('.ph'), b.offsetLeft + b.offsetWidth / 2, b.offsetTop, 40); }
+    };
+    const solta2 = () => { if (!seg) return; seg = false; anelP.para(0); if (!feito) cap.textContent = 'Soltou antes. Precisa segurar até a borda fechar.'; };
+    b.addEventListener('pointerdown', (e) => { e.preventDefault(); if (feito) { feito = false; b.classList.remove('ok'); b.querySelector('span').textContent = 'Segure para comprar'; anelP.por(0); cap.textContent = ''; return; } seg = true; t0 = performance.now(); cap.textContent = 'Segurando...'; if (calmo()) { setTimeout(() => { if (seg) { seg = false; fim(); } }, 1600); } else anima(passo); });
+    ['pointerup', 'pointerleave', 'pointercancel'].forEach((ev) => b.addEventListener(ev, solta2));
+    b.addEventListener('keydown', (e) => { if ((e.key === 'Enter' || e.key === ' ') && !seg && !e.repeat) { e.preventDefault(); seg = true; t0 = performance.now(); anima(passo); } });
+    b.addEventListener('keyup', solta2);
+  } });
+
+// ---------- 6. topo do Hoje: dias do mês + número que rola ----------
+D({ g: 'barras', t: 'Dias do mês no topo do Hoje', rec: false,
+  html: `<div class="sub hj-r">Dá para gastar por dia</div>
+  <div class="hj-v"><span class="hj-m">R$</span><span class="hj-n"></span><span class="hj-p">por dia</span></div>
+  <div class="hj-f bo"></div>
+  <div class="hj-d pany" role="slider" aria-label="Dia do mês" tabindex="0"></div>
+  <div class="lbl" style="margin-top:6px"><span class="sub">1 dez</span><span class="sub hj-h"></span><span class="sub">31 dez</span></div>`,
+  como: '<b>Passe o dedo pelos dias</b>: os pontos sobem como uma onda e o número rola como um odômetro para o valor daquele dia. Ao soltar, volta para hoje.',
+  por: 'Mostra o mês inteiro num gesto, sem trocar de tela, e o número que rola chama o olho para o que importa.',
+  init(r) {
+    const HOJE = 15, N = 31, rn = semente(7), V = [], F = [];
+    let acc = 0; for (let d = 1; d <= N; d++) { acc += (rn() - 0.45) * 12; V.push(Math.round((58 + acc) * 100) / 100); F.push(Math.round((rn() - 0.4) * 60)); }
+    const box = $('.hj-d', r), odo = Odo($('.hj-n', r)), fo = $('.hj-f', r), h = $('.hj-h', r);
+    box.innerHTML = Array.from({ length: N }, (_, i) => `<i class="${i + 1 < HOJE ? 'foi' : i + 1 === HOJE ? 'hoje' : ''}"></i>`).join('');
+    const pts = $$('i', box), molas = pts.map((p) => new Mola(0, { k: 260, c: 16, eps: 0.004, on: (s) => { p.style.transform = `scaleY(${1 + s * 2.2})`; } }));
+    let dAt = HOJE;
+    const mostra = (d) => { const v = V[d - 1]; odo.set(nf2.format(v)); const f = F[d - 1]; fo.textContent = d > HOJE ? 'previsto' : f >= 0 ? `Folga de ${brl(f)} neste dia` : `Passou ${brl(-f)} da linha neste dia`; fo.className = 'hj-f ' + (d > HOJE ? '' : f >= 0 ? 'bo' : 'ru'); h.textContent = d === HOJE ? 'hoje, 15 dez' : `${d} dez`; };
+    const onda = (x) => { molas.forEach((m, i) => m.para(Math.exp(-((i - x) ** 2) / 5))); };
+    mostra(HOJE);
+    arrasta(box, {
+      down: (p) => this._ir(p, true), move: (p) => this._ir(p),
+      up: () => { molas.forEach((m) => m.para(0)); dAt = HOJE; mostra(HOJE); },
+    });
+    this._ir = (p, ini) => { const x = clamp(p.x / p.w * N - 0.5, 0, N - 1), d = Math.round(x) + 1; onda(x); if (d !== dAt || ini) { dAt = d; mostra(d); buzz(3); } };
+    box.addEventListener('keydown', (e) => { if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') { dAt = clamp(dAt + (e.key === 'ArrowRight' ? 1 : -1), 1, N); onda(dAt - 1); mostra(dAt); } });
+    box.addEventListener('blur', () => { molas.forEach((m) => m.para(0)); mostra(HOJE); });
+  } });
+
+// ---------- 7. anel da liberdade com botão giratório ----------
+D({ g: 'barras', t: 'Anel que você gira (Liberdade, Saúde, Virada)', rec: false,
+  html: `<div class="an-w"><svg class="ch an noscroll" viewBox="0 0 200 200"><circle cx="100" cy="100" r="78" class="an-bg"/><circle cx="100" cy="100" r="78" class="an-fan" pathLength="100"/><circle cx="100" cy="100" r="78" class="an-at" pathLength="100"/><g class="an-k"><circle r="15"/><path d="M-5-3h10M-5 3h10" /></g>
+  <text x="100" y="86" text-anchor="middle" class="an-s">Liberdade em</text><text x="100" y="118" text-anchor="middle" class="an-a">2047</text><text x="100" y="140" text-anchor="middle" class="an-s an-p"></text></svg></div>
+  <div class="cap"></div>`,
+  como: '<b>Gire a bolinha</b> em volta do anel para escolher o aporte extra por mês. A parte clara mostra onde você estaria em 10 anos; o ano no meio rola junto. Fechando o anel, ele brilha.',
+  por: 'O mesmo anel serve na Virada (um pedaço por passo) e na Saúde (um pedaço por checagem).',
+  init(r) {
+    const svg = $('svg', r), fan = $('.an-fan', r), k = $('.an-k', r), at = $('.an-at', r), ano = $('.an-a', r), pp = $('.an-p', r), cap = $('.cap', r), ATUAL = 14;
+    at.style.strokeDasharray = `${ATUAL} 100`;
+    let ext = 0, cheio = false;
+    const ar = new Mola(0, { k: 160, c: 18, eps: 0.05, on: (q) => {
+      const p = Math.min(100, ATUAL + 18 + q * 0.04);
+      fan.style.strokeDasharray = `${p} 100`;
+      const ang = (q / 2000) * 330 - 90, rad = ang * Math.PI / 180; k.setAttribute('transform', `translate(${100 + 78 * Math.cos(rad)},${100 + 78 * Math.sin(rad)})`);
+    } }).por(0);
+    const anoDe = (e) => Math.round(2047 - e / 2000 * 10.5);
+    const set = (e) => { ext = e; ar.para(e); const a = anoDe(e), p = Math.min(100, ATUAL + 18 + e * 0.04); ano.textContent = a; pp.textContent = Math.round(p) + '% em 10 anos'; cap.innerHTML = `Com <b>${brl(e)}</b> a mais por mês, a liberdade chega em <b>${a}</b>.`;
+      if (p >= 100 && !cheio) { cheio = true; buzz([20, 30, 40]); svg.classList.remove('brilha'); void svg.getBoundingClientRect(); svg.classList.add('brilha'); } if (p < 100) cheio = false; };
+    set(0);
+    const ang = (p) => { const x = p.x / p.w * 200 - 100, y = p.y / p.h * 200 - 100; let a = Math.atan2(y, x) * 180 / Math.PI + 90; if (a < 0) a += 360; return a; };
+    arrasta(svg, { down: (p) => { this._a = ang(p); }, move: (p) => { const a = ang(p); if (a > 345 && this._a < 180) return; this._a = a; const e = Math.round(clamp(a / 330, 0, 1) * 2000 / 50) * 50; if (e !== ext) { set(e); if (e % 500 === 0) buzz(4); } } });
+  } });
+
+// ---------- dados do Ritmo (usados pelo Ritmo e pela Lupa) ----------
+const RIT = (() => {
+  const rn = semente(11), N = 31, HOJE = 15, META = 2400, g = [0];
+  for (let d = 1; d <= N; d++) { const q = rn(); g.push(q < 0.25 ? 0 : q < 0.85 ? Math.round(20 + rn() * 90) : Math.round(140 + rn() * 260)); }
+  const C = [0]; for (let d = 1; d <= N; d++) C.push(C[d - 1] + g[d]);
+  return { N, HOJE, META, g, C, X: (d) => 10 + (d - 1) / (N - 1) * 320, Y: (v) => 172 - v / 2900 * 152 };
+})();
+function ritmoBase(pai, id) {
+  const { N, HOJE, META, C, X, Y } = RIT, gr = S('g', { id }, pai);
+  for (let v = 0; v <= 2500; v += 500) { S('line', { x1: 10, x2: 330, y1: Y(v), y2: Y(v), class: 'gd' }, gr); S('text', { x: 330, y: Y(v) - 3, 'text-anchor': 'end', class: 'tk' }, gr).textContent = v ? nf0.format(v / 1000) + ' mil' : ''; }
+  S('line', { x1: X(1), y1: Y(0), x2: X(N), y2: Y(META), class: 'meta' }, gr);
+  S('text', { x: X(N) - 2, y: Y(META) - 6, 'text-anchor': 'end', class: 'tk' }, gr).textContent = 'linha do mês';
+  const rate = C[HOJE] / HOJE, fim = (d, k) => C[HOJE] + rate * (d - HOJE) * (1 + k * (d - HOJE) / 16);
+  let band = ''; for (let d = HOJE; d <= N; d++) band += (d === HOJE ? 'M' : 'L') + X(d) + ' ' + Y(fim(d, 0.18));
+  for (let d = N; d >= HOJE; d--) band += 'L' + X(d) + ' ' + Y(fim(d, -0.16));
+  S('path', { d: band + 'Z', class: 'banda' }, gr);
+  let pr = ''; for (let d = HOJE; d <= N; d++) pr += (d === HOJE ? 'M' : 'L') + X(d) + ' ' + Y(fim(d, 0));
+  S('path', { d: pr, class: 'proj' }, gr);
+  let re = 'M' + X(1) + ' ' + Y(0); for (let d = 1; d <= HOJE; d++) re += 'L' + X(d) + ' ' + Y(C[d]);
+  S('path', { d: re, class: 'real' }, gr);
+  for (let d = 1; d <= HOJE; d++) if (RIT.g[d] > 0) S('circle', { cx: X(d), cy: Y(C[d]), r: RIT.g[d] > 130 ? 2.6 : 1.4, class: 'pt' }, gr);
+  S('circle', { cx: X(HOJE), cy: Y(C[HOJE]), r: 5, class: 'hoje' }, gr);
+  for (const d of [1, 8, 15, 22, 29]) S('text', { x: X(d), y: 188, 'text-anchor': 'middle', class: 'tk' }, gr).textContent = d;
+  return gr;
+}
+let nSvg = 0;
+const linhaDia = (d) => d * RIT.META / RIT.N;
+
+// ---------- 8. Ritmo: etiqueta pendurada que balança ----------
+D({ g: 'linhas', t: 'Ritmo com etiqueta pendurada', rec: true,
+  html: '<svg class="ch pany rt" viewBox="0 0 340 196"></svg><div class="cap">Passe o dedo pelo gráfico.</div>',
+  como: '<b>Passe o dedo</b> pelo Ritmo: a etiqueta fica pendurada num fio e balança com a velocidade do dedo. Perto de um dia com gasto grande ela gruda nele, com uma vibração curta.',
+  por: 'Ler o gráfico vira brincadeira, e os dias que pesaram ficam fáceis de achar.',
+  init(r) {
+    const svg = $('svg', r), id = 'rb' + (++nSvg), cap = $('.cap', r);
+    ritmoBase(svg, id);
+    const cur = S('g', { class: 'cur', opacity: 0 }, svg), ln = S('line', { y1: 8, y2: 172, class: 'cl' }, cur), dot = S('circle', { r: 4.5, class: 'cd' }, cur);
+    const tag = S('g', {}, cur), fio = S('line', { x1: 0, y1: 0, x2: 0, y2: 30, class: 'fio' }, tag), bx = S('rect', { x: -58, y: 30, width: 116, height: 38, rx: 9, class: 'tg' }, tag);
+    const t1 = S('text', { x: 0, y: 46, 'text-anchor': 'middle', class: 'tg1' }, tag), t2 = S('text', { x: 0, y: 61, 'text-anchor': 'middle', class: 'tg2' }, tag);
+    void fio; void bx;
+    let alvo = RIT.HOJE, x = RIT.X(RIT.HOJE), vx = 0, th = 0, w = 0, dSnap = 0, ativo = false;
+    const GR = RIT.g.map((v, i) => (v > 130 && i <= RIT.HOJE ? i : 0)).filter(Boolean);
+    const dia = () => clamp(Math.round((x - 10) / 320 * 30) + 1, 1, RIT.HOJE);
+    const escreve = (d) => { const v = RIT.C[d], dif = v - linhaDia(d); t1.textContent = `Dia ${d} · ${brl(v)}`; t2.textContent = (dif >= 0 ? '+' : '−') + brl(Math.abs(dif)).replace('−', '') + (dif >= 0 ? ' acima da linha' : ' abaixo da linha'); t2.setAttribute('class', 'tg2 ' + (dif >= 0 ? 'ru' : 'bo')); };
+    const tick = (dt) => {
+      const xa = x, va = vx; x += (RIT.X(alvo) - x) * Math.min(1, dt * 22); vx = (x - xa) / dt; const ax = (vx - va) / dt;
+      const L = 34; w += (-(1800 / L) * Math.sin(th) - 3.2 * w - (clamp(ax, -9000, 9000) / L) * Math.cos(th) * 0.9) * dt; th += w * dt; th = clamp(th, -1.1, 1.1);
+      const d = dia(); ln.setAttribute('x1', x); ln.setAttribute('x2', x); dot.setAttribute('cx', x); dot.setAttribute('cy', RIT.Y(RIT.C[d]));
+      const tx = clamp(x, 62, 278); tag.setAttribute('transform', `translate(${tx},6) rotate(${th * 57.3})`); escreve(d);
+      return !ativo && Math.abs(th) < 0.003 && Math.abs(w) < 0.01 && Math.abs(x - RIT.X(alvo)) < 0.2;
+    };
+    const ir = (p) => { let f = clamp((p.x / p.w * 340 - 10) / 320 * 30 + 1, 1, RIT.HOJE); const s = GR.find((g) => Math.abs(g - f) < 0.45); if (s) { f = s; if (s !== dSnap) { dSnap = s; buzz(5); } } else dSnap = 0; alvo = Math.round(f); cap.innerHTML = `Gasto no dia <b>${alvo}</b>: ${brl(RIT.g[alvo])}`; };
+    if (calmo()) { cur.setAttribute('opacity', 1); tick(0.016); }
+    arrasta(svg, { down: (p) => { ativo = true; cur.setAttribute('opacity', 1); ir(p); if (!calmo()) anima(tick); else tick(1); }, move: (p) => { ir(p); if (calmo()) { x = RIT.X(alvo); tick(1); } }, up: () => { ativo = false; } });
+  } });
+
+// ---------- 9. Lupa do Ritmo ----------
+D({ g: 'linhas', t: 'Lupa que segue o dedo', rec: false,
+  html: '<svg class="ch noscroll lp" viewBox="0 0 340 196"></svg><div class="cap">Segure no gráfico.</div>',
+  como: '<b>Segure</b> em qualquer ponto do Ritmo: uma lente cresce e acompanha o dedo, aumentando os dias perto dele. Solte e ela encolhe.',
+  por: 'A lupa de hoje só abre no ponto de hoje; assim ela serve para qualquer pedaço do mês.',
+  init(r) {
+    const svg = $('svg', r), id = 'rb' + (++nSvg), cap = $('.cap', r), cid = 'cl' + nSvg;
+    ritmoBase(svg, id);
+    const defs = S('defs', {}, svg), cp = S('clipPath', { id: cid }, defs), cc = S('circle', { r: 0 }, cp);
+    const lente = S('g', { 'clip-path': `url(#${cid})` }, svg); S('rect', { x: -40, y: -40, width: 420, height: 280, class: 'lfundo' }, lente);
+    const us = S('use', { href: '#' + id }, lente), aro = S('circle', { r: 0, class: 'aro' }, svg), rot = S('text', { 'text-anchor': 'middle', class: 'tg2', opacity: 0 }, svg);
+    let lx = 170, ly = 100, tx = 170, ty = 100, timer = 0, aberta = false;
+    const raio = new Mola(0, { k: 220, c: 17, eps: 0.1, on: (R) => { cc.setAttribute('r', R); aro.setAttribute('r', R); rot.setAttribute('opacity', R > 30 ? 1 : 0); } });
+    const segue = (dt) => { const k = calmo() ? 1 : Math.min(1, dt * 14); lx += (tx - lx) * k; ly += (ty - ly) * k; const Z = 2.6;
+      cc.setAttribute('cx', lx); cc.setAttribute('cy', ly); aro.setAttribute('cx', lx); aro.setAttribute('cy', ly);
+      us.setAttribute('transform', `translate(${lx},${ly}) scale(${Z}) translate(${-lx},${-ly})`);
+      const d0 = clamp(Math.round((lx - 10) / 320 * 30 + 1), 1, 31); rot.setAttribute('x', lx); rot.setAttribute('y', ly + 70 > 192 ? ly - 66 : ly + 72); rot.textContent = `dias ${Math.max(1, d0 - 3)} a ${Math.min(31, d0 + 3)}`;
+      return !aberta && raio.x < 0.5; };
+    arrasta(svg, {
+      down: (p) => { tx = lx = p.x / p.w * 340; ty = ly = p.y / p.h * 196; clearTimeout(timer); timer = setTimeout(() => { aberta = true; buzz(8); raio.para(58); anima(segue); cap.textContent = 'Arraste para mover a lente.'; }, calmo() ? 0 : 220); },
+      move: (p) => { tx = p.x / p.w * 340; ty = clamp(p.y / p.h * 196, 20, 176); if (calmo() && aberta) segue(1); },
+      up: () => { clearTimeout(timer); aberta = false; raio.para(0); cap.textContent = 'Segure no gráfico.'; },
+    });
+  } });
+
+// ---------- 10. Patrimônio: puxar a curva ----------
+D({ g: 'linhas', t: 'Puxar a ponta da curva (Projeção, Patrimônio, Liberdade)', rec: false,
+  html: '<svg class="ch noscroll cv" viewBox="0 0 340 200"></svg><div class="cap"></div>',
+  como: '<b>Arraste a bolinha da ponta</b> para cima ou para baixo: a curva segue como uma corda, a ponta primeiro. Quando passa da meta, uma bandeira cai no ano em que chega.',
+  por: 'Responde "quanto preciso guardar" puxando o resultado, em vez de testar números num formulário.',
+  init(r) {
+    const svg = $('svg', r), cap = $('.cap', r), N = 15, i0 = 60000, j = 0.06, META = 1200000, MX = 2000000;
+    const X = (i) => 14 + i / (N - 1) * 300, Y = (v) => 178 - clamp(v, 0, MX) / MX * 160;
+    const P = (a, i) => i0 * (1 + j) ** i + a * 12 * (((1 + j) ** i - 1) / j);
+    for (const v of [0, 500000, 1000000, 1500000]) S('text', { x: 14, y: Y(v) - 3, class: 'tk' }, svg).textContent = v ? nf0.format(v / 1000) + ' mil' : '';
+    S('line', { x1: 14, x2: 330, y1: Y(META), y2: Y(META), class: 'meta' }, svg); S('text', { x: 330, y: Y(META) - 5, 'text-anchor': 'end', class: 'tk' }, svg).textContent = 'meta: viver de renda';
+    for (const i of [0, 4, 9, 14]) S('text', { x: X(i), y: 195, 'text-anchor': 'middle', class: 'tk' }, svg).textContent = 2026 + i;
+    const area = S('path', { class: 'cv-a' }, svg), ln = S('path', { class: 'cv-l' }, svg);
+    const fl = S('g', { class: 'flag', opacity: 0 }, svg); S('line', { x1: 0, y1: 0, x2: 0, y2: -34, class: 'cl' }, fl); S('path', { d: 'M0-34h22l-5 6 5 6H0z', class: 'fl' }, fl); const flt = S('text', { x: 4, y: -40, class: 'tg1' }, fl);
+    const kn = S('circle', { r: 11, class: 'kn' }, svg);
+    let a = 1200, y = [], vy = [], ano = 0, fy = 0, fv = 0;
+    const alvo = (i) => Y(P(a, i));
+    for (let i = 0; i < N; i++) { y.push(alvo(i)); vy.push(0); }
+    const desenha = () => { let d = ''; for (let i = 0; i < N; i++) d += (i ? 'L' : 'M') + X(i) + ' ' + y[i]; ln.setAttribute('d', d); area.setAttribute('d', d + `L${X(N - 1)} 178L${X(0)} 178Z`); kn.setAttribute('cx', X(N - 1)); kn.setAttribute('cy', y[N - 1]); fl.setAttribute('transform', `translate(${X(ano)},${Y(META) + fy})`); };
+    const tick = (dt) => { let mov = 0; for (let i = 0; i < N; i++) { const k = 30 + i * i * 2.2, f = -k * (y[i] - alvo(i)) - 9 * vy[i]; vy[i] += f * dt; y[i] += vy[i] * dt; mov += Math.abs(vy[i]) + Math.abs(y[i] - alvo(i)); }
+      fv += (2600 * dt); fy += fv * dt; if (fy > 0) { fy = 0; fv = -fv * 0.35; if (Math.abs(fv) < 40) fv = 0; } mov += Math.abs(fv);
+      desenha(); return mov < 0.4; };
+    const texto = () => { const i = [...Array(N).keys()].find((k) => P(a, k) >= META); cap.innerHTML = `Guardando <b>${brl(a)}</b> por mês: ` + (i !== undefined ? `chega na meta em <b>${2026 + i}</b>.` : 'não chega na meta até 2040.');
+      if (i !== undefined && i !== ano) { ano = i; flt.textContent = 2026 + i; fl.setAttribute('opacity', 1); fy = calmo() ? 0 : -90; fv = 0; buzz(10); } if (i === undefined) fl.setAttribute('opacity', 0); };
+    texto(); desenha();
+    arrasta(svg, { down: (p) => (Math.abs(p.x / p.w * 340 - X(N - 1)) < 60 ? undefined : false), move: (p) => { const v = (178 - clamp(p.y / p.h * 200, 18, 178)) / 160 * MX; a = clamp(Math.round((v - i0 * (1 + j) ** (N - 1)) / (12 * (((1 + j) ** (N - 1) - 1) / j)) / 50) * 50, 0, 8000); texto(); if (calmo()) { for (let i = 0; i < N; i++) y[i] = alvo(i); desenha(); } else anima(tick); } });
+  } });
+
+// ---------- 11. Previsão: como foi mudando (casca de cebola) ----------
+D({ g: 'linhas', t: 'Previsão com rastro (Como a previsão foi mudando)', rec: false,
+  html: `<svg class="ch pv" viewBox="0 0 340 196"></svg>
+  <div class="pv-s pany" tabindex="0" role="slider" aria-label="Dia da previsão"><div class="trk"><i></i></div><b></b></div>
+  <div class="lbl" style="margin-top:4px"><span class="sub">previsão feita no dia</span><button class="chip pv-play">${ic('pendente', 'ic', 2)} Rodar o mês</button></div><div class="cap"></div>`,
+  como: '<b>Arraste a régua</b> para escolher o dia em que a previsão foi feita. As previsões anteriores ficam como fantasmas e os pontos na direita mostram o fim do mês previsto em cada dia. <b>Rodar o mês</b> passa tudo sozinho.',
+  por: 'Junta Previsão e "Como a previsão foi mudando" num gráfico só, que dá para assistir.',
+  init(r) {
+    const { N, HOJE, C, X, Y } = RIT, svg = $('svg', r), cap = $('.cap', r), s = $('.pv-s', r);
+    for (let v = 0; v <= 2500; v += 500) S('line', { x1: 10, x2: 330, y1: Y(v), y2: Y(v), class: 'gd' }, svg);
+    S('line', { x1: X(1), y1: Y(0), x2: X(N), y2: Y(RIT.META), class: 'meta' }, svg);
+    const fant = [3, 2, 1].map((k) => S('path', { class: 'fant', opacity: [0.12, 0.22, 0.36][k - 1] }, svg)), banda = S('path', { class: 'banda' }, svg), pr = S('path', { class: 'proj' }, svg), re = S('path', { class: 'real' }, svg), rastro = S('path', { class: 'rastro' }, svg), pontos = S('g', {}, svg), hd = S('circle', { r: 5, class: 'hoje' }, svg);
+    const fim = (d, t, k) => C[d] + (C[d] / d * 0.55 + 75 * 0.45) * (t - d) * (1 + k * (t - d) / 18 * (1 - d / 45));
+    const Cf = (d) => { const a = Math.floor(d), b = Math.min(N, a + 1), f = d - a; return lerp(C[a], C[b], f); };
+    const fimI = (d, t, k) => { const a = Math.max(1, Math.floor(d)), b = Math.min(HOJE, a + 1), f = d - a; return lerp(fim(a, t, k), fim(b, t, k), f); };
+    const linha = (d0, k) => { let p = ''; for (let t = Math.ceil(d0); t <= N; t++) p += (p ? 'L' : 'M') + X(t) + ' ' + Y(fimI(d0, t, k)); return 'M' + X(d0) + ' ' + Y(Cf(d0)) + p.replace(/^M/, 'L'); };
+    for (let d = 1; d <= HOJE; d++) S('circle', { cx: 334, cy: Y(fim(d, N, 0)), r: 2.2, class: 'pt', opacity: 0 }, pontos);
+    const pts = $$('circle', pontos);
+    const set = (d) => {
+      let rr = 'M' + X(1) + ' ' + Y(0); for (let t = 1; t <= Math.floor(d); t++) rr += 'L' + X(t) + ' ' + Y(C[t]); rr += 'L' + X(d) + ' ' + Y(Cf(d)); re.setAttribute('d', rr);
+      pr.setAttribute('d', linha(d, 0)); banda.setAttribute('d', linha(d, 0.22) + linha(d, -0.2).replace(/^M[^L]*/, '').split('L').filter(Boolean).reverse().map((q) => 'L' + q).join('') + 'Z');
+      fant.forEach((f, i) => { const dd = d - (3 - i) * 3; f.setAttribute('d', dd >= 1 ? linha(dd, 0) : ''); });
+      hd.setAttribute('cx', X(d)); hd.setAttribute('cy', Y(Cf(d)));
+      let tr = ''; pts.forEach((p, i) => { const on = i + 1 <= d; p.setAttribute('opacity', on ? 1 : 0); if (on) tr += (tr ? 'L' : 'M') + '334 ' + Y(fim(i + 1, N, 0)); }); rastro.setAttribute('d', tr);
+      s.querySelector('i').style.width = (d - 1) / (HOJE - 1) * 100 + '%'; s.querySelector('b').style.left = (d - 1) / (HOJE - 1) * 100 + '%'; s.querySelector('b').textContent = Math.round(d);
+      const e1 = fim(1, N, 0), eD = fimI(d, N, 0); cap.innerHTML = `No dia ${Math.round(d)}, o fim do mês previsto era <b>${brl(eD)}</b> (${eD >= e1 ? '+' : '−'}${brl(Math.abs(eD - e1)).replace('−', '')} desde o dia 1).`;
+    };
+    const m = new Mola(HOJE, { k: 90, c: 15, eps: 0.01, on: set }).por(HOJE);
+    const dia = (p) => 1 + clamp(p.x / p.w, 0, 1) * (HOJE - 1);
+    arrasta(s, { down: (p) => m.para(dia(p)), move: (p) => { const d = dia(p); if (Math.round(d) !== Math.round(m.t)) buzz(3); m.para(d); } });
+    s.addEventListener('keydown', (e) => { if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') m.para(clamp(Math.round(m.t) + (e.key === 'ArrowRight' ? 1 : -1), 1, HOJE)); });
+    $('.pv-play', r).onclick = () => { if (calmo()) { m.por(HOJE); return; } let t = 0; m.por(1); anima((dt) => { t += dt; m.por(1 + Math.min(1, t / 3.2) * (HOJE - 1)); return t >= 3.2; }); };
+  } });
+
+// ---------- 12. Monte Carlo: chuva de cenários ----------
+D({ g: 'linhas', t: 'Leque de cenários que cai como chuva (Monte Carlo)', rec: true,
+  html: '<canvas class="mc" height="210"></canvas><div class="lbl" style="margin-top:8px"><span class="cap mc-c" style="margin:0"></span><button class="btn mc-b">Rodar 160 cenários</button></div>',
+  como: '<b>Toque em Rodar</b>: os cenários saem de hoje um a um, como riscos de chuva, e depois se juntam no leque de 80% com a linha do meio. O contador mostra quantos terminam no azul.',
+  por: 'Um leque parado é abstrato; ver os caminhos nascendo mostra que é sorteio e que o risco é real.',
+  init(r, ph) {
+    const cv = $('canvas', r), g = cv.getContext('2d'), cnt = $('.mc-c', r), M = 12, NP = 160;
+    let W = 340, H = 210, dpr = 1, paths = [], t = 0, rod = false;
+    const tam = () => { const b = cv.getBoundingClientRect(); dpr = Math.min(2, devicePixelRatio || 1); W = b.width || 340; cv.width = W * dpr; cv.height = H * dpr; };
+    const gera = () => { const rn = semente((Math.random() * 1e9) | 0), gs = () => { let s = 0; for (let i = 0; i < 6; i++) s += rn(); return s - 3; }; paths = Array.from({ length: NP }, () => { const p = [2500]; for (let m = 1; m <= M; m++) p.push(p[m - 1] + 220 + gs() * 1050); return p; }); };
+    const X = (m) => 12 + m / M * (W - 24), Y = (v) => H - 22 - (v + 9000) / 24000 * (H - 40);
+    const pct = (arr, q) => { const s = [...arr].sort((a, b) => a - b); return s[Math.floor(q * (s.length - 1))]; };
+    const desenha = () => {
+      g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, W, H);
+      const ac = cor('--ac'), ru = cor('--ruim'), sub = cor('--sub');
+      g.strokeStyle = sub; g.globalAlpha = 0.5; g.setLineDash([3, 4]); g.beginPath(); g.moveTo(12, Y(0)); g.lineTo(W - 12, Y(0)); g.stroke(); g.setLineDash([]); g.globalAlpha = 1;
+      g.fillStyle = sub; g.font = '600 11px Manrope,sans-serif'; g.fillText('zero', 14, Y(0) - 4); g.fillText('hoje', 12, H - 6); g.textAlign = 'right'; g.fillText('dez 2027', W - 12, H - 6); g.textAlign = 'left';
+      const T1 = NP * 0.011 + 0.55, fase2 = clamp((t - T1 - 0.2) / 0.9, 0, 1);
+      if (fase2 > 0) {
+        const qs = [[0.1, 0.9, 0.14], [0.25, 0.75, 0.2]];
+        for (const [a, b, al] of qs) { g.globalAlpha = al * fase2; g.fillStyle = ac; g.beginPath(); for (let m = 0; m <= M; m++) g.lineTo(X(m), Y(pct(paths.map((p) => p[m]), b))); for (let m = M; m >= 0; m--) g.lineTo(X(m), Y(pct(paths.map((p) => p[m]), a))); g.fill(); }
+        g.globalAlpha = fase2; g.strokeStyle = ac; g.lineWidth = 2.5; g.beginPath(); for (let m = 0; m <= M; m++) g.lineTo(X(m), Y(pct(paths.map((p) => p[m]), 0.5))); g.stroke();
+      }
+      g.lineWidth = 1;
+      paths.forEach((p, i) => {
+        const k = clamp((t - i * 0.011) / 0.55, 0, 1); if (k <= 0) return;
+        const fimV = p[M], cr = fimV < 0 ? ru : ac, mm = k * M;
+        g.globalAlpha = (0.32 - fase2 * 0.26); g.strokeStyle = cr; g.beginPath(); g.moveTo(X(0), Y(p[0]));
+        for (let m = 1; m <= Math.floor(mm); m++) g.lineTo(X(m), Y(p[m]));
+        const fr = mm - Math.floor(mm), m0 = Math.floor(mm); if (m0 < M) g.lineTo(X(m0 + fr), Y(lerp(p[m0], p[m0 + 1], fr)));
+        g.stroke();
+        if (k < 1) { g.globalAlpha = 0.9; g.fillStyle = cr; g.beginPath(); g.arc(X(m0 + (m0 < M ? fr : 0)), Y(m0 < M ? lerp(p[m0], p[m0 + 1], fr) : p[M]), 2, 0, 7); g.fill(); }
+      });
+      g.globalAlpha = 1;
+      const feitos = paths.filter((p, i) => t - i * 0.011 >= 0.55), az = feitos.filter((p) => p[M] >= 0).length;
+      cnt.innerHTML = feitos.length ? `<b>${az} de ${feitos.length}</b> terminam no azul` : 'Toque para sortear 12 meses';
+    };
+    tam(); gera(); t = 99; desenha();
+    $('.mc-b', r).onclick = () => { tam(); gera(); buzz(6); if (calmo()) { t = 99; desenha(); return; } t = 0; if (!rod) { rod = true; anima((dt) => { t += dt; desenha(); if (t > NP * 0.011 + 1.8) { rod = false; return true; } return false; }); } };
+    new ResizeObserver(() => { tam(); desenha(); }).observe(cv);
+    void ph;
+  } });
+
+// ---------- 13. Mês a mês: barras que se inclinam para o dedo ----------
+D({ g: 'colunas', t: 'Barras que se inclinam para o dedo (Mês a mês, Gastos por dia, Tendência)', rec: false,
+  html: '<svg class="ch pany mm" viewBox="0 0 340 200"></svg><div class="cap">Passe o dedo nas barras. Segure numa para fixar e comparar.</div>',
+  como: '<b>Passe o dedo</b>: a barra embaixo dele sobe e as vizinhas se inclinam como grama. <b>Segure</b> numa barra para fixar; as outras passam a mostrar a diferença para ela.',
+  por: 'Comparar dois meses deixa de exigir conta de cabeça.',
+  init(r) {
+    const svg = $('svg', r), cap = $('.cap', r), M = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'], rn = semente(5);
+    const V = M.map((_, i) => Math.round(3600 + rn() * 2200 + (i === 8 ? 900 : 0))), REN = 5400, X = (i) => 14 + i * 26.6, B = 176, Y = (v) => B - v / 7000 * 150;
+    S('line', { x1: 8, x2: 334, y1: Y(REN), y2: Y(REN), class: 'meta' }, svg); S('text', { x: 334, y: Y(REN) - 5, 'text-anchor': 'end', class: 'tk' }, svg).textContent = 'renda';
+    const bars = V.map((v, i) => { const gq = S('g', {}, svg); S('rect', { x: X(i), y: Y(v), width: 19, height: B - Y(v), rx: 4, class: v > REN ? 'bar ruim' : 'bar' }, gq); S('text', { x: X(i) + 9.5, y: 192, 'text-anchor': 'middle', class: 'tk' }, svg).textContent = M[i]; return gq; });
+    const lab = S('text', { 'text-anchor': 'middle', class: 'tg1', opacity: 0 }, svg);
+    const st = V.map((_, i) => ({ s: new Mola(0, { k: 240, c: 15, eps: 0.002, on: () => upd(i) }), a: new Mola(0, { k: 200, c: 14, eps: 0.05, on: () => upd(i) }) }));
+    function upd(i) { const cx = X(i) + 9.5, s = st[i].s.x, a = st[i].a.x; bars[i].setAttribute('transform', `translate(${cx},${B}) skewX(${a}) scale(${1 + s * 0.06},${1 + s * 0.12}) translate(${-cx},${-B})`); }
+    let fixo = -1, tmr = 0, p0 = null, at = -1;
+    const mostra = (i) => { const v = V[i]; lab.setAttribute('x', clamp(X(i) + 9.5, 40, 300)); lab.setAttribute('y', Y(v) * 1 - 12 - 18); lab.setAttribute('opacity', 1);
+      if (fixo >= 0 && fixo !== i) { const d = v - V[fixo]; lab.textContent = `${M[i]}: ${d >= 0 ? '+' : '−'}${brl(Math.abs(d)).replace('−', '')} vs ${M[fixo]}`; } else lab.textContent = `${M[i]}: ${brl(v)}`; };
+    const ir = (p) => { const fx = clamp((p.x / p.w * 340 - 14) / 26.6 - 0.35, 0, 11), i = Math.round(fx); st.forEach((q, k) => { const gq = Math.exp(-((k - fx) ** 2) / 1.4); q.s.para(gq); q.a.para(clamp((fx - k) * 7, -10, 10) * gq * (k === i ? 0 : 1)); }); if (i !== at) { at = i; buzz(2); } mostra(i); return i; };
+    arrasta(svg, {
+      down: (p) => { p0 = p; const i = ir(p); clearTimeout(tmr); tmr = setTimeout(() => { fixo = fixo === i ? -1 : i; bars.forEach((b, k) => b.classList.toggle('fixo', k === fixo)); buzz(14); cap.innerHTML = fixo >= 0 ? `<b>${M[fixo]}</b> fixado. Passe o dedo nos outros meses.` : 'Passe o dedo nas barras. Segure numa para fixar e comparar.'; mostra(i); }, 450); },
+      move: (p) => { if (p0 && Math.hypot(p.x - p0.x, p.y - p0.y) > 8) clearTimeout(tmr); ir(p); },
+      up: () => { clearTimeout(tmr); st.forEach((q) => { q.s.para(0); q.a.para(0); }); lab.setAttribute('opacity', 0); at = -1; },
+    });
+  } });
+
+// ---------- 14. Cascata: blocos que caem ----------
+D({ g: 'colunas', t: 'Cascata de blocos que caem', rec: true,
+  html: '<svg class="ch cs" viewBox="0 0 340 214"></svg><div class="acts"><button class="btn cs-b">Montar o mês</button><span class="cap cs-c" style="align-self:center;margin:0"></span></div>',
+  como: '<b>Toque em Montar</b>: cada bloco cai do alto e quica até o lugar. <b>Toque num bloco de gasto</b> para tirá-lo do mês: ele despenca, os seguintes se reacomodam e a sobra cresce. Toque de novo para devolver.',
+  por: 'Responde "e se eu não tivesse esse gasto" com as mãos, que é o uso natural de uma cascata.',
+  init(r) {
+    const svg = $('svg', r), cap = $('.cs-c', r), B = 182, sc = 150 / 5600, W = 38;
+    const IT = [['Renda', 5400, 'bom'], ['Fixos', -1850, 'c4'], ['Parcelas', -420, 'c2'], ['Assinat.', -190, 'c7'], ['Caixinhas', -900, 'c3'], ['Consumo', -1650, 'c1'], ['Sobra', 0, 'ac']];
+    const X = (i) => 10 + i * 46.5;
+    const bl = IT.map(([n, v, c], i) => { const gq = S('g', { class: 'cs-g' + (v < 0 ? ' cs-n' : '') }, svg), rc = S('rect', { x: X(i), width: W, rx: 5, class: 'cs-r', style: `fill:var(--${c === 'ac' ? 'ac' : c === 'bom' ? 'bom' : c})` }, gq), tx = S('text', { x: X(i) + W / 2, 'text-anchor': 'middle', class: 'tk cs-v' }, gq);
+      S('text', { x: X(i) + W / 2, y: 206, 'text-anchor': 'middle', class: 'tk' }, svg).textContent = n; return { gq, rc, tx, v, fora: false, y: -200, vy: 0, h: Math.abs(v) * sc, modo: 'cai', rot: 0, at: 0 }; });
+    S('line', { x1: 4, x2: 336, y1: B, y2: B, class: 'gd' }, svg);
+    const lay = () => { let tot = 0; bl.forEach((b, i) => { if (i === 0) { b.tg = B - b.v * sc; tot = b.v; } else if (i < 6) { b.tg = B - tot * sc; if (!b.fora) tot += b.v; } else { b.v = tot; b.h = Math.max(2, tot * sc); b.tg = B - b.h; } }); return tot; };
+    const pinta = () => bl.forEach((b, i) => { b.rc.setAttribute('y', b.y); b.rc.setAttribute('height', b.h); b.gq.setAttribute('transform', b.rot ? `rotate(${b.rot} ${X(i) + W / 2} ${b.y + b.h / 2})` : ''); b.tx.setAttribute('y', i === 0 || i === 6 ? b.y - 5 : b.y + b.h + 12); b.tx.textContent = (b.v > 0 && i !== 6 ? '+' : '') + nf0.format(b.v); b.gq.style.opacity = b.fora && b.y > 260 ? 0 : 1; });
+    let hm = null;
+    const tick = (dt) => { let mov = false; bl.forEach((b, i) => {
+      if (b.at > 0) { b.at -= dt; mov = true; return; }
+      if (b.modo === 'cai') { b.vy += 2600 * dt; b.y += b.vy * dt; if (b.y >= b.tg) { b.y = b.tg; b.vy = -b.vy * 0.34; if (Math.abs(b.vy) < 70) { b.vy = 0; b.modo = 'ok'; } else buzz(2); } mov = true; }
+      else if (b.modo === 'fora') { b.vy += 2600 * dt; b.y += b.vy * dt; b.rot += 120 * dt * (i % 2 ? 1 : -1); if (b.y < 300) mov = true; }
+      else { const f = -260 * (b.y - b.tg) - 20 * b.vy; b.vy += f * dt; b.y += b.vy * dt; if (Math.abs(b.y - b.tg) > 0.1 || Math.abs(b.vy) > 1) mov = true; else { b.y = b.tg; b.vy = 0; } }
+      if (i === 6) { const f = -200 * (b.h - hm.t) - 18 * hm.v; hm.v += f * dt; b.h += hm.v * dt; if (Math.abs(b.h - hm.t) > 0.1) mov = true; }
+    }); pinta(); return !mov; };
+    const texto = (tot) => { cap.innerHTML = `Sobra <b class="${tot >= 0 ? 'bo' : 'ru'}">${brl(tot)}</b>${bl.some((b) => b.fora) ? ' sem os blocos tirados' : ''}`; };
+    const montar = () => { bl.forEach((b, i) => { b.fora = false; b.rot = 0; b.modo = 'cai'; b.vy = 0; b.y = -60 - i * 20; b.at = i * 0.12; }); const tot = lay(); hm = { t: Math.max(2, tot * sc), v: 0 }; bl[6].h = hm.t; texto(tot); if (calmo()) { bl.forEach((b) => { b.y = b.tg; b.modo = 'ok'; b.at = 0; }); pinta(); } else anima(tick); };
+    montar();
+    bl.forEach((b, i) => { if (i === 0 || i === 6) return; b.gq.addEventListener('click', () => { b.fora = !b.fora; buzz(10);
+      if (b.fora) { b.modo = 'fora'; b.vy = -260; } else { b.modo = 'cai'; b.y = -80; b.vy = 0; b.rot = 0; }
+      const tot = lay(); hm.t = Math.max(2, tot * sc); bl.forEach((q, k) => { if (k > i && k < 6 && !q.fora && q.modo === 'ok') q.modo = 'mola'; if (k === 6) q.modo = 'mola'; }); texto(tot);
+      if (calmo()) { bl.forEach((q) => { q.y = q.fora ? 400 : q.tg; q.modo = q.fora ? 'fora' : 'ok'; }); bl[6].h = hm.t; pinta(); } else anima(tick); }); });
+    $('.cs-b', r).onclick = montar;
+  } });
+
+// ---------- 15. Parcelas: antecipar e ver tudo voar para este mês ----------
+D({ g: 'colunas', t: 'Parcelas que voam para este mês (Parcelas, Gastos programados)', rec: false,
+  html: `<div class="chips pa-ch"></div><svg class="ch pa" viewBox="0 0 340 196" style="margin-top:10px"></svg><div class="acts"><button class="btn pa-b" disabled>Antecipar</button><span class="cap pa-c" style="align-self:center;margin:0"></span></div>`,
+  como: '<b>Toque numa compra</b>: as parcelas dela acendem em onda pelos meses. <b>Antecipar</b> faz todas voarem e empilharem em dezembro, e os meses seguintes ficam mais leves.',
+  por: 'Mostra o efeito de antecipar em todos os meses de uma vez, antes de confirmar.',
+  init(r) {
+    const svg = $('svg', r), cap = $('.pa-c', r), bt = $('.pa-b', r), MS = ['dez', 'jan', 'fev', 'mar', 'abr', 'mai', 'jun'];
+    const CO = [['Notebook', 320, 6, '--c0'], ['Pneus', 210, 3, '--c1'], ['Curso', 150, 6, '--c2']], B = 172, sc = 150 / 2300, X = (m) => 14 + m * 46;
+    MS.forEach((m, i) => S('text', { x: X(i) + 17, y: 190, 'text-anchor': 'middle', class: 'tk' }, svg).textContent = m);
+    S('line', { x1: 8, x2: 334, y1: B, y2: B, class: 'gd' }, svg);
+    const seg = []; CO.forEach(([n, v, q, c], k) => { for (let m = 0; m < q; m++) { const rc = S('rect', { width: 34, height: v * sc - 1.5, rx: 3, style: `fill:var(${c})`, class: 'pa-r' }, svg); seg.push({ k, m, rc, x: new Mola(X(m), { k: 140, c: 15, eps: 0.1, on: (x) => rc.setAttribute('x', x) }), y: new Mola(0, { k: 140, c: 15, eps: 0.1, on: (y) => rc.setAttribute('y', y) }) }); } });
+    const tots = MS.map((_, i) => S('text', { x: X(i) + 17, 'text-anchor': 'middle', class: 'tk' }, svg));
+    let sel = -1; const ant = new Set();
+    const lay = (ini) => { const alt = MS.map(() => 0); seg.forEach((s, idx) => { const m = ant.has(s.k) ? 0 : s.m, h = CO[s.k][1] * sc; const y = B - alt[m] - h; alt[m] += h; const d = ini ? 0 : (ant.has(s.k) ? s.m * 90 : 0) + idx * 6; const go = () => { s.x.para(X(m)); s.y.para(y); }; if (ini) { s.x.por(X(m)); s.y.por(y); } else setTimeout(go, d); }); tots.forEach((t, i) => { const v = alt[i] / sc; t.setAttribute('y', B - alt[i] - 5); t.textContent = v > 1 ? nf0.format(v) : ''; }); };
+    lay(true);
+    const ch = $('.pa-ch', r); ch.innerHTML = CO.map(([n, v, q], k) => `<button class="chip" data-k="${k}">${n} · ${q}× ${brl(v)}</button>`).join('');
+    const marca = () => { $$('.chip', ch).forEach((c) => c.classList.toggle('on', +c.dataset.k === sel)); seg.forEach((s) => { s.rc.style.opacity = sel < 0 || s.k === sel ? 1 : 0.25; }); bt.disabled = sel < 0; bt.textContent = sel >= 0 && ant.has(sel) ? 'Desfazer' : 'Antecipar' + (sel >= 0 ? ' ' + CO[sel][0] : ''); cap.innerHTML = sel >= 0 ? `Falta pagar <b>${brl(CO[sel][1] * CO[sel][2])}</b>` : ''; };
+    ch.addEventListener('click', (e) => { const b = e.target.closest('.chip'); if (!b) return; sel = sel === +b.dataset.k ? -1 : +b.dataset.k; marca(); if (sel >= 0 && !calmo()) seg.filter((s) => s.k === sel).forEach((s) => s.rc.animate([{ transform: 'scaleY(1)' }, { transform: 'scaleY(1.18)' }, { transform: 'scaleY(1)' }], { duration: 380, delay: s.m * 70, easing: 'ease-out' })); buzz(4); });
+    bt.onclick = () => { if (sel < 0) return; if (ant.has(sel)) ant.delete(sel); else ant.add(sel); buzz(12); lay(false); marca(); };
+    marca();
+  } });
+
+// ---------- 16. Tamanho dos gastos: bolinhas que caem nas faixas ----------
+D({ g: 'colunas', t: 'Bolinhas que caem nas faixas (Tamanho dos gastos, Estratificação)', rec: false,
+  html: '<canvas class="bl" height="240"></canvas><div class="chips" style="margin-top:10px"><button class="chip on" data-m="0">Por tamanho</button><button class="chip" data-m="1">Por grupo</button></div><div class="cap">Cada bolinha é um lançamento do mês; o tamanho é o valor.</div>',
+  como: '<b>Troque entre Por tamanho e Por grupo</b>: as bolinhas pulam, trocam de coluna e caem empilhando de verdade. <b>Toque numa bolinha</b> para ver o lançamento.',
+  por: 'Mostra de um jeito óbvio que poucos gastos grandes pesam mais que muitos pequenos.',
+  init(r, ph) {
+    const cv = $('canvas', r), g = cv.getContext('2d'), cap = $('.cap', r), rn = semente(21), H = 240;
+    const GR = ['Mercado', 'Delivery', 'Transp.', 'Lazer', 'Outros'], FX = [[0, 20], [20, 50], [50, 100], [100, 300], [300, 1e9]], FXN = ['até 20', '20–50', '50–100', '100–300', '300+'];
+    const L = Array.from({ length: 64 }, () => { const v = Math.round(Math.exp(1.6 + rn() * 4.2)); return { v, gr: (rn() * 5) | 0, x: 0, y: 0, vx: 0, vy: 0, r: 3 + Math.sqrt(v) * 0.62 }; });
+    let W = 340, dpr = 1, modo = 0, t = 0, sel = null;
+    const col = (b) => (modo ? b.gr : FX.findIndex(([a, z]) => b.v >= a && b.v < z));
+    const tam = () => { W = cv.getBoundingClientRect().width || 340; dpr = Math.min(2, devicePixelRatio || 1); cv.width = W * dpr; cv.height = H * dpr; };
+    const solta2 = () => { L.forEach((b, i) => { const c = col(b), cw = W / 5; b.x = c * cw + cw / 2 + (rn() - 0.5) * (cw - 2 * b.r); b.y = -20 - i * 9 - rn() * 30; b.vx = 0; b.vy = 0; }); t = 0; };
+    const desenha = () => {
+      g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, W, H); const cw = W / 5, sub = cor('--sub'), fio = cor('--txt');
+      g.globalAlpha = 0.12; g.fillStyle = fio; for (let c = 1; c < 5; c++) g.fillRect(c * cw - 0.5, 40, 1, H - 70); g.fillRect(0, H - 30, W, 1); g.globalAlpha = 1;
+      const cs = ['--c0', '--c1', '--c2', '--c3', '--c7'].map(cor);
+      L.forEach((b) => { g.fillStyle = cs[modo ? b.gr : col(b)]; g.globalAlpha = sel && sel !== b ? 0.35 : 0.9; g.beginPath(); g.arc(b.x, b.y, b.r, 0, 7); g.fill(); });
+      g.globalAlpha = 1; g.fillStyle = sub; g.font = '700 11px Manrope,sans-serif'; g.textAlign = 'center';
+      for (let c = 0; c < 5; c++) { const it = L.filter((b) => col(b) === c), s = it.reduce((a, b) => a + b.v, 0); g.fillStyle = sub; g.fillText(modo ? GR[c] : FXN[c], c * cw + cw / 2, H - 16); g.fillStyle = cor('--txt'); g.fillText(brl(s), c * cw + cw / 2, H - 3); }
+    };
+    const tick = (dt) => {
+      t += dt; const cw = W / 5, h = dt / 3;
+      for (let s = 0; s < 3; s++) {
+        L.forEach((b) => { b.vy += 1500 * h; b.vx *= 0.995; b.x += b.vx * h; b.y += b.vy * h; const c = col(b), lo = c * cw + b.r + 1, hi = (c + 1) * cw - b.r - 1;
+          if (b.y > 40) { if (b.x < lo) { b.x = lo; b.vx = Math.abs(b.vx) * 0.3; } if (b.x > hi) { b.x = hi; b.vx = -Math.abs(b.vx) * 0.3; } } else b.x += ((c * cw + cw / 2) - b.x) * 0.08;
+          if (b.y > H - 30 - b.r) { b.y = H - 30 - b.r; b.vy *= -0.2; b.vx *= 0.8; } });
+        for (let i = 0; i < L.length; i++) for (let j = i + 1; j < L.length; j++) { const a = L[i], b = L[j], dx = b.x - a.x, dy = b.y - a.y, d2 = dx * dx + dy * dy, rr = a.r + b.r; if (d2 < rr * rr && d2 > 0.01) { const d = Math.sqrt(d2), o = (rr - d) / 2, nx = dx / d, ny = dy / d; a.x -= nx * o; a.y -= ny * o; b.x += nx * o; b.y += ny * o; const rv = (b.vx - a.vx) * nx + (b.vy - a.vy) * ny; if (rv < 0) { const j2 = -rv * 0.6; a.vx -= j2 * nx; a.vy -= j2 * ny; b.vx += j2 * nx; b.vy += j2 * ny; } } }
+      }
+      desenha(); return t > 7 || !ph._vis;
+    };
+    const roda = () => { tam(); solta2(); if (calmo()) { t = 0; for (let i = 0; i < 400; i++) tick(1 / 60); desenha(); } else anima(tick); };
+    io.observe(ph); roda();
+    $$('.chip', r).forEach((c) => c.addEventListener('click', () => { modo = +c.dataset.m; $$('.chip', r).forEach((q) => q.classList.toggle('on', q === c)); buzz(6); if (calmo()) { roda(); return; } L.forEach((b) => { b.vy = -700 - Math.random() * 300; }); t = 0; anima(tick); }));
+    cv.addEventListener('click', (e) => { const b0 = cv.getBoundingClientRect(), x = e.clientX - b0.left, y = e.clientY - b0.top; sel = L.find((b) => Math.hypot(b.x - x, b.y - y) < b.r + 4) || null; cap.innerHTML = sel ? `<b>${GR[sel.gr]}</b> · ${brl(sel.v)}` : 'Cada bolinha é um lançamento do mês; o tamanho é o valor.'; desenha(); });
+    new ResizeObserver(() => { const w = W; tam(); if (Math.abs(w - W) > 2) solta2(); desenha(); }).observe(cv);
+  } });
+
+// ---------- 17. Mapa de calor: onda a partir do toque ----------
+D({ g: 'grades', t: 'Mapa de calor com onda (Mapa de calor, Calor do Hoje)', rec: false,
+  html: '<div class="hm" role="grid" aria-label="Gasto por dia nos últimos 6 meses"></div><div class="lbl" style="margin-top:8px"><span class="sub">dia 1</span><span class="sub">dia 31</span></div><div class="acts"><button class="btn sec hm-p">Rodar os meses</button></div><div class="cap">Toque num quadradinho.</div>',
+  como: '<b>Toque num dia</b>: uma onda sai dele e passa pelo mapa, como pedra na água, e o valor aparece. <b>Rodar os meses</b> acende os dias em ordem, para ver em que parte do mês o gasto se acumula.',
+  por: 'Deixa óbvio o padrão de fim de semana e de começo de mês, que num mapa parado passa batido.',
+  init(r) {
+    const box = $('.hm', r), cap = $('.cap', r), M = ['jul', 'ago', 'set', 'out', 'nov', 'dez'], rn = semente(31), C = [];
+    box.innerHTML = M.map((m, i) => `<span class="hm-m">${m}</span>` + Array.from({ length: 31 }, (_, d) => { const fds = (d + i * 3) % 7 >= 5, v = i === 5 && d >= 15 ? -1 : Math.round((rn() ** 2) * 220 + (fds ? 90 : 0) + (d < 5 ? 60 : 0)); C.push({ i, d, v }); return `<i data-k="${C.length - 1}" style="--q:${v < 0 ? 0 : Math.min(1, v / 300)}" class="${v < 0 ? 'vz' : ''}"></i>`; }).join('')).join('');
+    const cel = $$('i', box);
+    const onda = (k0) => { const a = C[k0]; cel.forEach((c, k) => { const b = C[k], dist = Math.hypot(b.d - a.d, (b.i - a.i) * 1.6); if (!calmo()) c.animate([{ transform: 'scale(1)' }, { transform: `scale(${1.5 - Math.min(0.4, dist / 40)})`, filter: 'brightness(1.25)' }, { transform: 'scale(1)' }], { duration: 520, delay: dist * 32, easing: 'cubic-bezier(.3,.7,.3,1)' }); }); };
+    box.addEventListener('click', (e) => { const c = e.target.closest('i'); if (!c) return; const q = C[+c.dataset.k]; cel.forEach((x) => x.classList.toggle('sel', x === c)); buzz(5); onda(+c.dataset.k); cap.innerHTML = q.v < 0 ? `${q.d + 1} de ${M[q.i]}: ainda não chegou.` : `<b>${q.d + 1} de ${M[q.i]}</b>: ${brl(q.v)}`; });
+    $('.hm-p', r).onclick = () => { if (calmo()) return; buzz(4); cel.forEach((c, k) => { const q = C[k]; c.animate([{ opacity: 0.15 }, { opacity: 0.15, offset: 0.01 }, { opacity: 1 }], { duration: 260, delay: q.d * 70 + q.i * 10, fill: 'backwards' }); }); cap.textContent = 'Os dias acendem do 1 ao 31, os seis meses juntos.'; };
+  } });
+
+// ---------- 18. Calendário: virar mês com elástico e folha do dia ----------
+D({ g: 'grades', t: 'Calendário que vira de lado e abre o dia', rec: false,
+  html: `<div class="lbl"><b class="cl-t">dezembro 2026</b><span class="sub">arraste para os lados</span></div>
+  <div class="cl-w pany"><div class="cl-s"></div></div>
+  <div class="cl-f" aria-hidden="true"><div class="cl-pu"></div><div class="lbl"><b class="cl-ft"></b><b class="cl-fv"></b></div><div class="cl-l"></div></div>
+  <div class="cap">Toque num dia para ver as compras.</div>`,
+  como: '<b>Arraste para os lados</b> para trocar de mês; no fim (janeiro ainda não existe) a página estica e volta como elástico. <b>Toque num dia</b>: uma folha sobe com as compras dele; arraste a folha para baixo para fechar.',
+  por: 'Troca a tela Calendário de gastos por um cartão do Extrato, sem perder nada.',
+  init(r, ph) {
+    const w = $('.cl-w', r), st = $('.cl-s', r), tt = $('.cl-t', r), fo = $('.cl-f', r), cap = $('.cap', r);
+    const MS = [['outubro', 31, 4], ['novembro', 30, 0], ['dezembro', 31, 2]], rn = semente(44), NOM = ['Mercado', 'Uber', 'iFood', 'Farmácia', 'Padaria', 'Posto', 'Cinema', 'Loja'];
+    const G = MS.map(([, n], m) => Array.from({ length: n }, (_, d) => (m === 2 && d >= 15 ? null : rn() < 0.2 ? [] : Array.from({ length: 1 + (rn() * 3 | 0) }, () => [NOM[rn() * NOM.length | 0], Math.round(8 + rn() ** 2 * 260)]))));
+    st.innerHTML = MS.map(([nm, n, ini], m) => `<div class="cl-p">${['D', 'S', 'T', 'Q', 'Q', 'S', 'S'].map((x) => `<span class="sub">${x}</span>`).join('')}${'<span></span>'.repeat(ini)}${G[m].map((c, d) => { const s = c ? c.reduce((a, x) => a + x[1], 0) : 0; return `<button data-m="${m}" data-d="${d}" ${c ? '' : 'disabled'} class="${m === 2 && d === 14 ? 'hoje' : ''}">${d + 1}<i style="--s:${Math.min(1, s / 400)}"></i></button>`; }).join('')}</div>`).join('');
+    let pg = 2, W = 1, ini = 0, dx = 0, arr = false;
+    const pos = new Mola(-2, { k: 180, c: 22, eps: 0.002, on: (x) => { st.style.transform = `translateX(${x * 100 / 3}%)`; } }).por(-2);
+    const titulo = () => { tt.textContent = MS[pg][0] + ' 2026'; };
+    arrasta(w, {
+      down: (p) => { W = p.w; ini = p.x; dx = 0; arr = false; },
+      move: (p) => { dx = p.x - ini; if (Math.abs(dx) > 6) arr = true; let x = -pg - dx / W; if (x > 0) x = x * 0.3; if (x < -2) x = -2 + (x + 2) * 0.3; pos.por(x); },
+      up: () => { if (!arr) return; const n = clamp(pg + (dx < -W * 0.2 ? 1 : dx > W * 0.2 ? -1 : 0), 0, 2); if (n !== pg) buzz(5); pg = n; titulo(); pos.para(-pg); },
+    });
+    const fy = new Mola(1, { k: 210, c: 22, eps: 0.002, on: (y) => { fo.style.transform = `translateY(${y * 105}%)`; } }).por(1);
+    let fy0 = 0, fyy = 0;
+    st.addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b || arr) return; const m = +b.dataset.m, d = +b.dataset.d, c = G[m][d]; if (!c) return; buzz(6);
+      $('.cl-ft', r).textContent = `${d + 1} de ${MS[m][0]}`; $('.cl-fv', r).textContent = brl(c.reduce((a, x) => a + x[1], 0));
+      $('.cl-l', r).innerHTML = c.length ? c.map(([n, v]) => `<div class="lbl cl-i"><span>${n}</span><span>${brl(v)}</span></div>`).join('') : '<div class="sub">Nenhum gasto neste dia. Dia de folga!</div>';
+      fo.setAttribute('aria-hidden', 'false'); fy.para(0); if (!calmo()) $$('.cl-i', r).forEach((it, i) => it.animate([{ opacity: 0, transform: 'translateY(14px)' }, { opacity: 1, transform: 'none' }], { duration: 380, delay: 90 + i * 60, easing: 'cubic-bezier(.2,.8,.2,1)', fill: 'backwards' })); cap.textContent = 'Arraste a folha para baixo para fechar.'; });
+    arrasta(fo, { down: (p) => { fy0 = p.y; fyy = 0; }, move: (p) => { fyy = Math.max(0, p.y - fy0); fy.por(fyy / fo.offsetHeight / 1.05); }, up: () => { if (fyy > 50 || fyy < 3) { fy.para(1); fo.setAttribute('aria-hidden', 'true'); cap.textContent = 'Toque num dia para ver as compras.'; } else fy.para(0); } });
+    titulo(); void ph;
+  } });
+
+// ---------- 19. Fluxo do dinheiro: moedinhas correndo nas fitas ----------
+D({ g: 'composicao', t: 'Fluxo com moedinhas correndo (Fluxo do dinheiro)', rec: true,
+  html: '<svg class="ch fx" viewBox="0 0 340 230"></svg><div class="cap">Toque num destino.</div>',
+  como: 'As moedinhas correm da renda para cada destino, mais rápidas e em maior número onde vai mais dinheiro. <b>Toque num destino</b>: as outras fitas apagam e as moedas daquela fita ficam douradas.',
+  por: 'Mostra para onde o dinheiro escorre sem precisar ler nenhum número.',
+  init(r, ph) {
+    const svg = $('svg', r), cap = $('.cap', r), REN = 5400;
+    const DS = [['Casa', 1850, '--c4', 'casa'], ['Mercado', 980, '--c1', 'mercado'], ['Transporte', 520, '--c0', 'carro'], ['Lazer', 610, '--c5', 'lazer'], ['Caixinhas', 900, '--c3', 'caixinha'], ['Sobra', 540, '--bom', 'ok']];
+    const H = 200, sc = H / REN, X0 = 70, X1 = 230; let y0 = 15, y1 = 10;
+    S('rect', { x: 52, y: 15, width: 18, height: H, rx: 5, class: 'fx-n', style: 'fill:var(--ac)' }, svg);
+    S('text', { x: 46, y: 15 + H / 2 - 4, 'text-anchor': 'end', class: 'tg1' }, svg).textContent = 'Renda';
+    S('text', { x: 46, y: 15 + H / 2 + 11, 'text-anchor': 'end', class: 'tk' }, svg).textContent = nf0.format(REN);
+    const fitas = DS.map(([n, v, c, icn], k) => { const h = v * sc, a = y0 + h / 2, b = y1 + h / 2; y0 += h; const gq = S('g', { class: 'fx-g', tabindex: 0, role: 'button', 'aria-label': `${n}: ${brl(v)}` }, svg);
+      const d = `M${X0} ${a}C${(X0 + X1) / 2} ${a} ${(X0 + X1) / 2} ${b} ${X1} ${b}`, p = S('path', { d, class: 'fx-f', style: `stroke:var(${c});stroke-width:${Math.max(1.5, h - 1.5)}` }, gq);
+      S('rect', { x: X1, y: y1, width: 12, height: h - 1.5, rx: 3, style: `fill:var(${c})` }, gq);
+      S('text', { x: X1 + 18, y: b + 4, class: 'tk fx-t' }, gq).textContent = `${n} ${nf0.format(v)}`; y1 += h + 4;
+      return { n, v, c, icn, gq, p, L: 0, moe: [] }; });
+    const camada = S('g', { class: 'fx-m' }, svg); let sel = -1;
+    fitas.forEach((f) => { f.L = f.p.getTotalLength(); const n = Math.max(2, Math.round(f.v / 220)); for (let i = 0; i < n; i++) f.moe.push({ t: i / n + Math.random() * 0.1, el: S('circle', { r: 2.6, class: 'fx-c' }, camada), f }); });
+    const pinta = () => fitas.forEach((f) => f.moe.forEach((m) => { const q = f.p.getPointAtLength(m.t * f.L); m.el.setAttribute('cx', q.x); m.el.setAttribute('cy', q.y); m.el.setAttribute('class', 'fx-c' + (sel >= 0 && fitas[sel] === f ? ' ouro' : '')); m.el.style.opacity = sel < 0 || fitas[sel] === f ? Math.sin(m.t * Math.PI) * 0.9 + 0.1 : 0; }));
+    const loop = (dt) => { fitas.forEach((f) => f.moe.forEach((m) => { m.t += dt * (0.18 + f.v / REN * 0.9); if (m.t > 1) m.t -= 1; })); pinta(); if (!ph._vis) return true; return false; };
+    ph._volta = () => { if (!calmo()) anima(loop); }; io.observe(ph); pinta();
+    const escolhe = (k) => { sel = sel === k ? -1 : k; fitas.forEach((f, i) => f.gq.classList.toggle('apaga', sel >= 0 && i !== sel)); if (sel >= 0) { const f = fitas[sel]; mexe(f.gq.querySelector('rect'), 'pulo'); buzz(6); cap.innerHTML = `<b>${f.n}</b> leva ${brl(f.v)}, ou ${Math.round(f.v / REN * 100)}% da renda.`; } else cap.textContent = 'Toque num destino.'; pinta(); };
+    fitas.forEach((f, k) => { f.gq.addEventListener('click', () => escolhe(k)); f.gq.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); escolhe(k); } }); });
+  } });
+
+// ---------- 20. Carteira e Natureza: divisórias que encaixam ----------
+D({ g: 'composicao', t: 'Divisórias que encaixam de 5 em 5 (Carteira, Natureza, metas de alocação)', rec: false,
+  html: '<div class="ct-b noscroll"></div><div class="ct-l"></div><div class="cap"></div>',
+  como: '<b>Arraste as divisórias</b> da faixa para montar a carteira que você quer. Elas grudam de 5 em 5% com um clique, e a lista embaixo diz quanto comprar ou vender de cada um para chegar lá.',
+  por: 'Junta Carteira e Aporte: você desenha a meta e já vê o que fazer.',
+  init(r) {
+    const bar = $('.ct-b', r), lst = $('.ct-l', r), cap = $('.cap', r), TOT = 48000;
+    const CL = [['Renda fixa', '--c0', 0.33], ['Ações BR', '--c1', 0.26], ['FIIs', '--c3', 0.22], ['Exterior', '--c2', 0.19]];
+    let cut = [0.35, 0.6, 0.8];
+    bar.innerHTML = CL.map(([n, c]) => `<i style="background:var(${c})"><span>${n}</span></i>`).join('') + cut.map(() => '<b role="slider" tabindex="0" aria-label="Divisória"></b>').join('');
+    const seg = $$('i', bar), div = $$('b', bar), ms = [];
+    cut.forEach((x) => ms.push(new Mola(x, { k: 380, c: 22, eps: 0.0005, on: () => pinta() })));
+    function pinta() { if (ms.length < 3) return; const xs = [0, ...ms.map((m) => m.x), 1]; seg.forEach((s, i) => { s.style.left = xs[i] * 100 + '%'; s.style.width = (xs[i + 1] - xs[i]) * 100 + '%'; }); div.forEach((d, i) => { d.style.left = xs[i + 1] * 100 + '%'; }); }
+    const texto = () => { const xs = [0, ...cut, 1]; lst.innerHTML = CL.map(([n, c, at], i) => { const q = xs[i + 1] - xs[i], df = (q - at) * TOT; return `<div class="lbl"><span><i class="pt" style="background:var(${c})"></i>${n} <b>${Math.round(q * 100)}%</b></span><span class="${Math.abs(df) < 50 ? 'sub' : df > 0 ? 'bo' : 'ru'}">${Math.abs(df) < 50 ? 'já está' : (df > 0 ? 'comprar ' : 'vender ') + brl(Math.abs(df))}</span></div>`; }).join(''); cap.textContent = 'Total investido: ' + brl(TOT); };
+    pinta(); texto();
+    div.forEach((d, k) => {
+      const move = (q) => { const lo = (k ? cut[k - 1] : 0) + 0.05, hi = (k < 2 ? cut[k + 1] : 1) - 0.05, s = clamp(Math.round(q * 20) / 20, lo, hi); if (s !== cut[k]) { cut[k] = s; buzz(3); texto(); } ms[k].para(clamp(q, lo - 0.02, hi + 0.02)); };
+      arrasta(d, { down: () => d.classList.add('ag'), move: (p) => move((d.offsetLeft + p.x - 0) / bar.offsetWidth), up: () => { d.classList.remove('ag'); ms[k].para(cut[k]); } });
+      d.addEventListener('keydown', (e) => { if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') { e.preventDefault(); move(cut[k] + (e.key === 'ArrowRight' ? 0.05 : -0.05)); ms[k].para(cut[k]); } });
+    });
+  } });
+
+// ---------- 21. Grupos: deslizar para o lado e abrir ----------
+D({ g: 'composicao', t: 'Grupos que deslizam e se abrem (Grupos, lista do Extrato)', rec: false,
+  html: '<div class="gp"></div><div class="cap">Arraste uma linha para a esquerda, ou toque nela.</div>',
+  como: '<b>Arraste uma linha para a esquerda</b>: aparecem Limite e Esconder, e a linha resiste como elástico se você puxar demais. <b>Toque</b> para abrir as maiores compras do grupo, uma de cada vez.',
+  por: 'Ajustar o limite de um grupo deixa de exigir ir até a tela Orçamento.',
+  init(r) {
+    const box = $('.gp', r), cap = $('.cap', r);
+    const GR = [['Mercado', 'mercado', '--c1', 980, 1100, [['Zaffari', 312], ['Atacadão', 268], ['Feira', 94]]], ['Delivery', 'delivery', '--c5', 250, 300, [['iFood', 89], ['iFood', 64], ['Rappi', 51]]], ['Transporte', 'carro', '--c0', 520, 450, [['Posto', 220], ['Uber', 46], ['Estacionamento', 30]]], ['Lazer', 'lazer', '--c2', 410, 500, [['Cinema', 76], ['Bar', 140], ['Ingresso', 120]]]];
+    box.innerHTML = GR.map(([n, icn, c, v, l, top]) => `<div class="gp-r"><div class="gp-ac"><button class="gp-b" style="background:var(--ac)">${ic('meta')}<span>Limite</span></button><button class="gp-b" style="background:var(--c4)">${ic('pendente')}<span>Esconder</span></button></div>
+      <div class="gp-f pany" tabindex="0" role="button" aria-expanded="false"><span class="tile" style="--c:var(${c})">${ic(icn)}</span><div class="gp-m"><div class="lbl"><b>${n}</b><b class="${v > l ? 'ru' : ''}">${brl(v)}</b></div><div class="trk" style="height:6px;margin-top:6px"><i style="width:${Math.min(100, v / l * 100)}%;background:var(${v > l ? '--ruim' : c})"></i></div></div></div>
+      <div class="gp-x">${top.map(([a, b]) => `<div class="lbl"><span>${a}</span><span>${brl(b)}</span></div>`).join('')}</div></div>`).join('');
+    $$('.gp-r', box).forEach((row, k) => {
+      const f = $('.gp-f', row), x = $('.gp-x', row), A = 140; let x0 = 0, ini = 0, arr = false, abre = false;
+      const m = new Mola(0, { k: 300, c: 26, eps: 0.1, on: (v) => { f.style.transform = `translateX(${v}px)`; } });
+      const alt = new Mola(0, { k: 240, c: 24, eps: 0.2, on: (h) => { x.style.height = h + 'px'; } });
+      arrasta(f, { down: (p) => { ini = p.x; x0 = m.t; arr = false; }, move: (p) => { const d = p.x - ini; if (Math.abs(d) > 6) arr = true; if (!arr) return; let v = x0 + d; if (v > 0) v *= 0.25; if (v < -A) v = -A + (v + A) * 0.25; m.por(v); }, up: () => { if (!arr) return; const fim = m.x < -A / 2 ? -A : 0; if (fim !== m.t) buzz(5); m.para(fim, 0); } });
+      f.addEventListener('click', () => { if (arr) return; if (m.t !== 0) { m.para(0); return; } abre = !abre; f.setAttribute('aria-expanded', abre); alt.para(abre ? x.scrollHeight : 0); buzz(4); if (abre && !calmo()) $$('.lbl', x).forEach((it, i) => it.animate([{ opacity: 0, transform: 'translateX(-12px)' }, { opacity: 1, transform: 'none' }], { duration: 320, delay: 60 + i * 70, easing: 'cubic-bezier(.2,.8,.2,1)', fill: 'backwards' })); cap.innerHTML = abre ? `Maiores compras de <b>${GR[k][0]}</b> no mês.` : 'Arraste uma linha para a esquerda, ou toque nela.'; });
+      f.addEventListener('keydown', (e) => { if (e.key === 'Enter') f.click(); });
+      $$('.gp-b', row).forEach((b, i) => b.addEventListener('click', () => { mexe(b.querySelector('svg'), i ? 'pendente' : 'meta'); cap.innerHTML = i ? `<b>${GR[k][0]}</b> sairia da lista deste mês.` : `Abriria o limite de <b>${GR[k][0]}</b> (${brl(GR[k][4])}) aqui mesmo.`; setTimeout(() => m.para(0), 500); }));
+    });
+  } });
+
+// ---------- 27. Faixa do Extrato: toque num pedaço e a lista se filtra ----------
+D({ g: 'composicao', t: 'Faixa do mês que filtra a lista (topo do Extrato)', rec: false,
+  html: '<div class="fe"></div><div class="fe-l"></div>',
+  como: '<b>Toque num pedaço da faixa</b>: ele cresce empurrando os outros, e a lista embaixo se reorganiza deslizando, ficando só com aquele grupo. Toque de novo para ver tudo.',
+  por: 'Um filtro que dá para ver e tocar, em vez de um menu de categorias.',
+  init(r) {
+    const fe = $('.fe', r), li = $('.fe-l', r);
+    const GR = [['Casa', '--c4', 'casa', 1850], ['Mercado', '--c1', 'mercado', 980], ['Lazer', '--c5', 'lazer', 610], ['Transp.', '--c0', 'carro', 520], ['Saúde', '--c3', 'saude', 260]];
+    const IT = [['Aluguel', 0, 1500], ['Zaffari', 1, 312], ['Cinema', 2, 76], ['Posto', 3, 220], ['Luz', 0, 210], ['Farmácia', 4, 88], ['Atacadão', 1, 268], ['Bar', 2, 140], ['Uber', 3, 46], ['Internet', 0, 140]];
+    fe.innerHTML = GR.map(([n, c]) => `<button style="background:var(${c})" aria-label="${n}"><span>${n}</span></button>`).join('');
+    li.innerHTML = IT.map(([n, g, v]) => `<div class="fe-i"><span class="tile" style="--c:var(${GR[g][1]});width:32px;height:32px;border-radius:10px">${ic(GR[g][2])}</span><span>${n}</span><b>${brl(v)}</b></div>`).join('');
+    const bs = $$('button', fe), its = $$('.fe-i', li); let sel = -1;
+    const ms = GR.map(([, , , v], i) => new Mola(v, { k: 200, c: 20, eps: 0.5, on: (x) => { bs[i].style.flexGrow = x; } }).por(v));
+    bs.forEach((b, k) => b.addEventListener('click', () => {
+      sel = sel === k ? -1 : k; buzz(5);
+      ms.forEach((m, i) => m.para(sel < 0 ? GR[i][3] : i === sel ? 5000 : 260));
+      bs.forEach((x, i) => x.classList.toggle('on', i === sel));
+      const antes = its.map((e) => e.getBoundingClientRect().top);
+      its.forEach((e, i) => { e.style.display = sel < 0 || IT[i][1] === sel ? '' : 'none'; });
+      its.forEach((e, i) => { if (e.style.display === 'none' || calmo()) return; const d = antes[i] - e.getBoundingClientRect().top; if (d) e.animate([{ transform: `translateY(${d}px)` }, { transform: 'none' }], { duration: 420, easing: 'cubic-bezier(.2,.8,.2,1)' }); else e.animate([{ opacity: 0, transform: 'scale(.96)' }, { opacity: 1, transform: 'none' }], { duration: 300 }); });
+    }));
+  } });
+
+// ---------- 22. Risco × retorno: bolinhas que flutuam e se empurram ----------
+D({ g: 'dispersao', t: 'Bolinhas que flutuam e se empurram (Risco×retorno, Peso×parte do risco)', rec: false,
+  html: '<div class="chips rr-ch"></div><svg class="ch noscroll rr" viewBox="0 0 340 220" style="margin-top:8px"></svg><div class="cap">Arraste uma bolinha.</div>',
+  como: 'Cada investimento é uma bolinha que flutua devagar. <b>Arraste uma</b>: as vizinhas abrem espaço; solte e ela volta para o lugar dela. <b>Os filtros</b> encolhem o que não é da classe escolhida.',
+  por: 'Separa bolinhas que hoje ficam umas por cima das outras no gráfico.',
+  init(r, ph) {
+    const svg = $('svg', r), cap = $('.cap', r), ch = $('.rr-ch', r), CLS = [['Renda fixa', '--c0'], ['Ações', '--c1'], ['FIIs', '--c3'], ['Exterior', '--c2']];
+    const AT = [['Tesouro Selic', 0, 1, 10.6, 9000], ['CDB', 0, 1.4, 11.2, 6000], ['IPCA+', 0, 6, 12, 5000], ['ITUB4', 1, 22, 14, 4000], ['WEGE3', 1, 26, 17, 3500], ['VALE3', 1, 30, 12, 3000], ['BOVA11', 1, 21, 13, 2500], ['HGLG11', 2, 14, 11, 4000], ['KNRI11', 2, 13, 10, 3000], ['MXRF11', 2, 15, 12.5, 3500], ['IVVB11', 3, 18, 15, 4500], ['VOO', 3, 17, 14, 2000]];
+    const X = (v) => 24 + v / 34 * 300, Y = (v) => 196 - (v - 8) / 11 * 176;
+    S('text', { x: 330, y: 214, 'text-anchor': 'end', class: 'tk' }, svg).textContent = 'risco (oscilação ao ano) →'; S('text', { x: 24, y: 12, class: 'tk' }, svg).textContent = '↑ retorno esperado';
+    S('line', { x1: 20, x2: 334, y1: 200, y2: 200, class: 'gd' }, svg);
+    const B = AT.map(([n, c, x, y, v]) => { const gq = S('g', { class: 'rr-g' }, svg), R = 6 + Math.sqrt(v) * 0.11; S('circle', { r: R, style: `fill:var(${CLS[c][1]})` }, gq); return { n, c, x0: X(x), y0: Y(y), x: X(x), y: Y(y), vx: 0, vy: 0, R, gq, ph: Math.random() * 6.3, esc: new Mola(1, { k: 220, c: 18, eps: 0.002, on: () => {} }), x1: x, y1: y }; });
+    let pega = null, f = -1, t = 0;
+    const tick = (dt) => { t += dt;
+      B.forEach((b) => { if (b === pega) return; const hx = b.x0 + (calmo() ? 0 : Math.sin(t * 0.7 + b.ph) * 2.2), hy = b.y0 + (calmo() ? 0 : Math.cos(t * 0.9 + b.ph) * 2.2); b.vx += (-90 * (b.x - hx) - 9 * b.vx) * dt; b.vy += (-90 * (b.y - hy) - 9 * b.vy) * dt; });
+      for (let i = 0; i < B.length; i++) for (let j = i + 1; j < B.length; j++) { const a = B[i], b = B[j], dx = b.x - a.x, dy = b.y - a.y, d = Math.hypot(dx, dy) || 0.01, min = (a.R * a.esc.x + b.R * b.esc.x) + 3; if (d < min) { const o = (min - d) * 18; if (a !== pega) { a.vx -= dx / d * o * dt * 60; a.vy -= dy / d * o * dt * 60; } if (b !== pega) { b.vx += dx / d * o * dt * 60; b.vy += dy / d * o * dt * 60; } } }
+      B.forEach((b) => { if (b !== pega) { b.x += b.vx * dt; b.y += b.vy * dt; } b.gq.setAttribute('transform', `translate(${b.x},${b.y}) scale(${b.esc.x})`); });
+      return !ph._vis && !pega; };
+    ph._volta = () => anima(tick); io.observe(ph); tick(0);
+    arrasta(svg, { down: (p) => { const x = p.x / p.w * 340, y = p.y / p.h * 220; pega = B.find((b) => Math.hypot(b.x - x, b.y - y) < b.R + 8) || null; if (!pega) return false; pega.esc.para(1.35); buzz(5); cap.innerHTML = `<b>${pega.n}</b>: risco ${nf0.format(pega.x1)}%, retorno ${nf2.format(pega.y1)}% ao ano`; anima(tick); return undefined; },
+      move: (p) => { if (pega) { pega.x = clamp(p.x / p.w * 340, 10, 334); pega.y = clamp(p.y / p.h * 220, 10, 210); } },
+      up: () => { if (pega) { pega.esc.para(B.indexOf(pega) >= 0 && (f < 0 || pega.c === f) ? 1 : 0.45); pega.vx = pega.vy = 0; pega = null; } } });
+    ch.innerHTML = '<button class="chip on" data-k="-1">Todos</button>' + CLS.map(([n], k) => `<button class="chip" data-k="${k}">${n}</button>`).join('');
+    ch.addEventListener('click', (e) => { const b = e.target.closest('.chip'); if (!b) return; f = +b.dataset.k; $$('.chip', ch).forEach((c) => c.classList.toggle('on', c === b)); B.forEach((q) => q.esc.para(f < 0 || q.c === f ? 1 : 0.45)); B.forEach((q) => q.gq.classList.toggle('apaga', f >= 0 && q.c !== f)); buzz(4); anima(tick); });
+  } });
+
+// ---------- 23. Sparkline que abre ao segurar ----------
+D({ g: 'pequenos', t: 'Minigráfico que abre ao segurar (sparklines)', rec: false,
+  html: `<div class="sp pany" tabindex="0" role="button" aria-label="Segure para abrir o gráfico"><div class="lbl"><span style="display:flex;gap:10px;align-items:center"><span class="tile" style="--c:var(--c3)">${ic('invest')}</span><span><b>Patrimônio</b><br><span class="sub">12 meses</span></span></span><b class="sp-v">R$ 48.000</b></div><svg class="ch sp-s" viewBox="0 0 300 40" preserveAspectRatio="none"></svg><div class="sp-x"></div></div><div class="cap">Segure o cartão.</div>`,
+  como: '<b>Segure o cartão</b>: ele cresce e o minigráfico vira um gráfico de verdade. Sem soltar, <b>passe o dedo</b> para ler cada mês. Ao soltar, ele volta ao tamanho de cartão.',
+  por: 'Os minigráficos do Hoje e do Futuro mostram mais sem ninguém precisar abrir outra tela.',
+  init(r) {
+    const card = $('.sp', r), sv = $('.sp-s', r), val = $('.sp-v', r), cap = $('.cap', r), rn = semente(9), M = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
+    const V = []; let a = 36000; M.forEach(() => { a += 600 + (rn() - 0.35) * 1600; V.push(Math.round(a)); }); V[11] = 48000;
+    const mn = Math.min(...V) - 500, mx = Math.max(...V) + 500;
+    const ln = S('path', { class: 'sp-l', 'vector-effect': 'non-scaling-stroke' }, sv), cur = S('line', { y1: 0, y2: 40, class: 'cl', 'vector-effect': 'non-scaling-stroke', opacity: 0 }, sv);
+    ln.setAttribute('d', V.map((v, i) => (i ? 'L' : 'M') + (i / 11 * 300) + ' ' + (38 - (v - mn) / (mx - mn) * 36)).join(''));
+    const h = new Mola(0, { k: 230, c: 20, eps: 0.002, on: (q) => { sv.style.height = (40 + q * 110) + 'px'; card.style.transform = `scale(${1 + q * 0.03})`; card.style.boxShadow = `0 ${q * 18}px ${q * 40}px -18px color-mix(in srgb,var(--txt) ${q * 50}%,transparent)`; } });
+    let tm = 0, aberto = false;
+    const le = (p) => { const i = clamp(Math.round(p.x / p.w * 11), 0, 11); cur.setAttribute('x1', i / 11 * 300); cur.setAttribute('x2', i / 11 * 300); val.textContent = brl(V[i]); cap.innerHTML = `<b>${M[i]}</b>: ${brl(V[i])}` + (i ? ` (${V[i] >= V[i - 1] ? '+' : '−'}${brl(Math.abs(V[i] - V[i - 1])).replace('−', '')} no mês)` : ''); };
+    arrasta(card, { down: (p) => { tm = setTimeout(() => { aberto = true; card.classList.add('noscroll'); buzz(10); h.para(1); cur.setAttribute('opacity', 1); le(p); }, calmo() ? 0 : 280); },
+      move: (p) => { if (aberto) le(p); }, up: () => { clearTimeout(tm); if (aberto) { aberto = false; card.classList.remove('noscroll'); h.para(0); cur.setAttribute('opacity', 0); val.textContent = 'R$ 48.000'; cap.textContent = 'Segure o cartão.'; } } });
+  } });
+
+// ---------- 24. Chips com indicador elástico e selo carimbado ----------
+D({ g: 'pequenos', t: 'Chips com bolha elástica e selo carimbado (chips, etiquetas, selos)', rec: true,
+  html: `<div class="sg" role="tablist"><span class="sg-b"></span><button role="tab" class="on">Este mês</button><button role="tab">3 meses</button><button role="tab">12 meses</button></div>
+  <div class="cb"><span class="tile" style="--c:var(--c7)">${ic('contas')}</span><div><b>Conta de luz</b><div class="sub">vence 20 dez · ${brl2(214.37)}</div></div><span class="cb-s" aria-hidden="true">PAGA</span></div>
+  <div class="acts"><button class="btn cb-b">Marcar como paga</button></div><div class="cap"></div>`,
+  como: '<b>Troque o período</b>: a bolha estica na direção do toque e depois alcança, como uma gota. <b>Marcar como paga</b> desce um carimbo com poeira e vibração.',
+  por: 'Marcar conta paga é a tarefa mais repetida do app; um carimbo deixa ela gostosa de fazer.',
+  init(r, ph) {
+    const sg = $('.sg', r), bl = $('.sg-b', r), bs = $$('button', sg), s = $('.cb-s', r), bt = $('.cb-b', r), cap = $('.cap', r);
+    const pos = (b) => [b.offsetLeft, b.offsetLeft + b.offsetWidth];
+    let [l0, r0] = pos(bs[0]);
+    const L = new Mola(l0, { k: 300, c: 24, eps: 0.2, on: () => desenha() }), R = new Mola(r0, { k: 300, c: 24, eps: 0.2, on: () => desenha() });
+    function desenha() { bl.style.left = L.x + 'px'; bl.style.width = (R.x - L.x) + 'px'; }
+    const vai = (b) => { const [l, rr] = pos(b), dir = l > L.t; L.k = dir ? 140 : 420; R.k = dir ? 420 : 140; L.para(l); R.para(rr); bs.forEach((x) => { x.classList.toggle('on', x === b); x.setAttribute('aria-selected', x === b); }); buzz(4); };
+    bs.forEach((b) => b.addEventListener('click', () => vai(b)));
+    requestAnimationFrame(() => { [l0, r0] = pos(bs.find((b) => b.classList.contains('on'))); L.por(l0); R.por(r0); });
+    new ResizeObserver(() => { const b = bs.find((x) => x.classList.contains('on')); const [l, rr] = pos(b); L.por(l); R.por(rr); }).observe(sg);
+    let paga = false;
+    bt.onclick = () => { paga = !paga; bt.textContent = paga ? 'Desfazer' : 'Marcar como paga';
+      if (paga) { s.classList.add('on'); if (!calmo()) { s.animate([{ transform: 'rotate(-14deg) scale(2.4)', opacity: 0 }, { transform: 'rotate(-14deg) scale(.92)', opacity: 1, offset: 0.7 }, { transform: 'rotate(-14deg) scale(1)', opacity: 1 }], { duration: 360, easing: 'cubic-bezier(.5,0,.8,.4)' });
+        setTimeout(() => { buzz([30]); const cb = $('.cb', r); cb.animate([{ transform: 'translateY(0)' }, { transform: 'translateY(3px)' }, { transform: 'none' }], { duration: 180 }); const sr = s.getBoundingClientRect(), pr = ph.getBoundingClientRect(); poeira(ph, sr.left - pr.left + sr.width / 2, sr.top - pr.top + sr.height / 2); }, 250); }
+        cap.innerHTML = '<b class="bo">Paga.</b> Some das pendências do Hoje.'; }
+      else { s.classList.remove('on'); cap.textContent = ''; } };
+    function poeira(pa, x, y) { for (let i = 0; i < 14; i++) { const d = document.createElement('i'); d.className = 'po'; d.style.left = x + 'px'; d.style.top = y + 'px'; pa.appendChild(d); const a = Math.random() * 6.28, v = 30 + Math.random() * 40; d.animate([{ transform: 'translate(-50%,-50%) scale(1)', opacity: 0.7 }, { transform: `translate(calc(-50% + ${Math.cos(a) * v}px),calc(-50% + ${Math.sin(a) * v * 0.6}px)) scale(.3)`, opacity: 0 }], { duration: 500 + Math.random() * 300, easing: 'cubic-bezier(.2,.8,.2,1)' }).onfinish = () => d.remove(); } }
+  } });
+
+// ---------- 25. Marcos: o do meio cresce ----------
+D({ g: 'pequenos', t: 'Marcos que crescem no centro (Marcos do patrimônio)', rec: false,
+  html: '<div class="mc-r scroll"></div><div class="cap">Deslize para os lados. Toque num marco alcançado.</div>',
+  como: '<b>Deslize a fileira</b>: o marco que passa pelo centro cresce e o ícone dele pula. <b>Toque num marco alcançado</b> para comemorar de novo.',
+  por: 'Faz o histórico de conquistas ter peso, o que ajuda a manter o hábito.',
+  init(r, ph) {
+    const row = $('.mc-r', r), cap = $('.cap', r);
+    const MK = [['Primeira reserva', 'R$ 1 mil', 'caixinha', 1, 'mar 2023'], ['Reserva de 3 meses', 'R$ 15 mil', 'cadeado', 1, 'jan 2025'], ['Primeiro FII', '1 cota', 'casa', 1, 'jun 2025'], ['R$ 50 mil investidos', '96%', 'invest', 0, 'previsto: fev 2027'], ['Reserva de 6 meses', '72%', 'nuvem', 0, 'previsto: jul 2027'], ['Viagem paga à vista', 'Maceió', 'viagem', 0, 'set 2027'], ['Liberdade', '14%', 'brilho', 0, 'previsto: 2047']];
+    row.innerHTML = '<span class="mc-sp"></span>' + MK.map(([n, v, icn, ok, q]) => `<button class="mc-k ${ok ? 'ok' : ''}"><span class="tile" style="--c:var(${ok ? '--bom' : '--ac'})">${ic(icn)}</span><b>${n}</b><span class="sub">${v}</span><span class="sub">${q}</span>${ok ? `<span class="mc-ck">${ic('ok', 'ic', 2.4)}</span>` : ''}</button>`).join('') + '<span class="mc-sp"></span>';
+    const ks = $$('.mc-k', row); let at = -1;
+    const pinta = () => { const c = row.scrollLeft + row.clientWidth / 2; let best = 0, bd = 1e9; ks.forEach((k, i) => { const m = k.offsetLeft + k.offsetWidth / 2, d = Math.abs(m - c), q = clamp(1 - d / 220, 0, 1); k.style.transform = `scale(${0.84 + q * 0.18})`; k.style.opacity = 0.55 + q * 0.45; if (d < bd) { bd = d; best = i; } }); if (best !== at) { at = best; mexe(ks[best].querySelector('.tile svg'), MK[best][2]); buzz(3); } };
+    row.addEventListener('scroll', () => requestAnimationFrame(pinta), { passive: true });
+    ks.forEach((k, i) => k.addEventListener('click', () => { k.scrollIntoView({ behavior: calmo() ? 'auto' : 'smooth', inline: 'center', block: 'nearest' }); if (MK[i][3]) { const kr = k.getBoundingClientRect(), pr = ph.getBoundingClientRect(); confete(ph, kr.left - pr.left + kr.width / 2, kr.top - pr.top + 20, 40); buzz(15); cap.innerHTML = `<b>${MK[i][0]}</b>, alcançado em ${MK[i][4]}.`; } else cap.innerHTML = `<b>${MK[i][0]}</b>: ${MK[i][1]} do caminho, ${MK[i][4]}.`; }));
+    requestAnimationFrame(() => { row.scrollLeft = ks[3].offsetLeft + ks[3].offsetWidth / 2 - row.clientWidth / 2; pinta(); });
+  } });
+
+// ---------- 26. Barra de baixo e botão Novo ----------
+D({ g: 'pequenos', t: 'Barra de baixo com gota e botão Novo que abre um leque (ícones)', rec: true,
+  html: `<div class="bb-tela"><div class="bb-c"><b class="bb-n">Hoje</b><div class="sub">Toque nas abas e no botão do meio.</div></div>
+  <div class="bb-fan"><button data-i="0">${ic('dinheiro')}<span>Gasto</span></button><button data-i="1">${ic('pix')}<span>Pix</span></button><button data-i="2">${ic('renda')}<span>Entrada</span></button></div>
+  <nav class="bb"><span class="bb-g"></span><button class="on" data-n="hoje">${ic('hoje')}<span>Hoje</span></button><button data-n="extrato">${ic('extrato')}<span>Extrato</span></button><button class="bb-novo" aria-label="Novo">${ic('novo', 'ic', 2.4)}</button><button data-n="planejar">${ic('planejar')}<span>Planejar</span></button><button data-n="futuro">${ic('futuro')}<span>Futuro</span></button></nav></div>`,
+  como: '<b>Toque nas abas</b>: uma gota escorre até a aba nova e o ícone faz o gesto dele (o Futuro sobe, o Planejar gira). <b>Toque no +</b>: ele vira um X e três atalhos saem em leque, cada um com a sua mola.',
+  por: 'É a parte do app que você toca mais vezes; vale ser a mais caprichada.',
+  init(r) {
+    const nav = $('.bb', r), g = $('.bb-g', r), abas = $$('button[data-n]', nav), novo = $('.bb-novo', r), fan = $('.bb-fan', r), fb = $$('button', fan), nome = $('.bb-n', r);
+    const meio = (b) => b.offsetLeft + b.offsetWidth / 2;
+    const gx = new Mola(0, { k: 200, c: 18, eps: 0.2, on: (x) => { const v = gx.v; g.style.transform = `translateX(${x}px) scaleX(${1 + clamp(Math.abs(v) / 900, 0, 0.9)})`; } });
+    const NOMES = { hoje: 'Hoje', extrato: 'Extrato', planejar: 'Planejar', futuro: 'Futuro' };
+    abas.forEach((b) => b.addEventListener('click', () => { abas.forEach((x) => x.classList.toggle('on', x === b)); gx.para(meio(b) - 3); mexe(b.querySelector('svg'), b.dataset.n); nome.textContent = NOMES[b.dataset.n]; buzz(4); }));
+    requestAnimationFrame(() => gx.por(meio(abas[0]) - 3));
+    new ResizeObserver(() => gx.por(meio(abas.find((x) => x.classList.contains('on'))) - 3)).observe(nav);
+    let aberto = false;
+    const rot = new Mola(0, { k: 260, c: 16, eps: 0.2, on: (a) => { novo.style.transform = `rotate(${a}deg)`; } });
+    const fm = fb.map((b, i) => new Mola(0, { k: 200 + i * 40, c: 15, eps: 0.002, on: (q) => { const ang = (-150 + i * 60) * Math.PI / 180 + Math.PI / 2 * 0; const dx = Math.cos((-150 + i * 60) * Math.PI / 180) * 92 * q, dy = Math.sin((-150 + i * 60) * Math.PI / 180) * 80 * q; void ang; b.style.transform = `translate(calc(-50% + ${dx}px),${dy}px) scale(${0.3 + q * 0.7})`; b.style.opacity = clamp(q * 1.4, 0, 1); b.style.pointerEvents = q > 0.5 ? 'auto' : 'none'; } }).por(0));
+    novo.addEventListener('click', () => { aberto = !aberto; rot.para(aberto ? 135 : 0); fm.forEach((m, i) => setTimeout(() => m.para(aberto ? 1 : 0), calmo() ? 0 : (aberto ? i : 2 - i) * 45)); fan.classList.toggle('on', aberto); buzz(aberto ? 8 : 4); });
+    fb.forEach((b) => b.addEventListener('click', () => { mexe(b.querySelector('svg'), ['dinheiro', 'pix', 'renda'][+b.dataset.i]); nome.textContent = 'Novo ' + b.textContent.trim().toLowerCase(); novo.click(); }));
+  } });
+
+// ===================== montagem das microinterações =====================
+const GRUPOS = [['barras', 'Barras e medidores', 'barras'], ['linhas', 'Linhas e projeções', 'futuro'], ['colunas', 'Colunas, cascata e distribuição', 'camadas'], ['grades', 'Calor e calendário', 'calor'], ['composicao', 'Fluxo e composição', 'fluxo'], ['dispersao', 'Risco', 'pontos'], ['pequenos', 'Peças pequenas: minigráficos, chips, marcos e ícones', 'brilho']];
+let ESC = {};
+try { ESC = JSON.parse(localStorage.getItem('micro-escolhas') || '{}'); } catch (e) { ESC = {}; }
+const salva = () => { try { localStorage.setItem('micro-escolhas', JSON.stringify(ESC)); } catch (e) { /* sem armazenamento */ } escreve(); };
+function chipQuero(chave, rotulo) { const b = document.createElement('button'); b.className = 'chip quero'; b.dataset.k = chave; b.dataset.r = rotulo; const pinta = () => { b.setAttribute('aria-pressed', !!ESC[chave]); b.classList.toggle('on', !!ESC[chave]); b.innerHTML = ic(ESC[chave] ? 'ok' : 'coracao', 'ic', 2) + (ESC[chave] ? ' Escolhida' : ' Quero esta'); }; pinta(); b.addEventListener('click', () => { if (ESC[chave]) delete ESC[chave]; else ESC[chave] = rotulo; pinta(); mexe(b.querySelector('svg'), 'coracao'); buzz(6); salva(); }); return b; }
+function montaDemos() {
+  const box = $('#grupos'); let n = 0;
+  for (const [g, nome, icn] of GRUPOS) {
+    const sec = document.createElement('div'); sec.className = 'grp';
+    sec.innerHTML = `<h3>${ic(icn)}${nome}</h3><div class="grid"></div>`; box.appendChild(sec);
+    const grid = $('.grid', sec);
+    DEMOS.filter((d) => d.g === g).forEach((d) => {
+      n++; const art = document.createElement('article'); art.className = 'demo'; art.id = 'm' + n;
+      art.innerHTML = `<h3><span class="num">${n}</span>${d.t}${d.rec ? ' <span class="tag">recomendo</span>' : ''}</h3><div class="ph">${d.html}</div><p class="how">${d.como}</p><p class="why">${d.por}</p>`;
+      art.appendChild(chipQuero('m' + n, `${n}. ${d.t}`)); grid.appendChild(art);
+      const ph = $('.ph', art);
+      try { d.init.call(d, ph, ph); } catch (e) { console.error(d.t, e); ph.insertAdjacentHTML('beforeend', '<p class="note">Esta demonstração não abriu neste navegador.</p>'); }
+    });
+  }
+}
+
+// ===================== menos telas =====================
+const DEST = [['hoje', 'Hoje', 'hoje', 'o que fazer agora'], ['extrato', 'Extrato', 'extrato', 'o que já aconteceu'], ['planejar', 'Planejar', 'planejar', 'o mês e os compromissos'], ['futuro', 'Futuro', 'futuro', 'patrimônio e liberdade'], ['menu', 'Menu do topo', 'menu', 'ajustes'], ['some', 'Somem', 'passou', 'eram só listas de links']];
+const ORIG = [['hoje', 'Hoje'], ['extrato', 'Extrato'], ['planejar', 'Planejar'], ['patrimonio', 'Patrimônio'], ['analises', 'Análises'], ['mais', 'Mais']];
+// [tela, nome no app, seção de hoje, destino, onde fica]
+const TELAS = [
+  ['painel', 'Hoje', 'hoje', 'hoje', 'Continua como a tela Hoje, com 3 cartões que você escolhe no lugar do seletor de 11 gráficos'],
+  ['inicio', 'Pendências', 'hoje', 'hoje', 'Folha que sobe ao tocar no aviso de pendências do Hoje'],
+  ['lancamentos', 'Extrato', 'extrato', 'extrato', 'Aba Lista, com a faixa do mês no topo que filtra'],
+  ['planejar', 'Planejar (links)', 'planejar', 'planejar', 'O menu de links vira a própria tela Planejar, com 4 abas'],
+  ['plano', 'Orçamento do mês', 'planejar', 'planejar', 'Aba Orçamento, a primeira do Planejar'],
+  ['cartoes', 'Cartões e conta', 'planejar', 'planejar', 'Aba Cartões'],
+  ['caixinhas', 'Caixinhas', 'planejar', 'planejar', 'Aba Caixinhas, com o detalhe de cada uma numa tela própria'],
+  ['virada', 'Virada do mês', 'planejar', 'hoje', 'Cartão no Hoje nos últimos e primeiros dias do mês; os passos abrem em folha'],
+  ['assin', 'Assinaturas', 'planejar', 'planejar', 'Aba Compromissos, filtro Assinaturas'],
+  ['parcelas', 'Parcelas', 'planejar', 'planejar', 'Aba Compromissos, filtro Parcelas'],
+  ['planej', 'Gastos programados', 'planejar', 'planejar', 'Aba Compromissos, filtro Programados'],
+  ['acertos', 'Acertos', 'planejar', 'extrato', 'Aba Pessoas do Extrato: quem deve para quem sai das compras divididas'],
+  ['desejos', 'Desejos', 'planejar', 'planejar', 'Aba Caixinhas, grupo Esperando (uma caixinha com espera de 30 dias)'],
+  ['patrimonio', 'Patrimônio (links)', 'patrimonio', 'futuro', 'O topo da tela Futuro, com o número do patrimônio e os marcos'],
+  ['carteira', 'Carteira', 'patrimonio', 'futuro', 'Futuro, seção Carteira'],
+  ['aporte', 'Aporte do mês', 'patrimonio', 'futuro', 'Botão Aportar dentro da Carteira, abrindo em folha'],
+  ['corr', 'Correlação', 'patrimonio', 'futuro', 'Aba Risco dentro da Carteira'],
+  ['saude', 'Saúde financeira', 'patrimonio', 'futuro', 'Seção Liberdade, como as checagens abaixo do anel'],
+  ['liberdade', 'Liberdade financeira', 'patrimonio', 'futuro', 'Futuro, seção Liberdade'],
+  ['analises', 'Análises (links)', 'analises', 'some', 'Some: cada gráfico vai para Extrato ou Futuro'],
+  ['mensal', 'Painel mensal', 'analises', 'extrato', 'Aba Meses do Extrato'],
+  ['calor', 'Mapa de calor', 'analises', 'extrato', 'Aba Gráficos do Extrato'],
+  ['estrat', 'Para onde vai o dinheiro', 'analises', 'extrato', 'Aba Gráficos do Extrato'],
+  ['regras', 'Grupos e regras', 'analises', 'menu', 'Configurações; uma compra sem grupo vira pendência no Hoje'],
+  ['prev', 'Previsão do mês', 'analises', 'hoje', 'Abre ao tocar no Ritmo do Hoje, com o rastro de como a previsão mudou'],
+  ['proj', 'Projeção de 12 meses', 'analises', 'futuro', 'Futuro, seção Projeção, já com o leque de cenários'],
+  ['cv', 'Custo de vida', 'analises', 'extrato', 'Aba Gráficos do Extrato'],
+  ['mais', 'Mais (links)', 'mais', 'some', 'Some: o que tinha vai para o menu do topo'],
+  ['config', 'Configurações', 'mais', 'menu', 'Menu do topo'],
+  ['quadro', 'Quadro', 'mais', 'menu', 'Menu do topo, para quem usa o computador'],
+  ['fluxo', 'Fluxo do dinheiro', 'mais', 'extrato', 'Aba Gráficos do Extrato'],
+];
+function montaMapa() {
+  const mp = $('#mapa'), det = $('#mapaDet');
+  mp.innerHTML = `<div class="mp-c"><div class="mp-h"><b>Hoje: 31 telas</b><span class="sub">em 6 lugares</span></div>${ORIG.map(([k, n]) => `<div class="mp-o"><span class="sub">${n}</span><div class="mp-s" data-o="${k}"></div></div>`).join('')}</div>
+  <div class="mp-c"><div class="mp-h"><b>Proposta: 9 telas</b><span class="sub">em 4 abas e um menu</span></div>${DEST.map(([k, n, icn, s]) => `<div class="mp-d ${k}"><div class="lbl"><span style="display:flex;gap:8px;align-items:center">${ic(icn)}<b>${n}</b></span><span class="sub">${s}</span></div><div class="mp-s" data-d="${k}"></div></div>`).join('')}</div>`;
+  const chips = TELAS.map(([id, nome, o, d, onde]) => { const b = document.createElement('button'); b.className = 'mp-k'; b.textContent = nome; b.dataset.d = d; b.title = onde; $(`.mp-s[data-o="${o}"]`, mp).appendChild(b); b._o = $(`.mp-s[data-o="${o}"]`, mp); b._onde = onde; b._nome = nome; return b; });
+  const voa = (b, alvo, atraso = 0) => {
+    const r0 = b.getBoundingClientRect(); alvo.appendChild(b); const r1 = b.getBoundingClientRect(); const dx = r0.left - r1.left, dy = r0.top - r1.top;
+    if (calmo()) return;
+    b.style.transform = `translate(${dx}px,${dy}px)`; b.style.zIndex = 3;
+    setTimeout(() => { const m = new Mola(1, { k: 120, c: 15, eps: 0.002, on: (t) => { const arco = Math.sin(Math.PI * clamp(t, 0, 1)) * Math.min(80, Math.abs(dy) * 0.25 + 30); b.style.transform = `translate(${dx * t}px,${dy * t - arco}px) rotate(${t * (dx > 0 ? -8 : 8)}deg)`; if (Math.abs(t) < 0.003) { b.style.transform = ''; b.style.zIndex = ''; } } }); m.para(0); }, atraso);
+  };
+  const vai = (b, atraso) => { if (b.classList.contains('foi')) { voa(b, b._o, atraso); b.classList.remove('foi'); return; } b.classList.add('foi'); voa(b, $(`.mp-s[data-d="${b.dataset.d}"]`, mp), atraso); };
+  chips.forEach((b) => b.addEventListener('click', () => { const ia = !b.classList.contains('foi'); vai(b, 0); buzz(5); det.innerHTML = ia ? `<b>${b._nome}</b>: ${b._onde}.` : `<b>${b._nome}</b> voltou para onde está hoje.`; }));
+  $('#mvTudo').onclick = () => { chips.filter((b) => !b.classList.contains('foi')).forEach((b, i) => vai(b, i * 40)); det.textContent = 'Todas no lugar novo. Toque em qualquer uma para ler onde ficou.'; buzz(8); };
+  $('#mvVolta').onclick = () => { chips.filter((b) => b.classList.contains('foi')).forEach((b, i) => vai(b, i * 25)); det.textContent = ''; };
+  $('#tbMapa').innerHTML = '<thead><tr><th>Tela de hoje</th><th>Vai para</th><th>Como fica</th></tr></thead><tbody>' + TELAS.map(([, nome, , d, onde]) => `<tr><td>${nome}</td><td><b>${DEST.find((x) => x[0] === d)[1]}</b></td><td>${onde}</td></tr>`).join('') + '</tbody>';
+  const barra = (itens, rot) => `<div class="nc"><span class="sub">${rot}</span><div class="nc-b">${itens.map(([n, l, on]) => (n === 'novo' ? `<span class="nc-n">${ic('novo', 'ic', 2.4)}</span>` : `<span class="${on ? 'on' : ''}">${ic(n)}<small>${l}</small></span>`)).join('')}</div></div>`;
+  $('#navCmp').innerHTML = barra([['hoje', 'Hoje', 1], ['extrato', 'Extrato'], ['novo'], ['planejar', 'Planejar'], ['pontos', 'Mais']], 'Antes') + barra([['hoje', 'Hoje', 1], ['extrato', 'Extrato'], ['novo'], ['planejar', 'Planejar'], ['futuro', 'Futuro']], 'Depois') +
+    '<p class="note">Mais vira Futuro: patrimônio, carteira, liberdade e projeção ganham uma aba, e Configurações e Quadro vão para o menu do topo (o círculo com o seu rosto).</p>';
+  const pl = $('#telas .in'); const q = chipQuero('telas', 'Plano de telas: 4 abas por tempo (Hoje, Extrato, Planejar, Futuro) e menu no topo'); q.style.marginTop = '18px'; pl.appendChild(q);
+}
+
+// ===================== ícones e UI =====================
+const NOMES_IC = { hoje: 'Hoje', extrato: 'Extrato', planejar: 'Planejar', futuro: 'Futuro', menu: 'Menu', novo: 'Novo', cartao: 'Cartão', pix: 'Pix', dinheiro: 'Dinheiro', caixinha: 'Caixinha', invest: 'Investimento', assin: 'Assinatura', parcela: 'Parcela', renda: 'Renda', reembolso: 'Reembolso', pessoas: 'Pessoas', mercado: 'Mercado', delivery: 'Delivery', gasolina: 'Combustível', carro: 'Carro', casa: 'Casa', saude: 'Saúde', farmacia: 'Farmácia', academia: 'Academia', lazer: 'Lazer', estudo: 'Estudo', presente: 'Presente', viagem: 'Viagem', pet: 'Pet', cafe: 'Café', roupa: 'Roupa', contas: 'Contas', celular: 'Celular', musica: 'Música', ok: 'Pago', alerta: 'Atenção', passou: 'Passou', pendente: 'Pendente', cadeado: 'Reserva', nuvem: 'Backup', sino: 'Aviso', meta: 'Meta', calendario: 'Calendário', lupa: 'Lupa', fluxo: 'Fluxo', calor: 'Calor', camadas: 'Camadas', barras: 'Barras', anel: 'Anel', pontos: 'Mais', brilho: 'Marco', coracao: 'Desejo', ampulheta: 'Espera' };
+const FAM = [['Navegação', ['hoje', 'extrato', 'planejar', 'futuro', 'menu', 'novo']], ['Dinheiro', ['cartao', 'pix', 'dinheiro', 'caixinha', 'invest', 'assin', 'parcela', 'renda', 'reembolso', 'pessoas']], ['Grupos de gasto', ['mercado', 'delivery', 'gasolina', 'carro', 'casa', 'saude', 'farmacia', 'academia', 'lazer', 'estudo', 'presente', 'viagem', 'pet', 'cafe', 'roupa', 'contas', 'celular', 'musica']], ['Estados', ['ok', 'pendente', 'alerta', 'passou', 'sino', 'cadeado', 'meta', 'nuvem', 'calendario']], ['Gráficos e marcos', ['lupa', 'fluxo', 'calor', 'camadas', 'barras', 'anel', 'pontos', 'brilho', 'coracao', 'ampulheta']]];
+function montaUI() {
+  const box = $('#icones'), cs = ['--c0', '--c1', '--c2', '--c3', '--c5', '--c7', '--c6'];
+  box.innerHTML = `<div class="chips ic-m" role="tablist"><button class="chip on" data-m="tile">No quadradinho</button><button class="chip" data-m="tr">Só o traço</button><button class="chip" data-m="cor">Na cor do grupo</button></div>` +
+    FAM.map(([f, l], fi) => `<div class="ic-f"><span class="sub">${f}</span><div class="ic-g">${l.map((n, i) => `<button class="ic-b" data-n="${n}" style="--c:var(${fi === 2 ? cs[i % cs.length] : '--ac'})"><span class="tile">${ic(n)}</span><small>${NOMES_IC[n]}</small></button>`).join('')}</div></div>`).join('');
+  box.dataset.m = 'tile';
+  box.addEventListener('click', (e) => { const b = e.target.closest('.ic-b'); if (b) { mexe($('svg', b), b.dataset.n); buzz(3); return; } const c = e.target.closest('.ic-m .chip'); if (c) { box.dataset.m = c.dataset.m; $$('.ic-m .chip', box).forEach((x) => x.classList.toggle('on', x === c)); if (!calmo()) $$('.ic-b svg', box).forEach((s, i) => s.animate([{ transform: 'scale(.6)', opacity: 0.3 }, { transform: 'none', opacity: 1 }], { duration: 360, delay: i * 8, easing: 'cubic-bezier(.3,1.4,.5,1)' })); } });
+  const q = chipQuero('icones', 'Conjunto de ícones no lugar dos emojis'); q.style.marginTop = '14px'; box.appendChild(q);
+
+  // antes e depois
+  const CMP = [
+    ['Topo do Hoje', `<div class="fk-h">Hoje</div><div class="fk-s">Dá para gastar hoje</div><div class="fk-big">R$ 58,40</div><div class="fk-s">Folga de R$ 23 no mês</div><div class="fk-chips">${['Grupos', 'Fluxo', 'Calor', '12 meses', 'Parcelas', 'Previsto', 'Carteira', 'Saúde', 'Marcos', 'Monte Carlo', 'Risco'].map((x, i) => `<span class="${i ? '' : 'on'}">${x}</span>`).join('')}</div><div class="fk-card"><b>Grupos</b><div class="fk-l"><span>🛒 Mercado</span><span>R$ 980</span></div><div class="fk-l"><span>🍔 Delivery</span><span>R$ 250</span></div><div class="fk-l"><span>🚗 Transporte</span><span>R$ 520</span></div></div>`,
+      `<div class="fk-h">Hoje <span class="fk-av">${ic('menu')}</span></div><div class="fk-s">Dá para gastar por dia</div><div class="fk-big">R$ 58<small>,40</small></div><div class="fk-pts">${Array.from({ length: 31 }, (_, i) => `<i class="${i < 14 ? 'foi' : i === 14 ? 'hoje' : ''}"></i>`).join('')}</div><div class="fk-pen">${ic('pendente')}<span><b>2 pendências</b><br><span class="sub">1 compra sem grupo, 1 conta a pagar</span></span>${ic('futuro', 'ic fk-seta')}</div><div class="fk-card"><div class="fk-l"><span class="fk-i"><span class="tile" style="--c:var(--c1)">${ic('mercado')}</span>Mercado</span><span>R$ 980</span></div><div class="fk-l"><span class="fk-i"><span class="tile" style="--c:var(--c5)">${ic('delivery')}</span>Delivery</span><span>R$ 250</span></div></div>`],
+    ['Linhas do Extrato', `<div class="fk-h">Extrato</div>${[['🍔', 'iFood', 'Delivery', '64,90'], ['🛒', 'Zaffari', 'Mercado', '312,45'], ['⛽', 'Posto Ipiranga', 'Transporte', '220,00'], ['💊', 'Panvel', 'Saúde', '88,30'], ['❓', 'PIX RECEBIDO JOAO', 'Sem grupo', '45,00']].map(([e, n, g, v]) => `<div class="fk-r"><span>${e}</span><span><b>${n}</b><br><span class="sub">${g}</span></span><span>R$ ${v}</span></div>`).join('')}`,
+      `<div class="fk-h">Extrato</div><div class="fk-fx"><i style="flex:5;background:var(--c4)"></i><i style="flex:3;background:var(--c1)"></i><i style="flex:2;background:var(--c5)"></i><i style="flex:2;background:var(--c0)"></i><i style="flex:1;background:var(--c3)"></i></div>${[['delivery', '--c5', 'iFood', 'Delivery · Nubank', '64', '90', ''], ['mercado', '--c1', 'Zaffari', 'Mercado · BTG', '312', '45', ''], ['gasolina', '--c0', 'Posto Ipiranga', 'Transporte · BTG', '220', '00', ''], ['farmacia', '--c3', 'Panvel', 'Saúde · Pix', '88', '30', ''], ['pessoas', '--aviso', 'Pix de João', 'Sem grupo, toque para escolher', '45', '00', 'pend']].map(([icn, c, n, s, v, ct, p]) => `<div class="fk-r2 ${p}"><span class="tile" style="--c:var(${c})">${ic(icn)}</span><span><b>${n}</b><br><span class="sub">${p ? ic('pendente', 'ic mini') : ''}${s}</span></span><span class="fk-v">R$ ${v}<small>,${ct}</small></span></div>`).join('')}`],
+    ['Planejar', `<div class="fk-h">Planejar</div>${[['Orçamento do mês', 'R$ 3.380 de R$ 3.900'], ['Cartões e conta', '2 faturas'], ['Caixinhas', '4 caixinhas'], ['Virada do mês', 'em 16 dias'], ['Assinaturas', 'R$ 190 por mês'], ['Parcelas', '3 compras'], ['Gastos programados', '2 neste mês'], ['Acertos', 'R$ 45 a receber'], ['Desejos', '1 esperando']].map(([n, s]) => `<div class="fk-hub"><span class="fk-dot"></span><span><b>${n}</b><br><span class="sub">${s}</span></span><span class="sub">›</span></div>`).join('')}`,
+      `<div class="fk-h">Planejar</div><div class="fk-tabs"><span class="on">Orçamento</span><span>Compromissos</span><span>Cartões</span><span>Caixinhas</span></div>${[['casa', '--c4', 'Casa', 1850, 1900], ['mercado', '--c1', 'Mercado', 980, 1100], ['carro', '--c0', 'Transporte', 520, 450], ['lazer', '--c5', 'Lazer', 410, 500]].map(([icn, c, n, v, l]) => `<div class="fk-o"><span class="tile" style="--c:var(${c})">${ic(icn)}</span><div><div class="lbl"><b>${n}</b><span class="${v > l ? 'ru' : 'sub'}">${brl(v)} de ${brl(l)}</span></div><div class="trk" style="height:7px;margin-top:5px"><i style="width:${Math.min(100, v / l * 100)}%;background:var(${v > l ? '--ruim' : c})"></i></div></div></div>`).join('')}<div class="fk-s" style="margin-top:8px">Compromissos junta Assinaturas, Parcelas e Programados numa linha do tempo.</div>`],
+  ];
+  const cmps = $('#cmps');
+  CMP.forEach(([t, a, d]) => {
+    const el = document.createElement('div'); el.className = 'cmp-w';
+    el.innerHTML = `<h3>${t}</h3><div class="cmp noscroll" role="slider" tabindex="0" aria-label="Comparar antes e depois" aria-valuemin="0" aria-valuemax="100"><div class="cmp-a fk">${a}</div><div class="cmp-d fk">${d}</div><span class="cmp-r">${ic('pontos', 'ic', 2)}</span><span class="cmp-t a">Antes</span><span class="cmp-t d">Depois</span></div>`;
+    cmps.appendChild(el);
+    const c = $('.cmp', el), dd = $('.cmp-d', el), rr = $('.cmp-r', el);
+    const m = new Mola(0.5, { k: 220, c: 20, eps: 0.001, on: (x) => { dd.style.clipPath = `inset(0 0 0 ${x * 100}%)`; rr.style.left = x * 100 + '%'; c.setAttribute('aria-valuenow', Math.round(x * 100)); } }).por(0.5);
+    arrasta(c, { down: (p) => m.para(clamp(p.x / p.w, 0, 1)), move: (p) => m.por(clamp(p.x / p.w, 0, 1)), up: () => { const x = m.x; if (x < 0.08) m.para(0); else if (x > 0.92) m.para(1); } });
+    c.addEventListener('keydown', (e) => { if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') { e.preventDefault(); m.para(clamp(m.t + (e.key === 'ArrowRight' ? 0.1 : -0.1), 0, 1)); } });
+    if (!calmo()) { let feito = false; const ob = new IntersectionObserver((es) => { if (es[0].isIntersecting && !feito) { feito = true; m.por(0.5).chute(-2.2); ob.disconnect(); } }, { threshold: 0.6 }); ob.observe(c); }
+  });
+
+  const MEL = [
+    ['brilho', 'Ícones no lugar dos emojis', 'O mesmo desenho em todo celular, na cor do tema e do grupo. Os emojis de hoje mudam de aparelho para aparelho e não seguem o modo escuro.'],
+    ['camadas', 'Um ícone e uma cor por grupo, em todo lugar', 'Mercado é sempre o carrinho laranja: no Extrato, nos Grupos, no Fluxo, no Calendário e nas caixinhas. Você reconhece antes de ler.'],
+    ['dinheiro', 'Centavos menores', '<span class="ex">R$ 214<small>,37</small></span> em vez de R$ 214,37. O valor inteiro salta aos olhos e o centavo continua lá.'],
+    ['alerta', 'Estado é ícone e cor, nunca só cor', `Pago ${ic('ok', 'ic mini bo')}, pendente ${ic('pendente', 'ic mini av')}, passou ${ic('alerta', 'ic mini ru')}. Funciona para quem não distingue vermelho de verde e no sol forte.`],
+    ['lupa', 'Toque longo num número mostra de onde ele vem', 'Segurar o "R$ 58 por dia" abre uma folha com a conta: o que sobra, os dias que faltam e o que já está programado.'],
+    ['extrato', 'Folhas que sobem no lugar de telas com voltar', 'Detalhes rápidos abrem por cima e fecham arrastando para baixo, como o dia do calendário na microinteração 18.'],
+    ['nuvem', 'Esqueleto enquanto carrega', 'Enquanto o app busca os dados, os cartões aparecem em cinza com o formato certo, em vez de tela vazia ou números pulando.'],
+    ['sino', 'Vibração curta só nos momentos que importam', 'Passou do limite, bateu meta, conta paga, e ao encostar em marcas ao arrastar. Fora disso, silêncio.'],
+    ['ok', 'Alvos de toque de pelo menos 44 pontos', 'Chips, setas e ícones pequenos ganham área de toque maior sem mudar o desenho, para errar menos com o polegar.'],
+  ];
+  $('#melh').innerHTML = MEL.map(([icn, t, x]) => `<div class="ml" data-n="${icn}"><span class="tile">${ic(icn)}</span><div><b>${t}</b><p class="sub">${x}</p></div></div>`).join('');
+  $('#melh').addEventListener('click', (e) => { const c = e.target.closest('.ml'); if (c) mexe($('.tile svg', c), c.dataset.n); });
+  const q2 = chipQuero('ui', 'Melhorias de interface (centavos menores, estados com ícone, folhas, esqueleto, vibração)'); q2.style.marginTop = '14px'; $('#melh').after(q2);
+}
+
+// ===================== minhas escolhas =====================
+function escreve() {
+  const pre = $('#escTxt'); if (!pre) return;
+  const ks = Object.keys(ESC); if (!ks.length) { pre.textContent = 'Nada marcado ainda.'; return; }
+  const mi = ks.filter((k) => /^m\d+$/.test(k)).sort((a, b) => +a.slice(1) - +b.slice(1)).map((k) => '- ' + ESC[k]);
+  const ou = ks.filter((k) => !/^m\d+$/.test(k)).map((k) => '- ' + ESC[k]);
+  pre.textContent = 'Quero aplicar no app:\n' + (mi.length ? 'Microinterações\n' + mi.join('\n') + '\n' : '') + (ou.length ? 'Telas e interface\n' + ou.join('\n') : '');
+}
+$('#btCopiar').addEventListener('click', () => { const t = $('#escTxt').textContent, ok = () => { $('#copiado').textContent = 'Copiado. Cole no chat.'; buzz(6); }; try { navigator.clipboard.writeText(t).then(ok, () => { $('#copiado').textContent = 'Não deu para copiar aqui; selecione o texto acima.'; }); } catch (e) { $('#copiado').textContent = 'Não deu para copiar aqui; selecione o texto acima.'; } });
+
+// ===================== partida =====================
+montaDemos(); montaMapa(); montaUI(); escreve();
+RM.addEventListener('change', () => location.reload());
+
+}
+</script>
+</body>
+</html>
