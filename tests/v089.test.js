@@ -49,10 +49,9 @@ test('gráficos: 12 meses sai do seletor do Hoje e continua no Futuro', () => {
   assert.match(app, /'proj'/);   // a tela 12 meses do Futuro continua
 });
 
-test('grade do topo: 3 cartões até 999px (Livre largo no celular) e 4 no computador', () => {
+test('grade do topo (v0.91): 2 × 2 até 999px e Por dia + 2 × 2 no computador', () => {
   const css = ler('style.css');
-  assert.match(css, /@media \(max-width: 640px\) \{\s*\.kpis-topo \.kpi-livre \{ grid-column: span 2; \}/);
-  assert.match(css, /@media \(min-width: 641px\) \{\s*\.kpis-topo \{ grid-template-columns: repeat\(3, minmax\(0, 1fr\)\); \}/);
-  assert.match(css, /\.kpis-topo \{ grid-template-columns: minmax\(0, 1\.15fr\) repeat\(3, minmax\(0, 1fr\)\); \}/);
-  assert.ok(!/repeat\(6, minmax\(0, 1fr\)\); \}\s*\.kpis-topo \.kpi-dia/.test(css));
+  assert.match(css, /\.kpis-topo \{ grid-template-columns: repeat\(2, minmax\(0, 1fr\)\); \}/);
+  assert.match(css, /\.kpis-topo \{ grid-template-columns: minmax\(0, 1\.2fr\) repeat\(2, minmax\(0, 1fr\)\); \}\s*\.kpis-topo \.kpi-dia \{ grid-row: span 2; \}/);
+  assert.ok(!/\.kpis-topo \.kpi-livre \{ grid-column: span 2; \}/.test(css), 'o Livre não ocupa mais a linha toda');
 });

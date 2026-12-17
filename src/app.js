@@ -465,28 +465,28 @@
     casa: sv('<path d="M4 20V10l8-6 8 6v10z"/><path d="M9 20v-6h6v6"/>'),
     sino: sv('<path d="M6 16V11a6 6 0 1 1 12 0v5l1.5 2h-15z"/><path d="M10 20a2 2 0 0 0 4 0"/>'),
     nuvem: sv('<path d="M7 18a4.5 4.5 0 1 1 .8-8.9A6 6 0 0 1 19 11a3.5 3.5 0 0 1-.5 7z"/>'),
+    fechar: sv('<path d="M6 6l12 12M18 6 6 18"/>'),
     menu: sv('<path d="M4 7h16M4 12h16M4 17h10"/>'),
     entrada: sv('<path d="M12 3v10M8 9l4 4 4-4"/><path d="M4 14v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4"/>'),
     gasto: sv('<rect x="3" y="6" width="18" height="12" rx="2"/><circle cx="12" cy="12" r="2.6"/><path d="M6.5 9v.01M17.5 15v.01"/>'),
   };
-  // Seções do app (v0.78): quatro abas por tempo (Hoje, Extrato, Planejar, Futuro) e o menu do topo.
-  // Nenhuma tela saiu: as antigas Análises e Mais viraram abas internas (a faixa de chips no topo de cada seção).
+  // Seções do app (v0.78): abas por tempo e o menu do topo. Nenhuma tela saiu: as antigas Análises e Mais viraram abas internas.
+  // v0.91 · três abas (Hoje, Extrato, Futuro): o que era de Planejar foi para perto de onde se usa. O mês (Orçamento, Cartões,
+  // Caixinhas, Virada) fica no Hoje; os compromissos (Assinaturas, Parcelas, Programados, Desejos) ficam no Futuro. Nenhuma tela saiu.
   const SECOES = [
-    { k: 'hoje', t: 'Hoje', raiz: 'painel', telas: ['painel', 'inicio', 'prev'] },
+    { k: 'hoje', t: 'Hoje', raiz: 'painel', telas: ['painel', 'inicio', 'prev', 'plano', 'cartoes', 'caixinhas', 'virada'] },
     { k: 'extrato', t: 'Extrato', raiz: 'lancamentos', telas: ['lancamentos', 'mensal', 'calor', 'estrat', 'fluxo', 'cv', 'acertos'] },
-    { k: 'planejar', t: 'Planejar', raiz: 'planejar', telas: ['planejar', 'plano', 'cartoes', 'caixinhas', 'assin', 'parcelas', 'planej', 'desejos', 'virada'] },
-    { k: 'futuro', t: 'Futuro', raiz: 'patrimonio', telas: ['patrimonio', 'carteira', 'aporte', 'corr', 'saude', 'liberdade', 'proj'] },
+    { k: 'futuro', t: 'Futuro', raiz: 'patrimonio', telas: ['patrimonio', 'carteira', 'aporte', 'corr', 'saude', 'liberdade', 'proj', 'assin', 'parcelas', 'planej', 'desejos'] },
   ];
   // abas internas de cada seção: [tela, nome curto, ícone]
   const ABAS_INT = {
     extrato: [['lancamentos', 'Lista', 'extrato'], ['mensal', 'Meses', 'tabela'], ['calor', 'Calor', 'calor'], ['estrat', 'Para onde vai', 'camadas'], ['fluxo', 'Fluxo', 'fluxo'], ['cv', 'Custo de vida', 'casa'], ['acertos', 'Pessoas', 'pessoas']],
-    planejar: [['planejar', 'Resumo', 'planejar'], ['plano', 'Orçamento', 'alvo'], ['cartoes', 'Cartões', 'cartao'], ['caixinhas', 'Caixinhas', 'cx'], ['assin', 'Assinaturas', 'repetir'], ['parcelas', 'Parcelas', 'cartao'], ['planej', 'Programados', 'cal'], ['desejos', 'Desejos', 'estrela'], ['virada', 'Virada', 'virada']],
     futuro: [['patrimonio', 'Resumo', 'patrimonio'], ['carteira', 'Carteira', 'pizza'], ['aporte', 'Aporte', 'moeda'], ['corr', 'Risco', 'rede'], ['saude', 'Saúde', 'coracao'], ['liberdade', 'Liberdade', 'voo'], ['proj', '12 meses', 'futuro']],
   };
   const MENU_TELAS = ['inicio', 'regras', 'quadro', 'config'];   // abrem pelo menu do topo (e pela lateral no computador)
-  const ANTIGAS = { mais: 'painel', analises: 'mensal' };          // endereços de antes da v0.78
-  const RAIZES = ['painel', 'lancamentos', 'planejar', 'patrimonio', 'config'];
-  const TITULOS = { painel: 'Hoje', lancamentos: 'Extrato', planejar: 'Planejar', patrimonio: 'Futuro', config: 'Configurações',
+  const ANTIGAS = { mais: 'painel', analises: 'mensal', planejar: 'painel' };   // endereços de antes da v0.78 (e a aba Planejar, até a v0.90)
+  const RAIZES = ['painel', 'lancamentos', 'patrimonio', 'config'];
+  const TITULOS = { painel: 'Hoje', lancamentos: 'Extrato', patrimonio: 'Futuro', config: 'Configurações',
     plano: 'Orçamento do mês', cartoes: 'Cartões e conta', caixinhas: 'Caixinhas', virada: 'Virada do mês', assin: 'Assinaturas', parcelas: 'Parcelas', planej: 'Gastos programados', acertos: 'Acertos', desejos: 'Desejos',
     carteira: 'Carteira', aporte: 'Aporte do mês', corr: 'Correlação', saude: 'Saúde financeira', liberdade: 'Liberdade financeira',
     mensal: 'Painel mensal', fluxo: 'Fluxo do dinheiro', calor: 'Mapa de calor', estrat: 'Para onde vai o dinheiro', regras: 'Grupos e regras', prev: 'Previsão do mês', proj: 'Projeção de 12 meses', cv: 'Custo de vida', inicio: 'Pendências', quadro: 'Quadro' };
@@ -499,6 +499,10 @@
   }
   const SEM_TITULO = ['cartoes', 'caixinhas', 'virada', 'mensal', 'assin', 'parcelas', 'quadro'];   // telas que não escrevem o próprio título
   const ehCel = () => window.matchMedia('(max-width: 999px)').matches;
+  // v0.91 · detalhe abre por cima: no celular, uma folha que sobe de baixo; no computador, um painel à direita.
+  // Por baixo fica a tela de onde ela abriu (uma cópia parada, sem cliques). Raízes, abas internas e as telas largas seguem como página.
+  const FOLHA_NAO = ['quadro', 'regras'];
+  const ehFolha = (a, comAbas) => !RAIZES.includes(a) && !comAbas && !FOLHA_NAO.includes(a);
   function voltarPara() {
     const s = secaoDe(E.aba);
     if (s === 'menu') return 'painel';
@@ -532,7 +536,10 @@
       marcarRolagem(g);
     });
   }
-  function rolarTopo() { const h = document.documentElement, b = h.style.scrollBehavior; h.style.scrollBehavior = 'auto'; window.scrollTo(0, 0); h.style.scrollBehavior = b; }
+  function rolarTopo() {
+    const fc = document.querySelector('.folha-corpo'); if (fc) { fc.scrollTop = 0; return; }   // v0.91 · com a folha aberta, quem rola é ela
+    const h = document.documentElement, b = h.style.scrollBehavior; h.style.scrollBehavior = 'auto'; window.scrollTo(0, 0); h.style.scrollBehavior = b;
+  }
 
   // ---------- grupos das seções (hubs) ----------
   // v0.69: no mês que vem, os números da cascata já descontam o resto previsto do consumo deste mês (Motor: previsto)
@@ -541,7 +548,6 @@
   function linhasHub(k) {
     const R = E.res, D = E.dados, mh = E.hoje.slice(0, 7);
     const plano = () => seguro(() => { const o = R.orcamento(mh); return o.congelado ? { v: pct(o.total / o.totalPlano), s: 'gasto ' + brl(o.total) + ' de ' + brl(o.totalPlano) } : { v: '', s: 'sem orçamento congelado neste mês' }; }, { v: '', s: '' });
-    const cart = () => seguro(() => { const S = R.cartoes; if (!S) return { v: '', s: 'pagar e conferir' }; const ab = S.cartoes.reduce((s, c) => s + Cartoes.resumo(S, c).aberto, 0); return { v: ab >= 0.005 ? brl(ab) : 'em dia', s: ab >= 0.005 ? 'em aberto nos cartões' : 'nada em aberto', ruim: ab >= 0.005 }; }, { v: '', s: '' });
     const cx = () => seguro(() => { const S = Caixinhas.carregar(D, R.renda, E.hoje); return { v: brl(S.hojeDe(null)), s: S.itens.length + ' caixinhas · saldo de hoje' }; }, { v: '', s: 'saldo, metas e depósitos' });
     const ass = () => seguro(() => { const V = Auto.visaoMes(D, mh, E.hoje); return { v: brl(V.total), s: V.nAtivas + ' ativas · cobranças do mês' }; }, { v: '', s: '' });
     const par = () => seguro(() => { const S = R.cartoes || Cartoes.carregar(D, E.hoje); if (!S) return { v: '', s: 'compras parceladas' }; const n = Cartoes.parcelas(S).length, f = Cartoes.faltaParcelas(S); return { v: f >= 0.5 ? brl(f) : '', s: n ? n + (n === 1 ? ' compra · falta pagar' : ' compras · falta pagar') : 'nenhuma em andamento' }; }, { v: '', s: 'compras parceladas' });
@@ -553,10 +559,12 @@
     const proj = () => seguro(() => { const P = E.proj; return P ? { v: '', s: P.chanceDeficit >= 0.5 ? 'risco de faltar dinheiro' : 'sobra mês a mês, faixa P10–P90', ruim: P.chanceDeficit >= 0.5 } : { v: '', s: 'sobra mês a mês' }; }, { v: '', s: '' });
     const vir = () => seguro(() => { const b = TelaVirada.resumoBanner(ctxVirada()); return { v: '', s: b ? 'tem coisa para fechar' : 'fechamento e abertura do mês', ruim: !!b }; }, { v: '', s: '' });
     const G = {
-      planejar: [['Este mês', [['plano', 'alvo', plano], ['cartoes', 'cartao', cart], ['caixinhas', 'cx', cx], ['virada', 'virada', vir]]],
-        ['Compromissos', [['assin', 'repetir', ass], ['parcelas', 'cartao', par], ['planej', 'cal', pla], ['desejos', 'estrela', des]]]],
+      // v0.91 · o "Este mês" de Planejar virou a faixa de atalhos do Hoje (atalhosMes); os compromissos entram no Futuro
+      mes: [['', [['plano', 'alvo', plano], ['caixinhas', 'cx', cx], ['virada', 'virada', vir]]]],
       patrimonio: [['Investimentos', [['carteira', 'pizza', car], ['aporte', 'moeda', () => ({ v: '', s: 'quanto comprar de cada ativo' })], ['corr', 'rede', () => ({ v: '', s: 'risco e diversificação' })]]],
-        ['Metas', [['saude', 'coracao', sau], ['liberdade', 'voo', lib]]], ['Projeções', [['proj', 'futuro', proj]]]],
+        ['Metas', [['saude', 'coracao', sau], ['liberdade', 'voo', lib]]],
+        ['Compromissos', [['assin', 'repetir', ass], ['parcelas', 'cartao', par], ['planej', 'cal', pla], ['desejos', 'estrela', des]]],
+        ['Projeções', [['proj', 'futuro', proj]]]],
     };
     // v0.78 · Acertos, Custo de vida e Previsão saíram dos hubs: ficam em Extrato › Pessoas, Extrato › Custo de vida e no Ritmo do Hoje
     return G[k] || [];
@@ -687,7 +695,7 @@
     const b = (k, t, aba) => `<button data-ir="${aba}" data-aba="${k}" class="${sec === k ? 'ativo' : ''}"${sec === k ? ' aria-current="page"' : ''}><span class="ic">${ICN[k]}</span><span>${t}</span></button>`;
     return '<span class="bb-g" aria-hidden="true"></span>' + b('hoje', 'Hoje', 'painel') + b('extrato', 'Extrato', 'lancamentos') +
       `<button class="novo" id="fab" aria-label="Novo" aria-expanded="false" aria-controls="leque"><span class="ic">${ICN.mais1}</span><span>Novo</span></button>` +
-      b('planejar', 'Planejar', 'planejar') + b('futuro', 'Futuro', 'patrimonio') +
+      b('futuro', 'Futuro', 'patrimonio') +
       `<div class="leque" id="leque" aria-hidden="true"><button data-novo="gasto" tabindex="-1">${ICN.gasto}<span>Gasto</span></button><button data-novo="renda" tabindex="-1">${ICN.entrada}<span>Entrada</span></button><button data-novo="planej" tabindex="-1">${ICN.cal}<span>Programado</span></button></div>`;
   }
   // a gota fica guardada entre um render e outro: ela sai de onde estava e escorre até a aba nova
@@ -769,6 +777,8 @@
   function render() {
     fecharPop();
     const root = $('#app');
+    const fAntes = root && root.querySelector('.folha'), fCorpo = fAntes && fAntes.querySelector('.folha-corpo'), yAntes = window.scrollY || 0, abaAntes = ultimaAba;
+    const fScroll = fCorpo ? fCorpo.scrollTop : 0, cascaAntes = !fAntes && root ? root.querySelector('.casca') : null;
     // barras de abas roláveis (celular) guardam a posição: trocar de gráfico não leva a barra de volta ao início
     const roladas = [], cln = (c) => c.replace(/\s*\bro-[ed]\b/g, ''); if (root) root.querySelectorAll('*').forEach((el) => { if (el.scrollLeft > 0 && el.scrollWidth > el.clientWidth && typeof el.className === 'string' && el.className) { const c = cln(el.className), mesmos = [...root.getElementsByClassName(c)].filter((q) => cln(q.className) === c); roladas.push([c, mesmos.indexOf(el), el.scrollLeft]); } });
     if (!E.mes) E.mes = E.hoje.slice(0, 7);
@@ -780,7 +790,7 @@
       try { if (ultimaAba === null) history.replaceState({ aba: E.aba }, '', h); else if (location.hash !== h) { history.pushState({ aba: E.aba }, '', h); pushes++; } } catch (e) { /* */ }
     } else if (voltando && location.hash !== '#/' + E.aba) { try { history.replaceState({ aba: E.aba }, '', '#/' + E.aba); } catch (e) { /* */ } }
     let anim = '';
-    if (trocou) { anim = voltando ? ' entra-tras' : RAIZES.includes(E.aba) ? (RAIZES.includes(ultimaAba) ? ' entra-lado' : ' entra-tras') : ' entra'; rolarTopo(); }
+    if (trocou) { anim = voltando ? ' entra-tras' : RAIZES.includes(E.aba) ? (RAIZES.includes(ultimaAba) ? ' entra-lado' : ' entra-tras') : ' entra'; if (!fAntes && !ehFolha(E.aba, abaInt(E.aba) && !(E.veioDe && E.veioDe.para === E.aba))) rolarTopo(); }
     if (E.veioDe && E.aba !== E.veioDe.para) E.veioDe = null;
     if (trocou || ultimaAba === null) E.animarHero = E.aba === 'painel';
     const fluir = trocou || ultimaAba === null || E.mes !== E.mesAnt || E.dir !== E.dirAnt; E.mesAnt = E.mes; E.dirAnt = E.dir;   // barras e gráficos entram "fluindo" só quando a tela muda de assunto
@@ -790,6 +800,7 @@
     if (E.dados && E.dados.gastos.length && !E.dados.temas && E.aba !== 'config') corpo += '<div class="msg" data-ir="config">Os dados vieram de uma versão anterior: importe o Gastos.xlsm de novo em Configurações para trazer cartões, modelo do Ritmo e temas.</div>';
     if (E.versaoNova) corpo += `<div class="msg" data-atualizarapp="1">Há uma versão nova do app (${esc(E.versaoNova)}). <b>Toque para atualizar.</b></div>`;
     const comAbas = abaInt(E.aba) && !origem();   // aba interna: o topo diz a seção e a faixa diz a parte
+    const folha = !!E.res && ehFolha(E.aba, comAbas);
     if (comAbas) corpo += faixaAbas(E.aba);
     else if (!raiz && SEM_TITULO.includes(E.aba)) corpo += `<h1 class="sl-t">${esc(TITULOS[E.aba])}</h1>`;
     if (E.aba === 'quadro') corpo += TelaQuadro.tela(ctxQuadro());
@@ -803,7 +814,7 @@
     else if (E.aba === 'config') corpo += telaConfig();
     else if (E.aba === 'assin') corpo += secaoAssinaturas();
     else if (E.aba === 'parcelas') corpo += telaParcelas();
-    else if (E.aba === 'planejar' || E.aba === 'patrimonio') corpo += telaHub(E.aba);
+    else if (E.aba === 'patrimonio') corpo += telaHub(E.aba);
     else if (E.aba === 'virada') corpo += TelaVirada.tela(ctxVirada());
     else if (E.aba === 'caixinhas') corpo += TelaCaixinhas.tela(ctxVirada());
     else if (E.aba === 'saude') corpo += TelaSaude.tela(ctxVirada());
@@ -828,8 +839,23 @@
     const esq = E.aba === 'painel' && E.mes !== mh ? `<button class="voltar" data-mes="0">${ICN.voltar}Hoje</button>` : raiz || comAbas ? `<h1>${esc(titulo)}</h1>` : `<button class="voltar" data-voltar="1">${ICN.voltar}${esc(nomeVoltar())}</button>`;
     const nP = nPend();   // v0.78 · o menu do topo (celular) traz Pendências, Grupos e regras, Quadro e Configurações; o número de pendências vem com ele
     const dir = (comMes ? seletorMes() : '') + ((raiz || comAbas) && E.aba !== 'config' ? `<button class="ic-bt so-cel menu-bt" id="btMenu" aria-label="Menu${nP ? ', ' + nP + ' pendências' : ''}" aria-haspopup="true">${ICN.menu}${nP ? `<i class="nb">${nP}</i>` : ''}</button>` : '');
-    root.innerHTML = `<div class="casca">${lateralApp(sec)}<div class="conteudo"><header class="topo${raiz || comAbas ? '' : ' com-voltar'}"><div class="topo-tit">${esq}</div>${dir}</header>
-      <main class="principal${anim}${fluir ? ' fluir' : ''}">${corpo}</main>${avisoTxt ? `<div class="toast" id="fecharAviso" role="status">${esc(avisoTxt)}</div>` : toastDesf()}<div class="sync rodape-sync" id="sync">${esc(E.statusSync)}${E.res ? ' · hoje ' + dataBR(E.hoje) : ''}</div></div></div>`;
+    const toast = avisoTxt ? `<div class="toast" id="fecharAviso" role="status">${esc(avisoTxt)}</div>` : toastDesf();
+    if (folha) {
+      // abriu agora: guarda a tela de baixo como está (sem ids, para não repetir) e onde ela estava rolada
+      if (!fAntes) { E.folhaBase = cascaAntes ? cascaAntes.innerHTML.replace(/\sid="[^"]*"/g, '') : ''; E.folhaY = yAntes; E.folhaDe = abaAntes; }
+      document.documentElement.classList.add('com-folha');
+      root.innerHTML = `<div class="folha-base" inert aria-hidden="true" style="top:${-(E.folhaY || 0)}px"><div class="casca">${E.folhaBase || ''}</div></div><div class="folha-veu${fAntes ? '' : ' abre'}" data-voltar="1"></div>
+        <section class="folha${fAntes ? '' : ' abre'}" role="dialog" aria-modal="true" aria-label="${esc(TITULOS[E.aba] || '')}"><div class="folha-cab"><span class="folha-alca" aria-hidden="true"></span><button class="ic-bt folha-x" data-voltar="1" aria-label="Fechar">${ICN.fechar}</button></div>
+        <div class="folha-corpo"><main class="principal${fAntes && trocou ? ' entra' : ''}${fluir ? ' fluir' : ''}">${corpo}</main></div>${toast}</section>`;
+      const fc = root.querySelector('.folha-corpo'); if (fc && !trocou) fc.scrollTop = fScroll;
+    } else {
+      const deVolta = fAntes && E.folhaDe === E.aba;   // fechou a folha: a tela de baixo volta como estava
+      document.documentElement.classList.remove('com-folha');
+      root.innerHTML = `<div class="casca">${lateralApp(sec)}<div class="conteudo"><header class="topo${raiz || comAbas ? '' : ' com-voltar'}"><div class="topo-tit">${esq}</div>${dir}</header>
+      <main class="principal${deVolta ? '' : anim}${fluir && !deVolta ? ' fluir' : ''}">${corpo}</main>${toast}<div class="sync rodape-sync" id="sync">${esc(E.statusSync)}${E.res ? ' · hoje ' + dataBR(E.hoje) : ''}</div></div></div>`;
+      if (deVolta) { const h = document.documentElement, b = h.style.scrollBehavior; h.style.scrollBehavior = 'auto'; window.scrollTo(0, E.folhaY || 0); h.style.scrollBehavior = b; }
+      if (fAntes) { E.folhaBase = ''; if (!deVolta) rolarTopo(); }
+    }
     if (!trocou) roladas.forEach(([cl, ix, sl]) => { const q = [...root.getElementsByClassName(cl)].filter((e) => e.className === cl)[ix]; if (q) q.scrollLeft = sl; });
     $('#abas').innerHTML = barraBaixo(sec);
     moverGota(); moverGotaLat();
@@ -891,12 +917,12 @@
       if (mes >= mesHoje && rm.investidoPrevisto >= 0.5) L.push(['falta aportar', brl(rm.investidoPrevisto)]);
       // v0.69: meta do mês = % de investir das rendas do mês (pesado pelo valor); mês aberto não fica vermelho por renda que ainda vai entrar
       const meta = tx.meta, baixo = tx.mes !== null && tx.mes < meta - 0.0005, ruimInv = baixo && mes < mesHoje;
-      h += kpi('Investido', pct(tx.mes), L, ruimInv, '',
-        'Taxa de investimento = aportes do mês ÷ renda do mês. Meta: ' + pct(meta) + (tx.metaPadrao ? ' (padrão; sem % de investir na aba Renda)' : ' (o % de investir de cada renda do mês, pesado pelo valor)') + '. A barra vai até o dobro da meta.' + (tx.media !== null ? ' Média dos últimos ' + tx.meses + ' meses: ' + pct(tx.media) + '.' : '') + (mes >= mesHoje ? ' No mês aberto, a renda prevista já conta, então a taxa sobe conforme os aportes entram.' : ''),
+      h += kpi('Investido', pct(tx.mes), L, ruimInv, 'aporte',
+        'Taxa de investimento = aportes do mês ÷ renda do mês. Meta: ' + pct(meta) + (tx.metaPadrao ? ' (padrão; sem % de investir na aba Renda)' : ' (o % de investir de cada renda do mês, pesado pelo valor)') + '. A barra vai até o dobro da meta. Toque para calcular o aporte.' + (tx.media !== null ? ' Média dos últimos ' + tx.meses + ' meses: ' + pct(tx.media) + '.' : '') + (mes >= mesHoje ? ' No mês aberto, a renda prevista já conta, então a taxa sobe conforme os aportes entram.' : ''),
         tx.mes !== null && meta > 0 ? { v: tx.mes / (2 * meta), marca: 0.5, t: 'meta ' + pct(meta), ruim: ruimInv } : null);
     }
-    h += cartaoProjecao();
-    h += '</div>' + faixaCartoes();
+    h += cartaoProjecao() + cartaoLiberdade();
+    h += '</div>' + faixaCartoes() + atalhosMes();
     // gráficos lado a lado
     h += `<div class="hoje-graf so-dir"><div class="g-ritmo">`;
     if (rt) {
@@ -1578,10 +1604,26 @@
     const P = E.proj;
     if (!P) return kpi('Caixinhas 12m', '—', [['', 'sem projeção']], false, '', E.dados.projecaoPlanilha ? 'Não deu para calcular a projeção.' : 'Faltam meses de consumo para projetar.');
     const val = P.faltaP50 < 1 ? 'Cabe' : pct(P.pctPlano);   // v0.62 · a dica não compara mais com a planilha
-    const L = P.faltaP50 < 1 ? [['plano', 'cabe inteiro', 'bom']] : [['falta (mediana)', brl(P.faltaP50), 'ruim'], ['pior caso', brl(P.faltaP90)]];
+    // v0.91 · duas linhas no máximo (regra dos cartões): o pior caso vai para a dica
+    const L = P.faltaP50 < 1 ? [['plano', 'cabe inteiro', 'bom']] : [['falta', brl(P.faltaP50), 'ruim']];
     L.push(['faltar dinheiro', pct(P.chanceDeficit), P.chanceDeficit >= 0.1 ? 'ruim' : '']);
-    const dica = 'Simulação de 1.000 cenários até ' + P.fim + ' com o seu consumo real: quanto do plano das caixinhas cabe na renda. Pior caso = 9 em 10 cenários ficam melhores que isso. Faltar dinheiro = chance de algum mês fechar negativo mesmo sem caixinhas. Toque para ver mês a mês.';
+    const dica = 'Simulação de 1.000 cenários até ' + P.fim + ' com o seu consumo real: quanto do plano das caixinhas cabe na renda.' + (P.faltaP50 < 1 ? '' : ' Falta = a mediana dos cenários; no pior caso (9 em 10 ficam melhores) faltam ' + brl(P.faltaP90) + '.') + ' Faltar dinheiro = chance de algum mês fechar negativo mesmo sem caixinhas. Toque para ver mês a mês.';
     return kpi('Caixinhas até ' + P.fim, val, L, P.alerta, 'projecao', dica, { v: P.pctPlano, t: 'do plano cabe', ruim: P.pctPlano < 0.999 });
+  }
+  // v0.91 · Liberdade de volta ao Hoje (era um cartão da planilha): quanto do caminho até viver de renda e quando chega
+  function cartaoLiberdade() {
+    const L = seguro(() => Liberdade.calcular(E.dados, E.res, E.hoje), null);
+    const dica = 'Liberdade financeira = o patrimônio que paga o custo de vida para sempre, com a taxa de retirada das premissas. A barra é o caminho até a meta. Toque para ver metas, marcos e projeção.';
+    if (!L || !(L.meta > 0)) return kpi('Liberdade', '—', [['', 'preencha as premissas']], false, 'liberdade', dica, null, 'kpi-lib');
+    const mi = (x) => (x >= 1e6 ? nf1.format(x / 1e6) + ' mi' : nf0.format(Math.round(x / 1000)) + ' mil');
+    const quando = L.pct >= 1 ? ['chegou', 'já paga a vida', 'bom'] : typeof L.anoFI === 'number' ? ['chega em', L.anoFI + (typeof L.idadeFI === 'number' ? ', aos ' + L.idadeFI : '')] : ['chega em', 'sem previsão'];
+    return kpi('Liberdade', pct(L.pct), [quando, ['meta', 'R$ ' + mi(L.meta)]], false, 'liberdade', dica + ' Patrimônio que conta: ' + brl(L.pat) + '.', { v: L.pct, t: 'R$ ' + mi(L.pat) + ' de R$ ' + mi(L.meta) }, 'kpi-lib');
+  }
+  // v0.91 · o "Este mês" que ficava em Planejar: Orçamento, Caixinhas e Virada numa faixa de atalhos embaixo dos números
+  function atalhosMes() {
+    if (E.mes !== E.hoje.slice(0, 7)) return '';
+    const g = linhasHub('mes')[0][1];
+    return `<nav class="hoje-atalhos" aria-label="Este mês">${g.map(([aba, ic, f]) => { const x = seguro(f, {}) || {}; return `<button data-ir="${aba}" class="ha-it"><span class="hi-ic">${ICN[ic] || ''}</span><span class="ha-t">${esc(TITULOS[aba].replace(' do mês', ''))}</span>${x.v ? `<b class="${x.ruim ? 'ruim' : ''}">${esc(x.v)}</b>` : x.ruim ? '<i class="ha-pt" aria-label="tem coisa para fazer"></i>' : ''}</button>`; }).join('')}</nav>`;
   }
   function mostrarProjecao() {
     const P = E.proj; if (!P) return;
@@ -2078,6 +2120,8 @@
 
   // ---------- eventos ----------
   document.addEventListener('keydown', (ev) => { if (ev.key === 'Escape' && lequeAberto) { leque(false); const f = document.getElementById('fab'); if (f) f.focus(); } });
+  // v0.91 · Esc fecha a folha (quando não há diálogo nem menu aberto por cima)
+  document.addEventListener('keydown', (ev) => { if (ev.key !== 'Escape' || lequeAberto || latAberto || ev.defaultPrevented) return; const d = document.getElementById('dlg'); if (d && d.open) return; if (document.querySelector('#app > .folha') && !document.getElementById('pop')) { ev.preventDefault(); voltar(); } });
   document.addEventListener('keydown', (ev) => {
     if (!latAberto) return;
     if (ev.key === 'Escape') { latLeque(false); const f = document.getElementById('latNovo'); if (f) f.focus(); return; }
@@ -2203,6 +2247,8 @@
     if (t.dataset.pago) { editarEntrada('pago', t.dataset.pago); return; }
     if (t.dataset.acao === 'naconta' && E.mes === E.hoje.slice(0, 7)) { mostrarNaConta(); return; }
     if (t.dataset.acao === 'cartoes') { E.aba = 'cartoes'; render(); rolarTopo(); return; }
+    // v0.91 · Investido e Liberdade abrem a tela por cima do Hoje (folha), sem trocar de aba
+    if (t.dataset.acao === 'aporte' || t.dataset.acao === 'liberdade') { E.veioDe = { de: E.aba, para: t.dataset.acao }; E.aba = t.dataset.acao; render(); rolarTopo(); return; }
     if (t.dataset.acao === 'custovida') { mostrarCustoVida(); return; }
     if (t.dataset.acao === 'projecao') { mostrarProjecao(); return; }
     if (t.dataset.acao === 'ritmo') { E.aba = 'lancamentos'; E.lista = 'gastos'; E.filtro = 'consumo'; render(); rolarTopo(); return; }

@@ -61,7 +61,7 @@
   const estiloDe = (nome, t) => (t && ESTILOS.includes(t.estilo) ? t.estilo : ESTILO[nome] || (grupo(t) === 'escuro' ? 'neon' : grupo(t) === 'pastel' ? 'bolha' : 'suave'));
 
   // chaves que derivar() grava no :root (para limpar ao trocar de tema)
-  const CHAVES = ['--bg-img', '--card-bg', '--card-img', '--blur', '--hero-img', '--btn-img', '--lat-img', '--sombra', '--r-l', '--r-xl', '--r-m',
+  const CHAVES = ['--bg-img', '--card-bg', '--card-img', '--blur', '--hero-img', '--btn-img', '--lat-img', '--sombra', '--r-l', '--r-xl', '--r-m', '--r-s', '--hero-sup', '--hero-cor',
     '--sub', '--acento-txt', '--bom', '--ruim', '--aviso', '--sobre-bom', '--sobre-ruim', '--sobre-aviso'];
 
   // devolve { estilo, grupo, vars } a partir dos papéis de cor do tema
@@ -77,10 +77,12 @@
       v['--hero-img'] = `linear-gradient(${ang}deg, ${acc}, ${seg})`;
       v['--btn-img'] = `linear-gradient(135deg, ${acc}, ${seg})`;
       v['--lat-img'] = `linear-gradient(180deg, ${mix(campo, acc, 0.08)}, ${mix(campo, seg, 0.1)})`;
+      v['--hero-sup'] = `linear-gradient(${ang}deg, ${mix(campo, acc, 0.14)}, ${mix(campo, seg, 0.12)})`;
     } else if (est === 'contorno') {
       const linha = mix(txt, campo, 0.72);
       v['--sombra'] = `0 0 0 1.5px ${mix(txt, campo, 0.6)}, 4px 4px 0 ${mix(acc, campo, 0.55)}`;
-      v['--r-l'] = '8px'; v['--r-xl'] = '12px'; v['--r-m'] = '6px';
+      v['--r-l'] = '8px'; v['--r-xl'] = '8px'; v['--r-m'] = '4px'; v['--r-s'] = '4px';
+      v['--hero-sup'] = 'none';
       v['--hero-img'] = `linear-gradient(115deg, ${acc} 0 64%, ${seg} 64% 100%)`;
       v['--btn-img'] = `linear-gradient(115deg, ${acc} 0 70%, ${seg} 70% 100%)`;
       v['--lat-img'] = `linear-gradient(180deg, ${mix(campo, acc, 0.06)}, ${mix(campo, acc, 0.06)}), repeating-linear-gradient(135deg, transparent 0 9px, ${linha} 9px 10px)`;
@@ -90,7 +92,9 @@
       v['--card-bg'] = rgba(campo, esc ? 0.58 : 0.62);
       v['--blur'] = 'blur(16px) saturate(1.3)';
       v['--sombra'] = `0 0 0 1px ${esc ? 'rgba(255,255,255,.12)' : rgba(txt, 0.09)}, 0 22px 44px -26px ${esc ? 'rgba(0,0,0,.7)' : rgba(acc, 0.5)}`;
-      v['--r-l'] = '20px'; v['--r-xl'] = '28px'; v['--r-m'] = '14px';
+      v['--r-l'] = '24px'; v['--r-xl'] = '32px'; v['--r-m'] = '16px';
+      v['--hero-cor'] = rgba(campo, esc ? 0.58 : 0.62);
+      v['--hero-sup'] = `linear-gradient(135deg, ${rgba(acc, 0.22)}, ${rgba(seg, 0.16)})`;
       v['--hero-img'] = `linear-gradient(135deg, ${acc}, ${seg})`;
       v['--btn-img'] = `linear-gradient(135deg, ${acc}, ${seg})`;
       v['--lat-img'] = `linear-gradient(180deg, ${rgba(campo, 0.5)}, ${rgba(campo, 0.3)})`;
@@ -98,7 +102,8 @@
       v['--bg-img'] = `radial-gradient(85% 45% at 50% -8%, ${rgba(acc, 0.24)}, transparent 70%), radial-gradient(50% 35% at 100% 100%, ${rgba(seg, 0.14)}, transparent 70%)`;
       v['--card-img'] = `linear-gradient(180deg, ${mix(campo, acc, 0.08)}, ${campo} 70%)`;
       v['--sombra'] = `0 0 0 1px ${rgba(acc, 0.42)}, 0 0 24px -8px ${rgba(acc, 0.45)}`;
-      v['--r-l'] = '12px'; v['--r-xl'] = '18px'; v['--r-m'] = '9px';
+      v['--r-l'] = '8px'; v['--r-xl'] = '16px'; v['--r-m'] = '8px';
+      v['--hero-sup'] = `linear-gradient(160deg, ${mix(campo, acc, 0.22)}, ${campo} 80%)`;
       v['--hero-img'] = `linear-gradient(135deg, ${acc}, ${mix(acc, '#000000', 0.32)})`;
       v['--btn-img'] = `linear-gradient(135deg, ${acc}, ${mix(acc, '#000000', 0.28)})`;
       v['--lat-img'] = `linear-gradient(180deg, ${mix(campo, acc, 0.1)}, ${campo})`;
@@ -106,14 +111,16 @@
       v['--bg-img'] = `linear-gradient(165deg, ${mix(fundo, acc, 0.2)} 0%, ${mix(fundo, seg, 0.18)} 100%)`;
       v['--card-img'] = `linear-gradient(180deg, ${campo}, ${mix(campo, seg, 0.1)})`;
       v['--sombra'] = `0 0 0 1px ${mix(acc, campo, 0.78)}, 0 16px 30px -16px ${rgba(acc, 0.5)}`;
-      v['--r-l'] = '26px'; v['--r-xl'] = '34px'; v['--r-m'] = '18px';
+      v['--r-l'] = '32px'; v['--r-xl'] = '40px'; v['--r-m'] = '16px';
+      v['--hero-sup'] = `linear-gradient(150deg, ${mix(campo, acc, 0.24)}, ${mix(campo, seg, 0.22)})`;
       v['--hero-img'] = `linear-gradient(150deg, ${acc}, ${seg})`;
       v['--btn-img'] = `linear-gradient(150deg, ${acc}, ${seg})`;
       v['--lat-img'] = `linear-gradient(180deg, ${mix(campo, acc, 0.14)}, ${mix(campo, seg, 0.14)})`;
     }
     // v0.69 · contraste: as cores salvas do tema não mudam; só as variáveis derivadas abaixo são escurecidas
     // (ou clareadas, nos escuros) até 4,5:1 contra as superfícies de cartão do estilo
-    const sup = superficies(est, esc, fundo, campo, txt, acc, seg);
+    // v0.91 · 60/30/10: o Por dia fica numa superfície tonal (não mais na cor de destaque), com texto normal por cima
+    const sup = superficies(est, esc, fundo, campo, txt, acc, seg).concat([mix(campo, acc, 0.24), mix(campo, seg, 0.22)]);
     v['--sub'] = ajustar(col('suave', mix(txt, campo, 0.45)), txt, sup, MIN_TXT);
     // "bom" = verde semântico: papel positivo, se houver; a cor de receita só quando já é verde; senão um verde padrão
     const rec = col('receita', ''), hr = rec ? hsl(rec) : null, verde = hr && hr[0] >= 75 && hr[0] <= 185 && hr[1] >= 0.2;

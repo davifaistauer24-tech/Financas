@@ -228,7 +228,7 @@ function regrasCss() {
 const DENSO = /(\.calor|\.cal7 \.dia|\.cal8 \.sem|\.mh-c|\.mh-md|\.mh-g > em|\.co-c|\.pc-p|\.pj-c|\.pj-t|nav\.abas \.nb|\.vr-ic em|\.sa-col|\.pf-col|\.pc-cab|\.as-dias em|\.ob-m small|\.lupa \.lp-tit|\.cs-n|\.cs-t em|\.pp-pc b|\.mh-m|\.cx-abc b|svg text|\.sh-ring text|\.fx-rl|\.info)(?![\w-])/;
 test('escala tipográfica: tokens no :root e nada abaixo de 12px em HTML (11px em células densas e SVG)', () => {
   const R = regrasCss(), raiz = R.find((r) => r.sel === ':root').decl;
-  for (const [k, v] of [['--fs-xs', '12px'], ['--fs-s', '13px'], ['--fs-m', '14.5px'], ['--fs-l', '17px'], ['--fs-xl', '22px']]) assert.match(raiz, new RegExp(k + ': ' + v.replace('.', '\\.')));
+  for (const [k, v] of [['--fs-xs', '12px'], ['--fs-s', '13px'], ['--fs-m', '15px'], ['--fs-l', '20px'], ['--fs-xl', '28px']]) assert.match(raiz, new RegExp(k + ': ' + v.replace('.', '\\.')));
   const ruins = [];
   R.forEach((r) => {
     const re = /font(?:-size)?:[^;]*?(\d+(?:\.\d+)?)px/g; let m;
