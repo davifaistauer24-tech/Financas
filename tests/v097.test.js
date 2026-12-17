@@ -41,7 +41,7 @@ test('Extrato: forma de pagamento vira ícone (PIX só ícone, cartão com o nom
 
 test('ícones em todo lugar: títulos, abas, ações e status ganham ícone e o + do texto sai', () => {
   const m = ler('micro_app.js');
-  ['function enfeita(', '.kpi .rot', '.seg-graf button[data-dir]', '.ct-abas button', '.ct-item .ds', "'ajuste'", ".ct-selo, .ct-mes > span, .ex-hoje.fut"].forEach((s) => assert.ok(m.includes(s), s));
+  ['function enfeita(', '.kpi .rot', '.seg-graf button[data-dir]', '.ct-abas button', '.ct-item .ds', "'engrenagem'", 'GLIFO_IC', ".ct-selo, .ct-mes > span, .ex-hoje.fut"].forEach((s) => assert.ok(m.includes(s), s));
   assert.match(m, /replace\(\/\^\\s\*\\\+\\s\*\/, ''\)/);
   // o que os enfeites acrescentam não dispara outro liga
   assert.match(m, /ms\.every\(soEnfeite\)/);
