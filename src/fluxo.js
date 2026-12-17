@@ -142,7 +142,7 @@
           const rc = res.ritmo && res.ritmo.meses && res.ritmo.meses[mesHoje];
           if (rc && typeof rc.restantePrevisto === 'number') {
             const rest = rc.restantePrevisto;
-            if (bs - rest >= 0) saldoAnt = bs - rest + aj; else { saldoAnt = aj; arrPrev = rest - bs; }
+            if (bs - rest >= 0) saldoAnt = bs - rest + aj; else if (bs >= 0) { saldoAnt = aj; arrPrev = rest - bs; } else { saldoAnt = bs + aj; arrPrev = rest; }
             projetado = true;
           }
         }
@@ -154,7 +154,9 @@
     saldoAnt -= ajuste1;
     let ganhos = 0; (dados.ganhos || []).forEach((x) => { if (/^\d{4}-\d{2}/.test(x.data || '') && noPer(x.data.slice(0, 7))) ganhos += +x.valor || 0; });
     meses.forEach((k) => { resgCx -= (res.mapas.neutro[k] || 0); });
-    if (resgCx < 0) resgCx = 0; if (saldoAnt < 0) saldoAnt = 0; if (arrPrev < 0) arrPrev = 0; if (faltou < 0) faltou = 0;
+    // v0.88: saldo anterior negativo (o mês anterior fechou no vermelho) sai como destino, para a conta fechar
+    let negAnt = 0;
+    if (resgCx < 0) resgCx = 0; if (saldoAnt < 0) { negAnt = -saldoAnt; saldoAnt = 0; } if (arrPrev < 0) arrPrev = 0; if (faltou < 0) faltou = 0;
     let resgInv = 0, reemb = 0;
     if (inv < 0) { resgInv = -inv; inv = 0; }
     if (cx < 0) cx = 0;
@@ -171,7 +173,7 @@
     let s = 0; Object.keys(fontes).forEach((k) => { s += fontes[k]; });
     s += saldoAnt + ganhos + resgCx + resgInv + reemb + faltou;
     if (ajuste > 0) s += ajuste;
-    let d = inv + prevInv + cx + prevCx + ass + parc + arr + arrPrev + mostrado;
+    let d = inv + prevInv + cx + prevCx + ass + parc + arr + arrPrev + mostrado + negAnt;
     if (ajuste < 0) d -= ajuste;
     let nu = s - d, alem = 0;
     if (nu < -0.005) { alem = -nu; nu = 0; }
@@ -189,6 +191,7 @@
     const dest = [
       ['Livre para o mês', mostrado + nu, 'consumo'], ['Parcelas', parc, 'ref'], ['Arrasto', arr, 'neg'], ['Arrasto previsto', arrPrev, 'negp'], ['Assinaturas', ass, 'assin'],
       ['Caixinhas', cx, 'cx'], ['Caixinhas previstas', prevCx, 'cxp'], ['Investimentos', inv, 'inv'], ['Investir previsto', prevInv, 'invp'], ['Ajuste manual', ajuste < 0 ? -ajuste : 0, 'ajm'],
+      ['Negativo de ' + nomeMes(Mo.somaMes(mes, -1)), negAnt, 'neg'],
     ].map((x) => ({ nome: x[0], v: x[1], cor: x[2] }));
 
     // entradas: as 3 maiores descrições + as outras origens
