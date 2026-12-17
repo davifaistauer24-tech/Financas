@@ -1974,7 +1974,7 @@ nav.abas .nb { position: absolute; top: -2px; right: 8px; min-width: 17px; heigh
 .cl-bt { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; margin-bottom: 10px; }
 .cl-gs { display: grid; gap: 10px; }
 .cl-g { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 10px; font-size: var(--fs-s); }
-.cl-g span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cl-g > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .cl-g i { grid-column: 1 / -1; height: 6px; border-radius: 3px; background: var(--acento); opacity: .75; }
 .cl-b .lk { border: 0; background: none; padding: 0; font: inherit; font-size: 12.5px; font-weight: 700; color: var(--acento); cursor: pointer; }
 /* v0.65/v0.68: soma de cada semana à direita da linha, como texto separado por um fio (não é um quadrado, para não parecer um 8º dia) */
@@ -2062,7 +2062,7 @@ nav.abas .nb { position: absolute; top: -2px; right: 8px; min-width: 17px; heigh
 
 /* v0.74 · nomes que eram cortados com "…" numa linha só (caixinhas, aportes, parcelas, planejados, extrato, listas):
    agora usam até duas linhas antes de cortar, para o nome aparecer inteiro no celular */
-.pc-nome b, .pj-nome, .ex-nome, .tm-n, .cl-g span, .cx-n b, .ap-nm b, .lista .item .d div:first-child, .ct-item .ds {
+.pc-nome b, .pj-nome, .ex-nome, .tm-n, .cl-g > span, .cx-n b, .ap-nm b, .lista .item .d div:first-child, .ct-item .ds {
   white-space: normal; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; min-width: 0; }
 .legenda span { max-width: 100%; }
 
@@ -2337,6 +2337,8 @@ circle.mk-c.mk-on { fill: var(--acento); }
 svg[data-mi="mk"]:focus-visible { outline: 2px solid var(--acento); outline-offset: 4px; border-radius: var(--r-s); }
 /* centavos menores */
 .cts { font-size: .78em; opacity: .78; font-weight: inherit; }
+/* v0.90 · os centavos ficam sempre colados ao valor: uma regra de "span" da lista (ex.: nome em duas linhas) não pode virar bloco aqui */
+span.cts { display: inline; white-space: nowrap; overflow: visible; -webkit-line-clamp: unset; line-clamp: none; }
 /* estados com ícone: lista vazia, gráfico sem dados e avisos */
 .vazio::before, .sh-vazio::before, .det.vz::before { content: ''; display: block; width: 34px; height: 34px; margin: 0 auto 10px; background: currentColor; opacity: .5; -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m12 3 9 5-9 5-9-5z'/%3E%3Cpath d='m3 13 9 5 9-5'/%3E%3C/svg%3E") center / contain no-repeat; mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m12 3 9 5-9 5-9-5z'/%3E%3Cpath d='m3 13 9 5 9-5'/%3E%3C/svg%3E") center / contain no-repeat; }
 .det.vz { text-align: center; padding: 18px 8px 6px; }
@@ -2380,7 +2382,7 @@ dialog::before { cursor: grab; touch-action: none; }
 <dialog id="dlg"></dialog>
 <script>
 window.addEventListener('DOMContentLoaded', function () {
-window.VERSAO_APP = 'v0.90 · 17/12 01:03';
+window.VERSAO_APP = 'v0.90 · 17/12 01:07';
 // Ferramentas comuns dos gráficos do app: curva suave, linha vertical que segue o mouse/dedo com os valores,
 // dica flutuante (data-tip) e animações de entrada. Sem dependência do resto do app.
 (function (root) {

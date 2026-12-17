@@ -13,3 +13,9 @@ test('folga do Por dia: fundo do cartão e texto normal, não o texto do botão 
   // a regra nova vem depois da base, para valer
   assert.ok(css.indexOf('.hero-folga:not(.acima) {') > css.indexOf('.hero-folga {'));
 });
+
+test('centavos colados ao valor: a lista do Calor não pega o span dos centavos', () => {
+  assert.match(css, /\.cl-g > span \{ overflow: hidden;/);
+  assert.ok(!/\.cl-g span\b/.test(css), 'nenhuma regra solta de .cl-g span');
+  assert.match(css, /span\.cts \{ display: inline; white-space: nowrap;/);
+});
