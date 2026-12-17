@@ -2801,7 +2801,7 @@ button[data-ic="ajuste"] .ic { width: 18px; height: 18px; }
 <dialog id="dlg"></dialog>
 <script>
 window.addEventListener('DOMContentLoaded', function () {
-window.VERSAO_APP = 'v0.97 · 17/12 06:55';
+window.VERSAO_APP = 'v0.97 · 17/12 06:58';
 // Ferramentas comuns dos gráficos do app: curva suave, linha vertical que segue o mouse/dedo com os valores,
 // dica flutuante (data-tip) e animações de entrada. Sem dependência do resto do app.
 (function (root) {
@@ -10620,6 +10620,8 @@ function mexe(el, n) { if (calmo() || !el || !el.animate) return; el.animate(MEX
   // acoes: [{ t: 'Limite', ic: 'meta', cor: 'var(--acento)', f: () => {} }]
   function deslizaLinha(row, acoes) {
     if (!acoes.length) return null;
+    // uma linha copiada de um render anterior pode chegar com a faixa velha (sem os ouvintes): sai antes de pôr a nova
+    $$(':scope > .dz-ac', row).forEach((v) => v.parentNode.removeChild(v));
     const ac = document.createElement('div'); ac.className = 'dz-ac';
     ac.innerHTML = acoes.map((a, i) => `<button type="button" tabindex="-1" data-dzi="${i}" style="--dzc:${a.cor}">${icone(a.ic)}<span>${a.t}</span></button>`).join('');
     row.appendChild(ac); row.classList.add('dz');
