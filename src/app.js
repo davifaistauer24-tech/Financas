@@ -604,10 +604,10 @@
     const r2 = (v) => Math.round(v * 100) / 100, nd = rt.dias;
     const d = Array.from({ length: nd }, (_, k) => {
       const dd = k + 1;
-      if (dd > diaH) return ['Cabe gastar até o dia ' + dd, r2(Math.max(0, (rt.linhaFase[dd] || 0) - rt.real[diaH])), 0, 1];
+      if (dd > diaH) return ['Cabe gastar até o dia ' + dd, r2(Math.max(0, (rt.linhaVer[dd] || 0) - rt.real[diaH])), 0, 1];
       // v0.86 · a mesma linha do número de hoje (a Sustentável, no máximo): passou dela, mostra quanto passou
       const gs = rt.real[dd], rest = Math.max(1, nd - dd + 1), linha = c.linhaDia !== undefined ? c.linhaDia : c.marcoFase, passou = gs - linha > 0.005;
-      return [passou ? 'Passou da linha em' : 'Dá para gastar por dia', r2(passou ? gs - linha : (linha - gs) / rest), r2((rt.linhaFase[dd] || 0) - gs), 0];
+      return [passou ? 'Passou da linha em' : 'Dá para gastar por dia', r2(passou ? gs - linha : (linha - gs) / rest), r2((rt.linhaVer[dd] || 0) - gs), 0];
     });
     return esc(JSON.stringify({ h: diaH, m: MESES[+rt.mes.slice(5) - 1].slice(0, 3).toLowerCase(), d }));
   }
@@ -646,7 +646,7 @@
       const diaH = +E.hoje.slice(8, 10), nd = rt.dias, semana = (d) => new Date(mes + '-' + String(d).padStart(2, '0') + 'T12:00').getDay() === 1;
       dias = `<div class="dias${E.animarHero ? ' anima' : ''}" data-mi="hj" data-j="${diasJ(rt, c, diaH)}" ${ariaDias(diaH, nd)}>${Array.from({ length: nd }, (_, k) => `<i class="${k + 1 < diaH ? 'foi' : k + 1 === diaH ? 'hoje' : ''}${semana(k + 1) && k + 1 !== diaH ? ' semana' : ''}" style="animation-delay:${k * 12}ms"></i>`).join('')}</div>`;
     } else if (rt) {
-      const fim = rt.real[rt.dias], linha = rt.linhaFase[rt.dias], p = partes(fim); alvo = p.n;
+      const fim = rt.real[rt.dias], linha = rt.linhaVer[rt.dias], p = partes(fim); alvo = p.n;
       rot = 'Consumo de ' + nomeM; val = p.i; cent = ',' + p.c;
       det = fim <= linha ? `Ficou <b>${brl(linha - fim)}</b> abaixo da linha (${brl(linha)}).` : `Passou <b>${brl(fim - linha)}</b> da linha (${brl(linha)}).`;
       trilho = `<div class="hero-trilho"><div class="${fim > linha ? 'passou' : ''}" style="width:${Math.min(100, linha > 0 ? fim / linha * 100 : 0).toFixed(1)}%"></div></div>`;
@@ -928,14 +928,14 @@
     // o Ritmo: no celular vem aqui; no computador entra na coluna da esquerda (no lugar de %%RITMO%%)
     let gr = '<div class="g-ritmo">';
     if (rt) {
-      const diaFim = rt.corrente ? +E.hoje.slice(8, 10) : rt.dias, real = rt.real[diaFim], marco = rt.linhaFase[rt.dias];
+      const diaFim = rt.corrente ? +E.hoje.slice(8, 10) : rt.dias, real = rt.real[diaFim], marco = rt.linhaVer[rt.dias];
       let pil = '';
       const fimP = rt.corrente ? (rt.faixa ? rt.faixa.fim : rt.projecao ? rt.projecao[rt.dias] : null) : real;
       if (fimP !== null && fimP !== undefined) {
         const desv = Math.round(fimP - marco);
-        if (desv !== 0) pil = `<span class="pil ${desv > 0 ? 'ruim' : 'bom'}"><b>${desv > 0 ? '+' : '−'}${brl(Math.abs(desv)).replace('−', '')}</b>${desv > 0 ? 'acima' : 'abaixo'} da linha da fase${rt.corrente ? ' no fim do mês' : ''}</span>`;
+        if (desv !== 0) pil = `<span class="pil ${desv > 0 ? 'ruim' : 'bom'}"><b>${desv > 0 ? '+' : '−'}${brl(Math.abs(desv)).replace('−', '')}</b>${desv > 0 ? 'acima' : 'abaixo'} ${rt.tipoLinhaVer === 'S' ? 'da Sustentável' : 'da linha da fase'}${rt.corrente ? ' no fim do mês' : ''}</span>`;
       }
-      gr += `<div class="painel"><div class="cab"><div><h2>Ritmo ${info('Consumo do dia a dia somado ao longo do mês. A linha tracejada é a linha da fase: ela sobe por Sustentável − Sobra, depois Sustentável, e termina na Meta; os pontinhos são a projeção até o fim do mês e o colchete, a faixa de 80%. ' + (rt.corrente ? 'Toque no ponto de hoje para ampliar os dias em volta.' : ''))}</h2><div class="sub">${rt.corrente ? 'dia ' + diaFim + ' de ' + rt.dias : 'mês fechado'}${rt.marcos.length > 1 ? ' · fase ' + (rt.faseFim + 1) + ' de ' + rt.marcos.length : ''}</div></div>${pil}${rt.corrente ? `<button class="rt-prev" data-ir="prev" title="Como a previsão do fim do mês foi mudando">${ICN.lupa}Previsão</button>` : ''}</div>
+      gr += `<div class="painel"><div class="cab"><div><h2>Ritmo ${info('Consumo do dia a dia somado ao longo do mês. A linha tracejada é a linha da fase: ela sobe por Sustentável − Sobra e depois Sustentável, e para na Sustentável, a mesma linha do Por dia (passou dela, ela não recomeça do teu gasto). A Meta, que inclui a sobra dos meses anteriores, é a reta fina de referência; os pontinhos são a projeção até o fim do mês e o colchete, a faixa de 80%. ' + (rt.corrente ? 'Toque no ponto de hoje para ampliar os dias em volta.' : ''))}</h2><div class="sub">${rt.corrente ? 'dia ' + diaFim + ' de ' + rt.dias : 'mês fechado'}${rt.marcos.length > 1 ? ' · fase ' + (rt.faseFim + 1) + ' de ' + rt.marcos.length : ''}</div></div>${pil}${rt.corrente ? `<button class="rt-prev" data-ir="prev" title="Como a previsão do fim do mês foi mudando">${ICN.lupa}Previsão</button>` : ''}</div>
         <div class="legenda" id="legRitmo"></div><div id="grafRitmo"></div>
 </div>`;
     } else if (lp) gr += painelCascata(lp, nomeM);
@@ -989,7 +989,7 @@
       const dh = +E.hoje.slice(8, 10);
       dias = `<div class="dias-mini" data-mi="hj" data-j="${diasJ(rt, c, dh)}" ${ariaDias(dh, rt.dias)}>${Array.from({ length: rt.dias }, (_, k) => `<i class="${k + 1 < dh ? 'foi' : k + 1 === dh ? 'hoje' : ''}"></i>`).join('')}</div>`;
     } else if (rt) {
-      const fim = rt.real[rt.dias], linha = rt.linhaFase[rt.dias];
+      const fim = rt.real[rt.dias], linha = rt.linhaVer[rt.dias];
       rot = 'Consumo de ' + nomeM; val = vv(fim);
       sub = [[fim <= linha ? 'abaixo da linha' : 'acima da linha', brl(Math.abs(linha - fim))], ['meta', brl(rt.meta)], ['média', brl(fim / rt.dias) + '/dia']];
       dica = 'Consumo do dia a dia no mês fechado, comparado com a linha da última fase (' + brl(linha) + '). Meta: ' + brl(rt.meta) + '.';
@@ -1164,13 +1164,14 @@
     const cel = W < 480, L = cel ? 6 : 40, Rr = cel ? 8 : 124, T = 14, B = 10;       // sem eixo x; no celular também sem eixo y
     const n = m.dias, diaFim = m.corrente ? +E.hoje.slice(8, 10) : n;
     const proj = m.corrente && m.projecao ? m.projecao : null, fx = m.corrente ? m.faixa : null;
-    const marco = m.linhaFase[n];
+    const marco = m.linhaVer[n];
     const zs = E.ritmoZ && E.ritmoZ.mes === E.mes ? E.ritmoZ : null, z0 = zs ? zs.d0 : 0, z1 = zs ? zs.d1 : n, zoom = !!zs && z1 - z0 < n - 0.01, noFim = z1 >= n - 0.01;
     const realD = (d) => (d === 0 ? 0 : m.real[d]);
-    let min = 0, max = Math.max(marco, m.real[diaFim], proj ? proj[n] : 0, fx ? fx.p90 : 0, 1) * 1.1;
+    const metaF = m.metaFixa > marco + 0.5 ? m.metaFixa : 0;                       // v0.93 · Meta fixa, de 0 até ela
+    let min = 0, max = Math.max(marco, metaF, m.real[diaFim], proj ? proj[n] : 0, fx ? fx.p90 : 0, 1) * 1.1;
     if (zoom) {                                                                       // zoom também no vertical: ajusta ao que está à vista
       let lo = Infinity, hi = -Infinity; const vv = (v) => { if (v < lo) lo = v; if (v > hi) hi = v; };
-      for (let d = Math.max(0, Math.floor(z0)); d <= Math.min(n, Math.ceil(z1)); d++) { vv(d === 0 ? 0 : m.linhaFase[d]); if (d <= diaFim) vv(realD(d)); if (proj && d >= diaFim) vv(proj[d]); }
+      for (let d = Math.max(0, Math.floor(z0)); d <= Math.min(n, Math.ceil(z1)); d++) { vv(d === 0 ? 0 : m.linhaVer[d]); if (d <= diaFim) vv(realD(d)); if (proj && d >= diaFim) vv(proj[d]); }
       if (fx && noFim) { vv(fx.p90); vv(fx.p10); }
       const pad = Math.max((hi - lo) * 0.14, 1); min = Math.max(0, lo - pad); max = hi + pad;
     }
@@ -1183,7 +1184,7 @@
     const RA = Graf.alisar(Array.from({ length: diaFim + 1 }, (_, d) => real(d)), SIG_RITMO);
     const projV = proj ? Graf.emendar(Array.from({ length: n - diaFim + 1 }, (_, i) => proj[diaFim + i]), Math.max(0, RA.fim), Math.max(1.5, Math.min(3, n / 10))) : null;
     const projD = (d) => projV[d - diaFim];
-    const ptsReal = RA.v.map((v, d) => [x(d), y(v)]), ptsLinha = serie((d) => (d === 0 ? 0 : m.linhaFase[d]), 0, n);
+    const ptsReal = RA.v.map((v, d) => [x(d), y(v)]), ptsLinha = serie((d) => (d === 0 ? 0 : m.linhaVer[d]), 0, n);
     const chave = E.mes + '|' + n + '|' + diaFim, anima = E.ritmoAnim !== chave; E.ritmoAnim = chave;
     let g = '';
     // grade e eixo de valores
@@ -1205,6 +1206,7 @@
     }
     const dReal = Graf.suave(ptsReal);
     g += `<path d="${dReal} L${x(diaFim).toFixed(1)},${y(0).toFixed(1)} L${x(0).toFixed(1)},${y(0).toFixed(1)} Z" fill="url(#rtArea)" stroke="none"/>`;
+    if (metaF) g += `<path d="M${x(0).toFixed(1)} ${y(0).toFixed(1)} L${x(n).toFixed(1)} ${y(metaF).toFixed(1)}" fill="none" stroke="var(--sub)" stroke-width="1.2" stroke-dasharray="2 4" opacity=".7" stroke-linecap="round"/>`;
     g += `<path d="${Graf.suave(ptsLinha)}" fill="none" stroke="var(--ref)" stroke-width="2.4" stroke-dasharray="7 6" stroke-linecap="round" stroke-linejoin="round"/>`;
     if (proj) g += `<path d="${Graf.suave(serie(projD, diaFim, n))}" fill="none" stroke="var(--burn)" stroke-width="3.6" stroke-dasharray="0.1 7.5" stroke-linecap="round" stroke-linejoin="round"/>`;
     g += `<path d="${dReal}" fill="none" stroke="var(--burn)" stroke-width="3.8" stroke-linejoin="round" stroke-linecap="round"/>`;
@@ -1213,7 +1215,8 @@
     // pontos e rótulos
     g += `<circle cx="${x(n)}" cy="${y(marco)}" r="4.5" fill="var(--ref)"/>`;
     const lado = W - Rr + 10, rotsDir = [];
-    rotsDir.push({ v: marco, t: (m.tipos[m.faseFim] === 'M' ? 'meta ' : 'linha ') + brl(marco), cor: 'var(--sub)' });
+    rotsDir.push({ v: marco, t: (m.tipoLinhaVer === 'M' ? 'meta ' : m.tipoLinhaVer === 'S' ? 'sustentável ' : 'linha ') + brl(marco), cor: 'var(--sub)' });
+    if (metaF) { g += `<circle cx="${x(n)}" cy="${y(metaF)}" r="3" fill="var(--sub)" opacity=".7"/>`; rotsDir.push({ v: metaF, t: 'meta ' + brl(metaF), cor: 'var(--sub)', fino: true }); }
     if (proj) {
       const pf = fx ? fx.fim : proj[n];
       g += `<circle cx="${x(n)}" cy="${y(pf)}" r="4.5" fill="var(--burn)"/>`;
@@ -1223,13 +1226,13 @@
     rotsDir.sort((a, b) => b.v - a.v);
     let yAnt = -99;
     if (!cel && noFim) rotsDir.forEach((r) => { let yy = y(r.v) + 4; if (yy < yAnt + 14) yy = yAnt + 14; yAnt = yy; g += `<text class="rt-lb" x="${lado + 8}" y="${yy.toFixed(1)}" style="fill:${r.cor}${r.b ? ';font-weight:800' : ''}" font-size="${r.fino ? 10 : 11.5}">${esc(r.t)}</text>`; });
-    g += `<path d="M${x(diaFim)} ${y(m.real[diaFim])} V${y(m.linhaFase[diaFim])}" stroke="var(--borda)" stroke-width="1.4" stroke-dasharray="2 3"/>`;
+    g += `<path d="M${x(diaFim)} ${y(m.real[diaFim])} V${y(m.linhaVer[diaFim])}" stroke="var(--borda)" stroke-width="1.4" stroke-dasharray="2 3"/>`;
     g += `<circle class="${m.corrente ? 'rt-hoje' : ''}" cx="${x(diaFim)}" cy="${y(m.real[diaFim])}" r="5.5" fill="var(--card)" stroke="var(--burn)" stroke-width="3"/>`;
     if (m.corrente && !zoom) g += `<circle class="lp-alvo" cx="${x(diaFim)}" cy="${y(m.real[diaFim])}" r="16" fill="transparent" stroke="none"><title>Toque para ampliar os últimos e os próximos dias</title></circle>`;
     if (cel) {
       const tx = x(diaFim) > W / 2 ? 'end' : 'start', dx = tx === 'end' ? -10 : 10;
       g += `<text x="${x(diaFim) + dx}" y="${y(m.real[diaFim]) + 18}" text-anchor="${tx}" style="fill:var(--txt);font-weight:800">${brl(m.real[diaFim])}</text>`;
-      if (m.corrente) g += `<text x="${x(diaFim) + dx}" y="${Math.max(12, y(m.linhaFase[diaFim]) - 8)}" text-anchor="${tx}" font-size="11">linha hoje ${brl(m.linhaFase[diaFim])}</text>`;
+      if (m.corrente) g += `<text x="${x(diaFim) + dx}" y="${Math.max(12, y(m.linhaVer[diaFim]) - 8)}" text-anchor="${tx}" font-size="11">linha hoje ${brl(m.linhaVer[diaFim])}</text>`;
     } else {
       // computador: rótulos em pílula, só sobre o gasto real (+ hoje e a linha de hoje); cada um procura um canto livre,
       // sem encostar em nenhuma curva nem em outro rótulo, e some se não houver espaço
@@ -1254,8 +1257,8 @@
       let r = '';
       const px = x(diaFim), py = y(m.real[diaFim]), pz = pilula(px, py, (m.corrente ? 'hoje · ' : 'fim · ') + brl(m.real[diaFim]), true);
       if (m.corrente) {
-        const ly = y(m.linhaFase[diaFim]);
-        r += `<circle cx="${px.toFixed(1)}" cy="${ly.toFixed(1)}" r="5" fill="var(--card)" stroke="var(--ref)" stroke-width="2.6"/>` + pilula(px, ly, 'linha ' + brl(m.linhaFase[diaFim]), false);
+        const ly = y(m.linhaVer[diaFim]);
+        r += `<circle cx="${px.toFixed(1)}" cy="${ly.toFixed(1)}" r="5" fill="var(--card)" stroke="var(--ref)" stroke-width="2.6"/>` + pilula(px, ly, 'linha ' + brl(m.linhaVer[diaFim]), false);
       }
       r += pz;
       const passoD = Math.max(1, Math.round((z1 - z0) / 5));
@@ -1274,7 +1277,7 @@
       idx: (xs) => Math.max(0, Math.min(n, Math.round(z0 + (xs - L) / ((W - L - Rr) / (z1 - z0))))),
       info: (d) => {
         const pts = [], lin = [];
-        const vL = d === 0 ? 0 : m.linhaFase[d];
+        const vL = d === 0 ? 0 : m.linhaVer[d];
         if (d <= diaFim) { pts.push({ y: y(RA.v[d]), cor: 'var(--burn)' }); lin.push(`<div><i style="background:var(--burn)"></i>gasto <b>${brl(real(d))}</b></div>`); }
         if (proj && d >= diaFim) { pts.push({ y: y(projD(d)), cor: 'var(--burn)', r: 3.5 }); if (d > diaFim) lin.push(`<div><i style="background:var(--burn);opacity:.5"></i>projeção <b>${brl(projD(d))}</b></div>`); }
         pts.push({ y: y(vL), cor: 'var(--ref)', r: 3.5 }); lin.push(`<div><i style="background:var(--ref)"></i>linha <b>${brl(vL)}</b></div>`);
@@ -1282,8 +1285,8 @@
         if (d > 0 && d <= diaFim) { const fo = vL - real(d); lin.push(`<div class="fo ${fo < -0.5 ? 'ruim' : 'bom'}">${fo < -0.5 ? 'acima da linha' : 'folga'} <b>${brl(Math.abs(fo))}</b></div>`); }
         return { x: x(d), pts, html: `<strong>dia ${d}${d === diaFim && m.corrente ? ' · hoje' : ''}</strong>${lin.join('')}` };
       },
-      flutuante: { curvas: (d) => [d <= diaFim ? y(RA.v[d]) : null, proj && d >= diaFim ? y(projD(d)) : null, y(d === 0 ? 0 : m.linhaFase[d])] },
-      ocioso: m.corrente && diaFim > 0 ? (() => { const fo = m.linhaFase[diaFim] - real(diaFim); return `<strong>hoje · dia ${diaFim}</strong><div>gasto <b>${brl(real(diaFim))}</b></div><div>linha <b>${brl(m.linhaFase[diaFim])}</b></div><div class="fo ${fo < -0.5 ? 'ruim' : 'bom'}">${fo < -0.5 ? 'acima da linha' : 'folga hoje'} <b>${brl(Math.abs(fo))}</b></div>`; })() : null,
+      flutuante: { curvas: (d) => [d <= diaFim ? y(RA.v[d]) : null, proj && d >= diaFim ? y(projD(d)) : null, y(d === 0 ? 0 : m.linhaVer[d])] },
+      ocioso: m.corrente && diaFim > 0 ? (() => { const fo = m.linhaVer[diaFim] - real(diaFim); return `<strong>hoje · dia ${diaFim}</strong><div>gasto <b>${brl(real(diaFim))}</b></div><div>linha <b>${brl(m.linhaVer[diaFim])}</b></div><div class="fo ${fo < -0.5 ? 'ruim' : 'bom'}">${fo < -0.5 ? 'acima da linha' : 'folga hoje'} <b>${brl(Math.abs(fo))}</b></div>`; })() : null,
     });
     { const pd = alvo.onpointerdown, pl = alvo.onpointerleave, pc = alvo.onpointercancel;      // clicar para ler: esconde os rótulos
       alvo.onpointerdown = (e) => { alvo.classList.add('lendo'); if (pd) pd(e); };
@@ -1327,7 +1330,8 @@
     const leg = $('#legRitmo');
     if (leg) leg.innerHTML = `<span class="rt-zoom"><button data-rz="mais" aria-label="Aproximar" title="Aproximar">+</button><button data-rz="menos" aria-label="Afastar" title="Afastar" ${zoom ? '' : 'disabled'}>−</button>${zoom ? '<button data-rz="tudo" aria-label="Ver o mês inteiro" title="Ver o mês inteiro">⤢</button>' : ''}</span><span><svg width="18" height="4"><rect width="18" height="3" rx="1.5" fill="var(--burn)"/></svg>Real ${brl(m.real[diaFim])}</span>`
       + (proj ? `<span><svg width="18" height="4"><path d="M0 2h18" stroke="var(--burn)" stroke-width="2" stroke-dasharray="2 3"/></svg>Projeção ~${brl(fx ? fx.fim : proj[n])}</span>` : '')
-      + `<span><svg width="18" height="4"><path d="M0 2h18" stroke="var(--ref)" stroke-width="1.5" stroke-dasharray="5 3"/></svg>Linha da fase ${brl(marco)}</span>`;
+      + `<span><svg width="18" height="4"><path d="M0 2h18" stroke="var(--ref)" stroke-width="1.5" stroke-dasharray="5 3"/></svg>${m.tipoLinhaVer === 'S' ? 'Sustentável' : 'Linha da fase'} ${brl(marco)}</span>`
+      + (m.metaFixa > marco + 0.5 ? `<span><svg width="18" height="4"><path d="M0 2h18" stroke="var(--sub)" stroke-width="1.2" stroke-dasharray="2 3"/></svg>Meta ${brl(m.metaFixa)}</span>` : '');
     if (leg) leg.querySelectorAll('[data-rz]').forEach((b) => b.addEventListener('click', (ev) => { ev.stopPropagation(); const k = b.dataset.rz; if (k === 'tudo') setZ(0, n); else zoomPor(k === 'mais' ? 0.6 : 1 / 0.6, centro()); }));
   }
 

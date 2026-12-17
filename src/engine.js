@@ -476,6 +476,15 @@
   // cartão mostra quanto passou, e a Meta vira só a linha de baixo ("até a Meta"). A fase e a linha do
   // gráfico do Ritmo continuam como estavam.
   function indiceSust(tipos) { const i = tipos.indexOf('S'); return i >= 0 ? i : tipos.length - 1; }
+  // v0.93 · a linha que o gráfico do Ritmo mostra (linhaVer) para na Sustentável, a mesma do Por dia: passou dela,
+  // a tracejada não recomeça mais do gasto de hoje rumo à Meta. A Meta (metaFixa) vira uma reta fixa de 0 até ela.
+  // A linhaFase (régua interna da previsão e do Modelo) continua como estava.
+  function linhaVisivel(c, chave, diaFim, evs) {
+    const iS = indiceSust(c.tipos), ult = c.marcos.length - 1;
+    if (iS >= ult) { c.linhaVer = c.linhaFase; c.tipoLinhaVer = c.tipos[c.faseFim]; c.metaFixa = 0; return; }
+    const f = faseDoMes(chave, c.dias, diaFim, c.real, c.marcos.slice(0, iS + 1), evs);
+    c.linhaVer = f.linha; c.tipoLinhaVer = c.tipos[f.faseFim]; c.metaFixa = c.marcos[ult];
+  }
   function porDiaNaLinha(k, c, mesHoje, dia, evs) {
     const iS = indiceSust(c.tipos), alvo = Math.min(c.faseFim, iS), diasRest = k.diasRestantes;
     k.linhaDia = c.marcos[alvo]; k.tipoLinhaDia = c.tipos[alvo]; k.sustentavel = c.marcos[iS];
@@ -522,6 +531,7 @@
         marcos: mk.v, tipos: mk.t, real, linhaFase: f.linha, faseFim: f.faseFim, segs: f.segs,
         refDiaria: disp / n, corrente, faseRealHoje: f.faseRealHoje,
       };
+      linhaVisivel(meses[mes], mes, corrente ? diaHoje : n, evsBase);
     }
     // cartão Ritmo do mês atual
     const c = meses[mesHoje];
@@ -779,6 +789,7 @@
           evs = novo;
           const f = faseDoMes(mesHoje, c.dias, t, c.real, c.marcos, evs);
           c.linhaFase = f.linha; c.segs = f.segs; c.faseFim = f.faseFim; c.faseRealHoje = f.faseRealHoje;
+          linhaVisivel(c, mesHoje, t, evs);
           disp = c.marcos[c.faseFim]; regua = c.linhaFase[t];
           pr = projetarFimDoMes(consumo, taxa, R.mesMin, disp, hoje, regua, false);
           prev = previsaoDoMes(dados, consumo, hoje, t, pr.proj);

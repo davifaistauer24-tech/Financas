@@ -32,14 +32,14 @@
     const n = m.dias, S = {};
     const reais = new Array(hoje + 1), fase = new Array(n + 1), proj = new Array(n + 1), temProj = new Array(n + 1).fill(false);
     reais[0] = 0; for (let d = 1; d <= hoje; d++) reais[d] = m.real[d];
-    fase[0] = 0; for (let d = 1; d <= n; d++) fase[d] = m.linhaFase[d];
+    fase[0] = 0; for (let d = 1; d <= n; d++) fase[d] = m.linhaVer[d];
     let iP0 = -1, iP1 = -1;
     if (m.projecao) for (let d = 0; d <= n; d++) { if (typeof m.projecao[d] === 'number') { proj[d] = m.projecao[d]; temProj[d] = true; if (iP0 < 0) iP0 = d; iP1 = d; } }
     const fx = m.faixa || null;
     const pf = fx ? fx.fim : 0, p10 = fx ? fx.p10 : 0, p90 = fx ? fx.p90 : 0;
     const N = Math.round(n / PASSO) + 1;
     Object.assign(S, { n, hoje, N, X: new Array(N + 1), real: new Array(N + 1), temR: new Array(N + 1).fill(false), fase: new Array(N + 1), proj: new Array(N + 1), temP: new Array(N + 1).fill(false),
-      lo: new Array(N + 1), hi: new Array(N + 1), temBanda: false, faseNome: m.tipos && m.tipos[m.faseFim] === 'M' ? 'Meta' : 'Linha da fase', pxDia, ptReal, dD });
+      lo: new Array(N + 1), hi: new Array(N + 1), temBanda: false, faseNome: m.tipoLinhaVer === 'M' ? 'Meta' : m.tipoLinhaVer === 'S' ? 'Sustentável' : 'Linha da fase', pxDia, ptReal, dD });
     for (let i = 1; i <= N; i++) {
       const x = r1((i - 1) * PASSO); S.X[i] = x;
       if (x <= hoje + 0.0001) { S.real[i] = curvaDias(reais, 0, hoje, x); S.temR[i] = true; }
