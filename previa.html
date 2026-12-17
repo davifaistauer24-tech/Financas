@@ -2574,6 +2574,8 @@ dialog.qd-ver { border: 0; }
 /* v0.95 · confirmação: mesmo bloco do aviso, em verde e com ✓ (sucesso não usa o triângulo de alerta) */
 .msg.ok { background: color-mix(in srgb, var(--bom) 12%, var(--card)); }
 .msg.ok::before { background: var(--bom); -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12.5l4.5 4.5L19 7.5'/%3E%3C/svg%3E"); mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12.5l4.5 4.5L19 7.5'/%3E%3C/svg%3E"); }
+/* v0.95 · Cancelar e Salvar andam juntos (no celular não se separam em linhas) */
+.ct-rod-bts { display: flex; gap: 8px; margin-left: auto; }
 </style>
 <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js" defer></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js" defer></script>
@@ -2585,7 +2587,7 @@ dialog.qd-ver { border: 0; }
 <dialog id="dlg"></dialog>
 <script>
 window.addEventListener('DOMContentLoaded', function () {
-window.VERSAO_APP = 'v0.95 · 17/12 05:41';
+window.VERSAO_APP = 'v0.95 · 17/12 05:42';
 // Ferramentas comuns dos gráficos do app: curva suave, linha vertical que segue o mouse/dedo com os valores,
 // dica flutuante (data-tip) e animações de entrada. Sem dependência do resto do app.
 (function (root) {
@@ -19312,7 +19314,7 @@ function mexe(el, n) { if (calmo() || !el || !el.animate) return; el.animate(MEX
     h += '</div>';
     // v0.95 · a barra Saiu/Salvar só aparece com compra marcada (ou desmarcada), valor digitado ou "Pagamento avulso"
     const tt = Cartoes.totais(S, card, L.itens, E.ct.sel);
-    if (tt.nN || tt.nV || E.ct.saiuManual || E.ct.rodLivre) h += `<div class="ct-rodape"><div class="txt" id="ctRodape"></div><label>Saiu da conta <input class="campo" id="ctSaiu" inputmode="decimal"></label>${tt.nN || tt.nV ? '' : '<button class="btn peq" id="btCtAvulsoX">Cancelar</button>'}<button class="btn pri" id="btCtSalvar">Salvar</button></div>`;
+    if (tt.nN || tt.nV || E.ct.saiuManual || E.ct.rodLivre) h += `<div class="ct-rodape"><div class="txt" id="ctRodape"></div><label>Saiu da conta <input class="campo" id="ctSaiu" inputmode="decimal"></label><span class="ct-rod-bts">${tt.nN || tt.nV ? '' : '<button class="btn" id="btCtAvulsoX">Cancelar</button>'}<button class="btn pri" id="btCtSalvar">Salvar</button></span></div>`;
     else h += `<div class="ct-avulso"><button class="btn peq" id="btCtAvulso">Pagamento avulso</button>${info('Para registrar um valor que saiu da conta para o ' + card + ' sem marcar compras: ele fica de crédito no cartão e paga as próximas que você marcar.')}</div>`;
     setTimeout(atualizarRodape, 0);
     return h;
