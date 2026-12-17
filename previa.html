@@ -2801,7 +2801,7 @@ button[data-ic="ajuste"] .ic { width: 18px; height: 18px; }
 <dialog id="dlg"></dialog>
 <script>
 window.addEventListener('DOMContentLoaded', function () {
-window.VERSAO_APP = 'v0.97 · 17/12 06:58';
+window.VERSAO_APP = 'v0.98 · 17/12 08:23';
 // Ferramentas comuns dos gráficos do app: curva suave, linha vertical que segue o mouse/dedo com os valores,
 // dica flutuante (data-tip) e animações de entrada. Sem dependência do resto do app.
 (function (root) {
@@ -20305,9 +20305,12 @@ function mexe(el, n) { if (calmo() || !el || !el.animate) return; el.animate(MEX
     if (!P) return kpi('Caixinhas 12m', '—', [['', 'sem projeção']], false, '', E.dados.projecaoPlanilha ? 'Não deu para calcular a projeção.' : 'Faltam meses de consumo para projetar.');
     const val = P.faltaP50 < 1 ? 'Cabe' : pct(P.pctPlano);   // v0.62 · a dica não compara mais com a planilha
     // v0.91 · duas linhas no máximo (regra dos cartões): o pior caso vai para a dica
-    const L = P.faltaP50 < 1 ? [['plano', 'cabe inteiro', 'bom']] : [['falta', brl(P.faltaP50), 'ruim']];
+    // v0.96 · a mesma regra do resumo da Projeção da planilha (TextosResumo): com o plano cabendo e nenhum mês típico no vermelho,
+    // mostra quanto dá para gastar a mais hoje (P25: 3 de cada 4 cenários seguem sem saldo negativo). "Cabe" já diz que o plano cabe.
+    const pode = P.faltaP50 < 1 && !P.piorMes && P.podeP25 >= 1;
+    const L = P.faltaP50 >= 1 ? [['falta', brl(P.faltaP50), 'ruim']] : pode ? [['pode gastar', brl(P.podeP25), 'bom']] : [['plano', 'cabe inteiro', 'bom']];
     L.push(['faltar dinheiro', pct(P.chanceDeficit), P.chanceDeficit >= 0.1 ? 'ruim' : '']);
-    const dica = 'Simulação de 1.000 cenários até ' + P.fim + ' com o seu consumo real: quanto do plano das caixinhas cabe na renda.' + (P.faltaP50 < 1 ? '' : ' Falta = a mediana dos cenários; no pior caso (9 em 10 ficam melhores) faltam ' + brl(P.faltaP90) + '.') + ' Faltar dinheiro = chance de algum mês fechar negativo mesmo sem caixinhas. Toque para ver mês a mês.';
+    const dica = 'Simulação de 1.000 cenários até ' + P.fim + ' com o seu consumo real: quanto do plano das caixinhas cabe na renda.' + (P.faltaP50 < 1 ? '' : ' Falta = a mediana dos cenários; no pior caso (9 em 10 ficam melhores) faltam ' + brl(P.faltaP90) + '.') + (pode ? ' Pode gastar = quanto dá para gastar a mais hoje sem cortar as caixinhas nem o investimento: em 3 de cada 4 cenários nenhum mês fica negativo até ' + P.fim + '. Espalhado, dá ' + brl(P.podeMes) + ' por mês.' : '') + ' Faltar dinheiro = chance de algum mês fechar negativo mesmo sem caixinhas. Toque para ver mês a mês.';
     return kpi('Caixinhas até ' + P.fim, val, L, P.alerta, 'projecao', dica, { v: P.pctPlano, t: 'do plano cabe', ruim: P.pctPlano < 0.999 });
   }
   // v0.91 · Liberdade de volta ao Hoje (era um cartão da planilha): quanto do caminho até viver de renda e quando chega
