@@ -2874,6 +2874,9 @@ dialog.cxp-dlg { width: min(560px, 96vw); }
 .cxp-cxv small { color: var(--sub); font-size: var(--fs-xs); white-space: nowrap; }
 .cxp-conta { margin-top: 16px; } .cxp-conta summary { cursor: pointer; font-weight: 700; color: var(--sub); font-size: var(--fs-s); }
 @media (prefers-reduced-motion: reduce) { .cxp-banda, .cxp-med { animation: none; stroke-dashoffset: 0; } .cxp-cx { transition: none; } }
+.cxp-graf svg [hidden] { display: none; }
+.cxp-ch:last-child:nth-child(odd) { grid-column: 1 / -1; }
+@media (max-width: 640px) { .ob-m small { display: none; } }
 </style>
 <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js" defer></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js" defer></script>
@@ -2885,7 +2888,7 @@ dialog.cxp-dlg { width: min(560px, 96vw); }
 <dialog id="dlg"></dialog>
 <script>
 window.addEventListener('DOMContentLoaded', function () {
-window.VERSAO_APP = 'v1.00 · 17/12 20:01';
+window.VERSAO_APP = 'v1.00 · 17/12 20:03';
 // Ferramentas comuns dos gráficos do app: curva suave, linha vertical que segue o mouse/dedo com os valores,
 // dica flutuante (data-tip) e animações de entrada. Sem dependência do resto do app.
 (function (root) {
@@ -20657,7 +20660,7 @@ function mexe(el, n) { if (calmo() || !el || !el.animate) return; el.animate(MEX
       cur.setAttribute('x1', x); cur.setAttribute('x2', x); cur.hidden = false; pt.setAttribute('cx', x); pt.setAttribute('cy', y); pt.hidden = false;
       ler.innerHTML = `<b>${esc(t.mes)}</b> · típico <b class="${t.acuP50 < 0 ? 'ruim' : ''}">${brl(t.acuP50)}</b> · de ${brl(t.acuP10)} a ${brl(t.acuP90)}${t.cx >= 1 ? ` · ${brl(t.cx)} para as caixinhas` : ''}`;
     };
-    const kDe = (ev) => { const b = sv.getBoundingClientRect(); const f = (ev.clientX - b.left) / b.width; return Math.max(0, Math.min(n - 1, Math.round(f * n - 0.5 - (6 / 320) * n))); };
+    const kDe = (ev) => { const b = sv.getBoundingClientRect(); const f = (ev.clientX - b.left) / b.width; return Math.max(0, Math.min(n - 1, Math.round((f * 320 - 6) / 308 * n - 1))); };
     sv.addEventListener('pointerdown', (ev) => { mostra(kDe(ev)); sv.setPointerCapture && sv.setPointerCapture(ev.pointerId); });
     sv.addEventListener('pointermove', (ev) => { if (ev.buttons || ev.pointerType === 'mouse') mostra(kDe(ev)); });
   }
