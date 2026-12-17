@@ -19252,11 +19252,13 @@ function mexe(el, n) { if (calmo() || !el || !el.animate) return; el.animate(MEX
   }
   function corpoCartao(S, card, L) {
     const r = Cartoes.resumo(S, card), op = prefsCt(), mh = E.hoje.slice(0, 7);
-    // v0.95 · a linha do mês vira selos: pago (✓) ou quanto falta; o pago e o total ficam no título do selo
-    const mc = mesCurto(mh), ttl = 'Fatura de ' + nomeMes(mh).toLowerCase() + ': ' + brl2(r.fatura) + ' · pago ' + brl2(r.pago) + ' · em aberto ' + brl2(r.aberto);
-    let h = '<div class="ct-selos">' + (!(r.fatura >= 0.005) ? `<span class="ct-selo">${esc(mc)} · nada na fatura</span>` : r.aberto < 0.005 ? `<span class="ct-selo ok" title="${esc(ttl)}">${ICN.ok}${esc(mc)} paga · ${brl2(r.fatura)}</span>` : `<span class="ct-selo aviso" title="${esc(ttl)}">${esc(mc)} · falta ${brl2(r.aberto)} de ${brl2(r.fatura)}</span>`) + (r.credito >= 0.005 ? `<span class="ct-selo">crédito ${brl2(r.credito)}</span>` : '') + '</div>';
+    // v0.95 · a linha do mês vira selos: as compras do mês (com o pago no título), o em aberto até hoje (ou ✓) e o crédito
+    const mc = MESES[+mh.slice(5) - 1].slice(0, 3).toLowerCase();
+    let h = '<div class="ct-selos">' + `<span class="ct-selo" title="${esc('Compras de ' + nomeMes(mh).toLowerCase() + ': ' + brl2(r.fatura) + ' · pago ' + brl2(r.pago))}">${esc(mc)} ${brl2(r.fatura)}</span>`
+      + (r.aberto < 0.005 ? `<span class="ct-selo ok">${ICN.ok}tudo pago</span>` : `<span class="ct-selo aviso" title="Compras até este mês que ainda não foram pagas">em aberto ${brl2(r.aberto)}</span>`)
+      + (r.credito >= 0.005 ? `<span class="ct-selo">crédito ${brl2(r.credito)}</span>` : '') + '</div>';
     h += cicloCartao(S, card);
-    h += `<div class="ct-conf" style="margin-top:8px"><label class="det">App do ${esc(card)} <input class="campo" id="ctApp" inputmode="decimal" placeholder="crédito com −" value="${esc(E.ct.app[card] || '')}"></label>${info('Digite o valor que o app do ' + card + ' mostra (crédito vai com sinal de menos). A conferência sai enquanto você digita e fica gravada em Conferências.')}</div><div class="ct-res" id="ctAppRes"></div>`;
+    h += `<div class="ct-conf" style="margin-top:8px"><label class="det">App do ${esc(card)}${info('Digite o valor que o app do ' + card + ' mostra (crédito vai com sinal de menos). A conferência sai enquanto você digita e fica gravada em Conferências.')} <input class="campo" id="ctApp" inputmode="decimal" placeholder="crédito com −" value="${esc(E.ct.app[card] || '')}"></label></div><div class="ct-res" id="ctAppRes"></div>`;
     h += `<div class="ct-barra"><button class="pilula${op.ocultar ? ' ativo' : ''}" data-ctop="ocultar">Ocultar pagas</button>
       <span class="duplo"><button class="${!op.tudo ? 'ativo' : ''}" data-ctop="comp">Competência</button><button class="${op.tudo ? 'ativo' : ''}" data-ctop="tudo">Tudo</button></span>
       <button class="pilula${op.futuras ? ' ativo' : ''}" data-ctop="futuras">Próximos meses</button></div>`;
