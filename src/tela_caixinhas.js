@@ -56,6 +56,14 @@
     return `<h2 style="margin-top:10px">Entrou × saiu</h2><svg viewBox="0 0 ${W} ${H}" style="width:100%;max-width:520px;height:90px">${g}<line x1="0" x2="${W}" y1="${H / 2}" y2="${H / 2}" stroke="var(--borda)"/></svg>
       <div class="rolar"><table><tr><th>Mês</th>${cols.map((c) => `<th>${C.mesCurto(c.m)}</th>`).join('')}</tr><tr><td>Entrou</td>${cols.map((c) => `<td>${c.e > 0.5 ? C.brl(c.e) : '—'}</td>`).join('')}</tr><tr><td>Saiu</td>${cols.map((c) => `<td>${c.s > 0.5 ? C.brl(c.s) : '—'}</td>`).join('')}</tr></table></div>`;
   }
+  // v0.99 · "Guardado a mais": os avulsos dos últimos 2 meses (Guardar mais e de outra pessoa), cada um com Desfazer;
+  // o Guardar mais ainda pode virar "de outra pessoa" (quem guardou dinheiro que não era dele)
+  function avulsosH(C, S, i, Cx) {
+    const av = Cx.avulsosDe ? Cx.avulsosDe(S, i).slice(0, 5) : [];
+    T(C).av = av;
+    if (!av.length) return '';
+    return `<div class="cx-av"><h3>Guardado a mais</h3>${av.map((a, n) => `<div class="cx-avl"><span class="cx-avd">${C.dataBR(a.data).slice(0, 5)}</span><span class="cx-avt">${a.tipo === 'terceiros' ? C.esc(a.de ? 'De ' + a.de : 'De outra pessoa') : 'Guardar mais'}</span><b>${brl2(C, a.valor)}</b><span class="cx-avb">${a.tipo === 'guardar' ? `<button class="btn peq" data-cx="av:t:${n}">Era de outra pessoa</button>` : ''}<button class="btn peq" data-cx="av:x:${n}">Desfazer</button></span></div>`).join('')}</div>`;
+  }
   // parte da Alice nos meses que vêm: o que o cálculo já traz (depósito registrado ou projetado pela "renda dela");
   // sem a renda dela preenchida em Opções, "Mesmo %" não tem como projetar, então a tela estima pelo último depósito
   // real dela: depósito ÷ o seu % daquele mês = renda estimada; vezes o seu % de cada mês. "% próprio" repete o último.
@@ -173,6 +181,7 @@
     }
     const es = entrouSaiu(C, S, i), cp = comprasDa(C, i), ba = saldoT ? '' : barrasAportes(C, S, i, Cx);
     if (es || cp || ba) h += `<details class="cx-mais"><summary>Histórico e próximos meses</summary>${ba}${es}${cp}</details>`;
+    h += avulsosH(C, S, i, Cx);
     h += `<div class="cx-acoes"><button class="btn peq pri" data-cx="saldo">Atualizar saldo</button>${saldoT ? '<button class="btn peq" data-cx="moversaldo">Guardar / tirar</button>' : '<button class="btn peq" data-cx="avulso">Guardar mais</button>'}<button class="btn peq" data-cx="mais">Mais</button></div>`;
     return h + `</section><img class="pp-gancho" alt="" src="${PP_GIF}" onload="TelaCaixinhas.cxDepois()">`;
   }
@@ -490,6 +499,43 @@
       return fn(v);
     });
   }
+  // v0.99 · dinheiro de outra pessoa direto na caixinha (novo, ou trocando um Guardar mais = conv)
+  function dlgTerceiros(C, S, i, conv) {
+    const Cx = X();
+    dialogo(C, `<form class="form" method="dialog"><h3>${C.esc(i.nome)} · de outra pessoa</h3><p class="det">${conv ? 'Troca o Guardar mais de ' + C.dataBR(conv.data) + ' (' + brl2(C, conv.valor) + ') por dinheiro de outra pessoa. O saldo da caixinha não muda e o valor volta para o livre.' : 'Entra no saldo da caixinha. Não conta como renda, não sai do livre e não mexe no Ritmo.'}</p>${conv ? '' : '<label>Quanto entrou? (R$)<input name="v" inputmode="decimal" required></label>'}<label>De quem (opcional)<input name="de" autocomplete="off" maxlength="40"></label>${botoes(conv ? 'Trocar' : 'Guardar')}</form>`, (f) => {
+      const de = String(f.get('de') || '').trim();
+      let v, data;
+      if (conv) {
+        const a = Cx.avulsosDe(S, i).find((x) => x.tipo === 'guardar' && x.data === conv.data && Math.abs(x.valor - conv.valor) < 0.005);
+        if (!a || !Cx.converterEmTerceiros(S, i, a, de)) return erroForm('Esse lançamento mudou. Feche e abra a caixinha de novo.');
+        v = a.valor; data = a.data;
+      } else {
+        v = Math.round(ler(f.get('v')) * 100) / 100;
+        if (!isFinite(v) || v <= 0) return erroForm('Digite um valor positivo.');
+        C.E.microCx = { antes: S.parte(i, i.hoje, i.hojeDela) };
+        Cx.aporteTerceiros(S, i, v, de); data = S.hoje;
+      }
+      msg(C, i.nome + ': ' + brl2(C, v) + (de ? ' de ' + de : ' de outra pessoa') + (conv ? ' (era Guardar mais).' : '.'));
+      C.mudou();
+      tirarEntradaIgual(C, data, v);
+    });
+  }
+  // o mesmo dinheiro também lançado em Outra entrada (soma no livre): oferece apagar para não contar duas vezes
+  async function tirarEntradaIgual(C, data, v) {
+    const Cx = X(), g = (C.E.dados.ganhos || [])[Cx.entradaIgual(C.E.dados, data, v)];
+    if (!g) return;
+    if (!(await root.Pergunta.confirmar('Apagar a entrada "' + g.desc + '"?', brl2(C, v) + ' em ' + C.dataBR(data) + ' também está em Outras entradas e soma no livre. Com o dinheiro na caixinha, ele contaria duas vezes.', 'Apagar entrada', 'Manter'))) return;
+    const k = Cx.entradaIgual(C.E.dados, data, v); if (k < 0) return;
+    C.E.dados.ganhos.splice(k, 1); msg(C, 'Entrada "' + g.desc + '" apagada.'); C.mudou();
+  }
+  async function desfazerAv(C, i, a) {
+    const t = a.tipo === 'terceiros' ? (a.de ? 'o dinheiro de ' + a.de : 'o dinheiro de outra pessoa') : 'o Guardar mais';
+    if (!(await root.Pergunta.confirmar('Desfazer ' + t + '?', brl2(C, a.valor) + ' de ' + C.dataBR(a.data) + ' sai do saldo de ' + i.nome + (a.tipo === 'guardar' ? ' e volta para o livre.' : '.'), 'Desfazer', 'Voltar', true))) return;
+    const Cx = X(), S = carregar(C), it = S.itens.find((x) => x.chave === i.chave);
+    const a2 = it && Cx.avulsosDe(S, it).find((x) => x.tipo === a.tipo && x.data === a.data && Math.abs(x.valor - a.valor) < 0.005 && (x.de || '') === (a.de || ''));
+    if (!a2 || !Cx.desfazerAvulso(S, it, a2)) { msg(C, 'Esse lançamento mudou. Abra a caixinha de novo.'); C.render(); return; }
+    msg(C, i.nome + ': desfeito (' + brl2(C, a.valor) + ').'); C.mudou();
+  }
   function dlgMeta(C, S, i) {
     dialogo(C, `<form class="form" method="dialog"><h3>${C.esc(i.nome)} · meta</h3><div class="lado"><label>Meta (R$, vazio apaga)<input name="v" inputmode="decimal" value="${i.meta ? txtNum(i.meta) : ''}"></label><label>Até (mês, opcional)<input name="m" type="month" value="${i.metaAte || ''}"></label></div>${botoes()}</form>`, (f) => {
       const v = f.get('v').trim() === '' ? 0 : ler(f.get('v'));
@@ -534,7 +580,7 @@
     const sd = S.saidasDe(i);
     const d = dialogo(C, `<form class="form cx-maisd" method="dialog"><h3>${C.esc(i.nome)}</h3>
       ${saldoT ? '' : b('pct', '% do salário', X().pctTexto(S.pct(i, S.cur)) + ' em ' + C.mesCurto(S.cur))}${saldoT ? '' : b('meta', 'Meta', i.meta > 0 ? brl2(C, i.meta) + (i.metaAte ? ' até ' + C.mesCurto(i.metaAte) : '') : 'sem meta')}${saldoT ? '' : b('saidas', 'Saídas planejadas', sd.length ? sd.length + (sd.length === 1 ? ' saída' : ' saídas') : 'nenhuma')}
-      ${b('ajustes', 'Ajustes', 'tipo, rendimento, parte da Alice, ordem')}${b('renomear', 'Renomear')}${b('desativar', 'Desativar', '', 'perigo')}
+      ${b('terceiros', 'Dinheiro de outra pessoa', 'entra só na caixinha: não é renda nem sai do livre')}${b('ajustes', 'Ajustes', 'tipo, rendimento, parte da Alice, ordem')}${b('renomear', 'Renomear')}${b('desativar', 'Desativar', '', 'perigo')}
       <div class="botoes"><button type="button" class="btn" data-fecha>Fechar</button></div></form>`, () => {});
     d.querySelectorAll('[data-mais]').forEach((x) => { x.onclick = () => { d.close(); acao(C, x.dataset.mais); }; });
   }
@@ -691,8 +737,10 @@
     }
     const i = itemSel(C, S); if (!i) return false;
     if (a === 'saldo') dlgSaldo(C, S, i);
-    else if (a === 'avulso') dlgValor(C, S, i, 'Quanto você guardou a mais hoje? (R$)', 'Sai do livre e entra no saldo. Não conta como o depósito do mês.', 'Guardar', (v) => { if (v <= 0) return erroForm('Digite um valor positivo.'); C.E.microCx = { antes: S.parte(i, i.hoje, i.hojeDela) }; Cx.guardarAvulso(S, i, v); msg(C, i.nome + ': guardou ' + brl2(C, v) + ' a mais (avulso).'); C.mudou(); });
+    else if (a === 'avulso') dlgValor(C, S, i, 'Quanto você guardou a mais hoje? (R$)', 'Sai do livre e entra no saldo. Não conta como o depósito do mês. Dinheiro de outra pessoa: Mais › Dinheiro de outra pessoa.', 'Guardar', (v) => { if (v <= 0) return erroForm('Digite um valor positivo.'); C.E.microCx = { antes: S.parte(i, i.hoje, i.hojeDela) }; Cx.guardarAvulso(S, i, v); msg(C, i.nome + ': guardou ' + brl2(C, v) + ' a mais (avulso).'); C.mudou(); });
     else if (a === 'moversaldo') dlgValor(C, S, i, 'Quanto você guardou? (tirou = negativo)', 'Continua no livre: só muda o “na conta”.', 'Salvar', (v) => { if (v > 0) C.E.microCx = { antes: S.parte(i, i.hoje, i.hojeDela) }; Cx.moverSaldo(S, i, v); msg(C, i.nome + ': ' + (v > 0 ? 'guardou ' : 'tirou ') + brl2(C, Math.abs(v)) + '.'); C.mudou(); });
+    else if (a === 'terceiros') dlgTerceiros(C, S, i, null);
+    else if (a.startsWith('av:')) { const p = a.split(':'), it = (T(C).av || [])[+p[2]]; if (it) { if (p[1] === 'x') desfazerAv(C, i, it); else dlgTerceiros(C, S, i, it); } }
     else if (a === 'meta') dlgMeta(C, S, i);
     else if (a === 'ajustes') dlgAjustes(C, S, i);
     else if (a === 'pct') dlgPct(C, S, i);

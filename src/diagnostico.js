@@ -70,6 +70,7 @@
       caixinhasDela: (d.caixinhasDela || []).map((x) => ({ caixinha: x.caixinha, mes: x.mes, valor: x.valor, depositado: x.depositado || '', obs: limpa(x.obs) })),
       caixinhasSaldo: (d.caixinhasSaldo || []).map((x) => ({ caixinha: x.caixinha, data: x.data, valor: x.valor, desc: limpa(x.desc) })),
       caixinhasSaidas: d.caixinhasSaidas || [], caixinhasPct: d.caixinhasPct || [],
+      caixinhasTerceiros: (d.caixinhasTerceiros || []).map((x) => ({ caixinha: x.caixinha, data: x.data, valor: x.valor })),
       gastos: relevantes, copiasDoAparelho: copias,
     };
     const resumo = (erro ? 'Erro ao calcular as caixinhas: ' + erro + '\n\n' : '') + caixinhas.filter((c) => c.movimentos.length || c.temSaldo).map(resumoCaixinha).join('\n\n');

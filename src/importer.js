@@ -162,6 +162,14 @@
       caixinhasSaldo.push({ data, caixinha: txt(r[1]).trim(), valor: r[2], obs: txt(r[3]) });
     });
 
+    // v0.99 · dinheiro de outra pessoa direto na caixinha: Data | Caixinha | Valor | De quem | Obs.
+    const caixinhasTerceiros = [];
+    linhas(aba('Caixinhas_Terceiros'), XLSX).slice(1).forEach((r) => {
+      const data = serialParaISO(r[0]);
+      if (!data || typeof r[2] !== 'number' || !(r[2] > 0)) return;
+      caixinhasTerceiros.push({ data, caixinha: txt(r[1]).trim(), valor: r[2], de: txt(r[3]).trim(), obs: txt(r[4]) });
+    });
+
     // Acertos: ID | Tipo | Data | Descrição | Pessoa | Valor | Acertado | Situação
     const acertos = [];
     linhas(aba('Acertos'), XLSX).slice(1).forEach((r) => {
@@ -371,7 +379,7 @@
       versao: 1,
       importadoEm: new Date().toISOString(),
       gastos, renda, entradas: { ajuste, pago }, ganhos, caixinhas, caixinhasPct, planoCongelado, planoDias, orcCfg, regrasGrupos, carroPalavras, estratMeses, desejos, desejosFaixas, valorHora, fotosLiberdade, fechamentos, fechamentosPlanilha: JSON.parse(JSON.stringify(fechamentos)),
-      percentuais, faseProj, caixinhasSaldo, caixinhasDela, caixinhasSaidas, cxOpcoes, acertos, modeloRitmo, ipca, mesesForaModelo, cartoes, temas, tema, assinaturas, assinaturasConfig, premissas: { cvMeses, ticket }, planejados, projecaoPlanilha, ...saudeLib, avisos,
+      percentuais, faseProj, caixinhasSaldo, caixinhasDela, caixinhasSaidas, caixinhasTerceiros, cxOpcoes, acertos, modeloRitmo, ipca, mesesForaModelo, cartoes, temas, tema, assinaturas, assinaturasConfig, premissas: { cvMeses, ticket }, planejados, projecaoPlanilha, ...saudeLib, avisos,
     };
   }
 

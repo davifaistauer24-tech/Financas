@@ -962,7 +962,7 @@
       const M = CXM(); if (!M) return null;
       const S = M.carregar(dados, res.renda, res.hoje);
       let total = 0; const nomes = [];
-      S.itens.forEach((it) => { if (it.tipo === M.T_SALDO) { if (it.temSaldo) total += it.hoje; nomes.push(it.nome); } });
+      S.itens.forEach((it) => { if (it.tipo === M.T_SALDO) { if (it.temSaldo) total += it.hoje - (it.deTerceiros || 0); nomes.push(it.nome); } });   // v0.99: o de outra pessoa não estava no livre
       return { total, nomes };
     } catch (e) { return null; }
   }

@@ -49,6 +49,8 @@
       (d.caixinhasSaidas || []).map((c) => [txt(c.caixinha), txt(c.mes), num(c.valor), txt(c.desc)]));
     add('Caixinhas_Saldo', 'Caixinhas_Saldo', 'A:D a partir da linha 2', ['Data', 'Caixinha', 'Valor', 'Obs.'],
       (d.caixinhasSaldo || []).map((c) => [txt(c.data), txt(c.caixinha), num(c.valor), txt(c.obs)]));
+    add('Caixinhas_Terceiros', 'Caixinhas_Terceiros', 'A:E a partir da linha 2 (a aba é criada se não existir)', ['Data', 'Caixinha', 'Valor (R$)', 'De quem', 'Obs.'],
+      (d.caixinhasTerceiros || []).map((c) => [txt(c.data), txt(c.caixinha), num(c.valor), txt(c.de), txt(c.obs)]));
     // cartões (três blocos lado a lado na mesma aba)
     const ct = d.cartoes || {};
     add('Aux_Cartoes_Pagamentos', 'Aux_Cartoes', 'A:F a partir da linha 2', ['Código', 'Data', 'Cartão', 'Valor', 'Obs.', 'Gravado em'],
