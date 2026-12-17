@@ -352,7 +352,10 @@
       dispInicialMes[mes] = dispIni;
       rendaFinal[mes] = rendaMes;
       saldoCarregado[mes] = dispIni - rendaMes + obrigMes + val(neutro, mes);
-      if (mes > mesHoje) saldoExtra = 0; else if (disp > 0) saldoExtra = disp; else saldoExtra = 0;
+      // v0.88: o mês que fecha negativo (Dinheiro/PIX além do disponível) passa o negativo para o mês seguinte, que
+      // começa com saldo anterior negativo; o cartão que não couber lá vai adiante pela cascata, como sempre.
+      // Antes o negativo sumia. Meses futuros continuam sem carregar nada.
+      if (mes > mesHoje) saldoExtra = 0; else saldoExtra = Math.abs(disp) < 0.005 ? 0 : disp;
       mes = somaMes(mes, 1);
     }
 
@@ -1031,10 +1034,11 @@
     const mesHoje = mesDe(hoje), rc = res.ritmo && res.ritmo.meses && res.ritmo.meses[mesHoje];
     const prox = res.painel.find((l) => l.mes === somaMes(mesHoje, 1));
     if (!prox || !rc || typeof rc.restantePrevisto !== 'number' || !(rc.restantePrevisto > 0.005)) return;
-    const rest = rc.restantePrevisto, bs = prox.saldoAnterior;
+    // v0.88: saldo anterior negativo continua negativo; só o resto previsto que passa da parte positiva vira arrasto previsto
+    const rest = rc.restantePrevisto, bs = prox.saldoAnterior, alem = Math.max(0, rest - Math.max(0, bs));
     prox.previsto = {
       restante: r2(rest), mesAnterior: mesHoje,
-      saldoAnterior: r2(Math.max(0, bs - rest)), arrasto: r2(prox.arrasto + Math.max(0, rest - bs)), consumo: r2(prox.consumo + Math.max(0, rest - bs)),
+      saldoAnterior: r2(bs < 0 ? bs : Math.max(0, bs - rest)), arrasto: r2(prox.arrasto + alem), consumo: r2(prox.consumo + alem),
       disponivel: r2(prox.disponivel - Math.min(rest, Math.max(0, bs))), sobra: r2(prox.sobra - rest), paraConsumo: r2(prox.paraConsumo - rest),
     };
   }
