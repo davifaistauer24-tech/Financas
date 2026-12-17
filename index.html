@@ -2470,6 +2470,31 @@ html[data-grupo=escuro] .folha-veu { background: rgba(0, 0, 0, .55); }
   .hoje-grade .hoje-atalhos { grid-template-columns: minmax(0, 1fr); grid-auto-rows: 1fr; flex: 1; }   /* se o Ritmo ficar mais alto, os atalhos esticam e as duas colunas terminam juntas */
   .hoje-grade .cart-faixa { margin: 0; }
 }
+
+/* ===================== v0.94 · rolagem discreta, botões longe da borda, números que cabem ===================== */
+/* barra de rolagem: fina, sem setas, trilho transparente. No toque o sistema já usa a barra que some sozinha. */
+@supports not selector(::-webkit-scrollbar) { * { scrollbar-width: thin; scrollbar-color: color-mix(in srgb, var(--txt) 24%, transparent) transparent; } }
+@media (hover: hover) and (pointer: fine) {
+  ::-webkit-scrollbar { width: 10px; height: 10px; }
+  ::-webkit-scrollbar-track, ::-webkit-scrollbar-corner { background: transparent; }
+  ::-webkit-scrollbar-button { display: none; width: 0; height: 0; }
+  ::-webkit-scrollbar-thumb { background: color-mix(in srgb, var(--txt) 22%, transparent); border: 3px solid transparent; background-clip: padding-box; border-radius: 999px; min-height: 40px; }
+  ::-webkit-scrollbar-thumb:hover { background-color: color-mix(in srgb, var(--txt) 36%, transparent); }
+}
+/* faixas de botões e abas que rolam de lado: sem barra (o corte das bordas já mostra que dá para rolar) */
+.ct-abas::-webkit-scrollbar, .qd-filtro::-webkit-scrollbar { display: none; }
+/* janelas: uma borda da mesma cor do fundo afasta a rolagem dos cantos arredondados
+   e deixa os botões (que ficam presos embaixo ao rolar) a 16px da borda */
+dialog { border: solid transparent; border-width: 12px 4px calc(16px + env(safe-area-inset-bottom)); }
+dialog::before { margin-top: 0; }
+.form { padding-bottom: 8px; }
+.form .botoes { padding-bottom: 0; box-shadow: 0 -16px 16px -8px var(--card); }
+.perg-b { box-shadow: none; }
+dialog.qd-ver { border: 0; }
+@media (min-width: 1000px) {
+  dialog { border-width: max(16px, calc(var(--r-xl) * .5)) max(4px, calc(var(--r-xl) * .15)); }
+  .form { padding: 12px 20px 8px; }
+}
 </style>
 <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js" defer></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js" defer></script>
@@ -2481,7 +2506,7 @@ html[data-grupo=escuro] .folha-veu { background: rgba(0, 0, 0, .55); }
 <dialog id="dlg"></dialog>
 <script>
 window.addEventListener('DOMContentLoaded', function () {
-window.VERSAO_APP = 'v0.93 · 17/12 03:03';
+window.VERSAO_APP = 'v0.94 · 17/12 03:20';
 // Ferramentas comuns dos gráficos do app: curva suave, linha vertical que segue o mouse/dedo com os valores,
 // dica flutuante (data-tip) e animações de entrada. Sem dependência do resto do app.
 (function (root) {
@@ -10162,6 +10187,70 @@ function mexe(el, n) { if (calmo() || !el || !el.animate) return; el.animate(MEX
       document.addEventListener('pointermove', mv); document.addEventListener('pointerup', up); document.addEventListener('pointercancel', up);
     });
   }
+  // v0.94 · números que não cabem: um valor (muitas vezes negativo, o "−" ocupa espaço) que passa da caixa diminui a letra até caber,
+  // no máximo até 60% do tamanho; quem rola de lado (tabelas) fica como está. Vale para telas, folhas e janelas.
+  const RX_NUM = /^[−+-]?\s?(R\$\s?)?\d[\d.]*(,\d+)?(\s?(mil|mi|%|x))?$/;
+  const MIN_CABE = 0.6;
+  // fator para a letra de um valor de largura "w" que passa "sobra" px da caixa (0.6 a 1)
+  function fatorCabe(w, sobra) {
+    if (!(w > 0) || !(sobra > 1)) return 1;
+    return Math.max(MIN_CABE, Math.min(1, (w - sobra) / w * 0.97));
+  }
+  const textoNum = (el) => String(el.textContent || '').replace(/^[\s!✓▲▼•]+/, '').replace(/\s+/g, ' ').trim();
+  function numerosCabem() {
+    if (typeof document === 'undefined' || document._miCabe || typeof MutationObserver === 'undefined') return; document._miCabe = true;
+    const RX_INL = /^(inline|contents)$/, PULA = 'svg, textarea, select, option, script, style, .mi-sem-cabe';
+    const rolaLado = (el) => { const o = getComputedStyle(el).overflowX; return o === 'auto' || o === 'scroll'; };
+    function achar() {
+      const vistos = new Set(), w = document.createTreeWalker(document.body, 4);
+      for (let n = w.nextNode(); n; n = w.nextNode()) {
+        if (!/\d/.test(n.nodeValue)) continue;
+        let el = n.parentElement; if (!el || vistos.has(el) || el.closest(PULA)) continue;
+        if (!RX_NUM.test(textoNum(el))) continue;
+        // sobe enquanto o pai ainda é o mesmo valor (ex.: "R$" + "47.078" + ",15")
+        for (let i = 0; i < 3 && el.parentElement && el.parentElement.childElementCount <= 4 && RX_NUM.test(textoNum(el.parentElement)); i++) el = el.parentElement;
+        vistos.add(el);
+      }
+      // fica só o de fora quando um está dentro do outro
+      return [...vistos].filter((el) => { for (let p = el.parentElement; p; p = p.parentElement) if (vistos.has(p)) return false; return true; });
+    }
+    function medir(el) {
+      if (!el.isConnected || !el.getClientRects().length) return null;
+      const cs = getComputedStyle(el), px = parseFloat(cs.fontSize) || 0; if (!px) return null;
+      if (!RX_INL.test(cs.display) && cs.overflowX !== 'visible' && !rolaLado(el) && el.scrollWidth > el.clientWidth + 1) return { el, px, f: fatorCabe(el.scrollWidth, el.scrollWidth - el.clientWidth) };
+      let cx = el.parentElement; for (let i = 0; cx && i < 4 && RX_INL.test(getComputedStyle(cx).display); i++) cx = cx.parentElement;
+      if (!cx || rolaLado(cx) || cx.scrollWidth <= cx.clientWidth + 1) return null;
+      const r = el.getBoundingClientRect(), rc = cx.getBoundingClientRect(), cc = getComputedStyle(cx);
+      const dir = rc.right - (parseFloat(cc.borderRightWidth) || 0) - (parseFloat(cc.paddingRight) || 0);
+      const sobra = r.right - dir; return sobra > 1 ? { el, px, f: fatorCabe(r.width, sobra) } : null;
+    }
+    function campos() {
+      document.querySelectorAll('input').forEach((i) => {
+        if (i.dataset.miFs) { i.style.fontSize = ''; delete i.dataset.miFs; }
+        if (!/^\s*[−-]/.test(i.value || '') || i.type === 'hidden' || !i.getClientRects().length) return;
+        if (i.scrollWidth > i.clientWidth + 1) { const px = parseFloat(getComputedStyle(i).fontSize) || 0; if (px) { i.style.fontSize = (px * fatorCabe(i.scrollWidth, i.scrollWidth - i.clientWidth)).toFixed(1) + 'px'; i.dataset.miFs = '1'; } }
+      });
+    }
+    let rodando = false;
+    function passa() {
+      rodando = true;
+      try {
+        document.querySelectorAll('[data-mi-fs]').forEach((el) => { el.style.fontSize = ''; el.removeAttribute('data-mi-fs'); });
+        for (let volta = 0; volta < 2; volta++) {
+          const med = achar().map(medir).filter(Boolean);
+          if (!med.length) break;
+          med.forEach((m) => { m.el.style.fontSize = (m.px * m.f).toFixed(1) + 'px'; m.el.setAttribute('data-mi-fs', ''); });
+        }
+        campos();
+      } catch (e) { /* */ }
+      setTimeout(() => { rodando = false; }, 0);
+    }
+    let pend = 0;
+    const pede = () => { if (pend || rodando) return; pend = setTimeout(() => { pend = 0; requestAnimationFrame(passa); }, 90); };
+    new MutationObserver(pede).observe(document.body, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ['open', 'hidden'] });
+    addEventListener('resize', pede); document.addEventListener('input', pede, true);
+    pede();
+  }
   // vibração curta ao trocar de aba, filtro ou escolha (sem vibração no aparelho, não faz nada)
   function vibraEscolhas() {
     if (typeof document === 'undefined' || document._miVibra) return; document._miVibra = true;
@@ -10201,7 +10290,7 @@ function mexe(el, n) { if (calmo() || !el || !el.animate) return; el.animate(MEX
     $$('.co-pr', raiz).forEach(pesoRisco);
     $$('[data-mi="sp"]', raiz).forEach(sparkAbre);
     $$('[data-mi="mk"]', raiz).forEach(marcosCrescem);
-    bolhaChips(raiz); seloPaga(raiz); centavos(raiz); folhasPuxam(); vibraEscolhas();
+    bolhaChips(raiz); seloPaga(raiz); centavos(raiz); folhasPuxam(); vibraEscolhas(); numerosCabem();
     // gráficos que as telas desenham depois do render (medidos na largura real): liga quando aparecem
     if (!raiz._miObs && typeof MutationObserver !== 'undefined') {
       let pend = 0;
@@ -10211,7 +10300,7 @@ function mexe(el, n) { if (calmo() || !el || !el.animate) return; el.animate(MEX
     raiz._miC = C;
   }
 
-  const api = { liga, ESC };
+  const api = { liga, ESC, fatorCabe, RX_NUM };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.MicroApp = api;
 })(typeof window !== 'undefined' ? window : globalThis);
 

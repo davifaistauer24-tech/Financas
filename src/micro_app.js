@@ -1198,6 +1198,70 @@
       document.addEventListener('pointermove', mv); document.addEventListener('pointerup', up); document.addEventListener('pointercancel', up);
     });
   }
+  // v0.94 · números que não cabem: um valor (muitas vezes negativo, o "−" ocupa espaço) que passa da caixa diminui a letra até caber,
+  // no máximo até 60% do tamanho; quem rola de lado (tabelas) fica como está. Vale para telas, folhas e janelas.
+  const RX_NUM = /^[−+-]?\s?(R\$\s?)?\d[\d.]*(,\d+)?(\s?(mil|mi|%|x))?$/;
+  const MIN_CABE = 0.6;
+  // fator para a letra de um valor de largura "w" que passa "sobra" px da caixa (0.6 a 1)
+  function fatorCabe(w, sobra) {
+    if (!(w > 0) || !(sobra > 1)) return 1;
+    return Math.max(MIN_CABE, Math.min(1, (w - sobra) / w * 0.97));
+  }
+  const textoNum = (el) => String(el.textContent || '').replace(/^[\s!✓▲▼•]+/, '').replace(/\s+/g, ' ').trim();
+  function numerosCabem() {
+    if (typeof document === 'undefined' || document._miCabe || typeof MutationObserver === 'undefined') return; document._miCabe = true;
+    const RX_INL = /^(inline|contents)$/, PULA = 'svg, textarea, select, option, script, style, .mi-sem-cabe';
+    const rolaLado = (el) => { const o = getComputedStyle(el).overflowX; return o === 'auto' || o === 'scroll'; };
+    function achar() {
+      const vistos = new Set(), w = document.createTreeWalker(document.body, 4);
+      for (let n = w.nextNode(); n; n = w.nextNode()) {
+        if (!/\d/.test(n.nodeValue)) continue;
+        let el = n.parentElement; if (!el || vistos.has(el) || el.closest(PULA)) continue;
+        if (!RX_NUM.test(textoNum(el))) continue;
+        // sobe enquanto o pai ainda é o mesmo valor (ex.: "R$" + "47.078" + ",15")
+        for (let i = 0; i < 3 && el.parentElement && el.parentElement.childElementCount <= 4 && RX_NUM.test(textoNum(el.parentElement)); i++) el = el.parentElement;
+        vistos.add(el);
+      }
+      // fica só o de fora quando um está dentro do outro
+      return [...vistos].filter((el) => { for (let p = el.parentElement; p; p = p.parentElement) if (vistos.has(p)) return false; return true; });
+    }
+    function medir(el) {
+      if (!el.isConnected || !el.getClientRects().length) return null;
+      const cs = getComputedStyle(el), px = parseFloat(cs.fontSize) || 0; if (!px) return null;
+      if (!RX_INL.test(cs.display) && cs.overflowX !== 'visible' && !rolaLado(el) && el.scrollWidth > el.clientWidth + 1) return { el, px, f: fatorCabe(el.scrollWidth, el.scrollWidth - el.clientWidth) };
+      let cx = el.parentElement; for (let i = 0; cx && i < 4 && RX_INL.test(getComputedStyle(cx).display); i++) cx = cx.parentElement;
+      if (!cx || rolaLado(cx) || cx.scrollWidth <= cx.clientWidth + 1) return null;
+      const r = el.getBoundingClientRect(), rc = cx.getBoundingClientRect(), cc = getComputedStyle(cx);
+      const dir = rc.right - (parseFloat(cc.borderRightWidth) || 0) - (parseFloat(cc.paddingRight) || 0);
+      const sobra = r.right - dir; return sobra > 1 ? { el, px, f: fatorCabe(r.width, sobra) } : null;
+    }
+    function campos() {
+      document.querySelectorAll('input').forEach((i) => {
+        if (i.dataset.miFs) { i.style.fontSize = ''; delete i.dataset.miFs; }
+        if (!/^\s*[−-]/.test(i.value || '') || i.type === 'hidden' || !i.getClientRects().length) return;
+        if (i.scrollWidth > i.clientWidth + 1) { const px = parseFloat(getComputedStyle(i).fontSize) || 0; if (px) { i.style.fontSize = (px * fatorCabe(i.scrollWidth, i.scrollWidth - i.clientWidth)).toFixed(1) + 'px'; i.dataset.miFs = '1'; } }
+      });
+    }
+    let rodando = false;
+    function passa() {
+      rodando = true;
+      try {
+        document.querySelectorAll('[data-mi-fs]').forEach((el) => { el.style.fontSize = ''; el.removeAttribute('data-mi-fs'); });
+        for (let volta = 0; volta < 2; volta++) {
+          const med = achar().map(medir).filter(Boolean);
+          if (!med.length) break;
+          med.forEach((m) => { m.el.style.fontSize = (m.px * m.f).toFixed(1) + 'px'; m.el.setAttribute('data-mi-fs', ''); });
+        }
+        campos();
+      } catch (e) { /* */ }
+      setTimeout(() => { rodando = false; }, 0);
+    }
+    let pend = 0;
+    const pede = () => { if (pend || rodando) return; pend = setTimeout(() => { pend = 0; requestAnimationFrame(passa); }, 90); };
+    new MutationObserver(pede).observe(document.body, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ['open', 'hidden'] });
+    addEventListener('resize', pede); document.addEventListener('input', pede, true);
+    pede();
+  }
   // vibração curta ao trocar de aba, filtro ou escolha (sem vibração no aparelho, não faz nada)
   function vibraEscolhas() {
     if (typeof document === 'undefined' || document._miVibra) return; document._miVibra = true;
@@ -1237,7 +1301,7 @@
     $$('.co-pr', raiz).forEach(pesoRisco);
     $$('[data-mi="sp"]', raiz).forEach(sparkAbre);
     $$('[data-mi="mk"]', raiz).forEach(marcosCrescem);
-    bolhaChips(raiz); seloPaga(raiz); centavos(raiz); folhasPuxam(); vibraEscolhas();
+    bolhaChips(raiz); seloPaga(raiz); centavos(raiz); folhasPuxam(); vibraEscolhas(); numerosCabem();
     // gráficos que as telas desenham depois do render (medidos na largura real): liga quando aparecem
     if (!raiz._miObs && typeof MutationObserver !== 'undefined') {
       let pend = 0;
@@ -1247,6 +1311,6 @@
     raiz._miC = C;
   }
 
-  const api = { liga, ESC };
+  const api = { liga, ESC, fatorCabe, RX_NUM };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.MicroApp = api;
 })(typeof window !== 'undefined' ? window : globalThis);

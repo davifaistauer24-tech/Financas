@@ -2455,3 +2455,28 @@ html[data-grupo=escuro] .folha-veu { background: rgba(0, 0, 0, .55); }
   .hoje-grade .hoje-atalhos { grid-template-columns: minmax(0, 1fr); grid-auto-rows: 1fr; flex: 1; }   /* se o Ritmo ficar mais alto, os atalhos esticam e as duas colunas terminam juntas */
   .hoje-grade .cart-faixa { margin: 0; }
 }
+
+/* ===================== v0.94 · rolagem discreta, botões longe da borda, números que cabem ===================== */
+/* barra de rolagem: fina, sem setas, trilho transparente. No toque o sistema já usa a barra que some sozinha. */
+@supports not selector(::-webkit-scrollbar) { * { scrollbar-width: thin; scrollbar-color: color-mix(in srgb, var(--txt) 24%, transparent) transparent; } }
+@media (hover: hover) and (pointer: fine) {
+  ::-webkit-scrollbar { width: 10px; height: 10px; }
+  ::-webkit-scrollbar-track, ::-webkit-scrollbar-corner { background: transparent; }
+  ::-webkit-scrollbar-button { display: none; width: 0; height: 0; }
+  ::-webkit-scrollbar-thumb { background: color-mix(in srgb, var(--txt) 22%, transparent); border: 3px solid transparent; background-clip: padding-box; border-radius: 999px; min-height: 40px; }
+  ::-webkit-scrollbar-thumb:hover { background-color: color-mix(in srgb, var(--txt) 36%, transparent); }
+}
+/* faixas de botões e abas que rolam de lado: sem barra (o corte das bordas já mostra que dá para rolar) */
+.ct-abas::-webkit-scrollbar, .qd-filtro::-webkit-scrollbar { display: none; }
+/* janelas: uma borda da mesma cor do fundo afasta a rolagem dos cantos arredondados
+   e deixa os botões (que ficam presos embaixo ao rolar) a 16px da borda */
+dialog { border: solid transparent; border-width: 12px 4px calc(16px + env(safe-area-inset-bottom)); }
+dialog::before { margin-top: 0; }
+.form { padding-bottom: 8px; }
+.form .botoes { padding-bottom: 0; box-shadow: 0 -16px 16px -8px var(--card); }
+.perg-b { box-shadow: none; }
+dialog.qd-ver { border: 0; }
+@media (min-width: 1000px) {
+  dialog { border-width: max(16px, calc(var(--r-xl) * .5)) max(4px, calc(var(--r-xl) * .15)); }
+  .form { padding: 12px 20px 8px; }
+}
