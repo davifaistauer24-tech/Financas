@@ -2575,7 +2575,7 @@ nav.abas button .ic svg { transition: transform .15s var(--ease); }
 
 /* ===== v0.97 · sem faixas brancas: tudo que é superfície usa o fundo do cartão do tema; o que fica dentro dele é transparente ===== */
 /* o seletor de gráficos não gruda mais no topo: grudado, ele precisava de um fundo opaco que virava uma faixa branca no vidro, neon e bolha */
-.g-dir .seg-dir.seg-graf { position: static; background: transparent; margin-top: 0; padding-top: 0; padding-bottom: 0; z-index: auto; }
+.g-dir .seg-dir.seg-graf { position: static; top: auto; background: transparent; margin-top: 0; padding-top: 0; padding-bottom: 0; z-index: auto; }
 /* colunas e rodapés que grudam dentro de um cartão: cor opaca que imita o cartão (temas.js · --card-solido) */
 .calor th:first-child, .calor td:first-child, .calor tr.med td:first-child, .pc-grade .pc-nome, .pj-n, .form .botoes { background: var(--card-solido, var(--card)); }
 /* superfícies soltas que ainda usavam o branco puro do cartão */
@@ -2638,6 +2638,9 @@ svg:not(.mi-rx-on) .mi-rx { display: none; }
 .dv-in input { width: 64px; min-width: 0; padding-left: 8px; padding-right: 8px; box-sizing: border-box; text-align: right; font-variant-numeric: tabular-nums; }
 .dv-f { text-align: right; font-weight: 700; font-variant-numeric: tabular-nums; }
 .dv-f.bo { color: var(--bom); } .dv-f.ru { color: var(--ruim); } .dv-f.ok { color: var(--sub); font-weight: 500; }
+.dv-ac { display: flex; align-items: center; justify-content: flex-end; gap: 8px; margin-top: 16px; padding-top: 8px; border-top: 1px solid var(--fio); }
+.dv-ac[hidden] { display: none; }
+.dv-pend { margin-right: auto; color: var(--sub); font-size: var(--fs-s); }
 @media (prefers-reduced-motion: reduce) { .dv-b b::after { transition: none; } }
 
 /* ===== v0.97 · selo PAGA carimbado (igual ao protótipo) ===== */
@@ -2754,7 +2757,7 @@ button[data-ic="ajuste"] .ic { width: 18px; height: 18px; }
 .ex-st.prev { display: inline-grid; place-items: center; padding: 1px 4px; }
 .ex-st.prev .ic { width: 14px; height: 14px; }
 /* onda do toque: sai do ponto tocado, fica dentro do contorno do dono */
-.com-onda { position: relative; }
+.com-onda { position: relative; inset: 0; }
 .onda-toque { position: absolute; inset: 0; border-radius: inherit; overflow: hidden; pointer-events: none; z-index: 0; }
 .onda-toque > i { position: absolute; border-radius: 50%; background: currentColor; opacity: .12; transform: scale(0); animation: ondaToque .6s cubic-bezier(.2,.7,.3,1) forwards; }
 @keyframes ondaToque { to { transform: scale(1); opacity: 0; } }

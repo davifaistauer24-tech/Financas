@@ -89,7 +89,7 @@
     const bt = $('.ap-ok', card), ic = $('.ap-ic', card), vl = $('.ap-vl', card); if (!bt || !ic) return;
     M().buzz(10);
     if (M().calmo()) return;
-    if (getComputedStyle(card).position === 'static') card.style.position = 'relative';
+    relativo(card);
     const P = card.getBoundingClientRect(), B = bt.getBoundingClientRect(), I = ic.getBoundingClientRect();
     const carimba = () => {
       const selo = document.createElement('i'); selo.className = 'mi-selo'; selo.setAttribute('aria-hidden', 'true'); selo.textContent = 'FEITO';
@@ -569,7 +569,8 @@
   // ---------- v0.97 · Carteira: divisórias que encaixam de 0,5 em 0,5 e meta digitada ----------
   // HTML: <section data-mi="dv" data-dv='{"tot":48000,"cl":[{"c":"Renda fixa","m":0.33,"a":0.3,"cor":"..."}]}'><div class="dv-b"></div><div class="dv-l"></div></section>
   // Arrastar uma divisória muda as duas classes vizinhas; digitar a meta de uma classe tira ou dá a diferença para as seguintes.
-  // Ao soltar (ou ao sair do campo) grava as metas com Carteira.definirMeta e salva.
+  // v0.98: nada é gravado sozinho. Cada mudança vira rascunho e aparecem "Descartar" e "Salvar"; só o Salvar grava as metas
+  // com Carteira.definirMeta, para um toque sem querer não mexer na carteira. Descartar volta as divisórias ao que estava.
   function divisorias(el, C) {
     if (!uma(el, 'dv')) return;
     const D = json(el, 'dv'); if (!D || !D.cl || D.cl.length < 2) return;
@@ -579,6 +580,7 @@
     const r4 = (x) => Math.round(x * 1e4) / 1e4;
     let q = D.cl.map((c) => Math.max(0, c.m)); const sq = q.reduce((a, b) => a + b, 0);
     q = sq > 0 ? q.map((x) => x / sq) : q.map(() => 1 / N);
+    let q0 = q.slice();
     const cortes = () => { const c = []; let a = 0; for (let i = 0; i < N - 1; i++) { a += q[i]; c.push(a); } return c; };
     const pc = (x) => (Math.round(x * 1000) / 10).toLocaleString('pt-BR', { maximumFractionDigits: 2 }) + '%';
     bar.innerHTML = D.cl.map((c) => `<i style="background:${c.cor}"><span>${c.c}</span></i>`).join('') + cortes().map((x, k) => `<b role="slider" tabindex="0" aria-label="Divisória entre ${D.cl[k].c} e ${D.cl[k + 1].c}"></b>`).join('');
@@ -613,16 +615,25 @@
       if (Math.abs(dif) > 1e-9) q[i] -= dif;
       cortes().forEach((x, k) => ms[k].para(x)); grava();
     }
-    let espera = 0;
+    lst.insertAdjacentHTML('afterend', '<div class="dv-ac" hidden><span class="dv-pend">Não salvo</span><button type="button" class="btn peq" data-dva="x">Descartar</button><button type="button" class="btn peq pri" data-dva="s">Salvar</button></div>');
+    const ac = lst.nextElementSibling;
+    const pendente = () => q.some((x, i) => Math.abs(x - q0[i]) > 1e-6);
     function grava() {
       lista();
-      clearTimeout(espera);
-      espera = setTimeout(() => {
-        const K = root.Carteira; if (!K || !C || !C.E) return;
-        D.cl.forEach((c, i) => K.definirMeta(C.E.dados, c.c, r4(q[i])));
-        if (C.mudou) C.mudou();
-      }, 500);
+      const p = pendente();
+      if (ac.hidden === p) { ac.hidden = !p; if (p && !M().calmo() && ac.animate) ac.animate([{ opacity: 0, transform: 'translateY(-4px)' }, { opacity: 1, transform: 'none' }], { duration: 180, easing: 'ease-out' }); }
     }
+    function salva() {
+      const K = root.Carteira; if (!K || !C || !C.E) return;
+      D.cl.forEach((c, i) => K.definirMeta(C.E.dados, c.c, r4(q[i])));
+      q0 = q.slice(); ac.hidden = true; M().buzz(8);
+      if (C.mudou) C.mudou();
+    }
+    function descarta() {
+      q = q0.slice(); cortes().forEach((x, k) => ms[k].para(x)); grava(); M().buzz(3);
+    }
+    $('[data-dva="s"]', ac).addEventListener('click', salva);
+    $('[data-dva="x"]', ac).addEventListener('click', descarta);
     pinta(); lista();
     div.forEach((d, k) => {
       const lim = () => { const c = cortes(); return [(k ? c[k - 1] : 0), (k < N - 2 ? c[k + 1] : 1)]; };
@@ -1455,7 +1466,7 @@
       if (g._miBol === i) return; g._miBol = i;
       if (ant === undefined || ant === i || !bs[ant] || M().calmo() || !g.offsetParent) return;
       const nb = bs[i], ob = bs[ant], cor = getComputedStyle(nb).backgroundColor; if (!cor || cor === 'rgba(0, 0, 0, 0)' || cor === 'transparent') return;
-      if (getComputedStyle(g).position === 'static') g.style.position = 'relative';
+      relativo(g);
       const bol = document.createElement('span'); bol.className = 'mi-bolha'; bol.style.background = cor; g.prepend(bol); g.classList.add('mi-bolhando');
       const lado = (b) => [b.offsetLeft, b.offsetLeft + b.offsetWidth, b.offsetTop, b.offsetHeight];
       const [l0, r0] = lado(ob), [l1, r1, t1, h1] = lado(nb), dir = l1 > l0;
@@ -1486,7 +1497,7 @@
       s.animate([{ transform: 'rotate(-14deg) scale(2.4)', opacity: 0 }, { transform: 'rotate(-14deg) scale(.92)', opacity: 1, offset: 0.7 }, { transform: 'rotate(-14deg) scale(1)', opacity: 1 }], { duration: 360, delay: atraso, easing: 'cubic-bezier(.5,0,.8,.4)', fill: 'backwards' });
       setTimeout(() => {
         x.animate([{ transform: 'none' }, { transform: 'translateY(3px)' }, { transform: 'none' }], { duration: 180 });
-        if (getComputedStyle(x).position === 'static') x.style.position = 'relative';
+        relativo(x);
         const sr = s.getBoundingClientRect(), pr = x.getBoundingClientRect(), cx = sr.left - pr.left + sr.width / 2, cy = sr.top - pr.top + sr.height / 2;
         for (let k = 0; k < 14; k++) {
           const d = document.createElement('i'); d.className = 'mi-po'; d.style.left = cx + 'px'; d.style.top = cy + 'px'; x.appendChild(d);
@@ -1518,7 +1529,7 @@
     const perto = (e) => { const q = noSvg(svg, e); let b = -1, bd = 1e9; D.forEach((d, k) => { const dd = Math.abs(d.x - q.x); if (dd < bd) { bd = dd; b = k; } }); return bd < 70 ? b : -1; };
     svg.addEventListener('pointermove', (e) => { const k = perto(e); if (k >= 0) vai(k); });
     svg.addEventListener('pointerdown', (e) => { const k = perto(e); if (k >= 0) vai(k); });
-    svg.addEventListener('click', (e) => { const k = perto(e); if (k < 0 || !D[k].ok) return; const host = caixa.closest('.painel, section, .sl') || caixa; if (getComputedStyle(host).position === 'static') host.style.position = 'relative';
+    svg.addEventListener('click', (e) => { const k = perto(e); if (k < 0 || !D[k].ok) return; const host = caixa.closest('.painel, section, .sl') || caixa; relativo(host);
       const r = cs[k].getBoundingClientRect(), pr = host.getBoundingClientRect(); M().confete(host, r.left - pr.left + r.width / 2, r.top - pr.top, 40); M().buzz(15); });
     svg.addEventListener('pointerleave', (e) => { if (mouse(e)) vai(proximo, true); });
     if (!el.hasAttribute('tabindex')) el.tabIndex = 0;
@@ -1539,7 +1550,7 @@
     const centra = (i, suave) => { const k = ks[i]; if (!k) return; fil.scrollTo({ left: k.offsetLeft + k.offsetWidth / 2 - fil.clientWidth / 2, behavior: suave && !M().calmo() ? 'smooth' : 'auto' }); };
     ks.forEach((k, i) => k.addEventListener('click', () => {
       centra(i, true);
-      if (D[i].ok) { const host = caixa.closest('.painel, section, .sl') || caixa; if (getComputedStyle(host).position === 'static') host.style.position = 'relative'; const r = k.getBoundingClientRect(), pr = host.getBoundingClientRect(); M().confete(host, r.left - pr.left + r.width / 2, r.top - pr.top + 20, 40); M().buzz(15); }
+      if (D[i].ok) { const host = caixa.closest('.painel, section, .sl') || caixa; relativo(host); const r = k.getBoundingClientRect(), pr = host.getBoundingClientRect(); M().confete(host, r.left - pr.left + r.width / 2, r.top - pr.top + 20, 40); M().buzz(15); }
     }));
     const vai0 = vai;
     vai = (i, quieto) => { vai0(i, quieto); if (!deFila && ks[at]) centra(at, true); };
@@ -1744,6 +1755,9 @@
   }
   // o que os enfeites acrescentam (ícone, onda) não pede outro liga
   const soEnfeite = (m) => [...m.addedNodes, ...m.removedNodes].every((n) => n.nodeType === 1 && (n.classList.contains('onda-toque') || n.classList.contains('tt-ic')));
+  // v0.98 · vira 'relative' só para posicionar algo dentro, sem andar: um 'top' que sobrou de outra regra (o seletor de
+  // gráficos tinha top: 52px de quando grudava no topo) empurrava o elemento para baixo, por cima do título do cartão.
+  function relativo(el) { if (!el || getComputedStyle(el).position !== 'static') return; el.style.position = 'relative'; el.style.inset = '0'; }
   function liga(raiz, C) {
     if (!root.Micro || !raiz) return;
     const E = C && C.E;
