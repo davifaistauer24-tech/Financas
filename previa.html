@@ -18664,7 +18664,7 @@ function mexe(el, n) { if (calmo() || !el || !el.animate) return; el.animate(MEX
     if (!dir || getComputedStyle(esq).display !== 'flex' || !dir.lastElementChild) return padrao;
     const painel = alvo.closest('.painel'), pb = painel ? parseFloat(getComputedStyle(painel).paddingBottom) || 0 : 0;
     const sobra = dir.lastElementChild.getBoundingClientRect().bottom - alvo.getBoundingClientRect().top - pb;
-    return Math.round(Math.max(200, Math.min(440, sobra)));
+    return Math.round(Math.max(180, Math.min(440, sobra)));
   }
   function desenharRitmo() {
     const alvo = $('#grafRitmo'); if (!alvo) return;
