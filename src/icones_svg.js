@@ -73,6 +73,20 @@ const IC = {
   internet: '<path d="M2.5 9a14 14 0 0 1 19 0M5.5 12.3a9.5 9.5 0 0 1 13 0M8.6 15.5a5 5 0 0 1 6.8 0"/><circle cx="12" cy="19" r="1" fill="currentColor"/>',
   transporte: '<rect x="5" y="3.5" width="14" height="14" rx="3"/><path d="M5 11h14M8 20.5l1.5-3M16 20.5l-1.5-3M8.5 14.3h.01M15.5 14.3h.01"/>',
   compras: '<path d="M5.5 8h13l-1 12.5h-11z"/><path d="M9 10.5V7a3 3 0 0 1 6 0v3.5"/>',
+  editar: '<path d="M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16z"/><path d="m13.5 6.5 4 4"/>',
+  apagar: '<path d="M4.5 7h15M9.5 7V4.5h5V7M6.5 7l1 13h9l1-13M10 11v5.5M14 11v5.5"/>',
+  filtro: '<path d="M4 5h16l-6 7.5V19l-4 1.5v-8z"/>',
+  mais: '<path d="M12 5v14M5 12h14"/>',
+  fechar: '<path d="M6 6l12 12M18 6 6 18"/>',
+  play: '<path d="M8 5.5v13l10.5-6.5z"/>',
+  conferido: '<path d="m3.5 12.5 3.5 3.5 7-8M10.5 15.5l1 1 9-10"/>',
+  atrasado: '<circle cx="12" cy="13" r="7.5"/><path d="M12 9v4.5M12 16.6h.01M9.5 3.5h5"/>',
+  pago: '<circle cx="12" cy="12" r="8.5"/><path d="m8.3 12.3 2.6 2.6 5-5.6"/>',
+  grafico: '<path d="M4 4v16h16"/><path d="m7.5 15 4-4.5 3 3L20 7"/>',
+  ajuste: '<path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/>',
+  seta: '<path d="M5 12h14M13 6l6 6-6 6"/>',
+  voltar: '<path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/>',
+  olho: '<path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="3"/>',
   ampulheta: '<path d="M7 3h10M7 21h10M8 3c0 5 8 5 8 9s-8 4-8 9M16 3c0 5-8 5-8 9s8 4 8 9"/>',
 };
 const svg = (n, cls = 'ic', sw = 1.8) => `<svg class="${cls}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${IC[n] || ''}</svg>`;
@@ -88,12 +102,34 @@ const MEXE = {
   vira: [{ transform: 'perspective(80px) rotateY(0)' }, { transform: 'perspective(80px) rotateY(180deg)' }, { transform: 'perspective(80px) rotateY(360deg)' }],
   estica: [{ transform: 'scaleY(1)' }, { transform: 'scaleY(1.3)' }, { transform: 'scaleY(.9)' }, { transform: 'scaleY(1)' }],
 };
-const MEXE_DE = { hoje: 'pulo', extrato: 'estica', planejar: 'giro', futuro: 'voa', menu: 'pulo', novo: 'giro', cartao: 'vira', pix: 'giro', dinheiro: 'vira', caixinha: 'treme', invest: 'estica', assin: 'giro', parcela: 'anda', renda: 'pulo', reembolso: 'anda', pessoas: 'pulo', mercado: 'anda', delivery: 'anda', gasolina: 'treme', carro: 'anda', casa: 'pulo', saude: 'bate', farmacia: 'giro', academia: 'estica', lazer: 'treme', estudo: 'vira', presente: 'pulo', viagem: 'voa', pet: 'pulo', cafe: 'treme', roupa: 'treme', contas: 'bate', celular: 'treme', musica: 'bate', ok: 'bate', alerta: 'treme', passou: 'pulo', pendente: 'giro', cadeado: 'treme', nuvem: 'pulo', sino: 'sino', meta: 'treme', coracao: 'bate', ampulheta: 'giro', sol: 'giro', globo: 'giro', escudo: 'bate', familia: 'pulo', trabalho: 'treme', camera: 'bate', loja: 'pulo', raio: 'treme', etiqueta: 'treme', banco: 'pulo', video: 'bate', ia: 'pulo', internet: 'bate', transporte: 'anda', compras: 'pulo' };
+const MEXE_DE = { editar: 'treme', apagar: 'treme', filtro: 'estica', mais: 'giro', fechar: 'giro', play: 'anda', conferido: 'bate', atrasado: 'sino', pago: 'bate', grafico: 'estica', ajuste: 'anda', seta: 'anda', voltar: 'giro', olho: 'pulo', hoje: 'pulo', extrato: 'estica', planejar: 'giro', futuro: 'voa', menu: 'pulo', novo: 'giro', cartao: 'vira', pix: 'giro', dinheiro: 'vira', caixinha: 'treme', invest: 'estica', assin: 'giro', parcela: 'anda', renda: 'pulo', reembolso: 'anda', pessoas: 'pulo', mercado: 'anda', delivery: 'anda', gasolina: 'treme', carro: 'anda', casa: 'pulo', saude: 'bate', farmacia: 'giro', academia: 'estica', lazer: 'treme', estudo: 'vira', presente: 'pulo', viagem: 'voa', pet: 'pulo', cafe: 'treme', roupa: 'treme', contas: 'bate', celular: 'treme', musica: 'bate', ok: 'bate', alerta: 'treme', passou: 'pulo', pendente: 'giro', cadeado: 'treme', nuvem: 'pulo', sino: 'sino', meta: 'treme', coracao: 'bate', ampulheta: 'giro', sol: 'giro', globo: 'giro', escudo: 'bate', familia: 'pulo', trabalho: 'treme', camera: 'bate', loja: 'pulo', raio: 'treme', etiqueta: 'treme', banco: 'pulo', video: 'bate', ia: 'pulo', internet: 'bate', transporte: 'anda', compras: 'pulo' };
 function mexe(el, n) { if (calmo() || !el || !el.animate) return; el.animate(MEXE[MEXE_DE[n] || 'pulo'], { duration: 620, easing: 'cubic-bezier(.3,.7,.3,1)' }); }
 
+
+  // v0.97 · ícone pelo nome de um grupo, categoria, forma de pagamento ou caixinha (palavras-chave, sem acento)
+  const PALAVRAS = [
+    ['mercado', 'mercado|supermerc|atacad|feira|hortifr|acougue|padaria'], ['delivery', 'delivery|ifood|rappi|restaur|lanche|comida|almoco|janta|pizza'],
+    ['gasolina', 'gasolin|combust|posto|etanol|diesel'], ['transporte', 'transporte|uber|99|onibus|metro|trem|passagem|pedagio|estacion'],
+    ['carro', 'carro|veicul|oficina|mecanic|ipva|licenc|seguro auto|pneu'], ['casa', 'casa|aluguel|condomin|moradia|reforma|moveis|imovel'],
+    ['contas', 'conta|luz|energia|agua|gas |boleto|iptu|imposto|taxa'], ['internet', 'internet|celular|telefon|wifi|plano'],
+    ['farmacia', 'farmac|remed|drogar'], ['saude', 'saude|medic|consulta|exame|dentist|hospital|plano de saude|terapia'],
+    ['academia', 'academ|treino|esporte|suplement|crossfit'], ['lazer', 'lazer|cinema|bar|show|ingresso|jogo|game|festa|passeio'],
+    ['estudo', 'estud|curso|faculdade|livro|escola|feevale|material'], ['presente', 'presente|doacao|gift'],
+    ['viagem', 'viagem|hotel|aviao|voo|hosped|turismo|maceio'], ['pet', 'pet|gato|cachorro|racao|veterin'],
+    ['cafe', 'cafe|cafeteria|starbucks'], ['roupa', 'roupa|vestu|calcad|tenis|moda'],
+    ['video', 'netflix|youtube|prime video|disney|hbo|max|streaming|video'], ['musica', 'spotify|musica|deezer'],
+    ['ia', 'chatgpt|claude|openai|ia '], ['nuvem', 'icloud|drive|dropbox|nuvem'],
+    ['compras', 'compras|amazon|shopee|mercado livre|magalu|loja|eletron'], ['assin', 'assinatura|assin'],
+    ['parcela', 'parcela'], ['cartao', 'cartao|credito|nubank|btg|inter|itau|fatura|visa|master'],
+    ['pix', 'pix'], ['dinheiro', 'dinheiro|especie|debito'], ['invest', 'invest|aporte|acoes|fii|tesouro|renda fixa|cdb|carteira'],
+    ['caixinha', 'caixinha|reserva|emergenc'], ['renda', 'renda|salario|receita|ticket|vale'], ['reembolso', 'reembolso|estorno|devolu'],
+    ['pessoas', 'pessoa|familia|mae|pai|alice|namorad'], ['trabalho', 'trabalho|verallia|empresa'],
+  ].map(([k, re]) => [k, new RegExp('(^|[^a-z])(' + re + ')')]);
+  const semAcento = (t) => String(t || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+  function porNome(nome, padrao) { const t = ' ' + semAcento(nome) + ' '; const a = PALAVRAS.find(([, re]) => re.test(t)); return a ? a[0] : (padrao || 'etiqueta'); }
   const PARA_EMOJI = { casa: 'casa', carro: 'carro', aviao: 'viagem', sol: 'sol', globo: 'globo', escudo: 'escudo', coracao: 'coracao', familia: 'familia', pessoas: 'pessoas', saude: 'saude', estudo: 'estudo', trabalho: 'trabalho', celular: 'celular', jogo: 'lazer', camera: 'camera', musica: 'musica', cafe: 'cafe', carrinho: 'mercado', loja: 'loja', etiqueta: 'etiqueta', banco: 'banco', cartao: 'cartao', raio: 'raio', bandeira: 'meta' };
   // categorias das assinaturas (icones.js CAT) → ícone
   const PARA_CAT = { 'Vídeo': 'video', 'Música': 'musica', Academia: 'academia', Nuvem: 'nuvem', Trabalho: 'trabalho', IA: 'ia', Jogos: 'lazer', Leitura: 'estudo', 'Internet e celular': 'internet', Seguro: 'escudo', Comida: 'delivery', Compras: 'compras', Transporte: 'transporte', Estudo: 'estudo', 'Saúde': 'saude', Assinatura: 'etiqueta' };
-  const api = { IC, svg, MEXE, MEXE_DE, mexe, PARA_EMOJI, PARA_CAT };
+  const api = { IC, svg, MEXE, MEXE_DE, mexe, PARA_EMOJI, PARA_CAT, porNome };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.IconesSvg = api;
 })(typeof window !== 'undefined' ? window : globalThis);

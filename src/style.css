@@ -2182,24 +2182,10 @@ svg.mi-seg circle.sel { stroke-width: 11; } svg.mi-seg circle.mi-knob2 { fill: v
 [data-mi="bi"]:focus-visible { outline: 2px solid var(--acento); outline-offset: 2px; border-radius: var(--r-s); }
 
 /* v0.80 · 10. puxar a ponta da curva */
-svg[data-mi="pc"] .mi-pc-novo { stroke: var(--acento); stroke-width: 2.5; stroke-dasharray: 5 4; opacity: 0; transition: opacity var(--rapido); }
-svg[data-mi="pc"].mi-pc-on .mi-pc-novo { opacity: 1; }
-svg[data-mi="pc"] .mi-pc-fio { stroke: var(--acento); stroke-width: 1; stroke-dasharray: 2 3; opacity: .6; }
-svg[data-mi="pc"] .mi-pc-k { fill: var(--card); stroke: var(--acento); stroke-width: 3; pointer-events: none; transition: r var(--rapido) var(--ease); }
-svg[data-mi="pc"].mi-pc-arr .mi-pc-k { r: 9; }
-svg[data-mi="pc"] .mi-pc-hit { fill: transparent; cursor: ns-resize; touch-action: none; outline: none; }
-svg[data-mi="pc"] .mi-pc-hit:focus-visible { stroke: var(--acento); stroke-width: 2; stroke-dasharray: 3 3; }
-svg[data-mi="pc"] .mi-pc-flag { opacity: 0; transition: opacity var(--rapido); pointer-events: none; }
-svg[data-mi="pc"] .mi-pc-mastro { stroke: var(--txt); stroke-width: 1.5; }
-svg[data-mi="pc"] .mi-pc-pano { fill: var(--bom); }
-svg[data-mi="pc"] .mi-pc-ano { font-size: 12px; font-weight: 700; fill: var(--bom); }
-svg[data-mi="pc"] .mi-pc-flag.cai > * { animation: miPcCai .5s var(--ease); }
-@keyframes miPcCai { 0% { transform: translateY(-22px); opacity: 0; } 60% { transform: translateY(3px); opacity: 1; } 100% { transform: none; } }
 .mi-pc-cap, .mi-mc-cap { min-height: 18px; margin-top: 8px; font-size: 12px; color: var(--sub); font-variant-numeric: tabular-nums; }
 .mi-pc-cap b, .mi-mc-cap b { color: var(--txt); }
 /* v0.80 · 12. leque do Monte Carlo */
 svg[data-mi="mc"].mi-mc-rodando .mc-c { stroke-linecap: round; }
-@media (prefers-reduced-motion: reduce) { svg[data-mi="pc"] .mi-pc-flag.cai > * { animation: none; } svg[data-mi="pc"] .mi-pc-k, svg[data-mi="pc"] .mi-pc-novo { transition: none; } }
 /* v0.80 · 11. previsão com rastro */
 svg[data-mi="pr"] .mi-pr-aceso { stroke: var(--acento); stroke-width: 3.2; stroke-linecap: round; stroke-linejoin: round; opacity: 0; }
 svg[data-mi="pr"].mi-pr-on .mi-pr-aceso { opacity: 1; }
@@ -2248,7 +2234,7 @@ svg[data-mi="pr"] .mi-pr-cab { fill: var(--card); stroke: var(--acento); stroke-
 @media (prefers-reduced-motion: reduce) { .pc-grade.mi-pa-onda .pc-p.mi-pa-sel, .pc-tot.mi-pa-sobe, .pj-r.mi-pj-on .pj-c { animation: none !important; } }
 /* v0.80 · 16. bolinhas que caem nas faixas */
 .mi-bl { margin-top: 16px; }
-.mi-bl-modo { margin-bottom: 8px; }
+.mi-bl-modo { display: flex; gap: 8px; margin-top: 8px; } .mi-bl-modo .chip { display: inline-flex; align-items: center; gap: 8px; } .mi-bl-modo .chip svg.ic { width: 16px; height: 16px; }
 .mi-bl-cv { display: block; width: 100%; height: 250px; cursor: pointer; touch-action: pan-y; border-radius: var(--r-s); outline: none; }
 .mi-bl-cv:focus-visible { box-shadow: 0 0 0 2px var(--acento); }
 .mi-bl-cap { min-height: 18px; margin-top: 8px; font-size: 12px; color: var(--sub); font-variant-numeric: tabular-nums; }
@@ -2666,3 +2652,84 @@ svg:not(.mi-rx-on) .mi-rx { display: none; }
 .ex-barra.tem-on i:not(.on) { opacity: 1; }
 .ex-barra i.on { box-shadow: inset 0 0 0 2px color-mix(in srgb, #fff 60%, transparent); }
 .ex-barra i[data-filtro]:active { filter: brightness(.95); }
+
+/* v0.97 · chuva de cenários como no mockup: cabeças que correm, leque que aparece depois, botão para rodar */
+.mi-mc-cap { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+.mi-mc-b { display: inline-flex; align-items: center; gap: 8px; min-height: 40px; }
+.mi-mc-b svg.ic { width: 16px; height: 16px; }
+svg[data-mi="mc"] .mi-mc-cab circle { fill: var(--acento); pointer-events: none; }
+svg[data-mi="mc"] .mi-mc-cab circle.no { fill: var(--ruim); }
+svg[data-mi="mc"].mi-mc-dim .mc-c { opacity: .14; }
+svg[data-mi="mc"].mi-mc-dim .mc-c.no { opacity: .2; }
+
+
+/* v0.97 · puxar a ponta da curva como no mockup: a própria curva é a corda, bolinha grande, bandeira que cai com quique */
+svg[data-mi="pc"] .mi-pc-k { fill: var(--card); stroke: var(--acento); stroke-width: 3.5; cursor: ns-resize; touch-action: none; outline: none; filter: drop-shadow(0 2px 5px color-mix(in srgb, var(--txt) 35%, transparent)); transition: r var(--rapido) var(--ease); }
+svg[data-mi="pc"] .mi-pc-k:focus-visible { stroke-dasharray: 4 3; }
+svg[data-mi="pc"].mi-pc-arr .mi-pc-k { r: 13; }
+svg[data-mi="pc"] .mi-pc-zona { fill: transparent; cursor: ns-resize; touch-action: none; }
+svg[data-mi="pc"].mi-pc-arr .gx-cur { display: none !important; }
+svg[data-mi="pc"] .pc-banda { transition: opacity var(--rapido); }
+svg[data-mi="pc"].mi-pc-on .pc-banda { opacity: .05; }
+svg[data-mi="pc"] .pc-ano { display: none; }
+svg[data-mi="pc"] .mi-pc-flag { opacity: 0; transition: opacity var(--rapido); pointer-events: none; }
+svg[data-mi="pc"] .mi-pc-mastro { stroke: var(--txt); stroke-width: 1.2; opacity: .45; }
+svg[data-mi="pc"] .mi-pc-pano { fill: var(--bom); }
+svg text.mi-pc-ano { font-size: 12px; font-weight: 800; fill: var(--txt); }
+.mi-pc-cap .lk { display: inline-flex; align-items: center; gap: 4px; }
+.mi-pc-cap .lk svg.ic { width: 14px; height: 14px; }
+.mi-pc-dica { color: var(--sub); opacity: .8; }
+@media (prefers-reduced-motion: reduce) { svg[data-mi="pc"] .mi-pc-k { transition: none; } }
+
+/* v0.97 · parcelas: chips + colunas empilhadas que voam para este mês (mockup 15) */
+.pq-sim { margin: 8px 0 16px; }
+.pq-ch { display: flex; flex-wrap: wrap; gap: 8px; }
+.pq-chip { display: inline-flex; align-items: center; gap: 8px; }
+.pq-chip i { width: 8px; height: 8px; border-radius: 50%; flex: none; }
+.pq-sv { display: block; margin-top: 8px; overflow: visible; }
+.pq-sv .pq-r { transform-box: fill-box; transform-origin: bottom; transition: opacity .25s; }
+.pq-sv .pq-gd { stroke: var(--fio); }
+svg text.pq-tk { font-size: 11px; fill: var(--sub); }
+svg text.pq-tk.at { fill: var(--txt); font-weight: 700; }
+svg text.pq-tt { font-size: 11px; fill: var(--sub); font-variant-numeric: tabular-nums; }
+.pq-acts { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; margin-top: 8px; }
+.pq-b { display: inline-flex; align-items: center; gap: 8px; }
+.pq-b svg.ic { width: 16px; height: 16px; }
+.pq-c { font-size: 12px; color: var(--sub); } .pq-c b { color: var(--txt); }
+@media (prefers-reduced-motion: reduce) { .pq-sv .pq-r { transition: none; } }
+
+/* v0.97 · chip genérico (as microinterações usam): pílula com borda fina; ligado = tinta cheia */
+.chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.chip { display: inline-flex; align-items: center; gap: 8px; min-height: 36px; padding: 0 12px; border-radius: 999px; border: 1px solid var(--fio); background: transparent; color: var(--txt); font: inherit; font-size: 13px; font-weight: 700; cursor: pointer; transition: transform .18s var(--ease), background-color .2s, color .2s; }
+.chip:active { transform: scale(.96); }
+.chip.on { background: var(--txt); color: var(--card); border-color: var(--txt); }
+.chip svg.ic { width: 16px; height: 16px; flex: none; }
+@media (prefers-reduced-motion: reduce) { .chip { transition: none; } .chip:active { transform: none; } }
+
+/* v0.97 · moedinhas nas fitas do Fluxo (mockup 19): moedas de verdade no lugar dos tracinhos */
+.fx-svg.mi-fx-on .fx-corre { visibility: hidden; }
+.fx-svg .mi-fx-c { fill: var(--card); stroke: var(--txt); stroke-opacity: .35; stroke-width: .8; }
+.fx-svg .mi-fx-c.ouro { fill: var(--assin); stroke: none; }
+
+/* v0.97 · grupos como no mockup: ícone em ladrilho, nome e valor numa linha, trilho fino embaixo */
+.tile { display: inline-grid; place-items: center; width: 40px; height: 40px; border-radius: var(--r-m); background: color-mix(in srgb, var(--c, var(--acento)) 14%, transparent); color: var(--c, var(--acento)); flex: none; }
+.tile svg.ic { width: 20px; height: 20px; }
+.gp-l { grid-template-columns: 40px minmax(0, 1fr) 40px; gap: 12px; padding: 8px; min-height: 56px; }
+.gp-m { min-width: 0; }
+.gp-tl { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+.gp-tl .gp-n { font-weight: 700; display: block; }
+.gp-l .gp-tr { height: 6px; margin-top: 8px; }
+@media (max-width: 640px) { .gp-l { grid-template-columns: 40px minmax(0, 1fr); } }
+
+/* v0.97 · marcos em fileira (mockup 25): o cartão do centro cresce */
+.mk-r { display: flex; gap: 8px; overflow-x: auto; padding: 16px 0 8px; scroll-snap-type: x mandatory; scrollbar-width: none; }
+.mk-r::-webkit-scrollbar { display: none; }
+.mk-sp { flex: none; width: 30%; }
+.mk-k { position: relative; flex: none; width: 140px; scroll-snap-align: center; border: 1px solid var(--fio); background: transparent; color: var(--txt); border-radius: var(--r-l); padding: 12px; text-align: left; font: inherit; display: grid; gap: 4px; cursor: pointer; transform-origin: center bottom; }
+.mk-k b { font-size: 15px; line-height: 1.2; }
+.mk-k small { font-size: 12px; color: var(--sub); }
+.mk-k .tile { --c: var(--acento); width: 32px; height: 32px; }
+.mk-k.ok { background: color-mix(in srgb, var(--bom) 12%, transparent); border-color: transparent; }
+.mk-k.ok .tile { --c: var(--bom); }
+.mk-ck { position: absolute; right: 8px; top: 8px; width: 24px; height: 24px; border-radius: 50%; background: var(--bom); color: var(--card); display: grid; place-items: center; }
+.mk-ck svg.ic { width: 14px; height: 14px; stroke-width: 2.6; }

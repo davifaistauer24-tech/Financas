@@ -230,7 +230,7 @@
     });
     const [gf, gc, gb, gt] = ctx.ret(), sel = ctx.sel;
     const P = (id, c) => `<pattern id="${id}" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="6" height="6" fill="color-mix(in srgb,${c} 30%,var(--card))"/><rect width="3" height="6" fill="${c}"/></pattern>`;
-    return `<svg class="fx-svg fx-cel${sel ? ' foco' : ''}" data-d0="${esc(ctx.d0)}" data-w="${W}" viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="Fluxo do dinheiro" style="display:block;font-size:11px">`
+    return `<svg class="fx-svg fx-cel${sel ? ' foco' : ''}" data-mi="fx" data-d0="${esc(ctx.d0)}" data-w="${W}" viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="Fluxo do dinheiro" style="display:block;font-size:11px">`
       + `<defs>${P('fxPinv', FXC.inv)}${P('fxPcx', FXC.cx)}${P('fxPneg', FXC.neg)}</defs>`
       + `<g class="fx-gf">${gf}</g><g class="fx-gc">${gc}</g><g class="fx-gb">${gb}</g><g class="fx-gt">${gt}</g></svg>`;
   }
@@ -258,7 +258,7 @@
       // moedinhas: mais rápidas e mais juntas onde passa mais dinheiro (v0.80); com um caminho escolhido, as dele ficam douradas
       if (f.h >= (f.dc ? 1.5 : 3)) { const dc = f.dc || `M${x1},${n2(y1 + yc)} C${xm},${n2(y1 + yc)} ${xm},${n2(y2 + yc)} ${x2},${n2(y2 + yc)}`;
         const vel = Math.max(1.8, Math.min(5.2, 5.2 - f.h * 0.11)).toFixed(2), vao = Math.round(Math.max(12, Math.min(34, 34 - f.h * 0.55)));
-        gc += `<path class="fx-corre${on ? ' on' : ''}" data-k="c${esc(k)}" data-fd="${esc(f.dn || '')}" data-fg="${esc(f.gn || '')}" data-an="fluxo:${f.de}:${esc(f.nome)}" style="animation-delay:${(i * 37) % 700}ms;animation-duration:${vel}s;stroke-width:${Math.min(3.4, Math.max(1.4, f.h * 0.28)).toFixed(1)}" pointer-events="none" d="${dc}" fill="none" stroke="#fff" stroke-linecap="round" stroke-dasharray="0.1 ${vao}"/>`; } };
+        gc += `<path class="fx-corre${on ? ' on' : ''}" data-q="${(f.h / Math.max(1, (miolo && miolo.h) || H)).toFixed(3)}" data-k="c${esc(k)}" data-fd="${esc(f.dn || '')}" data-fg="${esc(f.gn || '')}" data-an="fluxo:${f.de}:${esc(f.nome)}" style="animation-delay:${(i * 37) % 700}ms;animation-duration:${vel}s;stroke-width:${Math.min(3.4, Math.max(1.4, f.h * 0.28)).toFixed(1)}" pointer-events="none" d="${dc}" fill="none" stroke="#fff" stroke-linecap="round" stroke-dasharray="0.1 ${vao}"/>`; } };
     L.faixas.forEach(faixa);
     const bloco = (x, y, h, c, chave, nome, sub) => { y = n2(y); h = n2(h);
       gb += `<rect class="fx-b" data-k="${esc('b|' + Math.round(x) + '|' + chave + '|' + nome + '|' + (sub || ''))}" style="animation-delay:${Math.round((x / W) * 420)}ms" rx="3" data-an="fluxo:${chave}:${esc(nome)}" x="${x}" y="${y}" width="${nW}" height="${h}" fill="${cor(c)}" stroke="var(--txt)" stroke-width="1"/>`; };
@@ -292,7 +292,7 @@
     const vAb = L.aberto ? (F.destinos.find((x) => x.nome === L.aberto) || {}).v : 0;
     L.sub.forEach((g) => { bloco(L.xc[3], g.y, g.h, g.cor, 'd', g.de, g.nome); rot(L.xc[3], g.y, g.nome, g.v, vAb, true, ncol(W * (est_ ? 0.24 : 0.3))); });
     const P = (id, c) => `<pattern id="${id}" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="6" height="6" fill="color-mix(in srgb,${c} 30%,var(--card))"/><rect width="3" height="6" fill="${c}"/></pattern>`;
-    return `<svg class="fx-svg${sel ? ' foco' : ''}" data-d0="${esc(d0)}" data-w="${W}" viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="Fluxo do dinheiro" style="display:block;font-size:11px">`
+    return `<svg class="fx-svg${sel ? ' foco' : ''}" data-mi="fx" data-d0="${esc(d0)}" data-w="${W}" viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="Fluxo do dinheiro" style="display:block;font-size:11px">`
       + `<defs>${P('fxPinv', FXC.inv)}${P('fxPcx', FXC.cx)}${P('fxPneg', FXC.neg)}</defs>`
       + `<g class="fx-gf">${gf}</g><g class="fx-gc">${gc}</g><g class="fx-gb">${gb}</g><g class="fx-gt">${gt}</g></svg>`;
   }

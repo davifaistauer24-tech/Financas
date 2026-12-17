@@ -364,62 +364,72 @@
   function puxaCurva(sv) {
     if (!uma(sv, 'pc')) return;
     const J = json(sv, 'j'); if (!J || !J.x || J.x.length < 3 || !root.Graf) return;
+    const linha = $('.pc-linha', sv); if (!linha) return;
     const n = J.x.length - 1, rm = Math.pow(1 + (J.r || 0), 1 / 12) - 1;
     const Fa = (i) => (Math.abs(rm) < 1e-9 ? 12 * i : (Math.pow(1 + rm, 12 * i) - 1) / rm);
     const Y = (v) => J.t + (1 - clamp(v, 0, J.mx) / J.mx) * J.h, V = (y) => (1 - (y - J.t) / J.h) * J.mx;
     const chegaEm = (f) => { for (let i = 0; i <= n; i++) if (f(i) >= J.meta) return i; return -1; };
     const iBase = chegaEm((i) => J.b[i]);
-    const novo = nsEl('path', { class: 'mi-pc-novo', fill: 'none' }), flag = nsEl('g', { class: 'mi-pc-flag' }), fio = nsEl('line', { class: 'mi-pc-fio' });
-    const hit = nsEl('circle', { class: 'mi-pc-hit', r: 18, tabindex: 0, role: 'slider', 'aria-label': 'Ponta da curva: quanto guardar por mês' }), knob = nsEl('circle', { class: 'mi-pc-k', r: 7 });
-    flag.innerHTML = '<line y1="0" y2="-26" class="mi-pc-mastro"/><path d="M0,-26 L14,-21 L0,-16 Z" class="mi-pc-pano"/><text y="-30" text-anchor="middle" class="mi-pc-ano"></text>';
-    sv.append(novo, fio, flag, knob, hit);
+    // a própria curva é a corda: cada ponto tem sua mola, mais dura perto da ponta (a ponta chega primeiro)
+    const flag = nsEl('g', { class: 'mi-pc-flag' });
+    flag.innerHTML = '<line x1="0" y1="0" x2="0" y2="-34" class="mi-pc-mastro"/><path d="M0-34h22l-5 6 5 6H0z" class="mi-pc-pano"/><text x="4" y="-40" class="mi-pc-ano"></text>';
+    const zona = nsEl('rect', { class: 'mi-pc-zona', y: J.t - 12, height: J.h + 24, width: Math.max(44, J.W * 0.16) });
+    const knob = nsEl('circle', { class: 'mi-pc-k', r: 11, tabindex: 0, role: 'slider', 'aria-label': 'Ponta da curva: quanto guardar por mês' });
+    sv.append(flag, zona, knob);
     const cap = capDepois(sv, 'mi-pc-cap');
-    const DICA = 'Arraste a bolinha da ponta para ver quanto guardar por mês.';
-    cap.textContent = DICA;
-    let extra = 0, iF = -2;
-    const e = J.x.map(() => 0);
-    let pend = false;
-    const pede = () => { if (pend) return; pend = true; requestAnimationFrame(() => { pend = false; desenha(); }); };
+    let extra = 0, iF = -2, fy = 0, fv = 0, caindo = false;
+    const e = J.x.map(() => 0), ve = J.x.map(() => 0);
+    const alvoE = () => extra;
     const desenha = () => {
       const pts = J.x.map((x, i) => [x, Y(J.b[i] + e[i] * Fa(i))]);
-      novo.setAttribute('d', root.Graf.suave(pts));
-      const yP = pts[n][1]; knob.setAttribute('cx', J.x[n]); knob.setAttribute('cy', yP); hit.setAttribute('cx', J.x[n]); hit.setAttribute('cy', yP);
-      fio.setAttribute('x1', J.x[n]); fio.setAttribute('x2', J.x[n]); fio.setAttribute('y1', Y(J.b[n])); fio.setAttribute('y2', yP);
-      sv.classList.toggle('mi-pc-on', Math.abs(e[n]) > 0.5);
+      linha.setAttribute('d', root.Graf.suave(pts));
+      const yP = pts[n][1];
+      knob.setAttribute('cx', J.x[n]); knob.setAttribute('cy', yP);
+      zona.setAttribute('x', J.x[n] - zona.getAttribute('width') / 2);
+      if (iF >= 0) flag.setAttribute('transform', `translate(${J.x[iF]},${(Y(J.meta) + fy).toFixed(1)})`);
+      sv.classList.toggle('mi-pc-on', Math.abs(e[n]) > 0.5 || Math.abs(extra) > 0.5);
     };
-    const molas = J.x.map((x, i) => new (M().Mola)(0, { k: 60 + 380 * Math.pow(i / n, 1.4), c: 9 + 8 * (i / n), eps: 0.05, on: (v) => { e[i] = v; pede(); } }));
+    // mesma física do mockup: k = 30 + u²·2,2 (u vai de 0 a 14 ao longo da curva), atrito 9
+    const tick = (dt) => {
+      dt = Math.min(dt, 1 / 30); let mov = 0;
+      for (let i = 0; i <= n; i++) { const u = i / n * 14, k = 30 + u * u * 2.2, f = -k * (e[i] - alvoE()) - 9 * ve[i]; ve[i] += f * dt; e[i] += ve[i] * dt; mov += Math.abs(ve[i]) * Fa(i) / J.mx * J.h + Math.abs(e[i] - alvoE()) * Fa(i) / J.mx * J.h; }
+      if (caindo) { fv += 2600 * dt; fy += fv * dt; if (fy > 0) { fy = 0; fv = -fv * 0.35; if (Math.abs(fv) < 40) { fv = 0; caindo = false; } } mov += Math.abs(fv); }
+      desenha(); return mov < 0.4 && !caindo;
+    };
+    let rodando = false;
+    const mexe = () => { if (M().calmo()) { e.forEach((x, i) => { e[i] = extra; ve[i] = 0; }); fy = 0; caindo = false; desenha(); return; } if (rodando) return; rodando = true; M().anima((dt) => { const fim = tick(dt); if (fim) rodando = false; return fim; }); };
     const bandeira = (i) => {
       if (i === iF) return; iF = i;
       if (i < 0) { flag.style.opacity = '0'; return; }
-      flag.setAttribute('transform', `translate(${J.x[i]},${Y(J.meta)})`); $('text', flag).textContent = J.a[i];
+      $('text', flag).textContent = J.a[i];
       flag.style.opacity = '1';
-      if (!M().calmo()) { flag.classList.remove('cai'); void flag.getBoundingClientRect(); flag.classList.add('cai'); M().buzz(10); }
+      if (!M().calmo()) { fy = -90; fv = 0; caindo = true; M().buzz(10); }
     };
     const texto = () => {
-      const i = chegaEm((k) => J.b[k] + extra * Fa(k));
-      bandeira(Math.abs(extra) < 0.5 ? -1 : i);
-      if (Math.abs(extra) < 0.5) { cap.textContent = DICA; return; }
-      const q = brl(Math.abs(extra)) + (extra > 0 ? ' a mais' : ' a menos') + ' por mês';
-      let fim;
-      if (i < 0) fim = `não chega na meta até ${J.a[n]}`;
-      else if (iBase < 0) fim = `a meta chega em ${J.a[i]}`;
-      else { const dif = iBase - i; fim = `a meta chega em ${J.a[i]}` + (dif > 0 ? ` (${dif} ${dif > 1 ? 'anos' : 'ano'} antes)` : dif < 0 ? ` (${-dif} ${dif < -1 ? 'anos' : 'ano'} depois)` : ' (no mesmo ano)'); }
-      cap.innerHTML = `Guardando <b>${q}</b>, ${fim}. <button type="button" class="lk mi-pc-volta">voltar</button>`;
-      hit.setAttribute('aria-valuetext', cap.textContent.replace(' voltar', ''));
+      const total = (J.ap || 0) + extra, i = chegaEm((k) => J.b[k] + extra * Fa(k));
+      bandeira(i);
+      let fim = i < 0 ? `não chega na meta até <b>${J.a[n]}</b>.` : `chega na meta em <b>${J.a[i]}</b>`;
+      if (i >= 0 && Math.abs(extra) > 0.5 && iBase >= 0) { const dif = iBase - i; fim += dif > 0 ? `, ${dif} ${dif > 1 ? 'anos' : 'ano'} antes.` : dif < 0 ? `, ${-dif} ${dif < -1 ? 'anos' : 'ano'} depois.` : ', no mesmo ano.'; }
+      else if (i >= 0) fim += '.';
+      cap.innerHTML = `Guardando <b>${brl(total)}</b> por mês: ${fim}` + (Math.abs(extra) > 0.5 ? ' <button type="button" class="lk mi-pc-volta">' + icone('voltar') + 'voltar</button>' : ' <span class="mi-pc-dica">Arraste a ponta.</span>');
+      knob.setAttribute('aria-valuetext', cap.textContent.replace(/ ?(voltar|Arraste a ponta\.)$/, ''));
     };
-    const poe = (x) => { extra = clamp(Math.round(x / 10) * 10, -(J.ap || 0), 50000); molas.forEach((m) => m.para(extra)); texto(); };
-    hit.addEventListener('pointerdown', (ev) => {
+    const poe = (x) => { extra = clamp(Math.round(x / 50) * 50, -(J.ap || 0), 50000); texto(); mexe(); };
+    const arr = (el) => el.addEventListener('pointerdown', (ev) => {
       if (ev.button > 0) return; ev.stopPropagation(); ev.preventDefault();
-      try { hit.setPointerCapture(ev.pointerId); } catch (er) { /* */ }
-      sv.classList.add('mi-pc-arr');
-      const mv = (e2) => { const p = noSvg(sv, e2); poe((V(p.y) - J.b[n]) / Fa(n)); };
-      const up = () => { sv.classList.remove('mi-pc-arr'); hit.removeEventListener('pointermove', mv); hit.removeEventListener('pointerup', up); hit.removeEventListener('pointercancel', up); };
-      hit.addEventListener('pointermove', mv); hit.addEventListener('pointerup', up); hit.addEventListener('pointercancel', up);
+      try { el.setPointerCapture(ev.pointerId); } catch (er) { /* */ }
+      sv.classList.add('mi-pc-arr'); M().buzz(4);
+      const mv = (e2) => { const p = noSvg(sv, e2); poe((V(clamp(p.y, J.t, J.t + J.h)) - J.b[n]) / Fa(n)); };
+      mv(ev);
+      const up = () => { sv.classList.remove('mi-pc-arr'); el.removeEventListener('pointermove', mv); el.removeEventListener('pointerup', up); el.removeEventListener('pointercancel', up); };
+      el.addEventListener('pointermove', mv); el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up);
     });
-    hit.addEventListener('dblclick', (ev) => { ev.stopPropagation(); poe(0); });
-    hit.addEventListener('keydown', (ev) => { const d = { ArrowUp: 100, ArrowRight: 100, ArrowDown: -100, ArrowLeft: -100, PageUp: 500, PageDown: -500 }[ev.key]; if (d) { ev.preventDefault(); poe(extra + d); } else if (ev.key === 'Escape' || ev.key === 'Home') { ev.preventDefault(); poe(0); } });
-    cap.addEventListener('click', (ev) => { if (ev.target.closest('.mi-pc-volta')) { ev.preventDefault(); ev.stopPropagation(); poe(0); hit.focus && hit.focus(); } });
-    desenha();
+    arr(zona); arr(knob);
+    knob.addEventListener('dblclick', (ev) => { ev.stopPropagation(); poe(0); });
+    knob.addEventListener('keydown', (ev) => { const d = { ArrowUp: 50, ArrowRight: 50, ArrowDown: -50, ArrowLeft: -50, PageUp: 500, PageDown: -500 }[ev.key]; if (d) { ev.preventDefault(); poe(extra + d); } else if (ev.key === 'Escape' || ev.key === 'Home') { ev.preventDefault(); poe(0); } });
+    cap.addEventListener('click', (ev) => { if (ev.target.closest('.mi-pc-volta')) { ev.preventDefault(); ev.stopPropagation(); poe(0); knob.focus && knob.focus(); } });
+    iF = -2; texto(); desenha();
+    if (iF >= 0 && caindo) quandoVisivel(sv, mexe); else desenha();
   }
 
   // ---------- 11. previsão com rastro (Previsão › Como a previsão foi mudando) ----------
@@ -806,6 +816,67 @@
       }
     });
   }
+  // ---------- 15b. parcelas que voam para este mês, como no mockup: chips + colunas empilhadas por mês ----------
+  // Toque numa compra: as parcelas dela acendem em onda. Antecipar faz todas voarem e empilharem no mês atual (simulação);
+  // Desfazer devolve. "Antecipar de verdade" abre o formulário real da compra.
+  function parcelasPilha(el, C) {
+    if (!uma(el, 'pq')) return;
+    const J = json(el, 'j'); if (!J || !J.c || !J.c.length) return;
+    const N = J.m.length, W = clamp(Math.round(el.clientWidth || 340), 300, 920), H = 200, B = 176, L = 8, passo = (W - L * 2) / N, bw = Math.max(8, passo * 0.74);
+    const X = (m) => L + m * passo + (passo - bw) / 2;
+    const tot0 = J.m.map((_, j) => J.c.reduce((s, c) => s + (c.v[j] || 0), 0));
+    const fut = (c) => c.v.reduce((s, v, j) => s + (j > 0 ? v || 0 : 0), 0);
+    const mx = Math.max(1, ...tot0, ...J.c.map((c) => tot0[0] + fut(c))), sc = (B - 26) / mx;
+    el.innerHTML = '<div class="chips pq-ch" role="group" aria-label="Compras parceladas"></div>'
+      + `<svg class="pq-sv" viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="Parcelas por mês"></svg>`
+      + '<div class="pq-acts"><button type="button" class="btn pq-b" disabled></button><span class="pq-c" aria-live="polite"></span></div>';
+    const sv = $('svg', el), ch = $('.pq-ch', el), bt = $('.pq-b', el), cap = $('.pq-c', el);
+    const each = N > 8 && W < 600 ? 2 : 1;
+    J.m.forEach((m, i) => { if (i % each === 0) { const t = nsEl('text', { x: (X(i) + bw / 2).toFixed(1), y: H - 6, 'text-anchor': 'middle', class: 'pq-tk' + (i === 0 ? ' at' : '') }); t.textContent = m; sv.append(t); } });
+    sv.append(nsEl('line', { x1: L, x2: W - L, y1: B, y2: B, class: 'pq-gd' }));
+    const seg = [];
+    J.c.forEach((c, k) => c.v.forEach((v, m) => {
+      if (!(v > 0.005)) return;
+      const rc = nsEl('rect', { width: bw.toFixed(1), height: Math.max(1, v * sc - 1.5).toFixed(1), rx: 3, class: 'pq-r', style: `fill:var(--cat${k % 10})` });
+      sv.append(rc);
+      seg.push({ k, m, v, rc, x: new (M().Mola)(X(m), { k: 140, c: 15, eps: 0.1, on: (x) => rc.setAttribute('x', x.toFixed(1)) }), y: new (M().Mola)(0, { k: 140, c: 15, eps: 0.1, on: (y) => rc.setAttribute('y', y.toFixed(1)) }) });
+    }));
+    const tots = J.m.map((_, i) => { const t = nsEl('text', { x: (X(i) + bw / 2).toFixed(1), 'text-anchor': 'middle', class: 'pq-tt' }); sv.append(t); return t; });
+    let sel = -1; const ant = new Set();
+    const lay = (ini) => {
+      const alt = J.m.map(() => 0);
+      seg.forEach((s, idx) => {
+        const m = ant.has(s.k) ? 0 : s.m, h = s.v * sc, y = B - alt[m] - h; alt[m] += h;
+        const d = ini || M().calmo() ? 0 : (ant.has(s.k) ? s.m * 90 : 0) + idx * 6;
+        if (ini || M().calmo()) { s.x.por(X(m)); s.y.por(y); } else setTimeout(() => { s.x.para(X(m)); s.y.para(y); }, d);
+      });
+      tots.forEach((t, i) => { const v = alt[i] / sc; t.setAttribute('y', (B - alt[i] - 5).toFixed(1)); t.textContent = v > 1 && (i % each === 0 || i === 0) ? nf0.format(Math.round(v)) : ''; });
+    };
+    lay(true);
+    ch.innerHTML = J.c.map((c, k) => `<button type="button" class="chip pq-chip" data-k="${k}" aria-pressed="false"><i style="background:var(--cat${k % 10})"></i>${C.esc(c.n)} · ${c.q}× ${brl(c.p)}</button>`).join('');
+    const marca = () => {
+      $$('.pq-chip', ch).forEach((b) => { const on = +b.dataset.k === sel; b.classList.toggle('on', on); b.setAttribute('aria-pressed', String(on)); });
+      seg.forEach((s) => { s.rc.style.opacity = sel < 0 || s.k === sel ? '' : '.25'; });
+      bt.disabled = sel < 0;
+      bt.innerHTML = sel >= 0 && ant.has(sel) ? icone('voltar') + 'Desfazer' : icone('raio') + 'Antecipar' + (sel >= 0 ? ' ' + C.esc(J.c[sel].n) : '');
+      if (sel < 0) { cap.innerHTML = ant.size ? `Simulando: este mês fica com <b>${brl(J.c.reduce((s, c, k) => s + (ant.has(k) ? fut(c) : 0), tot0[0]))}</b>.` : 'Toque numa compra.'; return; }
+      const f = fut(J.c[sel]), real = J.tela && J.c[sel].ch ? ' <button type="button" class="lk pq-real">de verdade</button>' : '';
+      cap.innerHTML = ant.has(sel) ? `Este mês recebe mais <b>${brl(f)}</b>; os próximos ficam mais leves.${real}` : `Falta pagar <b>${brl(J.c[sel].f)}</b>.${real}`;
+    };
+    ch.addEventListener('click', (e) => {
+      const b = e.target.closest('.pq-chip'); if (!b) return;
+      sel = sel === +b.dataset.k ? -1 : +b.dataset.k; marca();
+      if (sel >= 0 && !M().calmo()) seg.filter((s) => s.k === sel).forEach((s) => s.rc.animate && s.rc.animate([{ transform: 'scaleY(1)' }, { transform: 'scaleY(1.18)' }, { transform: 'scaleY(1)' }], { duration: 380, delay: s.m * 70, easing: 'ease-out' }));
+      M().buzz(4);
+    });
+    bt.addEventListener('click', () => { if (sel < 0) return; if (ant.has(sel)) ant.delete(sel); else ant.add(sel); M().buzz(12); lay(false); marca(); });
+    cap.addEventListener('click', (e) => {
+      if (!e.target.closest('.pq-real') || sel < 0) return; e.preventDefault();
+      const chv = J.c[sel].ch, q = (k) => document.querySelector(`[${k}="${(window.CSS && CSS.escape) ? CSS.escape(chv) : chv}"]`), alvo = q('data-selp') || q('data-pcel');
+      if (alvo) { try { alvo.scrollIntoView({ block: 'center', behavior: M().calmo() ? 'auto' : 'smooth' }); } catch (er) { /* */ } alvo.click(); }
+    });
+    marca();
+  }
   // Gastos programados: passar o mouse num item (ou segurar o nome no toque, ou focar com o teclado) acende os meses dele
   // em onda e mostra, no Total de cada mês, quanto é desse item.
   function programadosOnda(gr) {
@@ -848,12 +919,12 @@
     const cv = document.createElement('canvas'); cv.className = 'mi-bl-cv'; cv.height = H; cv.setAttribute('role', 'img');
     cv.setAttribute('aria-label', `Bolinhas: ${J.c.length} compras por faixa de valor`);
     cv.tabIndex = 0;
-    const barra = document.createElement('div'); barra.className = 'ex-vis mi-bl-modo'; barra.setAttribute('role', 'group'); barra.setAttribute('aria-label', 'Agrupar as bolinhas');
-    barra.innerHTML = '<button type="button" class="ativo" data-m="0" aria-pressed="true">Por tamanho</button><button type="button" data-m="1" aria-pressed="false">Por grupo</button>';
+    const barra = document.createElement('div'); barra.className = 'chips mi-bl-modo'; barra.setAttribute('role', 'group'); barra.setAttribute('aria-label', 'Agrupar as bolinhas');
+    barra.innerHTML = '<button type="button" class="chip on" data-m="0" aria-pressed="true">' + icone('barras') + 'Por tamanho</button><button type="button" class="chip" data-m="1" aria-pressed="false">' + icone('camadas') + 'Por grupo</button>';
     const cap = document.createElement('div'); cap.className = 'mi-bl-cap'; cap.setAttribute('aria-live', 'polite');
     const DICA = `Cada bolinha é uma compra${J.amostra ? ` (${J.c.length} de ${J.n}, as maiores e uma amostra das outras)` : ''}; o tamanho é o valor. Toque numa para ver.`;
     cap.textContent = DICA;
-    box.append(barra, cv, cap);
+    box.append(cv, barra, cap);
     const g = cv.getContext && cv.getContext('2d'); if (!g) return;
     const L = J.c.map((x, i) => ({ v: x[0], fx: x[1], gr: x[2], d: x[3], m: x[4], i, x: 0, y: 0, vx: 0, vy: 0, r: 3 }));
     let W = 340, dpr = 1, modo = 0, sel = null, rodando = false, t = 0, seed = 7;
@@ -901,7 +972,7 @@
       }
       t += dt;
     };
-    const quadro = (dt) => { passo(dt); desenha(); const fim = t > 6; if (fim) rodando = false; return fim; };
+    const quadro = (dt) => { passo(dt); desenha(); const fim = t > 7; if (fim) rodando = false; return fim; };
     const roda = () => {
       tam(); solta();
       if (M().calmo()) { for (let k = 0; k < 360; k++) passo(1 / 60); desenha(); return; }
@@ -922,15 +993,64 @@
     });
     barra.addEventListener('click', (e) => {
       const b = e.target.closest('button[data-m]'); if (!b) return; e.preventDefault();
-      modo = +b.dataset.m; $$('button', barra).forEach((x) => { const on = x === b; x.classList.toggle('ativo', on); x.setAttribute('aria-pressed', String(on)); });
+      modo = +b.dataset.m; $$('button', barra).forEach((x) => { const on = x === b; x.classList.toggle('on', on); x.setAttribute('aria-pressed', String(on)); });
       cv.setAttribute('aria-label', `Bolinhas: ${J.c.length} compras por ${modo ? 'grupo' : 'faixa de valor'}`);
       M().buzz(6);
       if (M().calmo()) { roda(); return; }
-      L.forEach((q) => { q.vy = -380 - Math.random() * 260; q.vx = (Math.random() - 0.5) * 140; }); t = 0;
+      L.forEach((q) => { q.vy = -700 - Math.random() * 300; }); t = 0;
       if (!rodando) { rodando = true; M().anima(quadro); }
     });
     if (typeof ResizeObserver !== 'undefined') { const ro = new ResizeObserver(() => { const w = cv.getBoundingClientRect().width; if (w && Math.abs(w - W) > 2) roda(); }); ro.observe(cv); }
     quandoVisivel(cv, roda);
+  }
+
+  // ---------- 19. moedinhas correndo nas fitas (Fluxo do dinheiro), como no mockup ----------
+  // Cada fita leva moedas proporcionais ao dinheiro que passa (mais e mais rápidas onde vai mais). Elas nascem e somem
+  // suavemente nas pontas. Com um caminho escolhido (toque ou mouse), só as moedas dele correm, douradas.
+  function moedasFluxo(sv) {
+    if (!uma(sv, 'fx') || M().calmo()) return;
+    const NS2 = 'http://www.w3.org/2000/svg';
+    let camada = null, fitas = [], assin = '';
+    const monta = () => {
+      const ps = $$('.fx-corre', sv), chave = ps.map((p) => p.getAttribute('data-k')).join('|');
+      if (chave === assin && camada && camada.isConnected) return;
+      assin = chave;
+      if (camada) camada.remove();
+      camada = document.createElementNS(NS2, 'g'); camada.setAttribute('class', 'mi-fx-m'); camada.setAttribute('pointer-events', 'none');
+      const gc = $('.fx-gc', sv); if (gc && gc.nextSibling) sv.insertBefore(camada, gc.nextSibling); else sv.append(camada);
+      fitas = ps.map((p) => {
+        let L = 0; try { L = p.getTotalLength(); } catch (e) { L = 0; }
+        const q = clamp(+p.getAttribute('data-q') || 0.05, 0.005, 1), n = Math.max(2, Math.round(q * 24)), moe = [];
+        for (let i = 0; i < n; i++) { const c = document.createElementNS(NS2, 'circle'); c.setAttribute('r', '2.6'); c.setAttribute('class', 'mi-fx-c'); camada.append(c); moe.push({ t: i / n + Math.random() * 0.1, el: c }); }
+        return { p, L, q, moe };
+      });
+      sv.classList.add('mi-fx-on');
+    };
+    let ult = 0, vivo = true;
+    const pinta = () => {
+      const foco = sv.classList.contains('foco');
+      fitas.forEach((f) => {
+        const on = f.p.classList.contains('on'), vis = !foco || on;
+        f.moe.forEach((m) => {
+          if (!vis || !f.L) { m.el.style.opacity = '0'; return; }
+          const pt = f.p.getPointAtLength(m.t * f.L);
+          m.el.setAttribute('cx', pt.x.toFixed(1)); m.el.setAttribute('cy', pt.y.toFixed(1));
+          m.el.setAttribute('class', 'mi-fx-c' + (foco && on ? ' ouro' : ''));
+          m.el.style.opacity = (Math.sin(m.t * Math.PI) * 0.9 + 0.1).toFixed(2);
+        });
+      });
+    };
+    let visivel = true;
+    if (typeof IntersectionObserver !== 'undefined') new IntersectionObserver((es) => { visivel = es[0].isIntersecting; if (visivel && !vivo && sv.isConnected) liga(); }).observe(sv);
+    const loop = (dt) => {
+      if (!sv.isConnected) { vivo = false; return true; }
+      if (!visivel) { vivo = false; return true; }
+      ult += dt; if (ult > 0.8 || !camada) { ult = 0; monta(); }
+      fitas.forEach((f) => f.moe.forEach((m) => { m.t += Math.min(dt, 0.05) * (0.18 + f.q * 0.9); if (m.t > 1) m.t -= 1; }));
+      pinta(); return false;
+    };
+    const liga = () => { vivo = true; monta(); M().anima(loop); };
+    liga();
   }
 
   // ---------- 18. calendário que vira de lado e abre o dia (Hoje › Gastos por dia e Mapa de calor) ----------
@@ -1030,37 +1150,51 @@
     if (!uma(sv, 'mc')) return;
     const cs = $$('.mc-c', sv); if (!cs.length) return;
     const lq = $$('.mc-lq', sv), N = cs.length, ano = sv.dataset.ano || '';
+    const baseLq = lq.map((l) => parseFloat(l.getAttribute('opacity') || '1') || 1);
     const cap = capDepois(sv, 'mi-mc-cap');
-    const fim = () => { const ok = cs.filter((c) => c.classList.contains('ok')).length; cap.innerHTML = `<b>${ok} de ${N}</b> cenários chegam na meta${ano ? ' até ' + ano : ''}. <button type="button" class="lk mi-mc-rodar">Rodar de novo</button>`; };
-    let tm = [];
+    cap.innerHTML = '<span class="mi-mc-c"></span><button type="button" class="btn peq mi-mc-b">' + icone('play') + `Rodar ${N} cenários</button>`;
+    const cnt = $('.mi-mc-c', cap), bt = $('.mi-mc-b', cap);
+    const PASSO = 0.011, DUR = 0.55, T1 = N * PASSO + DUR;
+    const conta = (ok, feitos) => { cnt.innerHTML = `<b>${ok} de ${feitos}</b> chegam na meta${ano && feitos === N ? ' até ' + ano : ''}`; };
+    const okTotal = cs.filter((c) => c.classList.contains('ok')).length;
+    const fim = () => { sv.classList.remove('mi-mc-rodando'); sv.classList.add('mi-mc-dim'); cs.forEach((c) => { c.style.opacity = ''; c.style.strokeDasharray = ''; c.style.strokeDashoffset = ''; }); lq.forEach((l) => { l.style.opacity = ''; }); conta(okTotal, N); };
+    let cab = null, para = null;
     const roda = () => {
-      tm.forEach(clearTimeout); tm = [];
-      if (M().calmo()) { cs.forEach((c) => { c.style.opacity = ''; c.style.strokeDasharray = ''; c.style.strokeDashoffset = ''; }); lq.forEach((l) => { l.style.opacity = ''; }); fim(); return; }
-      sv.classList.add('mi-mc-rodando');
-      lq.forEach((l) => { l.style.transition = 'none'; l.style.opacity = '0'; });
-      let ok = 0;
-      cs.forEach((c, k) => {
-        let len = 600; try { len = c.getTotalLength ? c.getTotalLength() || 600 : 600; } catch (e) { /* */ }
-        c.style.transition = 'none'; c.style.opacity = '0'; c.style.strokeDasharray = len; c.style.strokeDashoffset = len;
-        tm.push(setTimeout(() => {
-          c.style.transition = 'stroke-dashoffset .55s cubic-bezier(.4,.1,.6,1), opacity .2s'; c.style.opacity = ''; c.style.strokeDashoffset = '0';
-          if (c.classList.contains('ok')) ok++;
-          cap.innerHTML = `Sorteando: <b>${ok} de ${k + 1}</b> chegam na meta`;
-          if (k % 10 === 9) M().buzz(2);
-        }, 40 + k * 22));
+      if (para) para();
+      if (M().calmo()) { fim(); return; }
+      const lens = cs.map((c) => { try { return c.getTotalLength() || 600; } catch (e) { return 600; } });
+      sv.classList.add('mi-mc-rodando'); sv.classList.remove('mi-mc-dim');
+      if (cab) cab.remove(); cab = nsEl('g', { class: 'mi-mc-cab' }); sv.append(cab);
+      const dots = cs.map((c) => { const d = nsEl('circle', { r: 2.2, class: c.classList.contains('ok') ? 'ok' : 'no' }); d.style.display = 'none'; cab.append(d); return d; });
+      cs.forEach((c, i) => { c.style.strokeDasharray = lens[i]; c.style.strokeDashoffset = lens[i]; c.style.opacity = '0'; });
+      lq.forEach((l) => { l.style.opacity = '0'; });
+      let t = 0, vivo = true, ultimo = -1;
+      para = () => { vivo = false; para = null; };
+      M().buzz(6);
+      M().anima((dt) => {
+        if (!vivo) return true;
+        t += dt;
+        const f2 = clamp((t - T1 - 0.2) / 0.9, 0, 1);
+        let ok = 0, feitos = 0;
+        cs.forEach((c, i) => {
+          const k = clamp((t - i * PASSO) / DUR, 0, 1);
+          if (k <= 0) return;
+          c.style.opacity = String(1 - f2 * 0.75);
+          c.style.strokeDashoffset = String(lens[i] * (1 - k));
+          const d = dots[i];
+          if (k < 1) { let p; try { p = c.getPointAtLength(lens[i] * k); } catch (e) { p = null; } if (p) { d.style.display = ''; d.setAttribute('cx', p.x.toFixed(1)); d.setAttribute('cy', p.y.toFixed(1)); } }
+          else { d.style.display = 'none'; feitos++; if (c.classList.contains('ok')) ok++; }
+        });
+        lq.forEach((l, i) => { l.style.opacity = String(baseLq[i] * f2); });
+        if (feitos !== ultimo) { ultimo = feitos; conta(ok, feitos); if (feitos && feitos % 20 === 0) M().buzz(2); }
+        if (t > T1 + 1.2) { vivo = false; para = null; if (cab) { cab.remove(); cab = null; } fim(); M().buzz([6, 30, 12]); return true; }
+        return false;
       });
-      tm.push(setTimeout(() => {
-        sv.classList.remove('mi-mc-rodando');
-        lq.forEach((l, i) => { l.style.transition = `opacity .6s ${i * 120}ms`; l.style.opacity = ''; });
-        cs.forEach((c) => { c.style.strokeDasharray = ''; c.style.strokeDashoffset = ''; });
-        fim(); M().buzz([6, 30, 12]);
-      }, 40 + N * 22 + 600));
     };
-    cap.addEventListener('click', (ev) => { if (ev.target.closest('.mi-mc-rodar')) { ev.preventDefault(); ev.stopPropagation(); roda(); } });
+    bt.addEventListener('click', (ev) => { ev.preventDefault(); ev.stopPropagation(); roda(); });
     fim();
     quandoVisivel(sv, roda);
   }
-
 
   // ====================================================================== v0.81
   const MES3 = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
@@ -1369,7 +1503,7 @@
     const ms = cs.map((c) => new (M().Mola)(1, { k: 260, c: 16, eps: 0.003, on: (s) => { c.style.transform = `scale(${s.toFixed(3)})`; } }));
     let at = -1;
     const proximo = Math.max(0, D.findIndex((d) => !d.ok));
-    const vai = (i, quieto) => {
+    let vai = (i, quieto) => {
       i = clamp(i, 0, D.length - 1); if (i === at) return; at = i;
       ms.forEach((m, k) => m.para(k === i ? 1.9 : 1));
       cs.forEach((c, k) => c.classList.toggle('mk-on', k === i));
@@ -1385,6 +1519,26 @@
     if (!el.hasAttribute('tabindex')) el.tabIndex = 0;
     el.setAttribute('aria-keyshortcuts', 'ArrowLeft ArrowRight');
     el.addEventListener('keydown', (e) => { if (e.key === 'ArrowRight') { e.preventDefault(); vai(at + 1); } else if (e.key === 'ArrowLeft') { e.preventDefault(); vai(at - 1); } else if (e.key === 'Home') { e.preventDefault(); vai(0); } else if (e.key === 'End') { e.preventDefault(); vai(D.length - 1); } });
+    // v0.97 · fileira de cartões como no mockup 25: o do centro cresce e o ícone dele pula; tocar num alcançado comemora
+    const ICS = ['caixinha', 'cadeado', 'invest', 'casa', 'escudo', 'nuvem', 'brilho', 'sol', 'meta'];
+    const fil = document.createElement('div'); fil.className = 'mk-r'; fil.setAttribute('role', 'list');
+    fil.innerHTML = '<span class="mk-sp" aria-hidden="true"></span>' + D.map((d, i) => `<button type="button" class="mk-k${d.ok ? ' ok' : ''}" role="listitem" data-i="${i}"><span class="tile">${icone(ICS[i % ICS.length])}</span><b>${String(d.r).replace(/[<>&]/g, '')}</b><small>${d.ok ? 'alcançado' : d.a ? 'daqui a ' + String(d.a).replace(/[<>&]/g, '') : 'no caminho'}</small>${d.ok ? `<span class="mk-ck">${icone('ok')}</span>` : ''}</button>`).join('') + '<span class="mk-sp" aria-hidden="true"></span>';
+    svg.before(fil);
+    const ks = $$('.mk-k', fil); let atK = -1, deFila = false;
+    const pintaK = () => {
+      const c = fil.scrollLeft + fil.clientWidth / 2; let best = 0, bd = 1e9;
+      ks.forEach((k, i) => { const m = k.offsetLeft + k.offsetWidth / 2, d = Math.abs(m - c), q = clamp(1 - d / 220, 0, 1); k.style.transform = `scale(${(0.84 + q * 0.18).toFixed(3)})`; k.style.opacity = (0.55 + q * 0.45).toFixed(2); if (d < bd) { bd = d; best = i; } });
+      if (best !== atK) { atK = best; const sv2 = $('.tile svg', ks[best]); if (sv2 && root.IconesSvg) root.IconesSvg.mexe(sv2, 'pulo'); deFila = true; vai(best, true); deFila = false; M().buzz(3); }
+    };
+    fil.addEventListener('scroll', () => requestAnimationFrame(pintaK), { passive: true });
+    const centra = (i, suave) => { const k = ks[i]; if (!k) return; fil.scrollTo({ left: k.offsetLeft + k.offsetWidth / 2 - fil.clientWidth / 2, behavior: suave && !M().calmo() ? 'smooth' : 'auto' }); };
+    ks.forEach((k, i) => k.addEventListener('click', () => {
+      centra(i, true);
+      if (D[i].ok) { const host = caixa.closest('.painel, section, .sl') || caixa; if (getComputedStyle(host).position === 'static') host.style.position = 'relative'; const r = k.getBoundingClientRect(), pr = host.getBoundingClientRect(); M().confete(host, r.left - pr.left + r.width / 2, r.top - pr.top + 20, 40); M().buzz(15); }
+    }));
+    const vai0 = vai;
+    vai = (i, quieto) => { vai0(i, quieto); if (!deFila && ks[at]) centra(at, true); };
+    requestAnimationFrame(() => { centra(proximo, false); pintaK(); });
     // o próximo marco cresce sozinho quando o gráfico aparece
     quandoVisivel(el, () => setTimeout(() => vai(proximo, true), M().calmo() ? 0 : 700));
   }
@@ -1506,8 +1660,10 @@
     $$('[data-mi="pr"]', raiz).forEach(previsaoRastro);
     $$('[data-mi="cs"]', raiz).forEach(cascataBlocos);
     $$('[data-mi="pa"]', raiz).forEach(parcelasVoam);
+    $$('[data-mi="pq"]', raiz).forEach((el) => parcelasPilha(el, C));
     $$('[data-mi="pj"]', raiz).forEach(programadosOnda);
     $$('[data-mi="bl"]', raiz).forEach(bolinhasFaixas);
+    $$('[data-mi="fx"]', raiz).forEach(moedasFluxo);
     $$('.cal7', raiz).forEach(calendarioVira);
     $$('.cl-abaixo', raiz).forEach(folhaDia);
     if (E) { moedaCx(raiz, E); moedaAporte(raiz, E); }

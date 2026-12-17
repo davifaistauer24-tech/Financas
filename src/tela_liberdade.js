@@ -40,12 +40,12 @@
     const S = P.slice(0, xmax + 1);
     let sv = grade(g, mx, Y, W);
     S.forEach((x, i) => { if (i % Math.max(1, Math.ceil(xmax / 7)) === 0) sv += `<text x="${X(i).toFixed(1)}" y="${H - 6}" text-anchor="middle" font-size="11" fill="var(--sub)">${x.ano}</text>`; });
-    sv += `<path d="${G.faixa(S.map((x, i) => [X(i), Y(x.otim)]), S.map((x, i) => [X(i), Y(x.pess)]))}" fill="var(--acento)" opacity=".14"/>`;
+    sv += `<path d="${G.faixa(S.map((x, i) => [X(i), Y(x.otim)]), S.map((x, i) => [X(i), Y(x.pess)]))}" class="pc-banda" fill="var(--acento)" opacity=".14"/>`;
     sv += `<line x1="${g.l}" x2="${W - g.r}" y1="${Y(L.meta).toFixed(1)}" y2="${Y(L.meta).toFixed(1)}" stroke="var(--ruim)" stroke-width="1.6" stroke-dasharray="6 4"/><text x="${g.l + 6}" y="${(Y(L.meta) - 5).toFixed(1)}" font-size="11" font-weight="700" fill="var(--ruim)">meta ${kmil(L.meta)}</text>`;
     if (L.metaBas > 0 && L.metaBas < mx * 0.97 && Math.abs(Y(L.metaBas) - Y(L.meta)) > 16) sv += `<line x1="${g.l}" x2="${W - g.r}" y1="${Y(L.metaBas).toFixed(1)}" y2="${Y(L.metaBas).toFixed(1)}" stroke="var(--aviso)" stroke-width="1.4" stroke-dasharray="3 4"/><text x="${g.l + 6}" y="${(Y(L.metaBas) - 5).toFixed(1)}" font-size="11" font-weight="700" fill="var(--aviso)">básica ${kmil(L.metaBas)}</text>`;
-    sv += `<path ${draw(0)} d="${G.suave(S.map((x, i) => [X(i), Y(x.base)]))}" fill="none" stroke="var(--acento)" stroke-width="2.8" stroke-linecap="round"/>`;
+    sv += `<path pathLength="1" class="pv-draw pc-linha" d="${G.suave(S.map((x, i) => [X(i), Y(x.base)]))}" fill="none" stroke="var(--acento)" stroke-width="2.8" stroke-linecap="round"/>`;
     const ic = S.findIndex((x) => x.base >= L.meta);
-    if (ic > 0) sv += `<circle class="pv-pop" cx="${X(ic).toFixed(1)}" cy="${Y(L.meta).toFixed(1)}" r="6" fill="var(--card)" stroke="var(--bom)" stroke-width="3"/><text class="pv-pop" x="${(X(ic) - 9).toFixed(1)}" y="${(Y(L.meta) + 18).toFixed(1)}" text-anchor="end" font-size="12" font-weight="800" fill="var(--bom)">${S[ic].ano}</text>`;
+    if (ic > 0) sv += `<circle class="pv-pop pc-ano" cx="${X(ic).toFixed(1)}" cy="${Y(L.meta).toFixed(1)}" r="6" fill="var(--card)" stroke="var(--bom)" stroke-width="3"/><text class="pv-pop pc-ano" x="${(X(ic) - 9).toFixed(1)}" y="${(Y(L.meta) + 18).toFixed(1)}" text-anchor="end" font-size="12" font-weight="800" fill="var(--bom)">${S[ic].ano}</text>`;
     sv += `<circle class="pv-pop" cx="${X(0).toFixed(1)}" cy="${Y(S[0].base).toFixed(1)}" r="5" fill="var(--acento)"/>`;
     alvo.innerHTML = svgBase(W, H, sv, 'Projeção do patrimônio');
     // v0.80 · 10. puxar a ponta da curva: dados para a bolinha da ponta (MicroApp)
@@ -90,7 +90,7 @@
     sv += `<g class="lb-mcc">${M.caminhos.map((c) => `<path class="mc-c ${c.bateu ? 'ok' : 'no'}" d="${G.suave(c.v.map((v, i) => [X(i), Y(v)]))}"/>`).join('')}</g>`;
     [[1, 'P10', 1.6, '5 4', .9], [5, 'P90', 1.6, '5 4', .9]].forEach(([k, nm, w, da, op]) => {
       sv += `<g class="mc-lq"><path d="${G.suave(B.map((x, i) => [X(i), Y(x.p[k])]))}" fill="none" stroke="var(--txt)" stroke-width="${w}" ${da ? `stroke-dasharray="${da}"` : ''} opacity="${op}" stroke-linecap="round"/><text x="${(W - g.r + 3).toFixed(1)}" y="${(Y(B[n].p[k]) + 3).toFixed(1)}" font-size="11" fill="var(--txt)">${nm}</text></g>`; });
-    sv += `<g class="mc-lq"><path d="${G.faixa(B.map((x, i) => [X(i), Y(x.p[5])]), B.map((x, i) => [X(i), Y(x.p[1])]))}" fill="var(--acento)" opacity=".1"/><path ${draw(0)} d="${G.suave(B.map((x, i) => [X(i), Y(x.p[3])]))}" fill="none" stroke="var(--txt)" stroke-width="2.6" stroke-linecap="round"/><text x="${(W - g.r + 3).toFixed(1)}" y="${(Y(B[n].p[3]) + 3).toFixed(1)}" font-size="11" font-weight="700" fill="var(--txt)">P50</text></g>`;
+    sv += `<g class="mc-lq"><path d="${G.faixa(B.map((x, i) => [X(i), Y(x.p[5])]), B.map((x, i) => [X(i), Y(x.p[1])]))}" fill="var(--acento)" opacity=".1"/><path d="${G.faixa(B.map((x, i) => [X(i), Y(x.p[4])]), B.map((x, i) => [X(i), Y(x.p[2])]))}" fill="var(--acento)" opacity=".14"/><path ${draw(0)} d="${G.suave(B.map((x, i) => [X(i), Y(x.p[3])]))}" fill="none" stroke="var(--txt)" stroke-width="2.6" stroke-linecap="round"/><text x="${(W - g.r + 3).toFixed(1)}" y="${(Y(B[n].p[3]) + 3).toFixed(1)}" font-size="11" font-weight="700" fill="var(--txt)">P50</text></g>`;
     alvo.innerHTML = svgBase(W, H, sv, 'Monte Carlo da meta');
     if (alvo.firstElementChild) { alvo.firstElementChild.setAttribute('data-mi', 'mc'); alvo.firstElementChild.setAttribute('data-ano', String(M.ano0 + M.anos)); }
     G.cursor({ alvo, W, H, x0: g.l, x1: W - g.r, T: g.t, B: g.b, idx: (xs) => Math.max(0, Math.min(n, Math.round((xs - g.l) / g.w * n))),

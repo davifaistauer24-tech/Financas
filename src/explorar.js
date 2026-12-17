@@ -49,6 +49,8 @@
     // falta pagar = parcelas dos próximos meses + o que ainda não foi pago da parcela deste mês (o mesmo número em todo o app)
     const falta = Ct().faltaParcelas(S);
     const nm = (k) => C.MESES[+k.slice(5) - 1].slice(0, 3);
+    // v0.97 · dados das colunas empilhadas (mockup 15): cada compra com o valor de cada mês
+    const pq = { tela: E.aba === 'parcelas' ? 1 : 0, m: meses.map(nm), c: L.slice(0, 10).map((o) => ({ n: o.p.nome, p: Math.round(o.p.valor * 100) / 100, q: o.cel.filter((c) => c).length, f: Math.round(o.cel.reduce((s, c) => s + (c ? c.v : 0), 0) * 100) / 100, ch: o.p.cod || o.p.ids[0], v: o.cel.map((c) => (c ? Math.round(c.v * 100) / 100 : 0)) })) };
     let g = `<div class="pc-grade" style="--n:${N}" data-mi="pa" data-n="${N}" data-tela="${E.aba === 'parcelas' ? 1 : 0}"><i class="pc-hoje" style="grid-column:2;grid-row:1 / ${L.length + 3}"></i><span class="pc-cab pc-nome"></span>`;
     meses.forEach((k, j) => { g += `<span class="pc-cab${j === 0 ? ' atual' : ''}" style="grid-column:${j + 2};grid-row:1">${k.slice(5) === '01' || j === 0 ? `<small>${k.slice(0, 4)}</small>` : ''}${nm(k)}</span>`; });
     g += `<span class="pc-cab pc-fim" style="grid-row:1;grid-column:${N + 2}"></span>`;
@@ -69,7 +71,7 @@
     g += `<span class="pc-tot pc-nome" style="grid-row:${rt}">Total no mês</span>`;
     tot.forEach((v, j) => { g += `<span class="pc-tot" data-j="${j}" data-v="${v.toFixed(2)}" style="grid-column:${j + 2};grid-row:${rt}">${v > 0.005 ? nf0.format(Math.round(v)) : '–'}</span>`; });
     g += '</div>';
-    return `<div class="ex-cab"><div><h2>Parcelas ${info(C, 'Cada linha é uma compra parcelada; cada bolinha, uma parcela com o número dela. A cor cheia é a última. O total de baixo soma o que cai em cada mês.')}</h2><div class="sub">próximos ${N} meses · este mês ${C.brl(tot[0])}</div></div><div class="ex-num"><b>${C.brl(falta)}</b><small>falta pagar</small></div></div><div class="pc-rol">${g}</div>
+    return `<div class="ex-cab"><div><h2>Parcelas ${info(C, 'Cada linha é uma compra parcelada; cada bolinha, uma parcela com o número dela. A cor cheia é a última. O total de baixo soma o que cai em cada mês.')}</h2><div class="sub">próximos ${N} meses · este mês ${C.brl(tot[0])}</div></div><div class="ex-num"><b>${C.brl(falta)}</b><small>falta pagar</small></div></div><div class="pq-sim" data-mi="pq" data-j="${esc(JSON.stringify(pq))}"></div><div class="pc-rol">${g}</div>
       ${E.aba === 'parcelas' ? '' : '<p class="det" style="margin-top:6px"><a href="#" data-ir="parcelas">Antecipar, trocar de cartão ou cancelar</a></p>'}`;
   }
 
@@ -131,8 +133,9 @@
     ac = 0;
     const Lm = mod('Limites', 'limites.js'), lims = (Lm && Lm.lista(C.E.dados)) || {}, limDe = (n) => { const k = Object.keys(lims).find((x) => x.toLowerCase() === String(n).toLowerCase()); return k ? lims[k] : 0; };
     const topJ = (g) => esc(JSON.stringify((g.itens || []).slice().sort((a, b) => b.valor - a.valor).slice(0, 5).map((x) => [String(x.desc).slice(0, 40), dd(x.data), Math.round(x.valor * 100) / 100])));
+    const icG = (n) => (root.IconesSvg ? root.IconesSvg.svg(root.IconesSvg.porNome(n), 'ic') : '');
     const lin = L.map((g, i) => { ac += g.valor; return `<div class="gp-l" style="--c:${cor(i)};--i:${i}" data-gnome="${esc(g.nome)}" data-n="${g.n || 1}" data-nt="${(g.itens || []).length}" data-lim="${limDe(g.nome)}" data-top="${topJ(g)}" data-tip="${esc(dicaGrupo(C, g, tot, 8) + `<div class="gx-s">acumulado ${p1(ac / tot)}</div>`)}">
-      <span class="gp-n"><i></i>${esc(g.nome)}</span><div class="fl-tr gp-tr"><i style="width:${(g.valor / mx * 100).toFixed(1)}%"></i></div><b>${C.brl(g.valor)}</b><small>${p0(g.valor / tot)}</small></div>` +
+      <span class="tile">${icG(g.nome)}</span><div class="gp-m"><div class="gp-tl"><span class="gp-n">${esc(g.nome)}</span><b>${C.brl(g.valor)}</b></div><div class="fl-tr gp-tr"><i style="width:${(g.valor / mx * 100).toFixed(1)}%"></i></div></div><small>${p0(g.valor / tot)}</small></div>` +
       (i === ate80 - 1 && ate80 < L.length ? `<div class="gp-80" role="separator"><span>acima daqui: 80% do consumo</span></div>` : ''); }).join('');
     return `<div class="ex-cab"><div><h2>Gasto por grupo ${info(C, 'Consumo do dia a dia do mês por grupo, sem parcelas, sem o que a caixinha pagou e sem o arrasto do mês anterior (os mesmos grupos do Fluxo). A linha tracejada marca onde o acumulado passa de 80%: os grupos acima dela explicam a maior parte do gasto. Passe o mouse (ou toque) para ver as maiores compras de cada grupo.')}</h2><div class="sub">${C.nomeMes(mes)}${renda > 0 ? ' · ' + p0(tot / renda) + ' da renda' : ''}${L.length > 1 ? ' · ' + ate80 + (ate80 === 1 ? ' grupo faz' : ' grupos fazem') + ' 80%' : ''}</div></div><div class="ex-num"><b>${C.brl(tot)}</b><small>consumo</small></div></div>
       <div class="cr-pilha">${pilha}</div><div class="gp-lista" data-mi="gs">${lin}</div>`;
@@ -216,6 +219,7 @@
     // faixa 10–90 bem suave atrás
     const bd = M.bandas, up = bd.map((x) => [px(x.t), py(x.p[5])]), lo = bd.map((x) => [px(x.t), py(x.p[1])]);
     g += `<path class="mc-lq" d="${Gf_.faixa(up, lo)}" fill="var(--acento)" opacity=".08"/>`;
+    g += `<path class="mc-lq" d="${Gf_.faixa(bd.map((x) => [px(x.t), py(x.p[4])]), bd.map((x) => [px(x.t), py(x.p[2])]))}" fill="var(--acento)" opacity=".12"/>`;
     M.caminhos.forEach((c, k) => {
       const pts = c.v.map((v, i) => [px(i * 3), py(v)]), d = Gf_.suave(pts);
       g += `<g class="mc-g" data-k="${k}"><path class="mc-c ${c.bateu ? 'ok' : 'no'}" d="${d}"/><path class="mc-hit" d="${d}"/></g>`;
