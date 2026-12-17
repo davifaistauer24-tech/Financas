@@ -2814,7 +2814,7 @@ button[data-ic="ajuste"] .ic { width: 18px; height: 18px; }
 <dialog id="dlg"></dialog>
 <script>
 window.addEventListener('DOMContentLoaded', function () {
-window.VERSAO_APP = 'v1.00 · 17/12 19:53';
+window.VERSAO_APP = 'v1.00 · 17/12 19:55';
 // Ferramentas comuns dos gráficos do app: curva suave, linha vertical que segue o mouse/dedo com os valores,
 // dica flutuante (data-tip) e animações de entrada. Sem dependência do resto do app.
 (function (root) {
@@ -21303,8 +21303,10 @@ var tm;new MutationObserver(function(m){if(m.every(function(x){return x.target.i
   };
   const visivel = (el) => { const r = el.getBoundingClientRect(); if (r.width < 1 || r.height < 1) return false; const cs = getComputedStyle(el); return cs.visibility !== 'hidden' && cs.display !== 'none' && +cs.opacity > 0.05; };
   const forma = (el) => { const cs = getComputedStyle(el); return (cs.backgroundColor && cs.backgroundColor !== 'rgba(0, 0, 0, 0)' && cs.backgroundColor !== 'transparent') || parseFloat(cs.borderTopWidth) > 0 || cs.backgroundImage !== 'none'; };
+  const semAlvo = document.createElement('style'); semAlvo.textContent = '.info::before{content:none!important}';
   function rodar() {
     if (out.contains(document.activeElement)) return;
+    document.head.appendChild(semAlvo);
     const L = [];
     // 1. ícones em botões: o centro do svg longe do centro do botão (botão só com ícone)
     document.querySelectorAll('button, .btn, [role="button"], a.lk').forEach((b) => {
@@ -21337,6 +21339,16 @@ var tm;new MutationObserver(function(m){if(m.every(function(x){return x.target.i
       }
       if (cs.overflowY === 'visible' && el.scrollHeight > el.clientHeight + 2 && el.clientHeight > 0 && r.height < 120) L.push(`ALTO +${el.scrollHeight - el.clientHeight}px ${nome(el)}`);
     });
+    // 2b. peça que sai da forma em volta (ícone, botão, texto)
+    document.querySelectorAll('button, svg, .info, span, b, small, strong, em, i, label').forEach((el) => {
+      if (out.contains(el) || (el.closest('svg') && el.tagName.toLowerCase() !== 'svg') || !visivel(el)) return;
+      let p = el.parentElement;
+      while (p && p !== document.body && !(forma(p) && getComputedStyle(p).overflowX === 'visible' && p.getBoundingClientRect().width > 30)) p = p.parentElement;
+      if (!p || p === document.body) return;
+      const r = el.getBoundingClientRect(), q = p.getBoundingClientRect();
+      const fora = Math.max(r.right - q.right, q.left - r.left, r.bottom - q.bottom, q.top - r.top);
+      if (fora > 2 && !el.parentElement.closest('[data-fora-ok]')) L.push(`SAI +${Math.round(fora)}px ${nome(el)} de ${nome(p).slice(0, 40)}`);
+    });
     // 3. textos que saem da tela
     const W = mw ? +mw[1] : document.documentElement.clientWidth;
     document.querySelectorAll('body *').forEach((el) => {
@@ -21346,6 +21358,8 @@ var tm;new MutationObserver(function(m){if(m.every(function(x){return x.target.i
       while (p) { const o = getComputedStyle(p).overflowX; if (o === 'auto' || o === 'scroll' || o === 'hidden') { rolavel = true; break; } p = p.parentElement; }
       if (!rolavel && (r.right > W + 1 || r.left < -1)) L.push(`FORA-DA-TELA ${Math.round(r.left)}..${Math.round(r.right)} ${nome(el)}`);
     });
+    semAlvo.remove();
+    const vistos = new Set(); for (let i = L.length - 1; i >= 0; i--) { if (vistos.has(L[i])) L.splice(i, 1); else vistos.add(L[i]); }
     out.textContent = (L.length ? L.join('\n') : 'nada achado') + '\n[' + location.hash + ' ' + W + 'px]';
   }
   addEventListener('load', () => { document.body.appendChild(out); setTimeout(rodar, 1500); setInterval(rodar, 2500); });
