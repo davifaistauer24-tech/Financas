@@ -2803,6 +2803,18 @@ button[data-ic="ajuste"] .ic { width: 18px; height: 18px; }
 .cx-avt { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .cx-avl b { font-variant-numeric: tabular-nums; }
 .cx-avb { grid-column: 1 / -1; display: flex; justify-content: flex-end; gap: 8px; }
+
+/* v1.00 · ícone no meio da forma: botão só com ícone (os caracteres ⚙ × + − ‹ › ⧉ ↻ viram desenho) */
+.b-ic { padding: 0; line-height: 0; }
+.b-ic:not(button) { display: grid; place-items: center; }
+.b-ic > svg, .b-ic > .ic, .b-ic > .tt-ic { display: block; margin: auto; flex: none; }
+.b-ic > svg.ic { width: clamp(12px, 60%, 20px); height: auto; aspect-ratio: 1; }
+.b-ic:disabled > svg { opacity: .45; }
+/* v1.00 · o (i) nunca sai do cartão: o rótulo quebra a linha antes de empurrar o (i) para fora */
+.info { flex: none; }
+.kpi .rot:has(> .info), .ost span:has(> .info), .kpi.kpi-dia .rot:has(> .info), .kpis-topo .kpi .rot:has(> .info) { white-space: normal; min-width: 0; overflow-wrap: anywhere; }
+.ost span .info, .kpis-topo .kpi .rot .info { margin-left: 4px; }
+.kpi .rot:has(> .info) { padding-right: 0; }
 </style>
 <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js" defer></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js" defer></script>
@@ -2814,7 +2826,7 @@ button[data-ic="ajuste"] .ic { width: 18px; height: 18px; }
 <dialog id="dlg"></dialog>
 <script>
 window.addEventListener('DOMContentLoaded', function () {
-window.VERSAO_APP = 'v1.00 · 17/12 19:55';
+window.VERSAO_APP = 'v1.00 · 17/12 19:57';
 // Ferramentas comuns dos gráficos do app: curva suave, linha vertical que segue o mouse/dedo com os valores,
 // dica flutuante (data-tip) e animações de entrada. Sem dependência do resto do app.
 (function (root) {
@@ -9420,6 +9432,13 @@ const IC = {
   filtro: '<path d="M4 5h16l-6 7.5V19l-4 1.5v-8z"/>',
   mais: '<path d="M12 5v14M5 12h14"/>',
   fechar: '<path d="M6 6l12 12M18 6 6 18"/>',
+  menos: '<path d="M5 12h14"/>',
+  antes: '<path d="m14.5 5.5-6.5 6.5 6.5 6.5"/>',
+  depois: '<path d="m9.5 5.5 6.5 6.5-6.5 6.5"/>',
+  copiar: '<rect x="9" y="9" width="11" height="11" rx="2"/><path d="M15 9V5.5A1.5 1.5 0 0 0 13.5 4h-8A1.5 1.5 0 0 0 4 5.5v8A1.5 1.5 0 0 0 5.5 15H9"/>',
+  recarregar: '<path d="M19.5 12a7.5 7.5 0 1 1-2.2-5.3"/><path d="M19.5 4.5v4.5H15"/>',
+  ampliar: '<path d="M14 4h6v6M10 20H4v-6M20 4l-6.5 6.5M4 20l6.5-6.5"/>',
+  engrenagem: '<circle cx="12" cy="12" r="3"/><path d="M12 2.8v2.4M12 18.8v2.4M2.8 12h2.4M18.8 12h2.4M5.5 5.5l1.7 1.7M16.8 16.8l1.7 1.7M5.5 18.5l1.7-1.7M16.8 7.2l1.7-1.7"/><circle cx="12" cy="12" r="6.2"/>',
   play: '<path d="M8 5.5v13l10.5-6.5z"/>',
   conferido: '<path d="m3.5 12.5 3.5 3.5 7-8M10.5 15.5l1 1 9-10"/>',
   atrasado: '<circle cx="12" cy="13" r="7.5"/><path d="M12 9v4.5M12 16.6h.01M9.5 3.5h5"/>',
@@ -11188,6 +11207,7 @@ function mexe(el, n) { if (calmo() || !el || !el.animate) return; el.animate(MEX
     [/^conferir/, 'conferido'], [/^desfazer/, 'voltar'], [/^cancelar/, 'fechar'], [/^(salvar|confirmar)/, 'ok'], [/^(ver|abrir) /, 'olho']];
   const STATUS_IC = [[/^em aberto/, 'pendente'], [/atrasad/, 'atrasado'], [/^tudo pago|^paga?\b/, 'pago'], [/agendad/, 'calendario'], [/^bateu/, 'conferido'], [/^previsto/, 'pendente']];
   const ISv = () => root.IconesSvg;
+  const GLIFO_IC = { '⚙': ['engrenagem', 'Ajustes'], '×': ['fechar', 'Fechar'], '+': ['mais', 'Mais'], '−': ['menos', 'Menos'], '‹': ['antes', 'Anterior'], '›': ['depois', 'Próximo'], '⧉': ['copiar', 'Copiar'], '↻': ['recarregar', 'Recarregar'], '⤢': ['ampliar', 'Ampliar'] };
   const temIc = (el) => !!(el.querySelector(':scope > svg, :scope > .tt-ic, :scope > .ic, :scope > .hi-ic, :scope > img'));
   function poeIc(el, k, cls) {
     if (!k || !ISv() || !ISv().IC[k] || el._ttIc || temIc(el)) return null; el._ttIc = 1;
@@ -11216,8 +11236,15 @@ function mexe(el, n) { if (calmo() || !el || !el.animate) return; el.animate(MEX
       const s = poeIc(b, a[1], 'acao'); if (!s) return;
       const tn = Array.from(b.childNodes).find((n) => n.nodeType === 3 && /^\s*\+\s*/.test(n.nodeValue)); if (tn) tn.nodeValue = tn.nodeValue.replace(/^\s*\+\s*/, '');
     });
-    // ⚙ em texto vira o ícone de ajuste
-    base.querySelectorAll('button').forEach((b) => { if (!b._ttIc && b.textContent.trim() === '⚙') { b._ttIc = 1; b.innerHTML = ISv().svg('ajuste', 'ic'); b.dataset.ic = 'ajuste'; } });
+    // botão só com um caractere (⚙ × + − ‹ › ⧉ ↻ ⤢): a letra da fonte nunca fica no meio da forma, então vira o ícone desenhado,
+    // e todo botão só com ícone ganha .b-ic, que põe o desenho no centro da forma
+    base.querySelectorAll('button, [role="button"]').forEach((b) => {
+      if (!b._ttIc && !b.children.length) {
+        const g = GLIFO_IC[b.textContent.trim()];
+        if (g) { b._ttIc = 1; if (!b.getAttribute('aria-label')) b.setAttribute('aria-label', g[1]); b.innerHTML = ISv().svg(g[0], 'ic'); b.dataset.ic = g[0]; }
+      }
+      if (b.children.length === 1 && !textoProprio(b).trim() && b.firstElementChild.matches('svg, .ic, .tt-ic') && !b.closest('nav.abas')) b.classList.add('b-ic');
+    });
     // status: em aberto, falta pagar, pago, agendado, bateu
     base.querySelectorAll('.ct-selo, .ct-mes > span, .ex-hoje.fut').forEach((el) => {
       if (el._ttIc || temIc(el)) return; const t = semAc(el.textContent);
@@ -21301,7 +21328,7 @@ var tm;new MutationObserver(function(m){if(m.every(function(x){return x.target.i
     const t = (el.getAttribute('aria-label') || el.textContent || '').trim().replace(/\s+/g, ' ').slice(0, 30);
     return s + ' «' + t + '»';
   };
-  const visivel = (el) => { const r = el.getBoundingClientRect(); if (r.width < 1 || r.height < 1) return false; const cs = getComputedStyle(el); return cs.visibility !== 'hidden' && cs.display !== 'none' && +cs.opacity > 0.05; };
+  const visivel = (el) => { if (el.checkVisibility && !el.checkVisibility({ opacityProperty: true, visibilityProperty: true })) return false; const r = el.getBoundingClientRect(); if (r.width < 1 || r.height < 1) return false; const cs = getComputedStyle(el); return cs.visibility !== 'hidden' && cs.display !== 'none' && +cs.opacity > 0.05; };
   const forma = (el) => { const cs = getComputedStyle(el); return (cs.backgroundColor && cs.backgroundColor !== 'rgba(0, 0, 0, 0)' && cs.backgroundColor !== 'transparent') || parseFloat(cs.borderTopWidth) > 0 || cs.backgroundImage !== 'none'; };
   const semAlvo = document.createElement('style'); semAlvo.textContent = '.info::before{content:none!important}';
   function rodar() {
@@ -21323,7 +21350,8 @@ var tm;new MutationObserver(function(m){if(m.every(function(x){return x.target.i
         }
         return;
       }
-      const r = b.getBoundingClientRect(), s = svgs[0].getBoundingClientRect();
+      let fm = svgs[0].parentElement; while (fm !== b && !forma(fm)) fm = fm.parentElement;
+      const r = fm.getBoundingClientRect(), s = svgs[0].getBoundingClientRect();
       const dx = (s.left + s.width / 2) - (r.left + r.width / 2), dy = (s.top + s.height / 2) - (r.top + r.height / 2);
       if (Math.abs(dx) > 1.5 || Math.abs(dy) > 1.5) L.push(`ÍCONE dx=${dx.toFixed(1)} dy=${dy.toFixed(1)} ${nome(b)}`);
     });
@@ -21343,8 +21371,9 @@ var tm;new MutationObserver(function(m){if(m.every(function(x){return x.target.i
     document.querySelectorAll('button, svg, .info, span, b, small, strong, em, i, label').forEach((el) => {
       if (out.contains(el) || (el.closest('svg') && el.tagName.toLowerCase() !== 'svg') || !visivel(el)) return;
       let p = el.parentElement;
-      while (p && p !== document.body && !(forma(p) && getComputedStyle(p).overflowX === 'visible' && p.getBoundingClientRect().width > 30)) p = p.parentElement;
-      if (!p || p === document.body) return;
+      let rola = false;
+      while (p && p !== document.body && !(forma(p) && getComputedStyle(p).overflowX === 'visible' && p.getBoundingClientRect().width > 30)) { const o = getComputedStyle(p).overflowX; if (o === 'auto' || o === 'scroll' || o === 'hidden') rola = true; p = p.parentElement; }
+      if (!p || p === document.body || rola || getComputedStyle(el).position === 'fixed') return;
       const r = el.getBoundingClientRect(), q = p.getBoundingClientRect();
       const fora = Math.max(r.right - q.right, q.left - r.left, r.bottom - q.bottom, q.top - r.top);
       if (fora > 2 && !el.parentElement.closest('[data-fora-ok]')) L.push(`SAI +${Math.round(fora)}px ${nome(el)} de ${nome(p).slice(0, 40)}`);
@@ -21360,7 +21389,7 @@ var tm;new MutationObserver(function(m){if(m.every(function(x){return x.target.i
     });
     semAlvo.remove();
     const vistos = new Set(); for (let i = L.length - 1; i >= 0; i--) { if (vistos.has(L[i])) L.splice(i, 1); else vistos.add(L[i]); }
-    out.textContent = (L.length ? L.join('\n') : 'nada achado') + '\n[' + location.hash + ' ' + W + 'px]';
+    out.textContent = (L.length ? L.map((x) => '§ ' + x).join('\n') : '§ nada achado') + '\n§ [' + location.hash + ' ' + W + 'px]';
   }
   addEventListener('load', () => { document.body.appendChild(out); setTimeout(rodar, 1500); setInterval(rodar, 2500); });
 })();
