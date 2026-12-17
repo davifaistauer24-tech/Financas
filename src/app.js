@@ -596,23 +596,32 @@
     const d = Array.from({ length: nd }, (_, k) => {
       const dd = k + 1;
       if (dd > diaH) return ['Cabe gastar até o dia ' + dd, r2(Math.max(0, (rt.linhaFase[dd] || 0) - rt.real[diaH])), 0, 1];
-      const gs = rt.real[dd], rest = Math.max(1, nd - dd + 1), est = c.dispMeta - gs < 0, fase = (c.marcoFase - gs) / rest;
-      return [est ? 'Passou da meta do mês em' : 'Dá para gastar por dia', r2(est ? gs - c.dispMeta : fase >= 0 ? fase : (c.dispMeta - gs) / rest), r2((rt.linhaFase[dd] || 0) - gs), 0];
+      // v0.86 · a mesma linha do número de hoje (a Sustentável, no máximo): passou dela, mostra quanto passou
+      const gs = rt.real[dd], rest = Math.max(1, nd - dd + 1), linha = c.linhaDia !== undefined ? c.linhaDia : c.marcoFase, passou = gs - linha > 0.005;
+      return [passou ? 'Passou da linha em' : 'Dá para gastar por dia', r2(passou ? gs - linha : (linha - gs) / rest), r2((rt.linhaFase[dd] || 0) - gs), 0];
     });
     return esc(JSON.stringify({ h: diaH, m: MESES[+rt.mes.slice(5) - 1].slice(0, 3).toLowerCase(), d }));
   }
   const ariaDias = (diaH, nd) => `role="slider" tabindex="0" aria-valuemin="1" aria-valuemax="${nd}" aria-valuenow="${diaH}" aria-label="Dias do mês: passe o dedo ou o mouse para ver cada dia"`;
+  // v0.86 · o "Por dia" fica na linha Sustentável (no máximo); a Meta vira uma linha menor embaixo
+  function porDiaCartao(c) {
+    const passou = c.passouLinha > 0.005;
+    let meta = '';
+    if (c.ritmoMeta < 0) meta = 'Passou da Meta em <b>' + brl2(c.estourou) + '</b>';
+    else if (c.temMetaAcima) meta = 'Até a Meta: <b>' + brl2(c.ateMetaDia) + '</b> por dia';
+    return { passou, v: passou ? c.passouLinha : c.porDia, rot: passou ? 'Passou da linha em' : 'Dá para gastar por dia', meta };
+  }
   function heroHoje() {
     const R = E.res, mes = E.mes, mh = E.hoje.slice(0, 7), rt = R.ritmo.meses[mes], nomeM = MESES[+mes.slice(5) - 1];
     const partes = (v) => { const a = Math.abs(v), i = Math.floor(a + 1e-9), c = Math.round((a - i) * 100); return { i: (v < 0 ? '−' : '') + nf0.format(i), c: String(c === 100 ? 0 : c).padStart(2, '0'), n: i }; };
     let rot, val, cent = '', por = '', det = '', pil = '', dias = '', trilho = '', rodape = '', alvo = 0;
     if (mes === mh && R.ritmo.cartao && rt) {
-      const c = R.ritmo.cartao, estourou = c.ritmoMeta < 0, v = estourou ? c.estourou : (c.ritmoFase >= 0 ? c.ritmoFase : c.ritmoMeta);
-      const p = partes(v); alvo = p.n;
-      rot = estourou ? 'Passou da meta do mês em' : 'Dá para gastar por dia';
-      val = p.i; cent = ',' + p.c; por = estourou ? '' : 'por dia';
+      const c = R.ritmo.cartao, pd = porDiaCartao(c);
+      const p = partes(pd.v); alvo = p.n;
+      rot = pd.rot;
+      val = p.i; cent = ',' + p.c; por = pd.passou ? '' : 'por dia';
       // v0.60 · o cartão de hoje fica com o número do dia, a folga (bem à vista) e o minigráfico dos dias; a linha, o fim do mês e o % ficam no card Consumo e no Ritmo
-      det = folgaHoje(c.folga);
+      det = folgaHoje(c.folgaDia) + (pd.meta ? `<div class="hero-meta">${pd.meta}</div>` : '');
       const diaH = +E.hoje.slice(8, 10), nd = rt.dias, semana = (d) => new Date(mes + '-' + String(d).padStart(2, '0') + 'T12:00').getDay() === 1;
       dias = `<div class="dias${E.animarHero ? ' anima' : ''}" data-mi="hj" data-j="${diasJ(rt, c, diaH)}" ${ariaDias(diaH, nd)}>${Array.from({ length: nd }, (_, k) => `<i class="${k + 1 < diaH ? 'foi' : k + 1 === diaH ? 'hoje' : ''}${semana(k + 1) && k + 1 !== diaH ? ' semana' : ''}" style="animation-delay:${k * 12}ms"></i>`).join('')}</div>`;
     } else if (rt) {
@@ -962,11 +971,11 @@
     const vv = (v) => { const a = Math.abs(v), i = Math.floor(a + 1e-9), c = Math.round((a - i) * 100); return `${v < 0 ? '−' : ''}R$ ${nf0.format(i)}<small>,${String(c === 100 ? 0 : c).padStart(2, '0')}</small>`; };
     let rot, val, sub, dica, dias = '';
     if (mes === mh && R.ritmo.cartao && rt) {
-      const c = R.ritmo.cartao, est = c.ritmoMeta < 0;
-      rot = est ? 'Passou da meta' : 'Por dia até o fim do mês';
-      val = vv(est ? c.estourou : (c.ritmoFase >= 0 ? c.ritmoFase : c.ritmoMeta)) + (est ? '' : '<small class="por">/dia</small>');
-      sub = folgaHoje(c.folga, true);   // v0.60 · só a folga; meta e "p/ ficar na meta" seguem na dica (i)
-      dica = 'Quanto você pode gastar por dia, até o fim do mês, sem passar da linha da fase atual. Folga = quanto você está abaixo da linha hoje.' + (c.fase < c.nFases - 1 ? ' Para ficar na meta do mês: ' + brl2(Math.max(0, c.ritmoMeta)) + '/dia.' : '') + (c.arrasto > 0 ? ' Arrasto do mês anterior: ' + brl(c.arrasto) + '.' : '');
+      const c = R.ritmo.cartao, pd = porDiaCartao(c);
+      rot = pd.passou ? 'Passou da linha' : 'Por dia até o fim do mês';
+      val = vv(pd.v) + (pd.passou ? '' : '<small class="por">/dia</small>');
+      sub = folgaHoje(c.folgaDia, true) + (pd.meta ? `<div class="kpi-meta">${pd.meta}</div>` : '');   // v0.86 · a folga e, menor, a Meta
+      dica = 'Quanto você pode gastar por dia, até o fim do mês, sem passar da linha ' + (c.tipoLinhaDia === 'P' ? 'da fase atual' : 'Sustentável') + ' (' + brl(c.linhaDia) + '). Passou dela, o cartão mostra quanto passou, e o número não volta a subir. Folga = quanto você está abaixo da linha hoje.' + (c.temMetaAcima ? ' A Meta do mês (' + brl(c.dispMeta) + ') inclui a sobra dos meses anteriores e fica na linha de baixo.' : '') + (c.arrasto > 0 ? ' Arrasto do mês anterior: ' + brl(c.arrasto) + '.' : '');
       const dh = +E.hoje.slice(8, 10);
       dias = `<div class="dias-mini" data-mi="hj" data-j="${diasJ(rt, c, dh)}" ${ariaDias(dh, rt.dias)}>${Array.from({ length: rt.dias }, (_, k) => `<i class="${k + 1 < dh ? 'foi' : k + 1 === dh ? 'hoje' : ''}"></i>`).join('')}</div>`;
     } else if (rt) {

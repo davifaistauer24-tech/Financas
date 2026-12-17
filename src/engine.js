@@ -467,6 +467,25 @@
     return { linha, segs, faseFim: fase[n], faseRealHoje, fase };
   }
 
+  // v0.86 · "Por dia até o fim do mês": o alvo para na linha Sustentável. Antes, quando o gasto passava da
+  // Sustentável, a fase virava a Meta (que tem a sobra dos meses anteriores) e o Por dia voltava a subir:
+  // gastar mais liberava mais por dia. Agora, nas fases 2 e 3, o alvo fica na Sustentável; passou dela, o
+  // cartão mostra quanto passou, e a Meta vira só a linha de baixo ("até a Meta"). A fase e a linha do
+  // gráfico do Ritmo continuam como estavam.
+  function indiceSust(tipos) { const i = tipos.indexOf('S'); return i >= 0 ? i : tipos.length - 1; }
+  function porDiaNaLinha(k, c, mesHoje, dia, evs) {
+    const iS = indiceSust(c.tipos), alvo = Math.min(c.faseFim, iS), diasRest = k.diasRestantes;
+    k.linhaDia = c.marcos[alvo]; k.tipoLinhaDia = c.tipos[alvo]; k.sustentavel = c.marcos[iS];
+    k.porDia = (k.linhaDia - k.gasto) / diasRest;
+    k.passouLinha = Math.max(0, k.gasto - k.linhaDia);
+    k.ateMetaDia = Math.max(0, k.ritmoMeta);
+    k.temMetaAcima = k.dispMeta > k.linhaDia + 0.5;
+    if (c.faseFim > iS) {
+      // a linha de hoje como seria sem passar da Sustentável (mesma regra do faseDoMes, com as fases até ela)
+      const f = faseDoMes(mesHoje, c.dias, dia, c.real, c.marcos.slice(0, iS + 1), evs);
+      k.folgaDia = f.linha[dia] - k.gasto;
+    } else k.folgaDia = k.folga;
+  }
   function ritmo(dados, res) {
     const hoje = res.hoje, mesHoje = mesDe(hoje), diaHoje = +hoje.slice(8, 10);
     const M = res.mapas;
@@ -517,6 +536,7 @@
         marcoFase: c.marcos[c.faseFim], tipoFase: c.tipos[c.faseFim], fase: c.faseFim, nFases: c.marcos.length,
         sustAnterior: c.faseFim > 0 ? c.marcos[c.faseFim - 1] : null,
       };
+      porDiaNaLinha(cartao, c, mesHoje, diaHoje, evsBase);
     }
     return { meses, cartao, varRitmo, parcelas, evsBase, mesMin };
   }
@@ -777,6 +797,7 @@
       k.folga = c.linhaFase[t] - k.gasto;
       k.marcoFase = c.marcos[c.faseFim]; k.tipoFase = c.tipos[c.faseFim]; k.fase = c.faseFim;
       k.sustAnterior = c.faseFim > 0 ? c.marcos[c.faseFim - 1] : null;
+      porDiaNaLinha(k, c, mesHoje, t, evs);
       if (c.faixa) {
         k.fim = { fonte: 'modelo', p10: c.faixa.p10, p50: c.faixa.fim, p90: c.faixa.p90, chance: k.ritmoMeta >= 0 ? chancePassarDe(k.dispMeta, c.faixa.p10, c.faixa.fim, c.faixa.p90) : null };
       } else {
