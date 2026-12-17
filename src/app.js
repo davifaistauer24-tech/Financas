@@ -909,7 +909,7 @@
       } else if (ren > 0) L.push(['renda', brl(ren)]);
       d += ' A barra é o gasto do mês (consumo, fixos, parcelas, caixinhas e investimento) sobre a renda.' + (nc ? ' Toque para ver a conta.' : '');
       h += kpi('Livre', brl(lp.sobra), L, lp.sobra < -0.5, nc ? 'naconta' : '', d,
-        ren > 0 ? { v: orc.total / ren, t: 'gasto ' + brl(orc.total) + ' de ' + brl(ren) + ' (' + pct(orc.total / ren) + ')', ruim: orc.total > ren + 0.5 } : null, 'kpi-livre');
+        ren > 0 ? { v: orc.total / ren, t: 'gasto ' + brl(orc.total) + ' de ' + brl(ren) + ' · ' + pct(orc.total / ren), ruim: orc.total > ren + 0.5 } : null, 'kpi-livre');
     } else h += kpi('Gasto do mês', brl(orc.total), [], false, '', 'Tudo que saiu no mês: consumo, fixos, parcelas, caixinhas e investimento.', null, 'kpi-livre');
     // taxa de investimento (v0.89 · sem a média e o "com o plano"; a média fica na dica)
     {
