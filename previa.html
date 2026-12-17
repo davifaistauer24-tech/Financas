@@ -11099,7 +11099,7 @@ function mexe(el, n) { if (calmo() || !el || !el.animate) return; el.animate(MEX
       poeIc(b, k, 'mini');
     });
     // compras do cartão: ícone da categoria pelo nome
-    base.querySelectorAll('.ct-item .ds').forEach((d) => { const k = ISv().porNome(textoProprio(d), '-'); if (k !== '-') poeIc(d, k, 'cat'); });
+    base.querySelectorAll('.ct-item .ds').forEach((d) => { let k = ISv().porNome(textoProprio(d), '-'); if (k === '-') k = ISv().porNome((d.querySelector('small') || {}).textContent || '', '-'); if (k !== '-') poeIc(d, k, 'cat'); });
     // botões de ação pelo verbo; o "+ " do texto sai (o ícone já diz)
     base.querySelectorAll('button.btn, button.lk, .pilula, button.peq, .ex-fbt').forEach((b) => {
       if (b._ttIc || temIc(b)) return; const t = semAc(b.textContent); const a = ACAO_IC.find(([re]) => re.test(t)); if (!a) return;
