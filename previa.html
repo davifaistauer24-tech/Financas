@@ -2698,20 +2698,21 @@ svg text.mi-pc-ano { font-size: 12px; font-weight: 800; fill: var(--txt); }
 
 /* v0.97 · parcelas: chips + colunas empilhadas que voam para este mês (mockup 15) */
 .pq-sim { margin: 8px 0 16px; }
-.pq-ch { display: flex; flex-wrap: wrap; gap: 8px; }
-.pq-chip { display: inline-flex; align-items: center; gap: 8px; }
-.pq-chip i { width: 8px; height: 8px; border-radius: 50%; flex: none; }
-.pq-sv { display: block; margin-top: 8px; overflow: visible; }
-.pq-sv .pq-r { transform-box: fill-box; transform-origin: bottom; transition: opacity .25s; }
-.pq-sv .pq-gd { stroke: var(--fio); }
-svg text.pq-tk { font-size: 11px; fill: var(--sub); }
-svg text.pq-tk.at { fill: var(--txt); font-weight: 700; }
-svg text.pq-tt { font-size: 11px; fill: var(--sub); font-variant-numeric: tabular-nums; }
-.pq-acts { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; margin-top: 8px; }
-.pq-b { display: inline-flex; align-items: center; gap: 8px; }
-.pq-b svg.ic { width: 16px; height: 16px; }
-.pq-c { font-size: 12px; color: var(--sub); } .pq-c b { color: var(--txt); }
-@media (prefers-reduced-motion: reduce) { .pq-sv .pq-r { transition: none; } }
+.pqs-ch { display: flex; flex-wrap: wrap; gap: 8px; }
+.pqs-chip { display: inline-flex; align-items: center; gap: 8px; }
+.pqs-chip i { width: 8px; height: 8px; border-radius: 50%; flex: none; }
+.pqs-sv { display: block; margin-top: 8px; overflow: visible; }
+.pqs-sv .pqs-r { transform-box: fill-box; transform-origin: bottom; transition: opacity .25s; }
+.pqs-sv .pqs-gd { stroke: var(--fio); }
+svg text.pqs-tk { font-size: 11px; fill: var(--sub); }
+svg text.pqs-tk.at { fill: var(--txt); font-weight: 700; }
+svg text.pqs-tt { font-size: 11px; fill: var(--sub); font-variant-numeric: tabular-nums; }
+.pqs-c .lk { border: 0; background: none; padding: 0; font: inherit; font-weight: 700; color: var(--acento); text-decoration: underline dotted; cursor: pointer; }
+.pqs-acts { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; margin-top: 8px; }
+.pqs-b { display: inline-flex; align-items: center; gap: 8px; }
+.pqs-b svg.ic { width: 16px; height: 16px; }
+.pqs-c { font-size: 12px; color: var(--sub); } .pqs-c b { color: var(--txt); }
+@media (prefers-reduced-motion: reduce) { .pqs-sv .pqs-r { transition: none; } }
 
 /* v0.97 · chip genérico (as microinterações usam): pílula com borda fina; ligado = tinta cheia */
 .chips { display: flex; flex-wrap: wrap; gap: 8px; }
@@ -2759,7 +2760,7 @@ svg text.pq-tt { font-size: 11px; fill: var(--sub); font-variant-numeric: tabula
 <dialog id="dlg"></dialog>
 <script>
 window.addEventListener('DOMContentLoaded', function () {
-window.VERSAO_APP = 'v0.97 · 17/12 06:47';
+window.VERSAO_APP = 'v0.97 · 17/12 06:48';
 // Ferramentas comuns dos gráficos do app: curva suave, linha vertical que segue o mouse/dedo com os valores,
 // dica flutuante (data-tip) e animações de entrada. Sem dependência do resto do app.
 (function (root) {
@@ -10196,21 +10197,21 @@ function mexe(el, n) { if (calmo() || !el || !el.animate) return; el.animate(MEX
     const tot0 = J.m.map((_, j) => J.c.reduce((s, c) => s + (c.v[j] || 0), 0));
     const fut = (c) => c.v.reduce((s, v, j) => s + (j > 0 ? v || 0 : 0), 0);
     let sc = (B - 26) / Math.max(1, ...tot0);
-    el.innerHTML = '<div class="chips pq-ch" role="group" aria-label="Compras parceladas"></div>'
-      + `<svg class="pq-sv" viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="Parcelas por mês"></svg>`
-      + '<div class="pq-acts"><button type="button" class="btn pq-b" disabled></button><span class="pq-c" aria-live="polite"></span></div>';
-    const sv = $('svg', el), ch = $('.pq-ch', el), bt = $('.pq-b', el), cap = $('.pq-c', el);
+    el.innerHTML = '<div class="chips pqs-ch" role="group" aria-label="Compras parceladas"></div>'
+      + `<svg class="pqs-sv" viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="Parcelas por mês"></svg>`
+      + '<div class="pqs-acts"><button type="button" class="btn pqs-b" disabled></button><span class="pqs-c" aria-live="polite"></span></div>';
+    const sv = $('svg', el), ch = $('.pqs-ch', el), bt = $('.pqs-b', el), cap = $('.pqs-c', el);
     const each = N > 8 && W < 600 ? 2 : 1;
-    J.m.forEach((m, i) => { if (i % each === 0) { const t = nsEl('text', { x: (X(i) + bw / 2).toFixed(1), y: H - 6, 'text-anchor': 'middle', class: 'pq-tk' + (i === 0 ? ' at' : '') }); t.textContent = m; sv.append(t); } });
-    sv.append(nsEl('line', { x1: L, x2: W - L, y1: B, y2: B, class: 'pq-gd' }));
+    J.m.forEach((m, i) => { if (i % each === 0) { const t = nsEl('text', { x: (X(i) + bw / 2).toFixed(1), y: H - 6, 'text-anchor': 'middle', class: 'pqs-tk' + (i === 0 ? ' at' : '') }); t.textContent = m; sv.append(t); } });
+    sv.append(nsEl('line', { x1: L, x2: W - L, y1: B, y2: B, class: 'pqs-gd' }));
     const seg = [];
     J.c.forEach((c, k) => c.v.forEach((v, m) => {
       if (!(v > 0.005)) return;
-      const rc = nsEl('rect', { width: bw.toFixed(1), height: 1, rx: 3, class: 'pq-r', style: `fill:var(--cat${k % 10})` });
+      const rc = nsEl('rect', { width: bw.toFixed(1), height: 1, rx: 3, class: 'pqs-r', style: `fill:var(--cat${k % 10})` });
       sv.append(rc);
       seg.push({ k, m, v, rc, x: new (M().Mola)(X(m), { k: 140, c: 15, eps: 0.1, on: (x) => rc.setAttribute('x', x.toFixed(1)) }), y: new (M().Mola)(0, { k: 140, c: 15, eps: 0.1, on: (y) => rc.setAttribute('y', y.toFixed(1)) }), h: new (M().Mola)(1, { k: 140, c: 15, eps: 0.1, on: (h) => rc.setAttribute('height', Math.max(1, h - 1.5).toFixed(1)) }) });
     }));
-    const tots = J.m.map((_, i) => { const t = nsEl('text', { x: (X(i) + bw / 2).toFixed(1), 'text-anchor': 'middle', class: 'pq-tt' }); sv.append(t); return t; });
+    const tots = J.m.map((_, i) => { const t = nsEl('text', { x: (X(i) + bw / 2).toFixed(1), 'text-anchor': 'middle', class: 'pqs-tt' }); sv.append(t); return t; });
     let sel = -1; const ant = new Set();
     const lay = (ini) => {
       const alt = J.m.map(() => 0), sum = J.m.map(() => 0);
@@ -10224,25 +10225,25 @@ function mexe(el, n) { if (calmo() || !el || !el.animate) return; el.animate(MEX
       tots.forEach((t, i) => { const v = alt[i] / sc; t.setAttribute('y', (B - alt[i] - 5).toFixed(1)); t.textContent = v > 1 && (i % each === 0 || i === 0) ? nf0.format(Math.round(v)) : ''; });
     };
     lay(true);
-    ch.innerHTML = J.c.map((c, k) => `<button type="button" class="chip pq-chip" data-k="${k}" aria-pressed="false"><i style="background:var(--cat${k % 10})"></i>${C.esc(c.n)} · ${c.q}× ${brl(c.p)}</button>`).join('');
+    ch.innerHTML = J.c.map((c, k) => `<button type="button" class="chip pqs-chip" data-k="${k}" aria-pressed="false"><i style="background:var(--cat${k % 10})"></i>${C.esc(c.n)} · ${c.q}× ${brl(c.p)}</button>`).join('');
     const marca = () => {
-      $$('.pq-chip', ch).forEach((b) => { const on = +b.dataset.k === sel; b.classList.toggle('on', on); b.setAttribute('aria-pressed', String(on)); });
+      $$('.pqs-chip', ch).forEach((b) => { const on = +b.dataset.k === sel; b.classList.toggle('on', on); b.setAttribute('aria-pressed', String(on)); });
       seg.forEach((s) => { s.rc.style.opacity = sel < 0 || s.k === sel ? '' : '.25'; });
       bt.disabled = sel < 0;
       bt.innerHTML = sel >= 0 && ant.has(sel) ? icone('voltar') + 'Desfazer' : icone('raio') + 'Antecipar' + (sel >= 0 ? ' ' + C.esc(J.c[sel].n) : '');
       if (sel < 0) { cap.innerHTML = ant.size ? `Simulando: este mês fica com <b>${brl(J.c.reduce((s, c, k) => s + (ant.has(k) ? fut(c) : 0), tot0[0]))}</b>.` : 'Toque numa compra.'; return; }
-      const f = fut(J.c[sel]), real = J.tela && J.c[sel].ch ? ' <button type="button" class="lk pq-real">de verdade</button>' : '';
+      const f = fut(J.c[sel]), real = J.tela && J.c[sel].ch ? ' <button type="button" class="lk pqs-real">de verdade</button>' : '';
       cap.innerHTML = ant.has(sel) ? `Este mês recebe mais <b>${brl(f)}</b>; os próximos ficam mais leves.${real}` : `Falta pagar <b>${brl(J.c[sel].f)}</b>.${real}`;
     };
     ch.addEventListener('click', (e) => {
-      const b = e.target.closest('.pq-chip'); if (!b) return;
+      const b = e.target.closest('.pqs-chip'); if (!b) return;
       sel = sel === +b.dataset.k ? -1 : +b.dataset.k; marca();
       if (sel >= 0 && !M().calmo()) seg.filter((s) => s.k === sel).forEach((s) => s.rc.animate && s.rc.animate([{ transform: 'scaleY(1)' }, { transform: 'scaleY(1.18)' }, { transform: 'scaleY(1)' }], { duration: 380, delay: s.m * 70, easing: 'ease-out' }));
       M().buzz(4);
     });
     bt.addEventListener('click', () => { if (sel < 0) return; if (ant.has(sel)) ant.delete(sel); else ant.add(sel); M().buzz(12); lay(false); marca(); });
     cap.addEventListener('click', (e) => {
-      if (!e.target.closest('.pq-real') || sel < 0) return; e.preventDefault();
+      if (!e.target.closest('.pqs-real') || sel < 0) return; e.preventDefault();
       const chv = J.c[sel].ch, q = (k) => document.querySelector(`[${k}="${(window.CSS && CSS.escape) ? CSS.escape(chv) : chv}"]`), alvo = q('data-selp') || q('data-pcel');
       if (alvo) { try { alvo.scrollIntoView({ block: 'center', behavior: M().calmo() ? 'auto' : 'smooth' }); } catch (er) { /* */ } alvo.click(); }
     });
