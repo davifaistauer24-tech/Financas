@@ -45,10 +45,10 @@ test('Passou da Sustentável: a tracejada fica na Sustentável e a Meta vira ret
   perto(bem.linhaVer[31], 2000); assert.ok(bem.linhaVer[14] < bem.real[14]);
 });
 
-test('Abaixo da Sustentável: a tracejada é a mesma de antes; a Meta aparece como referência', () => {
+test('Abaixo da Sustentável: a tracejada é a mesma de antes; a Meta só fica guardada (v0.95: a reta aparece na fase 3)', () => {
   const { m } = mesGastando(100);              // 1.400 no dia 14, na fase P
   for (let d = 1; d <= 31; d++) perto(m.linhaVer[d], m.linhaFase[d]);
-  assert.equal(m.tipoLinhaVer, 'P'); perto(m.metaFixa, 8000);
+  assert.equal(m.tipoLinhaVer, 'P'); assert.equal(m.metaFixa, 0); perto(m.metaRef, 8000);
 });
 
 test('Sem Meta acima da Sustentável: nada muda e não há reta da Meta', () => {

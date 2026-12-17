@@ -326,10 +326,12 @@
     const l = garantir(dados).conferencias.filter((c) => eqi(c.onde, onde) && OK_SIT.includes(c.sit));
     return l.length ? String(l[l.length - 1].em).slice(0, 10) : '';
   }
-  function ultimaConferencia(dados, onde) {
+  function ultimaConferencia(dados, onde, curto) {
     const l = garantir(dados).conferencias.filter((c) => eqi(c.onde, onde));
     if (!l.length) return '';
     const u = l[l.length - 1], ok = l.filter((c) => OK_SIT.includes(c.sit));
+    // v0.95 · versão curta para a tela: { data, ok, txt } (o ícone diz se bateu; a frase longa fica em Conferências)
+    if (curto) return { data: ddmm(String(u.em).slice(0, 10)), ok: OK_SIT.includes(u.sit), txt: { Bate: 'bateu', Centavos: 'bateu', Explicada: 'explicada', Ajustada: 'ajustada ' + rs(+u.dif) }[u.sit] || 'diferença ' + rs(+u.dif) };
     const sitTxt = { Bate: 'bateu', Centavos: 'bateu, centavos', Explicada: 'diferença ' + rs(+u.dif) + ' explicada', Ajustada: 'ajustada em ' + rs(+u.dif) }[u.sit] || 'diferença ' + rs(+u.dif) + ' sem explicação';
     let s = 'Última conferência: ' + ddmm(String(u.em).slice(0, 10)) + ' (' + sitTxt + ')';
     if (ok.length && ok[ok.length - 1] !== u) s += '; bateu pela última vez em ' + ddmm(String(ok[ok.length - 1].em).slice(0, 10));
@@ -357,7 +359,19 @@
         p.faltam++; p.restante = r2(p.restante + x.valor);
         if (Math.abs(x.pago) >= 0.005) p.adiant++;
         if (!p.atual) { p.atual = '0/' + tot; p.valor = x.valor; }
-      } else if (num >= p.numAt) { p.numAt = num; p.atual = num + '/' + tot; p.valor = x.valor; }
+      } else {
+        (p.ns || (p.ns = [])).push(num); (p.vs || (p.vs = {}))[num] = x.valor;
+        if (num >= p.numAt) { p.numAt = num; p.atual = num + '/' + tot; p.valor = x.valor; }
+      }
+    });
+    // v0.95 · antecipadas trazem as últimas para o mês atual: a parcela "atual" é a da sequência sem salto (1/10, não 10/10),
+    // e as que vieram adiantadas contam à parte
+    lista.forEach((p) => {
+      const ns = (p.ns || []).filter((n) => n > 0).sort((a, b) => a - b), vs = p.vs || {}; delete p.ns; delete p.vs;
+      if (ns.length < 2) return;
+      let fim = ns[0]; for (let i = 1; i < ns.length && ns[i] === fim + 1; i++) fim = ns[i];
+      const fora = ns.filter((n) => n > fim).length;
+      if (fora && p.faltam) { p.antec = fora; p.atual = fim + '/' + p.atual.split('/')[1]; p.valor = vs[fim]; }
     });
     return lista.filter((p) => p.faltam > 0 || mesDe(p.fim) === mh);
   }

@@ -481,9 +481,12 @@
   // A linhaFase (régua interna da previsão e do Modelo) continua como estava.
   function linhaVisivel(c, chave, diaFim, evs) {
     const iS = indiceSust(c.tipos), ult = c.marcos.length - 1;
-    if (iS >= ult) { c.linhaVer = c.linhaFase; c.tipoLinhaVer = c.tipos[c.faseFim]; c.metaFixa = 0; return; }
+    if (iS >= ult) { c.linhaVer = c.linhaFase; c.tipoLinhaVer = c.tipos[c.faseFim]; c.metaFixa = 0; c.metaRef = 0; return; }
     const f = faseDoMes(chave, c.dias, diaFim, c.real, c.marcos.slice(0, iS + 1), evs);
-    c.linhaVer = f.linha; c.tipoLinhaVer = c.tipos[f.faseFim]; c.metaFixa = c.marcos[ult];
+    c.linhaVer = f.linha; c.tipoLinhaVer = c.tipos[f.faseFim];
+    // v0.95 · a reta da Meta só aparece na fase 3, quando o gasto real já passou da Sustentável (antes disso ela só puxava a escala para cima)
+    const dReal = Math.min(Math.max(diaFim, 1), c.dias);
+    c.metaRef = c.marcos[ult]; c.metaFixa = c.real[dReal] > c.marcos[iS] + 0.005 ? c.marcos[ult] : 0;
   }
   function porDiaNaLinha(k, c, mesHoje, dia, evs) {
     const iS = indiceSust(c.tipos), alvo = Math.min(c.faseFim, iS), diasRest = k.diasRestantes;

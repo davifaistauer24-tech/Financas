@@ -572,8 +572,8 @@
     cap.textContent = DICA;
     let sel = -1, voou = false;
     const celulas = (r) => $$(`.pc-p[data-r="${r}"]`, gr);
-    const pousa = (r, vai) => {
-      const cs = celulas(r).filter((c) => +c.dataset.j > 0), alvo = $('.pc-cab.atual', gr) || $$('.pc-cab', gr)[1];
+    const pousa = (r, vai, so) => {
+      const cs = so || celulas(r).filter((c) => +c.dataset.j > 0), alvo = $('.pc-cab.atual', gr) || $$('.pc-cab', gr)[1];
       if (!alvo) return;
       const ax = alvo.getBoundingClientRect(); let k = 0;
       cs.forEach((c) => {
@@ -615,6 +615,15 @@
         void gr.offsetWidth; gr.classList.add('mi-pa-onda'); M().buzz(6);
       }
       legenda();
+    };
+    // v0.95 · antecipação de verdade: as parcelas que saem voam e empilham no mês atual antes da tela mudar. Devolve quanto dura (ms).
+    gr._paVoa = (ch, qtd) => {
+      const r = nomes.findIndex((n) => n.dataset.ch === ch); if (r < 0) return 0;
+      if (voou && sel >= 0) { pousa(sel, false); totais(sel, false); voou = false; }
+      const fut = celulas(r).filter((c) => +c.dataset.j > 0).sort((a, b) => +a.dataset.j - +b.dataset.j), so = fut.slice(Math.max(0, fut.length - qtd));
+      if (!so.length) return 0;
+      pousa(r, true, so); M().buzz(8);
+      return M().calmo() ? 250 : 520 + so.length * 110;
     };
     nomes.forEach((n, r) => {
       n.tabIndex = 0; n.setAttribute('role', 'button'); n.setAttribute('aria-pressed', 'false'); n.classList.add('mi-pa-n');
@@ -1311,6 +1320,11 @@
     raiz._miC = C;
   }
 
-  const api = { liga, ESC, fatorCabe, RX_NUM };
+  function voarAntecipacao(ch, qtd) {
+    const gr = document.querySelector('.pc-grade[data-mi="pa"]'); if (!gr || !gr._paVoa) return 0;
+    try { gr.closest('.painel').scrollIntoView({ block: 'nearest', behavior: 'auto' }); } catch (e) { /* */ }
+    return gr._paVoa(ch, qtd) || 0;
+  }
+  const api = { liga, ESC, fatorCabe, RX_NUM, voarAntecipacao };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.MicroApp = api;
 })(typeof window !== 'undefined' ? window : globalThis);

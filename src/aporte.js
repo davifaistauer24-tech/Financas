@@ -168,9 +168,22 @@
     const efetivo = enviado / recebidoUsd, custoR = enviado - recebidoUsd * comercial;
     const P = dados.carteiraPlano, plano = P ? P.nome : '';
     (dados.carteiraRemessas = dados.carteiraRemessas || []).push({ aporte: plano, data, enviado: r2(enviado), recebidoUsd: r2(recebidoUsd), cambioEfetivo: Math.round(efetivo * 1e4) / 1e4, cambioComercial: comercial, custoR: r2(custoR), custoPct: Math.round(custoR / enviado * 1e4) / 1e4, aporte: dados.carteiraPlano ? dados.carteiraPlano.nome : '' });
+    dados.carteiraRemessas.sort((a, b) => String(a.data || '').localeCompare(String(b.data || '')));
     if (plano) ajustarExteriorAoRecebido(dados, plano, comercial);
     return '';
   }
+  // v0.95 · corrigir e apagar uma remessa (o câmbio comercial fica o do dia em que foi registrada)
+  function editarRemessa(dados, i, enviado, recebidoUsd, data) {
+    const R = dados.carteiraRemessas || [], r = R[i]; if (!r) return 'Remessa não encontrada.';
+    if (!(enviado > 0) || !(recebidoUsd > 0)) return 'Informe o enviado (R$) e o recebido (US$).';
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(data || '')) return 'Data inválida.';
+    const comercial = +r.cambioComercial || taxaUSD(dados.carteira || {}); if (!(comercial > 0)) return 'Sem a cotação do dólar (Câmbio).';
+    const custoR = enviado - recebidoUsd * comercial;
+    Object.assign(r, { data, enviado: r2(enviado), recebidoUsd: r2(recebidoUsd), cambioEfetivo: Math.round(enviado / recebidoUsd * 1e4) / 1e4, cambioComercial: comercial, custoR: r2(custoR), custoPct: Math.round(custoR / enviado * 1e4) / 1e4 });
+    R.sort((a, b) => String(a.data || '').localeCompare(String(b.data || '')));
+    return '';
+  }
+  function apagarRemessa(dados, i) { const R = dados.carteiraRemessas || []; if (!R[i]) return 'Remessa não encontrada.'; R.splice(i, 1); return ''; }
   // AjustarExteriorAoRecebido: compras pendentes no exterior do plano passam a somar o que chegou
   // ((US$ recebidos no plano + US$ parados) × dólar comercial − já comprado no exterior no plano). Devolve true se ajustou.
   function ajustarExteriorAoRecebido(dados, plano, comercial) {
@@ -200,6 +213,6 @@
     C.ativos.forEach((a) => { if (eqi(a.ticker, ticker)) a.nota = 2 * sim - n; });
     return '';
   }
-  const api = { DESC_APORTES, MES_INICIO, ativosComQuestionario, perguntasDe, salvarRespostas, calcular, guardarPlano, pendentes, limparPlano, aportar, sincronizarGastos, registrarRemessa, ajustarExteriorAoRecebido, ehExterior, custoRemessa, encherClasse };
+  const api = { DESC_APORTES, MES_INICIO, ativosComQuestionario, perguntasDe, salvarRespostas, calcular, guardarPlano, pendentes, limparPlano, aportar, sincronizarGastos, registrarRemessa, editarRemessa, apagarRemessa, ajustarExteriorAoRecebido, ehExterior, custoRemessa, encherClasse };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Aporte = api;
 })(typeof window !== 'undefined' ? window : globalThis);
