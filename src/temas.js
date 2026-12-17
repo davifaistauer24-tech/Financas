@@ -79,7 +79,7 @@
 
   // chaves que derivar() grava no :root (para limpar ao trocar de tema)
   const CHAVES = ['--bg-img', '--card-bg', '--card-img', '--blur', '--hero-img', '--btn-img', '--lat-img', '--sombra', '--r-l', '--r-xl', '--r-m', '--r-s', '--hero-sup', '--hero-cor',
-    '--sub', '--acento-txt', '--bom', '--ruim', '--aviso', '--sobre-bom', '--sobre-ruim', '--sobre-aviso'];
+    '--card-solido', '--sub', '--acento-txt', '--bom', '--ruim', '--aviso', '--sobre-bom', '--sobre-ruim', '--sobre-aviso'];
 
   // devolve { estilo, grupo, vars } a partir dos papéis de cor do tema
   function derivar(nome, t) {
@@ -138,6 +138,8 @@
     // (ou clareadas, nos escuros) até 4,5:1 contra as superfícies de cartão do estilo
     // v0.91 · 60/30/10: o Por dia fica numa superfície tonal (não mais na cor de destaque), com texto normal por cima
     const sup = superficies(est, esc, fundo, campo, txt, acc, seg).concat(heroT);
+    // v0.97 · cor opaca que imita o cartão (para colunas fixas e rodapés grudados dentro dele, sem faixa branca)
+    v['--card-solido'] = est === 'vidro' ? sup[0] : est === 'suave' ? mix(campo, acc, esc ? 0.035 : 0.025) : est === 'neon' ? mix(campo, acc, 0.03) : est === 'bolha' ? mix(campo, seg, 0.05) : campo;
     v['--sub'] = ajustar(col('suave', mix(txt, campo, 0.45)), txt, sup, MIN_TXT);
     // "bom" = verde semântico: papel positivo, se houver; a cor de receita só quando já é verde; senão um verde padrão
     const rec = col('receita', ''), hr = rec ? hsl(rec) : null, verde = hr && hr[0] >= 75 && hr[0] <= 185 && hr[1] >= 0.2;

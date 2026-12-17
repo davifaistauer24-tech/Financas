@@ -467,6 +467,93 @@
     m.por(ult);
   }
 
+
+  // ---------- 8. etiqueta pendurada (Ritmo): o cursor leva uma etiqueta num fio, que balança com a velocidade do dedo ----------
+  // Mesma física do mockup: o x segue o dedo (taxa 22/s) e o pêndulo (fio de 34) responde à aceleração; ângulo até ±1,1 rad.
+  // api: move(x, linhas, cls) põe a etiqueta no x (coordenadas do SVG); esconde() tira; com "reduzir movimento" não balança.
+  function etiqueta(sv, o) {
+    if (!sv) return null;
+    const W = o.W, topo = (o.T || 0) - 8;
+    const tag = nsEl('g', { class: 'mi-tg', 'pointer-events': 'none', opacity: 0 });
+    const fio = nsEl('line', { class: 'mi-tg-fio', x1: 0, y1: 0, x2: 0, y2: 30 }), bx = nsEl('rect', { class: 'mi-tg-cx', x: -58, y: 30, width: 116, height: 38, rx: 9 });
+    const t1 = nsEl('text', { class: 'mi-tg1', x: 0, y: 46, 'text-anchor': 'middle' }), t2 = nsEl('text', { class: 'mi-tg2', x: 0, y: 61, 'text-anchor': 'middle' }), t3 = nsEl('text', { class: 'mi-tg3', x: 0, y: 75, 'text-anchor': 'middle' });
+    tag.append(fio, bx, t1, t2, t3); sv.appendChild(tag);
+    let x = null, alvo = 0, vx = 0, th = 0, w = 0, ativo = false, rodando = false, lw = 116;
+    const pos = () => { const tx = clamp(x, lw / 2 + 4, W - lw / 2 - 4); tag.setAttribute('transform', `translate(${tx.toFixed(1)},${topo.toFixed(1)}) rotate(${(th * 57.3).toFixed(2)})`); };
+    const tick = (dt) => {
+      dt = Math.min(dt, 0.05);
+      const xa = x, va = vx; x += (alvo - x) * Math.min(1, dt * 22); vx = (x - xa) / (dt || 0.016); const ax = (vx - va) / (dt || 0.016);
+      const L = 34; w += (-(1800 / L) * Math.sin(th) - 3.2 * w - (clamp(ax, -9000, 9000) / L) * Math.cos(th) * 0.9) * dt; th = clamp(th + w * dt, -1.1, 1.1);
+      pos();
+      const fim = !ativo && Math.abs(th) < 0.003 && Math.abs(w) < 0.01 && Math.abs(x - alvo) < 0.2;
+      if (fim) rodando = false; return fim;
+    };
+    return {
+      move(nx, linhas, cls) {
+        t1.textContent = linhas[0] || ''; t2.textContent = linhas[1] || ''; t3.textContent = linhas[2] || '';
+        t2.setAttribute('class', 'mi-tg2 ' + (cls || ''));
+        const n = linhas[2] ? 3 : 2, larg = Math.max(...linhas.filter(Boolean).map((l) => l.length * (l === linhas[0] ? 7 : 6.2))) + 20;
+        lw = Math.max(116, Math.round(larg)); bx.setAttribute('x', -lw / 2); bx.setAttribute('width', lw); bx.setAttribute('height', n === 3 ? 52 : 38);
+        tag.setAttribute('opacity', 1); alvo = nx; ativo = true;
+        if (x === null || M().calmo()) { x = nx; th = 0; w = 0; pos(); return; }
+        if (!rodando) { rodando = true; M().anima(tick); }
+      },
+      solta() { ativo = false; },
+      esconde() { ativo = false; tag.setAttribute('opacity', 0); x = null; th = 0; w = 0; },
+    };
+  }
+
+  // ---------- 11. previsão com rastro, no Ritmo ----------
+  // Uma régua abaixo do gráfico escolhe o dia em que a previsão foi feita: a linha real acende até ali, a projeção sai
+  // desse dia com a faixa, três previsões anteriores ficam como fantasmas (dias −3, −6, −9) e, na borda da direita,
+  // um ponto por dia marca o fim do mês previsto em cada dia, ligados por um rastro. "Rodar o mês" passa tudo em 3,2 s.
+  // c: { sv, box (onde vai a régua), x(d), y(v), n, hoje, real(d), dias: [{ d, fim, p10, p90, cam(t) }] }
+  function rastroRitmo(c) {
+    const { sv, box } = c; if (!sv || !box || !c.dias || c.dias.length < 2) { if (box) box.innerHTML = ''; return; }
+    const D = c.dias, d1 = D[0].d, dH = D[D.length - 1].d, n = c.n, xE = c.xE;
+    const G = nsEl('g', { class: 'mi-rx', 'pointer-events': 'none' });
+    const fant = [0.12, 0.22, 0.36].map((op) => nsEl('path', { class: 'mi-rx-fant', opacity: op }));
+    const banda = nsEl('path', { class: 'mi-rx-banda' }), proj = nsEl('path', { class: 'mi-rx-proj' }), real = nsEl('path', { class: 'mi-rx-real' }), ras = nsEl('path', { class: 'mi-rx-ras' }), pts = nsEl('g', {}), hd = nsEl('circle', { class: 'mi-rx-hd', r: 5 });
+    D.forEach((q) => pts.appendChild(nsEl('circle', { class: 'mi-rx-pt', r: 2.2, cx: xE, cy: c.y(q.fim).toFixed(1), opacity: 0 })));
+    G.append(...fant, banda, proj, real, ras, pts, hd); sv.appendChild(G);
+    box.innerHTML = `<div class="mi-rx-s" tabindex="0" role="slider" aria-label="Dia em que a previsão foi feita" aria-valuemin="${d1}" aria-valuemax="${dH}"><div class="mi-rx-trk"><i></i></div><b></b></div><div class="mi-rx-l"><span>previsão feita no dia</span><button type="button" class="chip mi-rx-play">${icone('pendente')}Rodar o mês</button></div><div class="mi-rx-cap" aria-live="polite"></div>`;
+    const sl = $('.mi-rx-s', box), cap = $('.mi-rx-cap', box);
+    const qDe = (d) => D[clamp(Math.round(d) - d1, 0, D.length - 1)];
+    const lin = (q, f) => { let p = `M${c.x(q.d).toFixed(1)} ${c.y(c.real(q.d)).toFixed(1)}`; for (let t = q.d + 1; t <= n; t++) p += `L${c.x(t).toFixed(1)} ${c.y(f(q, t)).toFixed(1)}`; return p; };
+    const meio = (q, t) => q.cam(t), cima = (q, t) => q.cam(t) + (q.p90 - q.fim) * (t - q.d) / Math.max(1, n - q.d), baixo = (q, t) => Math.max(0, q.cam(t) - (q.fim - q.p10) * (t - q.d) / Math.max(1, n - q.d));
+    let iAt = -1;
+    const poe = (f) => {
+      f = clamp(f, d1, dH); const d = Math.round(f), q = qDe(d), on = d < dH;
+      sv.classList.toggle('mi-rx-on', on); G.style.display = on ? '' : 'none';
+      if (on) {
+        let rr = `M${c.x(0)} ${c.y(0)}`; for (let t = 1; t <= d; t++) rr += `L${c.x(t).toFixed(1)} ${c.y(c.real(t)).toFixed(1)}`; real.setAttribute('d', rr);
+        proj.setAttribute('d', lin(q, meio));
+        if (q.p10 != null && q.p90 != null) { const b = []; for (let t = n; t >= q.d; t--) b.push(`L${c.x(t).toFixed(1)} ${c.y(baixo(q, t)).toFixed(1)}`); banda.setAttribute('d', lin(q, cima) + b.join('') + 'Z'); } else banda.setAttribute('d', '');
+        fant.forEach((p, i) => { const dd = d - (3 - i) * 3; p.setAttribute('d', dd >= d1 ? lin(qDe(dd), meio) : ''); });
+        hd.setAttribute('cx', c.x(d).toFixed(1)); hd.setAttribute('cy', c.y(c.real(d)).toFixed(1));
+      }
+      let tr = ''; [...pts.children].forEach((p, i) => { const ok = on && D[i].d <= d; p.setAttribute('opacity', ok ? 1 : 0); if (ok) tr += (tr ? 'L' : 'M') + xE + ' ' + c.y(D[i].fim).toFixed(1); }); ras.setAttribute('d', tr);
+      const p = (f - d1) / Math.max(1, dH - d1) * 100; $('i', sl).style.width = p + '%'; const bb = $('b', sl); bb.style.left = p + '%'; bb.textContent = d;
+      if (d !== iAt) { if (iAt >= 0) M().buzz(3); iAt = d; }
+      const e1 = D[0].fim, dv = q.fim - e1;
+      cap.innerHTML = `No dia ${d}, o fim do mês previsto era <b>${brl(q.fim)}</b>` + (d > d1 ? ` (${dv >= 0 ? '+' : '−'}${brl(Math.abs(dv))} desde o dia ${d1}).` : '.');
+      sl.setAttribute('aria-valuenow', d); sl.setAttribute('aria-valuetext', cap.textContent);
+    };
+    const m = new (M().Mola)(dH, { k: 90, c: 15, eps: 0.01, on: poe });
+    const dia = (p) => d1 + clamp(p.x / (p.w || 1), 0, 1) * (dH - d1);
+    M().arrasta(sl, { down: (p) => m.para(dia(p)), move: (p) => m.para(dia(p)) });
+    sl.addEventListener('keydown', (e) => { const k = { ArrowLeft: -1, ArrowDown: -1, ArrowRight: 1, ArrowUp: 1 }[e.key]; if (k) { e.preventDefault(); m.para(clamp(Math.round(m.t) + k, d1, dH)); } else if (e.key === 'Home') { e.preventDefault(); m.para(d1); } else if (e.key === 'End') { e.preventDefault(); m.para(dH); } });
+    let rod = null;
+    $('.mi-rx-play', box).addEventListener('click', (e) => {
+      e.preventDefault(); if (M().calmo()) { m.por(dH); return; }
+      if (rod) M().solta(rod); let t = 0; m.por(d1);
+      rod = (dt) => { t += dt; m.por(d1 + Math.min(1, t / 3.2) * (dH - d1)); if (t >= 3.2) { rod = null; return true; } return false; };
+      M().anima(rod);
+    });
+    m.por(c.de != null ? clamp(c.de, d1, dH) : dH);
+    return m;
+  }
+
   // ---------- 14. cascata de blocos que caem (Hoje › Cascata do mês) ----------
   // Quando aparece, cada bloco cai do alto e quica até o lugar. Um gasto pode sair do mês para ver "e se não tivesse":
   // com o mouse, clique; no toque, segure (o toque curto continua abrindo a dica); no teclado, Enter. O bloco despenca,
@@ -1325,6 +1412,6 @@
     try { gr.closest('.painel').scrollIntoView({ block: 'nearest', behavior: 'auto' }); } catch (e) { /* */ }
     return gr._paVoa(ch, qtd) || 0;
   }
-  const api = { liga, ESC, fatorCabe, RX_NUM, voarAntecipacao };
+  const api = { liga, ESC, fatorCabe, RX_NUM, voarAntecipacao, etiqueta, rastroRitmo };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.MicroApp = api;
 })(typeof window !== 'undefined' ? window : globalThis);

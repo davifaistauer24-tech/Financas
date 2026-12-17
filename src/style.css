@@ -2561,3 +2561,74 @@ dialog.qd-ver { border: 0; }
 .msg.ok::before { background: var(--bom); -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12.5l4.5 4.5L19 7.5'/%3E%3C/svg%3E"); mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12.5l4.5 4.5L19 7.5'/%3E%3C/svg%3E"); }
 /* v0.95 · Cancelar e Salvar andam juntos (no celular não se separam em linhas) */
 .ct-rod-bts { display: flex; gap: 8px; margin-left: auto; }
+/* v0.97 · barras sóbrias ("Calmo e exato"): cor sólida de destaque sobre trilha neutra, sem brilho, gradiente nem sombra */
+.prog .tr, .barras .b .tr, .lb-bar .prog .tr, .kb-tr, .ol-tr, .fl-tr { background: color-mix(in srgb, var(--txt) 9%, var(--card)); box-shadow: none; }
+.prog .tr > div, .barras .b .tr > div, .lb-bar .prog .tr > div, .kb-tr > i, .ol-tr > div, .fl-tr > i, .prog.ruim .tr > div, .kb.ruim .kb-tr > i, .ol-tr > div.passou { background: var(--cor); box-shadow: none; }
+.prog .tr > div::after, .barras .b .tr > div::after, .lb-bar .prog .tr > div::after, .kb-tr > i::after, .ol-tr > div::after, .fl-tr > i::after,
+.prog .tr > div::before, .barras .b .tr > div::before, .lb-bar .prog .tr > div::before, .kb-tr > i::before, .ol-tr > div::before, .fl-tr > i::before { content: none; display: none; }
+.cr-pilha i { background-image: none; }
+.pc-p.ult { background: var(--bom); box-shadow: none; }
+.fluir .prog .tr > div, .fluir .barras .b .tr > div, .fluir .lb-bar .prog .tr > div, .fluir .kb-tr > i, .fluir .ol-tr > div, .fluir .fl-tr > i { animation: enche .7s cubic-bezier(.2, .8, .2, 1) both; }
+/* v0.97 · barra de baixo igual ao mockup: sem pílula na aba ativa, só a cor e a gota; Novo saltado de 54px; leque de 64px */
+nav.abas { background: var(--card); backdrop-filter: none; -webkit-backdrop-filter: none; border-top: 0; box-shadow: 0 -1px 0 var(--fio); }
+nav.abas button { transition: color .2s var(--ease); }
+nav.abas button .ic { width: 44px; height: 28px; background: none; }
+nav.abas button.ativo { color: var(--acento); }
+nav.abas button.ativo .ic { background: none; color: var(--acento); }
+nav.abas button.ativo .ic svg { fill: color-mix(in srgb, var(--acento) 18%, transparent); }
+nav.abas .bb-g { top: 4px; }
+nav.abas button.novo { justify-self: center; }
+nav.abas button.novo .ic { width: 54px; height: 54px; margin-top: -26px; border-radius: var(--r-l); background: var(--acento); color: var(--acento-txt); box-shadow: 0 6px 16px -4px color-mix(in srgb, var(--acento) 70%, transparent); }
+nav.abas button.novo .ic svg { width: 24px; height: 24px; fill: none; }
+nav.abas button.novo:active .ic { transform: scale(.94); }
+nav.abas .leque button { width: 64px; height: 64px; border-radius: var(--r-l); box-shadow: 0 6px 18px -6px color-mix(in srgb, var(--txt) 45%, transparent); }
+nav.abas button:not(.novo):active .ic svg { transform: scale(.9); }
+nav.abas button .ic svg { transition: transform .15s var(--ease); }
+@media (prefers-reduced-motion: reduce) { nav.abas button .ic svg { transition: none; } }
+.lat-g { box-shadow: none; }
+
+/* ===== v0.97 · sem faixas brancas: tudo que é superfície usa o fundo do cartão do tema; o que fica dentro dele é transparente ===== */
+/* o seletor de gráficos não gruda mais no topo: grudado, ele precisava de um fundo opaco que virava uma faixa branca no vidro, neon e bolha */
+.g-dir .seg-dir.seg-graf { position: static; background: transparent; margin-top: 0; padding-top: 0; padding-bottom: 0; z-index: auto; }
+/* colunas e rodapés que grudam dentro de um cartão: cor opaca que imita o cartão (temas.js · --card-solido) */
+.calor th:first-child, .calor td:first-child, .calor tr.med td:first-child, .pc-grade .pc-nome, .pj-n, .form .botoes { background: var(--card-solido, var(--card)); }
+/* superfícies soltas que ainda usavam o branco puro do cartão */
+.hub-lista, .rolagem, .sl > .det, .sl > div.det, .sl > table, .ct-corpo, .ct-rodape, .cx-card, .pend, .pq-card, .pj-vazio, .pj-pn, .vr-res, .vr-hero, .vr-t, .es-form,
+.qd-novo, .qd-card, .ex-fpainel, .apo-hero, .apo-prog, .apo-sec, .apo-c, .apo-prev, .ds-hero, .ds-novo, .ds-c, .pc-grupo, .pt-topo, .rem-form, .rem-lista, .ac-novo, .ac-enc,
+.cx-hero, .hoje-atalhos, .hoje-atalhos .ha-it, .hero-folga:not(.acima) {
+  background-color: var(--card-bg, var(--card)); background-image: var(--card-img, none); -webkit-backdrop-filter: var(--blur, none); backdrop-filter: var(--blur, none); }
+/* cartão dentro de cartão não soma blur nem degradê */
+:is(.kpi, .painel, .lista, .ex-card, .pj-rol, .pq-card, .ct-corpo) :is(.cx-card, .pend, .vr-t, .ds-c, .apo-c, .qd-card, .as-c, .ac-p) { background-color: transparent; background-image: none; -webkit-backdrop-filter: none; backdrop-filter: none; box-shadow: 0 0 0 1px var(--fio); }
+nav.abas { background: var(--card-solido, var(--card)); }
+
+/* ===== v0.97 · Ritmo: etiqueta pendurada no fio (igual ao protótipo) ===== */
+.mi-tg { transition: opacity var(--rapido, .15s); }
+.mi-tg-fio { stroke: var(--txt); stroke-width: 1.2; opacity: .5; }
+.mi-tg-cx { fill: var(--txt); }
+.mi-tg1 { font-size: 12px; font-weight: 800; fill: var(--card); font-variant-numeric: tabular-nums; }
+svg text.mi-tg2 { font-size: 11px; font-weight: 700; fill: color-mix(in srgb, var(--card) 85%, transparent); font-variant-numeric: tabular-nums; }
+svg text.mi-tg2.ru { fill: color-mix(in srgb, var(--ruim) 40%, var(--card)); } svg text.mi-tg2.bo { fill: color-mix(in srgb, var(--bom) 40%, var(--card)); }
+svg text.mi-tg3 { font-size: 11px; font-weight: 500; fill: color-mix(in srgb, var(--card) 70%, transparent); font-variant-numeric: tabular-nums; }
+#grafRitmo.lendo .dica, #grafRitmo .lendo ~ .dica { opacity: 0; }
+
+/* ===== v0.97 · Ritmo: previsão com rastro (fantasmas, banda, pontinhos na borda) ===== */
+.rt-rastro { margin-top: 8px; }
+svg.mi-rx-on > :not(.mi-rx):not(.gx-cur):not(.mi-tg):not(defs) { opacity: .22; transition: opacity var(--rapido, .15s); }
+.mi-rx { pointer-events: none; }
+.mi-rx-fant { fill: none; stroke: var(--acento); stroke-width: 1.5; }
+.mi-rx-banda { fill: color-mix(in srgb, var(--acento) 14%, transparent); }
+.mi-rx-proj { fill: none; stroke: var(--acento); stroke-width: 2; stroke-dasharray: 5 4; }
+.mi-rx-real { fill: none; stroke: var(--acento); stroke-width: 2.6; stroke-linejoin: round; stroke-linecap: round; }
+.mi-rx-ras { fill: none; stroke: var(--aviso); stroke-width: 1.5; }
+.mi-rx-pt { fill: var(--aviso); }
+.mi-rx-hd { fill: var(--card); stroke: var(--acento); stroke-width: 3; }
+svg:not(.mi-rx-on) .mi-rx { display: none; }
+.mi-rx-s { position: relative; height: 34px; padding: 0; touch-action: none; cursor: ew-resize; outline: none; }
+.mi-rx-trk { position: absolute; left: 0; right: 0; top: 13px; height: 8px; border-radius: 999px; background: color-mix(in srgb, var(--txt) 9%, var(--card)); overflow: hidden; }
+.mi-rx-trk i { display: block; height: 100%; background: var(--acento); }
+.mi-rx-s b { position: absolute; top: 3px; transform: translateX(-50%); min-width: 28px; height: 28px; padding: 0 4px; border-radius: 999px; background: var(--acento); color: var(--acento-txt); font-size: 12px; font-weight: 700; display: grid; place-items: center; font-variant-numeric: tabular-nums; box-shadow: 0 2px 6px color-mix(in srgb, var(--txt) 30%, transparent); }
+.mi-rx-s:focus-visible b { outline: 2px solid var(--acento); outline-offset: 2px; }
+.mi-rx-l { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: 12px; color: var(--sub); }
+.mi-rx-play svg { width: 16px; height: 16px; vertical-align: -3px; margin-right: 4px; }
+.mi-rx-cap { min-height: 18px; margin-top: 8px; font-size: 12px; color: var(--sub); font-variant-numeric: tabular-nums; }
+.mi-rx-cap b { color: var(--txt); }
