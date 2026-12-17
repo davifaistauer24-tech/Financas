@@ -21290,6 +21290,7 @@ function rodar(){var n=0;document.querySelectorAll('body *:not(script):not(style
 var tm;new MutationObserver(function(m){if(m.every(function(x){return x.target.id==='scanR'||x.target.parentElement&&x.target.parentElement.id==='scanR'}))return;clearTimeout(tm);tm=setTimeout(rodar,400)}).observe(document.documentElement,{subtree:true,childList:true,characterData:true,attributes:true,attributeFilter:['open','class']});addEventListener('resize',function(){clearTimeout(tm);tm=setTimeout(rodar,400)});setTimeout(rodar,1200);if(/tour=1/.test(location.search)){var L='painel lancamentos mensal calor estrat fluxo cv acertos patrimonio carteira aporte corr saude liberdade proj assin parcelas planej desejos quadro regras config inicio cartoes caixinhas virada'.split(' '),i=0;var iv=setInterval(function(){if(i>=L.length){clearInterval(iv);setTimeout(function(){rodar();document.getElementById('scanR').textContent+='\nFIM';},800);return}location.hash='#/'+L[i++];},1500);}})();</script><script>// Só na prévia (?checar=1): procura ícones fora do centro dos botões e textos que passam da forma em volta.
 (function () {
   if (!/checar=1/.test(location.search)) return;
+  const mw = location.search.match(/[?&]w=(\d+)/); if (mw) { const st = document.createElement('style'); st.textContent = `html{width:${mw[1]}px!important;overflow-x:hidden;outline:1px solid red}`; document.head.appendChild(st); }
   const out = document.createElement('pre');
   out.id = 'checar';
   out.style.cssText = 'position:fixed;left:0;right:0;bottom:0;max-height:45vh;overflow:auto;z-index:99999;background:#fffbe6;color:#000;font:11px monospace;margin:0;padding:4px;white-space:pre-wrap';
@@ -21337,7 +21338,7 @@ var tm;new MutationObserver(function(m){if(m.every(function(x){return x.target.i
       if (cs.overflowY === 'visible' && el.scrollHeight > el.clientHeight + 2 && el.clientHeight > 0 && r.height < 120) L.push(`ALTO +${el.scrollHeight - el.clientHeight}px ${nome(el)}`);
     });
     // 3. textos que saem da tela
-    const W = document.documentElement.clientWidth;
+    const W = mw ? +mw[1] : document.documentElement.clientWidth;
     document.querySelectorAll('body *').forEach((el) => {
       if (out.contains(el) || el.closest('svg') || !visivel(el)) return;
       if (![...el.childNodes].some((n) => n.nodeType === 3 && n.nodeValue.trim())) return;
