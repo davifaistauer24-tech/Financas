@@ -2465,7 +2465,7 @@ html[data-grupo=escuro] .folha-veu { background: rgba(0, 0, 0, .55); }
   .hoje-grade .kpi-dia, .hoje-grade .kpis-topo, .hoje-grade .cart-faixa, .hoje-grade .hoje-atalhos, .hoje-grade .g-ritmo { grid-area: auto; }
   .hoje-grade .g-ritmo { flex: 1; display: flex; flex-direction: column; }
   .hoje-grade .g-ritmo > .painel { flex: 1; }
-  .hoje-grade .hoje-atalhos { grid-template-columns: minmax(0, 1fr); }
+  .hoje-grade .hoje-atalhos { grid-template-columns: minmax(0, 1fr); grid-auto-rows: 1fr; flex: 1; }   /* se o Ritmo ficar mais alto, os atalhos esticam e as duas colunas terminam juntas */
   .hoje-grade .cart-faixa { margin: 0; }
 }
 </style>
@@ -18663,7 +18663,8 @@ function mexe(el, n) { if (calmo() || !el || !el.animate) return; el.animate(MEX
     const esq = alvo.closest('.hg-esq'), dir = esq && esq.parentElement.querySelector('.hg-dir');
     if (!dir || getComputedStyle(esq).display !== 'flex' || !dir.lastElementChild) return padrao;
     const painel = alvo.closest('.painel'), pb = painel ? parseFloat(getComputedStyle(painel).paddingBottom) || 0 : 0;
-    const sobra = dir.lastElementChild.getBoundingClientRect().bottom - alvo.getBoundingClientRect().top - pb;
+    const ult = dir.lastElementChild; ult.style.flex = 'none';                 // a medida é a do conteúdo (os atalhos esticam depois, para as bases baterem)
+    const sobra = ult.getBoundingClientRect().bottom - alvo.getBoundingClientRect().top - pb; ult.style.flex = '';
     return Math.round(Math.max(180, Math.min(440, sobra)));
   }
   function desenharRitmo() {
