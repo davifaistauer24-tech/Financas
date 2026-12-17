@@ -2570,6 +2570,10 @@ dialog.qd-ver { border: 0; }
 .pc-p.pilha.p3 { box-shadow: 3px -3px 0 -1px color-mix(in srgb, var(--acento) 55%, var(--card)), 6px -6px 0 -2px color-mix(in srgb, var(--acento) 30%, var(--card)), 0 2px 6px -1px color-mix(in srgb, var(--acento) 55%, transparent); }
 .pc-p.ult.pilha { box-shadow: 3px -3px 0 -1px color-mix(in srgb, var(--bom) 55%, var(--card)), 0 2px 6px -1px color-mix(in srgb, var(--bom) 55%, transparent); }
 .pc-p.ult.pilha.p3 { box-shadow: 3px -3px 0 -1px color-mix(in srgb, var(--bom) 55%, var(--card)), 6px -6px 0 -2px color-mix(in srgb, var(--bom) 30%, var(--card)), 0 2px 6px -1px color-mix(in srgb, var(--bom) 55%, transparent); }
+
+/* v0.95 · confirmação: mesmo bloco do aviso, em verde e com ✓ (sucesso não usa o triângulo de alerta) */
+.msg.ok { background: color-mix(in srgb, var(--bom) 12%, var(--card)); }
+.msg.ok::before { background: var(--bom); -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12.5l4.5 4.5L19 7.5'/%3E%3C/svg%3E"); mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12.5l4.5 4.5L19 7.5'/%3E%3C/svg%3E"); }
 </style>
 <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js" defer></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js" defer></script>
@@ -2581,7 +2585,7 @@ dialog.qd-ver { border: 0; }
 <dialog id="dlg"></dialog>
 <script>
 window.addEventListener('DOMContentLoaded', function () {
-window.VERSAO_APP = 'v0.95 · 17/12 05:40';
+window.VERSAO_APP = 'v0.95 · 17/12 05:41';
 // Ferramentas comuns dos gráficos do app: curva suave, linha vertical que segue o mouse/dedo com os valores,
 // dica flutuante (data-tip) e animações de entrada. Sem dependência do resto do app.
 (function (root) {
@@ -19237,7 +19241,7 @@ function mexe(el, n) { if (calmo() || !el || !el.animate) return; el.animate(MEX
     else if (E.ct.aba === '#Hist') h += corpoConferencias();
     else h += corpoPagos(S);
     h += '</div>';
-    if (E.ct.msg) h += `<div class="msg" id="ctMsg" style="margin-top:8px">${esc(E.ct.msg)}</div>`;
+    if (E.ct.msg) h += `<div class="msg${E.ct.msg === E.ct.msgOk ? ' ok' : ''}" id="ctMsg" style="margin-top:8px">${esc(E.ct.msg)}</div>`;
     setTimeout(() => { conferirConta(false); if (card) conferirApp(false); }, 0);
     return h;
   }
@@ -19329,7 +19333,7 @@ function mexe(el, n) { if (calmo() || !el || !el.animate) return; el.animate(MEX
   // v0.61 · Parcelas numa tela só: a linha do tempo (com o falta pagar total) em cima e a lista com as ações embaixo
   function telaParcelas() {
     const { S } = estadoCt();
-    return `<section class="painel pc-tela">${Explorar.html(ctxVirada(), 'parcelas')}</section>${E.ct.msg ? `<div class="msg" style="margin-top:8px">${esc(E.ct.msg)}</div>` : ''}<section class="painel" style="margin-top:12px">${corpoParcelas(S)}</section>`;
+    return `<section class="painel pc-tela">${Explorar.html(ctxVirada(), 'parcelas')}</section>${E.ct.msg ? `<div class="msg${E.ct.msg === E.ct.msgOk ? ' ok' : ''}" style="margin-top:8px">${esc(E.ct.msg)}</div>` : ''}<section class="painel" style="margin-top:12px">${corpoParcelas(S)}</section>`;
   }
   function corpoParcelas(S) {
     const ps = Cartoes.parcelas(S);
@@ -19356,7 +19360,7 @@ function mexe(el, n) { if (calmo() || !el || !el.animate) return; el.animate(MEX
   async function acaoParcela(a) {
     const p = parcelaSelecionada();
     if (!p) { E.ct.msg = 'Escolha uma compra na lista.'; render(); return; }
-    const fim = (r, txt) => { if (r.erro) { E.ct.msg = r.erro; render(); return; } E.ct.msg = txt; E.ct.chave = null; mudou(); };
+    const fim = (r, txt) => { if (r.erro) { E.ct.msg = r.erro; render(); return; } E.ct.msg = E.ct.msgOk = txt; E.ct.chave = null; mudou(); };   // v0.95 · msgOk: o aviso vira confirmação (✓) só quando o texto é o de sucesso
     if (a === 'des') {
       const pl = Parcelas.planoDesfazer(E.dados, p);
       if (pl.erro) { E.ct.msg = pl.erro; render(); return; }
@@ -19439,7 +19443,7 @@ function mexe(el, n) { if (calmo() || !el || !el.animate) return; el.animate(MEX
     $('#btCancelar', d).onclick = () => d.close();
     $('#btDesfazerPg', d).onclick = async () => {
       if (!(await Pergunta.confirmar('Desfazer este pagamento?', 'As compras que ele cobria voltam a ficar em aberto.', 'Desfazer pagamento', 'Voltar', true))) return;
-      Cartoes.desfazerPagamento(S, cod); d.close(); E.ct.msg = 'Pagamento desfeito.'; mudou();
+      Cartoes.desfazerPagamento(S, cod); d.close(); E.ct.msg = E.ct.msgOk = 'Pagamento desfeito.'; mudou();
     };
   }
   // v0.95 · última conferência em uma linha: ✓ ou ! com a data; a frase inteira fica no título e na aba Conferências
@@ -19479,7 +19483,7 @@ function mexe(el, n) { if (calmo() || !el || !el.animate) return; el.animate(MEX
     if (Math.abs(novo) < 0.005) delete E.dados.entradas.ajuste[mes]; else E.dados.entradas.ajuste[mes] = novo;
     const v = lerNum(E.ct.conta);
     Cartoes.gravarConferencia(E.dados, 'Conta', v, v - dif, 'Ajustada', 'ajuste do mês de ' + MESES[+mes.slice(5) - 1]);
-    E.ct.msg = 'Ajuste somado. A conta passa a bater.'; mudou();
+    E.ct.msg = E.ct.msgOk = 'Ajuste somado. A conta passa a bater.'; mudou();
   }
   function salvarCartao() {
     const { S, card, L } = estadoCt(); if (!card) return;
@@ -20053,7 +20057,7 @@ function mexe(el, n) { if (calmo() || !el || !el.animate) return; el.animate(MEX
     if (t.dataset.ctdif) {
       const S = Cartoes.carregar(E.dados, E.hoje);
       if (t.dataset.ctdif === '+') Cartoes.atualizarValor(S, t.dataset.id); else Cartoes.voltarValor(S, t.dataset.id);
-      E.ct.msg = t.dataset.ctdif === '+' ? 'Valor atualizado.' : 'Valor voltou ao que foi pago.'; E.ct.chave = null; mudou(); return;
+      E.ct.msg = E.ct.msgOk = t.dataset.ctdif === '+' ? 'Valor atualizado.' : 'Valor voltou ao que foi pago.'; E.ct.chave = null; mudou(); return;
     }
     if (t.dataset.cx) { if (TelaCaixinhas.acao(ctxVirada(), t.dataset.cx, t)) return; }
     if (t.dataset.vir) { ev.preventDefault(); TelaVirada.acao(ctxVirada(), t.dataset.vir); return; }
