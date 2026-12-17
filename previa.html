@@ -2488,10 +2488,11 @@ html[data-grupo=escuro] .folha-veu { background: rgba(0, 0, 0, .55); }
 dialog { border: solid transparent; border-width: 12px 4px calc(16px + env(safe-area-inset-bottom)); }
 dialog::before { margin-top: 0; }
 .form { padding-bottom: 8px; }
-.form .botoes { padding-bottom: 0; }
+.form .botoes { padding-bottom: 0; box-shadow: 0 -16px 16px -8px var(--card); }
+.perg-b { box-shadow: none; }
 dialog.qd-ver { border: 0; }
 @media (min-width: 1000px) {
-  dialog { border-width: max(12px, calc(var(--r-xl) * .5)) max(4px, calc(var(--r-xl) * .15)); }
+  dialog { border-width: max(16px, calc(var(--r-xl) * .5)) max(4px, calc(var(--r-xl) * .15)); }
   .form { padding: 12px 20px 8px; }
 }
 </style>
@@ -2505,7 +2506,7 @@ dialog.qd-ver { border: 0; }
 <dialog id="dlg"></dialog>
 <script>
 window.addEventListener('DOMContentLoaded', function () {
-window.VERSAO_APP = 'v0.94 · 17/12 03:17';
+window.VERSAO_APP = 'v0.94 · 17/12 03:18';
 // Ferramentas comuns dos gráficos do app: curva suave, linha vertical que segue o mouse/dedo com os valores,
 // dica flutuante (data-tip) e animações de entrada. Sem dependência do resto do app.
 (function (root) {
