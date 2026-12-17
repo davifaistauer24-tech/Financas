@@ -2683,20 +2683,21 @@ svg text.mi-pc-ano { font-size: 12px; font-weight: 800; fill: var(--txt); }
 
 /* v0.97 · parcelas: chips + colunas empilhadas que voam para este mês (mockup 15) */
 .pq-sim { margin: 8px 0 16px; }
-.pq-ch { display: flex; flex-wrap: wrap; gap: 8px; }
-.pq-chip { display: inline-flex; align-items: center; gap: 8px; }
-.pq-chip i { width: 8px; height: 8px; border-radius: 50%; flex: none; }
-.pq-sv { display: block; margin-top: 8px; overflow: visible; }
-.pq-sv .pq-r { transform-box: fill-box; transform-origin: bottom; transition: opacity .25s; }
-.pq-sv .pq-gd { stroke: var(--fio); }
-svg text.pq-tk { font-size: 11px; fill: var(--sub); }
-svg text.pq-tk.at { fill: var(--txt); font-weight: 700; }
-svg text.pq-tt { font-size: 11px; fill: var(--sub); font-variant-numeric: tabular-nums; }
-.pq-acts { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; margin-top: 8px; }
-.pq-b { display: inline-flex; align-items: center; gap: 8px; }
-.pq-b svg.ic { width: 16px; height: 16px; }
-.pq-c { font-size: 12px; color: var(--sub); } .pq-c b { color: var(--txt); }
-@media (prefers-reduced-motion: reduce) { .pq-sv .pq-r { transition: none; } }
+.pqs-ch { display: flex; flex-wrap: wrap; gap: 8px; }
+.pqs-chip { display: inline-flex; align-items: center; gap: 8px; }
+.pqs-chip i { width: 8px; height: 8px; border-radius: 50%; flex: none; }
+.pqs-sv { display: block; margin-top: 8px; overflow: visible; }
+.pqs-sv .pqs-r { transform-box: fill-box; transform-origin: bottom; transition: opacity .25s; }
+.pqs-sv .pqs-gd { stroke: var(--fio); }
+svg text.pqs-tk { font-size: 11px; fill: var(--sub); }
+svg text.pqs-tk.at { fill: var(--txt); font-weight: 700; }
+svg text.pqs-tt { font-size: 11px; fill: var(--sub); font-variant-numeric: tabular-nums; }
+.pqs-c .lk { border: 0; background: none; padding: 0; font: inherit; font-weight: 700; color: var(--acento); text-decoration: underline dotted; cursor: pointer; }
+.pqs-acts { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; margin-top: 8px; }
+.pqs-b { display: inline-flex; align-items: center; gap: 8px; }
+.pqs-b svg.ic { width: 16px; height: 16px; }
+.pqs-c { font-size: 12px; color: var(--sub); } .pqs-c b { color: var(--txt); }
+@media (prefers-reduced-motion: reduce) { .pqs-sv .pqs-r { transition: none; } }
 
 /* v0.97 · chip genérico (as microinterações usam): pílula com borda fina; ligado = tinta cheia */
 .chips { display: flex; flex-wrap: wrap; gap: 8px; }
@@ -2733,3 +2734,44 @@ svg text.pq-tt { font-size: 11px; fill: var(--sub); font-variant-numeric: tabula
 .mk-k.ok .tile { --c: var(--bom); }
 .mk-ck { position: absolute; right: 8px; top: 8px; width: 24px; height: 24px; border-radius: 50%; background: var(--bom); color: var(--card); display: grid; place-items: center; }
 .mk-ck svg.ic { width: 14px; height: 14px; stroke-width: 2.6; }
+
+/* v0.97 · ícones em todo lugar (um conjunto só, traço 1,8) */
+.tt-ic { display: inline-flex; align-items: center; justify-content: center; width: 1.15em; height: 1.15em; margin-right: 8px; vertical-align: -0.2em; color: var(--sub); flex: none; transform-origin: 50% 60%; }
+.tt-ic .ic { width: 100%; height: 100%; }
+h2 > .tt-ic, h3 > .tt-ic { color: var(--acento); }
+.kpi .rot > .tt-ic, .td-rot > span > .tt-ic, .sh-m > small > .tt-ic { width: 1.2em; height: 1.2em; margin-right: 4px; }
+.tt-ic.mini { width: 15px; height: 15px; margin-right: 4px; vertical-align: -3px; color: currentColor; opacity: .8; }
+.tt-ic.acao { width: 16px; height: 16px; margin-right: 4px; vertical-align: -3px; color: currentColor; }
+.tt-ic.st { width: 14px; height: 14px; margin-right: 4px; vertical-align: -2px; color: currentColor; }
+.tt-ic.cat { width: 16px; height: 16px; margin-right: 8px; vertical-align: -3px; }
+.ct-mes.atrasado .tt-ic.st { color: var(--ruim); }
+button[data-ic="ajuste"] .ic { width: 18px; height: 18px; }
+.ex-sub { display: flex; align-items: center; gap: 8px; }
+.ex-sub > span:not(.ex-fm) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.ex-fm { display: inline-flex; align-items: center; gap: 4px; flex: none; color: var(--sub); font-weight: 500; }
+.ex-fm .ic { width: 15px; height: 15px; }
+.ex-ic .ic { width: 20px; height: 20px; }
+.ex-st.prev { display: inline-grid; place-items: center; padding: 1px 4px; }
+.ex-st.prev .ic { width: 14px; height: 14px; }
+/* onda do toque: sai do ponto tocado, fica dentro do contorno do dono */
+.com-onda { position: relative; }
+.onda-toque { position: absolute; inset: 0; border-radius: inherit; overflow: hidden; pointer-events: none; z-index: 0; }
+.onda-toque > i { position: absolute; border-radius: 50%; background: currentColor; opacity: .12; transform: scale(0); animation: ondaToque .6s cubic-bezier(.2,.7,.3,1) forwards; }
+@keyframes ondaToque { to { transform: scale(1); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .onda-toque { display: none; } }
+
+/* v0.97 · mais respostas ao toque, calmas: cartões afundam um pouco, o "i" gira, a marca do cartão estala, a seta anda */
+.cx-card:active, .kpi.clicavel:active, .ha-it:active, .hub-it:active, .ct-item:active { transform: scale(.985); }
+.info { transition: transform var(--rapido) var(--ease); }
+.info:hover { transform: rotate(-12deg) scale(1.08); }
+.info:active { transform: rotate(180deg) scale(.92); }
+.ct-item.sel .ck { animation: ckEstala .32s cubic-bezier(.3,1.6,.5,1); }
+@keyframes ckEstala { 0% { transform: scale(.6); } 100% { transform: scale(1); } }
+.hi-seta { transition: transform var(--rapido) var(--ease); }
+.hub-it:hover .hi-seta, .ha-it:hover .hi-seta { transform: translateX(4px); }
+.tt-ic { transition: transform var(--rapido) var(--ease); }
+.painel:hover h2 > .tt-ic, .painel:hover h3 > .tt-ic { transform: scale(1.12) rotate(-6deg); }
+@media (prefers-reduced-motion: reduce) {
+  .cx-card:active, .kpi.clicavel:active, .ha-it:active, .hub-it:active, .ct-item:active, .info:hover, .info:active, .painel:hover h2 > .tt-ic, .painel:hover h3 > .tt-ic { transform: none; }
+  .ct-item.sel .ck { animation: none; }
+}

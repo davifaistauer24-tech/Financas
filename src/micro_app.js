@@ -254,7 +254,8 @@
     let ext = 0, cheio = false;
     const ar = new (M().Mola)(0, { k: 160, c: 18, eps: 0.05, on: (q) => {
       const p10 = clamp(fv(120, J.ap + q) / J.meta, 0, 1); fan.setAttribute('stroke-dasharray', (p10 * circ).toFixed(1) + ' 999');
-      const ang = (q / MAXE) * 330, rad = ang * Math.PI / 180;   // o svg do anel já está girado -90° pelo CSS k.setAttribute('transform', `translate(${(64 + R * Math.cos(rad)).toFixed(2)},${(64 + R * Math.sin(rad)).toFixed(2)})`);
+      const ang = (q / MAXE) * 330, rad = ang * Math.PI / 180;   // o svg do anel já está girado -90° pelo CSS
+      k.setAttribute('transform', `translate(${(64 + R * Math.cos(rad)).toFixed(2)},${(64 + R * Math.sin(rad)).toFixed(2)})`);
     } }).por(0);
     const set = (e, gesto) => {
       ext = e; ar.para(e); const a = ano(meses(J.ap + e)), p10 = fv(120, J.ap + e) / J.meta;
@@ -826,52 +827,54 @@
     const X = (m) => L + m * passo + (passo - bw) / 2;
     const tot0 = J.m.map((_, j) => J.c.reduce((s, c) => s + (c.v[j] || 0), 0));
     const fut = (c) => c.v.reduce((s, v, j) => s + (j > 0 ? v || 0 : 0), 0);
-    const mx = Math.max(1, ...tot0, ...J.c.map((c) => tot0[0] + fut(c))), sc = (B - 26) / mx;
-    el.innerHTML = '<div class="chips pq-ch" role="group" aria-label="Compras parceladas"></div>'
-      + `<svg class="pq-sv" viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="Parcelas por mês"></svg>`
-      + '<div class="pq-acts"><button type="button" class="btn pq-b" disabled></button><span class="pq-c" aria-live="polite"></span></div>';
-    const sv = $('svg', el), ch = $('.pq-ch', el), bt = $('.pq-b', el), cap = $('.pq-c', el);
+    let sc = (B - 26) / Math.max(1, ...tot0);
+    el.innerHTML = '<div class="chips pqs-ch" role="group" aria-label="Compras parceladas"></div>'
+      + `<svg class="pqs-sv" viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="Parcelas por mês"></svg>`
+      + '<div class="pqs-acts"><button type="button" class="btn pqs-b" disabled></button><span class="pqs-c" aria-live="polite"></span></div>';
+    const sv = $('svg', el), ch = $('.pqs-ch', el), bt = $('.pqs-b', el), cap = $('.pqs-c', el);
     const each = N > 8 && W < 600 ? 2 : 1;
-    J.m.forEach((m, i) => { if (i % each === 0) { const t = nsEl('text', { x: (X(i) + bw / 2).toFixed(1), y: H - 6, 'text-anchor': 'middle', class: 'pq-tk' + (i === 0 ? ' at' : '') }); t.textContent = m; sv.append(t); } });
-    sv.append(nsEl('line', { x1: L, x2: W - L, y1: B, y2: B, class: 'pq-gd' }));
+    J.m.forEach((m, i) => { if (i % each === 0) { const t = nsEl('text', { x: (X(i) + bw / 2).toFixed(1), y: H - 6, 'text-anchor': 'middle', class: 'pqs-tk' + (i === 0 ? ' at' : '') }); t.textContent = m; sv.append(t); } });
+    sv.append(nsEl('line', { x1: L, x2: W - L, y1: B, y2: B, class: 'pqs-gd' }));
     const seg = [];
     J.c.forEach((c, k) => c.v.forEach((v, m) => {
       if (!(v > 0.005)) return;
-      const rc = nsEl('rect', { width: bw.toFixed(1), height: Math.max(1, v * sc - 1.5).toFixed(1), rx: 3, class: 'pq-r', style: `fill:var(--cat${k % 10})` });
+      const rc = nsEl('rect', { width: bw.toFixed(1), height: 1, rx: 3, class: 'pqs-r', style: `fill:var(--cat${k % 10})` });
       sv.append(rc);
-      seg.push({ k, m, v, rc, x: new (M().Mola)(X(m), { k: 140, c: 15, eps: 0.1, on: (x) => rc.setAttribute('x', x.toFixed(1)) }), y: new (M().Mola)(0, { k: 140, c: 15, eps: 0.1, on: (y) => rc.setAttribute('y', y.toFixed(1)) }) });
+      seg.push({ k, m, v, rc, x: new (M().Mola)(X(m), { k: 140, c: 15, eps: 0.1, on: (x) => rc.setAttribute('x', x.toFixed(1)) }), y: new (M().Mola)(0, { k: 140, c: 15, eps: 0.1, on: (y) => rc.setAttribute('y', y.toFixed(1)) }), h: new (M().Mola)(1, { k: 140, c: 15, eps: 0.1, on: (h) => rc.setAttribute('height', Math.max(1, h - 1.5).toFixed(1)) }) });
     }));
-    const tots = J.m.map((_, i) => { const t = nsEl('text', { x: (X(i) + bw / 2).toFixed(1), 'text-anchor': 'middle', class: 'pq-tt' }); sv.append(t); return t; });
+    const tots = J.m.map((_, i) => { const t = nsEl('text', { x: (X(i) + bw / 2).toFixed(1), 'text-anchor': 'middle', class: 'pqs-tt' }); sv.append(t); return t; });
     let sel = -1; const ant = new Set();
     const lay = (ini) => {
-      const alt = J.m.map(() => 0);
+      const alt = J.m.map(() => 0), sum = J.m.map(() => 0);
+      seg.forEach((s) => { sum[ant.has(s.k) ? 0 : s.m] += s.v; });
+      sc = (B - 26) / Math.max(1, ...sum);
       seg.forEach((s, idx) => {
         const m = ant.has(s.k) ? 0 : s.m, h = s.v * sc, y = B - alt[m] - h; alt[m] += h;
         const d = ini || M().calmo() ? 0 : (ant.has(s.k) ? s.m * 90 : 0) + idx * 6;
-        if (ini || M().calmo()) { s.x.por(X(m)); s.y.por(y); } else setTimeout(() => { s.x.para(X(m)); s.y.para(y); }, d);
+        if (ini || M().calmo()) { s.x.por(X(m)); s.y.por(y); s.h.por(h); } else setTimeout(() => { s.x.para(X(m)); s.y.para(y); s.h.para(h); }, d);
       });
       tots.forEach((t, i) => { const v = alt[i] / sc; t.setAttribute('y', (B - alt[i] - 5).toFixed(1)); t.textContent = v > 1 && (i % each === 0 || i === 0) ? nf0.format(Math.round(v)) : ''; });
     };
     lay(true);
-    ch.innerHTML = J.c.map((c, k) => `<button type="button" class="chip pq-chip" data-k="${k}" aria-pressed="false"><i style="background:var(--cat${k % 10})"></i>${C.esc(c.n)} · ${c.q}× ${brl(c.p)}</button>`).join('');
+    ch.innerHTML = J.c.map((c, k) => `<button type="button" class="chip pqs-chip" data-k="${k}" aria-pressed="false"><i style="background:var(--cat${k % 10})"></i>${C.esc(c.n)} · ${c.q}× ${brl(c.p)}</button>`).join('');
     const marca = () => {
-      $$('.pq-chip', ch).forEach((b) => { const on = +b.dataset.k === sel; b.classList.toggle('on', on); b.setAttribute('aria-pressed', String(on)); });
+      $$('.pqs-chip', ch).forEach((b) => { const on = +b.dataset.k === sel; b.classList.toggle('on', on); b.setAttribute('aria-pressed', String(on)); });
       seg.forEach((s) => { s.rc.style.opacity = sel < 0 || s.k === sel ? '' : '.25'; });
       bt.disabled = sel < 0;
       bt.innerHTML = sel >= 0 && ant.has(sel) ? icone('voltar') + 'Desfazer' : icone('raio') + 'Antecipar' + (sel >= 0 ? ' ' + C.esc(J.c[sel].n) : '');
       if (sel < 0) { cap.innerHTML = ant.size ? `Simulando: este mês fica com <b>${brl(J.c.reduce((s, c, k) => s + (ant.has(k) ? fut(c) : 0), tot0[0]))}</b>.` : 'Toque numa compra.'; return; }
-      const f = fut(J.c[sel]), real = J.tela && J.c[sel].ch ? ' <button type="button" class="lk pq-real">de verdade</button>' : '';
+      const f = fut(J.c[sel]), real = J.tela && J.c[sel].ch ? ' <button type="button" class="lk pqs-real">de verdade</button>' : '';
       cap.innerHTML = ant.has(sel) ? `Este mês recebe mais <b>${brl(f)}</b>; os próximos ficam mais leves.${real}` : `Falta pagar <b>${brl(J.c[sel].f)}</b>.${real}`;
     };
     ch.addEventListener('click', (e) => {
-      const b = e.target.closest('.pq-chip'); if (!b) return;
+      const b = e.target.closest('.pqs-chip'); if (!b) return;
       sel = sel === +b.dataset.k ? -1 : +b.dataset.k; marca();
       if (sel >= 0 && !M().calmo()) seg.filter((s) => s.k === sel).forEach((s) => s.rc.animate && s.rc.animate([{ transform: 'scaleY(1)' }, { transform: 'scaleY(1.18)' }, { transform: 'scaleY(1)' }], { duration: 380, delay: s.m * 70, easing: 'ease-out' }));
       M().buzz(4);
     });
     bt.addEventListener('click', () => { if (sel < 0) return; if (ant.has(sel)) ant.delete(sel); else ant.add(sel); M().buzz(12); lay(false); marca(); });
     cap.addEventListener('click', (e) => {
-      if (!e.target.closest('.pq-real') || sel < 0) return; e.preventDefault();
+      if (!e.target.closest('.pqs-real') || sel < 0) return; e.preventDefault();
       const chv = J.c[sel].ch, q = (k) => document.querySelector(`[${k}="${(window.CSS && CSS.escape) ? CSS.escape(chv) : chv}"]`), alvo = q('data-selp') || q('data-pcel');
       if (alvo) { try { alvo.scrollIntoView({ block: 'center', behavior: M().calmo() ? 'auto' : 'smooth' }); } catch (er) { /* */ } alvo.click(); }
     });
@@ -1155,7 +1158,7 @@
     cap.innerHTML = '<span class="mi-mc-c"></span><button type="button" class="btn peq mi-mc-b">' + icone('play') + `Rodar ${N} cenários</button>`;
     const cnt = $('.mi-mc-c', cap), bt = $('.mi-mc-b', cap);
     const PASSO = 0.011, DUR = 0.55, T1 = N * PASSO + DUR;
-    const conta = (ok, feitos) => { cnt.innerHTML = `<b>${ok} de ${feitos}</b> chegam na meta${ano && feitos === N ? ' até ' + ano : ''}`; };
+    const conta = (ok, feitos) => { cnt.innerHTML = !feitos ? 'Rodando…' : `<b>${ok} de ${feitos}</b> chegam na meta${ano && feitos === N ? ' até ' + ano : ''}`; };
     const okTotal = cs.filter((c) => c.classList.contains('ok')).length;
     const fim = () => { sv.classList.remove('mi-mc-rodando'); sv.classList.add('mi-mc-dim'); cs.forEach((c) => { c.style.opacity = ''; c.style.strokeDasharray = ''; c.style.strokeDashoffset = ''; }); lq.forEach((l) => { l.style.opacity = ''; }); conta(okTotal, N); };
     let cab = null, para = null;
@@ -1206,6 +1209,8 @@
   // acoes: [{ t: 'Limite', ic: 'meta', cor: 'var(--acento)', f: () => {} }]
   function deslizaLinha(row, acoes) {
     if (!acoes.length) return null;
+    // uma linha copiada de um render anterior pode chegar com a faixa velha (sem os ouvintes): sai antes de pôr a nova
+    $$(':scope > .dz-ac', row).forEach((v) => v.parentNode.removeChild(v));
     const ac = document.createElement('div'); ac.className = 'dz-ac';
     ac.innerHTML = acoes.map((a, i) => `<button type="button" tabindex="-1" data-dzi="${i}" style="--dzc:${a.cor}">${icone(a.ic)}<span>${a.t}</span></button>`).join('');
     row.appendChild(ac); row.classList.add('dz');
@@ -1644,6 +1649,101 @@
     document.addEventListener('submit', (e) => { if (e.target.closest && e.target.closest('dialog')) M().buzz(10); });
   }
 
+  // v0.97 · ícones em todo lugar: um conjunto só (IconesSvg, traço 1,8). Entram sozinhos depois de cada render, nos títulos,
+  // nos números, nos botões de ação, nos status e nas abas que ainda eram só texto. Onde o ícone já diz tudo, o texto sai.
+  const semAc = (t) => String(t || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim();
+  const TITULO_IC = [
+    [/^ritmo|^projec|^previsao/, 'futuro'], [/gasto por grupo|^por grupo|^grupos|natureza|estratific|para onde vai/, 'camadas'],
+    [/orcamento|tamanho dos gastos|^por dia|^por semana/, 'barras'], [/^parcela/, 'parcela'], [/^assinatura/, 'assin'],
+    [/^caixinha|^deposito|divisao da renda/, 'caixinha'], [/^cart(oes|ao)|fatura/, 'cartao'], [/conta corrente|^patrimon|^saldo/, 'banco'],
+    [/^fluxo/, 'fluxo'], [/calor/, 'calor'], [/liberdade|^meta|^marcos/, 'meta'], [/carteira|aporte|^invest|rebalanc/, 'invest'], [/^essencial/, 'casa'], [/^escolha/, 'coracao'],
+    [/^risco/, 'escudo'], [/^saude/, 'saude'], [/custo de vida/, 'casa'], [/^pessoas|conjunta|dividir/, 'pessoas'],
+    [/^previsto|^plano|virada|dias a frente|programad|proximos/, 'calendario'], [/^desejo/, 'coracao'], [/pendenc|lembrete|^avis/, 'sino'],
+    [/monte carlo|cenario/, 'pontos'], [/historico|conferencia/, 'pendente'], [/^livre|pode gastar|sobra/, 'dinheiro'],
+    [/^renda/, 'renda'], [/gasto real|^gastos?\b|extrato|lancamento/, 'extrato'], [/rigidez|fixo/, 'cadeado'], [/^nota|observ/, 'editar'],
+    [/^hoje|este mes/, 'hoje'], [/reembolso|a receber/, 'reembolso'], [/^importar|exportar|backup/, 'nuvem'],
+  ];
+  const tituloIc = (t) => { const s = semAc(t); const a = TITULO_IC.find(([re]) => re.test(s)); return a ? a[1] : ''; };
+  const GRAF_IC = { grupos: 'camadas', fluxo: 'fluxo', calor: 'calor', parcelas: 'parcela', plano: 'calendario', carteira: 'invest', saude: 'saude', risco: 'escudo' };
+  const ACAO_IC = [[/^editar/, 'editar'], [/^(apagar|excluir|remover)/, 'apagar'], [/^filtr/, 'filtro'], [/^(\+|novo|nova|adicionar)/, 'mais'],
+    [/^conferir/, 'conferido'], [/^desfazer/, 'voltar'], [/^cancelar/, 'fechar'], [/^(salvar|confirmar)/, 'ok'], [/^(ver|abrir) /, 'olho']];
+  const STATUS_IC = [[/^em aberto/, 'pendente'], [/atrasad/, 'atrasado'], [/^tudo pago|^paga?\b/, 'pago'], [/agendad/, 'calendario'], [/^bateu/, 'conferido'], [/^previsto/, 'pendente']];
+  const ISv = () => root.IconesSvg;
+  const temIc = (el) => !!(el.querySelector(':scope > svg, :scope > .tt-ic, :scope > .ic, :scope > .hi-ic, :scope > img'));
+  function poeIc(el, k, cls) {
+    if (!k || !ISv() || !ISv().IC[k] || el._ttIc || temIc(el)) return null; el._ttIc = 1;
+    const s = document.createElement('span'); s.className = 'tt-ic' + (cls ? ' ' + cls : ''); s.dataset.ic = k; s.setAttribute('aria-hidden', 'true');
+    s.innerHTML = ISv().svg(k, 'ic'); el.insertBefore(s, el.firstChild); return s;
+  }
+  const textoProprio = (el) => Array.from(el.childNodes).filter((n) => n.nodeType === 3).map((n) => n.nodeValue).join(' ').trim() || (el.textContent || '').trim();
+  function enfeita(base) {
+    if (typeof document === 'undefined' || !ISv() || !base || !base.querySelectorAll) return;
+    // títulos de cartões e de números
+    base.querySelectorAll('.painel h2, .painel h3, dialog h2, dialog h3, .folha h2, .folha h3, .cx-gb h3, .kpi .rot, .td-rot > span, .sh-m > small, .ost > span, .ol-t > span:first-child').forEach((el) => {
+      if (el._ttIc || el.closest('.no-ic, .ex-l, .ct-item')) return; poeIc(el, tituloIc(textoProprio(el)));
+    });
+    // abas dos gráficos (Grupos, Fluxo, Calor…)
+    base.querySelectorAll('.seg-graf button[data-dir]').forEach((b) => poeIc(b, GRAF_IC[b.dataset.dir], 'mini'));
+    // abas dos cartões: o nome do cartão leva o cartão; Pagos, Conferências e Parcelas levam o seu
+    base.querySelectorAll('.ct-abas button').forEach((b) => {
+      const a = b.dataset.ctaba, k = a === '#Pagos' ? 'pago' : a === '#Hist' ? 'conferido' : b.dataset.ir === 'parcelas' ? 'parcela' : a ? 'cartao' : tituloIc(b.textContent);
+      poeIc(b, k, 'mini');
+    });
+    // compras do cartão: ícone da categoria pelo nome
+    base.querySelectorAll('.ct-item .ds').forEach((d) => { let k = ISv().porNome(textoProprio(d), '-'); if (k === '-') k = ISv().porNome((d.querySelector('small') || {}).textContent || '', '-'); if (k !== '-') poeIc(d, k, 'cat'); });
+    // botões de ação pelo verbo; o "+ " do texto sai (o ícone já diz)
+    base.querySelectorAll('button.btn, button.lk, .pilula, button.peq, .ex-fbt').forEach((b) => {
+      if (b._ttIc || temIc(b)) return; const t = semAc(b.textContent); const a = ACAO_IC.find(([re]) => re.test(t)); if (!a) return;
+      const s = poeIc(b, a[1], 'acao'); if (!s) return;
+      const tn = Array.from(b.childNodes).find((n) => n.nodeType === 3 && /^\s*\+\s*/.test(n.nodeValue)); if (tn) tn.nodeValue = tn.nodeValue.replace(/^\s*\+\s*/, '');
+    });
+    // ⚙ em texto vira o ícone de ajuste
+    base.querySelectorAll('button').forEach((b) => { if (!b._ttIc && b.textContent.trim() === '⚙') { b._ttIc = 1; b.innerHTML = ISv().svg('ajuste', 'ic'); b.dataset.ic = 'ajuste'; } });
+    // status: em aberto, falta pagar, pago, agendado, bateu
+    base.querySelectorAll('.ct-selo, .ct-mes > span, .ex-hoje.fut').forEach((el) => {
+      if (el._ttIc || temIc(el)) return; const t = semAc(el.textContent);
+      let k = (STATUS_IC.find(([re]) => re.test(t)) || [])[1];
+      if (!k && /falta pagar/.test(t)) k = el.parentNode.classList.contains('atrasado') ? 'atrasado' : 'pendente';
+      if (k) poeIc(el, k, 'st');
+    });
+  }
+  // o ícone mexe quando o dono é tocado (cada nome tem o seu jeito: lixeira treme, sino balança, cartão vira…)
+  function iconesMexem() {
+    if (typeof document === 'undefined' || document._miIcMexe) return; document._miIcMexe = true;
+    document.addEventListener('pointerdown', (e) => {
+      if (!ISv() || e.button > 0) return;
+      const dono = e.target.closest && e.target.closest('button, .ex-l, .ct-item, .cx-card, .kpi, .ha-it, .hub-it, .lat-it, a'); if (!dono) return;
+      const ic = dono.querySelector('.tt-ic, .ex-ic, .hi-ic, .cx-ic, .ic'); if (!ic) return;
+      ISv().mexe(ic, (ic.dataset && ic.dataset.ic) || dono.dataset.ic || 'hoje');
+    }, { passive: true });
+    // folhas e janelas que abrem depois do render também ganham ícones
+    document.addEventListener('click', () => setTimeout(() => { document.querySelectorAll('dialog[open], .folha').forEach(enfeita); }, 40), true);
+  }
+  const calmoMi = () => { try { return M().calmo(); } catch (e) { return false; } };
+  // onda do toque: um círculo sai do ponto tocado em botões, linhas do Extrato, números e atalhos (nada com menos movimento)
+  function ondaToque() {
+    if (typeof document === 'undefined' || document._miOnda) return; document._miOnda = true;
+    document.addEventListener('pointerdown', (e) => {
+      if (calmoMi() || e.button > 0) return;
+      const el = e.target.closest && e.target.closest('.btn, .ex-l, .kpi, .ha-it, .hub-it, .ct-item, .cx-card, .lat-it, .ct-abas button, .seg-graf button'); if (!el || el.disabled) return;
+      const r = el.getBoundingClientRect(), d = Math.max(r.width, r.height) * 2.2;
+      const o = document.createElement('span'); o.className = 'onda-toque'; o.setAttribute('aria-hidden', 'true');
+      const c = document.createElement('i'); c.style.cssText = `left:${e.clientX - r.left - d / 2}px;top:${e.clientY - r.top - d / 2}px;width:${d}px;height:${d}px`;
+      o.appendChild(c); if (getComputedStyle(el).position === 'static') el.classList.add('com-onda');
+      el.appendChild(o); setTimeout(() => { if (o.parentNode) o.parentNode.removeChild(o); }, 640);
+    }, { passive: true });
+  }
+
+  // v0.97 · barras que crescem ao aparecer: toda barra de largura (i/b com width no style) que nenhuma outra microinteração já anima
+  function barrasCrescem(raiz) {
+    if (calmoMi()) return;
+    $$('i[style^="width:"], b[style^="width:"]', raiz).forEach((b) => {
+      if (b._miCresce || b.closest('[data-mi]') || !b.animate) return; b._miCresce = 1;
+      quandoVisivel(b, () => { if (getComputedStyle(b).display === 'inline') return; b.style.transformOrigin = 'left center'; b.animate([{ transform: 'scaleX(0)' }, { transform: 'scaleX(1.03)', offset: 0.75 }, { transform: 'scaleX(1)' }], { duration: 650, easing: 'cubic-bezier(.3,.7,.3,1)', delay: Math.random() * 120 }); });
+    });
+  }
+  // o que os enfeites acrescentam (ícone, onda) não pede outro liga
+  const soEnfeite = (m) => [...m.addedNodes, ...m.removedNodes].every((n) => n.nodeType === 1 && (n.classList.contains('onda-toque') || n.classList.contains('tt-ic')));
   function liga(raiz, C) {
     if (!root.Micro || !raiz) return;
     const E = C && C.E;
@@ -1677,10 +1777,13 @@
     $$('[data-mi="mk"]', raiz).forEach(marcosCrescem);
     $$('[data-mi="dv"]', raiz).forEach((el) => divisorias(el, C));
     bolhaChips(raiz); seloPaga(raiz); centavos(raiz); folhasPuxam(); vibraEscolhas(); numerosCabem();
+    // v0.97 · ícones em todo lugar, ícone que mexe ao toque e a onda do toque
+    try { enfeita(raiz); if (typeof document !== 'undefined') document.querySelectorAll('dialog[open], .folha').forEach(enfeita); } catch (e) { /* */ }
+    iconesMexem(); ondaToque(); barrasCrescem(raiz);
     // gráficos que as telas desenham depois do render (medidos na largura real): liga quando aparecem
     if (!raiz._miObs && typeof MutationObserver !== 'undefined') {
       let pend = 0;
-      raiz._miObs = new MutationObserver(() => { if (pend) return; pend = setTimeout(() => { pend = 0; try { liga(raiz, raiz._miC); } catch (e) { /* */ } }, 60); });
+      raiz._miObs = new MutationObserver((ms) => { if (pend || ms.every(soEnfeite)) return; pend = setTimeout(() => { pend = 0; try { liga(raiz, raiz._miC); } catch (e) { /* */ } }, 60); });
       raiz._miObs.observe(raiz, { childList: true, subtree: true });
     }
     raiz._miC = C;
