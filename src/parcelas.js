@@ -77,10 +77,49 @@
       const g = dados.gastos[i];
       const v = k < pl.alvo.length - 1 ? r2((+g.valor || 0) * pago / pl.soma) : r2(pago - acum);
       acum += v;
+      if (!g.antOrig) g.antOrig = { data: g.data, valor: +g.valor || 0 };   // v0.95 · guarda o de antes, para o Desfazer
       g.data = dataPag; g.valor = v;
     });
     ordenarGastos(dados);
     return { ok: true, qtd: pl.alvo.length, de: pl.de, ate: pl.ate, soma: pl.soma, pago, desconto: r2(pl.soma - pago) };
+  }
+
+  // ----- Desfazer antecipação (v0.95): volta a data e o valor de antes das parcelas da antecipação mais recente da compra.
+  // Antecipações feitas a partir da v0.95 guardaram o de antes (antOrig). As anteriores não: a data volta a ser a da 1ª parcela
+  // + (n − 1) meses (o mesmo dia, ou o último do mês) e o valor, o mais comum entre as parcelas que não foram antecipadas.
+  const somaMesDia = (iso, k) => {
+    const y = +iso.slice(0, 4), m = +iso.slice(5, 7) - 1 + k, d = +iso.slice(8, 10), ay = y + Math.floor(m / 12), am = ((m % 12) + 12) % 12;
+    const ult = new Date(Date.UTC(ay, am + 1, 0)).getUTCDate();
+    return ay + '-' + String(am + 1).padStart(2, '0') + '-' + String(Math.min(d, ult)).padStart(2, '0');
+  };
+  function planoDesfazer(dados, ids) {
+    const l = linhas(dados, ids).filter((i) => numeroParcela(dados.gastos[i].desc) > 0 && ehData(dados.gastos[i].data))
+      .sort((a, b) => numeroParcela(dados.gastos[a].desc) - numeroParcela(dados.gastos[b].desc));
+    if (!l.length) return { erro: 'Nenhuma parcela encontrada.' };
+    // base: a parcela de menor número que não foi antecipada (antecipar move sempre as últimas)
+    const b = l.find((i) => !dados.gastos[i].antOrig); if (b === undefined) return { erro: 'Não achei a data da primeira parcela.' };
+    const nb = numeroParcela(dados.gastos[b].desc), d1 = somaMesDia(dados.gastos[b].data, 1 - nb);
+    const esperada = (i) => somaMesDia(d1, numeroParcela(dados.gastos[i].desc) - 1);
+    const cand = l.filter((i) => { const g = dados.gastos[i]; return g.antOrig || mesDe(g.data) < mesDe(esperada(i)); });
+    if (!cand.length) return { erro: 'Esta compra não tem antecipação para desfazer.' };
+    const dataAnt = cand.reduce((m, i) => (dados.gastos[i].data > m ? dados.gastos[i].data : m), '');
+    const alvo = cand.filter((i) => dados.gastos[i].data === dataAnt);
+    const freq = {}; l.filter((i) => !cand.includes(i)).forEach((i) => { const v = r2(+dados.gastos[i].valor || 0); freq[v] = (freq[v] || 0) + 1; });
+    const comum = Object.keys(freq).sort((a, c) => freq[c] - freq[a] || +c - +a)[0];
+    let estimado = false;
+    const volta = alvo.map((i) => {
+      const g = dados.gastos[i];
+      if (g.antOrig && ehData(g.antOrig.data)) return { i, data: g.antOrig.data, valor: r2(+g.antOrig.valor || 0) };
+      estimado = true; return { i, data: esperada(i), valor: comum !== undefined ? +comum : r2(+g.valor || 0) };
+    });
+    const antes = r2(alvo.reduce((t, i) => t + (+dados.gastos[i].valor || 0), 0)), depois = r2(volta.reduce((t, v) => t + v.valor, 0));
+    return { alvo, volta, dataAnt, estimado, antes, depois, de: numeroParcela(dados.gastos[alvo[0]].desc), ate: numeroParcela(dados.gastos[alvo[alvo.length - 1]].desc) };
+  }
+  function desfazerAntecipacao(dados, ids) {
+    const pl = planoDesfazer(dados, ids); if (pl.erro) return pl;
+    pl.volta.forEach((v) => { const g = dados.gastos[v.i]; g.data = v.data; g.valor = v.valor; delete g.antOrig; });
+    ordenarGastos(dados);
+    return { ok: true, qtd: pl.volta.length, de: pl.de, ate: pl.ate, dataAnt: pl.dataAnt, estimado: pl.estimado, antes: pl.antes, depois: pl.depois };
   }
 
   // ----- Trocar cartão: todas as parcelas, inclusive as já pagas. Destino = o escolhido ou o próximo cartão configurado
@@ -124,7 +163,7 @@
   }
 
   const api = { extrairCodigo, proximoCodigo, obsComCodigo, sufixo, descricaoBase, numeroParcela, linhas, pendentesAntecipar, planoAntecipar,
-    antecipar, cartaoDestino, trocarCartao, nomeAtual, renomear, futurasCancelar, cancelar };
+    antecipar, planoDesfazer, desfazerAntecipacao, cartaoDestino, trocarCartao, nomeAtual, renomear, futurasCancelar, cancelar };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.Parcelas = api;
 })(typeof window !== 'undefined' ? window : globalThis);

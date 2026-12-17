@@ -326,10 +326,12 @@
     const l = garantir(dados).conferencias.filter((c) => eqi(c.onde, onde) && OK_SIT.includes(c.sit));
     return l.length ? String(l[l.length - 1].em).slice(0, 10) : '';
   }
-  function ultimaConferencia(dados, onde) {
+  function ultimaConferencia(dados, onde, curto) {
     const l = garantir(dados).conferencias.filter((c) => eqi(c.onde, onde));
     if (!l.length) return '';
     const u = l[l.length - 1], ok = l.filter((c) => OK_SIT.includes(c.sit));
+    // v0.95 · versão curta para a tela: { data, ok, txt } (o ícone diz se bateu; a frase longa fica em Conferências)
+    if (curto) return { data: ddmm(String(u.em).slice(0, 10)), ok: OK_SIT.includes(u.sit), txt: { Bate: 'bateu', Centavos: 'bateu', Explicada: 'explicada', Ajustada: 'ajustada ' + rs(+u.dif) }[u.sit] || 'diferença ' + rs(+u.dif) };
     const sitTxt = { Bate: 'bateu', Centavos: 'bateu, centavos', Explicada: 'diferença ' + rs(+u.dif) + ' explicada', Ajustada: 'ajustada em ' + rs(+u.dif) }[u.sit] || 'diferença ' + rs(+u.dif) + ' sem explicação';
     let s = 'Última conferência: ' + ddmm(String(u.em).slice(0, 10)) + ' (' + sitTxt + ')';
     if (ok.length && ok[ok.length - 1] !== u) s += '; bateu pela última vez em ' + ddmm(String(ok[ok.length - 1].em).slice(0, 10));

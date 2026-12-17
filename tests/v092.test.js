@@ -8,7 +8,7 @@ test('v0.92 · Hoje no computador: Por dia e Ritmo à esquerda, números e atalh
   assert.match(app, /<div class="hoje-grade"><div class="hg-esq">' \+ cartaoDia\(\) \+ '%%RITMO%%<\/div><div class="hg-dir">'/);
   assert.match(app, /h\.replace\('%%RITMO%%', \(\) => gr\)/, 'o Ritmo entra por função (sem $ especiais)');
   assert.match(css, /@media \(min-width: 1300px\) \{[\s\S]*?\.hg-esq, \.hg-dir \{ display: flex; flex-direction: column;/);
-  assert.match(css, /grid-template-areas: "dia" "kp" "cf" "at" "rit"/);
+  assert.match(css, /grid-template-areas: "dia" "kp" "at" "rit"/);
   assert.match(app, /function alturaRitmo\(alvo, padrao\)/);
   assert.match(css, /\.kpi\.kpi-dia \.dias-mini \{ margin-top: auto;/, 'os dias descem para a base do cartão');
   assert.match(css, /:root \{ --vao: 16px; \}/, 'vão do computador na grade de 8');

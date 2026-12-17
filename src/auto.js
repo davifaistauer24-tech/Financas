@@ -226,6 +226,14 @@
     for (let k = 0; k <= 600; k++) { const d = dataNoMes(somaMes(ini, k * iv), dia); if (d > ultimo) return d; }
     return '';
   }
+  // v0.95 · a próxima cobrança de assinatura depois de hoje (lançada no mês ou prevista pelo ciclo): { data, nome, valor }
+  function proximaCobranca(dados, hoje) {
+    let m = null;
+    const ver = (data, nome, valor) => { if (data > hoje && (!m || data < m.data)) m = { data, nome, valor }; };
+    dados.gastos.forEach((g) => { if (ehAss(g) && /^\d{4}-\d{2}-\d{2}/.test(g.data || '')) ver(g.data.slice(0, 10), String(g.desc || '').trim(), +g.valor || 0); });
+    (dados.assinaturas || []).forEach((c) => { if (!c.ativa) return; const d = proximaCobrancaPrevista(dados, c.nome); if (d) ver(d, String(c.nome || '').trim(), valorAssinatura(dados, c.nome, d.slice(0, 7))); });
+    return m;
+  }
   // Reativa: dia e início do ciclo vêm da data da próxima cobrança; valor novo vale desde esse mês
   function reativarAssinatura(dados, nome, primeira, valor) {
     if (!/^\d{4}-\d{2}-\d{2}$/.test(primeira || '')) return { ok: false, erro: 'Informe a data da próxima cobrança.' };
@@ -471,7 +479,7 @@
   const api = {
     atualizar, log, TIPOS, INTERVALO,
     chaveAss, mesmaAss, gerarAssinaturas, valorAssinatura, listarAssinaturas, inativasPendentes, apagarIndices, renomearAssinatura,
-    novaAssinatura, editarAssinatura, desativarAssinatura, reativarAssinatura, proximaCobrancaPrevista,
+    novaAssinatura, editarAssinatura, desativarAssinatura, reativarAssinatura, proximaCobrancaPrevista, proximaCobranca,
     lista, conferirAssinaturas, visaoMes, valorMes, dataNoMesItem, realizadoMeses, compromissoMes, sincronizarPlanejados, provisoesVencidas, provisaoResolver, provisaoPrazo,
     dicaSemResposta, salvarItem, removerItem, definirMes, tagReal,
   };

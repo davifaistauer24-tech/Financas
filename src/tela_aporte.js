@@ -5,7 +5,9 @@
   const nf = new Intl.NumberFormat('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   const rs = (v) => 'R$ ' + nf.format(v);
   const ler = (s) => root.Motor.lerValor(s);
-  const st = { nota: '', resp: [], msg: '', f: null, q: {}, rem: { env: '', rec: '' }, ext: false };
+  const dm = (iso) => (/^\d{4}-\d{2}-\d{2}/.test(iso || '') ? iso.slice(8, 10) + '/' + iso.slice(5, 7) + '/' + iso.slice(2, 4) : String(iso || ''));
+  const pc = (x) => (x * 100).toFixed(1).replace('.', ',') + '%';
+  const st = { nota: '', resp: [], msg: '', f: null, q: {}, rem: { env: '', rec: '', data: '', ed: -1 }, ext: false };
   // v0.61: sem um aporte em andamento, "Quanto vou aportar" já vem com o investimento planejado do mês (aba Renda), editável
   const planejado = (E) => { const p = E && E.res && E.res.plano && E.res.plano[E.hoje.slice(0, 7)]; return p && p.inv > 0.5 ? p.inv : 0; };
   function cfg(D, E) { if (!st.f) { const c = (D.carteira && D.carteira.cfg) || {}, pl = D.carteiraPlano ? 0 : planejado(E); st.f = { aporte: pl ? String(pl.toFixed(2)).replace('.', ',') : c.aporte || '', minimo: c.minimo === undefined ? 1 : c.minimo, rendBR: c.rendBR || '', rendUS: c.rendUS || '', minRem: c.minRem === undefined ? 500 : c.minRem, minBTC: c.minBTC === undefined ? 200 : c.minBTC }; } return st.f; }
@@ -14,7 +16,7 @@
     const E = C.E, esc = C.esc; if (!E.res) return '';
     const D = E.dados, f = cfg(D, E), P = D.carteiraPlano, pl = planejado(E);
     const gear = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>';
-    let h = `<div class="sl apo"><div class="sh-top"><h1 class="sl-t">Aporte do mês</h1><button class="sh-gear ${st.cfg ? 'on' : ''}" data-ap="cfg" aria-label="Ajustes, remessas e notas" data-tip="Ajustes, remessas e notas">${gear}</button></div>`;
+    let h = `<div class="sl apo"><div class="sh-top"><h1 class="sl-t">Aporte do mês</h1><button class="sh-gear ${st.cfg ? 'on' : ''}" data-ap="cfg" aria-label="Ajustes e notas" data-tip="Ajustes e notas">${gear}</button></div>`;
     if (!D.carteira) return h + '<p>A carteira ainda está vazia.</p></div>';
     const cor = {}; try { root.Carteira.calcular(D).classes.forEach((c, i) => { cor[c.classe] = Pal_().cor(i); }); } catch (e) { /* sem cores */ }
     if (st.msg) h += `<div class="apo-msg">${esc(st.msg)}</div>`;
@@ -44,15 +46,14 @@
           (l.feito ? `<div class="apo-ok">✓ aportado ${rs(l.valorFeito)}</div>` : `<div class="apo-ac"><input inputmode="decimal" placeholder="${ph}" data-apin="q.${esc(l.ticker)}" value="${esc(st.q[l.ticker] || '')}"><button class="btn pri" data-ap="aportar:${esc(l.ticker)}">Aportar</button></div>`) + '</div>';
       }).join('') + '</div>';
     }
+    // v0.95 · remessas saem da engrenagem: uma linha à vista que abre o painel Remessas ao exterior
+    { const R = D.carteiraRemessas || [], u = R[R.length - 1];
+      h += `<button class="apo-rem" data-acao="remessas"><span class="hi-ic">${root.IconesSvg ? root.IconesSvg.svg('globo', 'ic') : ''}</span><span class="ha-tx"><b class="ha-t">Remessas ao exterior</b><small class="ha-s">${R.length ? R.length + (R.length === 1 ? ' remessa' : ' remessas') + ' · última ' + esc(dm(u.data)) : 'nenhuma ainda'}</small></span><b>${pc(Ap().custoRemessa(D))}</b><small class="det">de custo</small></button>`; }
     // ⚙ (v0.61): ajustes do cálculo, remessas, notas e ativos no exterior saem da tela principal
     if (!st.cfg) return h + '</div>';
     const R = D.carteiraRemessas || [];
-    h += `<section class="sh-cfg"><div class="sh-ct"><b>Ajustes, remessas e notas</b><button class="sh-x" data-ap="cfg" aria-label="Fechar">×</button></div>
+    h += `<section class="sh-cfg"><div class="sh-ct"><b>Ajustes e notas</b><button class="sh-x" data-ap="cfg" aria-label="Fechar">×</button></div>
       <details class="apo-sec"><summary>Ajustes do cálculo</summary><div class="apo-g">${campo('minimo', 'Mínimo por ativo')}${campo('rendBR', 'Rendimento R$')}${campo('rendUS', 'Rendimento US$')}${campo('minRem', 'Mín. remessa')}${campo('minBTC', 'Mín. BTC')}</div></details>`;
-    h += `<details class="apo-sec"${st.abertas && st.abertas.rem ? ' open' : ''}><summary>Remessas ao exterior <small>custo ${(Ap().custoRemessa(D) * 100).toFixed(1).replace('.', ',')}%</small></summary>
-      <div class="apo-g"><label class="apo-f"><span>Enviado (R$)</span><input inputmode="decimal" data-apin="rem.env" value="${esc(st.rem.env)}"></label><label class="apo-f"><span>Recebido (US$)</span><input inputmode="decimal" data-apin="rem.rec" value="${esc(st.rem.rec)}"></label></div><button class="btn" data-ap="remessa">Registrar remessa</button>`;
-    if (R.length) h += '<div class="rolagem"><table><tr><th>Data</th><th>Enviado</th><th>US$</th><th>Câmbio</th><th>Custo</th></tr>' + R.slice().reverse().map((r) => `<tr><td>${esc(r.data)}</td><td>${rs(r.enviado)}</td><td>${nf.format(r.recebidoUsd)}</td><td>${r.cambioEfetivo}</td><td>${(r.custoPct * 100).toFixed(1).replace('.', ',')}%</td></tr>`).join('') + '</table></div>';
-    h += '</details>';
     const AQ = Ap().ativosComQuestionario(D);
     h += `<details class="apo-sec"><summary>Notas dos ativos <small>${AQ.length}</small></summary><div class="apo-notas">${AQ.map((a) => `<button class="apo-nt${st.nota === a.ticker ? ' sel' : ''}" data-ap="nota:${esc(a.ticker)}" style="--cor:${cor[a.classe] || 'var(--acento)'}"><b>${esc(a.ticker)}</b><span>${a.nota === null || a.nota === undefined ? 'responder' : 'nota ' + a.nota}</span></button>`).join('')}</div>`;
     if (st.nota) {
@@ -102,12 +103,62 @@
       if (!m && A.pendentes(D) === 0) { st.msg = 'Aporte concluído! Compras no histórico e linha "Carteira: aportes" nos Lançamentos.'; D.carteiraPlano = null; } else st.msg = m || r + ' aportado.';
       delete st.q[r]; C.mudou(); return true;
     }
-    if (a === 'remessa') {
-      const m = A.registrarRemessa(D, ler(st.rem.env), ler(st.rem.rec), E.hoje);
-      if (!m) { A.sincronizarGastos(D); st.rem = { env: '', rec: '' }; } const r = (D.carteiraRemessas || []).slice(-1)[0]; st.msg = m || ('Remessa registrada. Custo R$ ' + r.custoR.toFixed(2).replace('.', ',') + ' (' + (r.custoPct * 100).toFixed(1).replace('.', ',') + '%), câmbio efetivo ' + String(r.cambioEfetivo).replace('.', ',') + '. O próximo Calcular aporte usa esse custo.' + (D.carteiraPlano && D.carteiraPlano.ajustadoExterior ? ' Compras pendentes no exterior ajustadas ao que chegou.' : '')); C.mudou(); return true;
+    if (/^rem/.test(a)) return acaoRem(C, a, r);
+    return false;
+  }
+  // v0.95 · painel Remessas ao exterior: registrar (com a data), corrigir e apagar.
+  // O custo da última remessa (por data) é o que o Calcular usa para descontar a taxa do que vai para o exterior.
+  const ICX = {
+    lapis: '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16v4z"/><path d="M13.5 6.5l4 4"/></svg>',
+    lixo: '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg>',
+  };
+  function remessas(C) {
+    const E = C.E, esc = C.esc, D = E.dados; if (!D) return '';
+    const R = D.carteiraRemessas || [], ed = st.rem.ed >= 0 && R[st.rem.ed] ? st.rem.ed : -1, u = R[R.length - 1];
+    if (!st.rem.data) st.rem.data = E.hoje;
+    let h = '<div class="sl rem">';
+    if (st.msg) h += `<div class="apo-msg">${esc(st.msg)}</div>`;
+    h += `<section class="rem-top"><div><b class="rem-pc">${pc(Ap().custoRemessa(D))}</b><small class="det">${u ? 'custo da remessa de ' + esc(dm(u.data)) : 'custo padrão, sem remessa registrada'}</small></div>
+      <button class="info" type="button" data-dica="${esc('O Calcular desconta este custo do que vai para o exterior: o que sai do bolso (Brasil + exterior ÷ (1 − custo)) fecha com o aporte. Ao registrar uma remessa do aporte em andamento, as compras do exterior que faltam passam a somar o que chegou.')}" aria-label="O que é isto?">i</button></section>`;
+    h += `<section class="rem-form${ed >= 0 ? ' editando' : ''}"><div class="apo-g">
+      <label class="apo-f"><span>Data</span><input type="date" data-apin="rem.data" value="${esc(st.rem.data)}"></label>
+      <label class="apo-f"><span>Enviado (R$)</span><input inputmode="decimal" data-apin="rem.env" value="${esc(st.rem.env)}" placeholder="0,00"></label>
+      <label class="apo-f"><span>Recebido (US$)</span><input inputmode="decimal" data-apin="rem.rec" value="${esc(st.rem.rec)}" placeholder="0,00"></label></div>
+      <div class="botoes">${ed >= 0 ? '<button class="btn" data-ap="remcancela">Cancelar</button><button class="btn pri" data-ap="remsalva">Salvar correção</button>' : '<button class="btn pri" data-ap="remessa">Registrar remessa</button>'}</div></section>`;
+    if (R.length) {
+      h += '<section class="rem-lista" aria-label="Remessas registradas">' + R.map((r, i) => ({ r, i })).reverse().map(({ r, i }) => `<div class="rem-it${i === ed ? ' sel' : ''}">
+        <span class="rem-d">${esc(dm(r.data))}</span><span class="rem-v"><b>${rs(+r.enviado || 0)}</b><small>US$ ${nf.format(+r.recebidoUsd || 0)} · câmbio ${String(r.cambioEfetivo).replace('.', ',')}</small></span>
+        <b class="rem-c">${pc(+r.custoPct || 0)}</b>
+        <button class="ic-bt" data-ap="remed:${i}" aria-label="Corrigir a remessa de ${esc(dm(r.data))}" data-tip="Corrigir">${ICX.lapis}</button><button class="ic-bt perigo" data-ap="remapaga:${i}" aria-label="Apagar a remessa de ${esc(dm(r.data))}" data-tip="Apagar">${ICX.lixo}</button></div>`).join('') + '</section>';
+    }
+    return h + '</div>';
+  }
+  function acaoRem(C, a, r) {
+    const E = C.E, D = E.dados, A = Ap(), R = D.carteiraRemessas || [];
+    const fim = (m, ok) => { st.msg = m; if (ok) { A.sincronizarGastos(D); C.mudou(); } else C.render(); return true; };
+    if (a === 'remessa' || a === 'remsalva') {
+      const env = ler(st.rem.env), rec = ler(st.rem.rec), data = st.rem.data || E.hoje;
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(data)) return fim('Data inválida.');
+      const m = a === 'remessa' ? A.registrarRemessa(D, env, rec, data) : A.editarRemessa(D, st.rem.ed, env, rec, data);
+      if (m) return fim(m);
+      if (a === 'remsalva') { const P = D.carteiraPlano; if (P) A.ajustarExteriorAoRecebido(D, P.nome, (D.carteira.cambio || {}).USD || 0); }
+      const x = (D.carteiraRemessas || []).find((y) => y.data === data && Math.abs(y.enviado - env) < 0.005) || {};
+      st.rem = { env: '', rec: '', data: '', ed: -1 };
+      return fim((a === 'remessa' ? 'Remessa registrada' : 'Remessa corrigida') + (x.custoR !== undefined ? ': custo ' + rs(x.custoR) + ' (' + pc(+x.custoPct || 0) + ').' : '.'), true);
+    }
+    if (a === 'remed') { const x = R[+r]; if (!x) return true; st.rem = { env: nf.format(+x.enviado || 0), rec: nf.format(+x.recebidoUsd || 0), data: x.data || E.hoje, ed: +r }; st.msg = ''; C.render(); return true; }
+    if (a === 'remcancela') { st.rem = { env: '', rec: '', data: '', ed: -1 }; st.msg = ''; C.render(); return true; }
+    if (a === 'remapaga') {
+      const x = R[+r]; if (!x) return true;
+      const ult = +r === R.length - 1, ant = ult && R.length > 1 ? R[R.length - 2] : null;
+      const custo = !ult ? '' : ant ? ' O Calcular passa a usar o custo da remessa de ' + dm(ant.data) + ' (' + pc(+ant.custoPct || 0) + ').' : ' O Calcular volta ao custo padrão.';
+      root.Pergunta.confirmar('Apagar a remessa de ' + dm(x.data) + '?', rs(+x.enviado || 0) + ' enviados, US$ ' + nf.format(+x.recebidoUsd || 0) + ' recebidos.' + custo, 'Apagar remessa', 'Voltar', true).then((sim) => {
+        if (!sim) return; const m = A.apagarRemessa(D, +r); st.rem = { env: '', rec: '', data: '', ed: -1 }; fim(m || 'Remessa apagada.', !m);
+      });
+      return true;
     }
     return false;
   }
-  const api = { tela, acao, entrada };
+  const api = { tela, acao, entrada, remessas };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.TelaAporte = api;
 })(typeof window !== 'undefined' ? window : globalThis);

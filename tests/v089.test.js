@@ -23,18 +23,18 @@ test('topo do Hoje: Livre, Investido e Caixinhas; saíram Gasto do mês, Consumo
 test('consumo e fim do mês viram uma linha no Por dia (celular e computador)', () => {
   const app = ler('app.js');
   assert.match(corpo(app, 'heroHoje'), /hero-meta">\$\{linhaConsumo\(\)\}/);
-  assert.match(corpo(app, 'cartaoDia'), /kpi-meta">\$\{linhaConsumo\(\)\}/);
+  // v0.95 · no computador o Por dia mostra consumo e fim do mês em colunas (statsDia)
+  assert.match(corpo(app, 'cartaoDia'), /statsDia\(c\)/);
+  assert.match(corpo(app, 'statsDia'), /Fim do mês/);
   assert.match(corpo(app, 'linhaConsumo'), /fim do mês/);
 });
 
-test('Cartões: faixa de atalho que abre a tela Cartões, só no mês atual', () => {
+test('Cartões: a faixa virou a linha Cartões dos atalhos (v0.95), com um ponto por cartão', () => {
   const app = ler('app.js');
-  const f = corpo(app, 'faixaCartoes');
-  assert.match(f, /class="cart-faixa" data-acao="cartoes"/);
-  assert.match(f, /aria-label="Abrir Cartões"/);
-  assert.match(corpo(app, 'telaPainel'), /cartaoProjecao\(\)[\s\S]{0,80}faixaCartoes\(\)/);
-  const css = ler('style.css');
-  assert.match(css, /\.cart-faixa \{[^}]*min-height: 48px/);
+  assert.ok(!/function faixaCartoes/.test(app));
+  const f = corpo(app, 'cartoesHoje');
+  assert.match(f, /class="pt \$\{cls\}"/);
+  assert.match(f, /class="sr"/);
 });
 
 test('Ritmo: as barras de mês e linha da fase saíram; o gráfico fica', () => {

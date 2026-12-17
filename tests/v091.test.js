@@ -30,7 +30,7 @@ test('Hoje traz o cartão Liberdade e os atalhos do mês', () => {
   assert.match(l, /preencha as premissas/);
   const a = corpo(app, 'atalhosMes');
   assert.match(a, /linhasHub\('mes'\)/);
-  assert.match(app, /mes: \[\['', \[\['plano'.*\['caixinhas'.*\['virada'/);
+  assert.match(app, /mes: \[\['', \[\['cartoes'.*\['plano'.*\['caixinhas'.*\['assin'.*\['virada'/);
 });
 
 test('detalhe abre por cima: folha no celular, painel à direita no computador', () => {
