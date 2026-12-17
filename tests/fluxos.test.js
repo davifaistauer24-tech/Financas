@@ -160,7 +160,7 @@ test('nomes: Orçamento do mês, Gastos programados, Depósitos e Divisão da re
   assert.match(cx, /aba\('aportes', 'Depósitos'\)/);
   assert.match(cx, /aba\('planejar', 'Divisão da renda'\)/);
   assert.doesNotMatch(app + cx, /'Plano do mês'|'Gastos planejados'|'Planejar %'|'Plano futuro'/);
-  assert.match(app, /planejar: 'Planejar'/);               // o hub continua Planejar
+  assert.match(app, /planejar: 'painel'/);                // v0.91 · a aba Planejar saiu; o endereço antigo abre o Hoje
 });
 
 // ---------- itens 35 e 41: renda e entradas com tipo ----------
@@ -295,7 +295,7 @@ test('previsão: a tabela "Todos os meses" fica dentro de .rolagem', () => {
 test('novo gasto: fichas de 44px, valor grande e seletor Gasto | Renda; o bloco de data do computador fica igual', () => {
   const css = fs.readFileSync(path.join(__dirname, '..', 'src', 'style.css'), 'utf8');
   assert.match(css, /\.ng \.seg:not\(\.ng-cxq\) \.btn \{[^}]*min-height: 44px/);
-  assert.match(css, /\.ng-valor input \{[^}]*font-size: 30px; font-weight: 800/);
+  assert.match(css, /\.ng-valor input \{[^}]*font-size: 28px; font-weight: 800/);
   assert.match(css, /\.ng-modo button \{[^}]*min-height: 44px/);
   // as regras do bloco −1 / data / +1 / Hoje continuam as mesmas
   assert.match(css, /\.ng-data \{ display: flex; gap: 6px; \}\n\.ng-data input \{ flex: 1; min-width: 0; \}/);
