@@ -1148,16 +1148,43 @@
   // ---------- 22. faixa do mês que filtra a lista (topo do Extrato) ----------
   // Os pedaços da faixa são botões (data-filtro, o mesmo filtro dos chips). Ao trocar, o pedaço escolhido pula e a lista entra deslizando.
   let feUlt = null;
+  // v0.97 · igual ao protótipo: o pedaço tocado cresce empurrando os outros (flexGrow com mola k200 c20)
+  // e a lista se reorganiza deslizando (FLIP de 420 ms): as posições são lidas no toque, antes de a tela redesenhar.
+  let feFlex = null, feTops = null;
   function faixaExtrato(el) {
     if (!uma(el, 'fe')) return;
     const f = el.dataset.f || 'tudo', ant = feUlt; feUlt = f;
-    $$('.ex-barra i[data-filtro]', el).forEach((s) => s.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); s.click(); } }));
-    if (ant === null || ant === f || M().calmo()) return;
+    const pcs = $$('.ex-barra i[data-filtro]', el);
+    pcs.forEach((s) => s.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); s.click(); } }));
+    // grava onde cada lançamento estava antes do clique (fase de captura: roda antes do redesenho)
+    el.addEventListener('click', (e) => {
+      if (!e.target.closest('[data-filtro]')) return;
+      feFlex = {}; pcs.forEach((p) => { feFlex[p.dataset.k] = parseFloat(getComputedStyle(p).flexGrow) || 0; });
+      const lista = el.parentElement && $('.ex-lista', el.parentElement);
+      feTops = {};
+      if (lista) $$('.ex-l[data-gasto]', lista).forEach((l) => { const r = l.getBoundingClientRect(); if (r.bottom > -200 && r.top < innerHeight + 200) feTops[l.dataset.gasto] = r.top; });
+    }, true);
+    const tot = pcs.reduce((a, p) => a + (+p.dataset.fx || 0), 0) || 1;
+    const alvo = (p) => (f === 'tudo' ? +p.dataset.fx || 0 : p.dataset.k === f ? tot * 4 : tot * 0.05);
+    const calmo = M().calmo();
+    pcs.forEach((p) => {
+      const de = feFlex && feFlex[p.dataset.k] !== undefined ? feFlex[p.dataset.k] : alvo(p), para = alvo(p);
+      p.style.flexGrow = de;
+      if (calmo || Math.abs(de - para) < 1e-6) { p.style.flexGrow = para; return; }
+      new (M().Mola)(de, { k: 200, c: 20, eps: tot * 1e-4, on: (x) => { p.style.flexGrow = Math.max(0, x); } }).para(para);
+    });
+    const antesT = feTops; feFlex = null; feTops = null;
+    if (ant === null || ant === f) return;
     M().buzz(5);
-    const on = $('.ex-barra i.on', el);
-    if (on) on.animate([{ transform: 'scaleY(1)' }, { transform: 'scaleY(1.7)' }, { transform: 'scaleY(.9)' }, { transform: 'none' }], { duration: 480, easing: 'cubic-bezier(.3,1.4,.5,1)' });
-    const lista = el.parentElement && $('.ex-lista', el.parentElement);
-    if (lista) $$('.ex-dia', lista).slice(0, 12).forEach((s, i) => s.animate([{ opacity: 0, transform: 'translateY(14px)' }, { opacity: 1, transform: 'none' }], { duration: 360, delay: i * 45, easing: 'cubic-bezier(.2,.8,.2,1)', fill: 'backwards' }));
+    if (calmo || !antesT) return;
+    const lista = el.parentElement && $('.ex-lista', el.parentElement); if (!lista) return;
+    let n = 0;
+    $$('.ex-l[data-gasto]', lista).forEach((l) => {
+      const r = l.getBoundingClientRect(); if (r.top > innerHeight + 100 || r.bottom < -100) return;
+      const t0 = antesT[l.dataset.gasto];
+      if (t0 !== undefined && Math.abs(t0 - r.top) > 0.5) l.animate([{ transform: `translateY(${t0 - r.top}px)` }, { transform: 'none' }], { duration: 420, easing: 'cubic-bezier(.2,.8,.2,1)' });
+      else if (t0 === undefined) l.animate([{ opacity: 0, transform: 'scale(.96)' }, { opacity: 1, transform: 'none' }], { duration: 300, delay: Math.min(n++, 10) * 20, fill: 'backwards' });
+    });
   }
 
   // ---------- 23. bolinhas que flutuam e se empurram (Risco × retorno) ----------
@@ -1247,7 +1274,11 @@
     const V = json(sv, 'j') || [], m0 = sv.dataset.m0 || ''; if (V.length < 3) return;
     const card = sv.parentElement, cap = document.createElement('div'); cap.className = 'mi-sp-cap'; cap.setAttribute('aria-live', 'polite'); sv.after(cap);
     const vb = (sv.getAttribute('viewBox') || '0 0 200 40').split(/\s+/).map(Number), cur = nsEl('line', { class: 'mi-sp-cl', y1: 0, y2: vb[3], 'vector-effect': 'non-scaling-stroke', opacity: 0 }); sv.appendChild(cur);
-    const h = new (M().Mola)(0, { k: 230, c: 22, eps: 0.003, on: (q) => { sv.style.height = (40 + q * 90).toFixed(1) + 'px'; sv.classList.toggle('mi-sp-ab', q > 0.02); } });
+    const h = new (M().Mola)(0, { k: 230, c: 20, eps: 0.002, on: (q) => {
+      // v0.97 · igual ao protótipo: o gráfico vai de 40 a 150 px e o cartão inteiro cresce 3% com sombra
+      sv.style.height = (40 + q * 110).toFixed(1) + 'px'; sv.classList.toggle('mi-sp-ab', q > 0.02);
+      if (card) { card.style.transform = q > 0.001 ? `scale(${(1 + q * 0.03).toFixed(4)})` : ''; card.style.boxShadow = q > 0.001 ? `0 ${(q * 18).toFixed(1)}px ${(q * 40).toFixed(1)}px -18px color-mix(in srgb, var(--txt) ${(q * 50).toFixed(0)}%, transparent)` : ''; card.style.position = q > 0.001 ? 'relative' : ''; card.style.zIndex = q > 0.001 ? '3' : ''; }
+    } });
     const rot = (i) => (i === 0 ? 'hoje' : m0 ? (() => { const m = somaMes(m0, i - 1); return 'fim de ' + MES3[+m.slice(5) - 1] + '/' + m.slice(2, 4); })() : 'mês ' + i);
     const le = (fx) => { const i = clamp(Math.round(fx * (V.length - 1)), 0, V.length - 1), x = i / (V.length - 1) * vb[2]; cur.setAttribute('x1', x); cur.setAttribute('x2', x); cur.setAttribute('opacity', 1);
       const d = i ? V[i] - V[i - 1] : 0; cap.innerHTML = `<b>${rot(i)}</b>: ${brl(V[i])}${i && Math.abs(d) >= 1 ? ` <span class="${d >= 0 ? 'bom' : 'ruim'}">${d >= 0 ? '+' : '−'}${brl(Math.abs(d))}</span>` : ''}`; cap.classList.add('on'); };
@@ -1257,9 +1288,12 @@
     sv.addEventListener('pointerenter', (e) => { if (mouse(e)) { const r = sv.getBoundingClientRect(); abre({ x: e.clientX - r.left, w: r.width }); } });
     sv.addEventListener('pointermove', (e) => { if (mouse(e) && aberto) { const r = sv.getBoundingClientRect(); le((e.clientX - r.left) / (r.width || 1)); } });
     sv.addEventListener('pointerleave', (e) => { if (mouse(e)) fecha(); });
-    M().arrasta(sv, {
-      down: (p, e) => { if (mouse(e)) return false; tm = setTimeout(() => { segurou = Date.now(); abre(p); }, M().calmo() ? 0 : 280); return undefined; },
-      move: (p) => { if (aberto) le(p.x / p.w); else if (Math.abs(p.y - p.h / 2) > 30) clearTimeout(tm); },
+    const alvo = card && card.tagName.toLowerCase() !== 'body' ? card : sv;
+    const naSv = (e) => { const r = sv.getBoundingClientRect(); return { x: clamp(e.clientX - r.left, 0, r.width), w: r.width || 1 }; };
+    let y0 = 0;
+    M().arrasta(alvo, {
+      down: (p, e) => { if (mouse(e)) return false; y0 = p.y; const q = naSv(e); tm = setTimeout(() => { segurou = Date.now(); abre(q); }, M().calmo() ? 0 : 280); return undefined; },
+      move: (p, e) => { if (aberto) { const q = naSv(e); le(q.x / q.w); } else if (Math.abs(p.y - y0) > 12) clearTimeout(tm); },
       up: () => { clearTimeout(tm); if (aberto) fecha(); }
     });
     // segurar não abre o cartão ao soltar

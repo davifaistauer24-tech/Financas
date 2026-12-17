@@ -2658,3 +2658,11 @@ svg:not(.mi-rx-on) .mi-rx { display: none; }
 .ct-item .selo { display: inline-block; margin-right: 8px; padding: 1px 4px; border: 2px solid var(--bom); border-radius: var(--r-s); color: var(--bom); font-size: 12px; font-weight: 800; letter-spacing: .1em; line-height: 1.2; transform: rotate(-14deg); vertical-align: 1px; }
 .ct-item .mi-po { width: 7px; height: 7px; background: var(--bom); z-index: 4; }
 @media (max-width: 640px) { .ct-item .selo { margin-right: 4px; } }
+
+/* ===== v0.97 · faixa do Extrato igual ao protótipo: pedaços altos com nome, o tocado cresce ===== */
+.ex-barra { height: 40px; gap: 3px; border-radius: var(--r-m); overflow: hidden; }
+.ex-barra i { display: grid; place-items: center; min-width: 4px; border-radius: var(--r-m); overflow: hidden; padding: 0 4px; font-style: normal; font-size: 12px; font-weight: 800; }
+.ex-barra i span { display: block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ex-barra.tem-on i:not(.on) { opacity: 1; }
+.ex-barra i.on { box-shadow: inset 0 0 0 2px color-mix(in srgb, #fff 60%, transparent); }
+.ex-barra i[data-filtro]:active { filter: brightness(.95); }
