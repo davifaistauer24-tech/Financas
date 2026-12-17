@@ -2801,7 +2801,7 @@ button[data-ic="ajuste"] .ic { width: 18px; height: 18px; }
 <dialog id="dlg"></dialog>
 <script>
 window.addEventListener('DOMContentLoaded', function () {
-window.VERSAO_APP = 'v0.97 · 17/12 06:54';
+window.VERSAO_APP = 'v0.97 · 17/12 06:55';
 // Ferramentas comuns dos gráficos do app: curva suave, linha vertical que segue o mouse/dedo com os valores,
 // dica flutuante (data-tip) e animações de entrada. Sem dependência do resto do app.
 (function (root) {
@@ -11065,7 +11065,7 @@ function mexe(el, n) { if (calmo() || !el || !el.animate) return; el.animate(MEX
     [/^ritmo|^projec|^previsao/, 'futuro'], [/gasto por grupo|^por grupo|^grupos|natureza|estratific|para onde vai/, 'camadas'],
     [/orcamento|tamanho dos gastos|^por dia|^por semana/, 'barras'], [/^parcela/, 'parcela'], [/^assinatura/, 'assin'],
     [/^caixinha|^deposito|divisao da renda/, 'caixinha'], [/^cart(oes|ao)|fatura/, 'cartao'], [/conta corrente|^patrimon|^saldo/, 'banco'],
-    [/^fluxo/, 'fluxo'], [/calor/, 'calor'], [/liberdade|^meta|^marcos/, 'meta'], [/carteira|aporte|investid|rebalanc/, 'invest'],
+    [/^fluxo/, 'fluxo'], [/calor/, 'calor'], [/liberdade|^meta|^marcos/, 'meta'], [/carteira|aporte|^invest|rebalanc/, 'invest'], [/^essencial/, 'casa'], [/^escolha/, 'coracao'],
     [/^risco/, 'escudo'], [/^saude/, 'saude'], [/custo de vida/, 'casa'], [/^pessoas|conjunta|dividir/, 'pessoas'],
     [/^previsto|^plano|virada|dias a frente|programad|proximos/, 'calendario'], [/^desejo/, 'coracao'], [/pendenc|lembrete|^avis/, 'sino'],
     [/monte carlo|cenario/, 'pontos'], [/historico|conferencia/, 'pendente'], [/^livre|pode gastar|sobra/, 'dinheiro'],
@@ -11088,7 +11088,7 @@ function mexe(el, n) { if (calmo() || !el || !el.animate) return; el.animate(MEX
   function enfeita(base) {
     if (typeof document === 'undefined' || !ISv() || !base || !base.querySelectorAll) return;
     // títulos de cartões e de números
-    base.querySelectorAll('.painel h2, .painel h3, dialog h2, dialog h3, .folha h2, .folha h3, .cx-gb h3, .kpi .rot, .td-rot > span, .sh-m > small').forEach((el) => {
+    base.querySelectorAll('.painel h2, .painel h3, dialog h2, dialog h3, .folha h2, .folha h3, .cx-gb h3, .kpi .rot, .td-rot > span, .sh-m > small, .ost > span, .ol-t > span:first-child').forEach((el) => {
       if (el._ttIc || el.closest('.no-ic, .ex-l, .ct-item')) return; poeIc(el, tituloIc(textoProprio(el)));
     });
     // abas dos gráficos (Grupos, Fluxo, Calor…)
