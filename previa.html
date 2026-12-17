@@ -2447,9 +2447,10 @@ html[data-grupo=escuro] .folha-veu { background: rgba(0, 0, 0, .55); }
 @media (min-width: 1000px) {
   .hoje-grade { display: grid; gap: var(--vao); margin: 0 0 var(--vao); }
   .hoje-grade .kpi-dia, .hoje-grade .kpis-topo, .hoje-grade .cart-faixa, .hoje-grade .hoje-atalhos, .hoje-grade .g-ritmo { margin: 0; }
-  .hoje-grade .kpis-topo { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  /* de 1000 a 1299 px: Por dia | 2 × 2 em cima; faixa dos cartões, atalhos e Ritmo na largura toda */
-  .hoje-grade { grid-template-columns: minmax(0, 1fr) minmax(0, 1.35fr); grid-template-areas: "dia kp" "cf cf" "at at" "rit rit"; }
+  .hoje-grade .kpis-topo { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  /* de 1000 a 1299 px não cabem duas colunas boas: Por dia na largura toda, os quatro números numa linha,
+     a faixa dos cartões, os atalhos e o Ritmo (o Por dia ao lado do 2 × 2 ficava com um buraco no meio) */
+  .hoje-grade { grid-template-columns: minmax(0, 1fr); grid-template-areas: "dia" "kp" "cf" "at" "rit"; }
   .hg-esq, .hg-dir { display: contents; }
   .hoje-grade .kpi-dia { grid-area: dia; }
   .hoje-grade .kpis-topo { grid-area: kp; }
@@ -2462,6 +2463,7 @@ html[data-grupo=escuro] .folha-veu { background: rgba(0, 0, 0, .55); }
      à direita os quatro números, a faixa dos cartões e os atalhos um embaixo do outro */
   .hoje-grade { grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); grid-template-areas: none; align-items: stretch; }
   .hg-esq, .hg-dir { display: flex; flex-direction: column; gap: var(--vao); min-width: 0; }
+  .hoje-grade .kpis-topo { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .hoje-grade .kpi-dia, .hoje-grade .kpis-topo, .hoje-grade .cart-faixa, .hoje-grade .hoje-atalhos, .hoje-grade .g-ritmo { grid-area: auto; }
   .hoje-grade .g-ritmo { flex: 1; display: flex; flex-direction: column; }
   .hoje-grade .g-ritmo > .painel { flex: 1; }
@@ -2479,7 +2481,7 @@ html[data-grupo=escuro] .folha-veu { background: rgba(0, 0, 0, .55); }
 <dialog id="dlg"></dialog>
 <script>
 window.addEventListener('DOMContentLoaded', function () {
-window.VERSAO_APP = 'v0.92 · 17/12 02:18';
+window.VERSAO_APP = 'v0.92 · 17/12 02:19';
 // Ferramentas comuns dos gráficos do app: curva suave, linha vertical que segue o mouse/dedo com os valores,
 // dica flutuante (data-tip) e animações de entrada. Sem dependência do resto do app.
 (function (root) {
