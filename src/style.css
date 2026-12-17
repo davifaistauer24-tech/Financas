@@ -2653,3 +2653,8 @@ svg:not(.mi-rx-on) .mi-rx { display: none; }
 .dv-f { text-align: right; font-weight: 700; font-variant-numeric: tabular-nums; }
 .dv-f.bo { color: var(--bom); } .dv-f.ru { color: var(--ruim); } .dv-f.ok { color: var(--sub); font-weight: 500; }
 @media (prefers-reduced-motion: reduce) { .dv-b b::after { transition: none; } }
+
+/* ===== v0.97 · selo PAGA carimbado (igual ao protótipo) ===== */
+.ct-item .selo { display: inline-block; margin-right: 8px; padding: 1px 4px; border: 2px solid var(--bom); border-radius: var(--r-s); color: var(--bom); font-size: 12px; font-weight: 800; letter-spacing: .1em; line-height: 1.2; transform: rotate(-14deg); vertical-align: 1px; }
+.ct-item .mi-po { width: 7px; height: 7px; background: var(--bom); z-index: 4; }
+@media (max-width: 640px) { .ct-item .selo { margin-right: 4px; } }

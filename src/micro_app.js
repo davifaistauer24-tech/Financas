@@ -1302,17 +1302,26 @@
     const its = $$('.ct-item[data-ct]', raiz); if (!its.length) { ctUlt = null; return; }
     const agora = new Set(its.filter((x) => x.classList.contains('sel')).map((x) => x.dataset.ct));
     const ant = ctUlt; ctUlt = agora; if (!ant) return;
+    // v0.97 · igual ao protótipo: o selo PAGA desce girado (2,4× → 0,92 → 1 em 360 ms), a linha afunda 3 px e sobe poeira (14 grãos)
+    let n = 0;
     its.forEach((x) => {
       if (!x.classList.contains('sel') || ant.has(x.dataset.ct) || x._miSelo) return; x._miSelo = true;
-      const ck = $('.ck', x); if (!ck) return;
-      M().buzz([24]);
+      const s = $('.selo', x) || $('.ck', x); if (!s) return;
+      const atraso = Math.min(n++, 12) * 40;
+      if (n === 1) M().buzz([30]);
       if (M().calmo()) return;
-      ck.animate([{ transform: 'rotate(-14deg) scale(2.3)', opacity: 0 }, { transform: 'rotate(-14deg) scale(.9)', opacity: 1, offset: 0.7 }, { transform: 'none', opacity: 1 }], { duration: 340, easing: 'cubic-bezier(.5,0,.8,.4)' });
+      s.animate([{ transform: 'rotate(-14deg) scale(2.4)', opacity: 0 }, { transform: 'rotate(-14deg) scale(.92)', opacity: 1, offset: 0.7 }, { transform: 'rotate(-14deg) scale(1)', opacity: 1 }], { duration: 360, delay: atraso, easing: 'cubic-bezier(.5,0,.8,.4)', fill: 'backwards' });
       setTimeout(() => {
-        x.animate([{ transform: 'none' }, { transform: 'translateY(2px)' }, { transform: 'none' }], { duration: 160 });
-        for (let k = 0; k < 10; k++) { const d = document.createElement('i'); d.className = 'mi-po'; ck.appendChild(d); const a = Math.random() * 6.28, v = 14 + Math.random() * 18;
-          d.animate([{ transform: 'translate(-50%,-50%) scale(1)', opacity: 0.7 }, { transform: `translate(calc(-50% + ${(Math.cos(a) * v).toFixed(1)}px),calc(-50% + ${(Math.sin(a) * v * 0.6).toFixed(1)}px)) scale(.3)`, opacity: 0 }], { duration: 420 + Math.random() * 260, easing: 'cubic-bezier(.2,.8,.2,1)' }).onfinish = () => d.remove(); }
-      }, 230);
+        x.animate([{ transform: 'none' }, { transform: 'translateY(3px)' }, { transform: 'none' }], { duration: 180 });
+        if (getComputedStyle(x).position === 'static') x.style.position = 'relative';
+        const sr = s.getBoundingClientRect(), pr = x.getBoundingClientRect(), cx = sr.left - pr.left + sr.width / 2, cy = sr.top - pr.top + sr.height / 2;
+        for (let k = 0; k < 14; k++) {
+          const d = document.createElement('i'); d.className = 'mi-po'; d.style.left = cx + 'px'; d.style.top = cy + 'px'; x.appendChild(d);
+          const a = Math.random() * 6.28, v = 30 + Math.random() * 40;
+          const an = d.animate([{ transform: 'translate(-50%,-50%) scale(1)', opacity: 0.7 }, { transform: `translate(calc(-50% + ${(Math.cos(a) * v).toFixed(1)}px),calc(-50% + ${(Math.sin(a) * v * 0.6).toFixed(1)}px)) scale(.3)`, opacity: 0 }], { duration: 500 + Math.random() * 300, easing: 'cubic-bezier(.2,.7,.3,1)' });
+          an.onfinish = () => { if (d.parentNode) d.parentNode.removeChild(d); };
+        }
+      }, atraso + 250);
     });
   }
 

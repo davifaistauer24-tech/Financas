@@ -1502,7 +1502,7 @@
         h += `<div class="ct-mes${m < mh && abertos.length ? ' atrasado' : ''}"><span>${t}</span>${bt}</div>`;
       }
       const sel = !!E.ct.sel[x.id], parcialTxt = Math.abs(x.pago) >= 0.005 && !Cartoes.quitada(x) && !sel ? 'falta ' + brl2(Cartoes.aberto(x)) + ' de ' + nf2.format(x.valor) : brl2(x.valor);
-      h += `<div class="ct-item${sel ? ' sel' : ''}${Cartoes.cobrada(S, x) ? '' : ' futura'}" data-ct="${esc(x.id)}"><span class="ck">${sel ? '✓' : Math.abs(x.pago) >= 0.005 && !Cartoes.quitada(x) ? '–' : ''}</span><span class="dt">${x.data.slice(8, 10)}/${x.data.slice(5, 7)}</span><span class="ds">${esc(x.desc)}${x.tag ? `<small>${esc(x.tag)}</small>` : ''}</span><span class="vl">${parcialTxt}</span>`;
+      h += `<div class="ct-item${sel ? ' sel' : ''}${Cartoes.cobrada(S, x) ? '' : ' futura'}" data-ct="${esc(x.id)}"><span class="ck">${sel ? '✓' : Math.abs(x.pago) >= 0.005 && !Cartoes.quitada(x) ? '–' : ''}</span><span class="dt">${x.data.slice(8, 10)}/${x.data.slice(5, 7)}</span><span class="ds">${esc(x.desc)}${x.tag ? `<small>${esc(x.tag)}</small>` : ''}</span><span class="vl">${sel ? '<span class="selo" aria-hidden="true">PAGA</span>' : ''}${parcialTxt}</span>`;
       if (Cartoes.temDiferenca(x)) h += `<div class="ct-dif">Valor mudou depois de pago: pago ${brl2(x.snap)} · agora ${brl2(x.valor)} <button class="btn peq" data-ctdif="+" data-id="${esc(x.id)}">Atualizar valor</button><button class="btn peq" data-ctdif="-" data-id="${esc(x.id)}">Voltar ao valor pago</button></div>`;
       h += '</div>';
     });

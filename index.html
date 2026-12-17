@@ -2659,15 +2659,20 @@ svg:not(.mi-rx-on) .mi-rx { display: none; }
 .dv-b b::after { content: ''; position: absolute; left: 11px; top: 0; bottom: 0; width: 6px; border-radius: 3px; background: var(--card); box-shadow: 0 1px 5px color-mix(in srgb, var(--txt) 45%, transparent); transition: transform .15s; }
 .dv-b b.ag::after, .dv-b b:focus-visible::after { transform: scaleX(1.5) scaleY(1.06); }
 .dv-l { display: grid; gap: 4px; margin-top: 16px; font-size: var(--fs-s); }
-.dv-r { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(96px, auto); align-items: center; gap: 8px; padding: 4px 0; border-top: 1px solid var(--fio); }
+.dv-r { display: grid; grid-template-columns: minmax(0, 1fr) 92px 128px; align-items: center; gap: 8px; padding: 4px 0; border-top: 1px solid var(--fio); }
 .dv-r:first-child { border-top: 0; }
 .dv-n { display: flex; align-items: center; gap: 8px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .dv-n i { flex: none; width: 10px; height: 10px; border-radius: 3px; }
 .dv-in { display: inline-flex; align-items: center; gap: 4px; color: var(--sub); }
-.dv-in input { width: 64px; text-align: right; font-variant-numeric: tabular-nums; }
+.dv-in input { width: 64px; min-width: 0; padding-left: 8px; padding-right: 8px; box-sizing: border-box; text-align: right; font-variant-numeric: tabular-nums; }
 .dv-f { text-align: right; font-weight: 700; font-variant-numeric: tabular-nums; }
 .dv-f.bo { color: var(--bom); } .dv-f.ru { color: var(--ruim); } .dv-f.ok { color: var(--sub); font-weight: 500; }
 @media (prefers-reduced-motion: reduce) { .dv-b b::after { transition: none; } }
+
+/* ===== v0.97 · selo PAGA carimbado (igual ao protótipo) ===== */
+.ct-item .selo { display: inline-block; margin-right: 8px; padding: 1px 4px; border: 2px solid var(--bom); border-radius: var(--r-s); color: var(--bom); font-size: 12px; font-weight: 800; letter-spacing: .1em; line-height: 1.2; transform: rotate(-14deg); vertical-align: 1px; }
+.ct-item .mi-po { width: 7px; height: 7px; background: var(--bom); z-index: 4; }
+@media (max-width: 640px) { .ct-item .selo { margin-right: 4px; } }
 </style>
 <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js" defer></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js" defer></script>
@@ -2679,7 +2684,7 @@ svg:not(.mi-rx-on) .mi-rx { display: none; }
 <dialog id="dlg"></dialog>
 <script>
 window.addEventListener('DOMContentLoaded', function () {
-window.VERSAO_APP = 'v0.97 · 17/12 06:33';
+window.VERSAO_APP = 'v0.97 · 17/12 06:34';
 // Ferramentas comuns dos gráficos do app: curva suave, linha vertical que segue o mouse/dedo com os valores,
 // dica flutuante (data-tip) e animações de entrada. Sem dependência do resto do app.
 (function (root) {
@@ -10554,17 +10559,26 @@ function mexe(el, n) { if (calmo() || !el || !el.animate) return; el.animate(MEX
     const its = $$('.ct-item[data-ct]', raiz); if (!its.length) { ctUlt = null; return; }
     const agora = new Set(its.filter((x) => x.classList.contains('sel')).map((x) => x.dataset.ct));
     const ant = ctUlt; ctUlt = agora; if (!ant) return;
+    // v0.97 · igual ao protótipo: o selo PAGA desce girado (2,4× → 0,92 → 1 em 360 ms), a linha afunda 3 px e sobe poeira (14 grãos)
+    let n = 0;
     its.forEach((x) => {
       if (!x.classList.contains('sel') || ant.has(x.dataset.ct) || x._miSelo) return; x._miSelo = true;
-      const ck = $('.ck', x); if (!ck) return;
-      M().buzz([24]);
+      const s = $('.selo', x) || $('.ck', x); if (!s) return;
+      const atraso = Math.min(n++, 12) * 40;
+      if (n === 1) M().buzz([30]);
       if (M().calmo()) return;
-      ck.animate([{ transform: 'rotate(-14deg) scale(2.3)', opacity: 0 }, { transform: 'rotate(-14deg) scale(.9)', opacity: 1, offset: 0.7 }, { transform: 'none', opacity: 1 }], { duration: 340, easing: 'cubic-bezier(.5,0,.8,.4)' });
+      s.animate([{ transform: 'rotate(-14deg) scale(2.4)', opacity: 0 }, { transform: 'rotate(-14deg) scale(.92)', opacity: 1, offset: 0.7 }, { transform: 'rotate(-14deg) scale(1)', opacity: 1 }], { duration: 360, delay: atraso, easing: 'cubic-bezier(.5,0,.8,.4)', fill: 'backwards' });
       setTimeout(() => {
-        x.animate([{ transform: 'none' }, { transform: 'translateY(2px)' }, { transform: 'none' }], { duration: 160 });
-        for (let k = 0; k < 10; k++) { const d = document.createElement('i'); d.className = 'mi-po'; ck.appendChild(d); const a = Math.random() * 6.28, v = 14 + Math.random() * 18;
-          d.animate([{ transform: 'translate(-50%,-50%) scale(1)', opacity: 0.7 }, { transform: `translate(calc(-50% + ${(Math.cos(a) * v).toFixed(1)}px),calc(-50% + ${(Math.sin(a) * v * 0.6).toFixed(1)}px)) scale(.3)`, opacity: 0 }], { duration: 420 + Math.random() * 260, easing: 'cubic-bezier(.2,.8,.2,1)' }).onfinish = () => d.remove(); }
-      }, 230);
+        x.animate([{ transform: 'none' }, { transform: 'translateY(3px)' }, { transform: 'none' }], { duration: 180 });
+        if (getComputedStyle(x).position === 'static') x.style.position = 'relative';
+        const sr = s.getBoundingClientRect(), pr = x.getBoundingClientRect(), cx = sr.left - pr.left + sr.width / 2, cy = sr.top - pr.top + sr.height / 2;
+        for (let k = 0; k < 14; k++) {
+          const d = document.createElement('i'); d.className = 'mi-po'; d.style.left = cx + 'px'; d.style.top = cy + 'px'; x.appendChild(d);
+          const a = Math.random() * 6.28, v = 30 + Math.random() * 40;
+          const an = d.animate([{ transform: 'translate(-50%,-50%) scale(1)', opacity: 0.7 }, { transform: `translate(calc(-50% + ${(Math.cos(a) * v).toFixed(1)}px),calc(-50% + ${(Math.sin(a) * v * 0.6).toFixed(1)}px)) scale(.3)`, opacity: 0 }], { duration: 500 + Math.random() * 300, easing: 'cubic-bezier(.2,.7,.3,1)' });
+          an.onfinish = () => { if (d.parentNode) d.parentNode.removeChild(d); };
+        }
+      }, atraso + 250);
     });
   }
 
@@ -19628,7 +19642,7 @@ function mexe(el, n) { if (calmo() || !el || !el.animate) return; el.animate(MEX
         h += `<div class="ct-mes${m < mh && abertos.length ? ' atrasado' : ''}"><span>${t}</span>${bt}</div>`;
       }
       const sel = !!E.ct.sel[x.id], parcialTxt = Math.abs(x.pago) >= 0.005 && !Cartoes.quitada(x) && !sel ? 'falta ' + brl2(Cartoes.aberto(x)) + ' de ' + nf2.format(x.valor) : brl2(x.valor);
-      h += `<div class="ct-item${sel ? ' sel' : ''}${Cartoes.cobrada(S, x) ? '' : ' futura'}" data-ct="${esc(x.id)}"><span class="ck">${sel ? '✓' : Math.abs(x.pago) >= 0.005 && !Cartoes.quitada(x) ? '–' : ''}</span><span class="dt">${x.data.slice(8, 10)}/${x.data.slice(5, 7)}</span><span class="ds">${esc(x.desc)}${x.tag ? `<small>${esc(x.tag)}</small>` : ''}</span><span class="vl">${parcialTxt}</span>`;
+      h += `<div class="ct-item${sel ? ' sel' : ''}${Cartoes.cobrada(S, x) ? '' : ' futura'}" data-ct="${esc(x.id)}"><span class="ck">${sel ? '✓' : Math.abs(x.pago) >= 0.005 && !Cartoes.quitada(x) ? '–' : ''}</span><span class="dt">${x.data.slice(8, 10)}/${x.data.slice(5, 7)}</span><span class="ds">${esc(x.desc)}${x.tag ? `<small>${esc(x.tag)}</small>` : ''}</span><span class="vl">${sel ? '<span class="selo" aria-hidden="true">PAGA</span>' : ''}${parcialTxt}</span>`;
       if (Cartoes.temDiferenca(x)) h += `<div class="ct-dif">Valor mudou depois de pago: pago ${brl2(x.snap)} · agora ${brl2(x.valor)} <button class="btn peq" data-ctdif="+" data-id="${esc(x.id)}">Atualizar valor</button><button class="btn peq" data-ctdif="-" data-id="${esc(x.id)}">Voltar ao valor pago</button></div>`;
       h += '</div>';
     });
