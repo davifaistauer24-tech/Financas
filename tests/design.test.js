@@ -181,10 +181,10 @@ test('Ritmo: rótulos do eixo em "mil" nunca se repetem (passo de 200 virava "1k
   assert.match(app, /Graf\.rotuloK\(v, passo\)/);
 });
 
-test('Consumo: rótulo da chance cabe no cartão', () => {
+test('Consumo: o cartão saiu do Hoje (v0.89) e não volta o rótulo antigo', () => {
   const app = fs.readFileSync(path.join(__dirname, '..', 'src', 'app.js'), 'utf8');
   assert.ok(!/chance de passar da meta/.test(app));
-  assert.match(app, /'chance de estourar'/);
+  assert.ok(!/'chance de estourar'/.test(app));
 });
 
 test('Previsão: eixo de "como a previsão foi mudando" segue os dados e mostra a meta', () => {
@@ -283,7 +283,7 @@ test('toque: alvos de 40px no celular e gráficos do Hoje numa linha que rola', 
   const g = cel.find((r) => r.sel === '.seg-dir.seg-graf');
   assert.ok(g && /flex-wrap: nowrap/.test(g.decl) && /overflow-x: auto/.test(g.decl));
   const app = fs.readFileSync(path.join(__dirname, '..', 'src', 'app.js'), 'utf8');
-  assert.equal((app.match(/const GRAF = \[[\s\S]*?\];/) || [''])[0].match(/\['/g).length, 11, 'os 11 gráficos continuam');
+  assert.equal((app.match(/const GRAF = \[[\s\S]*?\];/) || [''])[0].match(/\['/g).length, 8, 'os 8 gráficos do Hoje (v0.89)');
 });
 test('dicas que só informam usam data-tip (aparecem também no toque)', () => {
   const ler = (f) => fs.readFileSync(path.join(__dirname, '..', 'src', f), 'utf8');
