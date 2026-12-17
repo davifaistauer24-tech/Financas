@@ -2568,8 +2568,8 @@ dialog.qd-ver { border: 0; }
 /* v0.95 · parcelas antecipadas no mesmo mês: o quadrado mostra a pilha (as de trás aparecem por cima, deslocadas) */
 .pc-p.pilha { box-shadow: 3px -3px 0 -1px color-mix(in srgb, var(--acento) 55%, var(--card)), 0 2px 6px -1px color-mix(in srgb, var(--acento) 55%, transparent); }
 .pc-p.pilha.p3 { box-shadow: 3px -3px 0 -1px color-mix(in srgb, var(--acento) 55%, var(--card)), 6px -6px 0 -2px color-mix(in srgb, var(--acento) 30%, var(--card)), 0 2px 6px -1px color-mix(in srgb, var(--acento) 55%, transparent); }
-.pc-p.ult.pilha { box-shadow: 3px -3px 0 -1px color-mix(in srgb, var(--bom) 55%, var(--card)), 0 0 0 4px color-mix(in srgb, var(--bom) 25%, transparent); }
-.pc-p.ult.pilha.p3 { box-shadow: 3px -3px 0 -1px color-mix(in srgb, var(--bom) 55%, var(--card)), 6px -6px 0 -2px color-mix(in srgb, var(--bom) 30%, var(--card)), 0 0 0 4px color-mix(in srgb, var(--bom) 25%, transparent); }
+.pc-p.ult.pilha { box-shadow: 3px -3px 0 -1px color-mix(in srgb, var(--bom) 55%, var(--card)), 0 2px 6px -1px color-mix(in srgb, var(--bom) 55%, transparent); }
+.pc-p.ult.pilha.p3 { box-shadow: 3px -3px 0 -1px color-mix(in srgb, var(--bom) 55%, var(--card)), 6px -6px 0 -2px color-mix(in srgb, var(--bom) 30%, var(--card)), 0 2px 6px -1px color-mix(in srgb, var(--bom) 55%, transparent); }
 </style>
 <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js" defer></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js" defer></script>
@@ -2581,7 +2581,7 @@ dialog.qd-ver { border: 0; }
 <dialog id="dlg"></dialog>
 <script>
 window.addEventListener('DOMContentLoaded', function () {
-window.VERSAO_APP = 'v0.95 · 17/12 05:39';
+window.VERSAO_APP = 'v0.95 · 17/12 05:40';
 // Ferramentas comuns dos gráficos do app: curva suave, linha vertical que segue o mouse/dedo com os valores,
 // dica flutuante (data-tip) e animações de entrada. Sem dependência do resto do app.
 (function (root) {
