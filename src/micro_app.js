@@ -80,6 +80,45 @@
     M().anima((dt) => { t += dt; const k = Math.min(t, dur); moeda.style.transform = `translate(${x0 + vx * k - 14}px,${y0 + vy * k + 0.5 * gv * k * k - 14}px) rotate(${k * 720}deg) scaleX(${Math.cos(k * 18)})`; if (t >= dur) { moeda.remove(); fim(); return true; } return false; });
   }
 
+  // ---------- 2b. v0.87 · depósito do mês marcado como feito: a moeda sai do ✓, cai no ícone da caixinha e o selo FEITO carimba o cartão ----------
+  function moedaAporte(raiz, E) {
+    const q = E.microAp; if (!q) return;
+    if (Date.now() - q.t > 3000) { E.microAp = null; return; }
+    const card = $$('.ap-c[data-apk]', raiz).find((x) => x.dataset.apk === q.k); if (!card) return;
+    E.microAp = null;
+    const bt = $('.ap-ok', card), ic = $('.ap-ic', card), vl = $('.ap-vl', card); if (!bt || !ic) return;
+    M().buzz(10);
+    if (M().calmo()) return;
+    if (getComputedStyle(card).position === 'static') card.style.position = 'relative';
+    const P = card.getBoundingClientRect(), B = bt.getBoundingClientRect(), I = ic.getBoundingClientRect();
+    const carimba = () => {
+      const selo = document.createElement('i'); selo.className = 'mi-selo'; selo.setAttribute('aria-hidden', 'true'); selo.textContent = 'FEITO';
+      card.appendChild(selo);
+      const V = (vl || bt).getBoundingClientRect(), R = card.getBoundingClientRect();
+      const cx = V.left - R.left + V.width / 2, cy = V.top - R.top + V.height / 2;
+      selo.style.left = cx + 'px'; selo.style.top = cy + 'px';
+      selo.animate([{ transform: 'translate(-50%,-50%) rotate(-14deg) scale(2.3)', opacity: 0 }, { transform: 'translate(-50%,-50%) rotate(-14deg) scale(.9)', opacity: 1, offset: 0.7 }, { transform: 'translate(-50%,-50%) rotate(-14deg) scale(1)', opacity: 1 }], { duration: 340, easing: 'cubic-bezier(.5,0,.8,.4)', fill: 'forwards' });
+      setTimeout(() => {
+        M().buzz([24]);
+        card.animate([{ transform: 'none' }, { transform: 'translateY(2px)' }, { transform: 'none' }], { duration: 160 });
+        for (let k = 0; k < 10; k++) { const d = document.createElement('i'); d.className = 'mi-po'; d.style.left = cx + 'px'; d.style.top = cy + 'px'; card.appendChild(d); const a = Math.random() * 6.28, v = 18 + Math.random() * 22;
+          d.animate([{ transform: 'translate(-50%,-50%) scale(1)', opacity: 0.7 }, { transform: `translate(calc(-50% + ${(Math.cos(a) * v).toFixed(1)}px),calc(-50% + ${(Math.sin(a) * v * 0.6).toFixed(1)}px)) scale(.3)`, opacity: 0 }], { duration: 420 + Math.random() * 260, easing: 'cubic-bezier(.2,.8,.2,1)' }).onfinish = () => d.remove(); }
+      }, 230);
+      // o selo fica um instante e some (o cartão já fica verde com o ✓)
+      setTimeout(() => { if (!selo.isConnected) return; const f = selo.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 500, fill: 'forwards' }); f.onfinish = () => selo.remove(); }, 1500);
+    };
+    const moeda = document.createElement('i'); moeda.className = 'mi-moeda'; moeda.setAttribute('aria-hidden', 'true'); moeda.textContent = 'R$'; card.appendChild(moeda);
+    const x0 = B.left - P.left + B.width / 2, y0 = B.top - P.top + B.height / 2, x1 = I.left - P.left + I.width / 2, y1 = I.top - P.top + I.height / 2;
+    // arco: sobe acima do cartão e cai no ícone
+    const dur = 0.7, gv = 1600, vx = (x1 - x0) / dur, vy = (y1 - y0 - 0.5 * gv * dur * dur) / dur; let t = 0;
+    M().anima((dt) => {
+      t += dt; const k = Math.min(t, dur);
+      moeda.style.transform = `translate(${x0 + vx * k - 14}px,${y0 + vy * k + 0.5 * gv * k * k - 14}px) rotate(${k * 720}deg) scaleX(${Math.cos(k * 18)})`;
+      if (t >= dur) { moeda.remove(); ic.classList.remove('pulo'); void ic.offsetWidth; ic.classList.add('pulo'); M().buzz(8); carimba(); return true; }
+      return false;
+    });
+  }
+
   // ---------- 3. assinatura que vira o cartão ----------
   function assinatura(el, C) {
     if (!uma(el, 'as')) return;
@@ -1189,7 +1228,7 @@
     $$('[data-mi="bl"]', raiz).forEach(bolinhasFaixas);
     $$('.cal7', raiz).forEach(calendarioVira);
     $$('.cl-abaixo', raiz).forEach(folhaDia);
-    if (E) moedaCx(raiz, E);
+    if (E) { moedaCx(raiz, E); moedaAporte(raiz, E); }
     // v0.81
     $$('.gp-lista[data-mi="gs"]', raiz).forEach((el) => gruposDesliza(el, C));
     $$('.ex-lista', raiz).forEach((el) => extratoDesliza(el, C));
