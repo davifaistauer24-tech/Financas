@@ -181,3 +181,10 @@ test('v0.95 · confirmação de sucesso usa .msg.ok com ✓, erro continua aviso
   assert.match(app, /E\.ct\.msg === E\.ct\.msgOk \? ' ok' : ''/);
   assert.match(css, /\.msg\.ok::before \{[^}]*var\(--bom\)/);
 });
+
+test('v0.96 · cartão Caixinhas mostra quanto pode gastar com segurança (P25), com a regra da planilha', () => {
+  const app = require('fs').readFileSync(require('path').join(__dirname, '..', 'src', 'app.js'), 'utf8');
+  assert.match(app, /const pode = P\.faltaP50 < 1 && !P\.piorMes && P\.podeP25 >= 1;/);
+  assert.match(app, /\['pode gastar', brl\(P\.podeP25\), 'bom'\]/);
+  assert.match(app, /3 de cada 4 cenários/);
+});
