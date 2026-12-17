@@ -30,7 +30,7 @@
         const taxa = Mo.taxaRitmo(dados, res, k);
         const pr = Mo.projetarFimDoMes(consumo, taxa, R.mesMin, regua, k, -1, true);
         if (pr) {
-          l.proj = Mo.r2(pr.proj[pr.proj.length - 1]); l.freio = !!pr.freio; if (!fechado && d === ate) traj = pr.proj.slice();
+          l.proj = Mo.r2(pr.proj[pr.proj.length - 1]); if (!fechado) l.tr = pr.proj; l.freio = !!pr.freio; if (!fechado && d === ate) traj = pr.proj.slice();
           if (fechado) { const x = fm && fm.dias[d]; if (x) { l.modelo = Mo.r2(x.p); l.p10 = Mo.r2(x.p10); l.p90 = Mo.r2(x.p90); l.venc = x.venc; } }
           else if (ac > 0) {
             const m = Mo.modeloRitmoPrever(dados, consumo, k, d, pr.proj[pr.proj.length - 1]);

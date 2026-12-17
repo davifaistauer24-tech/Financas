@@ -54,15 +54,29 @@
     const grupo = it.grupo && (tp === 'consumo' || tp === 'pagocx' || tp === 'parcela') ? `<span class="ex-pl gr">${esc(it.grupo)}</span>` : '';
     const forma = g.forma || 'Dinheiro';
     const cxNome = tp === 'pagocx' ? root.Motor.caixinhaQuePagou(g) : '';
-    const sub = [forma, cxNome ? 'caixinha ' + cxNome : '', obsLimpa(g.obs)].filter(Boolean).join(' · ');
+    // v0.97 · forma de pagamento e categoria viram ícone (o texto só fica onde o ícone não diz tudo)
+    const IS = root.IconesSvg;
+    const fk = IS ? IS.porNome(forma, 'dinheiro') : '';
+    // PIX, dinheiro, assinatura e investimento: só o ícone; cartão: ícone + nome do cartão; o resto (ex.: caixinha) leva o nome
+    const soIc = { pix: 1, dinheiro: 1, assin: 1, invest: 1 };
+    const fNome = /^cart[aã]o\s+/i.test(forma) ? forma.replace(/^cart[aã]o\s+/i, '') : soIc[fk] ? '' : forma;
+    const fIc = IS ? `<span class="ex-fm" data-tip="${esc(forma)}" aria-label="${esc(forma)}">${IS.svg(IS.IC[fk] ? fk : 'dinheiro', 'ic')}${fNome ? esc(fNome) : ''}</span>` : '';
+    const subTxt = [IS ? '' : forma, cxNome ? 'caixinha ' + cxNome : '', obsLimpa(g.obs)].filter(Boolean).join(' · ');
+    const sub = subTxt;
+    let rowIc = T.ic;
+    if (IS && (tp === 'consumo' || tp === 'pagocx' || tp === 'parcela' || tp === 'assin')) {
+      let k = IS.porNome(p ? p.base : g.desc, '-');
+      if (k === '-' && it.grupo) k = IS.porNome(it.grupo, '-');
+      if (k && IS.IC[k]) rowIc = IS.svg(k, 'ic');
+    }
     const rot = tp === 'invest' ? (saida ? 'resgate' : 'aporte') : tp === 'caixa' ? (saida ? 'resgate' : 'aporte') : '';
-    const st = prev ? '<span class="ex-st prev">previsto</span>' : '';
+    const st = prev ? `<span class="ex-st prev" data-tip="previsto" aria-label="previsto">${IS ? IS.svg('pendente', 'ic') : 'previsto'}</span>` : '';
     const titulo = p ? p.base : g.desc;
     const prog = p ? `<span class="ex-pg" data-tip="${p.n} de ${p.t}"><i style="width:${Math.min(100, p.n / p.t * 100).toFixed(1)}%"></i></span><span class="ex-pn"><b>${p.n}</b>/${p.t}${p.t > p.n ? ' · faltam ' + (p.t - p.n) : ' · última'}</span>` : '';
     return `<div class="ex-l tp-${tp}${prev ? ' prev' : ''}${fut ? ' fut' : ''}" style="--tp:${T.cor};--i:${i}" data-gasto="${idx}"${grupo ? ` data-grp="${esc(it.grupo)}"` : ''}>
-      <span class="ex-ic">${T.ic}</span>
+      <span class="ex-ic">${rowIc}</span>
       <div class="ex-m"><div class="ex-t"><span class="ex-nome">${esc(titulo)}</span>${rot ? `<span class="ex-pl rot">${rot}</span>` : ''}${st}</div>
-        ${p ? `<div class="ex-sub ex-prog">${prog}</div>` : ''}<div class="ex-sub">${esc(sub)}</div></div>
+        ${p ? `<div class="ex-sub ex-prog">${prog}</div>` : ''}<div class="ex-sub">${fIc}${sub ? `<span>${esc(sub)}</span>` : ''}</div></div>
       <div class="ex-meta">${prec}${grupo}</div>
       <div class="ex-v${saida ? ' bom' : ''}"><b>${rs2(g.valor)}</b></div></div>`;
   }
@@ -75,7 +89,7 @@
     // v0.69: o que a caixinha pagou fica fora da barra (o dinheiro já saiu como aporte na caixinha; somar os dois contava duas vezes)
     const FORA = { pagocx: true };
     const pos = TIPOS.map((x) => (FORA[x.k] ? 0 : Math.max(0, soma[x.k]))), tot = pos.reduce((a, b) => a + b, 0) || 1;
-    const barra = TIPOS.map((x, i) => (pos[i] > 0.5 ? `<i class="${filtro === x.k ? 'on' : ''}" role="button" tabindex="0" aria-pressed="${filtro === x.k}" aria-label="${esc(x.t)}: ${rs2(soma[x.k])}. Toque para ${filtro === x.k ? 'ver tudo' : 'filtrar a lista'}" data-filtro="${filtro === x.k ? 'tudo' : x.k}" style="flex:${pos[i]};background:${x.cor};--i:${i}" data-tip="${esc(`<strong>${x.t}</strong><div>${rs2(soma[x.k])}<b>${Math.round(pos[i] / tot * 100)}%</b></div><div>${cont[x.k]} lançamento${cont[x.k] === 1 ? '' : 's'}</div>`)}"></i>` : '')).join('');
+    const barra = TIPOS.map((x, i) => (pos[i] > 0.5 ? `<i class="${filtro === x.k ? 'on' : ''}" role="button" tabindex="0" aria-pressed="${filtro === x.k}" aria-label="${esc(x.t)}: ${rs2(soma[x.k])}. Toque para ${filtro === x.k ? 'ver tudo' : 'filtrar a lista'}" data-filtro="${filtro === x.k ? 'tudo' : x.k}" style="flex:${pos[i]};background:${x.cor};color:${x.sobre || '#fff'};--i:${i}" data-fx="${pos[i].toFixed(2)}" data-k="${x.k}" data-tip="${esc(`<strong>${x.t}</strong><div>${rs2(soma[x.k])}<b>${Math.round(pos[i] / tot * 100)}%</b></div><div>${cont[x.k]} lançamento${cont[x.k] === 1 ? '' : 's'}</div>`)}"><span>${esc(x.t)}</span></i>` : '')).join('');
     const chips = `<button class="ex-ch${filtro === 'tudo' ? ' ativo' : ''}" style="--tp:var(--txt)" data-filtro="tudo"><span class="ex-chn">Tudo</span><b>${itens.length}</b></button>` + TIPOS.filter((x) => cont[x.k] || filtro === x.k).map((x) =>
       `<button class="ex-ch${filtro === x.k ? ' ativo' : ''}" style="--tp:${x.cor};--tp-txt:${x.sobre}" data-filtro="${x.k}"${FORA[x.k] ? ' data-tip="Fora da barra: o dinheiro já saiu como aporte na caixinha"' : ''}><span class="ex-chi">${x.ic}</span><span class="ex-chn">${x.t}</span><b>${rs0(soma[x.k])}</b><em>${cont[x.k]}</em></button>`).join('');
     return `<div class="ex-comp" data-mi="fe" data-f="${filtro}"><div class="ex-barra${filtro !== 'tudo' ? ' tem-on' : ''}">${barra || '<i style="flex:1;background:var(--fio)"></i>'}</div><div class="ex-chs">${chips}</div></div>`;

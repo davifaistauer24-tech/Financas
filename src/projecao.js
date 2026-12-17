@@ -335,6 +335,26 @@
       }
       return percentilOrd(ordenar(f), pp);
     };
+    // v0.97 · um gasto lançado hoje muda a previsão do resto do mês (o Modelo do Ritmo espera um pouco menos depois de
+    // um dia pesado). A busca agora conta o valor extra do mesmo jeito que um gasto de verdade: refaz a previsão do mês
+    // com o extra no dia de hoje e usa só a diferença (o ponto de partida continua o do motor). Assim, lançar o valor
+    // mostrado em "pode gastar" deixa o pode perto de zero, em vez de sobrar uma parte (pedido do Davi, 17/12).
+    const Mo = typeof module !== 'undefined' && module.exports ? require('./engine.js') : root.Motor;
+    const R = res.ritmo, kHoje = hoje, nDiasCur = rc ? rc.dias : 0, tHoje = +hoje.slice(8, 10);
+    const restoSim = (x) => {
+      if (!restModelo || !Mo || !R || !rc || !R.varRitmo) return null;
+      try {
+        const cons = Object.assign({}, R.varRitmo); cons[kHoje] = (cons[kHoje] || 0) + x;
+        const tx = Mo.taxaRitmo(dados, res, hoje); tx[kHoje] = (tx[kHoje] || 0) + x;
+        const disp = rc.marcos ? rc.marcos[rc.faseFim] : 0, regua = rc.linhaFase ? rc.linhaFase[tHoje] : -1;
+        const pr = Mo.projetarFimDoMes(cons, tx, R.mesMin, disp, hoje, regua, false); if (!pr) return null;
+        const m = Mo.modeloRitmoPrever(dados, cons, hoje, tHoje, pr.proj[pr.proj.length - 1]);
+        let tot = 0; for (let d = 1; d <= nDiasCur; d++) { const k = cur + '-' + String(d).padStart(2, '0'); tot += cons[k] > 0 || cons[k] < 0 ? cons[k] : 0; }
+        return Math.max(0, (m ? m.pFim : pr.proj[pr.proj.length - 1]) - tot);
+      } catch (e) { return null; }
+    };
+    const rest0 = restoSim(0);
+    const efeito = (x) => { if (rest0 === null || x <= 0) return x; const r = restoSim(x); return r === null ? x : x + (r - rest0); };
     const podeBusca = (pp, teto) => {
       if (teto < 1 || nHist < 1) return 0;
       let nH = nHist + 1; if (nH > 12) nH = 12;
@@ -342,10 +362,12 @@
       for (let k = 1; k < nH; k++) { hv.push(hist[k - 1]); wv.push(pesoH[k - 1] * Math.pow(0.5, 1 / HIST_MEIA_VIDA)); }
       wv.forEach((w, i) => cw.push((i ? cw[i - 1] : 0) + w));
       const f0 = simularFolga(hv, cw, nH, s0, pp); if (f0 < 1) return 0;
+      const ok = (x) => { const e = efeito(x); hv[0] = restoTot + e; return simularFolga(hv, cw, nH, s0 - e, pp) >= 0; };
+      // o extra custa menos que ele mesmo quando a previsão do resto do mês cai: o teto da busca cresce na mesma medida
       let hi = Math.min(f0, teto), lo;
-      hv[0] = restoTot + hi;
-      if (simularFolga(hv, cw, nH, s0 - hi, pp) >= 0) lo = hi;
-      else { lo = 0; for (let it = 0; it < 14; it++) { const meio = (lo + hi) / 2; hv[0] = restoTot + meio; if (simularFolga(hv, cw, nH, s0 - meio, pp) >= 0) lo = meio; else hi = meio; } }
+      if (rest0 !== null) { let k = 0; while (ok(hi) && k++ < 6) hi *= 1.6; }
+      if (ok(hi)) lo = hi;
+      else { lo = 0; for (let it = 0; it < 16; it++) { const meio = (lo + hi) / 2; if (ok(meio)) lo = meio; else hi = meio; } }
       return Math.floor(lo / 10) * 10;
     };
     let podeP25 = podeBusca(PCT_PODE, percentilOrd(ordenar(folgaC), PCT_PODE)), podeP50 = podeBusca(0.5, percentilOrd(ordenar(folgaC), 0.5)), podeMes = percentilOrd(ordenar(folMesC), PCT_PODE);

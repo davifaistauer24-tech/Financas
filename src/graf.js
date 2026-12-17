@@ -82,7 +82,7 @@
     const ocioso = () => { lei.classList.add('ocioso'); lei.innerHTML = cfg.ocioso || `<span>${toque ? 'Toque' : 'Passe o mouse'} no gráfico para ler os valores</span>`; };
     ocioso();
     svg.style.touchAction = 'pan-y';
-    const esconde = () => { g.style.display = 'none'; ocioso(); if (flut) { dica.hidden = true; alvo.classList.remove('lendo'); } };
+    const esconde = () => { g.style.display = 'none'; ocioso(); if (flut) { dica.hidden = true; alvo.classList.remove('lendo'); } if (cfg.etiqueta) cfg.etiqueta.esconde(); };
     // posição da dica: ao lado da linha vertical, acima ou abaixo de todas as curvas que passam por baixo dela
     const posicionar = (X, i) => {
       const so = svg.getBoundingClientRect(), ao = alvo.getBoundingClientRect(), k = so.width / cfg.W, ox = so.left - ao.left, oy = so.top - ao.top;
@@ -114,10 +114,12 @@
         c.setAttribute('fill', 'var(--card)'); c.setAttribute('stroke', p.cor || 'var(--acento)'); c.setAttribute('stroke-width', 2.5); g.appendChild(c);
       });
       lei.classList.remove('ocioso'); lei.innerHTML = inf.html;
-      if (flut) { dica.innerHTML = inf.html; dica.hidden = false; alvo.classList.add('lendo'); posicionar(inf.x, i); }
+      if (cfg.etiqueta && inf.tag) { cfg.etiqueta.move(inf.x, inf.tag.l, inf.tag.cls); if (flut) alvo.classList.add('lendo'); }
+      else if (flut) { dica.innerHTML = inf.html; dica.hidden = false; alvo.classList.add('lendo'); posicionar(inf.x, i); }
     };
     // no toque o pointerleave vem logo depois de soltar o dedo: a leitura fica até o próximo toque (só o mouse esconde ao sair)
     alvo.onpointermove = move; alvo.onpointerdown = move; alvo.onpointerleave = (ev) => { if (!ev.pointerType || ev.pointerType === 'mouse') esconde(); }; alvo.onpointercancel = esconde;
+    alvo.onpointerup = () => { if (cfg.etiqueta) cfg.etiqueta.solta(); };
   }
 
   // ---------- dica flutuante: qualquer elemento (HTML ou SVG) com data-tip ----------

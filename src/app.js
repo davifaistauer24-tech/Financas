@@ -6,7 +6,7 @@
   const CHAVE_SUPA = 'financas.supabase';
   const CHAVE_TEMA = 'financas.tema';
   const CHAVE_CT = 'financas.cartoes.opcoes';
-  const CHAVE_DIR = 'financas.direita', CHAVE_DIR2 = 'financas.baixo';
+  const CHAVE_DIR = 'financas.direita', CHAVE_DIR2 = 'financas.baixo', CHAVE_EXF = 'financas.extratoTipo';
   // v0.62 · gráficos do Hoje num seletor só, embaixo do Ritmo e na largura toda. Pareto virou a linha de 80% do Grupos;
   // Na conta abre tocando no cartão Gasto do mês; Notas do mês foram para o Extrato
   // v0.89 · 8 gráficos no Hoje: 12 meses abre tocando no cartão das caixinhas; 12 meses, Marcos e Monte Carlo continuam no Futuro
@@ -35,7 +35,7 @@
 
   // ---------- estado ----------
   const E = {
-    dados: null, res: null, hoje: hojeISO(), mes: null, aba: 'painel', lista: 'gastos', filtro: 'tudo', busca: '',
+    dados: null, res: null, hoje: hojeISO(), mes: null, aba: 'painel', lista: 'gastos', filtro: (() => { try { return localStorage.getItem(CHAVE_EXF) || 'tudo'; } catch (e) { return 'tudo'; } })(), busca: '',
     supa: null, usuario: null, baseRemota: null, pendente: false, statusSync: 'só neste aparelho',
     ct: { aba: '', sel: {}, app: {}, conta: '', msg: '' }, dir: (() => { try { const d = localStorage.getItem(CHAVE_DIR), d2 = localStorage.getItem(CHAVE_DIR2); return GRAF_K.includes(d) ? d : GRAF_K.includes(d2) ? d2 : 'grupos'; } catch (e) { return 'grupos'; } })(),
   };
@@ -947,7 +947,7 @@
         if (desv !== 0) pil = `<span class="pil ${desv > 0 ? 'ruim' : 'bom'}"><b>${desv > 0 ? '+' : '−'}${brl(Math.abs(desv)).replace('−', '')}</b>${desv > 0 ? 'acima' : 'abaixo'} ${rt.tipoLinhaVer === 'S' ? 'da Sustentável' : 'da linha da fase'}${rt.corrente ? ' no fim do mês' : ''}</span>`;
       }
       gr += `<div class="painel"><div class="cab"><div><h2>Ritmo ${info('Consumo do dia a dia somado ao longo do mês. A linha tracejada é a linha da fase: ela sobe por Sustentável − Sobra e depois Sustentável, e para na Sustentável, a mesma linha do Por dia (passou dela, ela não recomeça do teu gasto). A Meta, que inclui a sobra dos meses anteriores, só aparece (reta fina) quando o gasto passa da Sustentável, na fase 3; os pontinhos são a projeção até o fim do mês e o colchete, a faixa de 80%. ' + (rt.corrente ? 'Toque no ponto de hoje para ampliar os dias em volta.' : ''))}</h2><div class="sub">${rt.corrente ? 'dia ' + diaFim + ' de ' + rt.dias : 'mês fechado'}${rt.marcos.length > 1 ? ' · fase ' + (rt.faseFim + 1) + ' de ' + rt.marcos.length : ''}</div></div>${pil}${rt.corrente ? `<button class="rt-prev" data-ir="prev" title="Como a previsão do fim do mês foi mudando">${ICN.lupa}Previsão</button>` : ''}</div>
-        <div class="legenda" id="legRitmo"></div><div id="grafRitmo"></div>
+        <div class="legenda" id="legRitmo"></div><div id="grafRitmo"></div>${rt.corrente ? '<div class="rt-rastro" id="rtRastro"></div>' : ''}
 </div>`;
     } else if (lp) gr += painelCascata(lp, nomeM);
     gr += '</div>';
@@ -1175,8 +1175,30 @@
     if (!dir || getComputedStyle(esq).display !== 'flex' || !dir.lastElementChild) return padrao;
     const painel = alvo.closest('.painel'), pb = painel ? parseFloat(getComputedStyle(painel).paddingBottom) || 0 : 0;
     const ult = dir.lastElementChild; ult.style.flex = 'none';                 // a medida é a do conteúdo (os atalhos esticam depois, para as bases baterem)
-    const sobra = ult.getBoundingClientRect().bottom - alvo.getBoundingClientRect().top - pb; ult.style.flex = '';
+    const rx = document.getElementById('rtRastro'), rxH = rx ? rx.offsetHeight + (parseFloat(getComputedStyle(rx).marginTop) || 0) : 0;
+    const sobra = ult.getBoundingClientRect().bottom - alvo.getBoundingClientRect().top - pb - rxH; ult.style.flex = '';
     return Math.round(Math.max(180, Math.min(440, sobra)));
+  }
+  // v0.97 · para o rastro do Ritmo: em cada dia do mês corrente, o fim do mês previsto naquele dia (o mesmo da Previsão),
+  // a faixa de 80% e o caminho diário até o fim, esticado para terminar na previsão. Guardado enquanto os dados não mudam.
+  let rxMemo = null;
+  function rastroDados(m, n) {
+    if (rxMemo && rxMemo.res === E.res && rxMemo.mes === E.mes) return rxMemo.v;
+    let v = null;
+    try {
+      const s = typeof Previsao !== 'undefined' ? Previsao.serieMes(E.dados, E.res, E.mes) : null;
+      if (s && !s.fechado) {
+        v = s.linhas.slice(0, s.ate).filter((l) => l.tr && (l.modelo !== false || typeof l.proj === 'number')).map((l) => {
+          const fim = l.modelo !== false ? l.modelo : l.proj, g0 = m.real[l.d] || 0, tr = l.tr, tn = tr[n];
+          const T0 = typeof tn === 'number' && tn > g0 + 0.5 ? (fim - g0) / (tn - g0) : 1;
+          const cam = (t) => (typeof tr[t] === 'number' && typeof tn === 'number' && tn > g0 + 0.5 ? g0 + (tr[t] - g0) * T0 : g0 + (fim - g0) * (t - l.d) / Math.max(1, n - l.d));
+          return { d: l.d, fim, p10: typeof l.p10 === 'number' ? l.p10 : null, p90: typeof l.p90 === 'number' ? l.p90 : null, cam };
+        });
+        if (v.length < 2) v = null;
+      }
+    } catch (e) { v = null; }
+    rxMemo = { res: E.res, mes: E.mes, v };
+    return v;
   }
   function desenharRitmo() {
     const alvo = $('#grafRitmo'); if (!alvo) return;
@@ -1188,8 +1210,9 @@
     const marco = m.linhaVer[n];
     const zs = E.ritmoZ && E.ritmoZ.mes === E.mes ? E.ritmoZ : null, z0 = zs ? zs.d0 : 0, z1 = zs ? zs.d1 : n, zoom = !!zs && z1 - z0 < n - 0.01, noFim = z1 >= n - 0.01;
     const realD = (d) => (d === 0 ? 0 : m.real[d]);
+    const RX = m.corrente && !zs ? rastroDados(m, n) : null;                       // v0.97 · previsão com rastro: o fim previsto em cada dia
     const metaF = m.metaFixa > marco + 0.5 ? m.metaFixa : 0;                       // v0.93 · Meta fixa, de 0 até ela
-    let min = 0, max = Math.max(marco, metaF, m.real[diaFim], proj ? proj[n] : 0, fx ? fx.p90 : 0, 1) * 1.1;
+    let min = 0, max = Math.max(marco, metaF, m.real[diaFim], proj ? proj[n] : 0, fx ? fx.p90 : 0, RX ? Math.max(...RX.map((q) => q.fim)) : 0, 1) * 1.1;
     if (zoom) {                                                                       // zoom também no vertical: ajusta ao que está à vista
       let lo = Infinity, hi = -Infinity; const vv = (v) => { if (v < lo) lo = v; if (v > hi) hi = v; };
       for (let d = Math.max(0, Math.floor(z0)); d <= Math.min(n, Math.ceil(z1)); d++) { vv(d === 0 ? 0 : m.linhaVer[d]); if (d <= diaFim) vv(realD(d)); if (proj && d >= diaFim) vv(proj[d]); }
@@ -1292,9 +1315,13 @@
     }
     g += '</g>';
     alvo.innerHTML = `<svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="Gráfico do ritmo do mês">${g}</svg>`;
-    // linha vertical que acompanha o mouse/dedo e mostra os valores do dia
+    const svgR = alvo.querySelector('svg'), MA = typeof MicroApp !== 'undefined' ? MicroApp : null;
+    if (MA && RX) MA.rastroRitmo({ sv: svgR, box: $('#rtRastro'), x, y, n, xE: +(x(n) + (cel ? 4 : 12)).toFixed(1), real: realD, dias: RX, de: E.rxDia });
+    else if ($('#rtRastro')) $('#rtRastro').innerHTML = '';
+    const etq = MA ? MA.etiqueta(svgR, { W, T }) : null;
+    // linha vertical que acompanha o mouse/dedo e mostra os valores do dia (v0.97: com a etiqueta pendurada do mockup)
     Graf.cursor({
-      alvo, W, H, x0: L, x1: W - Rr, T, B,
+      alvo, W, H, x0: L, x1: W - Rr, T, B, etiqueta: etq,
       idx: (xs) => Math.max(0, Math.min(n, Math.round(z0 + (xs - L) / ((W - L - Rr) / (z1 - z0))))),
       info: (d) => {
         const pts = [], lin = [];
@@ -1304,7 +1331,11 @@
         pts.push({ y: y(vL), cor: 'var(--ref)', r: 3.5 }); lin.push(`<div><i style="background:var(--ref)"></i>linha <b>${brl(vL)}</b></div>`);
         if (d > 0 && d <= diaFim) { const dia = real(d) - real(d - 1); if (dia > 0.005) lin.push(`<div>no dia <b>${brl(dia)}</b></div>`); }
         if (d > 0 && d <= diaFim) { const fo = vL - real(d); lin.push(`<div class="fo ${fo < -0.5 ? 'ruim' : 'bom'}">${fo < -0.5 ? 'acima da linha' : 'folga'} <b>${brl(Math.abs(fo))}</b></div>`); }
-        return { x: x(d), pts, html: `<strong>dia ${d}${d === diaFim && m.corrente ? ' · hoje' : ''}</strong>${lin.join('')}` };
+        let tag;                                                                     // v0.97 · etiqueta pendurada: as mesmas leituras, em três linhas
+        if (d <= diaFim) { const fo = vL - real(d), dia = d > 0 ? real(d) - real(d - 1) : 0; tag = { l: [`Dia ${d}${d === diaFim && m.corrente ? ' (hoje)' : ''} · ${brl(real(d))}`, `${brl(Math.abs(fo))} ${fo < -0.5 ? 'acima' : 'abaixo'} da linha`, (dia > 0.005 ? `no dia ${brl(dia)} · ` : '') + `linha ${brl(vL)}`], cls: fo < -0.5 ? 'ru' : 'bo' }; }
+        else if (proj) { const dif = projD(d) - vL; tag = { l: [`Dia ${d} · ~${brl(projD(d))}`, `${brl(Math.abs(dif))} ${dif > 0.5 ? 'acima' : 'abaixo'} da linha`, `projeção · linha ${brl(vL)}`], cls: dif > 0.5 ? 'ru' : 'bo' }; }
+        else tag = { l: [`Dia ${d}`, `linha ${brl(vL)}`], cls: '' };
+        return { x: x(d), pts, tag, html: `<strong>dia ${d}${d === diaFim && m.corrente ? ' · hoje' : ''}</strong>${lin.join('')}` };
       },
       flutuante: { curvas: (d) => [d <= diaFim ? y(RA.v[d]) : null, proj && d >= diaFim ? y(projD(d)) : null, y(d === 0 ? 0 : m.linhaVer[d])] },
       ocioso: m.corrente && diaFim > 0 ? (() => { const fo = m.linhaVer[diaFim] - real(diaFim); return `<strong>hoje · dia ${diaFim}</strong><div>gasto <b>${brl(real(diaFim))}</b></div><div>linha <b>${brl(m.linhaVer[diaFim])}</b></div><div class="fo ${fo < -0.5 ? 'ruim' : 'bom'}">${fo < -0.5 ? 'acima da linha' : 'folga hoje'} <b>${brl(Math.abs(fo))}</b></div>`; })() : null,
@@ -1471,7 +1502,7 @@
         h += `<div class="ct-mes${m < mh && abertos.length ? ' atrasado' : ''}"><span>${t}</span>${bt}</div>`;
       }
       const sel = !!E.ct.sel[x.id], parcialTxt = Math.abs(x.pago) >= 0.005 && !Cartoes.quitada(x) && !sel ? 'falta ' + brl2(Cartoes.aberto(x)) + ' de ' + nf2.format(x.valor) : brl2(x.valor);
-      h += `<div class="ct-item${sel ? ' sel' : ''}${Cartoes.cobrada(S, x) ? '' : ' futura'}" data-ct="${esc(x.id)}"><span class="ck">${sel ? '✓' : Math.abs(x.pago) >= 0.005 && !Cartoes.quitada(x) ? '–' : ''}</span><span class="dt">${x.data.slice(8, 10)}/${x.data.slice(5, 7)}</span><span class="ds">${esc(x.desc)}${x.tag ? `<small>${esc(x.tag)}</small>` : ''}</span><span class="vl">${parcialTxt}</span>`;
+      h += `<div class="ct-item${sel ? ' sel' : ''}${Cartoes.cobrada(S, x) ? '' : ' futura'}" data-ct="${esc(x.id)}"><span class="ck">${sel ? '✓' : Math.abs(x.pago) >= 0.005 && !Cartoes.quitada(x) ? '–' : ''}</span><span class="dt">${x.data.slice(8, 10)}/${x.data.slice(5, 7)}</span><span class="ds">${esc(x.desc)}${x.tag ? `<small>${esc(x.tag)}</small>` : ''}</span><span class="vl">${sel ? '<span class="selo" aria-hidden="true">PAGA</span>' : ''}${parcialTxt}</span>`;
       if (Cartoes.temDiferenca(x)) h += `<div class="ct-dif">Valor mudou depois de pago: pago ${brl2(x.snap)} · agora ${brl2(x.valor)} <button class="btn peq" data-ctdif="+" data-id="${esc(x.id)}">Atualizar valor</button><button class="btn peq" data-ctdif="-" data-id="${esc(x.id)}">Voltar ao valor pago</button></div>`;
       h += '</div>';
     });
@@ -2304,7 +2335,7 @@
     if (t.dataset.perx) { E.exPer = t.dataset.perx; render(); return; }
     if (t.dataset.rper) { E.rPer = t.dataset.rper; render(); return; }
     if (t.dataset.rsal) { E.rSal = !E.rSal; render(); return; }
-    if (t.dataset.filtro) { E.filtro = t.dataset.filtro; render(); return; }
+    if (t.dataset.filtro) { E.filtro = t.dataset.filtro; try { localStorage.setItem(CHAVE_EXF, E.filtro); } catch (e) { /* sem storage */ } render(); return; }
     if (t.dataset.exfil) { E.exFil = !E.exFil; render(); return; }   // v0.60 · Extrato: abre/fecha o painel de filtros
     if (t.dataset.exlimpa) { const k = t.dataset.exlimpa; if (k === 'per') E.exPer = 'mes'; else E['f' + k] = ''; render(); return; }
     if (t.dataset.fprec) { E.fPrec = t.dataset.fprec === 'todos' ? '' : t.dataset.fprec; render(); return; }
