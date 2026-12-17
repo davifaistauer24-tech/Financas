@@ -2581,7 +2581,7 @@ dialog.qd-ver { border: 0; }
 <dialog id="dlg"></dialog>
 <script>
 window.addEventListener('DOMContentLoaded', function () {
-window.VERSAO_APP = 'v0.95 · 17/12 05:38';
+window.VERSAO_APP = 'v0.95 · 17/12 05:39';
 // Ferramentas comuns dos gráficos do app: curva suave, linha vertical que segue o mouse/dedo com os valores,
 // dica flutuante (data-tip) e animações de entrada. Sem dependência do resto do app.
 (function (root) {
@@ -19277,8 +19277,8 @@ function mexe(el, n) { if (calmo() || !el || !el.animate) return; el.animate(MEX
       + (r.credito >= 0.005 ? `<span class="ct-selo">crédito ${brl2(r.credito)}</span>` : '') + '</div>';
     h += cicloCartao(S, card);
     h += `<div class="ct-conf" style="margin-top:8px"><label class="det">App do ${esc(card)}${info('Digite o valor que o app do ' + card + ' mostra (crédito vai com sinal de menos). A conferência sai enquanto você digita e fica gravada em Conferências.')} <input class="campo" id="ctApp" inputmode="decimal" placeholder="crédito com −" value="${esc(E.ct.app[card] || '')}"></label></div><div class="ct-res" id="ctAppRes"></div>`;
-    h += `<div class="ct-barra"><button class="pilula${op.ocultar ? ' ativo' : ''}" data-ctop="ocultar">Ocultar pagas</button>
-      <span class="duplo"><button class="${!op.tudo ? 'ativo' : ''}" data-ctop="comp">Competência</button><button class="${op.tudo ? 'ativo' : ''}" data-ctop="tudo">Tudo</button></span>
+    h += `<div class="ct-barra"><span class="duplo"><button class="${!op.tudo ? 'ativo' : ''}" data-ctop="comp">Competência</button><button class="${op.tudo ? 'ativo' : ''}" data-ctop="tudo">Tudo</button></span>
+      <button class="pilula${op.ocultar ? ' ativo' : ''}" data-ctop="ocultar">Ocultar pagas</button>
       <button class="pilula${op.futuras ? ' ativo' : ''}" data-ctop="futuras">Próximos meses</button></div>`;
     const avisos = [];
     if (L.nOcultas) avisos.push((L.nOcultas === 1 ? '1 paga' : L.nOcultas + ' pagas') + ' antes de ' + mesCurto(L.inicio) + ' em Tudo');
