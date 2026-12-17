@@ -717,13 +717,25 @@ h2 .info { vertical-align: 2px; }
 .ol-tr > div.passou { background: var(--ruim); }
 .ol-rod { display: flex; justify-content: space-between; gap: 10px; flex-wrap: wrap; border-top: 1px solid var(--fio); padding-top: 10px; margin-top: 2px; font-size: var(--fs-s); font-weight: 700; }
 
+/* v0.89 · o Hoje com quatro números: Por dia, Livre, Investido e Caixinhas (até 999px o Por dia é o cartão grande de cima e ficam três cartões) */
+@media (max-width: 640px) {
+  .kpis-topo .kpi-livre { grid-column: span 2; }
+}
 @media (min-width: 641px) {
   .kpis-topo { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
+.cart-faixa { width: 100%; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 18px; min-height: 48px; margin: 0 0 var(--vao); padding: 10px 14px; border: 0; border-radius: var(--r-l); background: var(--card); box-shadow: var(--sombra); color: var(--txt); font: inherit; font-size: 13.5px; text-align: left; cursor: pointer; }
+.cart-faixa:hover { box-shadow: var(--sombra-alta); }
+.cart-faixa .cf-t { font-weight: 800; }
+.cart-faixa .cf-n { color: var(--sub); font-weight: 650; }
+.cart-faixa b { font-weight: 800; }
+.cart-faixa .cf-it.bom em { font-style: normal; font-weight: 700; color: var(--bom); }
+.cart-faixa .cf-it.ruim b { color: var(--ruim); }
+.cart-faixa .cf-ir { margin-left: auto; display: inline-flex; align-items: center; gap: 4px; font-weight: 700; color: var(--acento); }
+.cart-faixa .hi-seta { width: 16px; height: 16px; }
 @media (min-width: 1000px) {
   :root { --vao: 14px; }
-  .kpis-topo { grid-template-columns: repeat(4, minmax(0, 1fr)); }
-  .kpis-topo .kpi-dia { grid-column: span 2; }
+  .kpis-topo { grid-template-columns: minmax(0, 1.15fr) repeat(3, minmax(0, 1fr)); }
   .hoje-graf { grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); }
   .hoje-graf { align-items: start; }
   .hoje-graf.so-dir { grid-template-columns: minmax(0, 1fr); }
@@ -737,10 +749,7 @@ h2 .info { vertical-align: 2px; }
 @media (min-width: 1300px) {
   .hoje-graf { grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr); }
 }
-@media (min-width: 1650px) {
-  .kpis-topo { grid-template-columns: minmax(0, 1.35fr) repeat(6, minmax(0, 1fr)); }
-  .kpis-topo .kpi-dia { grid-column: auto; }
-}
+
 @media (min-width: 1800px) {
   .hoje-graf { grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); }
   .orc-corpo { grid-template-columns: minmax(0, 1fr) 400px; }
@@ -2367,7 +2376,7 @@ dialog::before { cursor: grab; touch-action: none; }
 <dialog id="dlg"></dialog>
 <script>
 window.addEventListener('DOMContentLoaded', function () {
-window.VERSAO_APP = 'v0.88 · 16/12 23:52';
+window.VERSAO_APP = 'v0.89 · 16/12 23:59';
 // Ferramentas comuns dos gráficos do app: curva suave, linha vertical que segue o mouse/dedo com os valores,
 // dica flutuante (data-tip) e animações de entrada. Sem dependência do resto do app.
 (function (root) {
@@ -17383,7 +17392,8 @@ function mexe(el, n) { if (calmo() || !el || !el.animate) return; el.animate(MEX
   const CHAVE_DIR = 'financas.direita', CHAVE_DIR2 = 'financas.baixo';
   // v0.62 · gráficos do Hoje num seletor só, embaixo do Ritmo e na largura toda. Pareto virou a linha de 80% do Grupos;
   // Na conta abre tocando no cartão Gasto do mês; Notas do mês foram para o Extrato
-  const GRAF = [['grupos', 'Grupos'], ['fluxo', 'Fluxo'], ['calor', 'Calor'], ['proj', '12 meses'], ['parcelas', 'Parcelas'], ['plano', 'Previsto'], ['carteira', 'Carteira'], ['saude', 'Saúde'], ['marcos', 'Marcos'], ['mc', 'Monte Carlo'], ['risco', 'Risco']];
+  // v0.89 · 8 gráficos no Hoje: 12 meses abre tocando no cartão das caixinhas; 12 meses, Marcos e Monte Carlo continuam no Futuro
+  const GRAF = [['grupos', 'Grupos'], ['fluxo', 'Fluxo'], ['calor', 'Calor'], ['parcelas', 'Parcelas'], ['plano', 'Previsto'], ['carteira', 'Carteira'], ['saude', 'Saúde'], ['risco', 'Risco']];
   const GRAF_K = GRAF.map((x) => x[0]);
   const MESES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
   // formas de pagamento vêm dos cartões e contas configurados (Cartoes.formas); item 36: sem BTG/Nubank fixos aqui
@@ -17985,6 +17995,18 @@ function mexe(el, n) { if (calmo() || !el || !el.animate) return; el.animate(MEX
     else if (c.temMetaAcima) meta = 'Até a Meta: <b>' + brl2(c.ateMetaDia) + '</b> por dia';
     return { passou, v: passou ? c.passouLinha : c.porDia, rot: passou ? 'Passou da linha em' : 'Dá para gastar por dia', meta };
   }
+  // v0.89 · o consumo do mês e o fim do mês ≈ entram no Por dia (o cartão Consumo saiu do Hoje); por vir só quando houver
+  function linhaConsumo() {
+    const R = E.res, rm = R.resumoMes(E.mes), c = R.ritmo.cartao, fim = c && c.fim, porVir = rm.consumoAgendado + rm.consumoPrevisto;
+    let t = 'Consumo <b>' + brl(rm.consumoReal) + '</b>';
+    if (fim) t += ' · fim do mês ≈ <b>' + brl(fim.p50) + '</b>';
+    if (porVir >= 0.5) t += ' · por vir <b>' + brl(porVir) + '</b>';
+    return t;
+  }
+  function dicaFim() {
+    const c = E.res.ritmo.cartao, f = c && c.fim; if (!f) return '';
+    return f.fonte === 'tipica' ? ' Fim do mês: metade dos meses parecidos terminou entre ' + brl(f.p10) + ' e ' + brl(f.p90) + '.' : ' Fim do mês: 80% de chance entre ' + brl(f.p10) + ' e ' + brl(f.p90) + '.';
+  }
   function heroHoje() {
     const R = E.res, mes = E.mes, mh = E.hoje.slice(0, 7), rt = R.ritmo.meses[mes], nomeM = MESES[+mes.slice(5) - 1];
     const partes = (v) => { const a = Math.abs(v), i = Math.floor(a + 1e-9), c = Math.round((a - i) * 100); return { i: (v < 0 ? '−' : '') + nf0.format(i), c: String(c === 100 ? 0 : c).padStart(2, '0'), n: i }; };
@@ -17995,7 +18017,7 @@ function mexe(el, n) { if (calmo() || !el || !el.animate) return; el.animate(MEX
       rot = pd.rot;
       val = p.i; cent = ',' + p.c; por = pd.passou ? '' : 'por dia';
       // v0.60 · o cartão de hoje fica com o número do dia, a folga (bem à vista) e o minigráfico dos dias; a linha, o fim do mês e o % ficam no card Consumo e no Ritmo
-      det = folgaHoje(c.folgaDia) + (pd.meta ? `<div class="hero-meta">${pd.meta}</div>` : '');
+      det = folgaHoje(c.folgaDia) + (pd.meta ? `<div class="hero-meta">${pd.meta}</div>` : '') + `<div class="hero-meta">${linhaConsumo()}</div>`;
       const diaH = +E.hoje.slice(8, 10), nd = rt.dias, semana = (d) => new Date(mes + '-' + String(d).padStart(2, '0') + 'T12:00').getDay() === 1;
       dias = `<div class="dias${E.animarHero ? ' anima' : ''}" data-mi="hj" data-j="${diasJ(rt, c, diaH)}" ${ariaDias(diaH, nd)}>${Array.from({ length: nd }, (_, k) => `<i class="${k + 1 < diaH ? 'foi' : k + 1 === diaH ? 'hoje' : ''}${semana(k + 1) && k + 1 !== diaH ? ' semana' : ''}" style="animation-delay:${k * 12}ms"></i>`).join('')}</div>`;
     } else if (rt) {
@@ -18224,7 +18246,7 @@ function mexe(el, n) { if (calmo() || !el || !el.animate) return; el.animate(MEX
   function telaPainel() {
     const R = E.res, mes = E.mes, mesHoje = E.hoje.slice(0, 7), nomeM = MESES[+mes.slice(5) - 1], atual = mes === mesHoje;
     const lp = lpVisto(R.painel.find((x) => x.mes === mes));
-    const orc = R.orcamento(mes), tx = R.taxa(mes), rm = R.resumoMes(mes), cv = R.custoVida(), rt = R.ritmo.meses[mes];
+    const orc = R.orcamento(mes), tx = R.taxa(mes), rm = R.resumoMes(mes), rt = R.ritmo.meses[mes];
     const pend = atual ? seguro(() => Pendencias.conferir(E.dados, R, E.hoje), null) : null, pAlerta = pend ? pend.itens.filter((x) => x.tipo !== 'ok' && x.chave !== 'virada').sort((a, b) => (b.tipo === 'lembrete') - (a.tipo === 'lembrete')) : [];   // v0.69 · lembretes (com data) primeiro; a virada já tem a faixa própria no Hoje
     // v0.69 · aviso pequeno quando um grupo com limite passa de 80% no mês
     const limA = atual ? seguro(() => Limites.alertas(E.dados, R, mesHoje), []) : [];
@@ -18232,79 +18254,32 @@ function mexe(el, n) { if (calmo() || !el || !el.animate) return; el.animate(MEX
     const faixaPend = pAlerta.length ? `<button class="pend" data-ir="inicio"><span class="pend-n">${pAlerta.length}</span><span>${esc(pAlerta[0].txt)}${pAlerta.length > 1 ? ' e mais ' + (pAlerta.length - 1) : ''}</span>${ICN.seta}</button>` : '';
     const cel = ehCel(); E.celAnt = cel;
     let h = TelaVirada.resumoBanner(ctxVirada()) + (cel ? heroHoje() : '') + faixaPend + faixaLim + '<div class="kpis kpis-topo">' + (cel ? '' : cartaoDia());
-    // gasto do mês
-    {
-      const L = [], ren = lp ? lp.renda : 0;
-      let d = 'Tudo que saiu no mês: consumo, fixos, parcelas, caixinhas e investimento.';
-      if (lp) {
-        L.push(['livre', brl(lp.sobra), lp.sobra < -0.5 ? 'ruim' : '']);
-        d += ' Livre = o que sobra do dinheiro do mês.';
-        const nc = atual ? R.naConta() : null;
-        if (nc) {
-          L.push(['na conta', brl(nc.conta)]);
-          if (nc.guardado >= 0.5) L.push([nc.nomesSaldo.length > 1 ? 'nas caixinhas' : 'na ' + nc.nomesSaldo[0], brl(nc.guardado)]);
-          else if (Math.abs(nc.aSair) >= 0.5) L.push([nc.aSair > 0 ? 'a sair' : 'a entrar', brl(Math.abs(nc.aSair))]);
-          d += ' Na conta = estimativa do saldo no banco hoje' + (nc.aSair >= 0.5 ? ' (ainda saem ' + brl(nc.aSair) + ')' : '') + '. Toque para ver a conta.';
-        } else if (ren > 0) L.push(['renda', brl(ren)]);
-      }
-      h += kpi('Gasto do mês', brl(orc.total), L, lp && ren > 0 && orc.total > ren + 0.5, atual ? 'naconta' : '', d, ren > 0 ? { v: orc.total / ren, t: pct(orc.total / ren) + ' da renda' } : null);
-    }
-    // consumo
-    {
-      const porVir = rm.consumoAgendado + rm.consumoPrevisto, fimC = atual && R.ritmo.cartao && R.ritmo.cartao.fim, L = [];
-      let d = 'Consumo do dia a dia já pago (sem fixos, parcelas e o que a caixinha pagou).', bar = null;
-      if (fimC) {
-        L.push(['fim do mês ≈', brl(fimC.p50)]);
-        if (fimC.chance !== null && fimC.chance !== undefined) L.push(['chance de estourar', pct(fimC.chance), fimC.chance >= 0.5 ? 'ruim' : '']);
-        // o modelo dá a faixa de 80% (p10–p90); a previsão típica (meses parecidos) dá a metade do meio (p25–p75), mesmo com os nomes p10/p90
-        d += fimC.fonte === 'tipica' ? ' Fim do mês: metade dos meses parecidos terminou entre ' + brl(fimC.p10) + ' e ' + brl(fimC.p90) + '.' : ' Fim do mês: 80% de chance entre ' + brl(fimC.p10) + ' e ' + brl(fimC.p90) + '.';
-        d += ' A chance compara com a meta (' + brl(R.ritmo.cartao.dispMeta) + ')' + (rt ? '; o Ritmo compara com o fim da linha da fase (' + brl(rt.linhaFase[rt.dias]) + ')' : '') + '.';
-      } else if (rt) {
-        const dias = rt.corrente ? +E.hoje.slice(8, 10) : rt.dias;
-        L.push(['média', brl(rm.consumoReal / Math.max(1, dias)) + '/dia']);
-      }
-      if (porVir >= 0.5) { L.push(['por vir', brl(porVir)]); d += ' Por vir = agendado e previsto que ainda não saiu.'; }
-      if (rt && rt.meta > 0) { bar = { v: rm.consumoReal / rt.meta, t: pct(rm.consumoReal / rt.meta) + ' da meta ' + brl(rt.meta) }; }
-      if (!L.length) L.push(['', 'nada lançado']);
-      h += kpi('Consumo', brl(rm.consumoReal), L, false, 'ritmo', d + ' Toque para ver os lançamentos.', bar);
-    }
-    // taxa de investimento
+    // v0.89 · Livre: Na conta e Sobras no mesmo cartão; o gasto do mês vira a barra (o cartão Gasto do mês saiu)
+    if (lp) {
+      const ren = lp.renda, nc = atual ? R.naConta() : null, L = [];
+      let d = 'Livre = o que sobra do dinheiro do mês.';
+      if (nc) {
+        L.push(['Na conta', brl(nc.conta)]);
+        if (nc.guardado >= 0.5) L.push(['Sobras', brl(nc.guardado)]);
+        else if (Math.abs(nc.aSair) >= 0.5) L.push([nc.aSair > 0 ? 'a sair' : 'a entrar', brl(Math.abs(nc.aSair))]);
+        d += ' Na conta = estimativa do saldo no banco hoje' + (nc.aSair >= 0.5 ? ' (ainda saem ' + brl(nc.aSair) + ')' : '') + '.' + (nc.guardado >= 0.5 ? ' Sobras = o que está guardado ' + (nc.nomesSaldo.length > 1 ? 'nas caixinhas ' + nc.nomesSaldo.join(' e ') : 'na ' + nc.nomesSaldo[0]) + '.' : '');
+      } else if (ren > 0) L.push(['renda', brl(ren)]);
+      d += ' A barra é o gasto do mês (consumo, fixos, parcelas, caixinhas e investimento) sobre a renda.' + (nc ? ' Toque para ver a conta.' : '');
+      h += kpi('Livre', brl(lp.sobra), L, lp.sobra < -0.5, nc ? 'naconta' : '', d,
+        ren > 0 ? { v: orc.total / ren, t: 'gasto ' + brl(orc.total) + ' de ' + brl(ren) + ' (' + pct(orc.total / ren) + ')', ruim: orc.total > ren + 0.5 } : null, 'kpi-livre');
+    } else h += kpi('Gasto do mês', brl(orc.total), [], false, '', 'Tudo que saiu no mês: consumo, fixos, parcelas, caixinhas e investimento.', null, 'kpi-livre');
+    // taxa de investimento (v0.89 · sem a média e o "com o plano"; a média fica na dica)
     {
       const L = [['investido', brl(tx.investido)]];
-      if (tx.media !== null) L.push(['média ' + tx.meses + ' meses', pct(tx.media)]);
       if (mes >= mesHoje && rm.investidoPrevisto >= 0.5) L.push(['falta aportar', brl(rm.investidoPrevisto)]);
-      if (mes >= mesHoje && tx.planoPct !== null && tx.planoPct > (tx.mes || 0) + 0.005) L.push(['com o plano', pct(tx.planoPct)]);
       // v0.69: meta do mês = % de investir das rendas do mês (pesado pelo valor); mês aberto não fica vermelho por renda que ainda vai entrar
       const meta = tx.meta, baixo = tx.mes !== null && tx.mes < meta - 0.0005, ruimInv = baixo && mes < mesHoje;
       h += kpi('Investido', pct(tx.mes), L, ruimInv, '',
-        'Taxa de investimento = aportes do mês ÷ renda do mês. Meta: ' + pct(meta) + (tx.metaPadrao ? ' (padrão; sem % de investir na aba Renda)' : ' (o % de investir de cada renda do mês, pesado pelo valor)') + '. A barra vai até o dobro da meta.' + (mes >= mesHoje ? ' No mês aberto, a renda prevista já conta, então a taxa sobe conforme os aportes entram.' : ''),
+        'Taxa de investimento = aportes do mês ÷ renda do mês. Meta: ' + pct(meta) + (tx.metaPadrao ? ' (padrão; sem % de investir na aba Renda)' : ' (o % de investir de cada renda do mês, pesado pelo valor)') + '. A barra vai até o dobro da meta.' + (tx.media !== null ? ' Média dos últimos ' + tx.meses + ' meses: ' + pct(tx.media) + '.' : '') + (mes >= mesHoje ? ' No mês aberto, a renda prevista já conta, então a taxa sobe conforme os aportes entram.' : ''),
         tx.mes !== null && meta > 0 ? { v: tx.mes / (2 * meta), marca: 0.5, t: 'meta ' + pct(meta), ruim: ruimInv } : null);
     }
-    // custo de vida
-    h += kpi('Custo de vida', cv.meses ? brl(cv.vida) : '—', cv.meses ? [['mínimo', brl(cv.minimo)], ['básico', brl(cv.basico)], ['típico de', cv.mesesTxt || cv.meses + (cv.meses === 1 ? ' mês' : ' meses')]] : [['', 'sem meses fechados']], false, 'custovida',
-      'Quanto custa viver como você vive hoje, por mês (consumo típico dos meses fechados: ' + (cv.mesesTxt || cv.periodo || '') + '; parcelas pelas que faltam pagar). Mínimo = se fosse demitido amanhã; básico = liberdade básica. Toque para ver de onde vem.');
-    // cartões
-    const S = R.cartoes;
-    if (S) {
-      const rs = S.cartoes.map((c) => [c, Cartoes.resumo(S, c)]);
-      const ab = rs.reduce((s, [, r]) => s + r.aberto, 0), fat = rs.reduce((s, [, r]) => s + r.fatura, 0);
-      const partes = S.cartoes.map((c) => { const e = Cartoes.esperadoApp(S, c); return Math.abs(e) >= 0.005 ? c + ' deve mostrar ' + brl2(e) + ' no app' : ''; }).filter(Boolean);
-      const L = rs.map(([c, r]) => [c.replace(/^Cartão /, ''), r.aberto >= 0.005 ? brl(r.aberto) : 'em dia', r.aberto >= 0.005 ? 'ruim' : 'bom']);
-      L.push(['fatura ' + MESES[+mesHoje.slice(5) - 1].slice(0, 3), brl(fat)]);
-      // v0.69 · cartões com dia de fechamento e vencimento: a fatura que vence e o melhor dia de compra
-      const ciclos = seguro(() => Ciclo.doEstado(E.dados, S), {}), melhor = [];
-      Object.keys(ciclos).forEach((c) => {
-        const r = ciclos[c], nm = c.replace(/^Cartão /, '');
-        if (r.fechada && r.fechada.aberto >= 0.005) L.push([nm + ' vence ' + dm(r.fechada.vence), brl(r.fechada.aberto), r.fechada.diasVence <= 3 ? 'ruim' : '']);
-        else L.push([nm + ' fecha ' + dm(r.atual.fecha), 'vence ' + dm(r.atual.vence)]);
-        melhor.push(nm + (r.hojeMelhor ? ' hoje' : ' ' + dm(r.melhorDia)));
-      });
-      if (melhor.length) partes.push('Melhor dia de compra: ' + melhor.join(', '));
-      const pago = rs.reduce((s2, [, r]) => s2 + r.pago, 0);
-      h += kpi('Cartões', ab >= 0.005 ? brl(ab) : 'Em dia', L, ab >= 0.005, 'cartoes', 'Em aberto = compras no cartão ainda não pagas.' + (partes.length ? ' ' + partes.join('; ') + '.' : '') + ' Toque para pagar e conferir.', fat > 0.5 ? { v: pago / fat, t: 'pago ' + brl(pago) + ' da fatura' } : null);
-    } else if (lp) h += kpi('Fatura', brl(lp.faturaEsperada), cartoesDoPainel().map((c) => [c, brl(valorCartao(lp, c))]).filter((x, i) => i < 3), false, 'cartoes', '');
     h += cartaoProjecao();
-    h += '</div>';
+    h += '</div>' + faixaCartoes();
     // gráficos lado a lado
     h += `<div class="hoje-graf so-dir"><div class="g-ritmo">`;
     if (rt) {
@@ -18315,11 +18290,9 @@ function mexe(el, n) { if (calmo() || !el || !el.animate) return; el.animate(MEX
         const desv = Math.round(fimP - marco);
         if (desv !== 0) pil = `<span class="pil ${desv > 0 ? 'ruim' : 'bom'}"><b>${desv > 0 ? '+' : '−'}${brl(Math.abs(desv)).replace('−', '')}</b>${desv > 0 ? 'acima' : 'abaixo'} da linha da fase${rt.corrente ? ' no fim do mês' : ''}</span>`;
       }
-      const pm = diaFim / rt.dias, pg = marco > 0 ? real / marco : 0;
       h += `<div class="painel"><div class="cab"><div><h2>Ritmo ${info('Consumo do dia a dia somado ao longo do mês. A linha tracejada é a linha da fase: ela sobe por Sustentável − Sobra, depois Sustentável, e termina na Meta; os pontinhos são a projeção até o fim do mês e o colchete, a faixa de 80%. ' + (rt.corrente ? 'Toque no ponto de hoje para ampliar os dias em volta.' : ''))}</h2><div class="sub">${rt.corrente ? 'dia ' + diaFim + ' de ' + rt.dias : 'mês fechado'}${rt.marcos.length > 1 ? ' · fase ' + (rt.faseFim + 1) + ' de ' + rt.marcos.length : ''}</div></div>${pil}${rt.corrente ? `<button class="rt-prev" data-ir="prev" title="Como a previsão do fim do mês foi mudando">${ICN.lupa}Previsão</button>` : ''}</div>
         <div class="legenda" id="legRitmo"></div><div id="grafRitmo"></div>
-        ${rt.corrente ? `<div class="progs"><div class="prog"><span>mês ${pct(pm)}</span><div class="tr"><div style="width:${Math.min(100, pm * 100)}%"></div></div></div>
-        <div class="prog${pg - pm > 0.05 ? ' ruim' : ''}"><span>linha da fase ${pct(pg)} · ${brl(real)} de ${brl(marco)}</span><div class="tr"><div style="width:${Math.min(100, pg * 100)}%"></div></div></div></div>` : ''}</div>`;
+</div>`;
     } else if (lp) h += painelCascata(lp, nomeM);
     h += '</div></div><div class="g-baixo g-dir">' + areaDireita(mes, lp, rm, orc) + '</div>';
     h += orcamentoPainel(mes);
@@ -18329,7 +18302,7 @@ function mexe(el, n) { if (calmo() || !el || !el.animate) return; el.animate(MEX
   // botão (i): a explicação abre num balão
   const info = (t) => (t ? `<button class="info" type="button" data-dica="${esc(t)}" aria-label="O que é isto?">i</button>` : '');
   // cartão: rótulo (i), valor, barrinha opcional {v, marca, t, ruim} e linhas [rótulo, valor, classe]
-  function kpi(rot, val, linhas, alerta, acao, dica, bar) {
+  function kpi(rot, val, linhas, alerta, acao, dica, bar, cls) {
     let corpo = '';
     if (bar) {
       const w = Math.max(0, Math.min(1, bar.v || 0)) * 100;
@@ -18337,7 +18310,23 @@ function mexe(el, n) { if (calmo() || !el || !el.animate) return; el.animate(MEX
     }
     if (typeof linhas === 'string') corpo += `<div class="det">${linhas}</div>`;
     else if (linhas && linhas.length) corpo += '<div class="kl">' + linhas.map(([a, b, c]) => `<div${c ? ` class="${c}"` : ''}><span>${esc(a)}</span><b>${esc(b)}</b></div>`).join('') + '</div>';
-    return `<div class="kpi${acao ? ' clicavel' : ''}"${acao ? ` data-acao="${acao}"` : ''}><div class="rot">${esc(rot)}${info(dica)}</div><div class="val${alerta ? ' ruim' : ''}">${val}</div>${corpo}</div>`;
+    return `<div class="kpi${cls ? ' ' + cls : ''}${acao ? ' clicavel' : ''}"${acao ? ` data-acao="${acao}"` : ''}><div class="rot">${esc(rot)}${info(dica)}</div><div class="val${alerta ? ' ruim' : ''}">${val}</div>${corpo}</div>`;
+  }
+  // v0.89 · Cartões vira uma faixa fina embaixo dos quatro números: a situação de cada cartão e um toque abre Cartões
+  function faixaCartoes() {
+    const S = E.res.cartoes, mh = E.hoje.slice(0, 7);
+    if (!S || !S.cartoes.length || E.mes !== mh) return '';
+    const ciclos = seguro(() => Ciclo.doEstado(E.dados, S), {}), mc = MESES[+mh.slice(5) - 1].slice(0, 3).toLowerCase();
+    const it = S.cartoes.map((c) => {
+      const r = Cartoes.resumo(S, c), ci = ciclos[c];
+      let t, cls = '';
+      if (ci && ci.fechada && ci.fechada.aberto >= 0.005) { t = '<b>' + brl2(ci.fechada.aberto) + '</b> vence ' + dm(ci.fechada.vence); cls = ci.fechada.diasVence <= 3 ? 'ruim' : ''; }
+      else if (r.aberto >= 0.005) t = '<b>' + brl2(r.aberto) + '</b> em aberto';
+      else if (r.fatura >= 0.005) { t = 'fatura ' + mc + ' <b>' + brl2(r.fatura) + '</b> <em>paga</em>'; cls = 'bom'; }
+      else t = 'nada em aberto';
+      return `<span class="cf-it${cls ? ' ' + cls : ''}"><span class="cf-n">${esc(c.replace(/^Cartão /, ''))}</span> ${t}</span>`;
+    });
+    return `<button class="cart-faixa" data-acao="cartoes" aria-label="Abrir Cartões"><span class="cf-t">Cartões</span>${it.join('')}<span class="cf-ir">Abrir${ICN.seta}</span></button>`;
   }
   // cartão do dia (o primeiro, em destaque): quanto dá para gastar por dia e os dias do mês
   function cartaoDia() {
@@ -18348,8 +18337,8 @@ function mexe(el, n) { if (calmo() || !el || !el.animate) return; el.animate(MEX
       const c = R.ritmo.cartao, pd = porDiaCartao(c);
       rot = pd.passou ? 'Passou da linha' : 'Por dia até o fim do mês';
       val = vv(pd.v) + (pd.passou ? '' : '<small class="por">/dia</small>');
-      sub = folgaHoje(c.folgaDia, true) + (pd.meta ? `<div class="kpi-meta">${pd.meta}</div>` : '');   // v0.86 · a folga e, menor, a Meta
-      dica = 'Quanto você pode gastar por dia, até o fim do mês, sem passar da linha ' + (c.tipoLinhaDia === 'P' ? 'da fase atual' : 'Sustentável') + ' (' + brl(c.linhaDia) + '). Passou dela, o cartão mostra quanto passou, e o número não volta a subir. Folga = quanto você está abaixo da linha hoje.' + (c.temMetaAcima ? ' A Meta do mês (' + brl(c.dispMeta) + ') inclui a sobra dos meses anteriores e fica na linha de baixo.' : '') + (c.arrasto > 0 ? ' Arrasto do mês anterior: ' + brl(c.arrasto) + '.' : '');
+      sub = folgaHoje(c.folgaDia, true) + (pd.meta ? `<div class="kpi-meta">${pd.meta}</div>` : '') + `<div class="kpi-meta">${linhaConsumo()}</div>`;   // v0.86 · a folga e, menor, a Meta; v0.89 · o consumo e o fim do mês
+      dica = 'Quanto você pode gastar por dia, até o fim do mês, sem passar da linha ' + (c.tipoLinhaDia === 'P' ? 'da fase atual' : 'Sustentável') + ' (' + brl(c.linhaDia) + '). Passou dela, o cartão mostra quanto passou, e o número não volta a subir. Folga = quanto você está abaixo da linha hoje.' + (c.temMetaAcima ? ' A Meta do mês (' + brl(c.dispMeta) + ') inclui a sobra dos meses anteriores e fica na linha de baixo.' : '') + (c.arrasto > 0 ? ' Arrasto do mês anterior: ' + brl(c.arrasto) + '.' : '') + ' Consumo = o dia a dia já pago (sem fixos, parcelas e o que a caixinha pagou).' + dicaFim() + ' Toque para ver os lançamentos.';
       const dh = +E.hoje.slice(8, 10);
       dias = `<div class="dias-mini" data-mi="hj" data-j="${diasJ(rt, c, dh)}" ${ariaDias(dh, rt.dias)}>${Array.from({ length: rt.dias }, (_, k) => `<i class="${k + 1 < dh ? 'foi' : k + 1 === dh ? 'hoje' : ''}"></i>`).join('')}</div>`;
     } else if (rt) {
@@ -18501,8 +18490,6 @@ function mexe(el, n) { if (calmo() || !el || !el.animate) return; el.animate(MEX
       let L = gruposDoMes(mes);
       if (L.length > maxG + 1) { const resto = L.slice(maxG); L = L.slice(0, maxG).concat([{ nome: 'Outros', valor: resto.reduce((s, x) => s + x.valor, 0), itens: [].concat(...resto.map((x) => x.itens)), n: resto.length }]); }
       h += Explorar.html(ctxVirada(), 'grupos', { L, mes, renda: lp && lp.renda });
-    } else if (dir === 'proj') {
-      h += TelaProjecao.resumo(ctxVirada());
     } else if (dir === 'calor') {
       h += TelaAnalises.resumoCalor(ctxVirada(), { grupos: gruposDoMes(mes) });   // no computador, ao lado do calendário: grupos do mês ou o dia tocado (v0.65)
     } else if (dir === 'fluxo') {

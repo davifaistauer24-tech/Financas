@@ -702,13 +702,25 @@ h2 .info { vertical-align: 2px; }
 .ol-tr > div.passou { background: var(--ruim); }
 .ol-rod { display: flex; justify-content: space-between; gap: 10px; flex-wrap: wrap; border-top: 1px solid var(--fio); padding-top: 10px; margin-top: 2px; font-size: var(--fs-s); font-weight: 700; }
 
+/* v0.89 · o Hoje com quatro números: Por dia, Livre, Investido e Caixinhas (até 999px o Por dia é o cartão grande de cima e ficam três cartões) */
+@media (max-width: 640px) {
+  .kpis-topo .kpi-livre { grid-column: span 2; }
+}
 @media (min-width: 641px) {
   .kpis-topo { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
+.cart-faixa { width: 100%; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 18px; min-height: 48px; margin: 0 0 var(--vao); padding: 10px 14px; border: 0; border-radius: var(--r-l); background: var(--card); box-shadow: var(--sombra); color: var(--txt); font: inherit; font-size: 13.5px; text-align: left; cursor: pointer; }
+.cart-faixa:hover { box-shadow: var(--sombra-alta); }
+.cart-faixa .cf-t { font-weight: 800; }
+.cart-faixa .cf-n { color: var(--sub); font-weight: 650; }
+.cart-faixa b { font-weight: 800; }
+.cart-faixa .cf-it.bom em { font-style: normal; font-weight: 700; color: var(--bom); }
+.cart-faixa .cf-it.ruim b { color: var(--ruim); }
+.cart-faixa .cf-ir { margin-left: auto; display: inline-flex; align-items: center; gap: 4px; font-weight: 700; color: var(--acento); }
+.cart-faixa .hi-seta { width: 16px; height: 16px; }
 @media (min-width: 1000px) {
   :root { --vao: 14px; }
-  .kpis-topo { grid-template-columns: repeat(4, minmax(0, 1fr)); }
-  .kpis-topo .kpi-dia { grid-column: span 2; }
+  .kpis-topo { grid-template-columns: minmax(0, 1.15fr) repeat(3, minmax(0, 1fr)); }
   .hoje-graf { grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); }
   .hoje-graf { align-items: start; }
   .hoje-graf.so-dir { grid-template-columns: minmax(0, 1fr); }
@@ -722,10 +734,7 @@ h2 .info { vertical-align: 2px; }
 @media (min-width: 1300px) {
   .hoje-graf { grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr); }
 }
-@media (min-width: 1650px) {
-  .kpis-topo { grid-template-columns: minmax(0, 1.35fr) repeat(6, minmax(0, 1fr)); }
-  .kpis-topo .kpi-dia { grid-column: auto; }
-}
+
 @media (min-width: 1800px) {
   .hoje-graf { grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); }
   .orc-corpo { grid-template-columns: minmax(0, 1fr) 400px; }
