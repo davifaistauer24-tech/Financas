@@ -2759,7 +2759,7 @@ svg text.pq-tt { font-size: 11px; fill: var(--sub); font-variant-numeric: tabula
 <dialog id="dlg"></dialog>
 <script>
 window.addEventListener('DOMContentLoaded', function () {
-window.VERSAO_APP = 'v0.97 · 17/12 06:43';
+window.VERSAO_APP = 'v0.97 · 17/12 06:45';
 // Ferramentas comuns dos gráficos do app: curva suave, linha vertical que segue o mouse/dedo com os valores,
 // dica flutuante (data-tip) e animações de entrada. Sem dependência do resto do app.
 (function (root) {
@@ -10523,7 +10523,7 @@ function mexe(el, n) { if (calmo() || !el || !el.animate) return; el.animate(MEX
     cap.innerHTML = '<span class="mi-mc-c"></span><button type="button" class="btn peq mi-mc-b">' + icone('play') + `Rodar ${N} cenários</button>`;
     const cnt = $('.mi-mc-c', cap), bt = $('.mi-mc-b', cap);
     const PASSO = 0.011, DUR = 0.55, T1 = N * PASSO + DUR;
-    const conta = (ok, feitos) => { cnt.innerHTML = `<b>${ok} de ${feitos}</b> chegam na meta${ano && feitos === N ? ' até ' + ano : ''}`; };
+    const conta = (ok, feitos) => { cnt.innerHTML = !feitos ? 'Rodando…' : `<b>${ok} de ${feitos}</b> chegam na meta${ano && feitos === N ? ' até ' + ano : ''}`; };
     const okTotal = cs.filter((c) => c.classList.contains('ok')).length;
     const fim = () => { sv.classList.remove('mi-mc-rodando'); sv.classList.add('mi-mc-dim'); cs.forEach((c) => { c.style.opacity = ''; c.style.strokeDasharray = ''; c.style.strokeDashoffset = ''; }); lq.forEach((l) => { l.style.opacity = ''; }); conta(okTotal, N); };
     let cab = null, para = null;
