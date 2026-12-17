@@ -9622,7 +9622,8 @@ function mexe(el, n) { if (calmo() || !el || !el.animate) return; el.animate(MEX
     let ext = 0, cheio = false;
     const ar = new (M().Mola)(0, { k: 160, c: 18, eps: 0.05, on: (q) => {
       const p10 = clamp(fv(120, J.ap + q) / J.meta, 0, 1); fan.setAttribute('stroke-dasharray', (p10 * circ).toFixed(1) + ' 999');
-      const ang = (q / MAXE) * 330, rad = ang * Math.PI / 180;   // o svg do anel já está girado -90° pelo CSS k.setAttribute('transform', `translate(${(64 + R * Math.cos(rad)).toFixed(2)},${(64 + R * Math.sin(rad)).toFixed(2)})`);
+      const ang = (q / MAXE) * 330, rad = ang * Math.PI / 180;   // o svg do anel já está girado -90° pelo CSS
+      k.setAttribute('transform', `translate(${(64 + R * Math.cos(rad)).toFixed(2)},${(64 + R * Math.sin(rad)).toFixed(2)})`);
     } }).por(0);
     const set = (e, gesto) => {
       ext = e; ar.para(e); const a = ano(meses(J.ap + e)), p10 = fv(120, J.ap + e) / J.meta;
