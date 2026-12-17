@@ -2632,3 +2632,24 @@ svg:not(.mi-rx-on) .mi-rx { display: none; }
 .mi-rx-play svg { width: 16px; height: 16px; vertical-align: -3px; margin-right: 4px; }
 .mi-rx-cap { min-height: 18px; margin-top: 8px; font-size: 12px; color: var(--sub); font-variant-numeric: tabular-nums; }
 .mi-rx-cap b { color: var(--txt); }
+.mi-rx-s { margin: 0 14px; }
+
+/* ===== v0.97 · Carteira: divisórias que encaixam de 0,5 em 0,5% ===== */
+.dv-b { position: relative; height: 48px; margin: 8px 16px 0; touch-action: none; }
+.dv-b i { position: absolute; top: 0; bottom: 0; display: grid; place-items: center; overflow: hidden; color: #fff; font-size: 12px; font-weight: 700; font-style: normal; white-space: nowrap; }
+.dv-b i:first-child { border-radius: var(--r-m) 0 0 var(--r-m); } .dv-b i:nth-last-of-type(1) { border-radius: 0 var(--r-m) var(--r-m) 0; }
+.dv-b i span { padding: 0 4px; overflow: hidden; text-overflow: ellipsis; max-width: 100%; text-shadow: 0 1px 2px rgba(0, 0, 0, .25); }
+.dv-b i.fino span { display: none; }
+.dv-b b { position: absolute; top: -8px; bottom: -8px; width: 28px; margin-left: -14px; cursor: ew-resize; touch-action: none; z-index: 2; outline: none; }
+.dv-b b::after { content: ''; position: absolute; left: 11px; top: 0; bottom: 0; width: 6px; border-radius: 3px; background: var(--card); box-shadow: 0 1px 5px color-mix(in srgb, var(--txt) 45%, transparent); transition: transform .15s; }
+.dv-b b.ag::after, .dv-b b:focus-visible::after { transform: scaleX(1.5) scaleY(1.06); }
+.dv-l { display: grid; gap: 4px; margin-top: 16px; font-size: var(--fs-s); }
+.dv-r { display: grid; grid-template-columns: minmax(0, 1fr) 92px 128px; align-items: center; gap: 8px; padding: 4px 0; border-top: 1px solid var(--fio); }
+.dv-r:first-child { border-top: 0; }
+.dv-n { display: flex; align-items: center; gap: 8px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dv-n i { flex: none; width: 10px; height: 10px; border-radius: 3px; }
+.dv-in { display: inline-flex; align-items: center; gap: 4px; color: var(--sub); }
+.dv-in input { width: 64px; min-width: 0; padding-left: 8px; padding-right: 8px; box-sizing: border-box; text-align: right; font-variant-numeric: tabular-nums; }
+.dv-f { text-align: right; font-weight: 700; font-variant-numeric: tabular-nums; }
+.dv-f.bo { color: var(--bom); } .dv-f.ru { color: var(--ruim); } .dv-f.ok { color: var(--sub); font-weight: 500; }
+@media (prefers-reduced-motion: reduce) { .dv-b b::after { transition: none; } }

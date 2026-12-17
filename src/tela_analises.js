@@ -46,6 +46,12 @@
     h += `<section class="lb-hero ca-hero"><div class="lb-nums"><div class="lb-em"><small>Patrimônio</small><b>${brl(K.total)}</b><span>${K.nAtivos} ativos em ${K.classes.length} classes · ${cq ? 'cotações de ' + new Date(cq).toLocaleDateString('pt-BR') : 'cotações ainda não buscadas'}</span></div>
       <div class="ca-comp">${cls.filter((c) => c.atual > 0).map((c, i) => `<i style="flex:${c.atual};background:${c.cor};animation-delay:${i * 70}ms" data-tip="${esc(c.classe)} · ${brl(c.atual)} · ${p1(c.pct)}"></i>`).join('')}</div>
       <div class="lb-ms"><div class="sh-m" data-tip="${esc(CA.det || '')}"><small>Retorno (TIR)</small><b class="${CA.alerta ? 'ruim' : ''}">${esc(CA.txt || '—')}</b></div><div class="sh-m"><small>Maior desvio</small><b class="${maior && Math.abs(maior.dif) > 0.03 ? 'ruim' : ''}">${maior ? (maior.dif >= 0 ? '+' : '−') + p1(Math.abs(maior.dif)) + ' ' + esc(maior.classe) : '—'}</b></div></div></div></section>`;
+    // v0.97 · divisórias: arraste para desenhar a meta (encaixa de 0,5 em 0,5%) ou digite qualquer valor; a lista diz quanto comprar ou vender
+    const dvc = cls.filter((c) => c.meta > 0 || c.atual > 0);
+    if (dvc.length >= 2) {
+      const dv = { tot: K.totalAtivos, cl: dvc.map((c) => ({ c: c.classe, m: c.meta, a: c.pct, cor: c.cor })) };
+      h += `<section class="sh-det cr-dv" data-mi="dv" data-dv="${esc(JSON.stringify(dv))}"><div class="sh-dt"><h2>Meta de alocação</h2><span class="sh-chip">arraste ou digite</span></div><div class="dv-b"></div><div class="dv-l"></div></section>`;
+    }
     // rebalanceamento
     const ord = cls.slice().sort((x, y) => y.falta - x.falta), mx = Math.max(...cls.map((c) => Math.max(c.pct, c.meta)), 0.01) * 1.08;
     h += `<section class="sh-det"><div class="sh-dt"><h2>Quanto falta para a meta</h2><span class="sh-chip">traço = meta</span></div><button class="ca-todos${est.cartSel === '__todos' ? ' sel' : ''}" data-an="cart:sel:__todos">Ver todos os ativos <small>${K.nAtivos}</small></button><div class="ca-rows">${ord.map((c, i) => {

@@ -554,6 +554,85 @@
     return m;
   }
 
+
+  // ---------- v0.97 · Carteira: divisórias que encaixam de 0,5 em 0,5 e meta digitada ----------
+  // HTML: <section data-mi="dv" data-dv='{"tot":48000,"cl":[{"c":"Renda fixa","m":0.33,"a":0.3,"cor":"..."}]}'><div class="dv-b"></div><div class="dv-l"></div></section>
+  // Arrastar uma divisória muda as duas classes vizinhas; digitar a meta de uma classe tira ou dá a diferença para as seguintes.
+  // Ao soltar (ou ao sair do campo) grava as metas com Carteira.definirMeta e salva.
+  function divisorias(el, C) {
+    if (!uma(el, 'dv')) return;
+    const D = json(el, 'dv'); if (!D || !D.cl || D.cl.length < 2) return;
+    const bar = $('.dv-b', el), lst = $('.dv-l', el), N = D.cl.length, PASSO = 0.005;
+    const ex = (t) => String(t).replace(/[&<>"']/g, (m) => '&#' + m.charCodeAt(0) + ';');
+    D.cl.forEach((c) => { c.c = ex(c.c); });
+    const r4 = (x) => Math.round(x * 1e4) / 1e4;
+    let q = D.cl.map((c) => Math.max(0, c.m)); const sq = q.reduce((a, b) => a + b, 0);
+    q = sq > 0 ? q.map((x) => x / sq) : q.map(() => 1 / N);
+    const cortes = () => { const c = []; let a = 0; for (let i = 0; i < N - 1; i++) { a += q[i]; c.push(a); } return c; };
+    const pc = (x) => (Math.round(x * 1000) / 10).toLocaleString('pt-BR', { maximumFractionDigits: 2 }) + '%';
+    bar.innerHTML = D.cl.map((c) => `<i style="background:${c.cor}"><span>${c.c}</span></i>`).join('') + cortes().map((x, k) => `<b role="slider" tabindex="0" aria-label="Divisória entre ${D.cl[k].c} e ${D.cl[k + 1].c}"></b>`).join('');
+    const seg = $$('i', bar), div = $$('b', bar);
+    const ms = cortes().map((x) => new (M().Mola)(x, { k: 380, c: 22, eps: 0.0005, on: () => pinta() }));
+    function pinta() {
+      if (ms.length < N - 1) return;
+      const xs = [0, ...ms.map((m) => m.x), 1];
+      seg.forEach((s, i) => { s.style.left = xs[i] * 100 + '%'; s.style.width = Math.max(0, xs[i + 1] - xs[i]) * 100 + '%'; s.classList.toggle('fino', xs[i + 1] - xs[i] < 0.09); });
+      div.forEach((d, i) => { d.style.left = xs[i + 1] * 100 + '%'; d.setAttribute('aria-valuenow', Math.round(xs[i + 1] * 1000) / 10); });
+    }
+    function lista() {
+      lst.innerHTML = D.cl.map((c, i) => {
+        const df = (q[i] - c.a) * D.tot, ok = Math.abs(df) < 50;
+        return `<div class="dv-r"><span class="dv-n"><i style="background:${c.cor}"></i>${c.c}</span><label class="dv-in"><input class="campo-am" inputmode="decimal" data-dvi="${i}" value="${String(r4(q[i] * 100)).replace('.', ',')}" aria-label="Meta de ${c.c} em %">%</label><span class="dv-f ${ok ? 'ok' : df > 0 ? 'bo' : 'ru'}">${ok ? 'já está' : (df > 0 ? 'comprar ' : 'vender ') + brl(Math.abs(df))}</span></div>`;
+      }).join('');
+      $$('input', lst).forEach((inp) => {
+        const aplica = () => {
+          const i = +inp.dataset.dvi, v = parseFloat(String(inp.value).replace(/\./g, '').replace(',', '.'));
+          if (!isFinite(v)) { lista(); return; }
+          digita(i, clamp(v / 100, 0, 1));
+        };
+        inp.addEventListener('change', aplica);
+        inp.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); inp.blur(); } });
+      });
+    }
+    // valor digitado: a classe fica com ele; a diferença sai (ou entra) das classes seguintes e, se faltar, das anteriores
+    function digita(i, v) {
+      let dif = v - q[i]; q[i] = v;
+      const ordem = [...Array(N).keys()].filter((j) => j > i).concat([...Array(i).keys()].reverse());
+      for (const j of ordem) { if (Math.abs(dif) < 1e-9) break; const nv = clamp(q[j] - dif, 0, 1); dif -= q[j] - nv; q[j] = nv; }
+      if (Math.abs(dif) > 1e-9) q[i] -= dif;
+      cortes().forEach((x, k) => ms[k].para(x)); grava();
+    }
+    let espera = 0;
+    function grava() {
+      lista();
+      clearTimeout(espera);
+      espera = setTimeout(() => {
+        const K = root.Carteira; if (!K || !C || !C.E) return;
+        D.cl.forEach((c, i) => K.definirMeta(C.E.dados, c.c, r4(q[i])));
+        if (C.mudou) C.mudou();
+      }, 500);
+    }
+    pinta(); lista();
+    div.forEach((d, k) => {
+      const lim = () => { const c = cortes(); return [(k ? c[k - 1] : 0), (k < N - 2 ? c[k + 1] : 1)]; };
+      const move = (x) => {
+        const [lo, hi] = lim(), c = cortes(), s = clamp(Math.round(x / PASSO) * PASSO, lo, hi);
+        if (Math.abs(s - c[k]) > 1e-9) {
+          const d0 = s - c[k]; q[k] += d0; q[k + 1] -= d0;
+          if (Math.round(s * 200) % 10 === 0) M().buzz(3); else M().buzz(1);
+          lista();
+        }
+        ms[k].para(M().calmo() ? s : clamp(x, lo - 0.01, hi + 0.01));
+      };
+      let x0 = 0;
+      M().arrasta(d, { down: () => { x0 = d.offsetLeft; d.classList.add('ag'); }, move: (p) => move((x0 + p.x) / bar.offsetWidth), up: () => { d.classList.remove('ag'); ms[k].para(cortes()[k]); grava(); } });
+      d.addEventListener('keydown', (e) => {
+        if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return; e.preventDefault();
+        move(cortes()[k] + (e.key === 'ArrowRight' ? PASSO : -PASSO)); ms[k].para(cortes()[k]); grava();
+      });
+    });
+  }
+
   // ---------- 14. cascata de blocos que caem (Hoje › Cascata do mês) ----------
   // Quando aparece, cada bloco cai do alto e quica até o lugar. Um gasto pode sair do mês para ver "e se não tivesse":
   // com o mouse, clique; no toque, segure (o toque curto continua abrindo a dica); no teclado, Enter. O bloco despenca,
@@ -1397,6 +1476,7 @@
     $$('.co-pr', raiz).forEach(pesoRisco);
     $$('[data-mi="sp"]', raiz).forEach(sparkAbre);
     $$('[data-mi="mk"]', raiz).forEach(marcosCrescem);
+    $$('[data-mi="dv"]', raiz).forEach((el) => divisorias(el, C));
     bolhaChips(raiz); seloPaga(raiz); centavos(raiz); folhasPuxam(); vibraEscolhas(); numerosCabem();
     // gráficos que as telas desenham depois do render (medidos na largura real): liga quando aparecem
     if (!raiz._miObs && typeof MutationObserver !== 'undefined') {
