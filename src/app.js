@@ -896,7 +896,9 @@
     const faixaLim = limA.length ? `<button class="lim-av${limA.some((x) => x.nivel === 2) ? ' ruim' : ''}" data-ir="estrat"><span>${limA.slice(0, 2).map((x) => `${esc(x.grupo)} <b>${x.nivel === 2 ? 'passou do limite' : pct(x.pct) + ' do limite'}</b>`).join(' · ')}${limA.length > 2 ? ' e mais ' + (limA.length - 2) : ''}</span>${ICN.seta}</button>` : '';
     const faixaPend = pAlerta.length ? `<button class="pend" data-ir="inicio"><span class="pend-n">${pAlerta.length}</span><span>${esc(pAlerta[0].txt)}${pAlerta.length > 1 ? ' e mais ' + (pAlerta.length - 1) : ''}</span>${ICN.seta}</button>` : '';
     const cel = ehCel(); E.celAnt = cel;
-    let h = TelaVirada.resumoBanner(ctxVirada()) + (cel ? heroHoje() : '') + faixaPend + faixaLim + '<div class="kpis kpis-topo">' + (cel ? '' : cartaoDia());
+    // v0.92 · no computador o Hoje vira duas colunas: à esquerda o Por dia e, logo abaixo, o Ritmo (o detalhe dele);
+    // à direita os quatro números em 2 × 2, a faixa dos cartões e os atalhos do mês. Depois, na largura toda, o gráfico escolhido e o Orçamento.
+    let h = TelaVirada.resumoBanner(ctxVirada()) + (cel ? heroHoje() : '') + faixaPend + faixaLim + (cel ? '' : '<div class="hoje-grade"><div class="hg-esq">' + cartaoDia() + '%%RITMO%%</div><div class="hg-dir">') + '<div class="kpis kpis-topo">';
     // v0.89 · Livre: Na conta e Sobras no mesmo cartão; o gasto do mês vira a barra (o cartão Gasto do mês saiu)
     if (lp) {
       const ren = lp.renda, nc = atual ? R.naConta() : null, L = [];
@@ -922,9 +924,9 @@
         tx.mes !== null && meta > 0 ? { v: tx.mes / (2 * meta), marca: 0.5, t: 'meta ' + pct(meta), ruim: ruimInv } : null);
     }
     h += cartaoProjecao() + cartaoLiberdade();
-    h += '</div>' + faixaCartoes() + atalhosMes();
-    // gráficos lado a lado
-    h += `<div class="hoje-graf so-dir"><div class="g-ritmo">`;
+    h += '</div>' + faixaCartoes() + atalhosMes() + (cel ? '' : '</div></div>');
+    // o Ritmo: no celular vem aqui; no computador entra na coluna da esquerda (no lugar de %%RITMO%%)
+    let gr = '<div class="g-ritmo">';
     if (rt) {
       const diaFim = rt.corrente ? +E.hoje.slice(8, 10) : rt.dias, real = rt.real[diaFim], marco = rt.linhaFase[rt.dias];
       let pil = '';
@@ -933,11 +935,13 @@
         const desv = Math.round(fimP - marco);
         if (desv !== 0) pil = `<span class="pil ${desv > 0 ? 'ruim' : 'bom'}"><b>${desv > 0 ? '+' : '−'}${brl(Math.abs(desv)).replace('−', '')}</b>${desv > 0 ? 'acima' : 'abaixo'} da linha da fase${rt.corrente ? ' no fim do mês' : ''}</span>`;
       }
-      h += `<div class="painel"><div class="cab"><div><h2>Ritmo ${info('Consumo do dia a dia somado ao longo do mês. A linha tracejada é a linha da fase: ela sobe por Sustentável − Sobra, depois Sustentável, e termina na Meta; os pontinhos são a projeção até o fim do mês e o colchete, a faixa de 80%. ' + (rt.corrente ? 'Toque no ponto de hoje para ampliar os dias em volta.' : ''))}</h2><div class="sub">${rt.corrente ? 'dia ' + diaFim + ' de ' + rt.dias : 'mês fechado'}${rt.marcos.length > 1 ? ' · fase ' + (rt.faseFim + 1) + ' de ' + rt.marcos.length : ''}</div></div>${pil}${rt.corrente ? `<button class="rt-prev" data-ir="prev" title="Como a previsão do fim do mês foi mudando">${ICN.lupa}Previsão</button>` : ''}</div>
+      gr += `<div class="painel"><div class="cab"><div><h2>Ritmo ${info('Consumo do dia a dia somado ao longo do mês. A linha tracejada é a linha da fase: ela sobe por Sustentável − Sobra, depois Sustentável, e termina na Meta; os pontinhos são a projeção até o fim do mês e o colchete, a faixa de 80%. ' + (rt.corrente ? 'Toque no ponto de hoje para ampliar os dias em volta.' : ''))}</h2><div class="sub">${rt.corrente ? 'dia ' + diaFim + ' de ' + rt.dias : 'mês fechado'}${rt.marcos.length > 1 ? ' · fase ' + (rt.faseFim + 1) + ' de ' + rt.marcos.length : ''}</div></div>${pil}${rt.corrente ? `<button class="rt-prev" data-ir="prev" title="Como a previsão do fim do mês foi mudando">${ICN.lupa}Previsão</button>` : ''}</div>
         <div class="legenda" id="legRitmo"></div><div id="grafRitmo"></div>
 </div>`;
-    } else if (lp) h += painelCascata(lp, nomeM);
-    h += '</div></div><div class="g-baixo g-dir">' + areaDireita(mes, lp, rm, orc) + '</div>';
+    } else if (lp) gr += painelCascata(lp, nomeM);
+    gr += '</div>';
+    if (cel) h += gr; else h = h.replace('%%RITMO%%', () => gr);
+    h += '<div class="hoje-graf so-dir"><div class="g-baixo g-dir">' + areaDireita(mes, lp, rm, orc) + '</div></div>';
     h += orcamentoPainel(mes);
     if (R.avisos.length) h += `<div class="msg">${R.avisos.map(esc).join('<br>')}</div>`;
     return h;
@@ -1144,10 +1148,19 @@
   }
   // Gráfico do Ritmo: Real, linha da fase, Projeção e a faixa P10–P90 do fim do mês
   const SIG_RITMO = 0.6;   // quanto a linha real do Ritmo é alisada, em dias (0 = passa em cada ponto, com degraus)
+  // v0.92 · no computador largo o Ritmo fica embaixo do Por dia e vai até a base da coluna da direita (os números e os atalhos)
+  function alturaRitmo(alvo, padrao) {
+    const esq = alvo.closest('.hg-esq'), dir = esq && esq.parentElement.querySelector('.hg-dir');
+    if (!dir || getComputedStyle(esq).display !== 'flex' || !dir.lastElementChild) return padrao;
+    const painel = alvo.closest('.painel'), pb = painel ? parseFloat(getComputedStyle(painel).paddingBottom) || 0 : 0;
+    const ult = dir.lastElementChild; ult.style.flex = 'none';                 // a medida é a do conteúdo (os atalhos esticam depois, para as bases baterem)
+    const sobra = ult.getBoundingClientRect().bottom - alvo.getBoundingClientRect().top - pb; ult.style.flex = '';
+    return Math.round(Math.max(180, Math.min(440, sobra)));
+  }
   function desenharRitmo() {
     const alvo = $('#grafRitmo'); if (!alvo) return;
     const m = E.res.ritmo.meses[E.mes]; if (!m) return;
-    const W = Math.max(300, Math.min(1500, alvo.clientWidth || 640)), H = Math.round(Math.min(360, Math.max(220, W * 0.4)));
+    const W = Math.max(300, Math.min(1500, alvo.clientWidth || 640)), H = alturaRitmo(alvo, Math.round(Math.min(360, Math.max(220, W * 0.4))));
     const cel = W < 480, L = cel ? 6 : 40, Rr = cel ? 8 : 124, T = 14, B = 10;       // sem eixo x; no celular também sem eixo y
     const n = m.dias, diaFim = m.corrente ? +E.hoje.slice(8, 10) : n;
     const proj = m.corrente && m.projecao ? m.projecao : null, fx = m.corrente ? m.faixa : null;

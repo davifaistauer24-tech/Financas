@@ -46,6 +46,23 @@
     v[bLonge ? '--bom' : '--ruim'] = longe; v[bLonge ? '--ruim' : '--bom'] = perto;
   }
 
+  // v0.92 · o Por dia tem de se destacar do fundo da página e dos outros cartões. Em alguns temas a tinta do destaque
+  // deixava a superfície tonal quase igual ao fundo (o fundo também é tingido). A tinta sobe em passos de 3% até ter
+  // MIN_SUP de contraste contra a cor do fundo, MIN_GRAD contra os outros pontos do degradê e MIN_CARD contra o cartão comum; se nenhuma passa, fica a melhor.
+  const MIN_SUP = 1.12, MIN_GRAD = 1.03, MIN_CARD = 1.08;
+  function tomHero(est, esc, fundo, campo, acc, seg) {
+    const k = esc ? 0.1 : 0.13;
+    const fundos = est === 'neon' ? [fundo, mix(fundo, acc, 0.24)] : est === 'bolha' ? [mix(fundo, acc, 0.2), mix(fundo, seg, 0.18)] : [fundo, mix(fundo, acc, k), mix(fundo, seg, k)];
+    const a0 = est === 'neon' ? 0.22 : est === 'bolha' ? 0.24 : 0.14;
+    const tons = (a) => (est === 'neon' ? [mix(campo, acc, a)] : [mix(campo, acc, a), mix(campo, seg, a * 0.88)]);
+    // o primeiro ponto é a cor principal do fundo (pede MIN_SUP); os outros pontos do degradê pedem só MIN_GRAD, senão a tinta ficava pesada demais
+    const nota = (a) => Math.min(...tons(a).map((t) => Math.min(contraste(t, fundos[0]) / MIN_SUP, pior(t, fundos.slice(1)) / MIN_GRAD, contraste(t, campo) / MIN_CARD)));
+    let melhorA = a0, melhorN = -1;
+    for (let a = a0; a <= 0.4501; a += 0.03) { const n = nota(a); if (n >= 1) { melhorA = a; break; } if (n > melhorN) { melhorN = n; melhorA = a; } }
+    const t = tons(melhorA);
+    return t.length > 1 ? t : [t[0], campo];
+  }
+
   // estilo de cada tema da planilha (os temas novos caem no padrão do grupo)
   const ESTILO = {
     Oliva: 'contorno', 'Ardósia': 'contorno', Areia: 'contorno', Terracota: 'contorno',
@@ -70,14 +87,14 @@
     const col = (k, d) => (HEX.test(t[k] || '') ? t[k] : d);
     const fundo = col('fundo', esc ? '#16181c' : '#f0f1f3'), campo = col('campo', esc ? '#20232a' : '#ffffff'), txt = col('texto', esc ? '#eee' : '#222'), acc = col('destaque', '#2F5D8A');
     const [h, s, l] = hsl(acc), seg = fromHsl((h + (esc ? 330 : 35)) % 360, s, l), ang = Math.round(120 + h / 360 * 100);
-    const v = {};
+    const v = {}, heroT = tomHero(est, esc, fundo, campo, acc, seg);
     if (est === 'suave') {
       v['--bg-img'] = `linear-gradient(${ang}deg, ${fundo} 0%, ${mix(fundo, acc, esc ? 0.1 : 0.13)} 55%, ${mix(fundo, seg, esc ? 0.1 : 0.13)} 100%)`;
       v['--card-img'] = `linear-gradient(180deg, ${campo}, ${mix(campo, acc, esc ? 0.07 : 0.05)})`;
       v['--hero-img'] = `linear-gradient(${ang}deg, ${acc}, ${seg})`;
       v['--btn-img'] = `linear-gradient(135deg, ${acc}, ${seg})`;
       v['--lat-img'] = `linear-gradient(180deg, ${mix(campo, acc, 0.08)}, ${mix(campo, seg, 0.1)})`;
-      v['--hero-sup'] = `linear-gradient(${ang}deg, ${mix(campo, acc, 0.14)}, ${mix(campo, seg, 0.12)})`;
+      v['--hero-sup'] = `linear-gradient(${ang}deg, ${heroT[0]}, ${heroT[1]})`;
     } else if (est === 'contorno') {
       const linha = mix(txt, campo, 0.72);
       v['--sombra'] = `0 0 0 1.5px ${mix(txt, campo, 0.6)}, 4px 4px 0 ${mix(acc, campo, 0.55)}`;
@@ -103,7 +120,7 @@
       v['--card-img'] = `linear-gradient(180deg, ${mix(campo, acc, 0.08)}, ${campo} 70%)`;
       v['--sombra'] = `0 0 0 1px ${rgba(acc, 0.42)}, 0 0 24px -8px ${rgba(acc, 0.45)}`;
       v['--r-l'] = '8px'; v['--r-xl'] = '16px'; v['--r-m'] = '8px';
-      v['--hero-sup'] = `linear-gradient(160deg, ${mix(campo, acc, 0.22)}, ${campo} 80%)`;
+      v['--hero-sup'] = `linear-gradient(160deg, ${heroT[0]}, ${campo} 80%)`;
       v['--hero-img'] = `linear-gradient(135deg, ${acc}, ${mix(acc, '#000000', 0.32)})`;
       v['--btn-img'] = `linear-gradient(135deg, ${acc}, ${mix(acc, '#000000', 0.28)})`;
       v['--lat-img'] = `linear-gradient(180deg, ${mix(campo, acc, 0.1)}, ${campo})`;
@@ -112,7 +129,7 @@
       v['--card-img'] = `linear-gradient(180deg, ${campo}, ${mix(campo, seg, 0.1)})`;
       v['--sombra'] = `0 0 0 1px ${mix(acc, campo, 0.78)}, 0 16px 30px -16px ${rgba(acc, 0.5)}`;
       v['--r-l'] = '32px'; v['--r-xl'] = '40px'; v['--r-m'] = '16px';
-      v['--hero-sup'] = `linear-gradient(150deg, ${mix(campo, acc, 0.24)}, ${mix(campo, seg, 0.22)})`;
+      v['--hero-sup'] = `linear-gradient(150deg, ${heroT[0]}, ${heroT[1]})`;
       v['--hero-img'] = `linear-gradient(150deg, ${acc}, ${seg})`;
       v['--btn-img'] = `linear-gradient(150deg, ${acc}, ${seg})`;
       v['--lat-img'] = `linear-gradient(180deg, ${mix(campo, acc, 0.14)}, ${mix(campo, seg, 0.14)})`;
@@ -120,7 +137,7 @@
     // v0.69 · contraste: as cores salvas do tema não mudam; só as variáveis derivadas abaixo são escurecidas
     // (ou clareadas, nos escuros) até 4,5:1 contra as superfícies de cartão do estilo
     // v0.91 · 60/30/10: o Por dia fica numa superfície tonal (não mais na cor de destaque), com texto normal por cima
-    const sup = superficies(est, esc, fundo, campo, txt, acc, seg).concat([mix(campo, acc, 0.24), mix(campo, seg, 0.22)]);
+    const sup = superficies(est, esc, fundo, campo, txt, acc, seg).concat(heroT);
     v['--sub'] = ajustar(col('suave', mix(txt, campo, 0.45)), txt, sup, MIN_TXT);
     // "bom" = verde semântico: papel positivo, se houver; a cor de receita só quando já é verde; senão um verde padrão
     const rec = col('receita', ''), hr = rec ? hsl(rec) : null, verde = hr && hr[0] >= 75 && hr[0] <= 185 && hr[1] >= 0.2;
