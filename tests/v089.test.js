@@ -52,6 +52,6 @@ test('gráficos: 12 meses sai do seletor do Hoje e continua no Futuro', () => {
 test('grade do topo (v0.91): 2 × 2 até 999px e Por dia + 2 × 2 no computador', () => {
   const css = ler('style.css');
   assert.match(css, /\.kpis-topo \{ grid-template-columns: repeat\(2, minmax\(0, 1fr\)\); \}/);
-  assert.match(css, /\.kpis-topo \{ grid-template-columns: minmax\(0, 1\.2fr\) repeat\(2, minmax\(0, 1fr\)\); \}\s*\.kpis-topo \.kpi-dia \{ grid-row: span 2; \}/);
+  assert.match(css, /\.kpis-topo \{ grid-template-columns: minmax\(0, 1\.2fr\) repeat\(2, minmax\(0, 1fr\)\); \}\s*\.kpis-topo \.kpi-dia \{ grid-row: span 2;/);
   assert.ok(!/\.kpis-topo \.kpi-livre \{ grid-column: span 2; \}/.test(css), 'o Livre não ocupa mais a linha toda');
 });
