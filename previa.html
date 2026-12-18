@@ -2888,6 +2888,28 @@ dialog.cxp-dlg { width: min(560px, 96vw); }
 .cxp-graf svg [hidden] { display: none; }
 .cxp-ch:last-child:nth-child(odd) { grid-column: 1 / -1; }
 @media (max-width: 640px) { .ob-m small { display: none; } }
+
+/* ===== v1.02 · nada de quadrado dentro de forma arredondada =====
+   Superfície dentro de superfície (cartão com o fundo do tema dentro de outro cartão) repintava o degradê e o vidro numa
+   caixa menor, de cantos retos: um "quadrado" sobre o cartão redondo. Dentro de outra superfície ela fica transparente. */
+:is(.kpi, .painel, .lista, .ex-card, .ex-comp, .pm-card, .pp-hero, .pp-card, .pp-rod, .ap-hero, .ap-c, .pv-k, .pv-det, .as-hero, .as-card, .as-c, .cx-det, .ac-hero, .ac-card, .ac-p, .sh-hero, .sh-t, .sh-det, .sh-cfg, .lb-hero, .pj-rol,
+  .hub-lista, .rolagem, .ct-corpo, .ct-rodape, .cx-card, .pend, .pq-card, .pj-vazio, .pj-pn, .vr-res, .vr-hero, .vr-t, .es-form, .qd-novo, .qd-card, .ex-fpainel, .apo-hero, .apo-prog, .apo-sec, .apo-c, .apo-prev, .ds-hero, .ds-novo, .ds-c, .pc-grupo, .pt-topo, .rem-form, .rem-lista, .ac-novo, .ac-enc, .cx-hero, .hoje-atalhos)
+:is(.kpi, .painel, .lista, .ex-card, .ex-comp, .pm-card, .pp-hero, .pp-card, .pp-rod, .ap-hero, .ap-c, .pv-k, .pv-det, .as-hero, .as-card, .as-c, .cx-det, .ac-hero, .ac-card, .ac-p, .sh-hero, .sh-t, .sh-det, .sh-cfg, .lb-hero, .pj-rol, .pj-res > div,
+  .hub-lista, .rolagem, .ct-corpo, .ct-rodape, .cx-card, .pend, .pq-card, .pj-vazio, .pj-pn, .vr-res, .vr-hero, .vr-t, .es-form, .qd-novo, .qd-card, .ex-fpainel, .apo-hero, .apo-prog, .apo-sec, .apo-c, .apo-prev, .ds-hero, .ds-novo, .ds-c, .pc-grupo, .pt-topo, .rem-form, .rem-lista, .ac-novo, .ac-enc, .cx-hero, .ha-it) {
+  background-color: transparent; background-image: none; -webkit-backdrop-filter: none; backdrop-filter: none; }
+/* atalhos do Hoje: a linha clara de cada item acompanha o cartão (cantos redondos, um respiro em cima e embaixo) */
+.hoje-atalhos { padding: 4px 8px; overflow: clip; }
+.hoje-atalhos .ha-it { position: relative; border-radius: var(--r-m); }
+.hoje-atalhos .ha-it + .ha-it { border-top: 0; }
+.hoje-atalhos .ha-it + .ha-it::before { content: ''; position: absolute; left: 8px; right: 8px; top: 0; border-top: 1px solid var(--fio); transition: opacity var(--rapido, .15s); }
+.hoje-atalhos .ha-it:hover::before, .hoje-atalhos .ha-it:hover + .ha-it::before { opacity: 0; }
+/* o Por dia do celular abre a conferência com o banco: seta discreta e um pulso no quadro da conta ao chegar */
+.hero.clicavel { cursor: pointer; transition: transform var(--rapido, .15s) var(--ease, ease); }
+.hero.clicavel:active { transform: scale(.985); }
+.hero .hero-ir { width: 7px; height: 7px; flex: none; margin-right: 4px; border-top: 2px solid currentColor; border-right: 2px solid currentColor; transform: rotate(45deg); opacity: .45; }
+.ct-topo.ct-pulso { animation: ct-pulso .9s var(--ease, ease) both; }
+@keyframes ct-pulso { 0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--acento) 45%, transparent), var(--sombra); } 100% { box-shadow: 0 0 0 14px color-mix(in srgb, var(--acento) 0%, transparent), var(--sombra); } }
+@media (prefers-reduced-motion: reduce) { .hero.clicavel:active { transform: none; } .ct-topo.ct-pulso { animation: none; } }
 </style>
 <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js" defer></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js" defer></script>
@@ -2899,7 +2921,7 @@ dialog.cxp-dlg { width: min(560px, 96vw); }
 <dialog id="dlg"></dialog>
 <script>
 window.addEventListener('DOMContentLoaded', function () {
-window.VERSAO_APP = 'v1.02 · 18/12 01:08';
+window.VERSAO_APP = 'v1.02 · 18/12 01:10';
 // Ferramentas comuns dos gráficos do app: curva suave, linha vertical que segue o mouse/dedo com os valores,
 // dica flutuante (data-tip) e animações de entrada. Sem dependência do resto do app.
 (function (root) {
@@ -19570,7 +19592,7 @@ function mexe(el, n) { if (calmo() || !el || !el.animate) return; el.animate(MEX
     }
     // v1.02 · no celular o Por dia também abre a conferência com o banco (antes só o cartão do computador era tocável)
     const toca = mes === mh && R.ritmo.cartao && rt;
-    return `<section class="hero${toca ? ' clicavel' : ''}"${toca ? ' data-acao="ritmo" role="button" tabindex="0" aria-label="' + esc(rot.replace(/<[^>]*>/g, '')) + ': conferir com o banco"' : ''}><div class="hero-rot"><span>${rot}</span>${pil}</div>
+    return `<section class="hero${toca ? ' clicavel' : ''}"${toca ? ' data-acao="ritmo" role="button" tabindex="0" aria-label="' + esc(rot.replace(/<[^>]*>/g, '')) + ': conferir com o banco"' : ''}><div class="hero-rot"><span>${rot}</span>${pil}${toca ? '<i class="hero-ir" aria-hidden="true"></i>' : ''}</div>
       <div class="hero-val"><span class="moeda">R$</span><span class="int" data-contar="${alvo}">${val}</span><span class="cent">${cent}</span>${por ? `<span class="por">${por}</span>` : ''}</div>
       ${det.startsWith('<div') ? det : `<div class="hero-det">${det}</div>`}${dias}${trilho}${rodape ? `<div class="hero-rodape">${rodape}</div>` : ''}</section>`;
   }
@@ -21199,6 +21221,8 @@ function mexe(el, n) { if (calmo() || !el || !el.animate) return; el.animate(MEX
   }
 
   // ---------- eventos ----------
+  // v1.02 · o Por dia do celular é um botão: Enter e espaço também abrem
+  document.addEventListener('keydown', (ev) => { if ((ev.key === 'Enter' || ev.key === ' ') && ev.target && ev.target.matches && ev.target.matches('section.hero[role=button]')) { ev.preventDefault(); ev.target.click(); } });
   document.addEventListener('keydown', (ev) => { if (ev.key === 'Escape' && lequeAberto) { leque(false); const f = document.getElementById('fab'); if (f) f.focus(); } });
   // v0.91 · Esc fecha a folha (quando não há diálogo nem menu aberto por cima)
   document.addEventListener('keydown', (ev) => { if (ev.key !== 'Escape' || lequeAberto || latAberto || ev.defaultPrevented) return; const d = document.getElementById('dlg'); if (d && d.open) return; if (document.querySelector('#app > .folha') && !document.getElementById('pop')) { ev.preventDefault(); voltar(); } });
