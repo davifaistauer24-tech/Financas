@@ -2795,8 +2795,8 @@ button[data-ic="ajuste"] .ic { width: 18px; height: 18px; }
 }
 
 /* v0.99 · Guardado a mais (avulsos da caixinha, com Desfazer) */
-.cx-av { margin: 16px 0 8px; padding-top: 8px; border-top: 1px solid var(--fio); }
-.cx-av h3 { margin: 0 0 8px; font-size: var(--fs-s); font-weight: 700; color: var(--sub); }
+.cx-gm { margin: 16px 0 8px; padding-top: 8px; border-top: 1px solid var(--fio); }
+.cx-gm h3 { margin: 0 0 8px; font-size: var(--fs-s); font-weight: 700; color: var(--sub); }
 .cx-avl { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 4px 8px; padding: 8px 0; border-bottom: 1px solid var(--fio); }
 .cx-avl:last-child { border-bottom: 0; }
 .cx-avd { color: var(--sub); font-size: var(--fs-s); font-variant-numeric: tabular-nums; }
@@ -2888,7 +2888,7 @@ dialog.cxp-dlg { width: min(560px, 96vw); }
 <dialog id="dlg"></dialog>
 <script>
 window.addEventListener('DOMContentLoaded', function () {
-window.VERSAO_APP = 'v1.00 · 17/12 20:03';
+window.VERSAO_APP = 'v1.01 · 18/12 00:56';
 // Ferramentas comuns dos gráficos do app: curva suave, linha vertical que segue o mouse/dedo com os valores,
 // dica flutuante (data-tip) e animações de entrada. Sem dependência do resto do app.
 (function (root) {
@@ -11531,7 +11531,7 @@ function mexe(el, n) { if (calmo() || !el || !el.animate) return; el.animate(MEX
     const av = Cx.avulsosDe ? Cx.avulsosDe(S, i).slice(0, 5) : [];
     T(C).av = av;
     if (!av.length) return '';
-    return `<div class="cx-av"><h3>Guardado a mais</h3>${av.map((a, n) => `<div class="cx-avl"><span class="cx-avd">${C.dataBR(a.data).slice(0, 5)}</span><span class="cx-avt">${a.tipo === 'terceiros' ? C.esc(a.de ? 'De ' + a.de : 'De outra pessoa') : 'Guardar mais'}</span><b>${brl2(C, a.valor)}</b><span class="cx-avb">${a.tipo === 'guardar' ? `<button class="btn peq" data-cx="av:t:${n}">Era de outra pessoa</button>` : ''}<button class="btn peq" data-cx="av:x:${n}">Desfazer</button></span></div>`).join('')}</div>`;
+    return `<div class="cx-gm"><h3>Guardado a mais</h3>${av.map((a, n) => `<div class="cx-avl"><span class="cx-avd">${C.dataBR(a.data).slice(0, 5)}</span><span class="cx-avt">${a.tipo === 'terceiros' ? C.esc(a.de ? 'De ' + a.de : 'De outra pessoa') : 'Guardar mais'}</span><b>${brl2(C, a.valor)}</b><span class="cx-avb">${a.tipo === 'guardar' ? `<button class="btn peq" data-cx="av:t:${n}">Era de outra pessoa</button>` : ''}<button class="btn peq" data-cx="av:x:${n}">Desfazer</button></span></div>`).join('')}</div>`;
   }
   // parte da Alice nos meses que vêm: o que o cálculo já traz (depósito registrado ou projetado pela "renda dela");
   // sem a renda dela preenchida em Opções, "Mesmo %" não tem como projetar, então a tela estima pelo último depósito
