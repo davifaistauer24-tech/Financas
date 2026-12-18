@@ -229,11 +229,11 @@
     const onda = (x) => molas.forEach((m, i) => m.para(Math.exp(-((i - x) ** 2) / 5)));
     const ir = (p, ini) => { ativo = true; card.classList.add('mi-hj-on'); const x = clamp(p.x / p.w * N - 0.5, 0, N - 1), d = Math.round(x) + 1; onda(x); if (d !== dAt || ini) { dAt = d; mostra(d); M().buzz(3); } };
     const volta = () => { if (!ativo) return; ativo = false; card.classList.remove('mi-hj-on'); molas.forEach((m) => m.para(0)); dAt = J.h; mostra(J.h); lbl.textContent = ''; if (!hero) val.innerHTML = orig.val; };
-    let mexeu = false;
-    M().arrasta(box, { down: (p, e) => { mexeu = false; if (mouse(e)) return; ir(p, true); }, move: (p) => { mexeu = true; ir(p); }, up: (p, e) => { if (!mouse(e)) volta(); } });
+    let mexeu = false, toque = false;   // v1.02 · um toque na barra lê o dia; não abre o que o cartão abre
+    M().arrasta(box, { down: (p, e) => { mexeu = false; toque = !mouse(e); if (mouse(e)) return; ir(p, true); }, move: (p) => { mexeu = true; ir(p); }, up: (p, e) => { if (!mouse(e)) volta(); } });
     box.addEventListener('pointermove', (e) => { if (mouse(e)) { const r = box.getBoundingClientRect(); ir({ x: e.clientX - r.left, w: r.width }); } });
     box.addEventListener('pointerleave', (e) => { if (mouse(e)) volta(); });
-    box.addEventListener('click', (e) => { if (mexeu) { e.stopPropagation(); mexeu = false; } });
+    box.addEventListener('click', (e) => { if (mexeu || toque) { e.stopPropagation(); mexeu = toque = false; } });
     box.addEventListener('keydown', (e) => { if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return; e.preventDefault(); e.stopPropagation(); ativo = true; dAt = clamp(dAt + (e.key === 'ArrowRight' ? 1 : -1), 1, N); onda(dAt - 1); mostra(dAt); });
     box.addEventListener('blur', volta);
   }
