@@ -1708,7 +1708,7 @@
     const L = P.faltaP50 >= 1 ? [['falta', brl(P.faltaP50), 'ruim']] : pode ? [['pode gastar', brl(P.podeP25), 'bom']] : [['plano', 'cabe inteiro', 'bom']];
     L.push(['faltar dinheiro', pct(P.chanceDeficit), P.chanceDeficit >= 0.1 ? 'ruim' : '']);
     const dica = 'Simulação de 1.000 cenários até ' + P.fim + ' com o seu consumo real: quanto do plano das caixinhas cabe na renda.' + (P.faltaP50 < 1 ? '' : ' Falta = a mediana dos cenários; no pior caso (9 em 10 ficam melhores) faltam ' + brl(P.faltaP90) + '.') + (pode ? ' Pode gastar = quanto dá para gastar a mais hoje sem cortar as caixinhas nem o investimento: em 3 de cada 4 cenários nenhum mês fica negativo até ' + P.fim + '. Espalhado, dá ' + brl(P.podeMes) + ' por mês.' : '') + ' Faltar dinheiro = chance de algum mês fechar negativo mesmo sem caixinhas. Toque para ver mês a mês.';
-    return kpi('Caixinhas até ' + P.fim, val, L, P.alerta, 'projecao', dica, { v: P.pctPlano, t: 'do plano cabe', ruim: P.pctPlano < 0.999 });
+    return kpi('Caixinhas', val, L, P.alerta, 'projecao', dica + ' Toque para ver mês a mês e cada caixinha.', { v: P.pctPlano, t: 'do plano cabe até ' + P.fim, ruim: P.pctPlano < 0.999 });
   }
   // v0.91 · Liberdade de volta ao Hoje (era um cartão da planilha): quanto do caminho até viver de renda e quando chega
   function cartaoLiberdade() {
@@ -1727,20 +1727,87 @@
     const est = (e) => (e === 'ok' ? `<span class="ha-est ok" role="img" aria-label="em dia">${ICN.ok}</span>` : e === 'aviso' ? '<span class="ha-est aviso" role="img" aria-label="pede atenção"></span>' : '');
     return `<nav class="hoje-atalhos" aria-label="Este mês">${g.map(([aba, ic, f]) => { const x = seguro(f, {}) || {}; return `<button data-ir="${aba}" class="ha-it"><span class="hi-ic">${ICN[ic] || ''}</span><span class="ha-tx"><span class="ha-t">${esc(TITULOS[aba].replace(' do mês', '').replace(' e conta', ''))}</span>${x.h || (x.s ? `<span class="ha-s">${esc(x.s)}</span>` : '')}</span>${x.v ? `<b class="${x.ruim ? 'ruim' : ''}">${esc(x.v)}</b>` : ''}${est(x.est)}${ICN.seta}</button>`; }).join('')}</nav>`;
   }
+  // v1.00 · o cartão "Caixinhas até dez/27" abre uma tela que diz algo: o veredito, o caminho do saldo em leque (toque num mês),
+  // cada caixinha de hoje até o fim (meta, quando chega, o que sai) com atalho para ela, e a conta por trás guardada em "Como a conta é feita".
   function mostrarProjecao() {
     const P = E.proj; if (!P) return;
-    const linhaCmp = (nome, app, fmt) => `<tr><td>${nome}</td><td>${fmt(app)}</td></tr>`;
-    const f$ = (v) => brl(v), fp = (v) => pct(v);
-    const d = $('#dlg'); d.className = '';
-    d.innerHTML = `<div class="form"><h3>Caixinhas até ${esc(P.fim)} · 1.000 cenários</h3><div class="det">${esc(P.texto1)}<br>${esc(P.texto2)}</div>
-      <div class="det" style="margin-top:6px">Saldo inicial ${brl(P.s0)} (sobra do mês ${brl(P.sobraCur)} − arrasto ${brl(P.arrastoProx)} − resto previsto ${brl(P.restanteCur)}) · histórico ${P.nHist} meses (${esc(P.histIni)} a ${esc(P.histFim)})${P.tipicoMeses ? ' · consumo típico ' + brl(P.tipico) + '/mês (' + esc(P.tipicoMeses) + '; média dos cenários ' + brl(P.consumoMedia) + ')' : ''}${P.planTotal >= 0.5 ? ' · inclui ' + brl(P.planTotal) + ' de gastos programados' : ''}${P.bt ? '<br>Modelo do mês: erro médio ' + brl(P.bt.mae) + ' em ' + P.bt.n + ' meses (mês anterior: ' + brl(P.bt.maeIngenuo) + ') · faixa 10–90% acertou ' + P.bt.dentro + ' de ' + P.bt.n : ''}</div>
-      <div class="rolar" style="margin-top:8px"><table><thead><tr><th></th><th>Valor</th></tr></thead><tbody>
-      ${linhaCmp('A menos que o plano (mediana)', P.faltaP50, f$)}${linhaCmp('A menos que o plano (P90)', P.faltaP90, f$)}${linhaCmp('% do plano que cabe', P.pctPlano * 100, (v) => nf1.format(v) + '%')}${linhaCmp('Chance de faltar dinheiro', P.chanceDeficit * 100, (v) => nf1.format(v) + '%')}
-      </tbody></table></div>
-      <div class="rolar" style="margin-top:8px"><table><thead><tr><th>Mês</th><th>Renda</th><th>Caixinhas</th><th>Saldo P10</th><th>P50</th><th>P90</th></tr></thead><tbody>
-      ${P.tabela.map((t) => `<tr><td>${esc(t.mes)}</td><td>${brl(t.renda)}</td><td>${brl(t.cx)}</td><td>${brl(t.acuP10)}</td><td>${brl(t.acuP50)}</td><td>${brl(t.acuP90)}</td></tr>`).join('')}</tbody></table></div>
-      <div class="botoes"><button class="btn pri" id="btCancelar">Fechar</button></div></div>`;
+    const d = $('#dlg'); d.className = 'cxp-dlg';
+    const ok = P.faltaP50 < 1, pode = ok && !P.piorMes && P.podeP25 >= 1;
+    const T = P.tabela || [], n = T.length;
+    // mês mais apertado no cenário típico (P50) e no ruim (P10)
+    let kMin = -1; T.forEach((t, k) => { if (kMin < 0 || t.acuP10 < T[kMin].acuP10) kMin = k; });
+    const somaCx = T.reduce((a, t) => a + (t.cx || 0), 0);
+    const chip = (rot, val, cls) => `<div class="cxp-ch${cls ? ' ' + cls : ''}"><small>${esc(rot)}</small><b>${val}</b></div>`;
+    const chips = [
+      pode ? chip('pode gastar a mais hoje', brl(P.podeP25), 'bom') : ok ? chip('o plano', 'cabe inteiro', 'bom') : chip('falta no típico', brl(P.faltaP50), 'ruim'),
+      chip('chance de faltar dinheiro', pct(P.chanceDeficit), P.chanceDeficit >= 0.1 ? 'ruim' : ''),
+      kMin >= 0 ? chip('mês mais apertado', `${esc(T[kMin].mes)} · ${brl(T[kMin].acuP10)}`, T[kMin].acuP10 < 0 ? 'ruim' : '') : '',
+      somaCx >= 1 ? chip('vai para as caixinhas', brl(somaCx)) : '',
+    ].join('');
+    // gráfico em leque: saldo acumulado da conta, 1 em 10 pior (P10) a 9 em 10 (P90), linha = típico
+    let graf = '';
+    if (n >= 2) {
+      const W = 320, H = 150, l0 = 6, r0 = 6, t0 = 12, b0 = 22;
+      const vs = [P.s0 || 0, 0]; T.forEach((t) => vs.push(t.acuP10, t.acuP90));
+      const mx = Math.max(...vs), mn = Math.min(...vs), amp = (mx - mn) || 1;
+      const X = (k) => l0 + k / n * (W - l0 - r0), Y = (v) => t0 + (mx - v) / amp * (H - t0 - b0);
+      const pts = (f) => [[0, P.s0 || 0]].concat(T.map((t, k) => [k + 1, t[f]]));
+      const lin = (f) => pts(f).map(([k, v], i) => (i ? 'L' : 'M') + X(k).toFixed(1) + ' ' + Y(v).toFixed(1)).join('');
+      const banda = lin('acuP90') + pts('acuP10').reverse().map(([k, v]) => 'L' + X(k).toFixed(1) + ' ' + Y(v).toFixed(1)).join('') + 'Z';
+      const rot = T.map((t, k) => (k % 2 === 1 || k === n - 1 ? `<text x="${X(k + 1).toFixed(1)}" y="${H - 6}" text-anchor="middle">${esc(t.mes.split('/')[0])}</text>` : '')).join('');
+      const alvo = T.map((t, k) => `<rect class="cxp-alvo" data-cxpk="${k}" x="${(X(k + 0.5)).toFixed(1)}" y="0" width="${(X(1) - X(0)).toFixed(1)}" height="${H}"/>`).join('');
+      graf = `<figure class="cxp-graf"><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Saldo da conta mês a mês até ${esc(P.fim)}">
+        <line class="cxp-zero" x1="${l0}" x2="${W - r0}" y1="${Y(0).toFixed(1)}" y2="${Y(0).toFixed(1)}"/>
+        <path class="cxp-banda" d="${banda}"/><path class="cxp-med" d="${lin('acuP50')}" pathLength="1"/>
+        <line class="cxp-cur" x1="0" x2="0" y1="${t0 - 4}" y2="${H - b0}" hidden/><circle class="cxp-pt" r="4" cx="0" cy="0" hidden/>
+        ${kMin >= 0 ? `<circle class="cxp-aperto${T[kMin].acuP10 < 0 ? ' ruim' : ''}" r="3.5" cx="${X(kMin + 1).toFixed(1)}" cy="${Y(T[kMin].acuP10).toFixed(1)}"/>` : ''}
+        <g class="cxp-rot">${rot}</g>${alvo}</svg>
+        <figcaption class="cxp-leg"><span><i class="cxp-l-med"></i>típico</span><span><i class="cxp-l-banda"></i>8 em 10 cenários</span><span><i class="cxp-l-zero"></i>zero</span></figcaption>
+        <div class="cxp-ler" aria-live="polite">Toque num mês para ver o saldo da conta.</div></figure>`;
+    }
+    // as caixinhas no caminho: hoje → no fim, meta e o que sai
+    let lista = '';
+    const Cx = typeof Caixinhas !== 'undefined' ? Caixinhas : null;
+    const S = Cx ? seguro(() => Cx.carregar(E.dados, E.res.renda, E.hoje), null) : null;
+    if (S && S.itens && S.itens.length) {
+      const kF = Math.min(n || 12, 60);
+      lista = S.itens.filter((it) => it.tipo !== 'Saldo').map((it) => {
+        const hoje = S.parte(it, it.hoje, it.hojeDela), noFim = S.noMes(it, kF);
+        const vi = typeof Icones !== 'undefined' ? Icones.caixinha((E.dados.caixinhas || [])[it.idx] || { nome: it.nome, tipo: it.tipo, meta: it.meta }) : { svg: '', cor: 'var(--acento)' };
+        const a = seguro(() => S.analiseMeta(it), { tem: false });
+        let sai = -1; for (let k = 1; k <= kF; k++) if ((it.saidaPlan[k] || 0) >= 1) { sai = k; break; }
+        const frase = sai > 0 ? `sai ${brl(it.saidaPlan[sai])} em ${esc(T[sai - 1] ? T[sai - 1].mes : '')}` : a.tem && a.linha1 ? esc(a.linha1.replace(/^✓ /, '')) : noFim - hoje >= 1 ? `guarda ${brl((noFim - hoje) / kF)} por mês` : '';
+        const m = it.meta > 0 ? it.meta : 0, pH = m ? Math.min(100, hoje / m * 100) : 0, pF = m ? Math.min(100, Math.max(0, noFim) / m * 100) : 0;
+        return `<button class="cxp-cx" data-cxpcx="${esc(it.nome)}" style="--cor:${vi.cor}"><span class="cxp-cxi">${vi.svg}</span><span class="cxp-cxt"><b>${esc(it.nome)}</b><small>${frase}</small>${m ? `<span class="cxp-tr" aria-hidden="true"><i class="h" style="width:${pH.toFixed(1)}%"></i><i class="f" style="width:${pF.toFixed(1)}%"></i></span>` : ''}</span><span class="cxp-cxv"><b>${brl(noFim)}</b><small>${it.temSaldo ? 'hoje ' + brl(hoje) : 'sem saldo'}</small></span></button>`;
+      }).join('');
+    }
+    const tab = `<div class="rolar" style="margin-top:8px"><table><thead><tr><th>Mês</th><th>Renda</th><th>Caixinhas</th><th>Saldo P10</th><th>P50</th><th>P90</th></tr></thead><tbody>
+      ${T.map((t) => `<tr><td>${esc(t.mes)}</td><td>${brl(t.renda)}</td><td>${brl(t.cx)}</td><td>${brl(t.acuP10)}</td><td>${brl(t.acuP50)}</td><td>${brl(t.acuP90)}</td></tr>`).join('')}</tbody></table></div>`;
+    const conta = `<div class="det">${esc(P.texto1)}<br>${esc(P.texto2)}</div><div class="det" style="margin-top:8px">Saldo inicial ${brl(P.s0)} (sobra do mês ${brl(P.sobraCur)} − arrasto ${brl(P.arrastoProx)} − resto previsto ${brl(P.restanteCur)}) · histórico ${P.nHist} meses (${esc(P.histIni)} a ${esc(P.histFim)})${P.tipicoMeses ? ' · consumo típico ' + brl(P.tipico) + '/mês (' + esc(P.tipicoMeses) + '; média dos cenários ' + brl(P.consumoMedia) + ')' : ''}${P.planTotal >= 0.5 ? ' · inclui ' + brl(P.planTotal) + ' de gastos programados' : ''}${P.bt ? '<br>Modelo do mês: erro médio ' + brl(P.bt.mae) + ' em ' + P.bt.n + ' meses (mês anterior: ' + brl(P.bt.maeIngenuo) + ') · faixa 10–90% acertou ' + P.bt.dentro + ' de ' + P.bt.n : ''}</div>
+      <div class="det" style="margin-top:8px">No pior caso (9 em 10 cenários ficam melhores), ${P.faltaP90 >= 1 ? 'faltam ' + brl(P.faltaP90) + ' do plano' : 'o plano ainda cabe'}. ${P.podeMes >= 1 ? 'Espalhado até ' + esc(P.fim) + ', o que dá para gastar a mais vira ' + brl(P.podeMes) + ' por mês.' : ''}</div>${tab}`;
+    d.innerHTML = `<div class="form cxp">
+      <div class="cxp-cab"><div><h3>Caixinhas até ${esc(P.fim)}</h3><div class="det">1.000 cenários com o seu consumo real</div></div><button class="cxp-x" id="btCancelar" aria-label="Fechar">×</button></div>
+      <div class="cxp-ver ${ok ? 'bom' : 'ruim'}"><b>${ok ? 'Cabe' : pct(P.pctPlano)}</b><span>${ok ? 'o plano inteiro das caixinhas cabe na renda' : 'do plano das caixinhas cabe na renda'}</span></div>
+      <div class="cxp-chs">${chips}</div>${graf}
+      ${lista ? `<h4 class="cxp-h">As caixinhas em ${esc(P.fim)}</h4><div class="cxp-lista">${lista}</div>` : ''}
+      <details class="cxp-conta"><summary>Como a conta é feita</summary>${conta}</details>
+      <div class="botoes"><button class="btn" data-cxpir="1">Abrir caixinhas</button></div></div>`;
     d.showModal(); $('#btCancelar', d).onclick = () => d.close();
+    const vai = (nome) => { d.close(); E.cxTela = Object.assign(E.cxTela || {}, { sub: 'caixinhas', sel: nome || '', msg: '' }); E.aba = 'caixinhas'; render(); rolarTopo(); };
+    d.querySelectorAll('[data-cxpcx]').forEach((b) => { b.onclick = () => vai(b.dataset.cxpcx); });
+    const bi = d.querySelector('[data-cxpir]'); if (bi) bi.onclick = () => vai('');
+    // toque/arraste no gráfico: lê o mês
+    const sv = d.querySelector('.cxp-graf svg'); if (!sv) return;
+    const ler = d.querySelector('.cxp-ler'), cur = sv.querySelector('.cxp-cur'), pt = sv.querySelector('.cxp-pt');
+    const mostra = (k) => {
+      const t = T[k]; if (!t) return; const r = sv.querySelector(`[data-cxpk="${k}"]`); const x = +r.getAttribute('x') + +r.getAttribute('width') / 2;
+      const med = sv.querySelector('.cxp-med'); let y = 0; try { const L = med.getTotalLength(), N = 40; let best = 1e9; for (let i = 0; i <= N; i++) { const q = med.getPointAtLength(L * i / N); if (Math.abs(q.x - x) < best) { best = Math.abs(q.x - x); y = q.y; } } } catch (e) { y = 0; }
+      cur.setAttribute('x1', x); cur.setAttribute('x2', x); cur.hidden = false; pt.setAttribute('cx', x); pt.setAttribute('cy', y); pt.hidden = false;
+      ler.innerHTML = `<b>${esc(t.mes)}</b> · típico <b class="${t.acuP50 < 0 ? 'ruim' : ''}">${brl(t.acuP50)}</b> · de ${brl(t.acuP10)} a ${brl(t.acuP90)}${t.cx >= 1 ? ` · ${brl(t.cx)} para as caixinhas` : ''}`;
+    };
+    const kDe = (ev) => { const b = sv.getBoundingClientRect(); const f = (ev.clientX - b.left) / b.width; return Math.max(0, Math.min(n - 1, Math.round((f * 320 - 6) / 308 * n - 1))); };
+    sv.addEventListener('pointerdown', (ev) => { mostra(kDe(ev)); sv.setPointerCapture && sv.setPointerCapture(ev.pointerId); });
+    sv.addEventListener('pointermove', (ev) => { if (ev.buttons || ev.pointerType === 'mouse') mostra(kDe(ev)); });
   }
   function mostrarCustoVida() {
     const cv = E.res.custoVida();

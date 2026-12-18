@@ -517,8 +517,9 @@
   // ---------- 11. previsão com rastro, no Ritmo ----------
   // Uma régua abaixo do gráfico escolhe o dia em que a previsão foi feita: a linha real acende até ali, a projeção sai
   // desse dia com a faixa, três previsões anteriores ficam como fantasmas (dias −3, −6, −9) e, na borda da direita,
-  // um ponto por dia marca o fim do mês previsto em cada dia, ligados por um rastro. "Rodar o mês" passa tudo em 3,2 s.
+  // um ponto por dia marca o fim do mês previsto em cada dia, ligados por um rastro. "Rodar o mês" passa tudo em 3,2 a 6 s.
   // c: { sv, box (onde vai a régua), x(d), y(v), n, hoje, real(d), dias: [{ d, fim, p10, p90, cam(t) }] }
+  let rxFixo = false;   // v1.00: a figura final do "Rodar o mês" fica até o próximo toque, mesmo se o gráfico for redesenhado
   function rastroRitmo(c) {
     const { sv, box } = c; if (!sv || !box || !c.dias || c.dias.length < 2) { if (box) box.innerHTML = ''; return; }
     const D = c.dias, d1 = D[0].d, dH = D[D.length - 1].d, n = c.n, xE = c.xE;
@@ -530,38 +531,67 @@
     box.innerHTML = `<div class="mi-rx-s" tabindex="0" role="slider" aria-label="Dia em que a previsão foi feita" aria-valuemin="${d1}" aria-valuemax="${dH}"><div class="mi-rx-trk"><i></i></div><b></b></div><div class="mi-rx-l"><span>previsão feita no dia</span><button type="button" class="chip mi-rx-play">${icone('pendente')}Rodar o mês</button></div><div class="mi-rx-cap" aria-live="polite"></div>`;
     const sl = $('.mi-rx-s', box), cap = $('.mi-rx-cap', box);
     const qDe = (d) => D[clamp(Math.round(d) - d1, 0, D.length - 1)];
-    const lin = (q, f) => { let p = `M${c.x(q.d).toFixed(1)} ${c.y(c.real(q.d)).toFixed(1)}`; for (let t = q.d + 1; t <= n; t++) p += `L${c.x(t).toFixed(1)} ${c.y(f(q, t)).toFixed(1)}`; return p; };
-    const meio = (q, t) => q.cam(t), cima = (q, t) => q.cam(t) + (q.p90 - q.fim) * (t - q.d) / Math.max(1, n - q.d), baixo = (q, t) => Math.max(0, q.cam(t) - (q.fim - q.p10) * (t - q.d) / Math.max(1, n - q.d));
-    let iAt = -1;
+    // v1.00: tudo anda por frações de dia (a linha real, a cabeça, a projeção e a faixa misturam o dia de antes e o de
+    // depois), então "Rodar o mês" e o arrasto deslizam sem trancos. No fim do "Rodar o mês" a figura final, com todos os
+    // pontos, fica parada na tela até o próximo toque em qualquer lugar.
+    const lerp = (a, b, t) => a + (b - a) * t, ease = (t) => t * t * (3 - 2 * t);
+    const parDe = (f) => { let i = 0; while (i < D.length - 2 && D[i + 1].d <= f) i++; const a = D[i], b = D[Math.min(D.length - 1, i + 1)], t = b.d > a.d ? clamp((f - a.d) / (b.d - a.d), 0, 1) : 0; return { i, a, b, t }; };
+    const realF = (f) => { const a = Math.floor(f), b = Math.min(n, a + 1); return lerp(c.real(a), c.real(b), f - a); };
+    // projeção que sai do dia fracionário f: mistura as duas previsões vizinhas
+    const camF = (P, t) => lerp(P.a.cam(Math.max(t, P.a.d + 1e-6)), P.b.cam(Math.max(t, P.b.d + 1e-6)), P.t);
+    const fimF = (P, k) => { const va = P.a[k] != null ? P.a[k] : P.a.fim, vb = P.b[k] != null ? P.b[k] : P.b.fim; return lerp(va, vb, P.t); };
+    const linF = (f, P, g) => { let p = `M${c.x(f).toFixed(1)} ${c.y(realF(f)).toFixed(1)}`; for (let t = Math.floor(f) + 1; t <= n; t++) p += `L${c.x(t).toFixed(1)} ${c.y(g(t)).toFixed(1)}`; return p; };
+    let iAt = -1, fixo = rxFixo;
     const poe = (f) => {
-      f = clamp(f, d1, dH); const d = Math.round(f), q = qDe(d), on = d < dH;
+      f = clamp(f, d1, dH); const d = Math.round(f), P = parDe(f), on = f < dH - 0.001 || fixo;
       sv.classList.toggle('mi-rx-on', on); G.style.display = on ? '' : 'none';
       if (on) {
-        let rr = `M${c.x(0)} ${c.y(0)}`; for (let t = 1; t <= d; t++) rr += `L${c.x(t).toFixed(1)} ${c.y(c.real(t)).toFixed(1)}`; real.setAttribute('d', rr);
-        proj.setAttribute('d', lin(q, meio));
-        if (q.p10 != null && q.p90 != null) { const b = []; for (let t = n; t >= q.d; t--) b.push(`L${c.x(t).toFixed(1)} ${c.y(baixo(q, t)).toFixed(1)}`); banda.setAttribute('d', lin(q, cima) + b.join('') + 'Z'); } else banda.setAttribute('d', '');
-        fant.forEach((p, i) => { const dd = d - (3 - i) * 3; p.setAttribute('d', dd >= d1 ? lin(qDe(dd), meio) : ''); });
-        hd.setAttribute('cx', c.x(d).toFixed(1)); hd.setAttribute('cy', c.y(c.real(d)).toFixed(1));
+        let rr = `M${c.x(0)} ${c.y(0)}`; for (let t = 1; t <= Math.floor(f); t++) rr += `L${c.x(t).toFixed(1)} ${c.y(c.real(t)).toFixed(1)}`;
+        rr += `L${c.x(f).toFixed(1)} ${c.y(realF(f)).toFixed(1)}`; real.setAttribute('d', rr);
+        const meio = (t) => camF(P, t), fim = fimF(P, 'fim'), p10 = fimF(P, 'p10'), p90 = fimF(P, 'p90'), resto = (t) => (t - f) / Math.max(1, n - f);
+        proj.setAttribute('d', f >= n ? '' : linF(f, P, meio));
+        if (P.a.p10 != null && P.a.p90 != null && f < n) {
+          const b = []; for (let t = n; t > Math.floor(f); t--) b.push(`L${c.x(t).toFixed(1)} ${c.y(Math.max(0, meio(t) - (fim - p10) * resto(t))).toFixed(1)}`);
+          banda.setAttribute('d', linF(f, P, (t) => meio(t) + (p90 - fim) * resto(t)) + b.join('') + `L${c.x(f).toFixed(1)} ${c.y(realF(f)).toFixed(1)}Z`);
+        } else banda.setAttribute('d', '');
+        fant.forEach((p, i) => { const ff = f - (3 - i) * 3; if (ff < d1) { p.setAttribute('d', ''); return; } const Q = parDe(ff); p.setAttribute('d', linF(ff, Q, (t) => camF(Q, t))); });
+        hd.setAttribute('cx', c.x(f).toFixed(1)); hd.setAttribute('cy', c.y(realF(f)).toFixed(1));
       }
-      let tr = ''; [...pts.children].forEach((p, i) => { const ok = on && D[i].d <= d; p.setAttribute('opacity', ok ? 1 : 0); if (ok) tr += (tr ? 'L' : 'M') + xE + ' ' + c.y(D[i].fim).toFixed(1); }); ras.setAttribute('d', tr);
+      // pontos na borda: cada dia acende ao chegar; o seguinte nasce aos poucos e o rastro cresce até ele
+      let tr = '';
+      [...pts.children].forEach((p, i) => {
+        const q = D[i], op = !on ? 0 : q.d <= f ? 1 : (i === P.i + 1 ? P.t : 0);
+        p.setAttribute('opacity', op.toFixed(2)); p.setAttribute('r', (2.2 * (0.4 + 0.6 * op)).toFixed(2));
+        if (on && q.d <= f) tr += (tr ? 'L' : 'M') + xE + ' ' + c.y(q.fim).toFixed(1);
+      });
+      if (on && tr && P.t > 0 && P.b.d > f) tr += 'L' + xE + ' ' + c.y(lerp(P.a.fim, P.b.fim, P.t)).toFixed(1);
+      ras.setAttribute('d', tr);
       const p = (f - d1) / Math.max(1, dH - d1) * 100; $('i', sl).style.width = p + '%'; const bb = $('b', sl); bb.style.left = p + '%'; bb.textContent = d;
-      if (d !== iAt) { if (iAt >= 0) M().buzz(3); iAt = d; }
-      const e1 = D[0].fim, dv = q.fim - e1;
-      cap.innerHTML = `No dia ${d}, o fim do mês previsto era <b>${brl(q.fim)}</b>` + (d > d1 ? ` (${dv >= 0 ? '+' : '−'}${brl(Math.abs(dv))} desde o dia ${d1}).` : '.');
-      sl.setAttribute('aria-valuenow', d); sl.setAttribute('aria-valuetext', cap.textContent);
+      if (d !== iAt) {
+        if (iAt >= 0) M().buzz(3); iAt = d;
+        const q = qDe(d), e1 = D[0].fim, dv = q.fim - e1;
+        cap.innerHTML = `No dia ${d}, o fim do mês previsto era <b>${brl(q.fim)}</b>` + (d > d1 ? ` (${dv >= 0 ? '+' : '−'}${brl(Math.abs(dv))} desde o dia ${d1}).` : '.');
+        sl.setAttribute('aria-valuenow', d); sl.setAttribute('aria-valuetext', cap.textContent);
+      }
     };
     const m = new (M().Mola)(dH, { k: 90, c: 15, eps: 0.01, on: poe });
+    const solta = () => { if (!fixo) return; fixo = rxFixo = false; document.removeEventListener('pointerdown', soltaEv, true); poe(m.t); };
+    const soltaEv = (e) => { if (e.target.closest && e.target.closest('.mi-rx-play')) return; solta(); };
+    const prende = () => { fixo = rxFixo = true; poe(dH); setTimeout(() => document.addEventListener('pointerdown', soltaEv, true), 0); };
     const dia = (p) => d1 + clamp(p.x / (p.w || 1), 0, 1) * (dH - d1);
-    M().arrasta(sl, { down: (p) => m.para(dia(p)), move: (p) => m.para(dia(p)) });
-    sl.addEventListener('keydown', (e) => { const k = { ArrowLeft: -1, ArrowDown: -1, ArrowRight: 1, ArrowUp: 1 }[e.key]; if (k) { e.preventDefault(); m.para(clamp(Math.round(m.t) + k, d1, dH)); } else if (e.key === 'Home') { e.preventDefault(); m.para(d1); } else if (e.key === 'End') { e.preventDefault(); m.para(dH); } });
+    M().arrasta(sl, { down: (p) => { solta(); m.para(dia(p)); }, move: (p) => m.para(dia(p)) });
+    sl.addEventListener('keydown', (e) => { const k = { ArrowLeft: -1, ArrowDown: -1, ArrowRight: 1, ArrowUp: 1 }[e.key]; if (k) { e.preventDefault(); solta(); m.para(clamp(Math.round(m.t) + k, d1, dH)); } else if (e.key === 'Home') { e.preventDefault(); solta(); m.para(d1); } else if (e.key === 'End') { e.preventDefault(); solta(); m.para(dH); } });
     let rod = null;
     $('.mi-rx-play', box).addEventListener('click', (e) => {
-      e.preventDefault(); if (M().calmo()) { m.por(dH); return; }
-      if (rod) M().solta(rod); let t = 0; m.por(d1);
-      rod = (dt) => { t += dt; m.por(d1 + Math.min(1, t / 3.2) * (dH - d1)); if (t >= 3.2) { rod = null; return true; } return false; };
+      e.preventDefault(); fixo = rxFixo = false; document.removeEventListener('pointerdown', soltaEv, true);
+      if (M().calmo()) { m.por(dH); prende(); return; }
+      if (rod) M().solta(rod);
+      const T = Math.min(6, Math.max(3.2, (dH - d1) * 0.22)); let t = 0; m.por(d1);
+      rod = (dt) => { t += dt; m.por(d1 + ease(Math.min(1, t / T)) * (dH - d1)); if (t >= T) { rod = null; prende(); return true; } return false; };
       M().anima(rod);
     });
     m.por(c.de != null ? clamp(c.de, d1, dH) : dH);
+    if (fixo) setTimeout(() => document.addEventListener('pointerdown', soltaEv, true), 0);
     return m;
   }
 
@@ -1680,6 +1710,7 @@
     [/^conferir/, 'conferido'], [/^desfazer/, 'voltar'], [/^cancelar/, 'fechar'], [/^(salvar|confirmar)/, 'ok'], [/^(ver|abrir) /, 'olho']];
   const STATUS_IC = [[/^em aberto/, 'pendente'], [/atrasad/, 'atrasado'], [/^tudo pago|^paga?\b/, 'pago'], [/agendad/, 'calendario'], [/^bateu/, 'conferido'], [/^previsto/, 'pendente']];
   const ISv = () => root.IconesSvg;
+  const GLIFO_IC = { '⚙': ['engrenagem', 'Ajustes'], '×': ['fechar', 'Fechar'], '+': ['mais', 'Mais'], '−': ['menos', 'Menos'], '‹': ['antes', 'Anterior'], '›': ['depois', 'Próximo'], '⧉': ['copiar', 'Copiar'], '↻': ['recarregar', 'Recarregar'], '⤢': ['ampliar', 'Ampliar'] };
   const temIc = (el) => !!(el.querySelector(':scope > svg, :scope > .tt-ic, :scope > .ic, :scope > .hi-ic, :scope > img'));
   function poeIc(el, k, cls) {
     if (!k || !ISv() || !ISv().IC[k] || el._ttIc || temIc(el)) return null; el._ttIc = 1;
@@ -1708,8 +1739,15 @@
       const s = poeIc(b, a[1], 'acao'); if (!s) return;
       const tn = Array.from(b.childNodes).find((n) => n.nodeType === 3 && /^\s*\+\s*/.test(n.nodeValue)); if (tn) tn.nodeValue = tn.nodeValue.replace(/^\s*\+\s*/, '');
     });
-    // ⚙ em texto vira o ícone de ajuste
-    base.querySelectorAll('button').forEach((b) => { if (!b._ttIc && b.textContent.trim() === '⚙') { b._ttIc = 1; b.innerHTML = ISv().svg('ajuste', 'ic'); b.dataset.ic = 'ajuste'; } });
+    // botão só com um caractere (⚙ × + − ‹ › ⧉ ↻ ⤢): a letra da fonte nunca fica no meio da forma, então vira o ícone desenhado,
+    // e todo botão só com ícone ganha .b-ic, que põe o desenho no centro da forma
+    base.querySelectorAll('button, [role="button"]').forEach((b) => {
+      if (!b._ttIc && !b.children.length) {
+        const g = GLIFO_IC[b.textContent.trim()];
+        if (g) { b._ttIc = 1; if (!b.getAttribute('aria-label')) b.setAttribute('aria-label', g[1]); b.innerHTML = ISv().svg(g[0], 'ic'); b.dataset.ic = g[0]; }
+      }
+      if (b.children.length === 1 && !textoProprio(b).trim() && b.firstElementChild.matches('svg, .ic, .tt-ic') && !b.closest('nav.abas')) b.classList.add('b-ic');
+    });
     // status: em aberto, falta pagar, pago, agendado, bateu
     base.querySelectorAll('.ct-selo, .ct-mes > span, .ex-hoje.fut').forEach((el) => {
       if (el._ttIc || temIc(el)) return; const t = semAc(el.textContent);

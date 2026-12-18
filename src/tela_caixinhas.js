@@ -62,7 +62,7 @@
     const av = Cx.avulsosDe ? Cx.avulsosDe(S, i).slice(0, 5) : [];
     T(C).av = av;
     if (!av.length) return '';
-    return `<div class="cx-av"><h3>Guardado a mais</h3>${av.map((a, n) => `<div class="cx-avl"><span class="cx-avd">${C.dataBR(a.data).slice(0, 5)}</span><span class="cx-avt">${a.tipo === 'terceiros' ? C.esc(a.de ? 'De ' + a.de : 'De outra pessoa') : 'Guardar mais'}</span><b>${brl2(C, a.valor)}</b><span class="cx-avb">${a.tipo === 'guardar' ? `<button class="btn peq" data-cx="av:t:${n}">Era de outra pessoa</button>` : ''}<button class="btn peq" data-cx="av:x:${n}">Desfazer</button></span></div>`).join('')}</div>`;
+    return `<div class="cx-gm"><h3>Guardado a mais</h3>${av.map((a, n) => `<div class="cx-avl"><span class="cx-avd">${C.dataBR(a.data).slice(0, 5)}</span><span class="cx-avt">${a.tipo === 'terceiros' ? C.esc(a.de ? 'De ' + a.de : 'De outra pessoa') : 'Guardar mais'}</span><b>${brl2(C, a.valor)}</b><span class="cx-avb">${a.tipo === 'guardar' ? `<button class="btn peq" data-cx="av:t:${n}">Era de outra pessoa</button>` : ''}<button class="btn peq" data-cx="av:x:${n}">Desfazer</button></span></div>`).join('')}</div>`;
   }
   // parte da Alice nos meses que vêm: o que o cálculo já traz (depósito registrado ou projetado pela "renda dela");
   // sem a renda dela preenchida em Opções, "Mesmo %" não tem como projetar, então a tela estima pelo último depósito

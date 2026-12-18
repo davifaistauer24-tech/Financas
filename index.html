@@ -2795,14 +2795,88 @@ button[data-ic="ajuste"] .ic { width: 18px; height: 18px; }
 }
 
 /* v0.99 · Guardado a mais (avulsos da caixinha, com Desfazer) */
-.cx-av { margin: 16px 0 8px; padding-top: 8px; border-top: 1px solid var(--fio); }
-.cx-av h3 { margin: 0 0 8px; font-size: var(--fs-s); font-weight: 700; color: var(--sub); }
+.cx-gm { margin: 16px 0 8px; padding-top: 8px; border-top: 1px solid var(--fio); }
+.cx-gm h3 { margin: 0 0 8px; font-size: var(--fs-s); font-weight: 700; color: var(--sub); }
 .cx-avl { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 4px 8px; padding: 8px 0; border-bottom: 1px solid var(--fio); }
 .cx-avl:last-child { border-bottom: 0; }
 .cx-avd { color: var(--sub); font-size: var(--fs-s); font-variant-numeric: tabular-nums; }
 .cx-avt { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .cx-avl b { font-variant-numeric: tabular-nums; }
 .cx-avb { grid-column: 1 / -1; display: flex; justify-content: flex-end; gap: 8px; }
+
+/* v1.00 · ícone no meio da forma: botão só com ícone (os caracteres ⚙ × + − ‹ › ⧉ ↻ viram desenho) */
+.b-ic { padding: 0; line-height: 0; }
+.b-ic:not(button) { display: grid; place-items: center; }
+.b-ic > svg, .b-ic > .ic, .b-ic > .tt-ic { display: block; margin: auto; flex: none; }
+.b-ic > svg.ic { width: clamp(12px, 60%, 20px); height: auto; aspect-ratio: 1; }
+.b-ic:disabled > svg { opacity: .45; }
+/* v1.00 · o (i) nunca sai do cartão: o rótulo quebra a linha antes de empurrar o (i) para fora */
+.info { flex: none; }
+.kpi .rot:has(> .info), .ost span:has(> .info), .kpi.kpi-dia .rot:has(> .info), .kpis-topo .kpi .rot:has(> .info) { white-space: normal; min-width: 0; overflow-wrap: anywhere; }
+.ost span .info, .kpis-topo .kpi .rot .info { margin-left: 4px; }
+.kpi .rot:has(> .info) { padding-right: 0; }
+@media (max-width: 640px) {
+  /* nos três quadrinhos do Orçamento: ícone e (i) em cima, o nome embaixo, para caber sem empurrar o (i) */
+  .ost span:has(> .info) { display: grid; grid-template-columns: minmax(0, 1fr) 0; align-items: center; row-gap: 4px; }
+  .ost span:has(> .info) > .tt-ic { grid-column: 1; grid-row: 1; }
+  .ost span:has(> .info) > .info { grid-column: 2; grid-row: 1; justify-self: end; margin: 0; }
+}
+
+/* v1.00 · Caixinhas até dez/27: veredito, leque do saldo, cada caixinha no fim e a conta guardada */
+dialog.cxp-dlg { width: min(560px, 96vw); }
+.cxp-cab { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
+.cxp-cab h3 { margin: 0; }
+.cxp-x { flex: none; width: 36px; height: 36px; border-radius: 50%; border: 0; background: var(--campo); color: var(--sub); cursor: pointer; }
+.cxp-ver { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 8px; margin: 16px 0 8px; }
+.cxp-ver b { font-size: var(--fs-xl); font-weight: 800; letter-spacing: -.02em; }
+.cxp-ver.bom b { color: var(--bom); } .cxp-ver.ruim b { color: var(--ruim); }
+.cxp-ver span { color: var(--sub); font-size: var(--fs-s); min-width: 0; }
+.cxp-chs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.cxp-ch { background: var(--campo); border-radius: var(--r-m); padding: 8px 12px; min-width: 0; }
+.cxp-ch small { display: block; font-size: var(--fs-xs); color: var(--sub); font-weight: 700; }
+.cxp-ch b { display: block; font-size: var(--fs-m); font-weight: 800; overflow-wrap: anywhere; }
+.cxp-ch.bom b { color: var(--bom); } .cxp-ch.ruim b { color: var(--ruim); }
+.cxp-graf { margin: 16px 0 0; }
+.cxp-graf svg { width: 100%; height: auto; display: block; touch-action: pan-y; cursor: crosshair; overflow: visible; }
+.cxp-zero { stroke: var(--sub); stroke-width: 1; stroke-dasharray: 3 4; opacity: .6; }
+.cxp-banda { fill: color-mix(in srgb, var(--acento) 16%, transparent); stroke: none; animation: cxpBanda .7s var(--ease) both; transform-origin: 0 50%; }
+.cxp-med { fill: none; stroke: var(--acento); stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 1; stroke-dashoffset: 1; animation: cxpLinha .9s .15s var(--ease) forwards; }
+@keyframes cxpLinha { to { stroke-dashoffset: 0; } }
+@keyframes cxpBanda { from { opacity: 0; transform: scaleX(.2); } to { opacity: 1; transform: none; } }
+.cxp-cur { stroke: var(--txt); stroke-width: 1; opacity: .35; }
+.cxp-pt { fill: var(--card); stroke: var(--acento); stroke-width: 2.2; }
+.cxp-aperto { fill: var(--sub); } .cxp-aperto.ruim { fill: var(--ruim); }
+.cxp-rot text { font-size: 12px; fill: var(--sub); }
+.cxp-alvo { fill: transparent; }
+.cxp-leg { display: flex; flex-wrap: wrap; gap: 4px 12px; margin-top: 4px; font-size: var(--fs-xs); color: var(--sub); }
+.cxp-leg span { display: inline-flex; align-items: center; gap: 4px; }
+.cxp-leg i { display: inline-block; width: 14px; height: 0; border-top: 2px solid var(--acento); }
+.cxp-leg i.cxp-l-banda { height: 8px; border: 0; border-radius: 2px; background: color-mix(in srgb, var(--acento) 16%, transparent); }
+.cxp-leg i.cxp-l-zero { border-top: 1px dashed var(--sub); }
+.cxp-ler { margin-top: 8px; font-size: var(--fs-s); color: var(--sub); min-height: 40px; }
+.cxp-ler b { color: var(--txt); } .cxp-ler b.ruim { color: var(--ruim); }
+.cxp-h { margin: 16px 0 8px; font-size: var(--fs-s); font-weight: 700; color: var(--sub); }
+.cxp-lista { display: grid; gap: 8px; }
+.cxp-cx { all: unset; box-sizing: border-box; display: grid; grid-template-columns: 36px minmax(0, 1fr) auto; align-items: center; gap: 12px; padding: 8px 12px; border-radius: var(--r-m); background: var(--campo); cursor: pointer; transition: transform var(--rapido) var(--ease); }
+.cxp-cx:hover { box-shadow: inset 0 0 0 1px var(--cor); } .cxp-cx:active { transform: scale(.985); }
+.cxp-cx:focus-visible { outline: 2px solid var(--acento); outline-offset: 2px; }
+.cxp-cxi { width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center; background: color-mix(in srgb, var(--cor) 18%, transparent); color: var(--cor); }
+.cxp-cxi svg { width: 20px; height: 20px; }
+.cxp-cxt { min-width: 0; display: grid; gap: 2px; }
+.cxp-cxt b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cxp-cxt small { color: var(--sub); font-size: var(--fs-xs); }
+.cxp-tr { position: relative; height: 6px; border-radius: 3px; background: color-mix(in srgb, var(--txt) 8%, transparent); margin-top: 4px; overflow: hidden; }
+.cxp-tr i { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 3px; }
+.cxp-tr i.f { background: color-mix(in srgb, var(--cor) 35%, transparent); }
+.cxp-tr i.h { background: var(--cor); z-index: 1; }
+.cxp-cxv { text-align: right; display: grid; gap: 2px; }
+.cxp-cxv b { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.cxp-cxv small { color: var(--sub); font-size: var(--fs-xs); white-space: nowrap; }
+.cxp-conta { margin-top: 16px; } .cxp-conta summary { cursor: pointer; font-weight: 700; color: var(--sub); font-size: var(--fs-s); }
+@media (prefers-reduced-motion: reduce) { .cxp-banda, .cxp-med { animation: none; stroke-dashoffset: 0; } .cxp-cx { transition: none; } }
+.cxp-graf svg [hidden] { display: none; }
+.cxp-ch:last-child:nth-child(odd) { grid-column: 1 / -1; }
+@media (max-width: 640px) { .ob-m small { display: none; } }
 </style>
 <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js" defer></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js" defer></script>
@@ -2814,7 +2888,7 @@ button[data-ic="ajuste"] .ic { width: 18px; height: 18px; }
 <dialog id="dlg"></dialog>
 <script>
 window.addEventListener('DOMContentLoaded', function () {
-window.VERSAO_APP = 'v0.99 · 17/12 19:32';
+window.VERSAO_APP = 'v1.00 · 17/12 20:03';
 // Ferramentas comuns dos gráficos do app: curva suave, linha vertical que segue o mouse/dedo com os valores,
 // dica flutuante (data-tip) e animações de entrada. Sem dependência do resto do app.
 (function (root) {
@@ -9420,6 +9494,13 @@ const IC = {
   filtro: '<path d="M4 5h16l-6 7.5V19l-4 1.5v-8z"/>',
   mais: '<path d="M12 5v14M5 12h14"/>',
   fechar: '<path d="M6 6l12 12M18 6 6 18"/>',
+  menos: '<path d="M5 12h14"/>',
+  antes: '<path d="m14.5 5.5-6.5 6.5 6.5 6.5"/>',
+  depois: '<path d="m9.5 5.5 6.5 6.5-6.5 6.5"/>',
+  copiar: '<rect x="9" y="9" width="11" height="11" rx="2"/><path d="M15 9V5.5A1.5 1.5 0 0 0 13.5 4h-8A1.5 1.5 0 0 0 4 5.5v8A1.5 1.5 0 0 0 5.5 15H9"/>',
+  recarregar: '<path d="M19.5 12a7.5 7.5 0 1 1-2.2-5.3"/><path d="M19.5 4.5v4.5H15"/>',
+  ampliar: '<path d="M14 4h6v6M10 20H4v-6M20 4l-6.5 6.5M4 20l6.5-6.5"/>',
+  engrenagem: '<circle cx="12" cy="12" r="3"/><path d="M12 2.8v2.4M12 18.8v2.4M2.8 12h2.4M18.8 12h2.4M5.5 5.5l1.7 1.7M16.8 16.8l1.7 1.7M5.5 18.5l1.7-1.7M16.8 7.2l1.7-1.7"/><circle cx="12" cy="12" r="6.2"/>',
   play: '<path d="M8 5.5v13l10.5-6.5z"/>',
   conferido: '<path d="m3.5 12.5 3.5 3.5 7-8M10.5 15.5l1 1 9-10"/>',
   atrasado: '<circle cx="12" cy="13" r="7.5"/><path d="M12 9v4.5M12 16.6h.01M9.5 3.5h5"/>',
@@ -9995,8 +10076,9 @@ function mexe(el, n) { if (calmo() || !el || !el.animate) return; el.animate(MEX
   // ---------- 11. previsão com rastro, no Ritmo ----------
   // Uma régua abaixo do gráfico escolhe o dia em que a previsão foi feita: a linha real acende até ali, a projeção sai
   // desse dia com a faixa, três previsões anteriores ficam como fantasmas (dias −3, −6, −9) e, na borda da direita,
-  // um ponto por dia marca o fim do mês previsto em cada dia, ligados por um rastro. "Rodar o mês" passa tudo em 3,2 s.
+  // um ponto por dia marca o fim do mês previsto em cada dia, ligados por um rastro. "Rodar o mês" passa tudo em 3,2 a 6 s.
   // c: { sv, box (onde vai a régua), x(d), y(v), n, hoje, real(d), dias: [{ d, fim, p10, p90, cam(t) }] }
+  let rxFixo = false;   // v1.00: a figura final do "Rodar o mês" fica até o próximo toque, mesmo se o gráfico for redesenhado
   function rastroRitmo(c) {
     const { sv, box } = c; if (!sv || !box || !c.dias || c.dias.length < 2) { if (box) box.innerHTML = ''; return; }
     const D = c.dias, d1 = D[0].d, dH = D[D.length - 1].d, n = c.n, xE = c.xE;
@@ -10008,38 +10090,67 @@ function mexe(el, n) { if (calmo() || !el || !el.animate) return; el.animate(MEX
     box.innerHTML = `<div class="mi-rx-s" tabindex="0" role="slider" aria-label="Dia em que a previsão foi feita" aria-valuemin="${d1}" aria-valuemax="${dH}"><div class="mi-rx-trk"><i></i></div><b></b></div><div class="mi-rx-l"><span>previsão feita no dia</span><button type="button" class="chip mi-rx-play">${icone('pendente')}Rodar o mês</button></div><div class="mi-rx-cap" aria-live="polite"></div>`;
     const sl = $('.mi-rx-s', box), cap = $('.mi-rx-cap', box);
     const qDe = (d) => D[clamp(Math.round(d) - d1, 0, D.length - 1)];
-    const lin = (q, f) => { let p = `M${c.x(q.d).toFixed(1)} ${c.y(c.real(q.d)).toFixed(1)}`; for (let t = q.d + 1; t <= n; t++) p += `L${c.x(t).toFixed(1)} ${c.y(f(q, t)).toFixed(1)}`; return p; };
-    const meio = (q, t) => q.cam(t), cima = (q, t) => q.cam(t) + (q.p90 - q.fim) * (t - q.d) / Math.max(1, n - q.d), baixo = (q, t) => Math.max(0, q.cam(t) - (q.fim - q.p10) * (t - q.d) / Math.max(1, n - q.d));
-    let iAt = -1;
+    // v1.00: tudo anda por frações de dia (a linha real, a cabeça, a projeção e a faixa misturam o dia de antes e o de
+    // depois), então "Rodar o mês" e o arrasto deslizam sem trancos. No fim do "Rodar o mês" a figura final, com todos os
+    // pontos, fica parada na tela até o próximo toque em qualquer lugar.
+    const lerp = (a, b, t) => a + (b - a) * t, ease = (t) => t * t * (3 - 2 * t);
+    const parDe = (f) => { let i = 0; while (i < D.length - 2 && D[i + 1].d <= f) i++; const a = D[i], b = D[Math.min(D.length - 1, i + 1)], t = b.d > a.d ? clamp((f - a.d) / (b.d - a.d), 0, 1) : 0; return { i, a, b, t }; };
+    const realF = (f) => { const a = Math.floor(f), b = Math.min(n, a + 1); return lerp(c.real(a), c.real(b), f - a); };
+    // projeção que sai do dia fracionário f: mistura as duas previsões vizinhas
+    const camF = (P, t) => lerp(P.a.cam(Math.max(t, P.a.d + 1e-6)), P.b.cam(Math.max(t, P.b.d + 1e-6)), P.t);
+    const fimF = (P, k) => { const va = P.a[k] != null ? P.a[k] : P.a.fim, vb = P.b[k] != null ? P.b[k] : P.b.fim; return lerp(va, vb, P.t); };
+    const linF = (f, P, g) => { let p = `M${c.x(f).toFixed(1)} ${c.y(realF(f)).toFixed(1)}`; for (let t = Math.floor(f) + 1; t <= n; t++) p += `L${c.x(t).toFixed(1)} ${c.y(g(t)).toFixed(1)}`; return p; };
+    let iAt = -1, fixo = rxFixo;
     const poe = (f) => {
-      f = clamp(f, d1, dH); const d = Math.round(f), q = qDe(d), on = d < dH;
+      f = clamp(f, d1, dH); const d = Math.round(f), P = parDe(f), on = f < dH - 0.001 || fixo;
       sv.classList.toggle('mi-rx-on', on); G.style.display = on ? '' : 'none';
       if (on) {
-        let rr = `M${c.x(0)} ${c.y(0)}`; for (let t = 1; t <= d; t++) rr += `L${c.x(t).toFixed(1)} ${c.y(c.real(t)).toFixed(1)}`; real.setAttribute('d', rr);
-        proj.setAttribute('d', lin(q, meio));
-        if (q.p10 != null && q.p90 != null) { const b = []; for (let t = n; t >= q.d; t--) b.push(`L${c.x(t).toFixed(1)} ${c.y(baixo(q, t)).toFixed(1)}`); banda.setAttribute('d', lin(q, cima) + b.join('') + 'Z'); } else banda.setAttribute('d', '');
-        fant.forEach((p, i) => { const dd = d - (3 - i) * 3; p.setAttribute('d', dd >= d1 ? lin(qDe(dd), meio) : ''); });
-        hd.setAttribute('cx', c.x(d).toFixed(1)); hd.setAttribute('cy', c.y(c.real(d)).toFixed(1));
+        let rr = `M${c.x(0)} ${c.y(0)}`; for (let t = 1; t <= Math.floor(f); t++) rr += `L${c.x(t).toFixed(1)} ${c.y(c.real(t)).toFixed(1)}`;
+        rr += `L${c.x(f).toFixed(1)} ${c.y(realF(f)).toFixed(1)}`; real.setAttribute('d', rr);
+        const meio = (t) => camF(P, t), fim = fimF(P, 'fim'), p10 = fimF(P, 'p10'), p90 = fimF(P, 'p90'), resto = (t) => (t - f) / Math.max(1, n - f);
+        proj.setAttribute('d', f >= n ? '' : linF(f, P, meio));
+        if (P.a.p10 != null && P.a.p90 != null && f < n) {
+          const b = []; for (let t = n; t > Math.floor(f); t--) b.push(`L${c.x(t).toFixed(1)} ${c.y(Math.max(0, meio(t) - (fim - p10) * resto(t))).toFixed(1)}`);
+          banda.setAttribute('d', linF(f, P, (t) => meio(t) + (p90 - fim) * resto(t)) + b.join('') + `L${c.x(f).toFixed(1)} ${c.y(realF(f)).toFixed(1)}Z`);
+        } else banda.setAttribute('d', '');
+        fant.forEach((p, i) => { const ff = f - (3 - i) * 3; if (ff < d1) { p.setAttribute('d', ''); return; } const Q = parDe(ff); p.setAttribute('d', linF(ff, Q, (t) => camF(Q, t))); });
+        hd.setAttribute('cx', c.x(f).toFixed(1)); hd.setAttribute('cy', c.y(realF(f)).toFixed(1));
       }
-      let tr = ''; [...pts.children].forEach((p, i) => { const ok = on && D[i].d <= d; p.setAttribute('opacity', ok ? 1 : 0); if (ok) tr += (tr ? 'L' : 'M') + xE + ' ' + c.y(D[i].fim).toFixed(1); }); ras.setAttribute('d', tr);
+      // pontos na borda: cada dia acende ao chegar; o seguinte nasce aos poucos e o rastro cresce até ele
+      let tr = '';
+      [...pts.children].forEach((p, i) => {
+        const q = D[i], op = !on ? 0 : q.d <= f ? 1 : (i === P.i + 1 ? P.t : 0);
+        p.setAttribute('opacity', op.toFixed(2)); p.setAttribute('r', (2.2 * (0.4 + 0.6 * op)).toFixed(2));
+        if (on && q.d <= f) tr += (tr ? 'L' : 'M') + xE + ' ' + c.y(q.fim).toFixed(1);
+      });
+      if (on && tr && P.t > 0 && P.b.d > f) tr += 'L' + xE + ' ' + c.y(lerp(P.a.fim, P.b.fim, P.t)).toFixed(1);
+      ras.setAttribute('d', tr);
       const p = (f - d1) / Math.max(1, dH - d1) * 100; $('i', sl).style.width = p + '%'; const bb = $('b', sl); bb.style.left = p + '%'; bb.textContent = d;
-      if (d !== iAt) { if (iAt >= 0) M().buzz(3); iAt = d; }
-      const e1 = D[0].fim, dv = q.fim - e1;
-      cap.innerHTML = `No dia ${d}, o fim do mês previsto era <b>${brl(q.fim)}</b>` + (d > d1 ? ` (${dv >= 0 ? '+' : '−'}${brl(Math.abs(dv))} desde o dia ${d1}).` : '.');
-      sl.setAttribute('aria-valuenow', d); sl.setAttribute('aria-valuetext', cap.textContent);
+      if (d !== iAt) {
+        if (iAt >= 0) M().buzz(3); iAt = d;
+        const q = qDe(d), e1 = D[0].fim, dv = q.fim - e1;
+        cap.innerHTML = `No dia ${d}, o fim do mês previsto era <b>${brl(q.fim)}</b>` + (d > d1 ? ` (${dv >= 0 ? '+' : '−'}${brl(Math.abs(dv))} desde o dia ${d1}).` : '.');
+        sl.setAttribute('aria-valuenow', d); sl.setAttribute('aria-valuetext', cap.textContent);
+      }
     };
     const m = new (M().Mola)(dH, { k: 90, c: 15, eps: 0.01, on: poe });
+    const solta = () => { if (!fixo) return; fixo = rxFixo = false; document.removeEventListener('pointerdown', soltaEv, true); poe(m.t); };
+    const soltaEv = (e) => { if (e.target.closest && e.target.closest('.mi-rx-play')) return; solta(); };
+    const prende = () => { fixo = rxFixo = true; poe(dH); setTimeout(() => document.addEventListener('pointerdown', soltaEv, true), 0); };
     const dia = (p) => d1 + clamp(p.x / (p.w || 1), 0, 1) * (dH - d1);
-    M().arrasta(sl, { down: (p) => m.para(dia(p)), move: (p) => m.para(dia(p)) });
-    sl.addEventListener('keydown', (e) => { const k = { ArrowLeft: -1, ArrowDown: -1, ArrowRight: 1, ArrowUp: 1 }[e.key]; if (k) { e.preventDefault(); m.para(clamp(Math.round(m.t) + k, d1, dH)); } else if (e.key === 'Home') { e.preventDefault(); m.para(d1); } else if (e.key === 'End') { e.preventDefault(); m.para(dH); } });
+    M().arrasta(sl, { down: (p) => { solta(); m.para(dia(p)); }, move: (p) => m.para(dia(p)) });
+    sl.addEventListener('keydown', (e) => { const k = { ArrowLeft: -1, ArrowDown: -1, ArrowRight: 1, ArrowUp: 1 }[e.key]; if (k) { e.preventDefault(); solta(); m.para(clamp(Math.round(m.t) + k, d1, dH)); } else if (e.key === 'Home') { e.preventDefault(); solta(); m.para(d1); } else if (e.key === 'End') { e.preventDefault(); solta(); m.para(dH); } });
     let rod = null;
     $('.mi-rx-play', box).addEventListener('click', (e) => {
-      e.preventDefault(); if (M().calmo()) { m.por(dH); return; }
-      if (rod) M().solta(rod); let t = 0; m.por(d1);
-      rod = (dt) => { t += dt; m.por(d1 + Math.min(1, t / 3.2) * (dH - d1)); if (t >= 3.2) { rod = null; return true; } return false; };
+      e.preventDefault(); fixo = rxFixo = false; document.removeEventListener('pointerdown', soltaEv, true);
+      if (M().calmo()) { m.por(dH); prende(); return; }
+      if (rod) M().solta(rod);
+      const T = Math.min(6, Math.max(3.2, (dH - d1) * 0.22)); let t = 0; m.por(d1);
+      rod = (dt) => { t += dt; m.por(d1 + ease(Math.min(1, t / T)) * (dH - d1)); if (t >= T) { rod = null; prende(); return true; } return false; };
       M().anima(rod);
     });
     m.por(c.de != null ? clamp(c.de, d1, dH) : dH);
+    if (fixo) setTimeout(() => document.addEventListener('pointerdown', soltaEv, true), 0);
     return m;
   }
 
@@ -11158,6 +11269,7 @@ function mexe(el, n) { if (calmo() || !el || !el.animate) return; el.animate(MEX
     [/^conferir/, 'conferido'], [/^desfazer/, 'voltar'], [/^cancelar/, 'fechar'], [/^(salvar|confirmar)/, 'ok'], [/^(ver|abrir) /, 'olho']];
   const STATUS_IC = [[/^em aberto/, 'pendente'], [/atrasad/, 'atrasado'], [/^tudo pago|^paga?\b/, 'pago'], [/agendad/, 'calendario'], [/^bateu/, 'conferido'], [/^previsto/, 'pendente']];
   const ISv = () => root.IconesSvg;
+  const GLIFO_IC = { '⚙': ['engrenagem', 'Ajustes'], '×': ['fechar', 'Fechar'], '+': ['mais', 'Mais'], '−': ['menos', 'Menos'], '‹': ['antes', 'Anterior'], '›': ['depois', 'Próximo'], '⧉': ['copiar', 'Copiar'], '↻': ['recarregar', 'Recarregar'], '⤢': ['ampliar', 'Ampliar'] };
   const temIc = (el) => !!(el.querySelector(':scope > svg, :scope > .tt-ic, :scope > .ic, :scope > .hi-ic, :scope > img'));
   function poeIc(el, k, cls) {
     if (!k || !ISv() || !ISv().IC[k] || el._ttIc || temIc(el)) return null; el._ttIc = 1;
@@ -11186,8 +11298,15 @@ function mexe(el, n) { if (calmo() || !el || !el.animate) return; el.animate(MEX
       const s = poeIc(b, a[1], 'acao'); if (!s) return;
       const tn = Array.from(b.childNodes).find((n) => n.nodeType === 3 && /^\s*\+\s*/.test(n.nodeValue)); if (tn) tn.nodeValue = tn.nodeValue.replace(/^\s*\+\s*/, '');
     });
-    // ⚙ em texto vira o ícone de ajuste
-    base.querySelectorAll('button').forEach((b) => { if (!b._ttIc && b.textContent.trim() === '⚙') { b._ttIc = 1; b.innerHTML = ISv().svg('ajuste', 'ic'); b.dataset.ic = 'ajuste'; } });
+    // botão só com um caractere (⚙ × + − ‹ › ⧉ ↻ ⤢): a letra da fonte nunca fica no meio da forma, então vira o ícone desenhado,
+    // e todo botão só com ícone ganha .b-ic, que põe o desenho no centro da forma
+    base.querySelectorAll('button, [role="button"]').forEach((b) => {
+      if (!b._ttIc && !b.children.length) {
+        const g = GLIFO_IC[b.textContent.trim()];
+        if (g) { b._ttIc = 1; if (!b.getAttribute('aria-label')) b.setAttribute('aria-label', g[1]); b.innerHTML = ISv().svg(g[0], 'ic'); b.dataset.ic = g[0]; }
+      }
+      if (b.children.length === 1 && !textoProprio(b).trim() && b.firstElementChild.matches('svg, .ic, .tt-ic') && !b.closest('nav.abas')) b.classList.add('b-ic');
+    });
     // status: em aberto, falta pagar, pago, agendado, bateu
     base.querySelectorAll('.ct-selo, .ct-mes > span, .ex-hoje.fut').forEach((el) => {
       if (el._ttIc || temIc(el)) return; const t = semAc(el.textContent);
@@ -11412,7 +11531,7 @@ function mexe(el, n) { if (calmo() || !el || !el.animate) return; el.animate(MEX
     const av = Cx.avulsosDe ? Cx.avulsosDe(S, i).slice(0, 5) : [];
     T(C).av = av;
     if (!av.length) return '';
-    return `<div class="cx-av"><h3>Guardado a mais</h3>${av.map((a, n) => `<div class="cx-avl"><span class="cx-avd">${C.dataBR(a.data).slice(0, 5)}</span><span class="cx-avt">${a.tipo === 'terceiros' ? C.esc(a.de ? 'De ' + a.de : 'De outra pessoa') : 'Guardar mais'}</span><b>${brl2(C, a.valor)}</b><span class="cx-avb">${a.tipo === 'guardar' ? `<button class="btn peq" data-cx="av:t:${n}">Era de outra pessoa</button>` : ''}<button class="btn peq" data-cx="av:x:${n}">Desfazer</button></span></div>`).join('')}</div>`;
+    return `<div class="cx-gm"><h3>Guardado a mais</h3>${av.map((a, n) => `<div class="cx-avl"><span class="cx-avd">${C.dataBR(a.data).slice(0, 5)}</span><span class="cx-avt">${a.tipo === 'terceiros' ? C.esc(a.de ? 'De ' + a.de : 'De outra pessoa') : 'Guardar mais'}</span><b>${brl2(C, a.valor)}</b><span class="cx-avb">${a.tipo === 'guardar' ? `<button class="btn peq" data-cx="av:t:${n}">Era de outra pessoa</button>` : ''}<button class="btn peq" data-cx="av:x:${n}">Desfazer</button></span></div>`).join('')}</div>`;
   }
   // parte da Alice nos meses que vêm: o que o cálculo já traz (depósito registrado ou projetado pela "renda dela");
   // sem a renda dela preenchida em Opções, "Mesmo %" não tem como projetar, então a tela estima pelo último depósito
@@ -20444,7 +20563,7 @@ function mexe(el, n) { if (calmo() || !el || !el.animate) return; el.animate(MEX
     const L = P.faltaP50 >= 1 ? [['falta', brl(P.faltaP50), 'ruim']] : pode ? [['pode gastar', brl(P.podeP25), 'bom']] : [['plano', 'cabe inteiro', 'bom']];
     L.push(['faltar dinheiro', pct(P.chanceDeficit), P.chanceDeficit >= 0.1 ? 'ruim' : '']);
     const dica = 'Simulação de 1.000 cenários até ' + P.fim + ' com o seu consumo real: quanto do plano das caixinhas cabe na renda.' + (P.faltaP50 < 1 ? '' : ' Falta = a mediana dos cenários; no pior caso (9 em 10 ficam melhores) faltam ' + brl(P.faltaP90) + '.') + (pode ? ' Pode gastar = quanto dá para gastar a mais hoje sem cortar as caixinhas nem o investimento: em 3 de cada 4 cenários nenhum mês fica negativo até ' + P.fim + '. Espalhado, dá ' + brl(P.podeMes) + ' por mês.' : '') + ' Faltar dinheiro = chance de algum mês fechar negativo mesmo sem caixinhas. Toque para ver mês a mês.';
-    return kpi('Caixinhas até ' + P.fim, val, L, P.alerta, 'projecao', dica, { v: P.pctPlano, t: 'do plano cabe', ruim: P.pctPlano < 0.999 });
+    return kpi('Caixinhas', val, L, P.alerta, 'projecao', dica + ' Toque para ver mês a mês e cada caixinha.', { v: P.pctPlano, t: 'do plano cabe até ' + P.fim, ruim: P.pctPlano < 0.999 });
   }
   // v0.91 · Liberdade de volta ao Hoje (era um cartão da planilha): quanto do caminho até viver de renda e quando chega
   function cartaoLiberdade() {
@@ -20463,20 +20582,87 @@ function mexe(el, n) { if (calmo() || !el || !el.animate) return; el.animate(MEX
     const est = (e) => (e === 'ok' ? `<span class="ha-est ok" role="img" aria-label="em dia">${ICN.ok}</span>` : e === 'aviso' ? '<span class="ha-est aviso" role="img" aria-label="pede atenção"></span>' : '');
     return `<nav class="hoje-atalhos" aria-label="Este mês">${g.map(([aba, ic, f]) => { const x = seguro(f, {}) || {}; return `<button data-ir="${aba}" class="ha-it"><span class="hi-ic">${ICN[ic] || ''}</span><span class="ha-tx"><span class="ha-t">${esc(TITULOS[aba].replace(' do mês', '').replace(' e conta', ''))}</span>${x.h || (x.s ? `<span class="ha-s">${esc(x.s)}</span>` : '')}</span>${x.v ? `<b class="${x.ruim ? 'ruim' : ''}">${esc(x.v)}</b>` : ''}${est(x.est)}${ICN.seta}</button>`; }).join('')}</nav>`;
   }
+  // v1.00 · o cartão "Caixinhas até dez/27" abre uma tela que diz algo: o veredito, o caminho do saldo em leque (toque num mês),
+  // cada caixinha de hoje até o fim (meta, quando chega, o que sai) com atalho para ela, e a conta por trás guardada em "Como a conta é feita".
   function mostrarProjecao() {
     const P = E.proj; if (!P) return;
-    const linhaCmp = (nome, app, fmt) => `<tr><td>${nome}</td><td>${fmt(app)}</td></tr>`;
-    const f$ = (v) => brl(v), fp = (v) => pct(v);
-    const d = $('#dlg'); d.className = '';
-    d.innerHTML = `<div class="form"><h3>Caixinhas até ${esc(P.fim)} · 1.000 cenários</h3><div class="det">${esc(P.texto1)}<br>${esc(P.texto2)}</div>
-      <div class="det" style="margin-top:6px">Saldo inicial ${brl(P.s0)} (sobra do mês ${brl(P.sobraCur)} − arrasto ${brl(P.arrastoProx)} − resto previsto ${brl(P.restanteCur)}) · histórico ${P.nHist} meses (${esc(P.histIni)} a ${esc(P.histFim)})${P.tipicoMeses ? ' · consumo típico ' + brl(P.tipico) + '/mês (' + esc(P.tipicoMeses) + '; média dos cenários ' + brl(P.consumoMedia) + ')' : ''}${P.planTotal >= 0.5 ? ' · inclui ' + brl(P.planTotal) + ' de gastos programados' : ''}${P.bt ? '<br>Modelo do mês: erro médio ' + brl(P.bt.mae) + ' em ' + P.bt.n + ' meses (mês anterior: ' + brl(P.bt.maeIngenuo) + ') · faixa 10–90% acertou ' + P.bt.dentro + ' de ' + P.bt.n : ''}</div>
-      <div class="rolar" style="margin-top:8px"><table><thead><tr><th></th><th>Valor</th></tr></thead><tbody>
-      ${linhaCmp('A menos que o plano (mediana)', P.faltaP50, f$)}${linhaCmp('A menos que o plano (P90)', P.faltaP90, f$)}${linhaCmp('% do plano que cabe', P.pctPlano * 100, (v) => nf1.format(v) + '%')}${linhaCmp('Chance de faltar dinheiro', P.chanceDeficit * 100, (v) => nf1.format(v) + '%')}
-      </tbody></table></div>
-      <div class="rolar" style="margin-top:8px"><table><thead><tr><th>Mês</th><th>Renda</th><th>Caixinhas</th><th>Saldo P10</th><th>P50</th><th>P90</th></tr></thead><tbody>
-      ${P.tabela.map((t) => `<tr><td>${esc(t.mes)}</td><td>${brl(t.renda)}</td><td>${brl(t.cx)}</td><td>${brl(t.acuP10)}</td><td>${brl(t.acuP50)}</td><td>${brl(t.acuP90)}</td></tr>`).join('')}</tbody></table></div>
-      <div class="botoes"><button class="btn pri" id="btCancelar">Fechar</button></div></div>`;
+    const d = $('#dlg'); d.className = 'cxp-dlg';
+    const ok = P.faltaP50 < 1, pode = ok && !P.piorMes && P.podeP25 >= 1;
+    const T = P.tabela || [], n = T.length;
+    // mês mais apertado no cenário típico (P50) e no ruim (P10)
+    let kMin = -1; T.forEach((t, k) => { if (kMin < 0 || t.acuP10 < T[kMin].acuP10) kMin = k; });
+    const somaCx = T.reduce((a, t) => a + (t.cx || 0), 0);
+    const chip = (rot, val, cls) => `<div class="cxp-ch${cls ? ' ' + cls : ''}"><small>${esc(rot)}</small><b>${val}</b></div>`;
+    const chips = [
+      pode ? chip('pode gastar a mais hoje', brl(P.podeP25), 'bom') : ok ? chip('o plano', 'cabe inteiro', 'bom') : chip('falta no típico', brl(P.faltaP50), 'ruim'),
+      chip('chance de faltar dinheiro', pct(P.chanceDeficit), P.chanceDeficit >= 0.1 ? 'ruim' : ''),
+      kMin >= 0 ? chip('mês mais apertado', `${esc(T[kMin].mes)} · ${brl(T[kMin].acuP10)}`, T[kMin].acuP10 < 0 ? 'ruim' : '') : '',
+      somaCx >= 1 ? chip('vai para as caixinhas', brl(somaCx)) : '',
+    ].join('');
+    // gráfico em leque: saldo acumulado da conta, 1 em 10 pior (P10) a 9 em 10 (P90), linha = típico
+    let graf = '';
+    if (n >= 2) {
+      const W = 320, H = 150, l0 = 6, r0 = 6, t0 = 12, b0 = 22;
+      const vs = [P.s0 || 0, 0]; T.forEach((t) => vs.push(t.acuP10, t.acuP90));
+      const mx = Math.max(...vs), mn = Math.min(...vs), amp = (mx - mn) || 1;
+      const X = (k) => l0 + k / n * (W - l0 - r0), Y = (v) => t0 + (mx - v) / amp * (H - t0 - b0);
+      const pts = (f) => [[0, P.s0 || 0]].concat(T.map((t, k) => [k + 1, t[f]]));
+      const lin = (f) => pts(f).map(([k, v], i) => (i ? 'L' : 'M') + X(k).toFixed(1) + ' ' + Y(v).toFixed(1)).join('');
+      const banda = lin('acuP90') + pts('acuP10').reverse().map(([k, v]) => 'L' + X(k).toFixed(1) + ' ' + Y(v).toFixed(1)).join('') + 'Z';
+      const rot = T.map((t, k) => (k % 2 === 1 || k === n - 1 ? `<text x="${X(k + 1).toFixed(1)}" y="${H - 6}" text-anchor="middle">${esc(t.mes.split('/')[0])}</text>` : '')).join('');
+      const alvo = T.map((t, k) => `<rect class="cxp-alvo" data-cxpk="${k}" x="${(X(k + 0.5)).toFixed(1)}" y="0" width="${(X(1) - X(0)).toFixed(1)}" height="${H}"/>`).join('');
+      graf = `<figure class="cxp-graf"><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Saldo da conta mês a mês até ${esc(P.fim)}">
+        <line class="cxp-zero" x1="${l0}" x2="${W - r0}" y1="${Y(0).toFixed(1)}" y2="${Y(0).toFixed(1)}"/>
+        <path class="cxp-banda" d="${banda}"/><path class="cxp-med" d="${lin('acuP50')}" pathLength="1"/>
+        <line class="cxp-cur" x1="0" x2="0" y1="${t0 - 4}" y2="${H - b0}" hidden/><circle class="cxp-pt" r="4" cx="0" cy="0" hidden/>
+        ${kMin >= 0 ? `<circle class="cxp-aperto${T[kMin].acuP10 < 0 ? ' ruim' : ''}" r="3.5" cx="${X(kMin + 1).toFixed(1)}" cy="${Y(T[kMin].acuP10).toFixed(1)}"/>` : ''}
+        <g class="cxp-rot">${rot}</g>${alvo}</svg>
+        <figcaption class="cxp-leg"><span><i class="cxp-l-med"></i>típico</span><span><i class="cxp-l-banda"></i>8 em 10 cenários</span><span><i class="cxp-l-zero"></i>zero</span></figcaption>
+        <div class="cxp-ler" aria-live="polite">Toque num mês para ver o saldo da conta.</div></figure>`;
+    }
+    // as caixinhas no caminho: hoje → no fim, meta e o que sai
+    let lista = '';
+    const Cx = typeof Caixinhas !== 'undefined' ? Caixinhas : null;
+    const S = Cx ? seguro(() => Cx.carregar(E.dados, E.res.renda, E.hoje), null) : null;
+    if (S && S.itens && S.itens.length) {
+      const kF = Math.min(n || 12, 60);
+      lista = S.itens.filter((it) => it.tipo !== 'Saldo').map((it) => {
+        const hoje = S.parte(it, it.hoje, it.hojeDela), noFim = S.noMes(it, kF);
+        const vi = typeof Icones !== 'undefined' ? Icones.caixinha((E.dados.caixinhas || [])[it.idx] || { nome: it.nome, tipo: it.tipo, meta: it.meta }) : { svg: '', cor: 'var(--acento)' };
+        const a = seguro(() => S.analiseMeta(it), { tem: false });
+        let sai = -1; for (let k = 1; k <= kF; k++) if ((it.saidaPlan[k] || 0) >= 1) { sai = k; break; }
+        const frase = sai > 0 ? `sai ${brl(it.saidaPlan[sai])} em ${esc(T[sai - 1] ? T[sai - 1].mes : '')}` : a.tem && a.linha1 ? esc(a.linha1.replace(/^✓ /, '')) : noFim - hoje >= 1 ? `guarda ${brl((noFim - hoje) / kF)} por mês` : '';
+        const m = it.meta > 0 ? it.meta : 0, pH = m ? Math.min(100, hoje / m * 100) : 0, pF = m ? Math.min(100, Math.max(0, noFim) / m * 100) : 0;
+        return `<button class="cxp-cx" data-cxpcx="${esc(it.nome)}" style="--cor:${vi.cor}"><span class="cxp-cxi">${vi.svg}</span><span class="cxp-cxt"><b>${esc(it.nome)}</b><small>${frase}</small>${m ? `<span class="cxp-tr" aria-hidden="true"><i class="h" style="width:${pH.toFixed(1)}%"></i><i class="f" style="width:${pF.toFixed(1)}%"></i></span>` : ''}</span><span class="cxp-cxv"><b>${brl(noFim)}</b><small>${it.temSaldo ? 'hoje ' + brl(hoje) : 'sem saldo'}</small></span></button>`;
+      }).join('');
+    }
+    const tab = `<div class="rolar" style="margin-top:8px"><table><thead><tr><th>Mês</th><th>Renda</th><th>Caixinhas</th><th>Saldo P10</th><th>P50</th><th>P90</th></tr></thead><tbody>
+      ${T.map((t) => `<tr><td>${esc(t.mes)}</td><td>${brl(t.renda)}</td><td>${brl(t.cx)}</td><td>${brl(t.acuP10)}</td><td>${brl(t.acuP50)}</td><td>${brl(t.acuP90)}</td></tr>`).join('')}</tbody></table></div>`;
+    const conta = `<div class="det">${esc(P.texto1)}<br>${esc(P.texto2)}</div><div class="det" style="margin-top:8px">Saldo inicial ${brl(P.s0)} (sobra do mês ${brl(P.sobraCur)} − arrasto ${brl(P.arrastoProx)} − resto previsto ${brl(P.restanteCur)}) · histórico ${P.nHist} meses (${esc(P.histIni)} a ${esc(P.histFim)})${P.tipicoMeses ? ' · consumo típico ' + brl(P.tipico) + '/mês (' + esc(P.tipicoMeses) + '; média dos cenários ' + brl(P.consumoMedia) + ')' : ''}${P.planTotal >= 0.5 ? ' · inclui ' + brl(P.planTotal) + ' de gastos programados' : ''}${P.bt ? '<br>Modelo do mês: erro médio ' + brl(P.bt.mae) + ' em ' + P.bt.n + ' meses (mês anterior: ' + brl(P.bt.maeIngenuo) + ') · faixa 10–90% acertou ' + P.bt.dentro + ' de ' + P.bt.n : ''}</div>
+      <div class="det" style="margin-top:8px">No pior caso (9 em 10 cenários ficam melhores), ${P.faltaP90 >= 1 ? 'faltam ' + brl(P.faltaP90) + ' do plano' : 'o plano ainda cabe'}. ${P.podeMes >= 1 ? 'Espalhado até ' + esc(P.fim) + ', o que dá para gastar a mais vira ' + brl(P.podeMes) + ' por mês.' : ''}</div>${tab}`;
+    d.innerHTML = `<div class="form cxp">
+      <div class="cxp-cab"><div><h3>Caixinhas até ${esc(P.fim)}</h3><div class="det">1.000 cenários com o seu consumo real</div></div><button class="cxp-x" id="btCancelar" aria-label="Fechar">×</button></div>
+      <div class="cxp-ver ${ok ? 'bom' : 'ruim'}"><b>${ok ? 'Cabe' : pct(P.pctPlano)}</b><span>${ok ? 'o plano inteiro das caixinhas cabe na renda' : 'do plano das caixinhas cabe na renda'}</span></div>
+      <div class="cxp-chs">${chips}</div>${graf}
+      ${lista ? `<h4 class="cxp-h">As caixinhas em ${esc(P.fim)}</h4><div class="cxp-lista">${lista}</div>` : ''}
+      <details class="cxp-conta"><summary>Como a conta é feita</summary>${conta}</details>
+      <div class="botoes"><button class="btn" data-cxpir="1">Abrir caixinhas</button></div></div>`;
     d.showModal(); $('#btCancelar', d).onclick = () => d.close();
+    const vai = (nome) => { d.close(); E.cxTela = Object.assign(E.cxTela || {}, { sub: 'caixinhas', sel: nome || '', msg: '' }); E.aba = 'caixinhas'; render(); rolarTopo(); };
+    d.querySelectorAll('[data-cxpcx]').forEach((b) => { b.onclick = () => vai(b.dataset.cxpcx); });
+    const bi = d.querySelector('[data-cxpir]'); if (bi) bi.onclick = () => vai('');
+    // toque/arraste no gráfico: lê o mês
+    const sv = d.querySelector('.cxp-graf svg'); if (!sv) return;
+    const ler = d.querySelector('.cxp-ler'), cur = sv.querySelector('.cxp-cur'), pt = sv.querySelector('.cxp-pt');
+    const mostra = (k) => {
+      const t = T[k]; if (!t) return; const r = sv.querySelector(`[data-cxpk="${k}"]`); const x = +r.getAttribute('x') + +r.getAttribute('width') / 2;
+      const med = sv.querySelector('.cxp-med'); let y = 0; try { const L = med.getTotalLength(), N = 40; let best = 1e9; for (let i = 0; i <= N; i++) { const q = med.getPointAtLength(L * i / N); if (Math.abs(q.x - x) < best) { best = Math.abs(q.x - x); y = q.y; } } } catch (e) { y = 0; }
+      cur.setAttribute('x1', x); cur.setAttribute('x2', x); cur.hidden = false; pt.setAttribute('cx', x); pt.setAttribute('cy', y); pt.hidden = false;
+      ler.innerHTML = `<b>${esc(t.mes)}</b> · típico <b class="${t.acuP50 < 0 ? 'ruim' : ''}">${brl(t.acuP50)}</b> · de ${brl(t.acuP10)} a ${brl(t.acuP90)}${t.cx >= 1 ? ` · ${brl(t.cx)} para as caixinhas` : ''}`;
+    };
+    const kDe = (ev) => { const b = sv.getBoundingClientRect(); const f = (ev.clientX - b.left) / b.width; return Math.max(0, Math.min(n - 1, Math.round((f * 320 - 6) / 308 * n - 1))); };
+    sv.addEventListener('pointerdown', (ev) => { mostra(kDe(ev)); sv.setPointerCapture && sv.setPointerCapture(ev.pointerId); });
+    sv.addEventListener('pointermove', (ev) => { if (ev.buttons || ev.pointerType === 'mouse') mostra(kDe(ev)); });
   }
   function mostrarCustoVida() {
     const cv = E.res.custoVida();
