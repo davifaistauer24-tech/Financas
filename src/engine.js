@@ -961,9 +961,12 @@
     try {
       const M = CXM(); if (!M) return null;
       const S = M.carregar(dados, res.renda, res.hoje);
-      let total = 0; const nomes = [];
-      S.itens.forEach((it) => { if (it.tipo === M.T_SALDO) { if (it.temSaldo) total += it.hoje - (it.deTerceiros || 0); nomes.push(it.nome); } });   // v0.99: o de outra pessoa não estava no livre
-      return { total, nomes };
+      let total = 0, semRend = 0; const nomes = [];
+      // v1.02: "semRend" é o guardado sem o rendimento estimado. O rendimento fica na caixinha e só vira dinheiro livre quando o
+      // saldo do app é atualizado ("Rendimento: <nome>" em Outras entradas); descontado da conta, deixava a conferência sempre
+      // um pouco abaixo do banco. "total" (com o rendimento) segue igual ao da tela Caixinhas.
+      S.itens.forEach((it) => { if (it.tipo === M.T_SALDO) { if (it.temSaldo) { total += it.hoje - (it.deTerceiros || 0); semRend += S.saldoSemRendimento(it) - (it.deTerceiros || 0); } nomes.push(it.nome); } });   // v0.99: o de outra pessoa não estava no livre
+      return { total, semRend, nomes };
     } catch (e) { return null; }
   }
   function naConta(dados, res) {
@@ -989,13 +992,13 @@
     const g = guardadoComoCaixinhas(dados, res) || guardadoSaldo(dados, hoje);
     const fatura = lp.faturaEsperada;
     const partes = [
-      ['Saldo (fora da conta)', -g.total], ['PIX/compras futuras', futuro], ['assinaturas a cobrar', assin],
+      ['Saldo (fora da conta)', -(g.semRend !== undefined ? g.semRend : g.total)], ['PIX/compras futuras', futuro], ['assinaturas a cobrar', assin],
       [fatura < 0 ? 'fatura paga adiantada' : 'fatura até hoje', fatura], ['investir não aportado', plano.inv],
       ['caixinhas não aportadas', plano.cx], ['você deve', devo], ['renda a entrar', -rendaF],
       ['outras entradas', -ganhosF], ['foi p/ o próximo mês', -transb],
     ];
     const conta = lp.sobra + partes.reduce((s, p) => s + p[1], 0);
-    return { livre: lp.sobra, guardado: g.total, nomesSaldo: g.nomes, conta, aSair: conta - (lp.sobra - g.total), partes };
+    return { livre: lp.sobra, guardado: g.total, nomesSaldo: g.nomes, conta, aSair: conta - (lp.sobra - (g.semRend !== undefined ? g.semRend : g.total)), partes };
   }
 
   // ---------- Taxa de investimento (ModuloIndicadores.SomarPorMes) ----------

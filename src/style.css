@@ -2873,3 +2873,25 @@ dialog.cxp-dlg { width: min(560px, 96vw); }
 .cxp-graf svg [hidden] { display: none; }
 .cxp-ch:last-child:nth-child(odd) { grid-column: 1 / -1; }
 @media (max-width: 640px) { .ob-m small { display: none; } }
+
+/* ===== v1.02 · nada de quadrado dentro de forma arredondada =====
+   Superfície dentro de superfície (cartão com o fundo do tema dentro de outro cartão) repintava o degradê e o vidro numa
+   caixa menor, de cantos retos: um "quadrado" sobre o cartão redondo. Dentro de outra superfície ela fica transparente. */
+:is(.kpi, .painel, .lista, .ex-card, .ex-comp, .pm-card, .pp-hero, .pp-card, .pp-rod, .ap-hero, .ap-c, .pv-k, .pv-det, .as-hero, .as-card, .as-c, .cx-det, .ac-hero, .ac-card, .ac-p, .sh-hero, .sh-t, .sh-det, .sh-cfg, .lb-hero, .pj-rol,
+  .hub-lista, .rolagem, .ct-corpo, .ct-rodape, .cx-card, .pend, .pq-card, .pj-vazio, .pj-pn, .vr-res, .vr-hero, .vr-t, .es-form, .qd-novo, .qd-card, .ex-fpainel, .apo-hero, .apo-prog, .apo-sec, .apo-c, .apo-prev, .ds-hero, .ds-novo, .ds-c, .pc-grupo, .pt-topo, .rem-form, .rem-lista, .ac-novo, .ac-enc, .cx-hero, .hoje-atalhos)
+:is(.kpi, .painel, .lista, .ex-card, .ex-comp, .pm-card, .pp-hero, .pp-card, .pp-rod, .ap-hero, .ap-c, .pv-k, .pv-det, .as-hero, .as-card, .as-c, .cx-det, .ac-hero, .ac-card, .ac-p, .sh-hero, .sh-t, .sh-det, .sh-cfg, .lb-hero, .pj-rol, .pj-res > div,
+  .hub-lista, .rolagem, .ct-corpo, .ct-rodape, .cx-card, .pend, .pq-card, .pj-vazio, .pj-pn, .vr-res, .vr-hero, .vr-t, .es-form, .qd-novo, .qd-card, .ex-fpainel, .apo-hero, .apo-prog, .apo-sec, .apo-c, .apo-prev, .ds-hero, .ds-novo, .ds-c, .pc-grupo, .pt-topo, .rem-form, .rem-lista, .ac-novo, .ac-enc, .cx-hero, .ha-it) {
+  background-color: transparent; background-image: none; -webkit-backdrop-filter: none; backdrop-filter: none; }
+/* atalhos do Hoje: a linha clara de cada item acompanha o cartão (cantos redondos, um respiro em cima e embaixo) */
+.hoje-atalhos { padding: 4px 8px; overflow: clip; }
+.hoje-atalhos .ha-it { position: relative; border-radius: var(--r-m); }
+.hoje-atalhos .ha-it + .ha-it { border-top: 0; }
+.hoje-atalhos .ha-it + .ha-it::before { content: ''; position: absolute; left: 8px; right: 8px; top: 0; border-top: 1px solid var(--fio); transition: opacity var(--rapido, .15s); }
+.hoje-atalhos .ha-it:hover::before, .hoje-atalhos .ha-it:hover + .ha-it::before { opacity: 0; }
+/* o Por dia do celular abre a conferência com o banco: seta discreta e um pulso no quadro da conta ao chegar */
+.hero.clicavel { cursor: pointer; transition: transform var(--rapido, .15s) var(--ease, ease); }
+.hero.clicavel:active { transform: scale(.985); }
+.hero .hero-ir { width: 7px; height: 7px; flex: none; margin-right: 4px; border-top: 2px solid currentColor; border-right: 2px solid currentColor; transform: rotate(45deg); opacity: .45; }
+.ct-topo.ct-pulso { animation: ct-pulso .9s var(--ease, ease) both; }
+@keyframes ct-pulso { 0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--acento) 45%, transparent), var(--sombra); } 100% { box-shadow: 0 0 0 14px color-mix(in srgb, var(--acento) 0%, transparent), var(--sombra); } }
+@media (prefers-reduced-motion: reduce) { .hero.clicavel:active { transform: none; } .ct-topo.ct-pulso { animation: none; } }

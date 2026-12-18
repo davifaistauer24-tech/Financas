@@ -248,6 +248,16 @@ test('Na conta usa o mesmo guardado da tela Caixinhas (com o rendimento estimado
   assert.deepEqual(nc.nomesSaldo, ['Guardado']);
 });
 
+test('Na conta não desconta o rendimento estimado da caixinha de Saldo (ele fica na caixinha, não na conta)', () => {
+  const base = { renda: [{ data: '2026-12-05', desc: 'Salário', valor: 5000, situacao: 'Real', pctInvestir: 0 }],
+    caixinhas: [{ nome: 'Guardado', criada: '2026-01', ativa: true, tipo: 'Saldo', saldoApp: 1000, saldoEm: '2026-06-14', taxa: 10 }] };
+  const com = Motor.calcular(dadosBase({ ...base, cxOpcoes: { rendimento: 'Sim' } }), HOJE).naConta();
+  const sem = Motor.calcular(dadosBase({ ...base, cxOpcoes: { rendimento: 'Não' } }), HOJE).naConta();
+  assert.ok(com.guardado > sem.guardado + 1);              // a tela mostra o rendimento
+  perto(com.conta, sem.conta);                              // a conta corrente não
+  perto(com.aSair, sem.aSair);
+});
+
 test('Saúde › Carteira: com menos de 6 meses mostra a variação do período, não a taxa ao ano', () => {
   const Saude = src('saude.js');
   const d = dadosBase({ carteira: { valor: 9100, ativos: [] }, saude: { baseData: '2026-10-14', baseValor: 10000 }, liberdade: {} });

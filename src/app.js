@@ -667,7 +667,9 @@
       rot = 'Livre previsto em ' + nomeM; val = p.i; cent = ',' + p.c;
       det = 'Mês futuro: renda ' + brl(lp.renda) + ', com o que já está lançado e previsto' + (lp.temPrevisto ? ' (e o resto previsto de ' + nomeMes(lp.mesAnterior) + ')' : '') + '.';
     }
-    return `<section class="hero"><div class="hero-rot"><span>${rot}</span>${pil}</div>
+    // v1.02 · no celular o Por dia também abre a conferência com o banco (antes só o cartão do computador era tocável)
+    const toca = mes === mh && R.ritmo.cartao && rt;
+    return `<section class="hero${toca ? ' clicavel' : ''}"${toca ? ' data-acao="ritmo" role="button" tabindex="0" aria-label="' + esc(rot.replace(/<[^>]*>/g, '')) + ': conferir com o banco"' : ''}><div class="hero-rot"><span>${rot}</span>${pil}${toca ? '<i class="hero-ir" aria-hidden="true"></i>' : ''}</div>
       <div class="hero-val"><span class="moeda">R$</span><span class="int" data-contar="${alvo}">${val}</span><span class="cent">${cent}</span>${por ? `<span class="por">${por}</span>` : ''}</div>
       ${det.startsWith('<div') ? det : `<div class="hero-det">${det}</div>`}${dias}${trilho}${rodape ? `<div class="hero-rodape">${rodape}</div>` : ''}</section>`;
   }
@@ -1008,7 +1010,7 @@
       rot = pd.passou ? 'Passou da linha' : 'Por dia até o fim do mês';
       val = vv(pd.v) + (pd.passou ? '' : '<small class="por">/dia</small>');
       sub = statsDia(c);   // v0.95 · a folga, a Meta, o consumo e o fim do mês em colunas à direita do número (antes, quatro linhas embaixo dele)
-      dica = 'Quanto você pode gastar por dia, até o fim do mês, sem passar da linha ' + (c.tipoLinhaDia === 'P' ? 'da fase atual' : 'Sustentável') + ' (' + brl(c.linhaDia) + '). Passou dela, o cartão mostra quanto passou, e o número não volta a subir. Folga = quanto você está abaixo da linha hoje.' + (c.temMetaAcima ? ' A Meta do mês (' + brl(c.dispMeta) + ') inclui a sobra dos meses anteriores e fica na linha de baixo.' : '') + (c.arrasto > 0 ? ' Arrasto do mês anterior: ' + brl(c.arrasto) + '.' : '') + ' Consumo = o dia a dia já pago (sem fixos, parcelas e o que a caixinha pagou).' + dicaFim() + ' Toque para ver os lançamentos.';
+      dica = 'Quanto você pode gastar por dia, até o fim do mês, sem passar da linha ' + (c.tipoLinhaDia === 'P' ? 'da fase atual' : 'Sustentável') + ' (' + brl(c.linhaDia) + '). Passou dela, o cartão mostra quanto passou, e o número não volta a subir. Folga = quanto você está abaixo da linha hoje.' + (c.temMetaAcima ? ' A Meta do mês (' + brl(c.dispMeta) + ') inclui a sobra dos meses anteriores e fica na linha de baixo.' : '') + (c.arrasto > 0 ? ' Arrasto do mês anterior: ' + brl(c.arrasto) + '.' : '') + ' Consumo = o dia a dia já pago (sem fixos, parcelas e o que a caixinha pagou).' + dicaFim() + ' Toque para conferir com o banco.';
       const dh = +E.hoje.slice(8, 10);
       dias = `<div class="dias-mini" data-mi="hj" data-j="${diasJ(rt, c, dh)}" ${ariaDias(dh, rt.dias)}>${Array.from({ length: rt.dias }, (_, k) => `<i class="${k + 1 < dh ? 'foi' : k + 1 === dh ? 'hoje' : ''}"></i>`).join('')}</div>`;
     } else if (rt) {
@@ -1652,6 +1654,14 @@
     const longo = seguro(() => Cartoes.ultimaConferencia(E.dados, onde), '');
     return `<span class="ct-ult ${u.ok ? 'ok' : 'aviso'}" title="${esc(longo)}"><span class="ct-ult-ic" aria-hidden="true">${u.ok ? ICN.ok : ICN.alerta}</span><span class="sr">Última conferência: </span>${esc(u.data)} · ${esc(u.txt)}</span>`;
   }
+  // v1.02 · o toque no Por dia cai direto no saldo do banco, com um pulso no quadro
+  function focarConta() {
+    setTimeout(() => {
+      const i = $('#ctConta'), p = i && i.closest('.ct-topo'); if (!i) return;
+      try { i.focus({ preventScroll: true }); } catch (e) { i.focus(); }
+      if (p && !matchMedia('(prefers-reduced-motion: reduce)').matches) { p.classList.remove('ct-pulso'); void p.offsetWidth; p.classList.add('ct-pulso'); setTimeout(() => p.classList.remove('ct-pulso'), 900); }
+    }, 60);
+  }
   function conferirConta(gravar) {
     const el = $('#ctContaRes'), bt = $('#btAjustar'); if (!el) return;
     const nc = E.res && E.res.naConta(); if (!nc) return;
@@ -1661,7 +1671,7 @@
     const v = lerNum(txt); if (!isFinite(v)) return;
     const vr = Cartoes.veredito(v, nc.conta, Cartoes.candidatosConta(E.dados, E.hoje), 'na conta', Cartoes.ultimaVezQueBateu(E.dados, 'Conta'));
     el.textContent = vr.txt; el.className = 'ct-res ' + (vr.sit === 'Bate' || vr.sit === 'Centavos' ? 'ok' : vr.sit === 'Explicada' ? '' : 'ruim');
-    E.ct.difConta = vr.sit === 'Sem explicação' && Math.abs(vr.dif) <= 5 ? vr.dif : 0;
+    E.ct.difConta = (vr.sit === 'Sem explicação' || vr.sit === 'Centavos') && Math.abs(vr.dif) >= 0.005 && Math.abs(vr.dif) <= 5 ? Motor.r2(vr.dif) : 0;   // v1.02: centavos também ganham o botão
     if (E.ct.difConta) { bt.textContent = 'Ajustar ' + brl2(E.ct.difConta); bt.style.display = ''; }
     if (gravar) { Cartoes.gravarConferencia(E.dados, 'Conta', v, nc.conta, vr.sit, vr.exp); salvarEEnviar(); }
   }
@@ -2288,6 +2298,8 @@
   }
 
   // ---------- eventos ----------
+  // v1.02 · o Por dia do celular é um botão: Enter e espaço também abrem
+  document.addEventListener('keydown', (ev) => { if ((ev.key === 'Enter' || ev.key === ' ') && ev.target && ev.target.matches && ev.target.matches('section.hero[role=button]')) { ev.preventDefault(); ev.target.click(); } });
   document.addEventListener('keydown', (ev) => { if (ev.key === 'Escape' && lequeAberto) { leque(false); const f = document.getElementById('fab'); if (f) f.focus(); } });
   // v0.91 · Esc fecha a folha (quando não há diálogo nem menu aberto por cima)
   document.addEventListener('keydown', (ev) => { if (ev.key !== 'Escape' || lequeAberto || latAberto || ev.defaultPrevented) return; const d = document.getElementById('dlg'); if (d && d.open) return; if (document.querySelector('#app > .folha') && !document.getElementById('pop')) { ev.preventDefault(); voltar(); } });
@@ -2421,7 +2433,7 @@
     if (t.dataset.acao === 'aporte' || t.dataset.acao === 'liberdade' || t.dataset.acao === 'remessas') { E.veioDe = { de: E.aba, para: t.dataset.acao }; E.aba = t.dataset.acao; render(); rolarTopo(); return; }
     if (t.dataset.acao === 'custovida') { mostrarCustoVida(); return; }
     if (t.dataset.acao === 'projecao') { mostrarProjecao(); return; }
-    if (t.dataset.acao === 'ritmo') { E.aba = 'lancamentos'; E.lista = 'gastos'; E.filtro = 'consumo'; render(); rolarTopo(); return; }
+    if (t.dataset.acao === 'ritmo') { E.aba = 'cartoes'; render(); rolarTopo(); focarConta(); return; }   // v1.02 · Por dia abre a conferência com o banco
     switch (t.id) {
       case 'fab': leque(); break;
       case 'latNovo': latLeque(); break;
