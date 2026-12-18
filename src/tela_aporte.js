@@ -12,9 +12,23 @@
   const planejado = (E) => { const p = E && E.res && E.res.plano && E.res.plano[E.hoje.slice(0, 7)]; return p && p.inv > 0.5 ? p.inv : 0; };
   function cfg(D, E) { if (!st.f) { const c = (D.carteira && D.carteira.cfg) || {}, pl = D.carteiraPlano ? 0 : planejado(E); st.f = { aporte: pl ? String(pl.toFixed(2)).replace('.', ',') : c.aporte || '', minimo: c.minimo === undefined ? 1 : c.minimo, rendBR: c.rendBR || '', rendUS: c.rendUS || '', minRem: c.minRem === undefined ? 500 : c.minRem, minBTC: c.minBTC === undefined ? 200 : c.minBTC }; } return st.f; }
   const Pal_ = () => root.Paleta || (typeof require !== 'undefined' ? require('./graf.js').Paleta : null);
+  // v1.03 · a prévia "Como o aporte encaixa nas metas" usa o mesmo Aporte.calcular do botão Calcular
+  // (rendimento parado, custo e mínimo de remessa, mínimo por ativo e cotas inteiras), então os números batem.
+  // Devolve null se não der para calcular; aí a prévia cai na estimativa simples por classe.
+  function previa(a, D, f) {
+    D = D || st.D; f = f || st.f; if (!D || !D.carteira) return null;
+    const n = (k) => { const v = f ? root.Motor.lerValor(f[k]) : 0; return isFinite(v) ? v : 0; };
+    const p = { aporte: Math.max(0, +a || 0), minimo: n('minimo'), rendBR: n('rendBR'), rendUS: n('rendUS'), minRem: n('minRem'), minBTC: n('minBTC') };
+    let r; try { r = Ap().calcular(D, p); } catch (e) { return null; }
+    if (!r || r.erro) return p.aporte > 0 ? null : { porClasse: {}, extEnviar: 0, extValor: 0, rendBR: p.rendBR, custoRem: 0, semRemessa: false, minRem: p.minRem };
+    const porClasse = {};
+    r.linhas.forEach((l) => { const k = String(l.classe).trim().toLowerCase(); porClasse[k] = (porClasse[k] || 0) + l.aporte; });
+    return { porClasse, extEnviar: r.extEnviar, extValor: r.extValor, rendBR: p.rendBR, custoRem: r.custoRem, semRemessa: !!r.semRemessa, minRem: p.minRem };
+  }
   function tela(C) {
     const E = C.E, esc = C.esc; if (!E.res) return '';
     const D = E.dados, f = cfg(D, E), P = D.carteiraPlano, pl = planejado(E);
+    st.D = D;
     const gear = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>';
     let h = `<div class="sl apo"><div class="sh-top"><h1 class="sl-t">Aporte do mês</h1><button class="sh-gear ${st.cfg ? 'on' : ''}" data-ap="cfg" aria-label="Ajustes e notas" data-tip="Ajustes e notas">${gear}</button></div>`;
     if (!D.carteira) return h + '<p>A carteira ainda está vazia.</p></div>';
@@ -32,7 +46,7 @@
         const j = { tot: K.totalAtivos, max: mx, ap: ap0, cl: cl.map((c) => [c.classe, c.meta, c.atual, cor[c.classe] || 'var(--acento)']) };
         h += `<section class="apo-prev" data-mi="ap" data-j="${esc(JSON.stringify(j))}"><div class="ap-lt"><b>Como o aporte encaixa nas metas</b><b class="ap-v"></b></div>
           <div class="ap-s" tabindex="0" role="slider" aria-valuemin="0" aria-valuemax="${mx}" aria-label="Valor do aporte: arraste a moeda"><div class="ap-tr"><i class="ap-p"></i></div><b class="ap-k" aria-hidden="true">${root.IconesSvg ? root.IconesSvg.svg('invest', 'ic', 2) : ''}</b></div>
-          <div class="ap-l"></div><small class="ap-cap det"></small><small class="det">Estimativa por classe, com a regra do Calcular (primeiro o que falta para a meta). Quanto comprar de cada ativo sai no Calcular.</small></section>`;
+          <div class="ap-l"></div><small class="ap-cap det"></small><small class="det">Mesma conta do Calcular, com os ajustes (rendimento parado, custo e mínimo da remessa). Quanto comprar de cada ativo sai no Calcular.</small></section>`;
       }
     } catch (e) { /* sem prévia */ }
     if (P) {
@@ -159,6 +173,6 @@
     }
     return false;
   }
-  const api = { tela, acao, entrada, remessas };
+  const api = { tela, acao, entrada, remessas, previa };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.TelaAporte = api;
 })(typeof window !== 'undefined' ? window : globalThis);

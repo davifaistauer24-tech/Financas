@@ -144,9 +144,27 @@
     const it = $$('.ap-i', L), ok = CL.map(() => false), odo = M().Odo(v);
     const mk = it.map((e) => new (M().Mola)(1, { k: 300, c: 12, eps: 0.002, on: (s) => { $('.ap-m', e).style.transform = `translateX(-50%) scale(${s})`; } }));
     // mesma conta do Aporte.calcular por classe: enche o que falta para a meta; se sobrar, divide pela meta
-    const calc = (a) => {
+    // v1.03 · com a tela do Aporte carregada, a prévia usa o próprio Aporte.calcular (rendimento parado, custo e mínimo da remessa);
+    // a conta simples abaixo fica só de reserva. 'ex' guarda o que vai para o exterior para a legenda.
+    let ex = null;
+    const real = (a) => {
+      const TA = root.TelaAporte; if (!TA || !TA.previa) return null;
+      const P = TA.previa(a); if (!P) return null;
+      const add = CL.map((c) => P.porClasse[String(c[0]).trim().toLowerCase()] || 0), T = J.tot + add.reduce((s, x) => s + x, 0);
+      return { ex: P, cl: CL.map((c, i) => ({ add: add[i], novo: T > 0 ? (c[2] + add[i]) / T : 0, ant: J.tot > 0 ? c[2] / J.tot : 0, meta: c[1] })) };
+    };
+    const simples = (a) => {
       const T = J.tot + a, def = CL.map((c) => Math.max(0, c[1] * T - c[2])), sd = def.reduce((s, x) => s + x, 0), sm = CL.reduce((s, c) => s + c[1], 0) || 1;
       return CL.map((c, i) => { const add = sd >= a && sd > 0 ? a * def[i] / sd : def[i] + (a - sd) * c[1] / sm; return { add, novo: T > 0 ? (c[2] + add) / T : 0, ant: J.tot > 0 ? c[2] / J.tot : 0, meta: c[1] }; });
+    };
+    const calc = (a) => { const R = real(a); ex = R ? R.ex : null; return R ? R.cl : simples(a); };
+    const exterior = () => {
+      if (!ex) return '';
+      const linhas = [];
+      if (ex.extEnviar > 0.005) linhas.push(`Exterior: enviar <b>${brl2(ex.extEnviar)}</b> (chegam ${brl2(ex.extValor)}; ${(ex.custoRem * 100).toFixed(1).replace('.', ',')}% de custo da remessa)`);
+      else if (ex.semRemessa) linhas.push(`Exterior: sem remessa, porque ficaria abaixo do mínimo de ${brl(ex.minRem)}. Tudo vai para o Brasil.`);
+      if (ex.rendBR > 0.005) linhas.push(`Conta também ${brl2(ex.rendBR)} de rendimento parado na corretora (Ajustes).`);
+      return linhas.map((x) => '<br>' + x).join('');
     };
     const pc = (x) => (x * 100).toFixed(1).replace('.', ',') + '%';
     function desenha(a, gesto) {
@@ -161,7 +179,7 @@
         if (chegou && !ok[i] && gesto) { M().buzz(9); mk[i].por(0.4).para(1, 14); }
         e.classList.toggle('ok', chegou); ok[i] = chegou;
       });
-      const nOk = ok.filter(Boolean).length; cap.innerHTML = `<b>${nOk} de ${CL.length}</b> classes na meta com esse aporte`;
+      const nOk = ok.filter(Boolean).length; cap.innerHTML = `<b>${nOk} de ${CL.length}</b> classes na meta com esse aporte` + exterior();
     }
     let a = clamp(J.ap || 0, 0, MAXA);
     desenha(a, false);
