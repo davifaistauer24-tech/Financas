@@ -82,7 +82,12 @@
     const ocioso = () => { lei.classList.add('ocioso'); lei.innerHTML = cfg.ocioso || `<span>${toque ? 'Toque' : 'Passe o mouse'} no gráfico para ler os valores</span>`; };
     ocioso();
     svg.style.touchAction = 'pan-y';
-    const esconde = () => { g.style.display = 'none'; ocioso(); if (flut) { dica.hidden = true; alvo.classList.remove('lendo'); } if (cfg.etiqueta) cfg.etiqueta.esconde(); };
+    // v1.01: com etiqueta (Ritmo), o mouse não arrasta mais a leitura só de passar: ela aparece no clique, fica parada e,
+    // no clique seguinte, desliza até o novo dia (linha, pontos e etiqueta). Some ao clicar fora do gráfico.
+    const soClique = !!cfg.etiqueta;
+    let preso = false, visto = false;
+    const fora = (ev) => { if (!alvo.isConnected) { document.removeEventListener('pointerdown', fora, true); return; } if (!alvo.contains(ev.target)) esconde(); };
+    const esconde = () => { g.style.display = 'none'; visto = false; if (preso) { preso = false; document.removeEventListener('pointerdown', fora, true); } alvo.classList.remove('gx-fixo'); ocioso(); if (flut) { dica.hidden = true; alvo.classList.remove('lendo'); } if (cfg.etiqueta) cfg.etiqueta.esconde(); };
     // posição da dica: ao lado da linha vertical, acima ou abaixo de todas as curvas que passam por baixo dela
     const posicionar = (X, i) => {
       const so = svg.getBoundingClientRect(), ao = alvo.getBoundingClientRect(), k = so.width / cfg.W, ox = so.left - ao.left, oy = so.top - ao.top;
@@ -106,19 +111,27 @@
       if (xs < cfg.x0 - 6 || xs > cfg.x1 + 6 || ys < 0 || ys > cfg.H) { esconde(); return; }
       const i = cfg.idx(xs); if (i === null || i === undefined) { esconde(); return; }
       const inf = cfg.info(i, ev); if (!inf) { esconde(); return; }
-      g.style.display = '';
-      lin.setAttribute('x1', inf.x); lin.setAttribute('x2', inf.x);
-      while (g.children.length > 1) g.removeChild(g.lastChild);
-      (inf.pts || []).forEach((p) => {
-        const c = document.createElementNS(NS, 'circle'); c.setAttribute('cx', p.x !== undefined ? p.x : inf.x); c.setAttribute('cy', p.y); c.setAttribute('r', p.r || 4.5);
-        c.setAttribute('fill', 'var(--card)'); c.setAttribute('stroke', p.cor || 'var(--acento)'); c.setAttribute('stroke-width', 2.5); g.appendChild(c);
+      // a linha e os pontos andam juntos por um transform (com transição no CSS), em vez de pular de dia em dia
+      const novo = !visto; visto = true; g.style.display = ''; g.classList.toggle('gx-cur-novo', novo);
+      lin.setAttribute('x1', 0); lin.setAttribute('x2', 0); g.style.transform = `translate(${inf.x}px,0)`;
+      const ps = inf.pts || [];
+      while (g.children.length > ps.length + 1) g.removeChild(g.lastChild);
+      ps.forEach((p, k) => {
+        let c = g.children[k + 1]; const nv = !c;
+        if (nv) { c = document.createElementNS(NS, 'circle'); c.setAttribute('fill', 'var(--card)'); c.setAttribute('stroke-width', 2.5); g.appendChild(c); }
+        c.classList.toggle('gx-cur-novo', nv);
+        c.setAttribute('cx', p.x !== undefined ? p.x - inf.x : 0); c.style.cy = p.y + 'px'; c.setAttribute('cy', p.y); c.setAttribute('r', p.r || 4.5); c.setAttribute('stroke', p.cor || 'var(--acento)');
       });
+      if (novo) void g.getBoundingClientRect();
       lei.classList.remove('ocioso'); lei.innerHTML = inf.html;
       if (cfg.etiqueta && inf.tag) { cfg.etiqueta.move(inf.x, inf.tag.l, inf.tag.cls); if (flut) alvo.classList.add('lendo'); }
       else if (flut) { dica.innerHTML = inf.html; dica.hidden = false; alvo.classList.add('lendo'); posicionar(inf.x, i); }
     };
     // no toque o pointerleave vem logo depois de soltar o dedo: a leitura fica até o próximo toque (só o mouse esconde ao sair)
-    alvo.onpointermove = move; alvo.onpointerdown = move; alvo.onpointerleave = (ev) => { if (!ev.pointerType || ev.pointerType === 'mouse') esconde(); }; alvo.onpointercancel = esconde;
+    const mouse = (ev) => !ev.pointerType || ev.pointerType === 'mouse';
+    alvo.onpointermove = (ev) => { if (soClique && mouse(ev) && !(ev.buttons & 1)) return; move(ev); };
+    alvo.onpointerdown = (ev) => { move(ev); if (soClique && mouse(ev) && g.style.display !== 'none') { alvo.classList.add('gx-fixo'); if (!preso) { preso = true; document.addEventListener('pointerdown', fora, true); } } };
+    alvo.onpointerleave = (ev) => { if (mouse(ev) && !preso) esconde(); }; alvo.onpointercancel = esconde;
     alvo.onpointerup = () => { if (cfg.etiqueta) cfg.etiqueta.solta(); };
   }
 

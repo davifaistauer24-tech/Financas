@@ -765,6 +765,10 @@ h2 .info { vertical-align: 2px; }
 /* linha vertical e dica dos gráficos */
 .gx-cur line { stroke: var(--txt); stroke-width: 1.4; opacity: .35; stroke-dasharray: 3 3; }
 .gx-cur circle { filter: drop-shadow(0 1px 2px color-mix(in srgb, var(--txt) 30%, transparent)); }
+/* v1.01: a leitura desliza de um dia para o outro (a primeira aparição não desliza) */
+.gx-cur { transition: transform .26s cubic-bezier(.2, .8, .2, 1); } .gx-cur circle { transition: cy .26s cubic-bezier(.2, .8, .2, 1); }
+.gx-cur.gx-cur-novo, .gx-cur.gx-cur-novo circle, .gx-cur circle.gx-cur-novo { transition: none; }
+@media (prefers-reduced-motion: reduce) { .gx-cur, .gx-cur circle { transition: none; } }
 .gx-tip { position: fixed; z-index: 120; pointer-events: none; background: var(--txt); color: var(--card); font-size: var(--fs-xs); line-height: 1.45; padding: 8px 8px; border-radius: var(--r-m); box-shadow: var(--sombra-alta); white-space: nowrap; max-width: 280px; }
 .gx-tip[hidden] { display: none; }
 .gx-tip-fixo { position: fixed; z-index: 120; white-space: normal; }
@@ -2619,6 +2623,13 @@ svg:not(.mi-rx-on) .mi-rx { display: none; }
 .mi-rx-cap { min-height: 18px; margin-top: 8px; font-size: 12px; color: var(--sub); font-variant-numeric: tabular-nums; }
 .mi-rx-cap b { color: var(--txt); }
 .mi-rx-s { margin: 0 14px; }
+/* v1.01 · rótulos da figura final do "Rodar o mês" (no lugar dos rótulos da direita, que somem enquanto ela fica) */
+svg.mi-rx-fx .rt-lb { opacity: 0 !important; }
+svg text.mi-rx-rot { font-size: 11px; font-weight: 700; fill: var(--sub); font-variant-numeric: tabular-nums; paint-order: stroke; stroke: var(--card); stroke-width: 3px; stroke-linejoin: round; animation: mi-rx-rot .32s cubic-bezier(.2, .8, .2, 1) both; }
+svg text.mi-rx-rot.f { font-size: 12px; font-weight: 800; fill: var(--txt); }
+svg text.mi-rx-rot.r { fill: var(--aviso); }
+@keyframes mi-rx-rot { from { opacity: 0; transform: translateX(-6px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { svg text.mi-rx-rot { animation: none; } }
 
 /* ===== v0.97 · Carteira: divisórias que encaixam de 0,5 em 0,5% ===== */
 .dv-b { position: relative; height: 48px; margin: 8px 16px 0; touch-action: none; }

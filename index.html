@@ -780,6 +780,10 @@ h2 .info { vertical-align: 2px; }
 /* linha vertical e dica dos gráficos */
 .gx-cur line { stroke: var(--txt); stroke-width: 1.4; opacity: .35; stroke-dasharray: 3 3; }
 .gx-cur circle { filter: drop-shadow(0 1px 2px color-mix(in srgb, var(--txt) 30%, transparent)); }
+/* v1.01: a leitura desliza de um dia para o outro (a primeira aparição não desliza) */
+.gx-cur { transition: transform .26s cubic-bezier(.2, .8, .2, 1); } .gx-cur circle { transition: cy .26s cubic-bezier(.2, .8, .2, 1); }
+.gx-cur.gx-cur-novo, .gx-cur.gx-cur-novo circle, .gx-cur circle.gx-cur-novo { transition: none; }
+@media (prefers-reduced-motion: reduce) { .gx-cur, .gx-cur circle { transition: none; } }
 .gx-tip { position: fixed; z-index: 120; pointer-events: none; background: var(--txt); color: var(--card); font-size: var(--fs-xs); line-height: 1.45; padding: 8px 8px; border-radius: var(--r-m); box-shadow: var(--sombra-alta); white-space: nowrap; max-width: 280px; }
 .gx-tip[hidden] { display: none; }
 .gx-tip-fixo { position: fixed; z-index: 120; white-space: normal; }
@@ -2634,6 +2638,13 @@ svg:not(.mi-rx-on) .mi-rx { display: none; }
 .mi-rx-cap { min-height: 18px; margin-top: 8px; font-size: 12px; color: var(--sub); font-variant-numeric: tabular-nums; }
 .mi-rx-cap b { color: var(--txt); }
 .mi-rx-s { margin: 0 14px; }
+/* v1.01 · rótulos da figura final do "Rodar o mês" (no lugar dos rótulos da direita, que somem enquanto ela fica) */
+svg.mi-rx-fx .rt-lb { opacity: 0 !important; }
+svg text.mi-rx-rot { font-size: 11px; font-weight: 700; fill: var(--sub); font-variant-numeric: tabular-nums; paint-order: stroke; stroke: var(--card); stroke-width: 3px; stroke-linejoin: round; animation: mi-rx-rot .32s cubic-bezier(.2, .8, .2, 1) both; }
+svg text.mi-rx-rot.f { font-size: 12px; font-weight: 800; fill: var(--txt); }
+svg text.mi-rx-rot.r { fill: var(--aviso); }
+@keyframes mi-rx-rot { from { opacity: 0; transform: translateX(-6px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { svg text.mi-rx-rot { animation: none; } }
 
 /* ===== v0.97 · Carteira: divisórias que encaixam de 0,5 em 0,5% ===== */
 .dv-b { position: relative; height: 48px; margin: 8px 16px 0; touch-action: none; }
@@ -2888,7 +2899,7 @@ dialog.cxp-dlg { width: min(560px, 96vw); }
 <dialog id="dlg"></dialog>
 <script>
 window.addEventListener('DOMContentLoaded', function () {
-window.VERSAO_APP = 'v1.00 · 17/12 20:03';
+window.VERSAO_APP = 'v1.01 · 18/12 00:59';
 // Ferramentas comuns dos gráficos do app: curva suave, linha vertical que segue o mouse/dedo com os valores,
 // dica flutuante (data-tip) e animações de entrada. Sem dependência do resto do app.
 (function (root) {
@@ -2973,7 +2984,12 @@ window.VERSAO_APP = 'v1.00 · 17/12 20:03';
     const ocioso = () => { lei.classList.add('ocioso'); lei.innerHTML = cfg.ocioso || `<span>${toque ? 'Toque' : 'Passe o mouse'} no gráfico para ler os valores</span>`; };
     ocioso();
     svg.style.touchAction = 'pan-y';
-    const esconde = () => { g.style.display = 'none'; ocioso(); if (flut) { dica.hidden = true; alvo.classList.remove('lendo'); } if (cfg.etiqueta) cfg.etiqueta.esconde(); };
+    // v1.01: com etiqueta (Ritmo), o mouse não arrasta mais a leitura só de passar: ela aparece no clique, fica parada e,
+    // no clique seguinte, desliza até o novo dia (linha, pontos e etiqueta). Some ao clicar fora do gráfico.
+    const soClique = !!cfg.etiqueta;
+    let preso = false, visto = false;
+    const fora = (ev) => { if (!alvo.isConnected) { document.removeEventListener('pointerdown', fora, true); return; } if (!alvo.contains(ev.target)) esconde(); };
+    const esconde = () => { g.style.display = 'none'; visto = false; if (preso) { preso = false; document.removeEventListener('pointerdown', fora, true); } alvo.classList.remove('gx-fixo'); ocioso(); if (flut) { dica.hidden = true; alvo.classList.remove('lendo'); } if (cfg.etiqueta) cfg.etiqueta.esconde(); };
     // posição da dica: ao lado da linha vertical, acima ou abaixo de todas as curvas que passam por baixo dela
     const posicionar = (X, i) => {
       const so = svg.getBoundingClientRect(), ao = alvo.getBoundingClientRect(), k = so.width / cfg.W, ox = so.left - ao.left, oy = so.top - ao.top;
@@ -2997,19 +3013,27 @@ window.VERSAO_APP = 'v1.00 · 17/12 20:03';
       if (xs < cfg.x0 - 6 || xs > cfg.x1 + 6 || ys < 0 || ys > cfg.H) { esconde(); return; }
       const i = cfg.idx(xs); if (i === null || i === undefined) { esconde(); return; }
       const inf = cfg.info(i, ev); if (!inf) { esconde(); return; }
-      g.style.display = '';
-      lin.setAttribute('x1', inf.x); lin.setAttribute('x2', inf.x);
-      while (g.children.length > 1) g.removeChild(g.lastChild);
-      (inf.pts || []).forEach((p) => {
-        const c = document.createElementNS(NS, 'circle'); c.setAttribute('cx', p.x !== undefined ? p.x : inf.x); c.setAttribute('cy', p.y); c.setAttribute('r', p.r || 4.5);
-        c.setAttribute('fill', 'var(--card)'); c.setAttribute('stroke', p.cor || 'var(--acento)'); c.setAttribute('stroke-width', 2.5); g.appendChild(c);
+      // a linha e os pontos andam juntos por um transform (com transição no CSS), em vez de pular de dia em dia
+      const novo = !visto; visto = true; g.style.display = ''; g.classList.toggle('gx-cur-novo', novo);
+      lin.setAttribute('x1', 0); lin.setAttribute('x2', 0); g.style.transform = `translate(${inf.x}px,0)`;
+      const ps = inf.pts || [];
+      while (g.children.length > ps.length + 1) g.removeChild(g.lastChild);
+      ps.forEach((p, k) => {
+        let c = g.children[k + 1]; const nv = !c;
+        if (nv) { c = document.createElementNS(NS, 'circle'); c.setAttribute('fill', 'var(--card)'); c.setAttribute('stroke-width', 2.5); g.appendChild(c); }
+        c.classList.toggle('gx-cur-novo', nv);
+        c.setAttribute('cx', p.x !== undefined ? p.x - inf.x : 0); c.style.cy = p.y + 'px'; c.setAttribute('cy', p.y); c.setAttribute('r', p.r || 4.5); c.setAttribute('stroke', p.cor || 'var(--acento)');
       });
+      if (novo) void g.getBoundingClientRect();
       lei.classList.remove('ocioso'); lei.innerHTML = inf.html;
       if (cfg.etiqueta && inf.tag) { cfg.etiqueta.move(inf.x, inf.tag.l, inf.tag.cls); if (flut) alvo.classList.add('lendo'); }
       else if (flut) { dica.innerHTML = inf.html; dica.hidden = false; alvo.classList.add('lendo'); posicionar(inf.x, i); }
     };
     // no toque o pointerleave vem logo depois de soltar o dedo: a leitura fica até o próximo toque (só o mouse esconde ao sair)
-    alvo.onpointermove = move; alvo.onpointerdown = move; alvo.onpointerleave = (ev) => { if (!ev.pointerType || ev.pointerType === 'mouse') esconde(); }; alvo.onpointercancel = esconde;
+    const mouse = (ev) => !ev.pointerType || ev.pointerType === 'mouse';
+    alvo.onpointermove = (ev) => { if (soClique && mouse(ev) && !(ev.buttons & 1)) return; move(ev); };
+    alvo.onpointerdown = (ev) => { move(ev); if (soClique && mouse(ev) && g.style.display !== 'none') { alvo.classList.add('gx-fixo'); if (!preso) { preso = true; document.addEventListener('pointerdown', fora, true); } } };
+    alvo.onpointerleave = (ev) => { if (mouse(ev) && !preso) esconde(); }; alvo.onpointercancel = esconde;
     alvo.onpointerup = () => { if (cfg.etiqueta) cfg.etiqueta.solta(); };
   }
 
@@ -9765,7 +9789,10 @@ function mexe(el, n) { if (calmo() || !el || !el.animate) return; el.animate(MEX
     const J = json(box, 'j'); if (!J || !J.d || !J.d.length) return;
     const card = box.closest('.hero, .kpi-dia'); if (!card) return;
     const hero = card.classList.contains('hero'), N = J.d.length, pts = $$('i', box);
-    const rot = hero ? $('.hero-rot span', card) : $('.rot', card), rotTxt = rot ? rot.firstChild.textContent : '';
+    const rot0 = hero ? $('.hero-rot span', card) : $('.rot', card);
+    // v1.01: o texto do rótulo é o primeiro nó de texto, não o primeiro filho (no computador o primeiro filho é o ícone,
+    // e o texto do dia ia parar dentro dele, uma letra por linha)
+    const rot = rot0 ? [...rot0.childNodes].find((k) => k.nodeType === 3 && k.textContent.trim()) || null : null, rotTxt = rot ? rot.textContent : '';
     const intEl = hero ? $('.hero-val .int', card) : null, cent = hero ? $('.hero-val .cent', card) : null, por = hero ? $('.hero-val .por', card) : null, val = hero ? null : $('.val', card);
     const fo = $('.hero-folga', card), lbl = document.createElement('div'); lbl.className = 'mi-dia'; lbl.setAttribute('aria-live', 'polite'); box.after(lbl);
     const orig = { int: intEl ? intEl.textContent : '', cent: cent ? cent.textContent : '', por: por ? por.textContent : '', val: val ? val.innerHTML : '', fo: fo ? fo.outerHTML : '' };
@@ -9775,7 +9802,7 @@ function mexe(el, n) { if (calmo() || !el || !el.animate) return; el.animate(MEX
     const troca = (h) => { const f2 = $('.hero-folga', card); if (f2) f2.outerHTML = h; };
     const mostra = (d) => {
       const [r, v, f, fut] = J.d[d - 1], a = Math.abs(v), i = Math.floor(a + 1e-9), c = Math.round((a - i) * 100), sI = (v < 0 ? '−' : '') + nf0.format(i), sC = ',' + String(c === 100 ? 0 : c).padStart(2, '0');
-      if (rot) rot.firstChild.textContent = d === J.h ? rotTxt : r;
+      if (rot) rot.textContent = d === J.h ? rotTxt : r;
       if (hero) { if (!odo) { card.querySelector('.dias.anima') && card.querySelector('.dias').classList.remove('anima'); odo = M().Odo(intEl); } odo.set(sI); cent.textContent = sC; if (por) por.textContent = fut || /Passou/.test(r) ? '' : 'por dia'; }
       else val.innerHTML = `${v < 0 ? '−' : ''}R$ ${nf0.format(i)}<small>${sC}</small>${fut || /Passou/.test(r) ? '' : '<small class="por">/dia</small>'}`;
       if (d === J.h) troca(orig.fo); else if (fut) troca(`<div class="hero-folga${hero ? '' : ' peq'}"><span>Até lá, sem passar da linha do mês</span></div>`); else troca(folgaHtml(f, d));
@@ -10086,7 +10113,23 @@ function mexe(el, n) { if (calmo() || !el || !el.animate) return; el.animate(MEX
     const fant = [0.12, 0.22, 0.36].map((op) => nsEl('path', { class: 'mi-rx-fant', opacity: op }));
     const banda = nsEl('path', { class: 'mi-rx-banda' }), proj = nsEl('path', { class: 'mi-rx-proj' }), real = nsEl('path', { class: 'mi-rx-real' }), ras = nsEl('path', { class: 'mi-rx-ras' }), pts = nsEl('g', {}), hd = nsEl('circle', { class: 'mi-rx-hd', r: 5 });
     D.forEach((q) => pts.appendChild(nsEl('circle', { class: 'mi-rx-pt', r: 2.2, cx: xE, cy: c.y(q.fim).toFixed(1), opacity: 0 })));
-    G.append(...fant, banda, proj, real, ras, pts, hd); sv.appendChild(G);
+    const fl = nsEl('g', { class: 'mi-rx-fl' });
+    G.append(...fant, banda, proj, real, ras, pts, hd, fl); sv.appendChild(G);
+    // v1.01: quando o "Rodar o mês" termina, rótulos com os números da figura final: o fim previsto, as duas pontas da
+    // faixa de 80% e a previsão do primeiro dia (no começo do rastro). Entram um por um e saem no próximo toque.
+    const rotulos = (sim) => {
+      fl.textContent = ''; sv.classList.toggle('mi-rx-fx', !!sim); if (!sim) return;
+      const U = D[D.length - 1], L = [{ v: U.fim, t: 'fim ~' + brl(U.fim), k: 'f' }];
+      if (U.p90 != null && U.p10 != null && U.p90 - U.p10 > 1) L.push({ v: U.p90, t: 'alto ' + brl(U.p90), k: 'b' }, { v: U.p10, t: 'baixo ' + brl(U.p10), k: 'b' });
+      if (Math.abs(D[0].fim - U.fim) >= 1) L.push({ v: D[0].fim, t: 'dia ' + d1 + ' ' + brl(D[0].fim), k: 'r' });
+      L.sort((a, b) => b.v - a.v);
+      const dir = c.xL != null, x0 = dir ? c.xL : c.x(n) - 8; let yAnt = -99;
+      L.forEach((r, i) => {
+        let yy = c.y(r.v) + 4; if (yy < yAnt + 14) yy = yAnt + 14; yAnt = yy;
+        const t = nsEl('text', { class: 'mi-rx-rot ' + r.k, x: x0, y: yy.toFixed(1), 'text-anchor': dir ? 'start' : 'end' });
+        t.textContent = r.t; t.style.animationDelay = (i * 90) + 'ms'; fl.appendChild(t);
+      });
+    };
     box.innerHTML = `<div class="mi-rx-s" tabindex="0" role="slider" aria-label="Dia em que a previsão foi feita" aria-valuemin="${d1}" aria-valuemax="${dH}"><div class="mi-rx-trk"><i></i></div><b></b></div><div class="mi-rx-l"><span>previsão feita no dia</span><button type="button" class="chip mi-rx-play">${icone('pendente')}Rodar o mês</button></div><div class="mi-rx-cap" aria-live="polite"></div>`;
     const sl = $('.mi-rx-s', box), cap = $('.mi-rx-cap', box);
     const qDe = (d) => D[clamp(Math.round(d) - d1, 0, D.length - 1)];
@@ -10134,15 +10177,15 @@ function mexe(el, n) { if (calmo() || !el || !el.animate) return; el.animate(MEX
       }
     };
     const m = new (M().Mola)(dH, { k: 90, c: 15, eps: 0.01, on: poe });
-    const solta = () => { if (!fixo) return; fixo = rxFixo = false; document.removeEventListener('pointerdown', soltaEv, true); poe(m.t); };
+    const solta = () => { if (!fixo) return; fixo = rxFixo = false; document.removeEventListener('pointerdown', soltaEv, true); rotulos(false); poe(m.t); };
     const soltaEv = (e) => { if (e.target.closest && e.target.closest('.mi-rx-play')) return; solta(); };
-    const prende = () => { fixo = rxFixo = true; poe(dH); setTimeout(() => document.addEventListener('pointerdown', soltaEv, true), 0); };
+    const prende = () => { fixo = rxFixo = true; poe(dH); rotulos(true); setTimeout(() => document.addEventListener('pointerdown', soltaEv, true), 0); };
     const dia = (p) => d1 + clamp(p.x / (p.w || 1), 0, 1) * (dH - d1);
     M().arrasta(sl, { down: (p) => { solta(); m.para(dia(p)); }, move: (p) => m.para(dia(p)) });
     sl.addEventListener('keydown', (e) => { const k = { ArrowLeft: -1, ArrowDown: -1, ArrowRight: 1, ArrowUp: 1 }[e.key]; if (k) { e.preventDefault(); solta(); m.para(clamp(Math.round(m.t) + k, d1, dH)); } else if (e.key === 'Home') { e.preventDefault(); solta(); m.para(d1); } else if (e.key === 'End') { e.preventDefault(); solta(); m.para(dH); } });
     let rod = null;
     $('.mi-rx-play', box).addEventListener('click', (e) => {
-      e.preventDefault(); fixo = rxFixo = false; document.removeEventListener('pointerdown', soltaEv, true);
+      e.preventDefault(); fixo = rxFixo = false; document.removeEventListener('pointerdown', soltaEv, true); rotulos(false);
       if (M().calmo()) { m.por(dH); prende(); return; }
       if (rod) M().solta(rod);
       const T = Math.min(6, Math.max(3.2, (dH - d1) * 0.22)); let t = 0; m.por(d1);
@@ -10150,7 +10193,7 @@ function mexe(el, n) { if (calmo() || !el || !el.animate) return; el.animate(MEX
       M().anima(rod);
     });
     m.por(c.de != null ? clamp(c.de, d1, dH) : dH);
-    if (fixo) setTimeout(() => document.addEventListener('pointerdown', soltaEv, true), 0);
+    if (fixo) { rotulos(true); setTimeout(() => document.addEventListener('pointerdown', soltaEv, true), 0); }
     return m;
   }
 
@@ -20173,7 +20216,7 @@ function mexe(el, n) { if (calmo() || !el || !el.animate) return; el.animate(MEX
     g += '</g>';
     alvo.innerHTML = `<svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="Gráfico do ritmo do mês">${g}</svg>`;
     const svgR = alvo.querySelector('svg'), MA = typeof MicroApp !== 'undefined' ? MicroApp : null;
-    if (MA && RX) MA.rastroRitmo({ sv: svgR, box: $('#rtRastro'), x, y, n, xE: +(x(n) + (cel ? 4 : 12)).toFixed(1), real: realD, dias: RX, de: E.rxDia });
+    if (MA && RX) MA.rastroRitmo({ sv: svgR, box: $('#rtRastro'), x, y, n, xE: +(x(n) + (cel ? 4 : 12)).toFixed(1), xL: !cel && noFim ? W - Rr + 18 : null, real: realD, dias: RX, de: E.rxDia });
     else if ($('#rtRastro')) $('#rtRastro').innerHTML = '';
     const etq = MA ? MA.etiqueta(svgR, { W, T }) : null;
     // linha vertical que acompanha o mouse/dedo e mostra os valores do dia (v0.97: com a etiqueta pendurada do mockup)
@@ -20199,7 +20242,7 @@ function mexe(el, n) { if (calmo() || !el || !el.animate) return; el.animate(MEX
     });
     { const pd = alvo.onpointerdown, pl = alvo.onpointerleave, pc = alvo.onpointercancel;      // clicar para ler: esconde os rótulos
       alvo.onpointerdown = (e) => { alvo.classList.add('lendo'); if (pd) pd(e); };
-      alvo.onpointerleave = (e) => { alvo.classList.remove('lendo'); if (pl) pl(e); };
+      alvo.onpointerleave = (e) => { if (!alvo.classList.contains('gx-fixo')) alvo.classList.remove('lendo'); if (pl) pl(e); };
       alvo.onpointercancel = (e) => { alvo.classList.remove('lendo'); if (pc) pc(e); }; }
     if (typeof LupaRitmo !== 'undefined') { if (zoom) { LupaRitmo.fecharTudo(); alvo.classList.remove('lupa-on'); } else LupaRitmo.montar({ alvo, m, mes: E.mes, diaFim, W, H, L, Rr, T, B, max, x, y }); }
     // zoom: botões, Ctrl+roda, pinça e arrastar para os lados

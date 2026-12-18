@@ -1318,7 +1318,7 @@
     g += '</g>';
     alvo.innerHTML = `<svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="Gráfico do ritmo do mês">${g}</svg>`;
     const svgR = alvo.querySelector('svg'), MA = typeof MicroApp !== 'undefined' ? MicroApp : null;
-    if (MA && RX) MA.rastroRitmo({ sv: svgR, box: $('#rtRastro'), x, y, n, xE: +(x(n) + (cel ? 4 : 12)).toFixed(1), real: realD, dias: RX, de: E.rxDia });
+    if (MA && RX) MA.rastroRitmo({ sv: svgR, box: $('#rtRastro'), x, y, n, xE: +(x(n) + (cel ? 4 : 12)).toFixed(1), xL: !cel && noFim ? W - Rr + 18 : null, real: realD, dias: RX, de: E.rxDia });
     else if ($('#rtRastro')) $('#rtRastro').innerHTML = '';
     const etq = MA ? MA.etiqueta(svgR, { W, T }) : null;
     // linha vertical que acompanha o mouse/dedo e mostra os valores do dia (v0.97: com a etiqueta pendurada do mockup)
@@ -1344,7 +1344,7 @@
     });
     { const pd = alvo.onpointerdown, pl = alvo.onpointerleave, pc = alvo.onpointercancel;      // clicar para ler: esconde os rótulos
       alvo.onpointerdown = (e) => { alvo.classList.add('lendo'); if (pd) pd(e); };
-      alvo.onpointerleave = (e) => { alvo.classList.remove('lendo'); if (pl) pl(e); };
+      alvo.onpointerleave = (e) => { if (!alvo.classList.contains('gx-fixo')) alvo.classList.remove('lendo'); if (pl) pl(e); };
       alvo.onpointercancel = (e) => { alvo.classList.remove('lendo'); if (pc) pc(e); }; }
     if (typeof LupaRitmo !== 'undefined') { if (zoom) { LupaRitmo.fecharTudo(); alvo.classList.remove('lupa-on'); } else LupaRitmo.montar({ alvo, m, mes: E.mes, diaFim, W, H, L, Rr, T, B, max, x, y }); }
     // zoom: botões, Ctrl+roda, pinça e arrastar para os lados

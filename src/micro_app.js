@@ -206,7 +206,10 @@
     const J = json(box, 'j'); if (!J || !J.d || !J.d.length) return;
     const card = box.closest('.hero, .kpi-dia'); if (!card) return;
     const hero = card.classList.contains('hero'), N = J.d.length, pts = $$('i', box);
-    const rot = hero ? $('.hero-rot span', card) : $('.rot', card), rotTxt = rot ? rot.firstChild.textContent : '';
+    const rot0 = hero ? $('.hero-rot span', card) : $('.rot', card);
+    // v1.01: o texto do rótulo é o primeiro nó de texto, não o primeiro filho (no computador o primeiro filho é o ícone,
+    // e o texto do dia ia parar dentro dele, uma letra por linha)
+    const rot = rot0 ? [...rot0.childNodes].find((k) => k.nodeType === 3 && k.textContent.trim()) || null : null, rotTxt = rot ? rot.textContent : '';
     const intEl = hero ? $('.hero-val .int', card) : null, cent = hero ? $('.hero-val .cent', card) : null, por = hero ? $('.hero-val .por', card) : null, val = hero ? null : $('.val', card);
     const fo = $('.hero-folga', card), lbl = document.createElement('div'); lbl.className = 'mi-dia'; lbl.setAttribute('aria-live', 'polite'); box.after(lbl);
     const orig = { int: intEl ? intEl.textContent : '', cent: cent ? cent.textContent : '', por: por ? por.textContent : '', val: val ? val.innerHTML : '', fo: fo ? fo.outerHTML : '' };
@@ -216,7 +219,7 @@
     const troca = (h) => { const f2 = $('.hero-folga', card); if (f2) f2.outerHTML = h; };
     const mostra = (d) => {
       const [r, v, f, fut] = J.d[d - 1], a = Math.abs(v), i = Math.floor(a + 1e-9), c = Math.round((a - i) * 100), sI = (v < 0 ? '−' : '') + nf0.format(i), sC = ',' + String(c === 100 ? 0 : c).padStart(2, '0');
-      if (rot) rot.firstChild.textContent = d === J.h ? rotTxt : r;
+      if (rot) rot.textContent = d === J.h ? rotTxt : r;
       if (hero) { if (!odo) { card.querySelector('.dias.anima') && card.querySelector('.dias').classList.remove('anima'); odo = M().Odo(intEl); } odo.set(sI); cent.textContent = sC; if (por) por.textContent = fut || /Passou/.test(r) ? '' : 'por dia'; }
       else val.innerHTML = `${v < 0 ? '−' : ''}R$ ${nf0.format(i)}<small>${sC}</small>${fut || /Passou/.test(r) ? '' : '<small class="por">/dia</small>'}`;
       if (d === J.h) troca(orig.fo); else if (fut) troca(`<div class="hero-folga${hero ? '' : ' peq'}"><span>Até lá, sem passar da linha do mês</span></div>`); else troca(folgaHtml(f, d));
@@ -527,7 +530,23 @@
     const fant = [0.12, 0.22, 0.36].map((op) => nsEl('path', { class: 'mi-rx-fant', opacity: op }));
     const banda = nsEl('path', { class: 'mi-rx-banda' }), proj = nsEl('path', { class: 'mi-rx-proj' }), real = nsEl('path', { class: 'mi-rx-real' }), ras = nsEl('path', { class: 'mi-rx-ras' }), pts = nsEl('g', {}), hd = nsEl('circle', { class: 'mi-rx-hd', r: 5 });
     D.forEach((q) => pts.appendChild(nsEl('circle', { class: 'mi-rx-pt', r: 2.2, cx: xE, cy: c.y(q.fim).toFixed(1), opacity: 0 })));
-    G.append(...fant, banda, proj, real, ras, pts, hd); sv.appendChild(G);
+    const fl = nsEl('g', { class: 'mi-rx-fl' });
+    G.append(...fant, banda, proj, real, ras, pts, hd, fl); sv.appendChild(G);
+    // v1.01: quando o "Rodar o mês" termina, rótulos com os números da figura final: o fim previsto, as duas pontas da
+    // faixa de 80% e a previsão do primeiro dia (no começo do rastro). Entram um por um e saem no próximo toque.
+    const rotulos = (sim) => {
+      fl.textContent = ''; sv.classList.toggle('mi-rx-fx', !!sim); if (!sim) return;
+      const U = D[D.length - 1], L = [{ v: U.fim, t: 'fim ~' + brl(U.fim), k: 'f' }];
+      if (U.p90 != null && U.p10 != null && U.p90 - U.p10 > 1) L.push({ v: U.p90, t: 'alto ' + brl(U.p90), k: 'b' }, { v: U.p10, t: 'baixo ' + brl(U.p10), k: 'b' });
+      if (Math.abs(D[0].fim - U.fim) >= 1) L.push({ v: D[0].fim, t: 'dia ' + d1 + ' ' + brl(D[0].fim), k: 'r' });
+      L.sort((a, b) => b.v - a.v);
+      const dir = c.xL != null, x0 = dir ? c.xL : c.x(n) - 8; let yAnt = -99;
+      L.forEach((r, i) => {
+        let yy = c.y(r.v) + 4; if (yy < yAnt + 14) yy = yAnt + 14; yAnt = yy;
+        const t = nsEl('text', { class: 'mi-rx-rot ' + r.k, x: x0, y: yy.toFixed(1), 'text-anchor': dir ? 'start' : 'end' });
+        t.textContent = r.t; t.style.animationDelay = (i * 90) + 'ms'; fl.appendChild(t);
+      });
+    };
     box.innerHTML = `<div class="mi-rx-s" tabindex="0" role="slider" aria-label="Dia em que a previsão foi feita" aria-valuemin="${d1}" aria-valuemax="${dH}"><div class="mi-rx-trk"><i></i></div><b></b></div><div class="mi-rx-l"><span>previsão feita no dia</span><button type="button" class="chip mi-rx-play">${icone('pendente')}Rodar o mês</button></div><div class="mi-rx-cap" aria-live="polite"></div>`;
     const sl = $('.mi-rx-s', box), cap = $('.mi-rx-cap', box);
     const qDe = (d) => D[clamp(Math.round(d) - d1, 0, D.length - 1)];
@@ -575,15 +594,15 @@
       }
     };
     const m = new (M().Mola)(dH, { k: 90, c: 15, eps: 0.01, on: poe });
-    const solta = () => { if (!fixo) return; fixo = rxFixo = false; document.removeEventListener('pointerdown', soltaEv, true); poe(m.t); };
+    const solta = () => { if (!fixo) return; fixo = rxFixo = false; document.removeEventListener('pointerdown', soltaEv, true); rotulos(false); poe(m.t); };
     const soltaEv = (e) => { if (e.target.closest && e.target.closest('.mi-rx-play')) return; solta(); };
-    const prende = () => { fixo = rxFixo = true; poe(dH); setTimeout(() => document.addEventListener('pointerdown', soltaEv, true), 0); };
+    const prende = () => { fixo = rxFixo = true; poe(dH); rotulos(true); setTimeout(() => document.addEventListener('pointerdown', soltaEv, true), 0); };
     const dia = (p) => d1 + clamp(p.x / (p.w || 1), 0, 1) * (dH - d1);
     M().arrasta(sl, { down: (p) => { solta(); m.para(dia(p)); }, move: (p) => m.para(dia(p)) });
     sl.addEventListener('keydown', (e) => { const k = { ArrowLeft: -1, ArrowDown: -1, ArrowRight: 1, ArrowUp: 1 }[e.key]; if (k) { e.preventDefault(); solta(); m.para(clamp(Math.round(m.t) + k, d1, dH)); } else if (e.key === 'Home') { e.preventDefault(); solta(); m.para(d1); } else if (e.key === 'End') { e.preventDefault(); solta(); m.para(dH); } });
     let rod = null;
     $('.mi-rx-play', box).addEventListener('click', (e) => {
-      e.preventDefault(); fixo = rxFixo = false; document.removeEventListener('pointerdown', soltaEv, true);
+      e.preventDefault(); fixo = rxFixo = false; document.removeEventListener('pointerdown', soltaEv, true); rotulos(false);
       if (M().calmo()) { m.por(dH); prende(); return; }
       if (rod) M().solta(rod);
       const T = Math.min(6, Math.max(3.2, (dH - d1) * 0.22)); let t = 0; m.por(d1);
@@ -591,7 +610,7 @@
       M().anima(rod);
     });
     m.por(c.de != null ? clamp(c.de, d1, dH) : dH);
-    if (fixo) setTimeout(() => document.addEventListener('pointerdown', soltaEv, true), 0);
+    if (fixo) { rotulos(true); setTimeout(() => document.addEventListener('pointerdown', soltaEv, true), 0); }
     return m;
   }
 
