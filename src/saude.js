@@ -181,6 +181,12 @@
         const v = num(c.valor);
         if (/^\d{4}-\d{2}-\d{2}$/.test(c.data || '') && v !== 0 && dn(c.data) <= H && (!temBase || dn(c.data) > dn(bd))) { fl.push({ n: dn(c.data), v: -v }); CA.aportes += v; }
       });
+      // v1.04 · vendas voltam como dinheiro recebido (fluxo positivo na TIR)
+      CA.vendas = 0;
+      (dados.carteiraVendas || []).forEach((c) => {
+        const v = num(c.valor);
+        if (/^\d{4}-\d{2}-\d{2}$/.test(c.data || '') && v > 0 && dn(c.data) <= H && (!temBase || dn(c.data) > dn(bd))) { fl.push({ n: dn(c.data), v }); CA.vendas += v; }
+      });
       const nFl = fl.length;
       CA.compras = CA.aportes;
       const menor = () => (fl.length ? Math.min(...fl.map((x) => x.n)) : H);

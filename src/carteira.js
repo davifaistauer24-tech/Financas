@@ -57,7 +57,7 @@
     (dados.carteiraCompras = dados.carteiraCompras || []).push({ data: c.data, classe: a.classe, ticker: a.ticker, qtd, valor: c.valor, aporte: 'app' });
     return '';
   }
-  const r2000 = (x) => Math.round(x * 1e6) / 1e6;
+  const r2000 = (x) => Math.round(x * 1e8) / 1e8;   // v1.04 · 8 casas (BTC até o satoshi)
 
   // ---------- cadastro (na planilha, células da aba Carteira) ----------
   const Cot = () => (typeof module !== 'undefined' && module.exports ? require('./cotacoes.js') : root.Cotacoes);
@@ -112,7 +112,74 @@
     C.classes = (C.classes || []).filter((c) => !eqi(c.classe, classe)); return '';
   }
 
-  const api = { calcular, definirValor, registrarCompra, novoAtivo, definirQtd, removerAtivo, trocarClasse, definirMeta, removerClasse };
+  // ---------- v1.04 · histórico de compras e vendas: vender, desfazer e editar ----------
+  // Vendas ficam em dados.carteiraVendas ({data, classe, ticker, qtd, valor recebido, baixa = valor que saiu do ativo}).
+  // O que já usa carteiraCompras (aportes nos Lançamentos, Fluxo, TIR) continua lendo só compras.
+  const ehData = (s) => /^\d{4}-\d{2}-\d{2}$/.test(s || '');
+  // muda a quantidade do ativo; com cotação o valor vem do preço, sem cotação soma dv (nunca abaixo de 0)
+  function mexer(C, a, dq, dv) {
+    const q = Math.max(0, r2000(qtdDe(a) + dq)), f = a.preco > 0 ? Cot().fatorMoeda(C.cambio || {}, a.moeda || 'BRL') : 0;
+    a.qtd = q; a.valor = f > 0 ? r2(q * a.preco * f) : Math.max(0, r2((+a.valor || 0) + dv));
+    somarTotal(C);
+  }
+  // quanto do valor do ativo sai ao vender qtd (antes de mexer)
+  function baixaDe(C, a, qtd) {
+    const antes = qtdDe(a), f = a.preco > 0 ? Cot().fatorMoeda(C.cambio || {}, a.moeda || 'BRL') : 0;
+    if (f > 0) return r2(qtd * a.preco * f);
+    return antes > 0 ? r2((+a.valor || 0) * Math.min(1, qtd / antes)) : 0;
+  }
+  function registrarVenda(dados, v, hoje) {
+    const C = dados.carteira; if (!C) return 'Sem carteira importada.';
+    const a = C.ativos.find((x) => eqi(x.ticker, v.ticker)); if (!a) return 'Ticker não está na carteira.';
+    if (!ehData(v.data)) return 'Data inválida.';
+    if (!(v.qtd > 0)) return 'Quantidade inválida.';
+    if (v.qtd > qtdDe(a) + 1e-9) return 'Você tem ' + qtdDe(a) + ' de ' + a.ticker + '; não dá para vender ' + v.qtd + '.';
+    if (!(v.valor > 0)) return 'Valor inválido.';
+    const baixa = baixaDe(C, a, v.qtd);
+    mexer(C, a, -v.qtd, -baixa); C.em = hoje;
+    (dados.carteiraVendas = dados.carteiraVendas || []).push({ data: v.data, classe: a.classe, ticker: a.ticker, qtd: r2000(v.qtd), valor: r2(v.valor), baixa });
+    return '';
+  }
+  // compras e vendas juntas, as mais novas primeiro; i = posição na lista de origem
+  function movimentos(dados) {
+    const L = [];
+    (dados.carteiraCompras || []).forEach((c, i) => L.push({ tipo: 'compra', i, data: c.data, ticker: c.ticker, classe: c.classe, qtd: +c.qtd || 0, valor: +c.valor || 0, aporte: c.aporte || '' }));
+    (dados.carteiraVendas || []).forEach((c, i) => L.push({ tipo: 'venda', i, data: c.data, ticker: c.ticker, classe: c.classe, qtd: +c.qtd || 0, valor: +c.valor || 0, aporte: '' }));
+    return L.sort((x, y) => (x.data < y.data ? 1 : x.data > y.data ? -1 : y.i - x.i));
+  }
+  const listaDe = (dados, tipo) => (tipo === 'venda' ? dados.carteiraVendas : dados.carteiraCompras) || [];
+  // a linha do aporte em andamento que esta compra marcou como feita
+  function linhaDoPlano(dados, c) { const P = dados.carteiraPlano; return P && c.aporte === P.nome ? (P.linhas || []).find((l) => l.feito && eqi(l.ticker, c.ticker)) : null; }
+  // desfaz: tira (compra) ou devolve (venda) a quantidade e o valor do ativo e apaga o registro; a linha do aporte volta a pendente
+  function desfazerMovimento(dados, tipo, i, hoje) {
+    const L = listaDe(dados, tipo), c = L[i]; if (!c) return 'Registro não encontrado.';
+    const C = dados.carteira, a = C && C.ativos.find((x) => eqi(x.ticker, c.ticker));
+    if (a) { if (tipo === 'venda') mexer(C, a, +c.qtd || 0, +c.baixa || 0); else mexer(C, a, -(+c.qtd || 0), -(+c.valor || 0)); C.em = hoje; }
+    if (tipo === 'compra') { const l = linhaDoPlano(dados, c); if (l) { l.feito = false; delete l.valorFeito; } }
+    L.splice(i, 1);
+    return '';
+  }
+  // edita data, quantidade e valor: desfaz o efeito antigo no ativo e aplica o novo
+  function editarMovimento(dados, tipo, i, n, hoje) {
+    const L = listaDe(dados, tipo), c = L[i]; if (!c) return 'Registro não encontrado.';
+    if (!ehData(n.data)) return 'Data inválida.';
+    if (!(n.valor > 0)) return 'Valor inválido.';
+    if (!(n.qtd >= 0) || (tipo === 'venda' && !(n.qtd > 0))) return 'Quantidade inválida.';
+    const C = dados.carteira, a = C && C.ativos.find((x) => eqi(x.ticker, c.ticker));
+    if (!a) return 'Ticker não está mais na carteira.';
+    if (tipo === 'venda') {
+      if (n.qtd > qtdDe(a) + (+c.qtd || 0) + 1e-9) return 'Você não tem ' + n.qtd + ' de ' + a.ticker + ' para vender.';
+      mexer(C, a, +c.qtd || 0, +c.baixa || 0);
+      const baixa = baixaDe(C, a, n.qtd); mexer(C, a, -n.qtd, -baixa); c.baixa = baixa;
+    } else {
+      mexer(C, a, n.qtd - (+c.qtd || 0), n.valor - (+c.valor || 0));
+      const l = linhaDoPlano(dados, c); if (l) l.valorFeito = r2(n.valor);
+    }
+    c.data = n.data; c.qtd = r2000(n.qtd); c.valor = r2(n.valor); C.em = hoje;
+    return '';
+  }
+
+  const api = { registrarVenda, movimentos, desfazerMovimento, editarMovimento, calcular, definirValor, registrarCompra, novoAtivo, definirQtd, removerAtivo, trocarClasse, definirMeta, removerClasse };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.Carteira = api;
 })(typeof window !== 'undefined' ? window : globalThis);

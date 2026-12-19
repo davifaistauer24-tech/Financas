@@ -2910,6 +2910,14 @@ dialog.cxp-dlg { width: min(560px, 96vw); }
 .ct-topo.ct-pulso { animation: ct-pulso .9s var(--ease, ease) both; }
 @keyframes ct-pulso { 0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--acento) 45%, transparent), var(--sombra); } 100% { box-shadow: 0 0 0 14px color-mix(in srgb, var(--acento) 0%, transparent), var(--sombra); } }
 @media (prefers-reduced-motion: reduce) { .hero.clicavel:active { transform: none; } .ct-topo.ct-pulso { animation: none; } }
+/* v1.04 · histórico de compras e vendas (toque para editar ou desfazer) e rascunho do aporte */
+.ca-mov .ca-movf { max-width: 240px; margin-top: 8px; }
+.ca-hist > .ca-hr { display: grid; grid-template-columns: 70px minmax(0, 1fr) auto auto; gap: 8px; padding: 8px 0; border: 0; border-top: 1px solid var(--fio); background: none; color: inherit; font: inherit; font-size: var(--fs-s); text-align: left; align-items: center; cursor: pointer; width: 100%; }
+.ca-hist > .ca-hr span:first-child { color: var(--sub); } .ca-hist > .ca-hr.sel { color: var(--acento); }
+.ca-ven { font-style: normal; font-weight: 700; font-size: var(--fs-xs); color: var(--ruim); margin-left: 4px; }
+.ca-ed { padding: 8px 0 12px; }
+.apo-ok { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.apo-ras { display: block; margin-top: 6px; color: var(--sub); font-size: var(--fs-s); }
 </style>
 <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js" defer></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js" defer></script>
@@ -2921,7 +2929,7 @@ dialog.cxp-dlg { width: min(560px, 96vw); }
 <dialog id="dlg"></dialog>
 <script>
 window.addEventListener('DOMContentLoaded', function () {
-window.VERSAO_APP = 'v1.03 · 18/12 08:19';
+window.VERSAO_APP = 'v1.04 · 19/12 01:40';
 // Ferramentas comuns dos gráficos do app: curva suave, linha vertical que segue o mouse/dedo com os valores,
 // dica flutuante (data-tip) e animações de entrada. Sem dependência do resto do app.
 (function (root) {
@@ -5750,7 +5758,11 @@ window.VERSAO_APP = 'v1.03 · 18/12 08:19';
     return lerValor(s);
   }
 
-  const api = { lerValor, lerQtd, projetarFimDoMes, modeloRitmoPrever, taxaRitmo, roundXL, chancePassarDe, calcular, cascata, tipoMovimento, ehParcela, natureza, caixinhaQuePagou, tagPlanejado, somaMes, diasNoMes, r2, mesDe };
+  // v1.04 · mostra uma quantidade com até 8 casas, vírgula decimal e sem notação 1e-7
+  const nfQtd = new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 8, useGrouping: false });
+  function fmtQtd(x) { return nfQtd.format(Math.round((+x || 0) * 1e8) / 1e8); }
+
+  const api = { lerValor, lerQtd, fmtQtd, projetarFimDoMes, modeloRitmoPrever, taxaRitmo, roundXL, chancePassarDe, calcular, cascata, tipoMovimento, ehParcela, natureza, caixinhaQuePagou, tagPlanejado, somaMes, diasNoMes, r2, mesDe };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.Motor = api;
 })(typeof window !== 'undefined' ? window : globalThis);
@@ -12741,6 +12753,12 @@ function mexe(el, n) { if (calmo() || !el || !el.animate) return; el.animate(MEX
         const v = num(c.valor);
         if (/^\d{4}-\d{2}-\d{2}$/.test(c.data || '') && v !== 0 && dn(c.data) <= H && (!temBase || dn(c.data) > dn(bd))) { fl.push({ n: dn(c.data), v: -v }); CA.aportes += v; }
       });
+      // v1.04 · vendas voltam como dinheiro recebido (fluxo positivo na TIR)
+      CA.vendas = 0;
+      (dados.carteiraVendas || []).forEach((c) => {
+        const v = num(c.valor);
+        if (/^\d{4}-\d{2}-\d{2}$/.test(c.data || '') && v > 0 && dn(c.data) <= H && (!temBase || dn(c.data) > dn(bd))) { fl.push({ n: dn(c.data), v }); CA.vendas += v; }
+      });
       const nFl = fl.length;
       CA.compras = CA.aportes;
       const menor = () => (fl.length ? Math.min(...fl.map((x) => x.n)) : H);
@@ -13272,7 +13290,7 @@ function mexe(el, n) { if (calmo() || !el || !el.animate) return; el.animate(MEX
     (dados.carteiraCompras = dados.carteiraCompras || []).push({ data: c.data, classe: a.classe, ticker: a.ticker, qtd, valor: c.valor, aporte: 'app' });
     return '';
   }
-  const r2000 = (x) => Math.round(x * 1e6) / 1e6;
+  const r2000 = (x) => Math.round(x * 1e8) / 1e8;   // v1.04 · 8 casas (BTC até o satoshi)
 
   // ---------- cadastro (na planilha, células da aba Carteira) ----------
   const Cot = () => (typeof module !== 'undefined' && module.exports ? require('./cotacoes.js') : root.Cotacoes);
@@ -13327,7 +13345,74 @@ function mexe(el, n) { if (calmo() || !el || !el.animate) return; el.animate(MEX
     C.classes = (C.classes || []).filter((c) => !eqi(c.classe, classe)); return '';
   }
 
-  const api = { calcular, definirValor, registrarCompra, novoAtivo, definirQtd, removerAtivo, trocarClasse, definirMeta, removerClasse };
+  // ---------- v1.04 · histórico de compras e vendas: vender, desfazer e editar ----------
+  // Vendas ficam em dados.carteiraVendas ({data, classe, ticker, qtd, valor recebido, baixa = valor que saiu do ativo}).
+  // O que já usa carteiraCompras (aportes nos Lançamentos, Fluxo, TIR) continua lendo só compras.
+  const ehData = (s) => /^\d{4}-\d{2}-\d{2}$/.test(s || '');
+  // muda a quantidade do ativo; com cotação o valor vem do preço, sem cotação soma dv (nunca abaixo de 0)
+  function mexer(C, a, dq, dv) {
+    const q = Math.max(0, r2000(qtdDe(a) + dq)), f = a.preco > 0 ? Cot().fatorMoeda(C.cambio || {}, a.moeda || 'BRL') : 0;
+    a.qtd = q; a.valor = f > 0 ? r2(q * a.preco * f) : Math.max(0, r2((+a.valor || 0) + dv));
+    somarTotal(C);
+  }
+  // quanto do valor do ativo sai ao vender qtd (antes de mexer)
+  function baixaDe(C, a, qtd) {
+    const antes = qtdDe(a), f = a.preco > 0 ? Cot().fatorMoeda(C.cambio || {}, a.moeda || 'BRL') : 0;
+    if (f > 0) return r2(qtd * a.preco * f);
+    return antes > 0 ? r2((+a.valor || 0) * Math.min(1, qtd / antes)) : 0;
+  }
+  function registrarVenda(dados, v, hoje) {
+    const C = dados.carteira; if (!C) return 'Sem carteira importada.';
+    const a = C.ativos.find((x) => eqi(x.ticker, v.ticker)); if (!a) return 'Ticker não está na carteira.';
+    if (!ehData(v.data)) return 'Data inválida.';
+    if (!(v.qtd > 0)) return 'Quantidade inválida.';
+    if (v.qtd > qtdDe(a) + 1e-9) return 'Você tem ' + qtdDe(a) + ' de ' + a.ticker + '; não dá para vender ' + v.qtd + '.';
+    if (!(v.valor > 0)) return 'Valor inválido.';
+    const baixa = baixaDe(C, a, v.qtd);
+    mexer(C, a, -v.qtd, -baixa); C.em = hoje;
+    (dados.carteiraVendas = dados.carteiraVendas || []).push({ data: v.data, classe: a.classe, ticker: a.ticker, qtd: r2000(v.qtd), valor: r2(v.valor), baixa });
+    return '';
+  }
+  // compras e vendas juntas, as mais novas primeiro; i = posição na lista de origem
+  function movimentos(dados) {
+    const L = [];
+    (dados.carteiraCompras || []).forEach((c, i) => L.push({ tipo: 'compra', i, data: c.data, ticker: c.ticker, classe: c.classe, qtd: +c.qtd || 0, valor: +c.valor || 0, aporte: c.aporte || '' }));
+    (dados.carteiraVendas || []).forEach((c, i) => L.push({ tipo: 'venda', i, data: c.data, ticker: c.ticker, classe: c.classe, qtd: +c.qtd || 0, valor: +c.valor || 0, aporte: '' }));
+    return L.sort((x, y) => (x.data < y.data ? 1 : x.data > y.data ? -1 : y.i - x.i));
+  }
+  const listaDe = (dados, tipo) => (tipo === 'venda' ? dados.carteiraVendas : dados.carteiraCompras) || [];
+  // a linha do aporte em andamento que esta compra marcou como feita
+  function linhaDoPlano(dados, c) { const P = dados.carteiraPlano; return P && c.aporte === P.nome ? (P.linhas || []).find((l) => l.feito && eqi(l.ticker, c.ticker)) : null; }
+  // desfaz: tira (compra) ou devolve (venda) a quantidade e o valor do ativo e apaga o registro; a linha do aporte volta a pendente
+  function desfazerMovimento(dados, tipo, i, hoje) {
+    const L = listaDe(dados, tipo), c = L[i]; if (!c) return 'Registro não encontrado.';
+    const C = dados.carteira, a = C && C.ativos.find((x) => eqi(x.ticker, c.ticker));
+    if (a) { if (tipo === 'venda') mexer(C, a, +c.qtd || 0, +c.baixa || 0); else mexer(C, a, -(+c.qtd || 0), -(+c.valor || 0)); C.em = hoje; }
+    if (tipo === 'compra') { const l = linhaDoPlano(dados, c); if (l) { l.feito = false; delete l.valorFeito; } }
+    L.splice(i, 1);
+    return '';
+  }
+  // edita data, quantidade e valor: desfaz o efeito antigo no ativo e aplica o novo
+  function editarMovimento(dados, tipo, i, n, hoje) {
+    const L = listaDe(dados, tipo), c = L[i]; if (!c) return 'Registro não encontrado.';
+    if (!ehData(n.data)) return 'Data inválida.';
+    if (!(n.valor > 0)) return 'Valor inválido.';
+    if (!(n.qtd >= 0) || (tipo === 'venda' && !(n.qtd > 0))) return 'Quantidade inválida.';
+    const C = dados.carteira, a = C && C.ativos.find((x) => eqi(x.ticker, c.ticker));
+    if (!a) return 'Ticker não está mais na carteira.';
+    if (tipo === 'venda') {
+      if (n.qtd > qtdDe(a) + (+c.qtd || 0) + 1e-9) return 'Você não tem ' + n.qtd + ' de ' + a.ticker + ' para vender.';
+      mexer(C, a, +c.qtd || 0, +c.baixa || 0);
+      const baixa = baixaDe(C, a, n.qtd); mexer(C, a, -n.qtd, -baixa); c.baixa = baixa;
+    } else {
+      mexer(C, a, n.qtd - (+c.qtd || 0), n.valor - (+c.valor || 0));
+      const l = linhaDoPlano(dados, c); if (l) l.valorFeito = r2(n.valor);
+    }
+    c.data = n.data; c.qtd = r2000(n.qtd); c.valor = r2(n.valor); C.em = hoje;
+    return '';
+  }
+
+  const api = { registrarVenda, movimentos, desfazerMovimento, editarMovimento, calcular, definirValor, registrarCompra, novoAtivo, definirQtd, removerAtivo, trocarClasse, definirMeta, removerClasse };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.Carteira = api;
 })(typeof window !== 'undefined' ? window : globalThis);
@@ -14057,13 +14142,14 @@ function mexe(el, n) { if (calmo() || !el || !el.animate) return; el.animate(MEX
   'use strict';
   const mod = (nome, arq) => (typeof module !== 'undefined' && module.exports ? require('./' + arq) : root[nome]);
   const Ca = () => mod('Carteira', 'carteira.js'), Mc = () => mod('MapaCalor', 'mapacalor.js'), Fx = () => mod('Fluxo', 'fluxo.js'), Sa = () => mod('Saude', 'saude.js');
-  const est = { calorSel: '', calorEsc: 'hist', fluxoSel: '', cartAberta: {}, semZerados: false, cartMsg: '', cartSel: '', cartCfg: false, cartCompra: false, calorAba: 'cal', calorMes: '', calorCfg: false };
+  const est = { calorSel: '', calorEsc: 'hist', fluxoSel: '', cartAberta: {}, semZerados: false, cartMsg: '', cartSel: '', cartCfg: false, cartCompra: false, calorAba: 'cal', calorMes: '', calorCfg: false, movSel: '', movTk: '', movTodos: false };
   try { if (typeof localStorage !== 'undefined') est.calorEsc = localStorage.getItem('calorEscala') === 'mes' ? 'mes' : 'hist'; } catch (e) { /* */ }
   const nf2 = new Intl.NumberFormat('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   const rs2 = (v) => (v < 0 ? '−R$ ' : 'R$ ') + nf2.format(Math.abs(v));
   const p1 = (x) => (x * 100).toFixed(1).replace('.', ',') + '%';
   const ler = (s) => root.Motor.lerValor(s), lerQ = (s) => root.Motor.lerQtd(s);   // quantidade: "8.775" = 8,775 cotas
   const tinta = (t) => `background:color-mix(in srgb,var(--acento) ${Math.round(t * 100)}%,var(--card));${t > 0.6 ? 'color:var(--acento-txt)' : ''}`;
+  const sincAportes = (C) => { if (root.Aporte && root.Aporte.sincronizarGastos) root.Aporte.sincronizarGastos(C.E.dados); };   // a linha "Carteira: aportes" acompanha
   const DOW3 = ['seg', 'ter', 'qua', 'qui', 'sex', 'sáb', 'dom'];
 
   // ====================== CARTEIRA ======================
@@ -14083,11 +14169,11 @@ function mexe(el, n) { if (calmo() || !el || !el.animate) return; el.animate(MEX
     if (st.msg || est.cartMsg) h += `<div class="msg">${esc(st.msg || est.cartMsg)}</div>`;
     // compras fora do plano: ficam na engrenagem (v0.61); a compra do mês sai do Aporte do mês
     const tks = K.classes.reduce((l, q) => l.concat(q.ativos.map((a) => a.ticker)), []);
-    const comprasH = `<details ${est.cartCompra ? 'open' : ''} class="ca-det" style="margin-top:12px"><summary data-an="cart:compra"><b>Registrar compra fora do plano</b></summary><div class="sh-cg" style="margin-top:10px">
+    const comprasH = `<details ${est.cartCompra ? 'open' : ''} class="ca-det" style="margin-top:12px"><summary data-an="cart:compra"><b>Registrar compra ou venda fora do plano</b></summary><div class="sh-cg" style="margin-top:10px">
+      <label class="sh-c"><span>Tipo</span><select id="anTp" class="campo-am"><option value="compra">Compra</option><option value="venda">Venda</option></select></label>
       <label class="sh-c"><span>Ticker</span><select id="anTk" class="campo-am">${tks.map((t) => `<option>${esc(t)}</option>`).join('')}</select></label><label class="sh-c"><span>Data</span><input id="anDt" type="date" class="campo-am" value="${E.hoje}"></label>
-      <label class="sh-c"><span>Quantidade</span><input id="anQt" class="campo-am" inputmode="decimal" placeholder="0"></label><label class="sh-c"><span>Valor pago (R$)</span><input id="anVl" class="campo-am" inputmode="decimal" placeholder="0"></label></div>
-      <div class="ca-ac"><button class="btn pri" data-an="cart:comprar">Registrar compra</button></div><div id="anMsg" class="det"></div></details>
-      ${K.compras.length ? `<div class="ca-hist">${K.compras.slice(0, 8).map((q) => `<div><span>${C.dataBR(q.data)}</span><b>${esc(q.ticker)}</b><span class="sh-nota">${String(q.qtd).replace('.', ',')}</span><span>${rs2(q.valor)}</span></div>`).join('')}</div>${K.compras.length > 8 ? `<small class="sh-ch">+ ${K.compras.length - 8} compras mais antigas</small>` : ''}` : '<p class="sh-nota">Nenhuma compra no histórico.</p>'}`;
+      <label class="sh-c"><span>Quantidade</span><input id="anQt" class="campo-am" inputmode="decimal" placeholder="0"></label><label class="sh-c"><span>Valor (R$)</span><input id="anVl" class="campo-am" inputmode="decimal" placeholder="pago na compra, recebido na venda"></label></div>
+      <div class="ca-ac"><button class="btn pri" data-an="cart:comprar">Registrar</button></div><div id="anMsg" class="det"></div></details>`;
     if (est.cartCfg) h += `<section class="sh-cfg"><div class="sh-ct"><b>Novo ativo ou classe</b><button class="sh-x" data-an="cart:cfg" aria-label="Fechar">×</button></div><div class="sh-cg">
       <label class="sh-c"><span>Classe</span><input id="naCl" class="campo-am" list="naCls" placeholder="existente ou nova"><datalist id="naCls">${K.classes.map((c) => `<option value="${esc(c.classe)}">`).join('')}</datalist></label>
       <label class="sh-c"><span>Ticker (vazio = só a classe)</span><input id="naTk" class="campo-am" placeholder="ex.: BOVA11"></label>
@@ -14119,10 +14205,29 @@ function mexe(el, n) { if (calmo() || !el || !el.animate) return; el.animate(MEX
       const lista = c.ativos.filter((a) => !(est.semZerados && !(a.qtd > 0) && !(a.valor > 0))), mxa = Math.max(...lista.map((a) => a.valor), 1);
       h += `<section class="sh-det" key="${esc(c.classe)}"><div class="sh-dt"><h2><i class="ca-dot" style="background:${c.cor}"></i>${esc(c.classe)}</h2><b>${brl(c.atual)}</b></div>
         <div class="ca-meta"${c.todos ? ' style="display:none"' : ''}><label>Meta <input class="campo-am" inputmode="decimal" data-anin="meta:${esc(c.classe)}" value="${String(Math.round(c.meta * 1000) / 10).replace('.', ',')}">%</label>${c.risco !== null ? `<span class="sh-chip">risco ${p1(c.risco)}</span>` : ''}<span class="sh-chip ${Math.abs(c.dif) > 0.03 ? 'ruim' : ''}">${(c.dif >= 0 ? '+' : '−') + p1(Math.abs(c.dif))} da meta</span></div>
-        <div class="ca-ativos">${lista.map((a, i) => `<div class="ca-a"><span class="ca-tk">${a.cl ? '<i class="ca-dot" style="background:' + a.cor + '" data-tip="' + esc(a.cl) + '"></i>' : ''}${esc(a.ticker)}<a href="#" data-an="cart:rm:${esc(a.ticker)}" title="Remover da carteira" aria-label="Remover">×</a></span><div class="ca-at" data-tip="${esc(a.ticker)} · ${a.pctClasse === null ? '—' : p1(a.pctClasse)} da classe${a.nota !== null ? ' · nota ' + a.nota : ''}"><b style="width:${(a.valor / mxa * 100).toFixed(1)}%;background:${a.cor || c.cor};animation-delay:${i * 40}ms"></b></div><span class="ca-pc">${a.pctClasse === null ? '' : Math.round(a.pctClasse * 100) + '%'}</span><input class="campo-am" inputmode="decimal" data-anin="qtd:${esc(a.ticker)}" value="${String(Math.round(a.qtd * 1e4) / 1e4).replace('.', ',')}" aria-label="Quantidade" data-tip="Quantidade"><input class="campo-am" inputmode="decimal" data-anin="valor:${esc(a.ticker)}" value="${String(Math.round(a.valor * 100) / 100).replace('.', ',')}" aria-label="Valor" data-tip="Valor R$"></div>`).join('')}</div>
+        <div class="ca-ativos">${lista.map((a, i) => `<div class="ca-a"><span class="ca-tk">${a.cl ? '<i class="ca-dot" style="background:' + a.cor + '" data-tip="' + esc(a.cl) + '"></i>' : ''}${esc(a.ticker)}<a href="#" data-an="cart:rm:${esc(a.ticker)}" title="Remover da carteira" aria-label="Remover">×</a></span><div class="ca-at" data-tip="${esc(a.ticker)} · ${a.pctClasse === null ? '—' : p1(a.pctClasse)} da classe${a.nota !== null ? ' · nota ' + a.nota : ''}"><b style="width:${(a.valor / mxa * 100).toFixed(1)}%;background:${a.cor || c.cor};animation-delay:${i * 40}ms"></b></div><span class="ca-pc">${a.pctClasse === null ? '' : Math.round(a.pctClasse * 100) + '%'}</span><input class="campo-am" inputmode="decimal" data-anin="qtd:${esc(a.ticker)}" value="${root.Motor.fmtQtd(a.qtd)}" aria-label="Quantidade" data-tip="Quantidade"><input class="campo-am" inputmode="decimal" data-anin="valor:${esc(a.ticker)}" value="${String(Math.round(a.valor * 100) / 100).replace('.', ',')}" aria-label="Valor" data-tip="Valor R$"></div>`).join('')}</div>
         <small class="sh-ch">Quantidade e valor editáveis. Com cotação, mudar a quantidade recalcula o valor.</small></section>`;
     }
+    h += historico(C, tks);
     return h + '</div>';
+  }
+  // v1.04 · histórico de compras e vendas, com desfazer e editar (toque numa linha)
+  function historico(C, tks) {
+    const D = C.E.dados, esc = C.esc, M = Ca().movimentos(D), fq = root.Motor.fmtQtd;
+    const L = M.filter((m) => !est.movTk || String(m.ticker).toLowerCase() === est.movTk.toLowerCase()), N = est.movTodos ? L.length : 12;
+    let h = `<section class="sh-det ca-mov"><div class="sh-dt"><h2>Histórico de compras e vendas</h2><b>${M.length}</b></div>`;
+    if (!M.length) return h + '<p class="sh-nota">Nenhuma compra ou venda no histórico.</p></section>';
+    const tkm = [...new Set(M.map((m) => m.ticker))].sort();
+    h += `<label class="sh-c ca-movf"><span>Ativo</span><select class="campo-am" data-anin="movtk"><option value="">Todos</option>${tkm.map((t) => `<option${t === est.movTk ? ' selected' : ''}>${esc(t)}</option>`).join('')}</select></label><div class="ca-hist">`;
+    L.slice(0, N).forEach((m) => {
+      const k = m.tipo + ':' + m.i, sel = est.movSel === k, ven = m.tipo === 'venda';
+      h += `<button class="ca-hr${sel ? ' sel' : ''}" data-an="cart:mov:${k}" aria-expanded="${sel}"><span>${C.dataBR(m.data)}</span><b>${esc(m.ticker)}${ven ? ' <i class="ca-ven">venda</i>' : ''}</b><span class="sh-nota">${ven ? '−' : '+'}${fq(m.qtd)}</span><span>${rs2(m.valor)}</span></button>`;
+      if (sel) h += `<div class="ca-ed"><div class="sh-cg"><label class="sh-c"><span>Data</span><input id="mvDt" type="date" class="campo-am" value="${esc(m.data)}"></label><label class="sh-c"><span>Quantidade</span><input id="mvQt" class="campo-am" inputmode="decimal" value="${fq(m.qtd)}"></label><label class="sh-c"><span>${ven ? 'Valor recebido' : 'Valor pago'} (R$)</span><input id="mvVl" class="campo-am" inputmode="decimal" value="${nf2.format(m.valor)}"></label></div>
+        ${m.aporte && m.aporte !== 'app' ? `<small class="sh-ch">Do ${esc(m.aporte)}.</small>` : ''}<div class="ca-ac"><button class="btn pri" data-an="cart:movsalva">Salvar</button><button class="btn" data-an="cart:movdesfaz">Desfazer ${ven ? 'venda' : 'compra'}</button><button class="btn" data-an="cart:movfecha">Fechar</button></div><div id="mvMsg" class="det"></div></div>`;
+    });
+    h += '</div>';
+    if (L.length > N) h += `<button class="btn" data-an="cart:movtodos" style="margin-top:8px">Mostrar mais ${L.length - N}</button>`;
+    return h + '<small class="sh-ch">Toque numa linha para editar ou desfazer. Desfazer tira (ou devolve) a quantidade do ativo e, se for do aporte em andamento, o item volta a pendente.</small></section>';
   }
   function resumoCarteira(C) {
     const K = Ca().calcular(C.E.dados), brl = C.brl;
@@ -14531,10 +14636,30 @@ function mexe(el, n) { if (calmo() || !el || !el.animate) return; el.animate(MEX
     }
     if (a === 'cart' && b === 'cl') { est.cartAberta[rest] = est.cartAberta[rest] === false; C.render(); return true; }
     if (a === 'cart' && b === 'comprar') {
-      const tk = C.$('#anTk').value, dt = C.$('#anDt').value, qt = lerQ(C.$('#anQt').value), vl = ler(C.$('#anVl').value), msg = C.$('#anMsg');
-      const er = Ca().registrarCompra(C.E.dados, { data: dt, ticker: tk, qtd: isFinite(qt) ? qt : 0, valor: vl }, C.E.hoje);
+      const tp = C.$('#anTp') ? C.$('#anTp').value : 'compra', tk = C.$('#anTk').value, dt = C.$('#anDt').value, qt = lerQ(C.$('#anQt').value), vl = ler(C.$('#anVl').value), msg = C.$('#anMsg');
+      const mov = { data: dt, ticker: tk, qtd: isFinite(qt) ? qt : 0, valor: vl };
+      const er = tp === 'venda' ? Ca().registrarVenda(C.E.dados, mov, C.E.hoje) : Ca().registrarCompra(C.E.dados, mov, C.E.hoje);
       if (er) { msg.textContent = er; msg.className = 'det ruim'; return true; }
-      C.mudou(); return true;
+      sincAportes(C); est.cartMsg = (tp === 'venda' ? 'Venda' : 'Compra') + ' de ' + tk + ' registrada.'; C.mudou(); return true;
+    }
+    if (a === 'cart' && b === 'mov') { est.movSel = est.movSel === rest ? '' : rest; C.render(); return true; }
+    if (a === 'cart' && b === 'movfecha') { est.movSel = ''; C.render(); return true; }
+    if (a === 'cart' && b === 'movtodos') { est.movTodos = true; C.render(); return true; }
+    if (a === 'cart' && (b === 'movsalva' || b === 'movdesfaz')) {
+      const [tp, ix] = est.movSel.split(':'), D = C.E.dados, m = Ca().movimentos(D).find((x) => x.tipo === tp && x.i === +ix); if (!m) { est.movSel = ''; C.render(); return true; }
+      if (b === 'movsalva') {
+        const qt = lerQ(C.$('#mvQt').value), vl = ler(C.$('#mvVl').value), msg = C.$('#mvMsg');
+        const er = Ca().editarMovimento(D, tp, +ix, { data: C.$('#mvDt').value, qtd: qt, valor: vl }, C.E.hoje);
+        if (er) { msg.textContent = er; msg.className = 'det ruim'; return true; }
+        sincAportes(C); est.movSel = ''; est.cartMsg = (tp === 'venda' ? 'Venda' : 'Compra') + ' de ' + m.ticker + ' atualizada.'; C.mudou(); return true;
+      }
+      const ven = tp === 'venda', fq = root.Motor.fmtQtd;
+      root.Pergunta.confirmar('Desfazer a ' + tp + ' de ' + m.ticker + ' de ' + C.dataBR(m.data) + '?',
+        (ven ? 'Devolve ' : 'Tira ') + fq(m.qtd) + ' de ' + m.ticker + (ven ? ' para a carteira' : ' da carteira') + ' e apaga o registro (' + rs2(m.valor) + ').' + (!ven && m.aporte && m.aporte !== 'app' ? ' No aporte em andamento, o item volta a pendente.' : ''),
+        'Desfazer ' + tp, 'Voltar', true).then((sim) => {
+        if (!sim) return; const er = Ca().desfazerMovimento(D, tp, +ix, C.E.hoje); est.movSel = ''; est.cartMsg = er || (ven ? 'Venda' : 'Compra') + ' de ' + m.ticker + ' desfeita.'; if (!er) sincAportes(C); C.mudou();
+      });
+      return true;
     }
     if (a === 'calor' && b === 'cfg') { est.calorCfg = !est.calorCfg; C.render(); return true; }
     if (a === 'calor' && b === 'aba') { est.calorAba = rest; C.render(); return true; }
@@ -14547,6 +14672,7 @@ function mexe(el, n) { if (calmo() || !el || !el.animate) return; el.animate(MEX
   }
   function entrada(C, el) {
     const k = el.dataset.anin || '';
+    if (k === 'movtk') { est.movTk = el.value; est.movSel = ''; est.movTodos = false; C.render(); return true; }
     if (k.indexOf('qtd:') === 0) { const x = lerQ(el.value); if (!isFinite(x) || x < 0 || !Ca().definirQtd(C.E.dados, k.slice(4), x)) { C.render(); return true; } C.mudou(); return true; }
     if (k.indexOf('meta:') === 0) { const x = ler(el.value); if (!isFinite(x) || x < 0 || x > 100 || !Ca().definirMeta(C.E.dados, k.slice(5), x / 100)) { C.render(); return true; } C.mudou(); return true; }
     if (k.indexOf('valor:') === 0) {
@@ -16000,6 +16126,10 @@ function mexe(el, n) { if (calmo() || !el || !el.animate) return; el.animate(MEX
   'use strict';
   const CUSTO_PADRAO = 0.022, DESC_APORTES = 'Carteira: aportes', MES_INICIO = '2026-11';
   const r2 = (x) => Math.round((x + Number.EPSILON) * 100) / 100;
+  // v1.04 · quantidade fracionária com até 8 casas (BTC vai até o satoshi; cotas lá fora também passam de 4 casas)
+  const q8 = (x) => Math.round((+x || 0) * 1e8) / 1e8;
+  const nfQ = new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 8, useGrouping: false });
+  const fmtQtd = (x) => nfQ.format(q8(x));
   const eqi = (a, b) => String(a || '').trim().toLowerCase() === String(b || '').trim().toLowerCase();
 
   function ehExterior(C, a) { const m = C.exterior || {}; if (m[a.ticker] !== undefined) return !!m[a.ticker]; if (/btc|eth|cripto/i.test(a.ticker + ' ' + a.classe)) return false; if (a.moeda) return a.moeda !== 'BRL'; if (/internacion|reit/i.test(a.classe)) return true; return /^[A-Z]{2,5}(\.L)?$/.test(String(a.ticker).trim()) && (a.valorManual === '' || a.valorManual === undefined); }
@@ -16102,7 +16232,7 @@ function mexe(el, n) { if (calmo() || !el || !el.animate) return; el.animate(MEX
       if (ativo[i] && aloc[i] >= 0.005) {
         const l = { ticker: tk[i], classe: cls[i], aporte: r2(aloc[i]), exterior: ext[i], inteiro: inteiro[i], preco: preco[i] };
         if (inteiro[i]) { l.qtd = qtd[i]; l.comprar = qtd[i] + (qtd[i] === 1 ? ' unidade' : ' unidades'); }
-        else if (preco[i] > 0) { l.qtd = Math.round(aloc[i] / preco[i] * 1e4) / 1e4; l.comprar = String(l.qtd); } else l.comprar = 'em R$';
+        else if (preco[i] > 0) { l.qtd = q8(aloc[i] / preco[i]); l.comprar = fmtQtd(l.qtd); } else l.comprar = 'em R$';
         linhas.push(l); nAtivos++; if (ext[i]) extValor += r2(aloc[i]);
       }
     }
@@ -16117,7 +16247,9 @@ function mexe(el, n) { if (calmo() || !el || !el.animate) return; el.animate(MEX
     // GravarRendimentosPlano: rendimentos usados por este plano (substitui se já tinha)
     dados.carteiraRendimentos = (dados.carteiraRendimentos || []).filter((r) => r.aporte !== nome);
     if ((+p.rendBR || 0) || (+p.rendUS || 0)) dados.carteiraRendimentos.push({ aporte: nome, rendBR: +p.rendBR || 0, rendUS: +p.rendUS || 0 });
-    dados.carteiraPlano = { nome, criado: hoje, linhas: res.linhas.map((l) => ({ ...l, feito: false })), rendBR: +p.rendBR || 0, rendUS: +p.rendUS || 0, extValor: res.extValor, extEnviar: res.extEnviar, sobra: res.sobra, semRemessa: res.semRemessa };
+    // v1.04 · recalcular não perde o que já foi digitado (rascunho de ordem ainda não executada)
+    const ras = {}; ((dados.carteiraPlano && dados.carteiraPlano.linhas) || []).forEach((l) => { if (!l.feito && l.rascunho) ras[String(l.ticker).toLowerCase()] = l; });
+    dados.carteiraPlano = { nome, criado: hoje, linhas: res.linhas.map((l) => { const o = ras[String(l.ticker).toLowerCase()]; return o ? { ...l, feito: false, rascunho: o.rascunho, rascunhoEm: o.rascunhoEm } : { ...l, feito: false }; }), rendBR: +p.rendBR || 0, rendUS: +p.rendUS || 0, extValor: res.extValor, extEnviar: res.extEnviar, sobra: res.sobra, semRemessa: res.semRemessa };
     return nome;
   }
   function pendentes(dados) { const P = dados.carteiraPlano; return P ? P.linhas.filter((l) => !l.feito).length : 0; }
@@ -16130,9 +16262,9 @@ function mexe(el, n) { if (calmo() || !el || !el.animate) return; el.animate(MEX
     if (l.feito) return ticker + ' já foi aportado neste aporte.';
     if (!(valor > 0)) return 'Valor inválido.';
     const a = C.ativos.find((x) => eqi(x.ticker, ticker)); if (!a) return 'Ticker não está na carteira.';
-    a.qtd = Math.round(((+a.qtd || 0) + (qtd || 0)) * 1e6) / 1e6; a.valor = (+a.valor || 0) + valor;
+    a.qtd = q8((+a.qtd || 0) + (qtd || 0)); a.valor = (+a.valor || 0) + valor;
     C.valor = C.ativos.reduce((s, x) => s + (+x.valor || 0), 0); C.em = hoje;
-    (dados.carteiraCompras = dados.carteiraCompras || []).push({ data: hoje, classe: a.classe, ticker: a.ticker, qtd: qtd || 0, valor: r2(valor), aporte: P.nome });
+    (dados.carteiraCompras = dados.carteiraCompras || []).push({ data: hoje, classe: a.classe, ticker: a.ticker, qtd: q8(qtd), valor: r2(valor), aporte: P.nome });
     l.feito = true; l.valorFeito = r2(valor);
     return '';
   }
@@ -16191,7 +16323,7 @@ function mexe(el, n) { if (calmo() || !el || !el.animate) return; el.animate(MEX
     const tot = pend.reduce((t, l) => t + l.aporte, 0), alvo = chegou - ja;
     if (!(tot > 0) || !(alvo > 0)) return false;
     const f = alvo / tot;
-    pend.forEach((l) => { l.aporte = r2(l.aporte * f); if (l.preco > 0 && !l.inteiro) { l.qtd = Math.round(l.aporte / l.preco * 1e4) / 1e4; l.comprar = String(l.qtd); } });
+    pend.forEach((l) => { l.aporte = r2(l.aporte * f); if (l.preco > 0 && !l.inteiro) { l.qtd = q8(l.aporte / l.preco); l.comprar = fmtQtd(l.qtd); } });
     P.ajustadoExterior = true; return true;
   }
 
@@ -16217,6 +16349,7 @@ function mexe(el, n) { if (calmo() || !el || !el.animate) return; el.animate(MEX
 (function (root) {
   'use strict';
   const Ap = () => (typeof module !== 'undefined' && module.exports ? require('./aporte.js') : root.Aporte);
+  const Ca = () => (typeof module !== 'undefined' && module.exports ? require('./carteira.js') : root.Carteira);
   const nf = new Intl.NumberFormat('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   const rs = (v) => 'R$ ' + nf.format(v);
   const ler = (s) => root.Motor.lerValor(s);
@@ -16268,11 +16401,15 @@ function mexe(el, n) { if (calmo() || !el || !el.animate) return; el.animate(MEX
       const feitos = P.linhas.filter((l) => l.feito).length, tot = P.linhas.length, pc = tot ? feitos / tot * 100 : 0;
       h += `<section class="apo-prog"><div class="apo-pt"><b>${esc(P.nome)}</b><span class="${feitos === tot ? 'ok' : ''}">${feitos}/${tot} feitos</span></div><div class="apo-bar"><i style="width:${pc.toFixed(0)}%"></i></div>
         <div class="apo-chips">${P.sobra > 0.5 ? `<span>sobra ${rs(P.sobra)}</span>` : ''}${P.extEnviar > 0.5 ? `<span class="ext">${root.IconesSvg ? root.IconesSvg.svg('globo', 'ic ic-in') : ''} enviar ${rs(P.extEnviar)}</span>` : ''}</div></section>`;
-      if (P.semRemessa) h += '<p class="apo-msg">A remessa ficou abaixo do mínimo: o exterior ficou sem aporte e o valor foi para o Brasil.</p>';
+      if (P.semRemessa) h += P.extValor > 0.5 && P.rendUS > 0
+        ? `<p class="apo-msg">Sem remessa este mês: o envio ficaria abaixo do mínimo. Lá fora você compra só com os US$ ${nf.format(P.rendUS)} parados (${rs(P.extValor)}); o resto foi para o Brasil.</p>`
+        : '<p class="apo-msg">A remessa ficou abaixo do mínimo: o exterior ficou sem aporte e o valor foi para o Brasil.</p>';
       h += '<div class="apo-lista">' + P.linhas.map((l) => {
         const c = cor[l.classe] || 'var(--acento)', ph = esc(l.inteiro || l.preco > 0 ? l.comprar.replace(/ unidades?/, '') : nf.format(l.aporte));
         return `<div class="apo-c${l.feito ? ' feito' : ''}" style="--cor:${c}"><div class="apo-ct"><div><b>${esc(l.ticker)}${l.exterior ? ' ' + (root.IconesSvg ? root.IconesSvg.svg('globo', 'ic ic-in') : '') : ''}</b><small><i></i>${esc(l.classe)}</small></div><div class="apo-v"><b>${rs(l.aporte)}</b><small>${esc(l.comprar)}</small></div></div>` +
-          (l.feito ? `<div class="apo-ok">✓ aportado ${rs(l.valorFeito)}</div>` : `<div class="apo-ac"><input inputmode="decimal" placeholder="${ph}" data-apin="q.${esc(l.ticker)}" value="${esc(st.q[l.ticker] || '')}"><button class="btn pri" data-ap="aportar:${esc(l.ticker)}">Aportar</button></div>`) + '</div>';
+          (l.feito ? `<div class="apo-ok">✓ aportado ${rs(l.valorFeito)} <button class="btn" data-ap="desfaz:${esc(l.ticker)}">Desfazer</button></div>`
+            : `<div class="apo-ac"><input inputmode="decimal" placeholder="${ph}" data-apin="q.${esc(l.ticker)}" value="${esc(st.q[l.ticker] !== undefined ? st.q[l.ticker] : l.rascunho || '')}"><button class="btn pri" data-ap="aportar:${esc(l.ticker)}">${l.rascunho ? 'Confirmar' : 'Aportar'}</button></div>` +
+              (l.rascunho ? `<small class="apo-ras">Aguardando a corretora: ${esc(l.rascunho)}${l.preco > 0 ? '' : ' (R$)'}, anotado em ${esc(dm(l.rascunhoEm))}. Confirme quando a ordem entrar, ou apague o campo.</small>` : '')) + '</div>';
       }).join('') + '</div>';
     }
     // v0.95 · remessas saem da engrenagem: uma linha à vista que abre o painel Remessas ao exterior
@@ -16295,7 +16432,11 @@ function mexe(el, n) { if (calmo() || !el || !el.animate) return; el.animate(MEX
   }
   function entrada(C, el) {
     const k = el.dataset.apin, p = k.split('.'), D = C.E.dados;
-    if (p[0] === 'q') st.q[k.slice(2)] = el.value;
+    if (p[0] === 'q') {   // v1.04 · o que você digita fica salvo no plano (rascunho), igual em todos os aparelhos, até confirmar
+      const t = k.slice(2), l = D.carteiraPlano && D.carteiraPlano.linhas.find((x) => x.ticker === t), v = String(el.value || '').trim();
+      delete st.q[t];
+      if (l && !l.feito && v !== (l.rascunho || '')) { if (v) { l.rascunho = v; l.rascunhoEm = C.E.hoje; } else { delete l.rascunho; delete l.rascunhoEm; } (C.guardar || C.mudou)(); }
+    }
     else if (p[0] === 'n') st.resp[+p[1]] = el.value;
     else if (p[0] === 'rem') st.rem[p[1]] = el.value;
     else if (p[0] === 'ext') { const t = k.slice(4); (D.carteira.exterior = D.carteira.exterior || {})[t] = el.checked; C.mudou(); }
@@ -16324,11 +16465,22 @@ function mexe(el, n) { if (calmo() || !el || !el.animate) return; el.animate(MEX
       st.msg = A.salvarRespostas(D, st.nota, q.questionario, st.resp, E.hoje) || 'Nota de ' + st.nota + ' salva.'; st.nota = ''; C.mudou(); return true;
     }
     if (a === 'limpar') { A.limparPlano(D); st.msg = 'Plano descartado.'; C.mudou(); return true; }
+    if (a === 'desfaz') {   // v1.04 · desfaz a compra deste item: tira do ativo, apaga do histórico e o item volta a pendente
+      const P = D.carteiraPlano, l = P && P.linhas.find((x) => x.ticker === r); if (!l || !l.feito) return true;
+      const CC = D.carteiraCompras || []; let ix = -1; CC.forEach((c, i) => { if (c.aporte === P.nome && String(c.ticker).toLowerCase() === r.toLowerCase()) ix = i; });
+      const c = CC[ix];
+      root.Pergunta.confirmar('Desfazer o aporte em ' + r + '?', c ? 'Tira ' + root.Motor.fmtQtd(c.qtd) + ' de ' + r + ' (' + rs(+c.valor || 0) + ') da carteira e apaga a compra do histórico. O item volta a pendente.' : 'O item volta a pendente.', 'Desfazer', 'Voltar', true).then((sim) => {
+        if (!sim) return;
+        const m = ix >= 0 ? Ca().desfazerMovimento(D, 'compra', ix, E.hoje) : ''; if (ix < 0) { l.feito = false; delete l.valorFeito; }
+        if (!m) A.sincronizarGastos(D); st.msg = m || 'Aporte em ' + r + ' desfeito.'; C.mudou();
+      });
+      return true;
+    }
     if (a === 'aportar') {
       const l = D.carteiraPlano.linhas.find((x) => x.ticker === r); if (!l) return true;
-      const x = l.preco > 0 ? root.Motor.lerQtd(st.q[r]) : ler(st.q[r]); let qtd = 0, valor;   // com preço o campo é quantidade ("8.775" = 8,775)
+      const txt = st.q[r] !== undefined ? st.q[r] : l.rascunho, x = l.preco > 0 ? root.Motor.lerQtd(txt) : ler(txt); let qtd = 0, valor;   // com preço o campo é quantidade ("8.775" = 8,775)
       if (l.preco > 0) { qtd = isFinite(x) ? x : (l.qtd || 0); valor = qtd * l.preco; } else { valor = isFinite(x) ? x : l.aporte; }
-      const m = A.aportar(D, r, qtd, valor, E.hoje); if (!m) A.sincronizarGastos(D);
+      const m = A.aportar(D, r, qtd, valor, E.hoje); if (!m) { delete l.rascunho; delete l.rascunhoEm; A.sincronizarGastos(D); }
       if (!m && A.pendentes(D) === 0) { st.msg = 'Aporte concluído! Compras no histórico e linha "Carteira: aportes" nos Lançamentos.'; D.carteiraPlano = null; } else st.msg = m || r + ' aportado.';
       delete st.q[r]; C.mudou(); return true;
     }
@@ -17671,6 +17823,8 @@ function mexe(el, n) { if (calmo() || !el || !el.animate) return; el.animate(MEX
       (ca.ativos || []).map((a) => [txt(a.classe), txt(a.ticker), num(a.qtd !== undefined ? a.qtd : a.qtdInicial), a.digitado ? num(a.valor) : txt(a.valorManual), num(a.valor), num(a.nota)]));
     add('Carteira_Compras', 'Carteira_Compras', 'tabela "Data | Classe | Ticker | Qtd | Valor R$ | Aporte"', ['Data', 'Classe', 'Ticker', 'Qtd', 'Valor R$', 'Aporte'],
       (d.carteiraCompras || []).map((c) => [txt(c.data), txt(c.classe), txt(c.ticker), num(c.qtd), num(c.valor), txt(c.aporte)]));
+    if ((d.carteiraVendas || []).length) add('Carteira_Vendas', 'Carteira_Vendas', 'vendas registradas no app: "Data | Classe | Ticker | Qtd | Valor recebido R$"', ['Data', 'Classe', 'Ticker', 'Qtd', 'Valor recebido R$'],
+      d.carteiraVendas.map((c) => [txt(c.data), txt(c.classe), txt(c.ticker), num(c.qtd), num(c.valor)]));
     add('Carteira_Notas', 'Carteira_Notas', 'respostas por ticker (R1..R11) e a data', ['Ticker', 'Questionário', 'R1', 'R2', 'R3', 'R4', 'R5', 'R6', 'R7', 'R8', 'R9', 'R10', 'R11', 'Respondido em'],
       Object.keys(ca.respostas || {}).map((t) => { const r = ca.respostas[t] || {}, rr = (r.r || []).slice(0, 11); while (rr.length < 11) rr.push(''); return [t, txt(r.questionario)].concat(rr.map(txt), [txt(r.em)]); }));
     add('Desejos', 'Desejos', 'tabela "Item ..." (colunas B, C, D, E, H, K)', ['Item', 'Valor', 'Prioridade', 'Adicionado em', 'Decisão', 'Obs.'],
@@ -19855,7 +20009,9 @@ function mexe(el, n) { if (calmo() || !el || !el.animate) return; el.animate(MEX
 
   // ---------- Consolidado ----------
   function ctxQuadro() { return { E, esc, TITULOS, aviso, ehCel, render, salvar: () => { salvarEEnviar(); } }; }
-  function ctxVirada() { return { abrirPlanejado, abrirRenda, abrirGasto, rolarTopo, E, $, esc, brl, pct, MESES, nomeMes, mesCurto, dataBR, mudou, render }; }
+  // v1.04 · guardar: salva e sincroniza sem redesenhar (o rascunho do aporte é gravado ao sair do campo e o toque no botão não se perde)
+  function guardar() { nMudou++; salvarEEnviar(); }
+  function ctxVirada() { return { abrirPlanejado, abrirRenda, abrirGasto, rolarTopo, E, $, esc, brl, pct, MESES, nomeMes, mesCurto, dataBR, mudou, render, guardar }; }
   function telaPainel() {
     const R = E.res, mes = E.mes, mesHoje = E.hoje.slice(0, 7), nomeM = MESES[+mes.slice(5) - 1], atual = mes === mesHoje;
     const lp = lpVisto(R.painel.find((x) => x.mes === mes));

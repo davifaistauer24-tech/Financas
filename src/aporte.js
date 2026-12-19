@@ -4,6 +4,10 @@
   'use strict';
   const CUSTO_PADRAO = 0.022, DESC_APORTES = 'Carteira: aportes', MES_INICIO = '2026-11';
   const r2 = (x) => Math.round((x + Number.EPSILON) * 100) / 100;
+  // v1.04 · quantidade fracionária com até 8 casas (BTC vai até o satoshi; cotas lá fora também passam de 4 casas)
+  const q8 = (x) => Math.round((+x || 0) * 1e8) / 1e8;
+  const nfQ = new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 8, useGrouping: false });
+  const fmtQtd = (x) => nfQ.format(q8(x));
   const eqi = (a, b) => String(a || '').trim().toLowerCase() === String(b || '').trim().toLowerCase();
 
   function ehExterior(C, a) { const m = C.exterior || {}; if (m[a.ticker] !== undefined) return !!m[a.ticker]; if (/btc|eth|cripto/i.test(a.ticker + ' ' + a.classe)) return false; if (a.moeda) return a.moeda !== 'BRL'; if (/internacion|reit/i.test(a.classe)) return true; return /^[A-Z]{2,5}(\.L)?$/.test(String(a.ticker).trim()) && (a.valorManual === '' || a.valorManual === undefined); }
@@ -106,7 +110,7 @@
       if (ativo[i] && aloc[i] >= 0.005) {
         const l = { ticker: tk[i], classe: cls[i], aporte: r2(aloc[i]), exterior: ext[i], inteiro: inteiro[i], preco: preco[i] };
         if (inteiro[i]) { l.qtd = qtd[i]; l.comprar = qtd[i] + (qtd[i] === 1 ? ' unidade' : ' unidades'); }
-        else if (preco[i] > 0) { l.qtd = Math.round(aloc[i] / preco[i] * 1e4) / 1e4; l.comprar = String(l.qtd); } else l.comprar = 'em R$';
+        else if (preco[i] > 0) { l.qtd = q8(aloc[i] / preco[i]); l.comprar = fmtQtd(l.qtd); } else l.comprar = 'em R$';
         linhas.push(l); nAtivos++; if (ext[i]) extValor += r2(aloc[i]);
       }
     }
@@ -121,7 +125,9 @@
     // GravarRendimentosPlano: rendimentos usados por este plano (substitui se já tinha)
     dados.carteiraRendimentos = (dados.carteiraRendimentos || []).filter((r) => r.aporte !== nome);
     if ((+p.rendBR || 0) || (+p.rendUS || 0)) dados.carteiraRendimentos.push({ aporte: nome, rendBR: +p.rendBR || 0, rendUS: +p.rendUS || 0 });
-    dados.carteiraPlano = { nome, criado: hoje, linhas: res.linhas.map((l) => ({ ...l, feito: false })), rendBR: +p.rendBR || 0, rendUS: +p.rendUS || 0, extValor: res.extValor, extEnviar: res.extEnviar, sobra: res.sobra, semRemessa: res.semRemessa };
+    // v1.04 · recalcular não perde o que já foi digitado (rascunho de ordem ainda não executada)
+    const ras = {}; ((dados.carteiraPlano && dados.carteiraPlano.linhas) || []).forEach((l) => { if (!l.feito && l.rascunho) ras[String(l.ticker).toLowerCase()] = l; });
+    dados.carteiraPlano = { nome, criado: hoje, linhas: res.linhas.map((l) => { const o = ras[String(l.ticker).toLowerCase()]; return o ? { ...l, feito: false, rascunho: o.rascunho, rascunhoEm: o.rascunhoEm } : { ...l, feito: false }; }), rendBR: +p.rendBR || 0, rendUS: +p.rendUS || 0, extValor: res.extValor, extEnviar: res.extEnviar, sobra: res.sobra, semRemessa: res.semRemessa };
     return nome;
   }
   function pendentes(dados) { const P = dados.carteiraPlano; return P ? P.linhas.filter((l) => !l.feito).length : 0; }
@@ -134,9 +140,9 @@
     if (l.feito) return ticker + ' já foi aportado neste aporte.';
     if (!(valor > 0)) return 'Valor inválido.';
     const a = C.ativos.find((x) => eqi(x.ticker, ticker)); if (!a) return 'Ticker não está na carteira.';
-    a.qtd = Math.round(((+a.qtd || 0) + (qtd || 0)) * 1e6) / 1e6; a.valor = (+a.valor || 0) + valor;
+    a.qtd = q8((+a.qtd || 0) + (qtd || 0)); a.valor = (+a.valor || 0) + valor;
     C.valor = C.ativos.reduce((s, x) => s + (+x.valor || 0), 0); C.em = hoje;
-    (dados.carteiraCompras = dados.carteiraCompras || []).push({ data: hoje, classe: a.classe, ticker: a.ticker, qtd: qtd || 0, valor: r2(valor), aporte: P.nome });
+    (dados.carteiraCompras = dados.carteiraCompras || []).push({ data: hoje, classe: a.classe, ticker: a.ticker, qtd: q8(qtd), valor: r2(valor), aporte: P.nome });
     l.feito = true; l.valorFeito = r2(valor);
     return '';
   }
@@ -195,7 +201,7 @@
     const tot = pend.reduce((t, l) => t + l.aporte, 0), alvo = chegou - ja;
     if (!(tot > 0) || !(alvo > 0)) return false;
     const f = alvo / tot;
-    pend.forEach((l) => { l.aporte = r2(l.aporte * f); if (l.preco > 0 && !l.inteiro) { l.qtd = Math.round(l.aporte / l.preco * 1e4) / 1e4; l.comprar = String(l.qtd); } });
+    pend.forEach((l) => { l.aporte = r2(l.aporte * f); if (l.preco > 0 && !l.inteiro) { l.qtd = q8(l.aporte / l.preco); l.comprar = fmtQtd(l.qtd); } });
     P.ajustadoExterior = true; return true;
   }
 
