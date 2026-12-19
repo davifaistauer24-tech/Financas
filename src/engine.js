@@ -1086,7 +1086,11 @@
     return lerValor(s);
   }
 
-  const api = { lerValor, lerQtd, projetarFimDoMes, modeloRitmoPrever, taxaRitmo, roundXL, chancePassarDe, calcular, cascata, tipoMovimento, ehParcela, natureza, caixinhaQuePagou, tagPlanejado, somaMes, diasNoMes, r2, mesDe };
+  // v1.04 · mostra uma quantidade com até 8 casas, vírgula decimal e sem notação 1e-7
+  const nfQtd = new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 8, useGrouping: false });
+  function fmtQtd(x) { return nfQtd.format(Math.round((+x || 0) * 1e8) / 1e8); }
+
+  const api = { lerValor, lerQtd, fmtQtd, projetarFimDoMes, modeloRitmoPrever, taxaRitmo, roundXL, chancePassarDe, calcular, cascata, tipoMovimento, ehParcela, natureza, caixinhaQuePagou, tagPlanejado, somaMes, diasNoMes, r2, mesDe };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.Motor = api;
 })(typeof window !== 'undefined' ? window : globalThis);

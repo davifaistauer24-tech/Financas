@@ -2921,7 +2921,7 @@ dialog.cxp-dlg { width: min(560px, 96vw); }
 <dialog id="dlg"></dialog>
 <script>
 window.addEventListener('DOMContentLoaded', function () {
-window.VERSAO_APP = 'v1.03 · 18/12 08:19';
+window.VERSAO_APP = 'v1.04 · 19/12 01:31';
 // Ferramentas comuns dos gráficos do app: curva suave, linha vertical que segue o mouse/dedo com os valores,
 // dica flutuante (data-tip) e animações de entrada. Sem dependência do resto do app.
 (function (root) {
@@ -5750,7 +5750,11 @@ window.VERSAO_APP = 'v1.03 · 18/12 08:19';
     return lerValor(s);
   }
 
-  const api = { lerValor, lerQtd, projetarFimDoMes, modeloRitmoPrever, taxaRitmo, roundXL, chancePassarDe, calcular, cascata, tipoMovimento, ehParcela, natureza, caixinhaQuePagou, tagPlanejado, somaMes, diasNoMes, r2, mesDe };
+  // v1.04 · mostra uma quantidade com até 8 casas, vírgula decimal e sem notação 1e-7
+  const nfQtd = new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 8, useGrouping: false });
+  function fmtQtd(x) { return nfQtd.format(Math.round((+x || 0) * 1e8) / 1e8); }
+
+  const api = { lerValor, lerQtd, fmtQtd, projetarFimDoMes, modeloRitmoPrever, taxaRitmo, roundXL, chancePassarDe, calcular, cascata, tipoMovimento, ehParcela, natureza, caixinhaQuePagou, tagPlanejado, somaMes, diasNoMes, r2, mesDe };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.Motor = api;
 })(typeof window !== 'undefined' ? window : globalThis);
@@ -13272,7 +13276,7 @@ function mexe(el, n) { if (calmo() || !el || !el.animate) return; el.animate(MEX
     (dados.carteiraCompras = dados.carteiraCompras || []).push({ data: c.data, classe: a.classe, ticker: a.ticker, qtd, valor: c.valor, aporte: 'app' });
     return '';
   }
-  const r2000 = (x) => Math.round(x * 1e6) / 1e6;
+  const r2000 = (x) => Math.round(x * 1e8) / 1e8;   // v1.04 · 8 casas (BTC até o satoshi)
 
   // ---------- cadastro (na planilha, células da aba Carteira) ----------
   const Cot = () => (typeof module !== 'undefined' && module.exports ? require('./cotacoes.js') : root.Cotacoes);
@@ -14087,7 +14091,7 @@ function mexe(el, n) { if (calmo() || !el || !el.animate) return; el.animate(MEX
       <label class="sh-c"><span>Ticker</span><select id="anTk" class="campo-am">${tks.map((t) => `<option>${esc(t)}</option>`).join('')}</select></label><label class="sh-c"><span>Data</span><input id="anDt" type="date" class="campo-am" value="${E.hoje}"></label>
       <label class="sh-c"><span>Quantidade</span><input id="anQt" class="campo-am" inputmode="decimal" placeholder="0"></label><label class="sh-c"><span>Valor pago (R$)</span><input id="anVl" class="campo-am" inputmode="decimal" placeholder="0"></label></div>
       <div class="ca-ac"><button class="btn pri" data-an="cart:comprar">Registrar compra</button></div><div id="anMsg" class="det"></div></details>
-      ${K.compras.length ? `<div class="ca-hist">${K.compras.slice(0, 8).map((q) => `<div><span>${C.dataBR(q.data)}</span><b>${esc(q.ticker)}</b><span class="sh-nota">${String(q.qtd).replace('.', ',')}</span><span>${rs2(q.valor)}</span></div>`).join('')}</div>${K.compras.length > 8 ? `<small class="sh-ch">+ ${K.compras.length - 8} compras mais antigas</small>` : ''}` : '<p class="sh-nota">Nenhuma compra no histórico.</p>'}`;
+      ${K.compras.length ? `<div class="ca-hist">${K.compras.slice(0, 8).map((q) => `<div><span>${C.dataBR(q.data)}</span><b>${esc(q.ticker)}</b><span class="sh-nota">${root.Motor.fmtQtd(q.qtd)}</span><span>${rs2(q.valor)}</span></div>`).join('')}</div>${K.compras.length > 8 ? `<small class="sh-ch">+ ${K.compras.length - 8} compras mais antigas</small>` : ''}` : '<p class="sh-nota">Nenhuma compra no histórico.</p>'}`;
     if (est.cartCfg) h += `<section class="sh-cfg"><div class="sh-ct"><b>Novo ativo ou classe</b><button class="sh-x" data-an="cart:cfg" aria-label="Fechar">×</button></div><div class="sh-cg">
       <label class="sh-c"><span>Classe</span><input id="naCl" class="campo-am" list="naCls" placeholder="existente ou nova"><datalist id="naCls">${K.classes.map((c) => `<option value="${esc(c.classe)}">`).join('')}</datalist></label>
       <label class="sh-c"><span>Ticker (vazio = só a classe)</span><input id="naTk" class="campo-am" placeholder="ex.: BOVA11"></label>
@@ -14119,7 +14123,7 @@ function mexe(el, n) { if (calmo() || !el || !el.animate) return; el.animate(MEX
       const lista = c.ativos.filter((a) => !(est.semZerados && !(a.qtd > 0) && !(a.valor > 0))), mxa = Math.max(...lista.map((a) => a.valor), 1);
       h += `<section class="sh-det" key="${esc(c.classe)}"><div class="sh-dt"><h2><i class="ca-dot" style="background:${c.cor}"></i>${esc(c.classe)}</h2><b>${brl(c.atual)}</b></div>
         <div class="ca-meta"${c.todos ? ' style="display:none"' : ''}><label>Meta <input class="campo-am" inputmode="decimal" data-anin="meta:${esc(c.classe)}" value="${String(Math.round(c.meta * 1000) / 10).replace('.', ',')}">%</label>${c.risco !== null ? `<span class="sh-chip">risco ${p1(c.risco)}</span>` : ''}<span class="sh-chip ${Math.abs(c.dif) > 0.03 ? 'ruim' : ''}">${(c.dif >= 0 ? '+' : '−') + p1(Math.abs(c.dif))} da meta</span></div>
-        <div class="ca-ativos">${lista.map((a, i) => `<div class="ca-a"><span class="ca-tk">${a.cl ? '<i class="ca-dot" style="background:' + a.cor + '" data-tip="' + esc(a.cl) + '"></i>' : ''}${esc(a.ticker)}<a href="#" data-an="cart:rm:${esc(a.ticker)}" title="Remover da carteira" aria-label="Remover">×</a></span><div class="ca-at" data-tip="${esc(a.ticker)} · ${a.pctClasse === null ? '—' : p1(a.pctClasse)} da classe${a.nota !== null ? ' · nota ' + a.nota : ''}"><b style="width:${(a.valor / mxa * 100).toFixed(1)}%;background:${a.cor || c.cor};animation-delay:${i * 40}ms"></b></div><span class="ca-pc">${a.pctClasse === null ? '' : Math.round(a.pctClasse * 100) + '%'}</span><input class="campo-am" inputmode="decimal" data-anin="qtd:${esc(a.ticker)}" value="${String(Math.round(a.qtd * 1e4) / 1e4).replace('.', ',')}" aria-label="Quantidade" data-tip="Quantidade"><input class="campo-am" inputmode="decimal" data-anin="valor:${esc(a.ticker)}" value="${String(Math.round(a.valor * 100) / 100).replace('.', ',')}" aria-label="Valor" data-tip="Valor R$"></div>`).join('')}</div>
+        <div class="ca-ativos">${lista.map((a, i) => `<div class="ca-a"><span class="ca-tk">${a.cl ? '<i class="ca-dot" style="background:' + a.cor + '" data-tip="' + esc(a.cl) + '"></i>' : ''}${esc(a.ticker)}<a href="#" data-an="cart:rm:${esc(a.ticker)}" title="Remover da carteira" aria-label="Remover">×</a></span><div class="ca-at" data-tip="${esc(a.ticker)} · ${a.pctClasse === null ? '—' : p1(a.pctClasse)} da classe${a.nota !== null ? ' · nota ' + a.nota : ''}"><b style="width:${(a.valor / mxa * 100).toFixed(1)}%;background:${a.cor || c.cor};animation-delay:${i * 40}ms"></b></div><span class="ca-pc">${a.pctClasse === null ? '' : Math.round(a.pctClasse * 100) + '%'}</span><input class="campo-am" inputmode="decimal" data-anin="qtd:${esc(a.ticker)}" value="${root.Motor.fmtQtd(a.qtd)}" aria-label="Quantidade" data-tip="Quantidade"><input class="campo-am" inputmode="decimal" data-anin="valor:${esc(a.ticker)}" value="${String(Math.round(a.valor * 100) / 100).replace('.', ',')}" aria-label="Valor" data-tip="Valor R$"></div>`).join('')}</div>
         <small class="sh-ch">Quantidade e valor editáveis. Com cotação, mudar a quantidade recalcula o valor.</small></section>`;
     }
     return h + '</div>';
@@ -16000,6 +16004,10 @@ function mexe(el, n) { if (calmo() || !el || !el.animate) return; el.animate(MEX
   'use strict';
   const CUSTO_PADRAO = 0.022, DESC_APORTES = 'Carteira: aportes', MES_INICIO = '2026-11';
   const r2 = (x) => Math.round((x + Number.EPSILON) * 100) / 100;
+  // v1.04 · quantidade fracionária com até 8 casas (BTC vai até o satoshi; cotas lá fora também passam de 4 casas)
+  const q8 = (x) => Math.round((+x || 0) * 1e8) / 1e8;
+  const nfQ = new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 8, useGrouping: false });
+  const fmtQtd = (x) => nfQ.format(q8(x));
   const eqi = (a, b) => String(a || '').trim().toLowerCase() === String(b || '').trim().toLowerCase();
 
   function ehExterior(C, a) { const m = C.exterior || {}; if (m[a.ticker] !== undefined) return !!m[a.ticker]; if (/btc|eth|cripto/i.test(a.ticker + ' ' + a.classe)) return false; if (a.moeda) return a.moeda !== 'BRL'; if (/internacion|reit/i.test(a.classe)) return true; return /^[A-Z]{2,5}(\.L)?$/.test(String(a.ticker).trim()) && (a.valorManual === '' || a.valorManual === undefined); }
@@ -16102,7 +16110,7 @@ function mexe(el, n) { if (calmo() || !el || !el.animate) return; el.animate(MEX
       if (ativo[i] && aloc[i] >= 0.005) {
         const l = { ticker: tk[i], classe: cls[i], aporte: r2(aloc[i]), exterior: ext[i], inteiro: inteiro[i], preco: preco[i] };
         if (inteiro[i]) { l.qtd = qtd[i]; l.comprar = qtd[i] + (qtd[i] === 1 ? ' unidade' : ' unidades'); }
-        else if (preco[i] > 0) { l.qtd = Math.round(aloc[i] / preco[i] * 1e4) / 1e4; l.comprar = String(l.qtd); } else l.comprar = 'em R$';
+        else if (preco[i] > 0) { l.qtd = q8(aloc[i] / preco[i]); l.comprar = fmtQtd(l.qtd); } else l.comprar = 'em R$';
         linhas.push(l); nAtivos++; if (ext[i]) extValor += r2(aloc[i]);
       }
     }
@@ -16130,9 +16138,9 @@ function mexe(el, n) { if (calmo() || !el || !el.animate) return; el.animate(MEX
     if (l.feito) return ticker + ' já foi aportado neste aporte.';
     if (!(valor > 0)) return 'Valor inválido.';
     const a = C.ativos.find((x) => eqi(x.ticker, ticker)); if (!a) return 'Ticker não está na carteira.';
-    a.qtd = Math.round(((+a.qtd || 0) + (qtd || 0)) * 1e6) / 1e6; a.valor = (+a.valor || 0) + valor;
+    a.qtd = q8((+a.qtd || 0) + (qtd || 0)); a.valor = (+a.valor || 0) + valor;
     C.valor = C.ativos.reduce((s, x) => s + (+x.valor || 0), 0); C.em = hoje;
-    (dados.carteiraCompras = dados.carteiraCompras || []).push({ data: hoje, classe: a.classe, ticker: a.ticker, qtd: qtd || 0, valor: r2(valor), aporte: P.nome });
+    (dados.carteiraCompras = dados.carteiraCompras || []).push({ data: hoje, classe: a.classe, ticker: a.ticker, qtd: q8(qtd), valor: r2(valor), aporte: P.nome });
     l.feito = true; l.valorFeito = r2(valor);
     return '';
   }
@@ -16191,7 +16199,7 @@ function mexe(el, n) { if (calmo() || !el || !el.animate) return; el.animate(MEX
     const tot = pend.reduce((t, l) => t + l.aporte, 0), alvo = chegou - ja;
     if (!(tot > 0) || !(alvo > 0)) return false;
     const f = alvo / tot;
-    pend.forEach((l) => { l.aporte = r2(l.aporte * f); if (l.preco > 0 && !l.inteiro) { l.qtd = Math.round(l.aporte / l.preco * 1e4) / 1e4; l.comprar = String(l.qtd); } });
+    pend.forEach((l) => { l.aporte = r2(l.aporte * f); if (l.preco > 0 && !l.inteiro) { l.qtd = q8(l.aporte / l.preco); l.comprar = fmtQtd(l.qtd); } });
     P.ajustadoExterior = true; return true;
   }
 

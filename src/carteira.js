@@ -57,7 +57,7 @@
     (dados.carteiraCompras = dados.carteiraCompras || []).push({ data: c.data, classe: a.classe, ticker: a.ticker, qtd, valor: c.valor, aporte: 'app' });
     return '';
   }
-  const r2000 = (x) => Math.round(x * 1e6) / 1e6;
+  const r2000 = (x) => Math.round(x * 1e8) / 1e8;   // v1.04 · 8 casas (BTC até o satoshi)
 
   // ---------- cadastro (na planilha, células da aba Carteira) ----------
   const Cot = () => (typeof module !== 'undefined' && module.exports ? require('./cotacoes.js') : root.Cotacoes);
