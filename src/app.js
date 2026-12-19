@@ -922,9 +922,10 @@
       let d = 'Livre = o que sobra do dinheiro do mês.';
       if (nc) {
         L.push(['Na conta', brl(nc.conta)]);
+        if (nc.corretora >= 0.5) L.push(['Na corretora', brl(nc.corretora)]);   // v1.05 · fora da conta corrente
         if (nc.guardado >= 0.5) L.push(['Sobras', brl(nc.guardado)]);
         else if (Math.abs(nc.aSair) >= 0.5) L.push([nc.aSair > 0 ? 'a sair' : 'a entrar', brl(Math.abs(nc.aSair))]);
-        d += ' Na conta = estimativa do saldo no banco hoje' + (nc.aSair >= 0.5 ? ' (ainda saem ' + brl(nc.aSair) + ')' : '') + '.' + (nc.guardado >= 0.5 ? ' Sobras = o que está guardado ' + (nc.nomesSaldo.length > 1 ? 'nas caixinhas ' + nc.nomesSaldo.join(' e ') : 'na ' + nc.nomesSaldo[0]) + '.' : '');
+        d += ' Na conta = estimativa do saldo no banco hoje' + (nc.aSair >= 0.5 ? ' (ainda saem ' + brl(nc.aSair) + ')' : '') + '.' + (nc.corretora >= 0.5 ? ' Na corretora = rendimento parado e o que você transferiu para comprar e ainda não comprou (fora da conta).' : '') + (nc.guardado >= 0.5 ? ' Sobras = o que está guardado ' + (nc.nomesSaldo.length > 1 ? 'nas caixinhas ' + nc.nomesSaldo.join(' e ') : 'na ' + nc.nomesSaldo[0]) + '.' : '');
       } else if (ren > 0) L.push(['renda', brl(ren)]);
       d += ' A barra é o gasto do mês (consumo, fixos, parcelas, caixinhas e investimento) sobre a renda.' + (nc ? ' Toque para ver a conta.' : '');
       h += kpi('Livre', brl(lp.sobra), L, lp.sobra < -0.5, nc ? 'naconta' : '', d,
@@ -2097,7 +2098,7 @@
     const nc = E.res.naConta(); if (!nc) return;
     let acc = nc.livre, h = `<div class="form"><h3>Na conta hoje</h3><div class="decomp"><div><span>livre</span><span>${brl(nc.livre)}</span></div>`;
     nc.partes.forEach(([n, v]) => { if (Math.abs(v) < 0.5) return; acc += v; h += `<div><span>${v > 0 ? '+' : '−'} ${esc(n)} ${brl(Math.abs(v))}</span><span>→ ${brl(acc)}</span></div>`; });
-    h += `<div class="total"><span>= na conta</span><span>${brl(nc.conta)}</span></div></div><div class="botoes"><button class="btn pri" id="btCancelar">Fechar</button></div></div>`;
+    h += `<div class="total"><span>= na conta</span><span>${brl(nc.conta)}</span></div>${nc.corretora >= 0.5 ? `<div><span style="color:var(--sub);white-space:normal">fora da conta: ${brl(nc.corretora)} na corretora (rendimento parado e o que você transferiu e ainda não comprou)</span><span></span></div>` : ''}</div><div class="botoes"><button class="btn pri" id="btCancelar">Fechar</button></div></div>`;
     const d = $('#dlg'); d.innerHTML = h; d.showModal(); $('#btCancelar', d).onclick = () => d.close();
   }
 

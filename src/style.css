@@ -2903,3 +2903,6 @@ dialog.cxp-dlg { width: min(560px, 96vw); }
 .ca-ed { padding: 8px 0 12px; }
 .apo-ok { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .apo-ras { display: block; margin-top: 6px; color: var(--sub); font-size: var(--fs-s); }
+/* v1.05 · dinheiro na corretora no Aporte */
+.apo-cor { display: grid; gap: 8px; padding: 12px 16px; border-radius: var(--r-s); background: var(--campo); }
+.apo-tr { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: var(--fs-s); }

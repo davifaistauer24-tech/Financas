@@ -147,18 +147,71 @@
     return '';
   }
 
-  // linha "Carteira: aportes" (Investimento) por mês: compras no Brasil (menos R$ parados do plano) + remessas enviadas
-  function sincronizarGastos(dados) {
-    const tot = {}, ult = {}, C = dados.carteira; if (!C) return;
+  // ---------- v1.05 · dinheiro na corretora (Brasil) ----------
+  // Transferências da conta corrente para a corretora: dados.carteiraTransferencias [{data, valor, aporte}].
+  // Num aporte com transferência, o que sai da conta é a transferência (no dia dela); as compras gastam primeiro o
+  // rendimento parado e depois o dinheiro transferido. Sem transferência, segue como antes: compras menos o rendimento.
+  function rendPorPlano(dados) {
     const rend = {}; (dados.carteiraRendimentos || []).forEach((r) => { if (r.aporte) rend[r.aporte] = (rend[r.aporte] || 0) + (+r.rendBR || 0); });
     if (dados.carteiraPlano && dados.carteiraPlano.rendBR) rend[dados.carteiraPlano.nome] = Math.max(rend[dados.carteiraPlano.nome] || 0, dados.carteiraPlano.rendBR);
-    const resto = { ...rend };
-    (dados.carteiraCompras || []).forEach((c) => {
-      const mes = (c.data || '').slice(0, 7); let v = +c.valor || 0; if (mes < MES_INICIO || !v) return;
-      const a = C.ativos.find((x) => eqi(x.ticker, c.ticker)); if (a && ehExterior(C, a)) return;
-      if (v > 0 && resto[c.aporte] > 0) { const u = Math.min(v, resto[c.aporte]); v -= u; resto[c.aporte] -= u; }
-      tot[mes] = (tot[mes] || 0) + v; if ((ult[mes] || '') < c.data) ult[mes] = c.data;
+    return rend;
+  }
+  const porData = (a, b) => (a.data < b.data ? -1 : a.data > b.data ? 1 : 0);
+  function comprasBR(dados) {
+    const C = dados.carteira; if (!C) return [];
+    return (dados.carteiraCompras || []).filter((c) => { const a = C.ativos.find((x) => eqi(x.ticker, c.ticker)); return !(a && ehExterior(C, a)); });
+  }
+  // o que saiu da conta corrente para a carteira no Brasil: [{data, mes, v, rot}] (rot = ticker ou "Na corretora (ainda não comprado)")
+  function saidasBR(dados) {
+    const rend = rendPorPlano(dados), T = {}, out = [];
+    (dados.carteiraTransferencias || []).forEach((t) => { if (+t.valor > 0) (T[t.aporte || ''] = T[t.aporte || ''] || []).push({ data: t.data, rest: +t.valor }); });
+    Object.keys(T).forEach((k) => T[k].sort(porData));
+    const r = { ...rend }, push = (data, v, rot) => { out.push({ data, mes: String(data || '').slice(0, 7), v, rot }); };
+    comprasBR(dados).slice().sort(porData).forEach((c) => {
+      let v = +c.valor || 0; if (!v) return;
+      if (v > 0 && r[c.aporte] > 0) { const u = Math.min(v, r[c.aporte]); v -= u; r[c.aporte] -= u; }
+      const tq = T[c.aporte];
+      if (tq) for (const t of tq) { if (v <= 0.004) break; if (t.rest > 0.004) { const u = Math.min(v, t.rest); push(t.data, u, c.ticker); t.rest -= u; v -= u; } }
+      push(c.data, v, c.ticker);
     });
+    Object.keys(T).forEach((k) => T[k].forEach((t) => { if (t.rest > 0.004) push(t.data, t.rest, 'Na corretora (ainda não comprado)'); }));
+    return out;
+  }
+  // saldo estimado na corretora (R$) do aporte mais recente: rendimento parado + transferido − comprado no Brasil
+  function saldoCorretora(dados) {
+    const nomes = new Set(); if (dados.carteiraPlano) nomes.add(dados.carteiraPlano.nome);
+    (dados.carteiraTransferencias || []).forEach((t) => t.aporte && nomes.add(t.aporte));
+    (dados.carteiraCompras || []).forEach((c) => c.aporte && /^Aporte /.test(c.aporte) && nomes.add(c.aporte));
+    const k = dados.carteiraPlano ? dados.carteiraPlano.nome : [...nomes].sort().pop();
+    if (!k) return { valor: 0, plano: '', rend: 0, transferido: 0, comprado: 0 };
+    const rend = rendPorPlano(dados)[k] || 0;
+    const transferido = (dados.carteiraTransferencias || []).filter((t) => t.aporte === k).reduce((s, t) => s + (+t.valor || 0), 0);
+    const comprado = comprasBR(dados).filter((c) => c.aporte === k).reduce((s, c) => s + (+c.valor || 0), 0);
+    return { valor: r2(Math.max(0, rend + transferido - comprado)), plano: k, rend: r2(rend), transferido: r2(transferido), comprado: r2(comprado) };
+  }
+  // quanto ainda falta transferir para comprar o que está pendente no Brasil
+  function faltaTransferir(dados) {
+    const P = dados.carteiraPlano, C = dados.carteira; if (!P || !C) return 0;
+    const pend = P.linhas.filter((l) => !l.feito && !l.exterior).reduce((s, l) => s + (+l.aporte || 0), 0);
+    return r2(Math.max(0, pend - saldoCorretora(dados).valor));
+  }
+  function registrarTransferencia(dados, valor, data) {
+    if (!(valor > 0)) return 'Valor inválido.';
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(data || '')) return 'Data inválida.';
+    const P = dados.carteiraPlano; if (!P) return 'Sem aporte em andamento.';
+    (dados.carteiraTransferencias = dados.carteiraTransferencias || []).push({ data, valor: r2(valor), aporte: P.nome });
+    return '';
+  }
+  function apagarTransferencia(dados, i) {
+    const L = dados.carteiraTransferencias || []; if (!L[i]) return 'Transferência não encontrada.';
+    L.splice(i, 1); return '';
+  }
+
+  // linha "Carteira: aportes" (Investimento) por mês: o que saiu da conta para o Brasil (transferências, ou compras menos
+  // o rendimento parado quando o aporte não tem transferência) + remessas enviadas
+  function sincronizarGastos(dados) {
+    const tot = {}, ult = {}, C = dados.carteira; if (!C) return;
+    saidasBR(dados).forEach((e) => { if (e.mes < MES_INICIO) return; tot[e.mes] = (tot[e.mes] || 0) + e.v; if ((ult[e.mes] || '') < e.data) ult[e.mes] = e.data; });
     (dados.carteiraRemessas || []).forEach((r) => { const mes = (r.data || '').slice(0, 7); const v = +r.enviado || 0; if (mes < MES_INICIO || !v) return; tot[mes] = (tot[mes] || 0) + v; if ((ult[mes] || '') < r.data) ult[mes] = r.data; });
     const G = dados.gastos, linhas = {};
     G.forEach((g, i) => { if (eqi(g.desc, DESC_APORTES) && eqi(g.forma, 'Investimento')) { const m = (g.data || '').slice(0, 7); if (m >= MES_INICIO && !(m in linhas)) linhas[m] = i; } });
@@ -219,6 +272,6 @@
     C.ativos.forEach((a) => { if (eqi(a.ticker, ticker)) a.nota = 2 * sim - n; });
     return '';
   }
-  const api = { DESC_APORTES, MES_INICIO, ativosComQuestionario, perguntasDe, salvarRespostas, calcular, guardarPlano, pendentes, limparPlano, aportar, sincronizarGastos, registrarRemessa, editarRemessa, apagarRemessa, ajustarExteriorAoRecebido, ehExterior, custoRemessa, encherClasse };
+  const api = { saidasBR, saldoCorretora, faltaTransferir, registrarTransferencia, apagarTransferencia, DESC_APORTES, MES_INICIO, ativosComQuestionario, perguntasDe, salvarRespostas, calcular, guardarPlano, pendentes, limparPlano, aportar, sincronizarGastos, registrarRemessa, editarRemessa, apagarRemessa, ajustarExteriorAoRecebido, ehExterior, custoRemessa, encherClasse };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Aporte = api;
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -1,0 +1,75 @@
+// v1.05 · dinheiro na corretora: transferir da conta para a corretora tira do "Na conta" na hora; o saldo parado na corretora
+// aparece à parte; o "Investir previsto" do Fluxo abre nos ativos que faltam comprar; o Rendimento R$ de um aporte novo vem do
+// saldo estimado na corretora (não repete o último valor). Dados sintéticos com números parecidos com os de dez/2026.
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('fs');
+const path = require('path');
+const src = (f) => require(path.join(__dirname, '..', 'src', f));
+const ler = (f) => fs.readFileSync(path.join(__dirname, '..', 'src', f), 'utf8');
+const Motor = src('engine.js'); globalThis.Motor = Motor;
+const Ap = src('aporte.js'), Fx = src('fluxo.js'), TA = src('tela_aporte.js');
+const HOJE = '2026-12-19';
+
+function dados() {
+  return {
+    versao: 1, faseProj: '', ganhos: [], acertos: [], planoCongelado: [], percentuais: [],
+    entradas: { ajuste: {}, pago: {} }, cartoes: { pagamentos: [], alocacoes: [], conferencias: [] },
+    renda: [{ data: '2026-12-05', desc: 'Salário', valor: 15580.7, situacao: 'Real', pctInvestir: 0.2 }],
+    caixinhas: [], caixinhasPct: [], caixinhasSaldo: [], caixinhasSaidas: [], caixinhasDela: [],
+    gastos: [{ data: '2026-12-02', desc: 'Mercado', valor: 300, precisava: 'Não', forma: 'PIX', obs: '', idCartao: '' }],
+    carteira: {
+      classes: [{ classe: 'Cripto', meta: 0.3, fracao: true }, { classe: 'Ações', meta: 0.7, fracao: true }], cambio: { USD: 5 },
+      ativos: [{ ticker: 'BTC', classe: 'Cripto', qtd: 0.02, valor: 1000, nota: 1, moeda: 'BRL' }, { ticker: 'TOTS3', classe: 'Ações', qtd: 100, valor: 3000, nota: 1, moeda: 'BRL' }],
+    },
+  };
+}
+function comPlano() {
+  const d = dados(), r = Ap.calcular(d, { aporte: 3116.14, minimo: 1, rendBR: 399.88, minRem: 0 });
+  Ap.guardarPlano(d, r, { rendBR: 399.88 }, HOJE);
+  const btc = d.carteiraPlano.linhas.find((l) => l.ticker === 'BTC');
+  assert.equal(Ap.aportar(d, 'BTC', 0, 1360.12, HOJE), ''); Ap.sincronizarGastos(d);
+  return { d, btc };
+}
+const linhaAportes = (d) => d.gastos.filter((g) => g.desc === 'Carteira: aportes').reduce((s, g) => s + g.valor, 0);
+const inv = (d) => Motor.calcular(d, HOJE).plano['2026-12'].inv;
+
+test('sem transferência continua como antes: a compra menos o rendimento parado', () => {
+  const { d } = comPlano();
+  assert.equal(linhaAportes(d), 960.24);
+  assert.equal(Ap.saldoCorretora(d).valor, 0);
+});
+
+test('transferir para a corretora tira do Na conta na hora e o saldo parado aparece à parte', () => {
+  const { d } = comPlano(); const antes = inv(d);
+  assert.equal(Ap.registrarTransferencia(d, 3116.14, HOJE), ''); Ap.sincronizarGastos(d);
+  assert.equal(linhaAportes(d), 3116.14, 'sai da conta o que foi transferido');
+  assert.ok(Math.abs(inv(d) - (antes - (3116.14 - 960.24))) < 0.01, 'investir não aportado cai junto');
+  assert.equal(Ap.saldoCorretora(d).valor, 2155.9, '399,88 + 3.116,14 − 1.360,12');
+  const nc = Motor.calcular(d, HOJE).naConta(); assert.equal(nc.corretora, 2155.9);
+  const det = Ap.saidasBR(d); assert.ok(det.some((e) => e.rot === 'BTC' && Math.abs(e.v - 960.24) < 0.01));
+  assert.ok(det.some((e) => /Na corretora/.test(e.rot) && Math.abs(e.v - 2155.9) < 0.01));
+  assert.equal(Ap.apagarTransferencia(d, 0), ''); Ap.sincronizarGastos(d); assert.equal(linhaAportes(d), 960.24, 'apagar volta como antes');
+});
+
+test('Investir previsto do Fluxo abre nos ativos do plano que faltam comprar', () => {
+  const { d } = comPlano(); const res = Motor.calcular(d, HOJE);
+  const F = Fx.calcular(d, res, HOJE, '2026-12'), pv = F.destinos.find((x) => x.nome === 'Investir previsto');
+  assert.ok(pv.v > 0.5);
+  const it = F.itens['Investir previsto']; assert.ok(it && it.TOTS3 > 0, 'TOTS3 ainda falta');
+  assert.ok(Math.abs(Object.values(it).reduce((s, v) => s + v, 0) - pv.v) < 0.5, 'os itens somam o bloco');
+});
+
+test('Rendimento R$ de um aporte novo vem do saldo na corretora, não do último valor digitado', () => {
+  const { d } = comPlano(); d.carteira.cfg = { rendBR: 399.88 };
+  d.carteiraPlano = null;   // aporte terminado; o próximo começa do zero
+  TA._reset && TA._reset();
+  assert.equal(TA._rendInicial(d, d.carteira.cfg), '', 'o rendimento já foi usado na compra do BTC');
+  assert.equal(Ap.registrarTransferencia(d, 1, HOJE), 'Sem aporte em andamento.');
+});
+
+test('telas: Na corretora no Aporte e no Na conta', () => {
+  const t = ler('tela_aporte.js'), a = ler('app.js');
+  assert.match(t, /Na corretora \(Brasil\)/); assert.match(t, /data-ap="transf"/);
+  assert.match(a, /\['Na corretora', brl\(nc\.corretora\)\]/);
+});

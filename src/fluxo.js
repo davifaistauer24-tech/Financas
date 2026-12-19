@@ -36,15 +36,9 @@
     const noP = {}; meses.forEach((k) => { noP[k] = true; });
     const ext = (tk) => { const a = (C.ativos || []).find((x) => eqi(x.ticker, tk)); return a ? Ap.ehExterior(C, a) : false; };
     const out = {}, add = (k, v) => { if (v > 0.004) out[k] = (out[k] || 0) + v; };
-    // compras no Brasil, com o mesmo desconto dos rendimentos parados do plano
-    const rend = {}; (dados.carteiraRendimentos || []).forEach((r) => { if (r.aporte) rend[r.aporte] = (rend[r.aporte] || 0) + (+r.rendBR || 0); });
-    const P = dados.carteiraPlano; if (P && P.rendBR) rend[P.nome] = Math.max(rend[P.nome] || 0, P.rendBR);
-    const resto = { ...rend };
-    (dados.carteiraCompras || []).forEach((c) => {
-      const mes = (c.data || '').slice(0, 7); let v = +c.valor || 0; if (mes < Ap.MES_INICIO || !v || ext(c.ticker)) return;
-      if (v > 0 && resto[c.aporte] > 0) { const u = Math.min(v, resto[c.aporte]); v -= u; resto[c.aporte] -= u; }
-      if (noP[mes]) add(String(c.ticker || '').trim() || '(sem ticker)', v);
-    });
+    // o que saiu da conta para o Brasil: compras (menos o rendimento parado) ou transferências para a corretora (v1.05)
+    const P = dados.carteiraPlano;
+    (Ap.saidasBR ? Ap.saidasBR(dados) : []).forEach((e) => { if (e.mes >= Ap.MES_INICIO && noP[e.mes]) add(String(e.rot || '').trim() || '(sem ticker)', e.v); });
     // envios ao exterior: taxa + o que virou ativo lá fora + o que ficou parado na conta
     const liqTot = {}, noPer = {};
     (dados.carteiraRemessas || []).forEach((r) => {
@@ -132,6 +126,25 @@
 
     // 3. plano futuro (Investir e Caixinhas previstos: mês atual até 12 meses à frente)
     let prevInv = 0, prevCx = 0; meses.forEach((k) => { const pl = res.plano[k] || {}; prevInv += pl.inv || 0; prevCx += pl.cx || 0; });
+    // v1.05 · "Investir previsto" abre nos ativos do aporte em andamento que ainda faltam comprar, só a parte que ainda sai da
+    // conta (o que já está na corretora não conta; sem remessa, o exterior usa os US$ parados lá fora)
+    (() => {
+      try {
+        const Ap = A_(), P = dados.carteiraPlano; if (!(prevInv > 0.5) || !Ap || !P || !(P.linhas || []).length || !meses.includes(String(P.criado || '').slice(0, 7))) return;
+        const o = {}, put = (k, v) => { if (v > 0.004) o[k] = (o[k] || 0) + v; }, soma = (L) => L.reduce((t, l) => t + (+l.aporte || 0), 0);
+        const pend = P.linhas.filter((l) => !l.feito), br = pend.filter((l) => !l.exterior), ex = pend.filter((l) => l.exterior);
+        const sBR = soma(br), saldo = Ap.saldoCorretora ? Ap.saldoCorretora(dados).valor : 0, fBR = sBR > 0 ? Math.max(0, sBR - saldo) / sBR : 0;
+        br.forEach((l) => put(String(l.ticker), (+l.aporte || 0) * fBR));
+        const enviado = (dados.carteiraRemessas || []).filter((r) => r.aporte === P.nome).reduce((t, r) => t + (+r.enviado || 0), 0);
+        const falta = P.semRemessa ? 0 : Math.max(0, (+P.extEnviar || 0) - enviado), sE = soma(ex);
+        if (sE > 0) ex.forEach((l) => put(l.ticker + ' (exterior)', falta * (+l.aporte || 0) / sE)); else put('Envio ao exterior', falta);
+        let S = Object.values(o).reduce((t, v) => t + v, 0);
+        // diferença pequena (centavos de recálculo) ajusta proporcional; grande vira "Sem ativo definido ainda"
+        if (S > 0 && (S > prevInv + 0.5 || prevInv - S <= Math.max(20, prevInv * 0.02))) { const f = prevInv / S; Object.keys(o).forEach((k) => { o[k] *= f; }); S = prevInv; }
+        if (prevInv - S > 0.5) put('Sem ativo definido ainda', prevInv - S);
+        if (Object.keys(o).length) itens['Investir previsto'] = o;
+      } catch (e) { /* sem abertura */ }
+    })();
 
     // 4. sobra que chega, ajuste, outras entradas, resgates
     let saldoAnt = 0, arrPrev = 0, projetado = false, nomeSaldo = '', ajuste = 0, ajuste1 = 0;
