@@ -2,6 +2,7 @@
 (function (root) {
   'use strict';
   const Ap = () => (typeof module !== 'undefined' && module.exports ? require('./aporte.js') : root.Aporte);
+  const Ca = () => (typeof module !== 'undefined' && module.exports ? require('./carteira.js') : root.Carteira);
   const nf = new Intl.NumberFormat('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   const rs = (v) => 'R$ ' + nf.format(v);
   const ler = (s) => root.Motor.lerValor(s);
@@ -53,11 +54,15 @@
       const feitos = P.linhas.filter((l) => l.feito).length, tot = P.linhas.length, pc = tot ? feitos / tot * 100 : 0;
       h += `<section class="apo-prog"><div class="apo-pt"><b>${esc(P.nome)}</b><span class="${feitos === tot ? 'ok' : ''}">${feitos}/${tot} feitos</span></div><div class="apo-bar"><i style="width:${pc.toFixed(0)}%"></i></div>
         <div class="apo-chips">${P.sobra > 0.5 ? `<span>sobra ${rs(P.sobra)}</span>` : ''}${P.extEnviar > 0.5 ? `<span class="ext">${root.IconesSvg ? root.IconesSvg.svg('globo', 'ic ic-in') : ''} enviar ${rs(P.extEnviar)}</span>` : ''}</div></section>`;
-      if (P.semRemessa) h += '<p class="apo-msg">A remessa ficou abaixo do mínimo: o exterior ficou sem aporte e o valor foi para o Brasil.</p>';
+      if (P.semRemessa) h += P.extValor > 0.5 && P.rendUS > 0
+        ? `<p class="apo-msg">Sem remessa este mês: o envio ficaria abaixo do mínimo. Lá fora você compra só com os US$ ${nf.format(P.rendUS)} parados (${rs(P.extValor)}); o resto foi para o Brasil.</p>`
+        : '<p class="apo-msg">A remessa ficou abaixo do mínimo: o exterior ficou sem aporte e o valor foi para o Brasil.</p>';
       h += '<div class="apo-lista">' + P.linhas.map((l) => {
         const c = cor[l.classe] || 'var(--acento)', ph = esc(l.inteiro || l.preco > 0 ? l.comprar.replace(/ unidades?/, '') : nf.format(l.aporte));
         return `<div class="apo-c${l.feito ? ' feito' : ''}" style="--cor:${c}"><div class="apo-ct"><div><b>${esc(l.ticker)}${l.exterior ? ' ' + (root.IconesSvg ? root.IconesSvg.svg('globo', 'ic ic-in') : '') : ''}</b><small><i></i>${esc(l.classe)}</small></div><div class="apo-v"><b>${rs(l.aporte)}</b><small>${esc(l.comprar)}</small></div></div>` +
-          (l.feito ? `<div class="apo-ok">✓ aportado ${rs(l.valorFeito)}</div>` : `<div class="apo-ac"><input inputmode="decimal" placeholder="${ph}" data-apin="q.${esc(l.ticker)}" value="${esc(st.q[l.ticker] || '')}"><button class="btn pri" data-ap="aportar:${esc(l.ticker)}">Aportar</button></div>`) + '</div>';
+          (l.feito ? `<div class="apo-ok">✓ aportado ${rs(l.valorFeito)} <button class="btn" data-ap="desfaz:${esc(l.ticker)}">Desfazer</button></div>`
+            : `<div class="apo-ac"><input inputmode="decimal" placeholder="${ph}" data-apin="q.${esc(l.ticker)}" value="${esc(st.q[l.ticker] !== undefined ? st.q[l.ticker] : l.rascunho || '')}"><button class="btn pri" data-ap="aportar:${esc(l.ticker)}">${l.rascunho ? 'Confirmar' : 'Aportar'}</button></div>` +
+              (l.rascunho ? `<small class="apo-ras">Aguardando a corretora: ${esc(l.rascunho)}${l.preco > 0 ? '' : ' (R$)'}, anotado em ${esc(dm(l.rascunhoEm))}. Confirme quando a ordem entrar, ou apague o campo.</small>` : '')) + '</div>';
       }).join('') + '</div>';
     }
     // v0.95 · remessas saem da engrenagem: uma linha à vista que abre o painel Remessas ao exterior
@@ -80,7 +85,11 @@
   }
   function entrada(C, el) {
     const k = el.dataset.apin, p = k.split('.'), D = C.E.dados;
-    if (p[0] === 'q') st.q[k.slice(2)] = el.value;
+    if (p[0] === 'q') {   // v1.04 · o que você digita fica salvo no plano (rascunho), igual em todos os aparelhos, até confirmar
+      const t = k.slice(2), l = D.carteiraPlano && D.carteiraPlano.linhas.find((x) => x.ticker === t), v = String(el.value || '').trim();
+      delete st.q[t];
+      if (l && !l.feito && v !== (l.rascunho || '')) { if (v) { l.rascunho = v; l.rascunhoEm = C.E.hoje; } else { delete l.rascunho; delete l.rascunhoEm; } (C.guardar || C.mudou)(); }
+    }
     else if (p[0] === 'n') st.resp[+p[1]] = el.value;
     else if (p[0] === 'rem') st.rem[p[1]] = el.value;
     else if (p[0] === 'ext') { const t = k.slice(4); (D.carteira.exterior = D.carteira.exterior || {})[t] = el.checked; C.mudou(); }
@@ -109,11 +118,22 @@
       st.msg = A.salvarRespostas(D, st.nota, q.questionario, st.resp, E.hoje) || 'Nota de ' + st.nota + ' salva.'; st.nota = ''; C.mudou(); return true;
     }
     if (a === 'limpar') { A.limparPlano(D); st.msg = 'Plano descartado.'; C.mudou(); return true; }
+    if (a === 'desfaz') {   // v1.04 · desfaz a compra deste item: tira do ativo, apaga do histórico e o item volta a pendente
+      const P = D.carteiraPlano, l = P && P.linhas.find((x) => x.ticker === r); if (!l || !l.feito) return true;
+      const CC = D.carteiraCompras || []; let ix = -1; CC.forEach((c, i) => { if (c.aporte === P.nome && String(c.ticker).toLowerCase() === r.toLowerCase()) ix = i; });
+      const c = CC[ix];
+      root.Pergunta.confirmar('Desfazer o aporte em ' + r + '?', c ? 'Tira ' + root.Motor.fmtQtd(c.qtd) + ' de ' + r + ' (' + rs(+c.valor || 0) + ') da carteira e apaga a compra do histórico. O item volta a pendente.' : 'O item volta a pendente.', 'Desfazer', 'Voltar', true).then((sim) => {
+        if (!sim) return;
+        const m = ix >= 0 ? Ca().desfazerMovimento(D, 'compra', ix, E.hoje) : ''; if (ix < 0) { l.feito = false; delete l.valorFeito; }
+        if (!m) A.sincronizarGastos(D); st.msg = m || 'Aporte em ' + r + ' desfeito.'; C.mudou();
+      });
+      return true;
+    }
     if (a === 'aportar') {
       const l = D.carteiraPlano.linhas.find((x) => x.ticker === r); if (!l) return true;
-      const x = l.preco > 0 ? root.Motor.lerQtd(st.q[r]) : ler(st.q[r]); let qtd = 0, valor;   // com preço o campo é quantidade ("8.775" = 8,775)
+      const txt = st.q[r] !== undefined ? st.q[r] : l.rascunho, x = l.preco > 0 ? root.Motor.lerQtd(txt) : ler(txt); let qtd = 0, valor;   // com preço o campo é quantidade ("8.775" = 8,775)
       if (l.preco > 0) { qtd = isFinite(x) ? x : (l.qtd || 0); valor = qtd * l.preco; } else { valor = isFinite(x) ? x : l.aporte; }
-      const m = A.aportar(D, r, qtd, valor, E.hoje); if (!m) A.sincronizarGastos(D);
+      const m = A.aportar(D, r, qtd, valor, E.hoje); if (!m) { delete l.rascunho; delete l.rascunhoEm; A.sincronizarGastos(D); }
       if (!m && A.pendentes(D) === 0) { st.msg = 'Aporte concluído! Compras no histórico e linha "Carteira: aportes" nos Lançamentos.'; D.carteiraPlano = null; } else st.msg = m || r + ' aportado.';
       delete st.q[r]; C.mudou(); return true;
     }

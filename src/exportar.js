@@ -80,6 +80,8 @@
       (ca.ativos || []).map((a) => [txt(a.classe), txt(a.ticker), num(a.qtd !== undefined ? a.qtd : a.qtdInicial), a.digitado ? num(a.valor) : txt(a.valorManual), num(a.valor), num(a.nota)]));
     add('Carteira_Compras', 'Carteira_Compras', 'tabela "Data | Classe | Ticker | Qtd | Valor R$ | Aporte"', ['Data', 'Classe', 'Ticker', 'Qtd', 'Valor R$', 'Aporte'],
       (d.carteiraCompras || []).map((c) => [txt(c.data), txt(c.classe), txt(c.ticker), num(c.qtd), num(c.valor), txt(c.aporte)]));
+    if ((d.carteiraVendas || []).length) add('Carteira_Vendas', 'Carteira_Vendas', 'vendas registradas no app: "Data | Classe | Ticker | Qtd | Valor recebido R$"', ['Data', 'Classe', 'Ticker', 'Qtd', 'Valor recebido R$'],
+      d.carteiraVendas.map((c) => [txt(c.data), txt(c.classe), txt(c.ticker), num(c.qtd), num(c.valor)]));
     add('Carteira_Notas', 'Carteira_Notas', 'respostas por ticker (R1..R11) e a data', ['Ticker', 'Questionário', 'R1', 'R2', 'R3', 'R4', 'R5', 'R6', 'R7', 'R8', 'R9', 'R10', 'R11', 'Respondido em'],
       Object.keys(ca.respostas || {}).map((t) => { const r = ca.respostas[t] || {}, rr = (r.r || []).slice(0, 11); while (rr.length < 11) rr.push(''); return [t, txt(r.questionario)].concat(rr.map(txt), [txt(r.em)]); }));
     add('Desejos', 'Desejos', 'tabela "Item ..." (colunas B, C, D, E, H, K)', ['Item', 'Valor', 'Prioridade', 'Adicionado em', 'Decisão', 'Obs.'],

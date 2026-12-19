@@ -2895,3 +2895,11 @@ dialog.cxp-dlg { width: min(560px, 96vw); }
 .ct-topo.ct-pulso { animation: ct-pulso .9s var(--ease, ease) both; }
 @keyframes ct-pulso { 0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--acento) 45%, transparent), var(--sombra); } 100% { box-shadow: 0 0 0 14px color-mix(in srgb, var(--acento) 0%, transparent), var(--sombra); } }
 @media (prefers-reduced-motion: reduce) { .hero.clicavel:active { transform: none; } .ct-topo.ct-pulso { animation: none; } }
+/* v1.04 · histórico de compras e vendas (toque para editar ou desfazer) e rascunho do aporte */
+.ca-mov .ca-movf { max-width: 240px; margin-top: 8px; }
+.ca-hist > .ca-hr { display: grid; grid-template-columns: 70px minmax(0, 1fr) auto auto; gap: 8px; padding: 8px 0; border: 0; border-top: 1px solid var(--fio); background: none; color: inherit; font: inherit; font-size: var(--fs-s); text-align: left; align-items: center; cursor: pointer; width: 100%; }
+.ca-hist > .ca-hr span:first-child { color: var(--sub); } .ca-hist > .ca-hr.sel { color: var(--acento); }
+.ca-ven { font-style: normal; font-weight: 700; font-size: var(--fs-xs); color: var(--ruim); margin-left: 4px; }
+.ca-ed { padding: 8px 0 12px; }
+.apo-ok { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.apo-ras { display: block; margin-top: 6px; color: var(--sub); font-size: var(--fs-s); }

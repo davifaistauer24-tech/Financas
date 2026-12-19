@@ -125,7 +125,9 @@
     // GravarRendimentosPlano: rendimentos usados por este plano (substitui se já tinha)
     dados.carteiraRendimentos = (dados.carteiraRendimentos || []).filter((r) => r.aporte !== nome);
     if ((+p.rendBR || 0) || (+p.rendUS || 0)) dados.carteiraRendimentos.push({ aporte: nome, rendBR: +p.rendBR || 0, rendUS: +p.rendUS || 0 });
-    dados.carteiraPlano = { nome, criado: hoje, linhas: res.linhas.map((l) => ({ ...l, feito: false })), rendBR: +p.rendBR || 0, rendUS: +p.rendUS || 0, extValor: res.extValor, extEnviar: res.extEnviar, sobra: res.sobra, semRemessa: res.semRemessa };
+    // v1.04 · recalcular não perde o que já foi digitado (rascunho de ordem ainda não executada)
+    const ras = {}; ((dados.carteiraPlano && dados.carteiraPlano.linhas) || []).forEach((l) => { if (!l.feito && l.rascunho) ras[String(l.ticker).toLowerCase()] = l; });
+    dados.carteiraPlano = { nome, criado: hoje, linhas: res.linhas.map((l) => { const o = ras[String(l.ticker).toLowerCase()]; return o ? { ...l, feito: false, rascunho: o.rascunho, rascunhoEm: o.rascunhoEm } : { ...l, feito: false }; }), rendBR: +p.rendBR || 0, rendUS: +p.rendUS || 0, extValor: res.extValor, extEnviar: res.extEnviar, sobra: res.sobra, semRemessa: res.semRemessa };
     return nome;
   }
   function pendentes(dados) { const P = dados.carteiraPlano; return P ? P.linhas.filter((l) => !l.feito).length : 0; }

@@ -4,13 +4,14 @@
   'use strict';
   const mod = (nome, arq) => (typeof module !== 'undefined' && module.exports ? require('./' + arq) : root[nome]);
   const Ca = () => mod('Carteira', 'carteira.js'), Mc = () => mod('MapaCalor', 'mapacalor.js'), Fx = () => mod('Fluxo', 'fluxo.js'), Sa = () => mod('Saude', 'saude.js');
-  const est = { calorSel: '', calorEsc: 'hist', fluxoSel: '', cartAberta: {}, semZerados: false, cartMsg: '', cartSel: '', cartCfg: false, cartCompra: false, calorAba: 'cal', calorMes: '', calorCfg: false };
+  const est = { calorSel: '', calorEsc: 'hist', fluxoSel: '', cartAberta: {}, semZerados: false, cartMsg: '', cartSel: '', cartCfg: false, cartCompra: false, calorAba: 'cal', calorMes: '', calorCfg: false, movSel: '', movTk: '', movTodos: false };
   try { if (typeof localStorage !== 'undefined') est.calorEsc = localStorage.getItem('calorEscala') === 'mes' ? 'mes' : 'hist'; } catch (e) { /* */ }
   const nf2 = new Intl.NumberFormat('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   const rs2 = (v) => (v < 0 ? '−R$ ' : 'R$ ') + nf2.format(Math.abs(v));
   const p1 = (x) => (x * 100).toFixed(1).replace('.', ',') + '%';
   const ler = (s) => root.Motor.lerValor(s), lerQ = (s) => root.Motor.lerQtd(s);   // quantidade: "8.775" = 8,775 cotas
   const tinta = (t) => `background:color-mix(in srgb,var(--acento) ${Math.round(t * 100)}%,var(--card));${t > 0.6 ? 'color:var(--acento-txt)' : ''}`;
+  const sincAportes = (C) => { if (root.Aporte && root.Aporte.sincronizarGastos) root.Aporte.sincronizarGastos(C.E.dados); };   // a linha "Carteira: aportes" acompanha
   const DOW3 = ['seg', 'ter', 'qua', 'qui', 'sex', 'sáb', 'dom'];
 
   // ====================== CARTEIRA ======================
@@ -30,11 +31,11 @@
     if (st.msg || est.cartMsg) h += `<div class="msg">${esc(st.msg || est.cartMsg)}</div>`;
     // compras fora do plano: ficam na engrenagem (v0.61); a compra do mês sai do Aporte do mês
     const tks = K.classes.reduce((l, q) => l.concat(q.ativos.map((a) => a.ticker)), []);
-    const comprasH = `<details ${est.cartCompra ? 'open' : ''} class="ca-det" style="margin-top:12px"><summary data-an="cart:compra"><b>Registrar compra fora do plano</b></summary><div class="sh-cg" style="margin-top:10px">
+    const comprasH = `<details ${est.cartCompra ? 'open' : ''} class="ca-det" style="margin-top:12px"><summary data-an="cart:compra"><b>Registrar compra ou venda fora do plano</b></summary><div class="sh-cg" style="margin-top:10px">
+      <label class="sh-c"><span>Tipo</span><select id="anTp" class="campo-am"><option value="compra">Compra</option><option value="venda">Venda</option></select></label>
       <label class="sh-c"><span>Ticker</span><select id="anTk" class="campo-am">${tks.map((t) => `<option>${esc(t)}</option>`).join('')}</select></label><label class="sh-c"><span>Data</span><input id="anDt" type="date" class="campo-am" value="${E.hoje}"></label>
-      <label class="sh-c"><span>Quantidade</span><input id="anQt" class="campo-am" inputmode="decimal" placeholder="0"></label><label class="sh-c"><span>Valor pago (R$)</span><input id="anVl" class="campo-am" inputmode="decimal" placeholder="0"></label></div>
-      <div class="ca-ac"><button class="btn pri" data-an="cart:comprar">Registrar compra</button></div><div id="anMsg" class="det"></div></details>
-      ${K.compras.length ? `<div class="ca-hist">${K.compras.slice(0, 8).map((q) => `<div><span>${C.dataBR(q.data)}</span><b>${esc(q.ticker)}</b><span class="sh-nota">${root.Motor.fmtQtd(q.qtd)}</span><span>${rs2(q.valor)}</span></div>`).join('')}</div>${K.compras.length > 8 ? `<small class="sh-ch">+ ${K.compras.length - 8} compras mais antigas</small>` : ''}` : '<p class="sh-nota">Nenhuma compra no histórico.</p>'}`;
+      <label class="sh-c"><span>Quantidade</span><input id="anQt" class="campo-am" inputmode="decimal" placeholder="0"></label><label class="sh-c"><span>Valor (R$)</span><input id="anVl" class="campo-am" inputmode="decimal" placeholder="pago na compra, recebido na venda"></label></div>
+      <div class="ca-ac"><button class="btn pri" data-an="cart:comprar">Registrar</button></div><div id="anMsg" class="det"></div></details>`;
     if (est.cartCfg) h += `<section class="sh-cfg"><div class="sh-ct"><b>Novo ativo ou classe</b><button class="sh-x" data-an="cart:cfg" aria-label="Fechar">×</button></div><div class="sh-cg">
       <label class="sh-c"><span>Classe</span><input id="naCl" class="campo-am" list="naCls" placeholder="existente ou nova"><datalist id="naCls">${K.classes.map((c) => `<option value="${esc(c.classe)}">`).join('')}</datalist></label>
       <label class="sh-c"><span>Ticker (vazio = só a classe)</span><input id="naTk" class="campo-am" placeholder="ex.: BOVA11"></label>
@@ -69,7 +70,26 @@
         <div class="ca-ativos">${lista.map((a, i) => `<div class="ca-a"><span class="ca-tk">${a.cl ? '<i class="ca-dot" style="background:' + a.cor + '" data-tip="' + esc(a.cl) + '"></i>' : ''}${esc(a.ticker)}<a href="#" data-an="cart:rm:${esc(a.ticker)}" title="Remover da carteira" aria-label="Remover">×</a></span><div class="ca-at" data-tip="${esc(a.ticker)} · ${a.pctClasse === null ? '—' : p1(a.pctClasse)} da classe${a.nota !== null ? ' · nota ' + a.nota : ''}"><b style="width:${(a.valor / mxa * 100).toFixed(1)}%;background:${a.cor || c.cor};animation-delay:${i * 40}ms"></b></div><span class="ca-pc">${a.pctClasse === null ? '' : Math.round(a.pctClasse * 100) + '%'}</span><input class="campo-am" inputmode="decimal" data-anin="qtd:${esc(a.ticker)}" value="${root.Motor.fmtQtd(a.qtd)}" aria-label="Quantidade" data-tip="Quantidade"><input class="campo-am" inputmode="decimal" data-anin="valor:${esc(a.ticker)}" value="${String(Math.round(a.valor * 100) / 100).replace('.', ',')}" aria-label="Valor" data-tip="Valor R$"></div>`).join('')}</div>
         <small class="sh-ch">Quantidade e valor editáveis. Com cotação, mudar a quantidade recalcula o valor.</small></section>`;
     }
+    h += historico(C, tks);
     return h + '</div>';
+  }
+  // v1.04 · histórico de compras e vendas, com desfazer e editar (toque numa linha)
+  function historico(C, tks) {
+    const D = C.E.dados, esc = C.esc, M = Ca().movimentos(D), fq = root.Motor.fmtQtd;
+    const L = M.filter((m) => !est.movTk || String(m.ticker).toLowerCase() === est.movTk.toLowerCase()), N = est.movTodos ? L.length : 12;
+    let h = `<section class="sh-det ca-mov"><div class="sh-dt"><h2>Histórico de compras e vendas</h2><b>${M.length}</b></div>`;
+    if (!M.length) return h + '<p class="sh-nota">Nenhuma compra ou venda no histórico.</p></section>';
+    const tkm = [...new Set(M.map((m) => m.ticker))].sort();
+    h += `<label class="sh-c ca-movf"><span>Ativo</span><select class="campo-am" data-anin="movtk"><option value="">Todos</option>${tkm.map((t) => `<option${t === est.movTk ? ' selected' : ''}>${esc(t)}</option>`).join('')}</select></label><div class="ca-hist">`;
+    L.slice(0, N).forEach((m) => {
+      const k = m.tipo + ':' + m.i, sel = est.movSel === k, ven = m.tipo === 'venda';
+      h += `<button class="ca-hr${sel ? ' sel' : ''}" data-an="cart:mov:${k}" aria-expanded="${sel}"><span>${C.dataBR(m.data)}</span><b>${esc(m.ticker)}${ven ? ' <i class="ca-ven">venda</i>' : ''}</b><span class="sh-nota">${ven ? '−' : '+'}${fq(m.qtd)}</span><span>${rs2(m.valor)}</span></button>`;
+      if (sel) h += `<div class="ca-ed"><div class="sh-cg"><label class="sh-c"><span>Data</span><input id="mvDt" type="date" class="campo-am" value="${esc(m.data)}"></label><label class="sh-c"><span>Quantidade</span><input id="mvQt" class="campo-am" inputmode="decimal" value="${fq(m.qtd)}"></label><label class="sh-c"><span>${ven ? 'Valor recebido' : 'Valor pago'} (R$)</span><input id="mvVl" class="campo-am" inputmode="decimal" value="${nf2.format(m.valor)}"></label></div>
+        ${m.aporte && m.aporte !== 'app' ? `<small class="sh-ch">Do ${esc(m.aporte)}.</small>` : ''}<div class="ca-ac"><button class="btn pri" data-an="cart:movsalva">Salvar</button><button class="btn" data-an="cart:movdesfaz">Desfazer ${ven ? 'venda' : 'compra'}</button><button class="btn" data-an="cart:movfecha">Fechar</button></div><div id="mvMsg" class="det"></div></div>`;
+    });
+    h += '</div>';
+    if (L.length > N) h += `<button class="btn" data-an="cart:movtodos" style="margin-top:8px">Mostrar mais ${L.length - N}</button>`;
+    return h + '<small class="sh-ch">Toque numa linha para editar ou desfazer. Desfazer tira (ou devolve) a quantidade do ativo e, se for do aporte em andamento, o item volta a pendente.</small></section>';
   }
   function resumoCarteira(C) {
     const K = Ca().calcular(C.E.dados), brl = C.brl;
@@ -478,10 +498,30 @@
     }
     if (a === 'cart' && b === 'cl') { est.cartAberta[rest] = est.cartAberta[rest] === false; C.render(); return true; }
     if (a === 'cart' && b === 'comprar') {
-      const tk = C.$('#anTk').value, dt = C.$('#anDt').value, qt = lerQ(C.$('#anQt').value), vl = ler(C.$('#anVl').value), msg = C.$('#anMsg');
-      const er = Ca().registrarCompra(C.E.dados, { data: dt, ticker: tk, qtd: isFinite(qt) ? qt : 0, valor: vl }, C.E.hoje);
+      const tp = C.$('#anTp') ? C.$('#anTp').value : 'compra', tk = C.$('#anTk').value, dt = C.$('#anDt').value, qt = lerQ(C.$('#anQt').value), vl = ler(C.$('#anVl').value), msg = C.$('#anMsg');
+      const mov = { data: dt, ticker: tk, qtd: isFinite(qt) ? qt : 0, valor: vl };
+      const er = tp === 'venda' ? Ca().registrarVenda(C.E.dados, mov, C.E.hoje) : Ca().registrarCompra(C.E.dados, mov, C.E.hoje);
       if (er) { msg.textContent = er; msg.className = 'det ruim'; return true; }
-      C.mudou(); return true;
+      sincAportes(C); est.cartMsg = (tp === 'venda' ? 'Venda' : 'Compra') + ' de ' + tk + ' registrada.'; C.mudou(); return true;
+    }
+    if (a === 'cart' && b === 'mov') { est.movSel = est.movSel === rest ? '' : rest; C.render(); return true; }
+    if (a === 'cart' && b === 'movfecha') { est.movSel = ''; C.render(); return true; }
+    if (a === 'cart' && b === 'movtodos') { est.movTodos = true; C.render(); return true; }
+    if (a === 'cart' && (b === 'movsalva' || b === 'movdesfaz')) {
+      const [tp, ix] = est.movSel.split(':'), D = C.E.dados, m = Ca().movimentos(D).find((x) => x.tipo === tp && x.i === +ix); if (!m) { est.movSel = ''; C.render(); return true; }
+      if (b === 'movsalva') {
+        const qt = lerQ(C.$('#mvQt').value), vl = ler(C.$('#mvVl').value), msg = C.$('#mvMsg');
+        const er = Ca().editarMovimento(D, tp, +ix, { data: C.$('#mvDt').value, qtd: qt, valor: vl }, C.E.hoje);
+        if (er) { msg.textContent = er; msg.className = 'det ruim'; return true; }
+        sincAportes(C); est.movSel = ''; est.cartMsg = (tp === 'venda' ? 'Venda' : 'Compra') + ' de ' + m.ticker + ' atualizada.'; C.mudou(); return true;
+      }
+      const ven = tp === 'venda', fq = root.Motor.fmtQtd;
+      root.Pergunta.confirmar('Desfazer a ' + tp + ' de ' + m.ticker + ' de ' + C.dataBR(m.data) + '?',
+        (ven ? 'Devolve ' : 'Tira ') + fq(m.qtd) + ' de ' + m.ticker + (ven ? ' para a carteira' : ' da carteira') + ' e apaga o registro (' + rs2(m.valor) + ').' + (!ven && m.aporte && m.aporte !== 'app' ? ' No aporte em andamento, o item volta a pendente.' : ''),
+        'Desfazer ' + tp, 'Voltar', true).then((sim) => {
+        if (!sim) return; const er = Ca().desfazerMovimento(D, tp, +ix, C.E.hoje); est.movSel = ''; est.cartMsg = er || (ven ? 'Venda' : 'Compra') + ' de ' + m.ticker + ' desfeita.'; if (!er) sincAportes(C); C.mudou();
+      });
+      return true;
     }
     if (a === 'calor' && b === 'cfg') { est.calorCfg = !est.calorCfg; C.render(); return true; }
     if (a === 'calor' && b === 'aba') { est.calorAba = rest; C.render(); return true; }
@@ -494,6 +534,7 @@
   }
   function entrada(C, el) {
     const k = el.dataset.anin || '';
+    if (k === 'movtk') { est.movTk = el.value; est.movSel = ''; est.movTodos = false; C.render(); return true; }
     if (k.indexOf('qtd:') === 0) { const x = lerQ(el.value); if (!isFinite(x) || x < 0 || !Ca().definirQtd(C.E.dados, k.slice(4), x)) { C.render(); return true; } C.mudou(); return true; }
     if (k.indexOf('meta:') === 0) { const x = ler(el.value); if (!isFinite(x) || x < 0 || x > 100 || !Ca().definirMeta(C.E.dados, k.slice(5), x / 100)) { C.render(); return true; } C.mudou(); return true; }
     if (k.indexOf('valor:') === 0) {
