@@ -957,6 +957,7 @@
   // v0.69: o guardado nas caixinhas de Saldo é o mesmo número da tela Caixinhas (com o rendimento estimado).
   // Sem o módulo das caixinhas, fica a conta antiga (só os lançamentos, sem rendimento).
   const CXM = () => root.Caixinhas || (typeof require === 'function' ? require('./caixinhas.js') : null);
+  const APM = () => root.Aporte || (typeof require === 'function' ? require('./aporte.js') : null);
   function guardadoComoCaixinhas(dados, res) {
     try {
       const M = CXM(); if (!M) return null;
@@ -998,7 +999,9 @@
       ['outras entradas', -ganhosF], ['foi p/ o próximo mês', -transb],
     ];
     const conta = lp.sobra + partes.reduce((s, p) => s + p[1], 0);
-    return { livre: lp.sobra, guardado: g.total, nomesSaldo: g.nomes, conta, aSair: conta - (lp.sobra - (g.semRend !== undefined ? g.semRend : g.total)), partes };
+    // v1.05 · dinheiro parado na corretora (rendimento + transferido e ainda não comprado): fora da conta corrente, mostrado à parte
+    let corretora = 0; try { const A = APM(); if (A && A.saldoCorretora) corretora = A.saldoCorretora(dados).valor; } catch (e) { /* sem carteira */ }
+    return { livre: lp.sobra, guardado: g.total, nomesSaldo: g.nomes, conta, aSair: conta - (lp.sobra - (g.semRend !== undefined ? g.semRend : g.total)), partes, corretora };
   }
 
   // ---------- Taxa de investimento (ModuloIndicadores.SomarPorMes) ----------
