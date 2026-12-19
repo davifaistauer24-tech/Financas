@@ -242,7 +242,8 @@
     (L.guias || []).forEach((g) => ctx.guia(g));
     L.blocos.forEach(ctx.bloco);
     L.rotulos.forEach((r) => {
-      const an = r.an ? ` data-an="fluxo:${esc(r.an)}"` : '', cls = `fx-rl${r.livre ? ' livre' : ''}`;
+      // v1.07 · rótulo de galho (barra intermediária) leva um contorno da cor do fundo, para ler por cima do cano
+      const an = (r.an ? ` data-an="fluxo:${esc(r.an)}"` : '') + (r.forte ? ' paint-order="stroke" stroke="var(--card)" stroke-width="3" stroke-linejoin="round"' : ''), cls = `fx-rl${r.livre ? ' livre' : ''}`;
       texto(`rn|${r.k}|${n2(r.cy)}`, `class="${cls}" x="${r.x}" y="${n2(r.cy - 2)}"${an} style="font-size:12px"`, `<tspan class="n"${r.forte ? ' font-weight="800"' : ''}>${esc(r.nome)}</tspan><title>${esc(r.titulo)}</title>`);
       // v0.85: nome comprido em duas linhas (rótulos deitados, lado a lado)
       if (r.nome2) texto(`rn2|${r.k}|${n2(r.cy)}`, `class="${cls}" x="${r.x}" y="${n2(r.cy + 12)}"${an} style="font-size:12px"`, `<tspan class="n"${r.forte ? ' font-weight="800"' : ''}>${esc(r.nome2)}</tspan><title>${esc(r.titulo)}</title>`);
@@ -307,6 +308,13 @@
         bloco(L.xc[3], g.y, g.h, g.cor, ch, nm, g.nome);
         texto(`r|${g.de}|${g.nome}|${n2(g.cy)}|${g.v}`, `class="fx-rl${g.livre ? ' livre' : ''}" x="${L.xc[3] + nW + 7}" y="${n2(g.cy + 3.8)}" data-an="fluxo:${ch}:${esc(nm)}"`,
           `<tspan class="n">${esc(trunc(g.nome, nc))}</tspan><tspan class="v" dx="6">${brl(g.v)}${!g.livre && base > 0 ? ' · ' + Math.round(g.v / base * 100) + '%' : ''}</tspan><title>${esc(g.de === d0 ? g.nome : g.de + ' · ' + g.nome)}</title>`);
+      });
+      // v1.07 · barras intermediárias (galhos): classe dos ativos comprados e "Investir previsto", com nome e valor em cima
+      (L.nos || []).forEach((n) => {
+        bloco(n.x, n.y, n.h, n.cor, 'd', n.de, n.nome);
+        const halo = 'paint-order="stroke" stroke="var(--card)" stroke-width="3" stroke-linejoin="round"', b = vDe[n.de] || 0;
+        texto(`t|nos|${n.nome}|${n2(n.y)}`, `x="${n.x}" y="${n2(n.y - 14)}" font-weight="800" fill="var(--txt)" ${halo}`, `${esc(n.nome)}<title>${esc(n.de + ' · ' + n.nome)}</title>`);
+        texto(`v|nos|${n.nome}|${n2(n.y)}|${n.v}`, `x="${n.x}" y="${n2(n.y - 3)}" fill="var(--sub)" ${halo}`, `${brl(n.v)}${b > 0 ? ' · ' + Math.round(n.v / b * 100) + '%' : ''}`);
       });
     } else L.grupos.forEach((g) => { bloco(L.xc[3], g.y, g.h, g.livre ? 'livre' : 'consumo', 'g', g.nome); rot(L.xc[3], g.y, g.nome, g.v, g.livre ? 0 : F.destinos[0].v, true, ncol(W * (est_ ? 0.24 : 0.3)), g.livre); });
     const vAb = L.aberto ? (F.destinos.find((x) => x.nome === L.aberto) || {}).v : 0;
