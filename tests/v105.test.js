@@ -52,12 +52,21 @@ test('transferir para a corretora tira do Na conta na hora e o saldo parado apar
   assert.equal(Ap.apagarTransferencia(d, 0), ''); Ap.sincronizarGastos(d); assert.equal(linhaAportes(d), 960.24, 'apagar volta como antes');
 });
 
-test('Investir previsto do Fluxo abre nos ativos do plano que faltam comprar', () => {
-  const { d } = comPlano(); const res = Motor.calcular(d, HOJE);
-  const F = Fx.calcular(d, res, HOJE, '2026-12'), pv = F.destinos.find((x) => x.nome === 'Investir previsto');
-  assert.ok(pv.v > 0.5);
-  const it = F.itens['Investir previsto']; assert.ok(it && it.TOTS3 > 0, 'TOTS3 ainda falta');
-  assert.ok(Math.abs(Object.values(it).reduce((s, v) => s + v, 0) - pv.v) < 0.5, 'os itens somam o bloco');
+test('Investimentos leva o Investir previsto: comprado pelo ticker, o que falta como "Investir previsto · TICKER"', () => {
+  const { d } = comPlano(); let F = Fx.calcular(d, Motor.calcular(d, HOJE), HOJE, '2026-12');
+  assert.ok(!F.destinos.some((x) => x.nome === 'Investir previsto' && x.v > 0.5), 'não é mais um bloco separado');
+  let iv = F.destinos.find((x) => x.nome === 'Investimentos'), it = F.itens.Investimentos;
+  assert.ok(it['Investir previsto · TOTS3'] > 0, 'TOTS3 ainda falta'); assert.ok(it.BTC > 0, 'BTC já comprado');
+  assert.ok(Math.abs(Object.values(it).reduce((s, v) => s + v, 0) - iv.v) < 0.5, 'os itens somam o bloco');
+  // depois de transferir, o que falta continua como Investir previsto
+  Ap.registrarTransferencia(d, 3116.14, HOJE); Ap.sincronizarGastos(d);
+  F = Fx.calcular(d, Motor.calcular(d, HOJE), HOJE, '2026-12'); it = F.itens.Investimentos; iv = F.destinos.find((x) => x.nome === 'Investimentos');
+  assert.ok(it['Investir previsto · TOTS3'] > 2000, 'TOTS3 continua como previsto mesmo já na corretora');
+  assert.ok(Math.abs(Object.values(it).reduce((s, v) => s + v, 0) - iv.v) < 0.5);
+  // comprou: passa para o ticker
+  assert.equal(Ap.aportar(d, 'TOTS3', 0, 2155.9, HOJE), ''); Ap.sincronizarGastos(d);
+  F = Fx.calcular(d, Motor.calcular(d, HOJE), HOJE, '2026-12'); it = F.itens.Investimentos;
+  assert.ok(!it['Investir previsto · TOTS3'] && it.TOTS3 > 2000);
 });
 
 test('Rendimento R$ de um aporte novo vem do saldo na corretora, não do último valor digitado', () => {
