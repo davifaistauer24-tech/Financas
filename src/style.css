@@ -2906,3 +2906,10 @@ dialog.cxp-dlg { width: min(560px, 96vw); }
 /* v1.05 · dinheiro na corretora no Aporte */
 .apo-cor { display: grid; gap: 8px; padding: 12px 16px; border-radius: var(--r-s); background: var(--campo); }
 .apo-tr { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: var(--fs-s); }
+/* v1.06 · cartões do Aporte cabem em qualquer largura: preço e quantidade longos (8 casas) não cortam e o botão não vaza */
+.apo-c { grid-template-columns: minmax(0, 1fr); min-width: 0; }
+.apo-c > * { min-width: 0; }
+.apo-ct > div:first-child { min-width: 0; } .apo-ct > div:first-child b { overflow-wrap: anywhere; }
+.apo-v { flex: none; } .apo-v b, .apo-v small { white-space: nowrap; }
+.apo-ac { flex-wrap: wrap; } .apo-ac input { flex: 1 1 96px; } .apo-ac .btn { flex: 0 0 auto; white-space: nowrap; margin-left: auto; }
+.apo-ok { flex-wrap: wrap; } .apo-ras { overflow-wrap: anywhere; }

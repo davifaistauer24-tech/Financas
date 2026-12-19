@@ -39,6 +39,16 @@
     // o que saiu da conta para o Brasil: compras (menos o rendimento parado) ou transferências para a corretora (v1.05)
     const P = dados.carteiraPlano;
     (Ap.saidasBR ? Ap.saidasBR(dados) : []).forEach((e) => { if (e.mes >= Ap.MES_INICIO && noP[e.mes]) add(String(e.rot || '').trim() || '(sem ticker)', e.v); });
+    // v1.06 · o transferido e ainda não comprado abre nos ativos do aporte em andamento que faltam comprar ("Investir previsto · TOTS3")
+    const NC = 'Na corretora (ainda não comprado)', PREV = 'Investir previsto · ';
+    if (out[NC] > 0.004 && P && (P.linhas || []).length) {
+      const pend = P.linhas.filter((l) => !l.feito && !l.exterior && +l.aporte > 0), tot = pend.reduce((t, l) => t + (+l.aporte || 0), 0);
+      if (tot > 0.004) {
+        let v = out[NC]; const f = Math.min(1, v / tot); delete out[NC];
+        pend.forEach((l) => { const x = (+l.aporte || 0) * f; add(PREV + String(l.ticker).trim(), x); v -= x; });
+        add(PREV + 'parado na corretora', v);
+      }
+    }
     // envios ao exterior: taxa + o que virou ativo lá fora + o que ficou parado na conta
     const liqTot = {}, noPer = {};
     (dados.carteiraRemessas || []).forEach((r) => {
@@ -128,21 +138,24 @@
     let prevInv = 0, prevCx = 0; meses.forEach((k) => { const pl = res.plano[k] || {}; prevInv += pl.inv || 0; prevCx += pl.cx || 0; });
     // v1.05 · "Investir previsto" abre nos ativos do aporte em andamento que ainda faltam comprar, só a parte que ainda sai da
     // conta (o que já está na corretora não conta; sem remessa, o exterior usa os US$ parados lá fora)
+    // v1.06 · e fica dentro de Investimentos: o bloco Investimentos = feito + transferido + previsto, e os itens
+    // "Investir previsto · TICKER" mostram tudo o que falta comprar, já transferido ou não
+    let prevItens = null;
     (() => {
       try {
         const Ap = A_(), P = dados.carteiraPlano; if (!(prevInv > 0.5) || !Ap || !P || !(P.linhas || []).length || !meses.includes(String(P.criado || '').slice(0, 7))) return;
         const o = {}, put = (k, v) => { if (v > 0.004) o[k] = (o[k] || 0) + v; }, soma = (L) => L.reduce((t, l) => t + (+l.aporte || 0), 0);
         const pend = P.linhas.filter((l) => !l.feito), br = pend.filter((l) => !l.exterior), ex = pend.filter((l) => l.exterior);
         const sBR = soma(br), saldo = Ap.saldoCorretora ? Ap.saldoCorretora(dados).valor : 0, fBR = sBR > 0 ? Math.max(0, sBR - saldo) / sBR : 0;
-        br.forEach((l) => put(String(l.ticker), (+l.aporte || 0) * fBR));
+        br.forEach((l) => put('Investir previsto · ' + String(l.ticker).trim(), (+l.aporte || 0) * fBR));
         const enviado = (dados.carteiraRemessas || []).filter((r) => r.aporte === P.nome).reduce((t, r) => t + (+r.enviado || 0), 0);
         const falta = P.semRemessa ? 0 : Math.max(0, (+P.extEnviar || 0) - enviado), sE = soma(ex);
-        if (sE > 0) ex.forEach((l) => put(l.ticker + ' (exterior)', falta * (+l.aporte || 0) / sE)); else put('Envio ao exterior', falta);
+        if (sE > 0) ex.forEach((l) => put('Investir previsto · ' + l.ticker + ' (exterior)', falta * (+l.aporte || 0) / sE)); else put('Investir previsto · envio ao exterior', falta);
         let S = Object.values(o).reduce((t, v) => t + v, 0);
         // diferença pequena (centavos de recálculo) ajusta proporcional; grande vira "Sem ativo definido ainda"
         if (S > 0 && (S > prevInv + 0.5 || prevInv - S <= Math.max(20, prevInv * 0.02))) { const f = prevInv / S; Object.keys(o).forEach((k) => { o[k] *= f; }); S = prevInv; }
-        if (prevInv - S > 0.5) put('Sem ativo definido ainda', prevInv - S);
-        if (Object.keys(o).length) itens['Investir previsto'] = o;
+        if (prevInv - S > 0.5) put('Investir previsto · sem ativo definido', prevInv - S);
+        if (Object.keys(o).length) prevItens = o;
       } catch (e) { /* sem abertura */ }
     })();
 
@@ -172,6 +185,12 @@
     if (resgCx < 0) resgCx = 0; if (saldoAnt < 0) { negAnt = -saldoAnt; saldoAnt = 0; } if (arrPrev < 0) arrPrev = 0; if (faltou < 0) faltou = 0;
     let resgInv = 0, reemb = 0;
     if (inv < 0) { resgInv = -inv; inv = 0; }
+    // v1.06 · Investir previsto fica dentro do bloco Investimentos: comprados aparecem pelo ticker, o que falta como "Investir previsto · TICKER"
+    if (prevInv > 0.005) {
+      inv += prevInv; const I = itens.Investimentos = itens.Investimentos || {};
+      if (prevItens) Object.keys(prevItens).forEach((k) => { I[k] = (I[k] || 0) + prevItens[k]; }); else I['Investir previsto'] = (I['Investir previsto'] || 0) + prevInv;
+      prevInv = 0;
+    }
     if (cx < 0) cx = 0;
 
     // 5. grupos do consumo: os maiores + "Outros"
@@ -248,7 +267,7 @@
     if (iSob >= 0) { sobra = fontes[iSob]; fontes.splice(iSob, 1); }
     const sobV = sobra ? sobra.v : 0, totMeio = F.total - sobV, unica = fontes.length === 1;
     const nF = fontes.length, nD = dest.length, nG = grupos.length;
-    const dAb = abrir && abrir !== F.destinos[0].nome ? dest.find((x) => x.nome === abrir) : null, sub = dAb ? abertura(F, dAb.nome, dAb.v) : [], nS = sub.length;
+    const dAb = abrir && abrir !== F.destinos[0].nome ? dest.find((x) => x.nome === abrir) : null, sub = dAb ? abertura(F, dAb.nome, dAb.v, dAb.nome === 'Investimentos' ? 12 : undefined) : [], nS = sub.length;
     let sc = (H - rot - (nF - 1) * GAP) / Math.max(totMeio, 0.01);
     const mn = (c) => { if (c < sc) sc = c; };
     mn((H - rot - (nD - 1) * GAP) / F.total);
@@ -366,7 +385,8 @@
   function dicaDe(F, titulo, cat) {
     const d = F.itens[cat]; if (!d) return '';
     const l = Object.keys(d).map((k) => [k, d[k]]).sort((a, b) => b[1] - a[1]);
-    return { titulo, linhas: l.slice(0, 8), mais: l.length > 8 ? { n: l.length - 8, v: l.slice(8).reduce((s, x) => s + x[1], 0) } : null, total: l.reduce((s, x) => s + x[1], 0) };
+    const N = titulo === 'Investimentos' ? 16 : 8;   // v1.06 · Investimentos lista todos os ativos (comprados e que faltam)
+    return { titulo, linhas: l.slice(0, N), mais: l.length > N ? { n: l.length - N, v: l.slice(N).reduce((s, x) => s + x[1], 0) } : null, total: l.reduce((s, x) => s + x[1], 0) };
   }
 
   // Celular (v0.85): o Fluxo do computador girado para descer. Cada etapa é uma linha de barras na horizontal
@@ -529,7 +549,7 @@
     // 4. destino aberto: o cano dele desce ao lado do título e se abre (como uma lupa) nos itens, na largura toda
     let itens = [];
     if (dAb && dAb.nome === d0.nome) itens = (F.grupos || []).filter((g) => g.v >= 0.5).map((g) => ({ nome: g.nome, v: g.v, livre: !!g.livre, cor: g.livre ? 'livre' : 'consumo', chave: 'g', an: g.nome, de: 'g', dn: d0.nome, gn: g.nome, base: g.livre ? 0 : d0.v }));
-    else if (dAb) itens = abertura(F, dAb.nome, dAb.v, 6).filter((x) => x.v >= 0.5).map((x) => ({ nome: x.nome, v: x.v, cor: dAb.cor, chave: 'd', an: '', de: 'd', dn: dAb.nome, gn: x.nome, base: dAb.v }));
+    else if (dAb) itens = abertura(F, dAb.nome, dAb.v, dAb.nome === 'Investimentos' ? 12 : 6).filter((x) => x.v >= 0.5).map((x) => ({ nome: x.nome, v: x.v, cor: dAb.cor, chave: 'd', an: '', de: 'd', dn: dAb.nome, gn: x.nome, base: dAb.v }));
     const soma = itens.reduce((a, x) => a + x.v, 0);
     out.aberto = abrir && dAb ? dAb.nome : '';
     if (dAb) {

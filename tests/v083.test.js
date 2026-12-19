@@ -50,14 +50,16 @@ test('compra no Brasil: cada ativo pelo nome, já sem os rendimentos parados', (
   assert.equal(Ap.aportar(d, 'BOVA11', 3, 390, '2026-12-03'), '');
   const { F, inv } = fluxo(d);
   assert.equal(Math.round(F.itens.Investimentos.BOVA11), 290);                 // 390 − 100 que já estavam na corretora
-  assert.ok(Math.abs(inv.v - 290) < 0.01);
+  const prev = Object.keys(F.itens.Investimentos).filter((k) => /^Investir previsto/.test(k)).reduce((s, k) => s + F.itens.Investimentos[k], 0);
+  assert.ok(Math.abs(inv.v - prev - 290) < 0.01);                               // v1.06: o bloco também leva o Investir previsto
 });
 
 test('sem carteira: o Fluxo continua como antes', () => {
   const d = dados(1000); delete d.carteira;
   d.gastos.push(G('2026-12-06', 'Tesouro Selic', 500, 'Investimento'));
   const { F, inv } = fluxo(d);
-  assert.equal(inv.v, 500); assert.deepEqual(F.itens.Investimentos, { 'Tesouro Selic': 500 }); assert.equal(F.aporteAtivo, null);
+  // v1.06: o Investir previsto (1.080 do plano − 500 já investidos) fica dentro de Investimentos
+  assert.equal(inv.v, 1080); assert.deepEqual(F.itens.Investimentos, { 'Tesouro Selic': 500, 'Investir previsto': 580 }); assert.equal(F.aporteAtivo, null);
 });
 
 test('a dica de Investimentos explica as linhas e mostra o aporte em andamento', () => {
