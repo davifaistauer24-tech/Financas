@@ -9,7 +9,7 @@
   const AUTO = new Set(['atualizadoEm', 'faseProj', 'log', 'modeloRitmo', 'mesesForaModelo', 'planoCongelado', 'planoDias', 'fechamentos',
     'fechamentosPlanilha', 'fotosLiberdade', 'ipca', 'cdi', 'provSemResposta', 'cxCampo']);
   // campos automáticos dentro de registros (cotação, preço, data da cotação)
-  const AUTO_CAMPO = new Set(['cotEm', 'preco', 'cot', 'em', 'cambio', 'correlacao', 'snap', 'risco']);
+  const AUTO_CAMPO = new Set(['cotEm', 'preco', 'cot', 'em', 'cambio', 'correlacao', 'snap', 'risco', 'uid']);
   // v1.12 · dentro de um campo automático (carteira.correlacao.*, classes[i].risco…) nada é conflito, em qualquer nível:
   // junta normalmente e descarta os "conflitos" (antes a correlação recalculada nos dois aparelhos travava a junção)
   const ehAuto = (caminho) => AUTO.has(caminho[0]) || caminho.some((k) => typeof k === 'string' && AUTO_CAMPO.has(k));
@@ -17,10 +17,39 @@
   // JSON com chaves em ordem: o mesmo conteúdo dá o mesmo texto, seja qual for a ordem em que os campos foram criados
   function chave(x) {
     if (Array.isArray(x)) return '[' + x.map(chave).join(',') + ']';
-    if (ehObj(x)) return '{' + Object.keys(x).filter((k) => x[k] !== undefined).sort().map((k) => JSON.stringify(k) + ':' + chave(x[k])).join(',') + '}';
+    if (ehObj(x)) return '{' + Object.keys(x).filter((k) => x[k] !== undefined && k !== 'uid').sort().map((k) => JSON.stringify(k) + ':' + chave(x[k])).join(',') + '}';
     return x === undefined ? 'undefined' : JSON.stringify(x);
   }
   const igual = (a, b) => a === b || chave(a) === chave(b);
+
+  // ---------- v1.13 · identificador fixo dos lançamentos (uid) ----------
+  // Cada gasto, renda e entrada ganha um uid que nunca muda, nem quando o lançamento é editado. A junção acha o mesmo
+  // lançamento pelo uid (antes, pela posição na lista: apagar um e lançar outro num aparelho enquanto o outro editava podia
+  // misturar os dois). O uid de quem ainda não tem sai do conteúdo (mesmo lançamento = mesmo uid nos dois aparelhos, inclusive
+  // os criados sozinhos, como as assinaturas do mês que vem), e o uid não conta como conteúdo (chave ignora).
+  const LISTAS_UID = ['gastos', 'renda', 'ganhos'];
+  function hash(t) {                                             // cyrb53: 53 bits, rápido, sem dependência
+    let h1 = 0xdeadbeef, h2 = 0x41c6ce57;
+    for (let i = 0; i < t.length; i++) { const c = t.charCodeAt(i); h1 = Math.imul(h1 ^ c, 2654435761); h2 = Math.imul(h2 ^ c, 1597334677); }
+    h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^ Math.imul(h2 ^ (h2 >>> 13), 3266489909);
+    h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ Math.imul(h1 ^ (h1 >>> 13), 3266489909);
+    return (4294967296 * (2097151 & h2) + (h1 >>> 0)).toString(36);
+  }
+  // dá uid a quem não tem; devolve quantos ganharam
+  function garantirIds(dados) {
+    let n = 0; if (!ehObj(dados)) return 0;
+    LISTAS_UID.forEach((k) => {
+      const L = dados[k]; if (!Array.isArray(L)) return;
+      const usados = new Set(); L.forEach((x) => { if (ehObj(x) && typeof x.uid === 'string' && x.uid) { if (usados.has(x.uid)) delete x.uid; else usados.add(x.uid); } });
+      L.forEach((x) => {
+        if (!ehObj(x) || (typeof x.uid === 'string' && x.uid)) return;
+        const h = 'u' + hash(k + chave(x)); let u = h, i = 0; while (usados.has(u)) u = h + '-' + (++i);
+        x.uid = u; usados.add(u); n++;
+      });
+    });
+    return n;
+  }
+  const comUid = (L) => L.every((x) => ehObj(x) && typeof x.uid === 'string' && x.uid) && new Set(L.map((x) => x.uid)).size === L.length;
 
   // Diferença entre duas listas de textos (Myers, O((n+m)·D)). Devolve os trechos trocados: { b0, b1, novos: [índices em b] }
   // = base[b0..b1) virou b[novos].
@@ -66,7 +95,31 @@
   }
 
   // junta uma lista (base, deste aparelho, da nuvem)
+  // os três lados com uid em todos os registros: casa pelo uid (editar, apagar e lançar em qualquer ordem, sem misturar)
+  function juntarPorUid(base, loc, rem, caminho, conflitos) {
+    const mapa = (L) => { const m = new Map(); L.forEach((x) => m.set(x.uid, x)); return m; };
+    const B = mapa(base), L = mapa(loc), R = mapa(rem), val = new Map();
+    new Set([...B.keys(), ...L.keys(), ...R.keys()]).forEach((u) => {
+      const b = B.get(u), l = L.get(u), r = R.get(u), cam = caminho.concat(u);
+      let v;
+      if (!b) v = l && r ? juntarValor(undefined, l, r, cam, conflitos) : l || r;
+      else if (!l && !r) v = null;                                            // apagado dos dois lados
+      else if (!l) { if (igual(b, r)) v = null; else { conflitos.push(cam.join('.') + ' (apagado aqui, mudado na nuvem)'); v = r; } }
+      else if (!r) { if (igual(b, l)) v = null; else { conflitos.push(cam.join('.') + ' (mudado aqui, apagado na nuvem)'); v = l; } }
+      else v = juntarValor(b, l, r, cam, conflitos);
+      if (v) val.set(u, v);
+    });
+    // ordem: a da nuvem; o que só este aparelho tem entra logo depois do vizinho de cima dele aqui
+    const out = rem.filter((x) => val.has(x.uid)).map((x) => x.uid), pos = new Set(out);
+    let ant = null;
+    loc.forEach((x) => {
+      if (val.has(x.uid) && !pos.has(x.uid)) { const i = ant === null ? -1 : out.indexOf(ant); out.splice(i + 1, 0, x.uid); pos.add(x.uid); }
+      if (pos.has(x.uid)) ant = x.uid;
+    });
+    return out.map((u) => val.get(u));
+  }
   function juntarLista(base, loc, rem, caminho, conflitos) {
+    if ((base.length || loc.length || rem.length) && comUid(base) && comUid(loc) && comUid(rem)) return juntarPorUid(base, loc, rem, caminho, conflitos);
     const kb = base.map(chave), kl = loc.map(chave), kr = rem.map(chave);
     const tl = trechos(kb, kl).map((t) => ({ ...t, lado: 'l' })), tr = trechos(kb, kr).map((t) => ({ ...t, lado: 'r' }));
     const todos = tl.concat(tr).sort((x, y) => x.b0 - y.b0 || x.b1 - y.b1);
@@ -151,15 +204,75 @@
     rep(d.cartoes && d.cartoes.pagamentos, 'cod', 'cartoes.pagamentos');
     return [...new Set(out)];
   }
+  // v1.13 · número repetido (IDs "maior + 1" criados nos dois aparelhos entre uma sincronização e outra): o da nuvem fica, o
+  // que só este aparelho tinha ganha um número novo, e só as referências que também só este aparelho tinha mudam junto
+  // (um pagamento daqui só pode apontar para uma compra que este aparelho conhecia). Devolve a lista do que renomeou.
+  function repararIds(d, loc, rem) {
+    const feito = []; if (!ehObj(d) || !ehObj(loc) || !ehObj(rem)) return feito;
+    const marca = (x) => (ehObj(x) && typeof x.uid === 'string' && x.uid ? 'u:' + x.uid : 'c:' + chave(x));
+    const conj = (L) => new Set((L || []).map(marca)), noRem = (L) => { const S = conj(L); return (x) => S.has(marca(x)); };
+    const soAqui = (Lr, Lb) => { const R = noRem(Lr), B = noRem(Lb); return (x) => !R(x) && !B(x); };
+    const g = d.gastos || [], cps = (d.cartoes && d.cartoes.pagamentos) || [], als = (d.cartoes && d.cartoes.alocacoes) || [];
+    const remG = noRem(rem.gastos), aquiG = (x) => !remG(x), aquiAl = (() => { const R = noRem(rem.cartoes && rem.cartoes.alocacoes); return (x) => !R(x); })();
+    // grupos com o mesmo número em registros diferentes, um deles da nuvem: devolve [velho, registros daqui]
+    const repetidos = (L, ler, daNuvem) => {
+      const m = new Map(); L.forEach((x) => { const k = ler(x); if (!k) return; (m.get(k) || m.set(k, []).get(k)).push(x); });
+      const out = []; m.forEach((xs, k) => { const dif = new Set(xs.map(marca)); if (dif.size < 2 || !xs.some(daNuvem)) return; const aqui = xs.filter((x) => !daNuvem(x)); if (aqui.length) out.push([k, aqui]); });
+      return out;
+    };
+    // 1. compra no cartão (C000123) e os pagamentos daqui que a cobriram
+    let maxC = 0; g.forEach((x) => { const m = /^C(\d+)$/.exec(String(x.idCartao || '').trim()); if (m) maxC = Math.max(maxC, +m[1]); });
+    repetidos(g.filter((x) => /^C\d+$/.test(String(x.idCartao || '').trim())), (x) => String(x.idCartao).trim(), remG).forEach(([k, aqui]) => {
+      aqui.forEach((x) => {
+        const novo = 'C' + String(++maxC).padStart(6, '0'); x.idCartao = novo; feito.push('compra ' + k + ' → ' + novo);
+        als.forEach((a) => { if (String(a.id) === k && aquiAl(a)) a.id = novo; });
+      });
+    });
+    // 2. pagamento do cartão (P00012) e as alocações daqui
+    let maxP = 0; cps.forEach((x) => { const m = /^P(\d+)$/.exec(String(x.cod || '')); if (m) maxP = Math.max(maxP, +m[1]); });
+    repetidos(cps, (x) => String(x.cod || ''), noRem(rem.cartoes && rem.cartoes.pagamentos)).forEach(([k, aqui]) => {
+      aqui.forEach((x) => {
+        const novo = 'P' + String(++maxP).padStart(5, '0'); x.cod = novo; feito.push('pagamento ' + k + ' → ' + novo);
+        als.forEach((a) => { if (String(a.pg) === k && aquiAl(a)) a.pg = novo; });
+      });
+    });
+    // 3. código das parcelas ("parc: P003" na obs): o grupo de parcelas daqui ganha outro código
+    const codParc = (x) => { const o = String(x.obs || ''), p = o.toLowerCase().indexOf('parc:'); if (p < 0) return ''; let b = o.slice(p + 5); ['\r', '\n', ';'].forEach((c) => { const i = b.indexOf(c); if (i >= 0) b = b.slice(0, i); }); return b.trim().toUpperCase(); };
+    const novosR = soAqui(loc.gastos, base0(d)), novosL = soAqui(rem.gastos, base0(d));
+    let maxPa = 0; g.forEach((x) => { const c = codParc(x); if (/^P\d+$/.test(c)) maxPa = Math.max(maxPa, +c.slice(1)); });
+    const porCod = new Map(); g.forEach((x) => { const c = codParc(x); if (/^P\d+$/.test(c)) (porCod.get(c) || porCod.set(c, []).get(c)).push(x); });
+    porCod.forEach((xs, c) => {
+      const daNuvem = xs.filter((x) => remG(x) && novosR(x)), daqui = xs.filter((x) => aquiG(x) && novosL(x));
+      if (!daNuvem.length || !daqui.length) return;
+      const novo = 'P' + String(++maxPa).padStart(3, '0'), re = new RegExp('(parc:\\s*)' + c + '\\b', 'i');
+      daqui.forEach((x) => { x.obs = String(x.obs).replace(re, '$1' + novo); }); feito.push('parcelas ' + c + ' → ' + novo);
+    });
+    // 4. item programado (planejado: N / planejado #N) e 5. acerto (acerto N): número novo e as obs daqui junto
+    const numero = (lista, campo, refs, nome) => {
+      if (!Array.isArray(lista)) return;
+      let mx = lista.reduce((m, x) => Math.max(m, +x[campo] || 0), 0);
+      repetidos(lista, (x) => (+x[campo] ? String(+x[campo]) : ''), noRem(refs.rem)).forEach(([k, aqui]) => {
+        aqui.forEach((x) => {
+          const novo = ++mx; x[campo] = novo; feito.push(nome + ' ' + k + ' → ' + novo);
+          refs.obs.forEach(([re, f]) => { g.concat(d.ganhos || []).forEach((y) => { if (aquiG(y) && re(k).test(String(y.obs || ''))) y.obs = String(y.obs).replace(re(k), f(novo)); }); });
+        });
+      });
+    };
+    numero(d.planejados && d.planejados.itens, 'id', { rem: rem.planejados && rem.planejados.itens, obs: [[(k) => new RegExp('planejado: ' + k + '\\b', 'i'), (n) => 'planejado: ' + n], [(k) => new RegExp('planejado #' + k + '\\b', 'i'), (n) => 'planejado #' + n]] }, 'programado');
+    numero(d.acertos, 'id', { rem: rem.acertos, obs: [[(k) => new RegExp('\\(acerto ' + k + '\\)'), (n) => '(acerto ' + n + ')']] }, 'acerto');
+    return feito;
+  }
+  let baseAtual = null; const base0 = () => (baseAtual && baseAtual.gastos) || [];
   // base, local, remoto = dados inteiros. Devolve { ok, dados, conflitos }. ok = nada em conflito (pode usar sem perguntar).
   function juntar(base, local, remoto) {
     if (!ehObj(base) || !ehObj(local) || !ehObj(remoto)) return { ok: false, dados: null, conflitos: ['sem base'] };
     const conflitos = [];
     const dados = juntarValor(base, local, remoto, [], conflitos);
+    baseAtual = base; let renomeados = []; try { renomeados = repararIds(dados, local, remoto); } finally { baseAtual = null; }
     const jaTinha = new Set(idsRepetidos(local).concat(idsRepetidos(remoto)));   // repetido de antes (de um lado só) não trava
     idsRepetidos(dados).filter((c) => !jaTinha.has(c)).forEach((c) => conflitos.push(c));
-    return { ok: conflitos.length === 0, dados, conflitos };
+    return { ok: conflitos.length === 0, dados, conflitos, renomeados };
   }
-  const api = { juntar, juntarLista, juntarValor, chave, igual, trechos, AUTO };
+  const api = { juntar, juntarLista, juntarValor, chave, igual, trechos, AUTO, garantirIds, repararIds, hash };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Juntar = api;
 })(typeof window !== 'undefined' ? window : globalThis);

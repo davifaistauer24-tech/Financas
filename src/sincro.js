@@ -86,6 +86,8 @@
     if (!Array.isArray(lista) || !orig) return -1;
     if (lista[iAntigo] === orig) return iAntigo;
     const j = lista.indexOf(orig); if (j >= 0) return j;
+    // v1.13 · com identificador fixo: o mesmo uid; se o conteúdo mudou desde que o diálogo abriu, não grava
+    if (orig.uid) { const u = lista.findIndex((g) => g && g.uid === orig.uid); if (u >= 0) { const sem = (o) => { const c = Object.assign({}, o); delete c.uid; return JSON.stringify(c); }; let f0 = null; try { f0 = JSON.parse(foto); } catch (e) { /* */ } return f0 && sem(lista[u]) === sem(f0) ? u : -1; } }
     const id = String(orig.idCartao || '').trim();
     if (id) {
       const k = lista.reduce((a, g, i) => (g && String(g.idCartao || '').trim() === id ? a.concat(i) : a), []);
