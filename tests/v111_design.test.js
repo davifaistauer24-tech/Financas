@@ -54,3 +54,24 @@ test('menu lateral mais largo e ano no mês do Orçamento', () => {
 test('Por dia no computador: "Até a Meta /dia" sem centavos', () => {
   assert.ok(ler('app.js').includes("L.push(['Até a Meta /dia', brl(c.ateMetaDia), ''])"));
 });
+
+test('Fluxo no computador: faixas de um bloco com galhos saem na mesma ordem em que chegam (sem cruzar)', () => {
+  const Fx = require(path.join(__dirname, '..', 'src', 'fluxo.js'));
+  const galhos = [
+    { nome: 'Ações Nacionais', v: 2151, filhos: { TOTS3: 663, KLBN11: 384, SLCE3: 293, EGIE3: 259, LEVE3: 216, BBAS3: 182, SAPR3: 107, WEGE3: 47 } },
+    { nome: 'Fundo de investimento Verallia', v: 1681 },
+    { nome: 'Criptomoedas', v: 960, filhos: { BTC: 960 } },
+    { nome: 'Na corretora (ainda não comprado)', v: 5 },
+  ];
+  const F = { total: 9288, fontes: [{ nome: 'Salário', v: 9288, cor: 'renda' }],
+    destinos: [{ nome: 'Livre para o mês', v: 1518, cor: 'livre' }, { nome: 'Caixinhas', v: 2973, cor: 'cx' }, { nome: 'Investimentos', v: 4797, cor: 'inv' }],
+    grupos: [], grupoLista: { Gasolina: 331, Saúde: 229 }, itens: {}, galhos: { Investimentos: galhos } };
+  const L = Fx.layoutLargo(F, 1500, 420, 900, 'Investimentos');
+  assert.ok(L, 'o layout largo coube');
+  const inv = L.dest.find((x) => x.nome === 'Investimentos');
+  const saem = L.faixas.filter((f) => f.dn === 'Investimentos' && Math.abs(f.x1 - (L.xc[2] + L.nW)) < 0.01 && f.gn && !f.gn.includes('|'));
+  assert.equal(saem.length, 4);
+  const porSaida = saem.slice().sort((a, b) => a.y1 - b.y1).map((f) => f.gn), porChegada = saem.slice().sort((a, b) => a.y2 - b.y2).map((f) => f.gn);
+  assert.deepEqual(porSaida, porChegada);
+  assert.ok(saem.every((f) => f.y1 >= inv.y - 0.01 && f.y1 + f.h <= inv.y + inv.h + 0.01), 'tudo sai de dentro do bloco');
+});
