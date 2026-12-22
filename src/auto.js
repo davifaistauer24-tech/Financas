@@ -92,6 +92,7 @@
     if (!melhor) l.forEach((x) => { if (!melhor || x.vig < melhor.vig) melhor = x; });
     return melhor ? numero(melhor.valor) : 0;
   }
+  const dataValida = (s) => M().dataValida(s);
   const primeiraVigencia = (dados, nome) => (dados.assinaturasConfig || []).filter((x) => mesmaAss(x.nome, nome)).reduce((m, x) => (m === '' || x.vig < m ? x.vig : m), '');
 
   // Lista para a tela: uma linha por nome (a primeira do cadastro)
@@ -144,7 +145,7 @@
     if (!nome) return { ok: false, erro: 'Informe o nome.' };
     if (!INTERVALO[freq]) return { ok: false, erro: 'Frequência inválida.' };
     if (!(valor >= 0) || !isFinite(valor)) return { ok: false, erro: 'Valor inválido.' };
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(primeira || '')) return { ok: false, erro: 'Informe a data da 1ª cobrança.' };
+    if (!dataValida(primeira)) return { ok: false, erro: primeira ? ANO4 : 'Informe a data da 1ª cobrança.' };   // v1.21 · ano com dois números (0026) criava centenas de cobranças
     const ja = (dados.assinaturas || []).find((c) => mesmaAss(c.nome, nome));
     if (ja) return { ok: false, erro: ja.ativa ? 'Já existe uma assinatura ativa com esse nome.' : 'Essa assinatura existiu antes e foi desativada: use Reativar.' };
     dados.assinaturas = dados.assinaturas || []; dados.assinaturasConfig = dados.assinaturasConfig || [];
@@ -163,6 +164,13 @@
     return { ok: true, passadas: criadas };
   }
 
+  const ANO4 = 'Confira a data: o ano tem quatro números, como 2026.';
+  // v1.21 · o mês em que um preço novo começa a valer: este, se a cobrança dele ainda não saiu; senão o que vem (ou a 1ª vigência)
+  function mesDoPreco(dados, nome, hoje) {
+    const mesAtual = hoje.slice(0, 7), p = primeiraVigencia(dados, nome); if (p > mesAtual) return p;
+    const jaCobrou = dados.gastos.some((g) => ehAss(g) && mesmaAss(g.desc, nome) && String(g.data || '').slice(0, 7) === mesAtual && g.data <= hoje);
+    return jaCobrou ? somaMes(mesAtual, 1) : mesAtual;
+  }
   // Editar (nome, valor, dia). Valor novo vale a partir da próxima cobrança: o mês atual se a deste mês ainda não saiu, senão o
   // mês que vem (ou da 1ª vigência, se ainda não começou)
   function editarAssinatura(dados, nomeAtual, { nome, valor, dia }, hoje) {
@@ -174,13 +182,12 @@
     }
     if (dia !== undefined && dia !== null && dia !== '') (dados.assinaturas || []).forEach((c) => { if (mesmaAss(c.nome, nomeValor)) c.dia = diaCobranca(dia); });
     if (valor !== undefined && valor !== null && isFinite(valor)) {
-      const mesAtual = hoje.slice(0, 7), atual = valorAssinatura(dados, nomeValor, mesAtual);
-      if (Math.abs(valor - atual) > 0.001) {
-        let mes = mesAtual; const p = primeiraVigencia(dados, nomeValor); if (p > mes) mes = p;
-        // v1.13 · a cobrança deste mês já saiu (dia de hoje ou antes): ela foi no preço antigo, então o novo vale do mês que vem.
-        // Se a deste mês veio no preço novo, é só editar esse lançamento no Extrato.
-        const jaCobrou = mes === mesAtual && dados.gastos.some((g) => ehAss(g) && mesmaAss(g.desc, nomeValor) && String(g.data || '').slice(0, 7) === mesAtual && g.data <= hoje);
-        if (jaCobrou) mes = somaMes(mesAtual, 1);
+      // v1.13 · a cobrança deste mês já saiu (dia de hoje ou antes): ela foi no preço antigo, então o novo vale do mês que vem.
+      // Se a deste mês veio no preço novo, é só editar esse lançamento no Extrato.
+      // v1.21 · compara com o preço do mês em que a mudança vale: antes era com o deste mês, e um preço digitado errado para o
+      // mês que vem não voltava (o certo era igual ao deste mês, então "não mudou nada")
+      const mes = mesDoPreco(dados, nomeValor, hoje);
+      if (Math.abs(valor - valorAssinatura(dados, nomeValor, mes)) > 0.001) {
         const l = (dados.assinaturasConfig || []).find((x) => mesmaAss(x.nome, nomeValor) && x.vig === mes);
         if (l) l.valor = valor; else dados.assinaturasConfig.push({ nome: nomeValor, valor, vig: mes });
       }
@@ -207,7 +214,7 @@
       if (porMes.get(km) === 2) out.dup.push(n + ' em ' + g.data.slice(5, 7) + '/' + g.data.slice(0, 4));
       if (!cad.has(k)) orf.set(n, (orf.get(n) || 0) + 1);
     });
-    orf.forEach((q, n) => out.orf.push(n + ': ' + q + ' lançamento(s)'));
+    orf.forEach((q, n) => out.orf.push(n + ': ' + q + (q === 1 ? ' lançamento' : ' lançamentos')));
     return out;
   }
   const COBRANCAS_ANO = { Mensal: 12, Trimestral: 4, Semestral: 2, Anual: 1 };
@@ -259,7 +266,7 @@
   }
   // Reativa: dia e início do ciclo vêm da data da próxima cobrança; valor novo vale desde esse mês
   function reativarAssinatura(dados, nome, primeira, valor) {
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(primeira || '')) return { ok: false, erro: 'Informe a data da próxima cobrança.' };
+    if (!dataValida(primeira)) return { ok: false, erro: primeira ? ANO4 : 'Informe a data da próxima cobrança.' };
     const mesIni = primeira.slice(0, 7), ant = valorAssinatura(dados, nome, mesIni);
     (dados.assinaturas || []).forEach((c) => { if (mesmaAss(c.nome, nome)) { c.ativa = true; c.dia = +primeira.slice(8); c.inicio = mesIni; } });
     if (valor !== undefined && valor !== null && isFinite(valor) && Math.abs(valor - ant) > 0.001) {
@@ -508,7 +515,7 @@
 
   const api = {
     atualizar, log, TIPOS, INTERVALO,
-    chaveAss, mesmaAss, gerarAssinaturas, valorAssinatura, listarAssinaturas, inativasPendentes, apagarIndices, renomearAssinatura,
+    chaveAss, mesmaAss, gerarAssinaturas, valorAssinatura, mesDoPreco, listarAssinaturas, inativasPendentes, apagarIndices, renomearAssinatura,
     novaAssinatura, editarAssinatura, desativarAssinatura, reativarAssinatura, proximaCobrancaPrevista, proximaCobranca,
     lista, conferirAssinaturas, visaoMes, valorMes, dataNoMesItem, realizadoMeses, compromissoMes, sincronizarPlanejados, provisoesVencidas, provisaoResolver, provisaoPrazo,
     dicaSemResposta, salvarItem, removerItem, definirMes, tagReal,

@@ -10,6 +10,7 @@
   const fmtQtd = (x) => nfQ.format(q8(x));
   const eqi = (a, b) => String(a || '').trim().toLowerCase() === String(b || '').trim().toLowerCase();
 
+  const Mt = () => (typeof module !== 'undefined' && module.exports ? require('./engine.js') : root.Motor);
   // nome do aporte: "Aporte aaaa-mm-dd", e "Aporte aaaa-mm-dd (2)" para o segundo do mesmo dia (v1.15)
   const RX_AP = /^Aporte \d{4}-\d{2}-\d{2}( \(\d+\))?$/;
   const ordemAp = (a, b) => { const n = (x) => { const m = / \((\d+)\)$/.exec(x); return m ? +m[1] : 1; }; const da = a.slice(7, 17), db = b.slice(7, 17); return da < db ? -1 : da > db ? 1 : n(a) - n(b); };
@@ -283,9 +284,10 @@
     const o = { br: item(nBR, tr('br')), cripto: item(nCr, tr('cripto')), exterior: item(nEx, rem) };
     o.total = r2(nBR + nCr + nEx); o.feito = r2(o.br.feito + o.cripto.feito + o.exterior.feito); return o;
   }
-  function registrarTransferencia(dados, valor, data, corretora) {
+  function registrarTransferencia(dados, valor, data, corretora, hoje) {
     if (!(valor > 0)) return 'Valor inválido.';
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(data || '')) return 'Data inválida.';
+    if (!Mt().dataValida(data)) return 'Confira a data: o ano tem quatro números, como 2026.';   // v1.21 · 0026 passava
+    if (hoje && data > hoje) return 'A transferência não pode ser depois de hoje.';
     // v1.10 · sem aporte em andamento, vai para o último aporte com compras (ex.: o que faltou porque a cotação subiu)
     const P = dados.carteiraPlano, nomes = [...new Set((dados.carteiraCompras || []).map((c) => c.aporte).filter((n) => RX_AP.test(n || '')))].sort(ordemAp);
     const k = P ? P.nome : nomes[nomes.length - 1]; if (!k) return 'Nenhum aporte para ligar a transferência.';

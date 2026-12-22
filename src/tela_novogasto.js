@@ -39,7 +39,7 @@
     // v0.53 · a caixinha volta para a lista do Tipo ("Da caixinha: X"); por baixo grava À vista + g.cx (modelo da v0.42)
     const tipo = () => { const v = el('tipo').value; return v.startsWith(X.PREF_CX) ? T.VISTA : v; };
     const cxDoTipo = () => { const v = el('tipo').value; return v.startsWith(X.PREF_CX) ? v.slice(X.PREF_CX.length).trim() : ''; };
-    const status = (txt, classe) => { const s = q('#ngStatus'); s.textContent = txt; s.className = 'ng-status ' + (classe || ''); };
+    const status = (txt, classe) => { const s = q('#ngStatus'); if (!s) return; s.textContent = txt; s.className = 'ng-status ' + (classe || ''); };
 
     function pintar() {
       const inv = st.prec === 'Inv';
@@ -125,7 +125,7 @@
       q('#ngSug').innerHTML = lista.map((x, i) => `<button type="button" data-sug="${i}">${esc(x)}</button>`).join('');
       q('#ngSug').hidden = !lista.length; idx = 0; marcar();
     }
-    function fecharSugestoes() { lista = []; q('#ngSug').hidden = true; }
+    function fecharSugestoes() { lista = []; const s = q('#ngSug'); if (s) s.hidden = true; }   // v1.21 · 200 ms depois de sair do campo a janela já pode ter fechado (dava erro)
     function aplicar(desc) {
       el('desc').value = desc;
       const h = H.hist.get(desc.toLowerCase()), t = tipo();
@@ -202,10 +202,13 @@
       return root.Pergunta.escolher({ titulo: tit, texto: txt2, botoes: bt, fechar: false }).then((v) => !!v);
     }
     function depois(r) {
+      const aberta = f.isConnected !== false;   // v1.21 · a janela pode ter fechado com a pergunta aberta: o gasto vale, só não há formulário para limpar
+      if (!aberta && (r.erro || r.cancelado)) return;
       if (r.erro) { status(r.erro, 'ruim'); if (r.campo) el(r.campo).focus(); return; }
       if (r.cancelado) { status('Cancelado: nada foi gravado.', 'suave'); return; }
       if (C.preencher && C.preencher.depois) { C.preencher.depois(); C.preencher = null; }   // v1.18 · ex.: o desejo só vira comprado aqui
       C.mudou();
+      if (!aberta) return;
       // limpa para o próximo; data e forma ficam
       ['desc', 'valor', 'obs', 'quem', 'parte', 'pagouEm', 'saiuCx'].forEach((n) => { el(n).value = ''; });
       el('restoDevolvem').checked = false; el('tipo').selectedIndex = 0; st.cx = ''; reembSel = null;

@@ -4,7 +4,7 @@
   const Vi = () => (typeof module !== 'undefined' && module.exports ? require('./virada.js') : root.Virada);
   const nf0 = new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 0 }), nf1 = new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 1 });
   const rs = (v) => 'R$ ' + nf0.format(v);
-  const ler = (s) => root.Motor.lerValor(String(s === undefined || s === null ? '' : s));
+  const ler = (s) => (typeof s === 'number' ? s : root.Motor.lerValor(String(s === undefined || s === null ? '' : s)));   // v1.21 · número fica como está (12.125 virava 12125)
   const st = { mes: '', carregado: '', ess: '', esc: '', sob: '', msg: '', d1: '', d2: '', opc: '', meta: '' };
   const NOMES = ['', 'Investir', 'Caixinhas', 'Fixos', 'Essencial', 'Escolha', 'Sobra planejada'];
   function inicia(C) {
@@ -36,7 +36,7 @@
     if (st.msg) h += `<div class="pq-msg">${esc(st.msg)}</div>`;
     if (!p) return h + '<p>Sem renda neste mês: lance o salário para montar o orçamento.</p></div>';
     const ed = est === 'rascunho' || est === 'ajustavel';
-    const inp = (k) => `<span class="pq-in"><input inputmode="decimal" data-moeda="nao" data-plin="${k}" value="${esc(nf1.format(+st[k] || 0).replace('.', ''))}"${ed ? '' : ' disabled'} aria-label="Percentual"><i>%</i></span>`;
+    const inp = (k) => `<span class="pq-in"><input inputmode="decimal" data-moeda="nao" data-plin="${k}" value="${esc(nf1.format(ler(st[k]) || 0).replace('.', ''))}"${ed ? '' : ' disabled'} aria-label="Percentual"><i>%</i></span>`;
     const totPct = p.pct.slice(1).reduce((a, b) => a + b, 0), totRs = p.rs.slice(1).reduce((a, b) => a + b, 0);
     const barra = [1, 2, 3, 4, 5, 6].map((i) => (p.pct[i] > 0.05 ? `<i style="flex:${p.pct[i]};background:${COR[i]}" data-tip="${NOMES[i]} ${nf1.format(p.pct[i])}%"></i>` : '')).join('');
     const linhas = [1, 2, 3, 4, 5, 6].map((i) => {

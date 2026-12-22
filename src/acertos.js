@@ -4,6 +4,7 @@
   const RECEBER = 'Me devem', PAGAR = 'Eu devo', ABERTO = 'Aberto', PAGO = 'Pago', PERDOADO = 'Perdoado';
   const r2 = (v) => Math.round((v + Number.EPSILON) * 100) / 100;
   const br = (iso) => (iso ? iso.slice(8, 10) + '/' + iso.slice(5, 7) + '/' + iso.slice(2, 4) : '');
+  const Mt = () => (typeof module !== 'undefined' && module.exports ? require('./engine.js') : root.Motor);
   const lista = (d) => (d.acertos = d.acertos || []);
   const falta = (a) => Math.max(0, r2((a.valor || 0) - (a.acertado || 0)));
   function aberto(d, tipo) { let v = 0, q = 0; lista(d).forEach((a) => { if (a.tipo === tipo && a.situacao === ABERTO && falta(a) > 0.004) { v += falta(a); q++; } }); return { valor: r2(v), qtd: q }; }
@@ -73,7 +74,7 @@
     if (!(valor > 0)) return 'Valor precisa ser maior que zero.';
     if (!pessoa) return 'Falta o nome da pessoa.';
     if (!desc) return 'Falta a descrição.';
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(x.data || '')) return 'Data: dd/mm/aaaa.';
+    if (!Mt().dataValida(x.data)) return 'Confira a data: o ano tem quatro números, como 2026.';   // v1.21 · 0026 passava
     if (valor < (a.acertado || 0) - 0.004) return 'Já foram acertados R$ ' + (a.acertado || 0).toFixed(2).replace('.', ',') + ': o valor não pode ser menor.';
     if (tipo !== a.tipo && (a.acertado || 0) > 0.004) return 'Já tem pagamento registrado: o tipo (Me devem / Eu devo) não pode mudar.';
     const m = [], f = (v) => 'R$ ' + v.toFixed(2).replace('.', ',');

@@ -34,6 +34,11 @@
     const nErros = itens.filter((x) => x.tipo === 'erro').length;
     return { itens, nErros, nRep, nProv, semGrupo: sg.length, semPrec: sp.length, semAc: ac.length, total: nErros + nRep + nProv + sg.length + sp.length + ac.length };
   }
+  // v1.21 · os meses (este e o passado) que têm consumo sem Precisava?, para o Resolver abrir a lista certa
+  function mesesSemPrec(res, hoje) {
+    const mesA = hoje.slice(0, 7), mesP = somaMes(mesA, -1);
+    return [...new Set(res.base.g.filter((b) => b.ok && (b.mes === mesA || b.mes === mesP) && b.status !== 2 && (b.tipo === 'Consumo' || b.tipo === 'Assinatura') && b.natureza === 'Pendente').map((b) => b.mes))].sort();
+  }
   // números do Início (ModuloResumo)
   function resumo(dados, res, hoje) {
     const out = {}, mesA = hoje.slice(0, 7), mesP = somaMes(mesA, -1), B = res.base.g;
@@ -46,6 +51,6 @@
     const pm = (res.painel || []).find((x) => x.mes === mesA); if (pm) out.livre = { txt: 'R$ ' + Math.round(pm.sobra).toLocaleString('pt-BR'), alerta: pm.sobra < 0 };
     return out;
   }
-  const api = { conferir, resumo };
+  const api = { conferir, resumo, mesesSemPrec };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Pendencias = api;
 })(typeof window !== 'undefined' ? window : globalThis);

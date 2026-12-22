@@ -6,6 +6,7 @@
   'use strict';
   const r2 = (x) => (x < 0 ? -1 : 1) * Math.round(Math.abs(x) * 100 + 1e-9) / 100;
   const mesDe = (iso) => String(iso || '').slice(0, 7);
+  const Mt = () => (typeof module !== 'undefined' && module.exports ? require('./engine.js') : root.Motor);
   const ehData = (s) => /^\d{4}-\d{2}-\d{2}$/.test(s || '');
   const depoisDoMes = (data, ref) => ehData(data) && mesDe(data) > mesDe(ref);
 
@@ -59,7 +60,7 @@
       .sort((a, b) => numeroParcela(dados.gastos[a].desc) - numeroParcela(dados.gastos[b].desc));
   }
   function planoAntecipar(dados, ids, dataPag, qtd) {
-    if (!ehData(dataPag)) return { erro: 'Data inválida.' };
+    if (!Mt().dataValida(dataPag)) return { erro: 'Confira a data: o ano tem quatro números, como 2026.' };   // v1.21 · 0026 passava
     const pend = pendentesAntecipar(dados, ids, dataPag);
     if (!pend.length) return { erro: 'Não há parcelas depois de ' + dataPag.slice(5, 7) + '/' + dataPag.slice(0, 4) + '.', pend };
     qtd = Math.trunc(+qtd);

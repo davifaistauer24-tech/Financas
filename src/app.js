@@ -2389,7 +2389,7 @@
     const novo = idx === null, d = $('#dlg'); d.className = '';
     const c = novo ? { nome: '', frequencia: 'Mensal', ativa: true, dia: +E.hoje.slice(8) } : E.dados.assinaturas[idx];
     if (!novo && !c) return;
-    const valor = novo ? '' : Auto.valorAssinatura(E.dados, c.nome, E.hoje.slice(0, 7));
+    const valor = novo ? '' : Auto.valorAssinatura(E.dados, c.nome, c.ativa ? Auto.mesDoPreco(E.dados, c.nome, E.hoje) : E.hoje.slice(0, 7));   // v1.21 · o preço que vale na próxima cobrança, que é o que se edita aqui
     const reativar = !novo && !c.ativa;
     const prev = reativar ? Auto.proximaCobrancaPrevista(E.dados, c.nome) : '';
     const sug = reativar ? (prev >= E.hoje ? prev : E.hoje) : E.hoje;

@@ -3112,7 +3112,7 @@ header.topo { margin-inline: -16px; padding-inline: 16px; }
 <dialog id="dlg"></dialog>
 <script>
 window.addEventListener('DOMContentLoaded', function () {
-window.VERSAO_APP = 'v1.18 · 22/12 09:16';
+window.VERSAO_APP = 'v1.21-busca7 · 22/12 20:13';
 // Ferramentas comuns dos gráficos do app: curva suave, linha vertical que segue o mouse/dedo com os valores,
 // dica flutuante (data-tip) e animações de entrada. Sem dependência do resto do app.
 (function (root) {
@@ -6077,10 +6077,22 @@ window.VERSAO_APP = 'v1.18 · 22/12 09:16';
     const lp = res.painel.find((x) => x.mes === mes);
     if (!lp) return null;
     let consumoLanc = 0, futuro = 0, assin = 0, rendaF = 0, ganhosF = 0;
+    // v1.21 · investimento e caixinha: o que vale é o dia em que o dinheiro saiu. Agendado para depois de hoje ainda está na conta;
+    // depósito de um mês que vem já transferido ("transferido em") não está mais
+    let agendado = 0, adiantado = 0;
+    const deSaldo = new Set((dados.caixinhas || []).filter((c) => c.ativa && tipoCx(c.tipo) === 'Saldo').map((c) => chaveTxt(c.nome)));
+    res.base.g.forEach((b) => {
+      if (!b.ok || b.virtual || b.tipo === 'Consumo' || b.tipo === 'Assinatura') return;
+      const saiu = dataTransferida(b.obs) || b.data;
+      if (b.mes === mes && saiu > hoje) agendado += b.valor;
+      else if (b.mes > mes && saiu <= hoje && !deSaldo.has(prefixoCaixinha(b.desc))) adiantado += b.valor;   // a de Saldo já sai em "Saldo (fora da conta)"
+    });
     res.base.g.forEach((b) => {
       if (!b.ok || b.mes !== mes) return;
       if (b.tipo === 'Consumo' && !b.pagoCx) consumoLanc += b.valor;
-      if (b.data > hoje && !b.parcela && (b.forma === 'PIX' || b.forma === 'Dinheiro' || b.forma.slice(0, 6) === 'Cartão' || /^d[ée]bito\b/i.test(b.forma))) futuro += b.valor;
+      // v1.21 · todo consumo com data depois de hoje ainda não saiu da conta (também o parcelado no PIX e o sem forma). Fica de fora
+      // o pago com caixinha, que não mexe no livre, e a parcela do cartão, que já está na fatura do mês
+      if (b.data > hoje && b.tipo === 'Consumo' && !b.pagoCx && !(b.parcela && /^cart[ãa]o/i.test(b.forma))) futuro += b.valor;
       if (b.forma === 'Assinatura' && b.data > hoje) assin += b.valor;
     });
     res.base.r.forEach((x) => { if (x.ok && x.mes === mes && x.data > hoje && x.valor > 0) rendaF += x.valor; });
@@ -6094,10 +6106,15 @@ window.VERSAO_APP = 'v1.18 · 22/12 09:16';
     const plano = res.plano[mes] || { inv: 0, cx: 0 };
     const g = guardadoComoCaixinhas(dados, res) || guardadoSaldo(dados, hoje);
     const fatura = lp.faturaEsperada;
+    // v1.21 · fatura de um mês que já fechou e ainda não foi paga: o dinheiro segue na conta. Antes a virada do mês tirava esse valor
+    // antes do pagamento. Só vale a partir do 1º mês com pagamento marcado em Cartões: antes dele não dá para saber o que foi pago
+    const comPago = res.painel.filter((x) => x.pago !== null).map((x) => x.mes).sort()[0] || '';
+    const faturaAnt = comPago ? r2(res.painel.reduce((t, x) => t + (x.mes >= comPago && x.mes < mes ? x.faturaEsperada : 0), 0)) : 0;
     const partes = [
       ['Saldo (fora da conta)', -(g.semRend !== undefined ? g.semRend : g.total)], ['PIX/compras futuras', futuro], ['assinaturas a cobrar', assin],
-      [fatura < 0 ? 'fatura paga adiantada' : 'fatura até hoje', fatura], ['investir não aportado', plano.inv],
-      ['caixinhas não aportadas', plano.cx], ['você deve', devo], ['renda a entrar', -rendaF],
+      [fatura < 0 ? 'fatura paga adiantada' : 'fatura até hoje', fatura],
+      [faturaAnt < 0 ? 'pago a mais em faturas anteriores' : 'faturas anteriores não pagas', faturaAnt], ['investir não aportado', plano.inv],
+      ['caixinhas não aportadas', plano.cx], ['investimentos e caixinhas com data futura', agendado], ['depósitos adiantados', -adiantado], ['você deve', devo], ['renda a entrar', -rendaF],
       ['outras entradas', -ganhosF], ['foi p/ o próximo mês', -transb],
     ];
     const conta = lp.sobra + partes.reduce((s, p) => s + p[1], 0);
@@ -6209,6 +6226,7 @@ window.VERSAO_APP = 'v1.18 · 22/12 09:16';
   'use strict';
   const r2 = (x) => (x < 0 ? -1 : 1) * Math.round(Math.abs(x) * 100 + 1e-9) / 100;
   const mesDe = (iso) => String(iso || '').slice(0, 7);
+  const Mt = () => (typeof module !== 'undefined' && module.exports ? require('./engine.js') : root.Motor);
   const ehData = (s) => /^\d{4}-\d{2}-\d{2}$/.test(s || '');
   const depoisDoMes = (data, ref) => ehData(data) && mesDe(data) > mesDe(ref);
 
@@ -6262,7 +6280,7 @@ window.VERSAO_APP = 'v1.18 · 22/12 09:16';
       .sort((a, b) => numeroParcela(dados.gastos[a].desc) - numeroParcela(dados.gastos[b].desc));
   }
   function planoAntecipar(dados, ids, dataPag, qtd) {
-    if (!ehData(dataPag)) return { erro: 'Data inválida.' };
+    if (!Mt().dataValida(dataPag)) return { erro: 'Confira a data: o ano tem quatro números, como 2026.' };   // v1.21 · 0026 passava
     const pend = pendentesAntecipar(dados, ids, dataPag);
     if (!pend.length) return { erro: 'Não há parcelas depois de ' + dataPag.slice(5, 7) + '/' + dataPag.slice(0, 4) + '.', pend };
     qtd = Math.trunc(+qtd);
@@ -6942,6 +6960,7 @@ window.VERSAO_APP = 'v1.18 · 22/12 09:16';
     if (!melhor) l.forEach((x) => { if (!melhor || x.vig < melhor.vig) melhor = x; });
     return melhor ? numero(melhor.valor) : 0;
   }
+  const dataValida = (s) => M().dataValida(s);
   const primeiraVigencia = (dados, nome) => (dados.assinaturasConfig || []).filter((x) => mesmaAss(x.nome, nome)).reduce((m, x) => (m === '' || x.vig < m ? x.vig : m), '');
 
   // Lista para a tela: uma linha por nome (a primeira do cadastro)
@@ -6994,7 +7013,7 @@ window.VERSAO_APP = 'v1.18 · 22/12 09:16';
     if (!nome) return { ok: false, erro: 'Informe o nome.' };
     if (!INTERVALO[freq]) return { ok: false, erro: 'Frequência inválida.' };
     if (!(valor >= 0) || !isFinite(valor)) return { ok: false, erro: 'Valor inválido.' };
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(primeira || '')) return { ok: false, erro: 'Informe a data da 1ª cobrança.' };
+    if (!dataValida(primeira)) return { ok: false, erro: primeira ? ANO4 : 'Informe a data da 1ª cobrança.' };   // v1.21 · ano com dois números (0026) criava centenas de cobranças
     const ja = (dados.assinaturas || []).find((c) => mesmaAss(c.nome, nome));
     if (ja) return { ok: false, erro: ja.ativa ? 'Já existe uma assinatura ativa com esse nome.' : 'Essa assinatura existiu antes e foi desativada: use Reativar.' };
     dados.assinaturas = dados.assinaturas || []; dados.assinaturasConfig = dados.assinaturasConfig || [];
@@ -7013,6 +7032,13 @@ window.VERSAO_APP = 'v1.18 · 22/12 09:16';
     return { ok: true, passadas: criadas };
   }
 
+  const ANO4 = 'Confira a data: o ano tem quatro números, como 2026.';
+  // v1.21 · o mês em que um preço novo começa a valer: este, se a cobrança dele ainda não saiu; senão o que vem (ou a 1ª vigência)
+  function mesDoPreco(dados, nome, hoje) {
+    const mesAtual = hoje.slice(0, 7), p = primeiraVigencia(dados, nome); if (p > mesAtual) return p;
+    const jaCobrou = dados.gastos.some((g) => ehAss(g) && mesmaAss(g.desc, nome) && String(g.data || '').slice(0, 7) === mesAtual && g.data <= hoje);
+    return jaCobrou ? somaMes(mesAtual, 1) : mesAtual;
+  }
   // Editar (nome, valor, dia). Valor novo vale a partir da próxima cobrança: o mês atual se a deste mês ainda não saiu, senão o
   // mês que vem (ou da 1ª vigência, se ainda não começou)
   function editarAssinatura(dados, nomeAtual, { nome, valor, dia }, hoje) {
@@ -7024,13 +7050,12 @@ window.VERSAO_APP = 'v1.18 · 22/12 09:16';
     }
     if (dia !== undefined && dia !== null && dia !== '') (dados.assinaturas || []).forEach((c) => { if (mesmaAss(c.nome, nomeValor)) c.dia = diaCobranca(dia); });
     if (valor !== undefined && valor !== null && isFinite(valor)) {
-      const mesAtual = hoje.slice(0, 7), atual = valorAssinatura(dados, nomeValor, mesAtual);
-      if (Math.abs(valor - atual) > 0.001) {
-        let mes = mesAtual; const p = primeiraVigencia(dados, nomeValor); if (p > mes) mes = p;
-        // v1.13 · a cobrança deste mês já saiu (dia de hoje ou antes): ela foi no preço antigo, então o novo vale do mês que vem.
-        // Se a deste mês veio no preço novo, é só editar esse lançamento no Extrato.
-        const jaCobrou = mes === mesAtual && dados.gastos.some((g) => ehAss(g) && mesmaAss(g.desc, nomeValor) && String(g.data || '').slice(0, 7) === mesAtual && g.data <= hoje);
-        if (jaCobrou) mes = somaMes(mesAtual, 1);
+      // v1.13 · a cobrança deste mês já saiu (dia de hoje ou antes): ela foi no preço antigo, então o novo vale do mês que vem.
+      // Se a deste mês veio no preço novo, é só editar esse lançamento no Extrato.
+      // v1.21 · compara com o preço do mês em que a mudança vale: antes era com o deste mês, e um preço digitado errado para o
+      // mês que vem não voltava (o certo era igual ao deste mês, então "não mudou nada")
+      const mes = mesDoPreco(dados, nomeValor, hoje);
+      if (Math.abs(valor - valorAssinatura(dados, nomeValor, mes)) > 0.001) {
         const l = (dados.assinaturasConfig || []).find((x) => mesmaAss(x.nome, nomeValor) && x.vig === mes);
         if (l) l.valor = valor; else dados.assinaturasConfig.push({ nome: nomeValor, valor, vig: mes });
       }
@@ -7057,7 +7082,7 @@ window.VERSAO_APP = 'v1.18 · 22/12 09:16';
       if (porMes.get(km) === 2) out.dup.push(n + ' em ' + g.data.slice(5, 7) + '/' + g.data.slice(0, 4));
       if (!cad.has(k)) orf.set(n, (orf.get(n) || 0) + 1);
     });
-    orf.forEach((q, n) => out.orf.push(n + ': ' + q + ' lançamento(s)'));
+    orf.forEach((q, n) => out.orf.push(n + ': ' + q + (q === 1 ? ' lançamento' : ' lançamentos')));
     return out;
   }
   const COBRANCAS_ANO = { Mensal: 12, Trimestral: 4, Semestral: 2, Anual: 1 };
@@ -7109,7 +7134,7 @@ window.VERSAO_APP = 'v1.18 · 22/12 09:16';
   }
   // Reativa: dia e início do ciclo vêm da data da próxima cobrança; valor novo vale desde esse mês
   function reativarAssinatura(dados, nome, primeira, valor) {
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(primeira || '')) return { ok: false, erro: 'Informe a data da próxima cobrança.' };
+    if (!dataValida(primeira)) return { ok: false, erro: primeira ? ANO4 : 'Informe a data da próxima cobrança.' };
     const mesIni = primeira.slice(0, 7), ant = valorAssinatura(dados, nome, mesIni);
     (dados.assinaturas || []).forEach((c) => { if (mesmaAss(c.nome, nome)) { c.ativa = true; c.dia = +primeira.slice(8); c.inicio = mesIni; } });
     if (valor !== undefined && valor !== null && isFinite(valor) && Math.abs(valor - ant) > 0.001) {
@@ -7358,7 +7383,7 @@ window.VERSAO_APP = 'v1.18 · 22/12 09:16';
 
   const api = {
     atualizar, log, TIPOS, INTERVALO,
-    chaveAss, mesmaAss, gerarAssinaturas, valorAssinatura, listarAssinaturas, inativasPendentes, apagarIndices, renomearAssinatura,
+    chaveAss, mesmaAss, gerarAssinaturas, valorAssinatura, mesDoPreco, listarAssinaturas, inativasPendentes, apagarIndices, renomearAssinatura,
     novaAssinatura, editarAssinatura, desativarAssinatura, reativarAssinatura, proximaCobrancaPrevista, proximaCobranca,
     lista, conferirAssinaturas, visaoMes, valorMes, dataNoMesItem, realizadoMeses, compromissoMes, sincronizarPlanejados, provisoesVencidas, provisaoResolver, provisaoPrazo,
     dicaSemResposta, salvarItem, removerItem, definirMes, tagReal,
@@ -13166,7 +13191,7 @@ function mexe(el, n) { if (calmo() || !el || !el.animate) return; el.animate(MEX
     let voceTxt = 'você · R$ ' + mil(C.pat);                                          // AM8
     if (voce !== null && anosTopo !== null) {
       const prox = (Math.floor(C.pat / passo) + 1) * passo, a = nper(tx, A, 0, prox) / 12 - voce;
-      if (isFinite(a) && prox <= topo) voceTxt += '\nfaltam R$ ' + mil(prox - C.pat) + ' · ' + (a < 1 ? Math.round(a * 12) + ' meses' : dec(a, 1) + ' anos');
+      if (isFinite(a) && prox <= topo) voceTxt += '\nfaltam R$ ' + mil(prox - C.pat) + ' · ' + (a < 1 ? Math.round(a * 12) + (Math.round(a * 12) === 1 ? ' mês' : ' meses') : dec(a, 1) + ' anos');
     }
     const curva = [];
     if (anosTopo !== null) for (let i = 0; i <= 60; i++) { const t = i / 60 * anosTopo; const v = (tx === 0 ? A * 12 * t : A * (Math.pow(1 + tx, 12 * t) - 1) / tx); curva.push({ anos: t, y: v / topo }); }
@@ -13678,7 +13703,7 @@ function mexe(el, n) { if (calmo() || !el || !el.animate) return; el.animate(MEX
     if (k === 'extra') { const x = v.trim() === '' ? 0 : ler(v); if (!isFinite(x) || x < 0) { C.render(); return true; } Sa.definir(D, 'extra', x); }
     else if (k === 'mesesMeta') { const x = ler(v); if (!(x >= 1 && x <= 60)) { C.render(); return true; } Sa.definir(D, 'mesesMeta', x); }
     else if (k === 'pctCdi') { const x = ler(v); if (!(x > 0 && x <= 300)) { C.render(); return true; } Sa.definir(D, 'pctCdi', x); }
-    else if (k === 'baseData') { if (v && !/^\d{4}-\d{2}-\d{2}$/.test(v)) { C.render(); return true; } Sa.definir(D, 'baseData', v || ''); }
+    else if (k === 'baseData') { if (v && !root.Motor.dataValida(v)) { C.render(); return true; } Sa.definir(D, 'baseData', v || ''); }
     else if (k === 'baseValor') { const x = v.trim() === '' ? 0 : ler(v); if (!isFinite(x) || x < 0) { C.render(); return true; } Sa.definir(D, 'baseValor', x); }
     else if (k === 'carteiraHoje') { const x = ler(v); if (!isFinite(x) || x < 0) { C.render(); return true; } Sa.definirCarteira(D, x, C.E.hoje); }
     else return false;
@@ -14962,7 +14987,7 @@ function mexe(el, n) { if (calmo() || !el || !el.animate) return; el.animate(MEX
       <div class="ca-ac"><button class="btn pri" data-an="cart:novo">Adicionar</button><button class="btn" data-an="cart:zerados">${est.semZerados ? 'Mostrar zerados' : 'Esconder zerados'}</button></div>${comprasH}</section>`;
     // topo: patrimônio e composição
     const maior = K.classes.filter((c) => c.meta > 0).sort((x, y) => Math.abs(y.dif) - Math.abs(x.dif))[0];
-    h += `<section class="lb-hero ca-hero"><div class="lb-nums"><div class="lb-em"><small>Patrimônio</small><b>${brl(K.total)}</b><span>${K.nAtivos} ativos em ${K.classes.length} classes · ${cq ? 'cotações de ' + new Date(cq).toLocaleDateString('pt-BR') : 'cotações ainda não buscadas'}</span></div>
+    h += `<section class="lb-hero ca-hero"><div class="lb-nums"><div class="lb-em"><small>Patrimônio</small><b>${brl(K.total)}</b><span>${K.nAtivos} ${K.nAtivos === 1 ? 'ativo' : 'ativos'} em ${K.classes.length} ${K.classes.length === 1 ? 'classe' : 'classes'} · ${cq ? 'cotações de ' + new Date(cq).toLocaleDateString('pt-BR') : 'cotações ainda não buscadas'}</span></div>
       <div class="ca-comp">${cls.filter((c) => c.atual > 0).map((c, i) => `<i style="flex:${c.atual};background:${c.cor};animation-delay:${i * 70}ms" data-tip="${esc(c.classe)} · ${brl(c.atual)} · ${p1(c.pct)}"></i>`).join('')}</div>
       <div class="lb-ms"><div class="sh-m" data-tip="${esc(CA.det || '')}"><small>Retorno (TIR)</small><b class="${CA.alerta ? 'ruim' : ''}">${esc(CA.txt || '—')}</b></div><div class="sh-m"><small>Maior desvio</small><b class="${maior && Math.abs(maior.dif) > 0.03 ? 'ruim' : ''}">${maior ? (maior.dif >= 0 ? '+' : '−') + p1(Math.abs(maior.dif)) + ' ' + esc(maior.classe) : '—'}</b></div></div></div></section>`;
     // v0.97 · divisórias: arraste para desenhar a meta (encaixa de 0,5 em 0,5%) ou digite qualquer valor; a lista diz quanto comprar ou vender
@@ -15028,14 +15053,14 @@ function mexe(el, n) { if (calmo() || !el || !el.animate) return; el.animate(MEX
     let h = `<div class="sl"><div class="sh-top"><h1 class="sl-t">Mapa de calor</h1><button class="sh-gear ${est.calorCfg ? 'on' : ''}" data-an="calor:cfg" aria-label="Configurar">${gear}</button></div>`;
     if (est.calorCfg) h += `<section class="sh-cfg"><div class="sh-ct"><b>Escala de cor</b><button class="sh-x" data-an="calor:cfg" aria-label="Fechar">×</button></div><div class="ex-vis" style="margin-top:8px"><button data-an="calor:esc:hist" class="${est.calorEsc === 'hist' ? 'ativo' : ''}">Histórico</button><button data-an="calor:esc:mes" class="${est.calorEsc === 'mes' ? 'ativo' : ''}">Mês</button></div><p class="sh-nota" style="margin-top:8px">Histórico: o mesmo padrão de cor em todos os meses (dia caro = P95 dos 12 meses). Mês: o maior dia do mês vira a cor mais forte. Vale no Calendário.</p></section>`;
     h += `<section class="lb-hero mh-top"><div class="mh-k"><small>Média por mês</small><b>${G.mediaTotal === null ? '–' : brl(G.mediaTotal)}</b><span>${G.nFechados} ${G.nFechados === 1 ? 'mês fechado' : 'meses fechados'}</span></div>
-      <div class="mh-k" data-tip="Dia da semana que mais pesa no consumo"><small>Dia mais caro</small><b>${esc(G.dow[id].rot)}</b><span>${pct0(G.dow[id].pct)} do gasto</span></div>
-      <div class="mh-k" data-tip="Parte do mês com mais gasto por dia (o bloco do dia 22 ao fim tem 7 a 10 dias)"><small>Fase mais cara</small><b>Dias ${SEM[is]}</b><span>${pct0(G.semana[is].pct)} do gasto</span></div></section>`;
+      <div class="mh-k" data-tip="Dia da semana que mais pesa no consumo"><small>Dia mais caro</small><b>${G.totalFechado > 0 ? esc(G.dow[id].rot) : '–'}</b><span>${G.totalFechado > 0 ? pct0(G.dow[id].pct) + ' do gasto' : 'depois de um mês fechado'}</span></div>
+      <div class="mh-k" data-tip="Parte do mês com mais gasto por dia (o bloco do dia 22 ao fim tem 7 a 10 dias)"><small>Fase mais cara</small><b>${G.totalFechado > 0 ? 'Dias ' + SEM[is] : '–'}</b><span>${G.totalFechado > 0 ? pct0(G.semana[is].pct) + ' do gasto' : 'depois de um mês fechado'}</span></div></section>`;
     const ABAS = [['cal', 'Calendário'], ['meses', 'Meses'], ['pad', 'Padrões']];
     h += `<section class="sh-det"><div class="ex-vis lb-abas">${ABAS.map(([k, t]) => `<button class="${est.calorAba === k ? 'ativo' : ''}" data-an="calor:aba:${k}">${t}</button>`).join('')}</div>`;
     if (est.calorAba === 'cal') {
       const mes = est.calorMes, cal = Mc().calendario(E.res, E.hoje, mes, est.calorEsc);
       h += `<div class="ex-vis lb-abas mh-ms">${ks.map((k) => `<button class="${k === mes ? 'ativo' : ''}" data-an="calor:mes:${k}">${nm(k)}</button>`).join('')}</div>`;
-      h += `<div class="mh-res"><b>${rs2(cal.total)}</b><span class="sh-chip">${cal.diasCom} dias com gasto</span>${cal.maiorDia ? `<span class="sh-chip">maior dia ${cal.maiorDia} · ${brl(cal.maiorV)}</span>` : ''}${cal.totVir > 0 ? `<span class="sh-chip aviso" data-tip="Agendado ou previsto, fora do total">por vir ${brl(cal.totVir)}</span>` : ''}</div><div class="cal7 mh-cal" key="${mes}">${DOW3.map((d) => `<div class="cab">${d.toUpperCase()}</div>`).join('')}${'<div></div>'.repeat(cal.desloc)}`;
+      h += `<div class="mh-res"><b>${rs2(cal.total)}</b><span class="sh-chip">${cal.diasCom} ${cal.diasCom === 1 ? 'dia' : 'dias'} com gasto</span>${cal.maiorDia ? `<span class="sh-chip">maior dia ${cal.maiorDia} · ${brl(cal.maiorV)}</span>` : ''}${cal.totVir > 0 ? `<span class="sh-chip aviso" data-tip="Agendado ou previsto, fora do total">por vir ${brl(cal.totVir)}</span>` : ''}</div><div class="cal7 mh-cal" key="${mes}">${DOW3.map((d) => `<div class="cab">${d.toUpperCase()}</div>`).join('')}${'<div></div>'.repeat(cal.desloc)}`;
       cal.dias.forEach((x) => {
         const cls = (x.hoje ? ' hoje' : '') + (x.vir > 0 && x.v === 0 ? (x.venc ? ' venc' : ' vir') : '') + (est.calorSel === x.k ? ' sel' : '');
         h += `<div class="dia${cls}" data-an="calor:dia:${x.k}" data-tip="${esc(dicaDia(C, x))}" style="--i:${x.d - 1 + cal.desloc};${x.v > 0 ? tinta(x.t) : ''}"><span>${x.d}</span><b>${x.v > 0 ? Math.round(x.v) : x.v < 0 ? '−' + Math.round(-x.v) : x.vir > 0 ? Math.round(x.vir) : ''}</b></div>`;
@@ -15090,7 +15115,7 @@ function mexe(el, n) { if (calmo() || !el || !el.animate) return; el.animate(MEX
     const E = C.E, mes = E.mes, cal = Mc().calendario(E.res, E.hoje, mes, est.calorEsc), esc = C.esc;
     const G = (op && op.grupos) || [], sel = est.calorSel && est.calorSel.slice(0, 7) === mes ? est.calorSel : '';
     let h = `<div class="cl-w"><div class="cl-par"><div class="cl-a"><h2>Gastos por dia · ${C.nomeMes(mes)}</h2><div class="sub">consumo do dia a dia, sem parcelas e assinaturas · contorno = hoje${cal.totVir > 0 ? ' · tracejado = agendado/previsto' : ''}${cal.nVenc > 0 ? ' · vermelho = passou da data' : ''}</div>
-      <div style="display:flex;justify-content:space-between;align-items:flex-end;flex-wrap:wrap;gap:6px;margin:6px 0"><div><b style="font-size:22px">${rs2(cal.total)}</b> <small>em ${cal.diasCom} dias com gasto</small>${cal.totVir > 0 ? '<br><small style="color:var(--aviso)">por vir (agendado/previsto) ' + C.brl(cal.totVir) + '</small>' : ''}</div>
+      <div style="display:flex;justify-content:space-between;align-items:flex-end;flex-wrap:wrap;gap:6px;margin:6px 0"><div><b style="font-size:22px">${rs2(cal.total)}</b> <small>em ${cal.diasCom} ${cal.diasCom === 1 ? 'dia' : 'dias'} com gasto</small>${cal.totVir > 0 ? '<br><small style="color:var(--aviso)">por vir (agendado/previsto) ' + C.brl(cal.totVir) + '</small>' : ''}</div>
       <div class="seg-dir" style="margin:0;padding:0"><button data-an="calor:esc:hist" class="${est.calorEsc === 'hist' ? 'ativo' : ''}">Histórico</button><button data-an="calor:esc:mes" class="${est.calorEsc === 'mes' ? 'ativo' : ''}">Mês</button></div></div>
       <div class="cal7 cal8">${DOW3.map((d) => `<div class="cab">${d.toUpperCase()}</div>`).join('')}<div class="cab sem-cab"><span class="cl-lg">Semana</span><span class="cl-ct">Sem.</span></div>${'<div></div>'.repeat(cal.desloc)}`;
     // 8ª coluna: soma da semana (só os dias deste mês); a semana mais cara do mês fica marcada (v0.65)
@@ -15112,7 +15137,7 @@ function mexe(el, n) { if (calmo() || !el || !el.animate) return; el.animate(MEX
     else if (G.length) {
       const N = 6, tot = G.reduce((s, x) => s + x.valor, 0), mx = G[0].valor || 1, resto = G.slice(N);
       h += `<aside class="cl-b"><div class="cl-bt"><b>Por grupo no mês</b><span class="sub">${rs2(tot)}</span></div><div class="cl-gs">${G.slice(0, N).map((x) => `<div class="cl-g"><span>${esc(x.nome)}</span><b>${rs2(x.valor)}</b><i style="width:${(x.valor / mx * 100).toFixed(1)}%"></i></div>`).join('')}</div>
-        ${resto.length ? `<div class="det">+ ${resto.length} grupos · ${rs2(resto.reduce((s, x) => s + x.valor, 0))}</div>` : ''}<p class="det" style="margin-top:8px">Toque num dia para ver as compras dele. <button class="lk" data-dir="grupos">Ver o gráfico de Grupos</button></p></aside>`;
+        ${resto.length ? `<div class="det">+ ${resto.length} ${resto.length === 1 ? 'grupo' : 'grupos'} · ${rs2(resto.reduce((s, x) => s + x.valor, 0))}</div>` : ''}<p class="det" style="margin-top:8px">Toque num dia para ver as compras dele. <button class="lk" data-dir="grupos">Ver o gráfico de Grupos</button></p></aside>`;
     }
     return h + `</div></div><p class="det" style="margin-top:8px"><a href="#" data-ir="calor">Abrir o Mapa de calor completo</a></p>`;
   }
@@ -15885,7 +15910,7 @@ function mexe(el, n) { if (calmo() || !el || !el.animate) return; el.animate(MEX
     e.grupos.forEach((g, i) => {
       if (e.nTopG && i === e.nTopG) h += '<div class="es-corte"><span>80% do gasto</span></div>';
       const t = g.tendencia, sub = t > 0.5 ? 'sobe' : t < -0.5 ? 'cai' : '';
-      h += `<a href="#" class="es-g ${i < e.nTopG ? 'top' : ''}" style="animation-delay:${Math.min(i, 14) * 30}ms" data-es="exp:${esc(g.grupo)}" data-tip="<b>${esc(g.grupo)}</b><br>${n0(g.total)}/mês · ${p0(g.pct)} (acum. ${p0(g.acum)})<br>${g.vezes} lançamentos${g.sinal ? '<br>' + esc(g.sinal) : ''}"><span class="es-n"><i style="background:${pal(i)}"></i>${esc(g.grupo)}</span><div class="es-b" style="width:${g.total / mx * 100}%"><i class="ess" style="flex:${g.essencial}"></i><i class="esc" style="flex:${g.escolha}"></i><i class="fix" style="flex:${g.fixo}"></i></div><em>${n0(g.total)}</em><u class="${sub}">${sub ? (t > 0 ? '▲' : '▼') + ' ' + n0(Math.abs(t)) : ''}</u></a>`;
+      h += `<a href="#" class="es-g ${i < e.nTopG ? 'top' : ''}" style="animation-delay:${Math.min(i, 14) * 30}ms" data-es="exp:${esc(g.grupo)}" data-tip="<b>${esc(g.grupo)}</b><br>${n0(g.total)}/mês · ${p0(g.pct)} (acum. ${p0(g.acum)})<br>${pl(g.vezes, 'lançamento', 'lançamentos')}${g.sinal ? '<br>' + esc(g.sinal) : ''}"><span class="es-n"><i style="background:${pal(i)}"></i>${esc(g.grupo)}</span><div class="es-b" style="width:${g.total / mx * 100}%"><i class="ess" style="flex:${g.essencial}"></i><i class="esc" style="flex:${g.escolha}"></i><i class="fix" style="flex:${g.fixo}"></i></div><em>${n0(g.total)}</em><u class="${sub}">${sub ? (t > 0 ? '▲' : '▼') + ' ' + n0(Math.abs(t)) : ''}</u></a>`;
     });
     return h + '</div><div class="sh-leg"><span><i style="background:var(--acento)"></i>essencial</span><span><i style="background:var(--aviso)"></i>escolha</span><span><i style="background:color-mix(in srgb, var(--txt) 40%, var(--card))"></i>fixo</span><span>▲ sobe · ▼ cai (R$/mês)</span><span>toque para ver os lançamentos</span></div>';
   }
@@ -15897,14 +15922,14 @@ function mexe(el, n) { if (calmo() || !el || !el.animate) return; el.animate(MEX
     const corte = e.nCorteD ? e.nCorteD / Math.max(1, e.pareto.length - 1) * W : null;
     let h = `<div class="sh-dt"><h2>Maiores descrições</h2><span class="sh-chip" data-tip="Quantas descrições somam 80% do gasto">${e.nCorteD} de ${e.nDesc} = 80%</span></div>
       <svg viewBox="0 0 ${W} ${H}" class="es-curva" preserveAspectRatio="none"><path d="M0,${H - 3} ${pts.map((q) => 'L' + q[0].toFixed(1) + ',' + q[1].toFixed(1)).join(' ')}" fill="none" stroke="var(--acento)" stroke-width="2.4" vector-effect="non-scaling-stroke"/>${corte !== null ? `<line x1="${corte}" x2="${corte}" y1="0" y2="${H}" stroke="var(--aviso)" stroke-dasharray="4 3" vector-effect="non-scaling-stroke"/>` : ''}</svg><div class="es-gl">`;
-    L.forEach((p, i) => { h += `<div class="es-g top" style="animation-delay:${i * 30}ms" data-tip="<b>${esc(p.descricao)}</b><br>${esc(p.grupo)} · ${esc(p.natureza)}<br>${p.vezes} vezes · ticket ${n0(p.ticket)}<br>${p0(p.pct)} (acum. ${p0(p.acum)})"><span class="es-n"><i style="background:${COR_N[p.natureza] || 'var(--sub)'}"></i>${esc(p.descricao)}</span><div class="es-b" style="width:${p.mes / mx * 100}%"><i class="ess" style="flex:1;background:${COR_N[p.natureza] || 'var(--acento)'}"></i></div><em>${n0(p.mes)}</em><u>${p0(p.acum)}</u></div>`; });
+    L.forEach((p, i) => { h += `<div class="es-g top" style="animation-delay:${i * 30}ms" data-tip="<b>${esc(p.descricao)}</b><br>${esc(p.grupo)} · ${esc(p.natureza)}<br>${pl(p.vezes, 'vez', 'vezes')} · ticket ${n0(p.ticket)}<br>${p0(p.pct)} (acum. ${p0(p.acum)})"><span class="es-n"><i style="background:${COR_N[p.natureza] || 'var(--sub)'}"></i>${esc(p.descricao)}</span><div class="es-b" style="width:${p.mes / mx * 100}%"><i class="ess" style="flex:1;background:${COR_N[p.natureza] || 'var(--acento)'}"></i></div><em>${n0(p.mes)}</em><u>${p0(p.acum)}</u></div>`; });
     return h + '</div><p class="sh-nota">R$ por mês · à direita, quanto já somou do total.</p>';
   }
 
   function vNat(C, e) {
     const esc = C.esc, tot = e.naturezas.reduce((a, x) => a + x.mes, 0) || 1, fmx = Math.max(...e.faixas.map((x) => x.total), 1);
     let h = `<div class="sh-dt"><h2>Natureza</h2></div><div class="es-nat">${e.naturezas.map((x, i) => `<div class="es-nc" style="animation-delay:${i * 60}ms" data-tip="${esc(x.dica)}"><i style="background:${COR_N[x.natureza] || pal(i)}"></i><span>${esc(x.natureza)}</span><b>${n0(x.mes)}</b><small>${p0(x.pct)}${x.dica ? ' · ' + esc(x.dica) : ''}</small></div>`).join('')}</div>`;
-    h += `<div class="sh-dt" style="margin-top:6px"><h2>Tamanho dos gastos</h2><span class="sh-chip"${e.reembolsos >= 0.5 ? ` data-tip="${esc('Só as compras: R$ ' + n0(e.faixasBase / e.nMeses) + '/mês, antes de R$ ' + n0(e.reembolsos / e.nMeses) + '/mês de reembolsos. O total da tela é o líquido.')}"` : ''}>% das compras${e.reembolsos >= 0.5 ? ' (sem reembolsos)' : ''}</span></div><div class="es-gl">${e.faixas.map((x, i) => `<div class="es-g top" style="animation-delay:${i * 40}ms" data-tip="<b>${esc(x.faixa)}</b><br>${x.qtd} lançamentos · R$ ${n0(x.total)}"><span class="es-n">${esc(x.faixa)}</span><div class="es-b" style="width:${x.total / fmx * 100}%"><i class="ess" style="flex:1"></i></div><em>${p0(x.pct)}</em><u>${x.qtd}×</u></div>`).join('')}</div>`;
+    h += `<div class="sh-dt" style="margin-top:6px"><h2>Tamanho dos gastos</h2><span class="sh-chip"${e.reembolsos >= 0.5 ? ` data-tip="${esc('Só as compras: R$ ' + n0(e.faixasBase / e.nMeses) + '/mês, antes de R$ ' + n0(e.reembolsos / e.nMeses) + '/mês de reembolsos. O total da tela é o líquido.')}"` : ''}>% das compras${e.reembolsos >= 0.5 ? ' (sem reembolsos)' : ''}</span></div><div class="es-gl">${e.faixas.map((x, i) => `<div class="es-g top" style="animation-delay:${i * 40}ms" data-tip="<b>${esc(x.faixa)}</b><br>${pl(x.qtd, 'lançamento', 'lançamentos')} · R$ ${n0(x.total)}"><span class="es-n">${esc(x.faixa)}</span><div class="es-b" style="width:${x.total / fmx * 100}%"><i class="ess" style="flex:1"></i></div><em>${p0(x.pct)}</em><u>${x.qtd}×</u></div>`).join('')}</div>`;
     h += bolinhas(C, e);
     return h;
   }
@@ -15936,7 +15961,7 @@ function mexe(el, n) { if (calmo() || !el || !el.animate) return; el.animate(MEX
     if (!c.temPalavras) return '<p class="sh-vazio">Sem palavras-chave do carro. Cadastre em “Palavras do carro” (Grupos e regras).</p>';
     const tmx = Math.max(...c.tipos.map((x) => x.mes), 1), mmx = Math.max(...c.meses.map((x) => x.total), 1);
     let h = `<div class="sh-dt"><h2>Carro</h2><button class="btn peq" data-es="aba:carro">Palavras do carro</button></div><div class="sh-ms"><div class="sh-m"><small>Por mês</small><b>${rs(c.mesMedio)}</b></div><div class="sh-m"><small>12 meses</small><b>${rs(c.total)}</b></div>${c.pctSalario !== null ? `<div class="sh-m"><small>Do salário</small><b>${(c.pctSalario * 100).toFixed(1).replace('.', ',')}%</b></div>` : ''}</div>`;
-    h += `<div class="es-gl">${c.tipos.map((x, i) => `<div class="es-g top" style="animation-delay:${i * 40}ms" data-tip="<b>${esc(x.tipo)}</b><br>${x.qtd} lançamentos · 12 meses ${n0(x.total)}"><span class="es-n"><i style="background:${pal(i)}"></i>${esc(x.tipo)}</span><div class="es-b" style="width:${x.mes / tmx * 100}%"><i class="ess" style="flex:1;background:${pal(i)}"></i></div><em>${n0(x.mes)}</em><u>${p0(x.pct)}</u></div>`).join('')}</div>`;
+    h += `<div class="es-gl">${c.tipos.map((x, i) => `<div class="es-g top" style="animation-delay:${i * 40}ms" data-tip="<b>${esc(x.tipo)}</b><br>${pl(x.qtd, 'lançamento', 'lançamentos')} · 12 meses ${n0(x.total)}"><span class="es-n"><i style="background:${pal(i)}"></i>${esc(x.tipo)}</span><div class="es-b" style="width:${x.mes / tmx * 100}%"><i class="ess" style="flex:1;background:${pal(i)}"></i></div><em>${n0(x.mes)}</em><u>${p0(x.pct)}</u></div>`).join('')}</div>`;
     h += `<div class="vr-fc es-pc" data-mi="bi" data-bi-sel=".vr-fm" data-bi-g=".vr-fb" data-bi-o="no carro">${c.meses.map((x, i) => `<div class="vr-fm" data-bv="${Math.round(x.total || 0)}" data-br="${mm(x.mes)}" data-tip="<b>${mm(x.mes)}</b><br>total ${n0(x.total)}<br>combustível ${n0(x.combustivel)} · outros ${n0(x.outros)}"><span class="vr-fb"><i style="height:${x.combustivel / mmx * 100}%;background:var(--aviso);animation-delay:${i * 40}ms;max-width:11px"></i><i style="height:${x.outros / mmx * 100}%;background:var(--acento);animation-delay:${i * 40 + 50}ms;max-width:11px"></i></span><small>${mm(x.mes).split('/')[0]}</small></div>`).join('')}</div><div class="sh-leg"><span><i style="background:var(--aviso)"></i>combustível</span><span><i style="background:var(--acento)"></i>outros</span></div>`;
     return h;
   }
@@ -15981,7 +16006,7 @@ function mexe(el, n) { if (calmo() || !el || !el.animate) return; el.animate(MEX
     h += tabela(['Descrição', 'Vezes', 'Total', 'Motivo'], r.itens.map((x) => [`<a href="#" data-es="sel:${esc(x.chave)}">${esc(x.descricao)}</a>`, x.vezes, rs(x.total), esc(x.origem)]));
     const sel = r.itens.find((x) => x.chave === st.explSel);
     if (sel) {
-      h += `<section class="es-form"><b>${esc(sel.descricao)} · ${sel.vezes} lançamento(s)</b><div class="det">${sel.detalhe.slice(0, 12).map((d) => C.dataBR(d.data) + ' ' + nf2.format(d.valor)).join(' · ')}</div>
+      h += `<section class="es-form"><b>${esc(sel.descricao)} · ${pl(sel.vezes, 'lançamento', 'lançamentos')}</b><div class="det">${sel.detalhe.slice(0, 12).map((d) => C.dataBR(d.data) + ' ' + nf2.format(d.valor)).join(' · ')}</div>
         <div class="es-fl"><input class="campo" list="gruposLista" placeholder="Mover para…" data-esin="destino" value="${esc(st.destino || '')}"><datalist id="gruposLista">${grupos.map((g) => `<option value="${esc(g)}">`).join('')}</datalist>
         <button class="btn peq" data-es="mover">Mover só estes</button><button class="btn peq" data-es="tirar">Voltar a seguir as regras</button></div>
         <div class="es-fl"><input class="campo" placeholder="Palavra-chave da regra" data-esin="chave" value="${esc(st.previaChave || '')}">
@@ -16019,7 +16044,7 @@ function mexe(el, n) { if (calmo() || !el || !el.animate) return; el.animate(MEX
   }
   function regras(C) {
     const E = C.E, esc = C.esc, D = E.dados, G = Gr(), lista = D.regrasGrupos || [], grupos = G.listaDeGrupos(D);
-    let h = `<div class="det">${lista.length} regra(s). "Contém" pega toda descrição com a palavra (a mais longa vale primeiro); "Exata" só a igual. A regra vale também para os lançamentos já feitos; "grupo: X" nas Observações vence a regra.</div>
+    let h = `<div class="det">${pl(lista.length, 'regra', 'regras')}. "Contém" pega toda descrição com a palavra (a mais longa vale primeiro); "Exata" só a igual. A regra vale também para os lançamentos já feitos; "grupo: X" nas Observações vence a regra.</div>
       <section class="es-form"><b>Nova regra</b><div class="es-fl"><input class="campo" data-esin="rchave" placeholder="Palavra-chave" value="${esc(st.rChave || '')}">
       <input class="campo" list="gruposLista3" data-esin="rgrupo" placeholder="Grupo" value="${esc(st.rGrupo || '')}"><datalist id="gruposLista3">${grupos.map((g) => `<option value="${esc(g)}">`).join('')}</datalist>
       <label><input type="checkbox" data-esin="rexata"${st.rExata ? ' checked' : ''}> Exata</label><button class="btn pri" data-es="rnova">Adicionar</button></div></section>`;
@@ -16042,13 +16067,15 @@ function mexe(el, n) { if (calmo() || !el || !el.animate) return; el.animate(MEX
       const r = G.explorar(D, C.E.res, st.explGrupo, st.explPer, C.E.hoje), it = r.itens.find((x) => x.chave === st.explSel); if (!it) return true;
       if (a === 'tirar') { G.voltarARegra(D, it.linhas); st.msg = '"' + it.descricao + '" volta a seguir as regras.'; C.mudou(); return true; }
       const dest = String(st.destino || '').trim(); if (!dest) { st.msg = 'Escolha o grupo de destino em "Mover para".'; C.render(); return true; }
-      if (a === 'mover') { G.moverLinhas(D, it.linhas, dest); st.msg = '"' + it.descricao + '" → ' + dest + ' (' + it.linhas.length + ' lançamento(s)).'; C.mudou(); return true; }
+      if (a === 'mover') { G.moverLinhas(D, it.linhas, dest); st.msg = '"' + it.descricao + '" → ' + dest + ' (' + pl(it.linhas.length, 'lançamento', 'lançamentos') + ').'; C.mudou(); return true; }
       const er = G.salvarRegra(D, -1, st.previaChave, dest, st.previaExata); st.msg = er || 'Regra salva: "' + st.previaChave + '" → ' + dest + (st.previaExata ? ' (Exata)' : ' (Contém)') + '. Lançamentos com "grupo:" manual não mudam.';
       if (!er) C.mudou(); else C.render(); return true;
     }
     if (a === 'cls') { st.clsSel = rest; st.clsChave = null; st.clsMsg = ''; C.render(); return true; }
     if (a === 'clssalvar') {
-      const chave = st.clsChave !== undefined && st.clsChave !== null ? st.clsChave : Es().normTxt(st.clsSel), er = G.salvarRegra(D, -1, chave, st.clsGrupo, st.clsExata);
+      // v1.21 · a palavra é a que a tela mostra: se a descrição escolhida já saiu da fila, é a primeira (antes a regra ia com a antiga)
+      const fila = G.filaSemGrupo(D, C.E.res), sel = fila.find((x) => x.descricao === st.clsSel) || fila[0];
+      const chave = st.clsChave !== undefined && st.clsChave !== null ? st.clsChave : sel ? Es().normTxt(sel.descricao) : '', er = G.salvarRegra(D, -1, chave, st.clsGrupo, st.clsExata);
       st.clsMsg = er; if (!er) { st.clsChave = null; st.clsSel = ''; C.mudou(); } else C.render(); return true;
     }
     if (a === 'clsso' || a === 'clspular') {
@@ -16193,7 +16220,7 @@ function mexe(el, n) { if (calmo() || !el || !el.animate) return; el.animate(MEX
       const tr = ['dias 1–7', '8–14', '15–21', '22+'];
       h += '<div class="rolagem"><table><tr><th>Modelo</th>' + tr.map((t) => `<th>${t}</th>`).join('') + '</tr>' +
         Md.NOMES.map((n, m) => `<tr><td>${esc(n)}</td>` + mr.trechos.map((t) => `<td${t.venc === m ? ' style="font-weight:700;color:var(--acento)"' : ''}>${pc(t.mae[m])}</td>`).join('') + '</tr>').join('') +
-        `<tr><td>Faixa 80%</td>${mr.trechos.map((t) => `<td>${pc(t.q10)} a +${pc(t.q90)}</td>`).join('')}</tr></table></div>`;
+        `<tr><td>Faixa 80%</td>${mr.trechos.map((t) => `<td>${pc(t.q10)} a ${t.q90 > 0 ? '+' : ''}${pc(t.q90)}</td>`).join('')}</tr></table></div>`;
       const e3 = (mr.trechos.slice(0, 3).reduce((a, t) => a + t.erro, 0)) / 3, a3 = mr.trechos.slice(0, 3).reduce((a, t) => a + t.mae[0], 0) / 3;
       h += `<p class="peq">Em negrito, o vencedor de cada trecho. Até o dia 21 o modelo erra ${pc(e3)} (a Projeção atual errava ${pc(a3)}). Calibrado em ${C.dataBR(mr.calibradoEm)} · base: ${mr.meses} meses (${esc(mr.baseDe)} a ${esc(mr.baseAte)})${mr.meses < 6 ? ' · com menos de 6 meses fica a Mistura fixa' : ''} · k = ${mr.kz}.</p>`;
     } else h += '<p>Ainda não calibrado.</p>';
@@ -16407,6 +16434,7 @@ function mexe(el, n) { if (calmo() || !el || !el.animate) return; el.animate(MEX
   const RECEBER = 'Me devem', PAGAR = 'Eu devo', ABERTO = 'Aberto', PAGO = 'Pago', PERDOADO = 'Perdoado';
   const r2 = (v) => Math.round((v + Number.EPSILON) * 100) / 100;
   const br = (iso) => (iso ? iso.slice(8, 10) + '/' + iso.slice(5, 7) + '/' + iso.slice(2, 4) : '');
+  const Mt = () => (typeof module !== 'undefined' && module.exports ? require('./engine.js') : root.Motor);
   const lista = (d) => (d.acertos = d.acertos || []);
   const falta = (a) => Math.max(0, r2((a.valor || 0) - (a.acertado || 0)));
   function aberto(d, tipo) { let v = 0, q = 0; lista(d).forEach((a) => { if (a.tipo === tipo && a.situacao === ABERTO && falta(a) > 0.004) { v += falta(a); q++; } }); return { valor: r2(v), qtd: q }; }
@@ -16476,7 +16504,7 @@ function mexe(el, n) { if (calmo() || !el || !el.animate) return; el.animate(MEX
     if (!(valor > 0)) return 'Valor precisa ser maior que zero.';
     if (!pessoa) return 'Falta o nome da pessoa.';
     if (!desc) return 'Falta a descrição.';
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(x.data || '')) return 'Data: dd/mm/aaaa.';
+    if (!Mt().dataValida(x.data)) return 'Confira a data: o ano tem quatro números, como 2026.';   // v1.21 · 0026 passava
     if (valor < (a.acertado || 0) - 0.004) return 'Já foram acertados R$ ' + (a.acertado || 0).toFixed(2).replace('.', ',') + ': o valor não pode ser menor.';
     if (tipo !== a.tipo && (a.acertado || 0) > 0.004) return 'Já tem pagamento registrado: o tipo (Me devem / Eu devo) não pode mudar.';
     const m = [], f = (v) => 'R$ ' + v.toFixed(2).replace('.', ',');
@@ -16673,6 +16701,7 @@ function mexe(el, n) { if (calmo() || !el || !el.animate) return; el.animate(MEX
       const val = !tudo && st.q[ac.id] ? ler(st.q[ac.id]) : A.falta(ac),   // v1.18 · "tudo" não usa o valor parcial que ficou digitado
          quando = dataOk(st.qd[ac.id]) ? st.qd[ac.id] : E.hoje;
       if (!(val > 0)) { st.msg = 'Digite quanto ' + (ac.tipo === 'Me devem' ? 'você recebeu' : 'você pagou') + '.'; C.render(); return true; }
+      if (!root.Motor.dataValida(quando)) { st.msg = 'Confira a data: o ano tem quatro números, como 2026.'; C.render(); return true; }   // v1.21
       if (quando > E.hoje) { st.msg = 'A data não pode ser depois de hoje.'; C.render(); return true; }
       const fim = (m) => { delete st.q[ac.id]; delete st.qd[ac.id]; st.msg = m || (ac.tipo === 'Me devem' ? ac.pessoa + ' te pagou R$ ' + nf.format(val) + ': reembolso lançado.' : 'Você pagou R$ ' + nf.format(val) + ' para ' + ac.pessoa + '.'); C.mudou(); };
       const m = A.quitar(D, ac, val, quando, E.hoje, false);
@@ -16939,6 +16968,7 @@ function mexe(el, n) { if (calmo() || !el || !el.animate) return; el.animate(MEX
   const fmtQtd = (x) => nfQ.format(q8(x));
   const eqi = (a, b) => String(a || '').trim().toLowerCase() === String(b || '').trim().toLowerCase();
 
+  const Mt = () => (typeof module !== 'undefined' && module.exports ? require('./engine.js') : root.Motor);
   // nome do aporte: "Aporte aaaa-mm-dd", e "Aporte aaaa-mm-dd (2)" para o segundo do mesmo dia (v1.15)
   const RX_AP = /^Aporte \d{4}-\d{2}-\d{2}( \(\d+\))?$/;
   const ordemAp = (a, b) => { const n = (x) => { const m = / \((\d+)\)$/.exec(x); return m ? +m[1] : 1; }; const da = a.slice(7, 17), db = b.slice(7, 17); return da < db ? -1 : da > db ? 1 : n(a) - n(b); };
@@ -17212,9 +17242,10 @@ function mexe(el, n) { if (calmo() || !el || !el.animate) return; el.animate(MEX
     const o = { br: item(nBR, tr('br')), cripto: item(nCr, tr('cripto')), exterior: item(nEx, rem) };
     o.total = r2(nBR + nCr + nEx); o.feito = r2(o.br.feito + o.cripto.feito + o.exterior.feito); return o;
   }
-  function registrarTransferencia(dados, valor, data, corretora) {
+  function registrarTransferencia(dados, valor, data, corretora, hoje) {
     if (!(valor > 0)) return 'Valor inválido.';
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(data || '')) return 'Data inválida.';
+    if (!Mt().dataValida(data)) return 'Confira a data: o ano tem quatro números, como 2026.';   // v1.21 · 0026 passava
+    if (hoje && data > hoje) return 'A transferência não pode ser depois de hoje.';
     // v1.10 · sem aporte em andamento, vai para o último aporte com compras (ex.: o que faltou porque a cotação subiu)
     const P = dados.carteiraPlano, nomes = [...new Set((dados.carteiraCompras || []).map((c) => c.aporte).filter((n) => RX_AP.test(n || '')))].sort(ordemAp);
     const k = P ? P.nome : nomes[nomes.length - 1]; if (!k) return 'Nenhum aporte para ligar a transferência.';
@@ -17335,7 +17366,15 @@ function mexe(el, n) { if (calmo() || !el || !el.animate) return; el.animate(MEX
     if (D.carteiraPlano) return D.carteiraPlano.rendBR || c.rendBR || '';
     return '';
   }
-  function cfg(D, E) { if (!st.f) { const c = (D.carteira && D.carteira.cfg) || {}, pl = D.carteiraPlano ? 0 : planejado(E); st.f = { aporte: pl ? String(pl.toFixed(2)).replace('.', ',') : c.aporte || '', minimo: c.minimo === undefined ? 1 : c.minimo, rendBR: rendInicial(D, c), rendUS: c.rendUS || '', minRem: c.minRem === undefined ? 500 : c.minRem, minBTC: c.minBTC === undefined ? 200 : c.minBTC, folga: c.folga === undefined ? 30 : c.folga }; } return st.f; }
+  // v1.21 · "Quanto vou investir" vem do planejado do mês e acompanha quando ele muda, enquanto você não digitar outro valor
+  // (antes o campo ficava com o de quando a tela abriu e a nota embaixo mostrava o novo)
+  function acompanhaPlano(D, E) {
+    if (!E || !D || D.carteiraPlano) return;
+    const v = planejado(E), t = v ? String(v.toFixed(2)).replace('.', ',') : '';
+    if (st.f && t && st.fPlano && t !== st.fPlano && st.f.aporte === st.fPlano) st.f.aporte = t;
+    st.fPlano = t || st.fPlano;
+  }
+  function cfg(D, E) { acompanhaPlano(D, E); if (!st.f) { const c = (D.carteira && D.carteira.cfg) || {}, pl = D.carteiraPlano ? 0 : planejado(E); st.f = { aporte: pl ? String(pl.toFixed(2)).replace('.', ',') : c.aporte || '', minimo: c.minimo === undefined ? 1 : c.minimo, rendBR: rendInicial(D, c), rendUS: c.rendUS || '', minRem: c.minRem === undefined ? 500 : c.minRem, minBTC: c.minBTC === undefined ? 200 : c.minBTC, folga: c.folga === undefined ? 30 : c.folga }; } return st.f; }
   const Pal_ = () => root.Paleta || (typeof require !== 'undefined' ? require('./graf.js').Paleta : null);
   // v1.03 · a prévia "Como o aporte encaixa nas metas" usa o mesmo Aporte.calcular do botão Calcular
   // (rendimento parado, custo e mínimo de remessa, mínimo por ativo e cotas inteiras), então os números batem.
@@ -17480,7 +17519,7 @@ function mexe(el, n) { if (calmo() || !el || !el.animate) return; el.animate(MEX
     }
     if (a === 'transf') {
       const T = A.transferirPorCorretora(D), cor = st.tr.cor || (T && T.br.falta < 0.5 && T.cripto.falta > 0.5 ? 'cripto' : 'br');
-      const v = st.tr.valor ? ler(st.tr.valor) : (T ? T[cor].falta : 0), m = A.registrarTransferencia(D, v, st.tr.data || E.hoje, cor);
+      const v = st.tr.valor ? ler(st.tr.valor) : (T ? T[cor].falta : 0), m = A.registrarTransferencia(D, v, st.tr.data || E.hoje, cor, E.hoje);
       if (!m) { A.sincronizarGastos(D); st.tr = { valor: '', data: '' }; }
       st.msg = m || 'Transferência de ' + rs(v) + ' registrada: saiu do Na conta.'; m ? C.render() : C.mudou(); return true;
     }
@@ -17578,7 +17617,7 @@ function mexe(el, n) { if (calmo() || !el || !el.animate) return; el.animate(MEX
   const Vi = () => (typeof module !== 'undefined' && module.exports ? require('./virada.js') : root.Virada);
   const nf0 = new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 0 }), nf1 = new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 1 });
   const rs = (v) => 'R$ ' + nf0.format(v);
-  const ler = (s) => root.Motor.lerValor(String(s === undefined || s === null ? '' : s));
+  const ler = (s) => (typeof s === 'number' ? s : root.Motor.lerValor(String(s === undefined || s === null ? '' : s)));   // v1.21 · número fica como está (12.125 virava 12125)
   const st = { mes: '', carregado: '', ess: '', esc: '', sob: '', msg: '', d1: '', d2: '', opc: '', meta: '' };
   const NOMES = ['', 'Investir', 'Caixinhas', 'Fixos', 'Essencial', 'Escolha', 'Sobra planejada'];
   function inicia(C) {
@@ -17610,7 +17649,7 @@ function mexe(el, n) { if (calmo() || !el || !el.animate) return; el.animate(MEX
     if (st.msg) h += `<div class="pq-msg">${esc(st.msg)}</div>`;
     if (!p) return h + '<p>Sem renda neste mês: lance o salário para montar o orçamento.</p></div>';
     const ed = est === 'rascunho' || est === 'ajustavel';
-    const inp = (k) => `<span class="pq-in"><input inputmode="decimal" data-moeda="nao" data-plin="${k}" value="${esc(nf1.format(+st[k] || 0).replace('.', ''))}"${ed ? '' : ' disabled'} aria-label="Percentual"><i>%</i></span>`;
+    const inp = (k) => `<span class="pq-in"><input inputmode="decimal" data-moeda="nao" data-plin="${k}" value="${esc(nf1.format(ler(st[k]) || 0).replace('.', ''))}"${ed ? '' : ' disabled'} aria-label="Percentual"><i>%</i></span>`;
     const totPct = p.pct.slice(1).reduce((a, b) => a + b, 0), totRs = p.rs.slice(1).reduce((a, b) => a + b, 0);
     const barra = [1, 2, 3, 4, 5, 6].map((i) => (p.pct[i] > 0.05 ? `<i style="flex:${p.pct[i]};background:${COR[i]}" data-tip="${NOMES[i]} ${nf1.format(p.pct[i])}%"></i>` : '')).join('');
     const linhas = [1, 2, 3, 4, 5, 6].map((i) => {
@@ -17879,7 +17918,8 @@ function mexe(el, n) { if (calmo() || !el || !el.animate) return; el.animate(MEX
     if (a === 'celfechar') { st.edit = ''; C.render(); return true; }
     if (a === 'celsalvar' || a === 'celpular' || a === 'celregra') {
       const [id, mes] = st.edit.split('|'), x = a === 'celpular' ? 0 : a === 'celregra' ? null : ler(st.val);
-      Au().definirMes(D, +id, mes, x !== null && isNaN(x) ? null : x); Au().sincronizarPlanejados(D, E.hoje, { soId: +id, refazer: true });
+      if (x !== null && !(x >= 0)) { st.msg = 'Digite um valor de zero para cima, como 120,50. Para tirar a mudança, use Voltar à regra.'; C.render(); return true; }   // v1.21 · antes um texto voltava à regra e dizia "Mês atualizado."
+      Au().definirMes(D, +id, mes, x); Au().sincronizarPlanejados(D, E.hoje, { soId: +id, refazer: true });
       st.edit = ''; st.msg = a === 'celpular' ? 'Mês pulado.' : a === 'celregra' ? 'Voltou à regra.' : 'Mês atualizado.'; C.mudou(); return true;
     }
     if (a === 'copiar') {
@@ -18137,6 +18177,11 @@ function mexe(el, n) { if (calmo() || !el || !el.animate) return; el.animate(MEX
     const nErros = itens.filter((x) => x.tipo === 'erro').length;
     return { itens, nErros, nRep, nProv, semGrupo: sg.length, semPrec: sp.length, semAc: ac.length, total: nErros + nRep + nProv + sg.length + sp.length + ac.length };
   }
+  // v1.21 · os meses (este e o passado) que têm consumo sem Precisava?, para o Resolver abrir a lista certa
+  function mesesSemPrec(res, hoje) {
+    const mesA = hoje.slice(0, 7), mesP = somaMes(mesA, -1);
+    return [...new Set(res.base.g.filter((b) => b.ok && (b.mes === mesA || b.mes === mesP) && b.status !== 2 && (b.tipo === 'Consumo' || b.tipo === 'Assinatura') && b.natureza === 'Pendente').map((b) => b.mes))].sort();
+  }
   // números do Início (ModuloResumo)
   function resumo(dados, res, hoje) {
     const out = {}, mesA = hoje.slice(0, 7), mesP = somaMes(mesA, -1), B = res.base.g;
@@ -18149,7 +18194,7 @@ function mexe(el, n) { if (calmo() || !el || !el.animate) return; el.animate(MEX
     const pm = (res.painel || []).find((x) => x.mes === mesA); if (pm) out.livre = { txt: 'R$ ' + Math.round(pm.sobra).toLocaleString('pt-BR'), alerta: pm.sobra < 0 };
     return out;
   }
-  const api = { conferir, resumo };
+  const api = { conferir, resumo, mesesSemPrec };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Pendencias = api;
 })(typeof window !== 'undefined' ? window : globalThis);
 
@@ -18173,7 +18218,13 @@ function mexe(el, n) { if (calmo() || !el || !el.animate) return; el.animate(MEX
   }
   function acao(C, v) {
     const E = C.E;
-    if (v === 'lancamentos:prec') { E.fPrec = 'vazio'; E.busca = ''; E.aba = 'lancamentos'; }
+    if (v === 'lancamentos:prec') {
+      // v1.21 · abre a lista de Gastos no período que tem as pendências (antes ficava em Renda, ou no mês atual com a pendência no
+      // mês passado, e a lista vinha vazia), sem os outros filtros
+      const P = mod('Pendencias', 'pendencias.js').mesesSemPrec(E.res, E.hoje);
+      E.fPrec = 'vazio'; E.busca = ''; E.lista = 'gastos'; E.filtro = 'consumo'; E.fGrupo = E.fForma = E.fMin = ''; E.aba = 'lancamentos';
+      if (P.length > 1) { E.exPer = 'custom'; E.exDe = P[0] + '-01'; E.exAte = P[P.length - 1] + '-' + mod('Motor', 'engine.js').diasNoMes(P[P.length - 1]); } else { E.exPer = 'mes'; E.mes = P[0] || E.hoje.slice(0, 7); }
+    }
     else if (v === 'estrat') { mod('TelaEstrat', 'tela_estrat.js').acao(C, 'aba:classificar'); return true; }   // v0.62 · a fila sem grupo mora em Grupos e regras
     else E.aba = v;
     C.render(); if (C.rolarTopo) C.rolarTopo(); else if (typeof window !== 'undefined') window.scrollTo(0, 0); return true;
@@ -18550,7 +18601,7 @@ function mexe(el, n) { if (calmo() || !el || !el.animate) return; el.animate(MEX
     // v0.53 · a caixinha volta para a lista do Tipo ("Da caixinha: X"); por baixo grava À vista + g.cx (modelo da v0.42)
     const tipo = () => { const v = el('tipo').value; return v.startsWith(X.PREF_CX) ? T.VISTA : v; };
     const cxDoTipo = () => { const v = el('tipo').value; return v.startsWith(X.PREF_CX) ? v.slice(X.PREF_CX.length).trim() : ''; };
-    const status = (txt, classe) => { const s = q('#ngStatus'); s.textContent = txt; s.className = 'ng-status ' + (classe || ''); };
+    const status = (txt, classe) => { const s = q('#ngStatus'); if (!s) return; s.textContent = txt; s.className = 'ng-status ' + (classe || ''); };
 
     function pintar() {
       const inv = st.prec === 'Inv';
@@ -18636,7 +18687,7 @@ function mexe(el, n) { if (calmo() || !el || !el.animate) return; el.animate(MEX
       q('#ngSug').innerHTML = lista.map((x, i) => `<button type="button" data-sug="${i}">${esc(x)}</button>`).join('');
       q('#ngSug').hidden = !lista.length; idx = 0; marcar();
     }
-    function fecharSugestoes() { lista = []; q('#ngSug').hidden = true; }
+    function fecharSugestoes() { lista = []; const s = q('#ngSug'); if (s) s.hidden = true; }   // v1.21 · 200 ms depois de sair do campo a janela já pode ter fechado (dava erro)
     function aplicar(desc) {
       el('desc').value = desc;
       const h = H.hist.get(desc.toLowerCase()), t = tipo();
@@ -18713,10 +18764,13 @@ function mexe(el, n) { if (calmo() || !el || !el.animate) return; el.animate(MEX
       return root.Pergunta.escolher({ titulo: tit, texto: txt2, botoes: bt, fechar: false }).then((v) => !!v);
     }
     function depois(r) {
+      const aberta = f.isConnected !== false;   // v1.21 · a janela pode ter fechado com a pergunta aberta: o gasto vale, só não há formulário para limpar
+      if (!aberta && (r.erro || r.cancelado)) return;
       if (r.erro) { status(r.erro, 'ruim'); if (r.campo) el(r.campo).focus(); return; }
       if (r.cancelado) { status('Cancelado: nada foi gravado.', 'suave'); return; }
       if (C.preencher && C.preencher.depois) { C.preencher.depois(); C.preencher = null; }   // v1.18 · ex.: o desejo só vira comprado aqui
       C.mudou();
+      if (!aberta) return;
       // limpa para o próximo; data e forma ficam
       ['desc', 'valor', 'obs', 'quem', 'parte', 'pagouEm', 'saiuCx'].forEach((n) => { el(n).value = ''; });
       el('restoDevolvem').checked = false; el('tipo').selectedIndex = 0; st.cx = ''; reembSel = null;
@@ -22563,7 +22617,7 @@ function mexe(el, n) { if (calmo() || !el || !el.animate) return; el.animate(MEX
     const novo = idx === null, d = $('#dlg'); d.className = '';
     const c = novo ? { nome: '', frequencia: 'Mensal', ativa: true, dia: +E.hoje.slice(8) } : E.dados.assinaturas[idx];
     if (!novo && !c) return;
-    const valor = novo ? '' : Auto.valorAssinatura(E.dados, c.nome, E.hoje.slice(0, 7));
+    const valor = novo ? '' : Auto.valorAssinatura(E.dados, c.nome, c.ativa ? Auto.mesDoPreco(E.dados, c.nome, E.hoje) : E.hoje.slice(0, 7));   // v1.21 · o preço que vale na próxima cobrança, que é o que se edita aqui
     const reativar = !novo && !c.ativa;
     const prev = reativar ? Auto.proximaCobrancaPrevista(E.dados, c.nome) : '';
     const sug = reativar ? (prev >= E.hoje ? prev : E.hoje) : E.hoje;

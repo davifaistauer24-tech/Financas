@@ -29,7 +29,7 @@
       const tr = ['dias 1–7', '8–14', '15–21', '22+'];
       h += '<div class="rolagem"><table><tr><th>Modelo</th>' + tr.map((t) => `<th>${t}</th>`).join('') + '</tr>' +
         Md.NOMES.map((n, m) => `<tr><td>${esc(n)}</td>` + mr.trechos.map((t) => `<td${t.venc === m ? ' style="font-weight:700;color:var(--acento)"' : ''}>${pc(t.mae[m])}</td>`).join('') + '</tr>').join('') +
-        `<tr><td>Faixa 80%</td>${mr.trechos.map((t) => `<td>${pc(t.q10)} a +${pc(t.q90)}</td>`).join('')}</tr></table></div>`;
+        `<tr><td>Faixa 80%</td>${mr.trechos.map((t) => `<td>${pc(t.q10)} a ${t.q90 > 0 ? '+' : ''}${pc(t.q90)}</td>`).join('')}</tr></table></div>`;
       const e3 = (mr.trechos.slice(0, 3).reduce((a, t) => a + t.erro, 0)) / 3, a3 = mr.trechos.slice(0, 3).reduce((a, t) => a + t.mae[0], 0) / 3;
       h += `<p class="peq">Em negrito, o vencedor de cada trecho. Até o dia 21 o modelo erra ${pc(e3)} (a Projeção atual errava ${pc(a3)}). Calibrado em ${C.dataBR(mr.calibradoEm)} · base: ${mr.meses} meses (${esc(mr.baseDe)} a ${esc(mr.baseAte)})${mr.meses < 6 ? ' · com menos de 6 meses fica a Mistura fixa' : ''} · k = ${mr.kz}.</p>`;
     } else h += '<p>Ainda não calibrado.</p>';

@@ -175,7 +175,7 @@
     let voceTxt = 'você · R$ ' + mil(C.pat);                                          // AM8
     if (voce !== null && anosTopo !== null) {
       const prox = (Math.floor(C.pat / passo) + 1) * passo, a = nper(tx, A, 0, prox) / 12 - voce;
-      if (isFinite(a) && prox <= topo) voceTxt += '\nfaltam R$ ' + mil(prox - C.pat) + ' · ' + (a < 1 ? Math.round(a * 12) + ' meses' : dec(a, 1) + ' anos');
+      if (isFinite(a) && prox <= topo) voceTxt += '\nfaltam R$ ' + mil(prox - C.pat) + ' · ' + (a < 1 ? Math.round(a * 12) + (Math.round(a * 12) === 1 ? ' mês' : ' meses') : dec(a, 1) + ' anos');
     }
     const curva = [];
     if (anosTopo !== null) for (let i = 0; i <= 60; i++) { const t = i / 60 * anosTopo; const v = (tx === 0 ? A * 12 * t : A * (Math.pow(1 + tx, 12 * t) - 1) / tx); curva.push({ anos: t, y: v / topo }); }
