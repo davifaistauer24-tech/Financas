@@ -33,11 +33,13 @@
     if (s > 0 && aP > 0) for (let i = 0; i < n; i++) if (ativo[i] && aloc[i] > 0 && eqi(cls[i], classe)) aloc[i] = aloc[i] * aP / s;
   }
 
-  // p: {aporte, minimo, rendBR, rendUS, minRem, minBTC}; devolve {erro} | {linhas, nAtivos, sobra, extValor, extEnviar, semRemessa, envio, semAtivo, semPreco}
+  // p: {aporte, minimo, rendBR, rendUS, minRem, minBTC, folga}; devolve {erro} | {linhas, nAtivos, sobra, extValor, extEnviar, semRemessa, envio, semAtivo, semPreco}
   function calcular(dados, p) {
     const C = dados.carteira; if (!C || !(C.ativos || []).length) return { erro: 'Sem carteira importada.' };
     const mx = Math.max, mn = Math.min;
-    let aporte = mx(0, +p.aporte || 0); const minimo = +p.minimo || 0, rendBR = mx(0, +p.rendBR || 0), rendUS = mx(0, +p.rendUS || 0), minRem = +p.minRem || 0, minBTC = +p.minBTC || 0;
+    // v1.10 · folga (R$): sai do aporte antes de distribuir, para a compra não passar do transferido se a cotação subir
+    const folga = mx(0, +p.folga || 0);
+    let aporte = mx(0, (+p.aporte || 0) - folga); const minimo = +p.minimo || 0, rendBR = mx(0, +p.rendBR || 0), rendUS = mx(0, +p.rendUS || 0), minRem = +p.minRem || 0, minBTC = +p.minBTC || 0;
     let rendUSv = 0;
     if (rendUS > 0) { rendUSv = rendUS * taxaUSD(C); if (rendUSv <= 0) return { erro: 'Sem a cotação do dólar para converter os rendimentos em US$.' }; }
     if (aporte <= 0 && rendBR + rendUSv <= 0) return { erro: 'Digite o valor do aporte (ou os rendimentos parados).' };
@@ -128,7 +130,7 @@
     if ((+p.rendBR || 0) || (+p.rendUS || 0) || (+p.aporte || 0)) dados.carteiraRendimentos.push({ aporte: nome, rendBR: +p.rendBR || 0, rendUS: +p.rendUS || 0, aporteValor: +p.aporte || 0 });
     // v1.04 · recalcular não perde o que já foi digitado (rascunho de ordem ainda não executada)
     const ras = {}; ((dados.carteiraPlano && dados.carteiraPlano.linhas) || []).forEach((l) => { if (!l.feito && l.rascunho) ras[String(l.ticker).toLowerCase()] = l; });
-    dados.carteiraPlano = { nome, criado: hoje, linhas: res.linhas.map((l) => { const o = ras[String(l.ticker).toLowerCase()]; return o ? { ...l, feito: false, rascunho: o.rascunho, rascunhoEm: o.rascunhoEm } : { ...l, feito: false }; }), rendBR: +p.rendBR || 0, rendUS: +p.rendUS || 0, extValor: res.extValor, extEnviar: res.extEnviar, sobra: res.sobra, semRemessa: res.semRemessa };
+    dados.carteiraPlano = { nome, criado: hoje, linhas: res.linhas.map((l) => { const o = ras[String(l.ticker).toLowerCase()]; return o ? { ...l, feito: false, rascunho: o.rascunho, rascunhoEm: o.rascunhoEm } : { ...l, feito: false }; }), rendBR: +p.rendBR || 0, rendUS: +p.rendUS || 0, extValor: res.extValor, extEnviar: res.extEnviar, sobra: res.sobra, semRemessa: res.semRemessa, folga: Math.max(0, +p.folga || 0) };
     return nome;
   }
   function pendentes(dados) { const P = dados.carteiraPlano; return P ? P.linhas.filter((l) => !l.feito).length : 0; }
@@ -174,45 +176,14 @@
       if (v > 0 && r[c.aporte] > 0) { const u = Math.min(v, r[c.aporte]); v -= u; r[c.aporte] -= u; }
       const tq = T[c.aporte];
       if (tq) for (const t of tq) { if (v <= 0.004) break; if (t.rest > 0.004) { const u = Math.min(v, t.rest); push(t.data, u, c.ticker); t.rest -= u; v -= u; } }
-      push(c.data, v, c.ticker);
+      // v1.10 · aporte com transferência: da conta saiu o total transferido, não a estimativa das compras (quantidade × cotação)
+      if (!tq) push(c.data, v, c.ticker);
     });
     Object.keys(T).forEach((k) => T[k].forEach((t) => { if (t.rest > 0.004) push(t.data, t.rest, 'Na corretora (ainda não comprado)'); }));
     // v1.09 · aporte terminado sem transferência registrada: o que ele pôs do bolso (aporteValor) e não virou compra nem remessa
     // ficou parado na corretora (sobra do arredondamento das cotas), então também saiu da conta
     sobrasDeAporte(dados).forEach((x) => push(x.data, x.v, 'Na corretora (sobra do aporte)'));
     return out;
-  }
-  // v1.10 · o aporte mais recente comparado com o que você pôs do bolso: sobra (> 0, ficou na corretora) ou passou (< 0, a cotação
-  // subiu e as compras custaram mais; a diferença sai da sua conta). Só para aporte terminado ou em andamento com compras.
-  function balancoAporte(dados) {
-    const P = dados.carteiraPlano, R = dados.carteiraRendimentos || [];
-    const nomes = [...new Set((dados.carteiraCompras || []).map((c) => c.aporte).filter((n) => /^Aporte \d{4}-\d{2}-\d{2}$/.test(n || '')))].sort();
-    const k = P && (dados.carteiraCompras || []).some((c) => c.aporte === P.nome) ? P.nome : nomes[nomes.length - 1]; if (!k) return null;
-    // o que você pôs do bolso: o aporte guardado no Calcular (aporteValor); aporte antigo sem ele, as transferências registradas.
-    // O valor do Calcular (cfg) não serve: muda a cada Calcular novo.
-    const e = R.find((x) => x.aporte === k), tr = (dados.carteiraTransferencias || []).filter((t) => t.aporte === k).reduce((a, t) => a + (+t.valor || 0), 0);
-    const valor = e && +e.aporteValor > 0 ? +e.aporteValor : tr;
-    if (!(valor > 0) || (e && e.descartado)) return null;
-    const rend = rendPorPlano(dados)[k] || 0, comprado = comprasBR(dados).filter((c) => c.aporte === k).reduce((a, c) => a + (+c.valor || 0), 0);
-    const rem = (dados.carteiraRemessas || []).filter((x) => x.aporte === k).reduce((a, x) => a + (+x.enviado || 0), 0);
-    const transferido = tr, doBolso = Math.max(0, comprado - rend) + rem;
-    return { aporte: k, valor: r2(valor), rend: r2(rend), comprado: r2(comprado), remessas: r2(rem), transferido: r2(transferido), doBolso: r2(doBolso),
-      emAndamento: !!(P && P.nome === k), passou: r2(Math.max(0, doBolso - valor)), sobra: r2(Math.max(0, valor - doBolso)) };
-  }
-  // v1.10 · aporte mais recente com compras mas sem o valor que você pôs do bolso (aporte antigo, antes de o Calcular guardar):
-  // o app pergunta esse valor uma vez para poder dizer quanto passou ou sobrou
-  function aporteSemValor(dados) {
-    const nomes = [...new Set((dados.carteiraCompras || []).map((c) => c.aporte).filter((n) => /^Aporte \d{4}-\d{2}-\d{2}$/.test(n || '')))].sort(), k = nomes[nomes.length - 1];
-    if (!k || (dados.carteiraPlano && dados.carteiraPlano.nome !== k)) return '';
-    const e = (dados.carteiraRendimentos || []).find((x) => x.aporte === k);
-    if ((e && (e.descartado || +e.aporteValor > 0)) || (dados.carteiraTransferencias || []).some((t) => t.aporte === k)) return '';
-    return k;
-  }
-  function definirAporteValor(dados, nome, valor) {
-    if (!(valor > 0) || !/^Aporte \d{4}-\d{2}-\d{2}$/.test(nome || '')) return 'Valor inválido.';
-    const R = (dados.carteiraRendimentos = dados.carteiraRendimentos || []);
-    let e = R.find((x) => x.aporte === nome); if (!e) { e = { aporte: nome, rendBR: 0, rendUS: 0 }; R.push(e); }
-    e.aporteValor = r2(valor); return '';
   }
   function sobrasDeAporte(dados) {
     const P = dados.carteiraPlano, R = dados.carteiraRendimentos || [], cfg = (dados.carteira && dados.carteira.cfg) || {}, out = [];
@@ -249,7 +220,8 @@
   // quanto ainda falta transferir para comprar o que está pendente no Brasil
   function faltaTransferir(dados) {
     const P = dados.carteiraPlano, C = dados.carteira; if (!P || !C) return 0;
-    const pend = P.linhas.filter((l) => !l.feito && !l.exterior).reduce((s, l) => s + (+l.aporte || 0), 0);
+    // v1.10 · a folga vai junto na transferência: fica na corretora para cobrir a cotação que subir
+    const pend = P.linhas.filter((l) => !l.feito && !l.exterior).reduce((s, l) => s + (+l.aporte || 0), 0) + (+P.folga || 0);
     return r2(Math.max(0, pend - saldoCorretora(dados).valor));
   }
   function registrarTransferencia(dados, valor, data) {
@@ -331,6 +303,6 @@
     C.ativos.forEach((a) => { if (eqi(a.ticker, ticker)) a.nota = 2 * sim - n; });
     return '';
   }
-  const api = { balancoAporte, aporteSemValor, definirAporteValor, saidasBR, saldoCorretora, faltaTransferir, registrarTransferencia, apagarTransferencia, DESC_APORTES, MES_INICIO, ativosComQuestionario, perguntasDe, salvarRespostas, calcular, guardarPlano, pendentes, limparPlano, aportar, sincronizarGastos, registrarRemessa, editarRemessa, apagarRemessa, ajustarExteriorAoRecebido, ehExterior, custoRemessa, encherClasse };
+  const api = { saidasBR, saldoCorretora, faltaTransferir, registrarTransferencia, apagarTransferencia, DESC_APORTES, MES_INICIO, ativosComQuestionario, perguntasDe, salvarRespostas, calcular, guardarPlano, pendentes, limparPlano, aportar, sincronizarGastos, registrarRemessa, editarRemessa, apagarRemessa, ajustarExteriorAoRecebido, ehExterior, custoRemessa, encherClasse };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Aporte = api;
 })(typeof window !== 'undefined' ? window : globalThis);
