@@ -189,6 +189,9 @@
       }
     });
 
+    // v1.15 · o consumo do dia a dia já lançado em cada mês futuro (antes de tirar os planejados): a tabela diz quanto o
+    // modelo espera a mais do que isso, para os gráficos dos meses futuros (Cascata e Orçamento) mostrarem o previsto
+    const varBruto = varLanc.slice();
     // planejados: tira do histórico o que já foi gasto com eles; cada mês futuro ganha o planejado
     const pl = criarPlan(dados), planM = zeros();
     let planTotal = 0;
@@ -378,8 +381,9 @@
       const a = ordenar(acu[m]);
       const cenMes = hist.map((h) => det[m] - planM[m] - pagoCxFut[m] - (varLanc[m] > h ? varLanc[m] : h));
       const sP = (p) => percentilPonderado(cenMes, pesoH, nHist, p);
-      tabela.push({ mes: nomeMesCurto(chaves[m]), renda: rendaM[m], inv: inv[m], cx: cx[m], assin: assin[m], parc: parc[m],
-        consumo: det[m] - sP(0.5), sobraP10: sP(0.1), sobraP50: sP(0.5), sobraP90: sP(0.9),
+      const consumoMes = det[m] - sP(0.5);
+      tabela.push({ mes: nomeMesCurto(chaves[m]), chave: chaves[m], renda: rendaM[m], inv: inv[m], cx: cx[m], assin: assin[m], parc: parc[m],
+        consumo: consumoMes, consumoLancado: r2(varBruto[m]), consumoPrevisto: r2(Math.max(0, consumoMes - pagoCxFut[m] - varBruto[m])), sobraP10: sP(0.1), sobraP50: sP(0.5), sobraP90: sP(0.9),
         acuP10: percentilOrd(a, 0.1), acuP50: percentilOrd(a, 0.5), acuP90: percentilOrd(a, 0.9) });
     }
     const fim = tabela[N_MESES - 1].mes;

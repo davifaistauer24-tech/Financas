@@ -8,6 +8,7 @@
   const V_ = () => (typeof module !== 'undefined' && module.exports ? require('./virada.js') : root.Virada);
   const A_ = () => (typeof module !== 'undefined' && module.exports ? require('./aporte.js') : root.Aporte);
   const MAX_FONTES = 3, MAX_GRUPOS = 4;
+  const MUITOS = ['Investimentos', 'Caixinhas previstas'];   // destinos que abrem em até 12 itens (cada ativo, cada caixinha)
   const NOMES_MES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
   const nomeMes = (k) => NOMES_MES[+k.slice(5, 7) - 1];
 
@@ -136,6 +137,11 @@
 
     // 3. plano futuro (Investir e Caixinhas previstos: mês atual até 12 meses à frente)
     let prevInv = 0, prevCx = 0; meses.forEach((k) => { const pl = res.plano[k] || {}; prevInv += pl.inv || 0; prevCx += pl.cx || 0; });
+    // v1.15 · "Caixinhas previstas" abre em cada caixinha (o quanto do plano ainda vai para cada uma), como os outros destinos
+    (() => {
+      const o = {}; meses.forEach((k) => ((res.plano[k] || {}).cxLista || []).forEach((c) => { const n = String(c.nome || '').trim() || '(sem nome)'; if (+c.valor > 0) add(o, n, +c.valor); }));
+      if (prevCx > 0.005 && Object.keys(o).length) itens['Caixinhas previstas'] = o;
+    })();
     // v1.05 · "Investir previsto" abre nos ativos do aporte em andamento que ainda faltam comprar, só a parte que ainda sai da
     // conta (o que já está na corretora não conta; sem remessa, o exterior usa os US$ parados lá fora)
     // v1.06 · e fica dentro de Investimentos: o bloco Investimentos = feito + transferido + previsto, e os itens
@@ -292,7 +298,7 @@
     if (iSob >= 0) { sobra = fontes[iSob]; fontes.splice(iSob, 1); }
     const sobV = sobra ? sobra.v : 0, totMeio = F.total - sobV, unica = fontes.length === 1;
     const nF = fontes.length, nD = dest.length, nG = grupos.length;
-    const dAb = abrir && abrir !== F.destinos[0].nome ? dest.find((x) => x.nome === abrir) : null, sub = dAb ? abertura(F, dAb.nome, dAb.v, dAb.nome === 'Investimentos' ? 12 : undefined) : [], nS = sub.length;
+    const dAb = abrir && abrir !== F.destinos[0].nome ? dest.find((x) => x.nome === abrir) : null, sub = dAb ? abertura(F, dAb.nome, dAb.v, MUITOS.includes(dAb.nome) ? 12 : undefined) : [], nS = sub.length;
     let sc = (H - rot - (nF - 1) * GAP) / Math.max(totMeio, 0.01);
     const mn = (c) => { if (c < sc) sc = c; };
     mn((H - rot - (nD - 1) * GAP) / F.total);
@@ -591,7 +597,7 @@
     // 4. destino aberto: o cano dele desce ao lado do título e se abre (como uma lupa) nos itens, na largura toda
     let itens = [];
     if (dAb && dAb.nome === d0.nome) itens = (F.grupos || []).filter((g) => g.v >= 0.5).map((g) => ({ nome: g.nome, v: g.v, livre: !!g.livre, cor: g.livre ? 'livre' : 'consumo', chave: 'g', an: g.nome, de: 'g', dn: d0.nome, gn: g.nome, base: g.livre ? 0 : d0.v }));
-    else if (dAb) itens = abertura(F, dAb.nome, dAb.v, dAb.nome === 'Investimentos' ? 12 : 6).filter((x) => x.v >= 0.5).map((x) => ({ nome: x.nome, v: x.v, cor: dAb.cor, chave: 'd', an: '', de: 'd', dn: dAb.nome, gn: x.nome, base: dAb.v, filhos: x.filhos }));
+    else if (dAb) itens = abertura(F, dAb.nome, dAb.v, MUITOS.includes(dAb.nome) ? 12 : 6).filter((x) => x.v >= 0.5).map((x) => ({ nome: x.nome, v: x.v, cor: dAb.cor, chave: 'd', an: '', de: 'd', dn: dAb.nome, gn: x.nome, base: dAb.v, filhos: x.filhos }));
     const soma = itens.reduce((a, x) => a + x.v, 0);
     out.aberto = abrir && dAb ? dAb.nome : '';
     if (dAb) {

@@ -706,6 +706,10 @@ h2 .info { vertical-align: 2px; }
 .ob-pilha i { display: block; border-radius: 4px; flex: none; transform-origin: bottom; }   /* v1.15 · a subida das colunas é do MicroApp (orcamento), quando o painel aparece na tela */
 .ob.fut .ob-pilha i { opacity: .45; }
 .seg-guard, .orc-leg i.seg-guard { background: repeating-linear-gradient(-45deg, color-mix(in srgb, var(--c-guard) 70%, var(--card)) 0 3px, color-mix(in srgb, var(--c-guard) 35%, var(--card)) 3px 6px); }
+/* v1.15 · consumo que o modelo ainda espera nos meses futuros: pontilhado e contorno tracejado (o Guardado já é listrado) */
+.seg-prev, .orc-leg i.seg-prev { box-sizing: border-box; border: 1.5px dashed color-mix(in srgb, var(--c-ess) 75%, var(--card)); background: radial-gradient(circle, color-mix(in srgb, var(--c-ess) 65%, var(--card)) 0 1.1px, transparent 1.4px) 0 0 / 5px 5px, color-mix(in srgb, var(--c-ess) 12%, var(--card)); }
+.ob.fut .ob-pilha i.seg-prev { opacity: .8; }
+.ol-prev .ol-t span:first-child { color: var(--sub); }
 .ob-renda { position: absolute; left: -3px; right: -3px; height: 2px; border-radius: 2px; background: var(--txt); opacity: .7; z-index: 1; }
 .ob-m { text-align: center; font-size: var(--fs-xs); font-weight: 700; color: var(--sub); margin-top: 8px; text-transform: capitalize; white-space: nowrap; }
 .ob-m small { font-size: 11px; margin-left: 1px; opacity: .8; }
@@ -1412,6 +1416,10 @@ html.travado, html.travado body { overflow: hidden; } html.travado #app { visibi
 @media (max-width: 640px) { .lb-duo { grid-template-columns: minmax(0, 1fr); } .lb-hero { flex-direction: column; align-items: stretch; gap: 16px; } .lb-anel { margin: 0 auto; } .lb-em { text-align: center; } }
 
 /* ===== v0.22 Cascata (meses futuros) ===== */
+.cs-leg { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; margin-top: 8px; font-size: var(--fs-xs); color: var(--sub); font-weight: 700; } .cs-leg span { display: inline-flex; align-items: center; gap: 6px; }
+.cs-leg i { width: 10px; height: 10px; border-radius: 3px; display: inline-block; } .cs-leg i.cs-lg-l { background: color-mix(in srgb, var(--ruim) 62%, var(--card)); }
+.cs-leg i.cs-lg-p { background: repeating-linear-gradient(45deg, color-mix(in srgb, var(--ruim) 38%, var(--card)) 0 3px, color-mix(in srgb, var(--ruim) 14%, var(--card)) 3px 6px); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ruim) 45%, transparent); }
+.cs-t i.cs-prev { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ruim) 40%, transparent); }
 .cs-ms { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-top: 16px; } .cs-ms > div { background: var(--campo); border-radius: var(--r-m); padding: 8px 8px; display: grid; gap: 1px; } .cs-ms small { color: var(--sub); font-size: var(--fs-xs); font-weight: 700; } .cs-ms b { font-size: 15px; font-variant-numeric: tabular-nums; }
 .sh-det { grid-template-columns: minmax(0, 1fr); } .sh-det > * { min-width: 0; } .lb-abas { overflow-x: auto; scrollbar-width: none; } .lb-abas::-webkit-scrollbar { display: none; }
 
@@ -3015,7 +3023,7 @@ html, .folha-corpo { overflow-anchor: none; }
 <dialog id="dlg"></dialog>
 <script>
 window.addEventListener('DOMContentLoaded', function () {
-window.VERSAO_APP = 'dev · 22/12 05:53';
+window.VERSAO_APP = 'v1.15-consumo-previsto · 22/12 06:00';
 // Ferramentas comuns dos gráficos do app: curva suave, linha vertical que segue o mouse/dedo com os valores,
 // dica flutuante (data-tip) e animações de entrada. Sem dependência do resto do app.
 (function (root) {
@@ -6365,6 +6373,9 @@ window.VERSAO_APP = 'dev · 22/12 05:53';
       }
     });
 
+    // v1.15 · o consumo do dia a dia já lançado em cada mês futuro (antes de tirar os planejados): a tabela diz quanto o
+    // modelo espera a mais do que isso, para os gráficos dos meses futuros (Cascata e Orçamento) mostrarem o previsto
+    const varBruto = varLanc.slice();
     // planejados: tira do histórico o que já foi gasto com eles; cada mês futuro ganha o planejado
     const pl = criarPlan(dados), planM = zeros();
     let planTotal = 0;
@@ -6554,8 +6565,9 @@ window.VERSAO_APP = 'dev · 22/12 05:53';
       const a = ordenar(acu[m]);
       const cenMes = hist.map((h) => det[m] - planM[m] - pagoCxFut[m] - (varLanc[m] > h ? varLanc[m] : h));
       const sP = (p) => percentilPonderado(cenMes, pesoH, nHist, p);
-      tabela.push({ mes: nomeMesCurto(chaves[m]), renda: rendaM[m], inv: inv[m], cx: cx[m], assin: assin[m], parc: parc[m],
-        consumo: det[m] - sP(0.5), sobraP10: sP(0.1), sobraP50: sP(0.5), sobraP90: sP(0.9),
+      const consumoMes = det[m] - sP(0.5);
+      tabela.push({ mes: nomeMesCurto(chaves[m]), chave: chaves[m], renda: rendaM[m], inv: inv[m], cx: cx[m], assin: assin[m], parc: parc[m],
+        consumo: consumoMes, consumoLancado: r2(varBruto[m]), consumoPrevisto: r2(Math.max(0, consumoMes - pagoCxFut[m] - varBruto[m])), sobraP10: sP(0.1), sobraP50: sP(0.5), sobraP90: sP(0.9),
         acuP10: percentilOrd(a, 0.1), acuP50: percentilOrd(a, 0.5), acuP90: percentilOrd(a, 0.9) });
     }
     const fim = tabela[N_MESES - 1].mes;
@@ -13946,6 +13958,7 @@ function mexe(el, n) { if (calmo() || !el || !el.animate) return; el.animate(MEX
   const V_ = () => (typeof module !== 'undefined' && module.exports ? require('./virada.js') : root.Virada);
   const A_ = () => (typeof module !== 'undefined' && module.exports ? require('./aporte.js') : root.Aporte);
   const MAX_FONTES = 3, MAX_GRUPOS = 4;
+  const MUITOS = ['Investimentos', 'Caixinhas previstas'];   // destinos que abrem em até 12 itens (cada ativo, cada caixinha)
   const NOMES_MES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
   const nomeMes = (k) => NOMES_MES[+k.slice(5, 7) - 1];
 
@@ -14074,6 +14087,11 @@ function mexe(el, n) { if (calmo() || !el || !el.animate) return; el.animate(MEX
 
     // 3. plano futuro (Investir e Caixinhas previstos: mês atual até 12 meses à frente)
     let prevInv = 0, prevCx = 0; meses.forEach((k) => { const pl = res.plano[k] || {}; prevInv += pl.inv || 0; prevCx += pl.cx || 0; });
+    // v1.15 · "Caixinhas previstas" abre em cada caixinha (o quanto do plano ainda vai para cada uma), como os outros destinos
+    (() => {
+      const o = {}; meses.forEach((k) => ((res.plano[k] || {}).cxLista || []).forEach((c) => { const n = String(c.nome || '').trim() || '(sem nome)'; if (+c.valor > 0) add(o, n, +c.valor); }));
+      if (prevCx > 0.005 && Object.keys(o).length) itens['Caixinhas previstas'] = o;
+    })();
     // v1.05 · "Investir previsto" abre nos ativos do aporte em andamento que ainda faltam comprar, só a parte que ainda sai da
     // conta (o que já está na corretora não conta; sem remessa, o exterior usa os US$ parados lá fora)
     // v1.06 · e fica dentro de Investimentos: o bloco Investimentos = feito + transferido + previsto, e os itens
@@ -14230,7 +14248,7 @@ function mexe(el, n) { if (calmo() || !el || !el.animate) return; el.animate(MEX
     if (iSob >= 0) { sobra = fontes[iSob]; fontes.splice(iSob, 1); }
     const sobV = sobra ? sobra.v : 0, totMeio = F.total - sobV, unica = fontes.length === 1;
     const nF = fontes.length, nD = dest.length, nG = grupos.length;
-    const dAb = abrir && abrir !== F.destinos[0].nome ? dest.find((x) => x.nome === abrir) : null, sub = dAb ? abertura(F, dAb.nome, dAb.v, dAb.nome === 'Investimentos' ? 12 : undefined) : [], nS = sub.length;
+    const dAb = abrir && abrir !== F.destinos[0].nome ? dest.find((x) => x.nome === abrir) : null, sub = dAb ? abertura(F, dAb.nome, dAb.v, MUITOS.includes(dAb.nome) ? 12 : undefined) : [], nS = sub.length;
     let sc = (H - rot - (nF - 1) * GAP) / Math.max(totMeio, 0.01);
     const mn = (c) => { if (c < sc) sc = c; };
     mn((H - rot - (nD - 1) * GAP) / F.total);
@@ -14529,7 +14547,7 @@ function mexe(el, n) { if (calmo() || !el || !el.animate) return; el.animate(MEX
     // 4. destino aberto: o cano dele desce ao lado do título e se abre (como uma lupa) nos itens, na largura toda
     let itens = [];
     if (dAb && dAb.nome === d0.nome) itens = (F.grupos || []).filter((g) => g.v >= 0.5).map((g) => ({ nome: g.nome, v: g.v, livre: !!g.livre, cor: g.livre ? 'livre' : 'consumo', chave: 'g', an: g.nome, de: 'g', dn: d0.nome, gn: g.nome, base: g.livre ? 0 : d0.v }));
-    else if (dAb) itens = abertura(F, dAb.nome, dAb.v, dAb.nome === 'Investimentos' ? 12 : 6).filter((x) => x.v >= 0.5).map((x) => ({ nome: x.nome, v: x.v, cor: dAb.cor, chave: 'd', an: '', de: 'd', dn: dAb.nome, gn: x.nome, base: dAb.v, filhos: x.filhos }));
+    else if (dAb) itens = abertura(F, dAb.nome, dAb.v, MUITOS.includes(dAb.nome) ? 12 : 6).filter((x) => x.v >= 0.5).map((x) => ({ nome: x.nome, v: x.v, cor: dAb.cor, chave: 'd', an: '', de: 'd', dn: dAb.nome, gn: x.nome, base: dAb.v, filhos: x.filhos }));
     const soma = itens.reduce((a, x) => a + x.v, 0);
     out.aberto = abrir && dAb ? dAb.nome : '';
     if (dAb) {
@@ -20362,6 +20380,13 @@ function mexe(el, n) { if (calmo() || !el || !el.animate) return; el.animate(MEX
   // ---------- grupos das seções (hubs) ----------
   // v0.69: no mês que vem, os números da cascata já descontam o resto previsto do consumo deste mês (Motor: previsto)
   const lpVisto = (l) => (l && l.previsto ? Object.assign({}, l, l.previsto, { temPrevisto: true }) : l);
+  // v1.15 · mês futuro: quanto o modelo da Projeção (consumo típico + planejados) espera de consumo do dia a dia além do que
+  // já está lançado. É a mesma conta da tabela da Projeção de 12 meses (consumo = previsto + lançado); null sem previsão.
+  const consumoPrevistoMes = (mes) => {
+    if (!(mes > E.hoje.slice(0, 7))) return null;
+    const P = E.proj, l = P && P.tabela && P.tabela.find((x) => x.chave === mes);
+    return l && l.consumoPrevisto >= 0.5 ? { v: l.consumoPrevisto, lancado: l.consumoLancado || 0, meses: P.tipicoMeses || '' } : null;
+  };
   const seguro = (f, padrao) => { try { const v = f(); return v === undefined || v === null ? padrao : v; } catch (e) { return padrao; } };
   function linhasHub(k) {
     const R = E.res, D = E.dados, mh = E.hoje.slice(0, 7);
@@ -20478,9 +20503,9 @@ function mexe(el, n) { if (calmo() || !el || !el.animate) return; el.animate(MEX
       rodape = `<span>Mês fechado</span><span>meta ${brl(rt.meta)}</span>`;
     } else {
       const lp = lpVisto(R.painel.find((x) => x.mes === mes)); if (!lp) return '';
-      const p = partes(lp.sobra); alvo = p.n;
+      const pv = consumoPrevistoMes(mes), p = partes(lp.sobra - (pv ? pv.v : 0)); alvo = p.n;   // v1.15 · com o consumo previsto, como a Cascata
       rot = 'Livre previsto em ' + nomeM; val = p.i; cent = ',' + p.c;
-      det = 'Mês futuro: renda ' + brl(lp.renda) + ', com o que já está lançado e previsto' + (lp.temPrevisto ? ' (e o resto previsto de ' + nomeMes(lp.mesAnterior) + ')' : '') + '.';
+      det = 'Mês futuro: renda ' + brl(lp.renda) + ', com o que já está lançado e previsto' + (lp.temPrevisto ? ' (e o resto previsto de ' + nomeMes(lp.mesAnterior) + ')' : '') + (pv ? ', e ' + brl(pv.v) + ' de consumo previsto pelo modelo' : '') + '.';
     }
     // v1.02 · no celular o Por dia também abre a conferência com o banco (antes só o cartão do computador era tocável)
     const toca = mes === mh && R.ritmo.cartao && rt;
@@ -20741,8 +20766,11 @@ function mexe(el, n) { if (calmo() || !el || !el.animate) return; el.animate(MEX
         else if (Math.abs(nc.aSair) >= 0.5) L.push([nc.aSair > 0 ? 'a sair' : 'a entrar', brl(Math.abs(nc.aSair))]);
         d += ' Na conta = estimativa do saldo no banco hoje' + (nc.aSair >= 0.5 ? ' (ainda saem ' + brl(nc.aSair) + ')' : '') + '.' + (nc.guardado >= 0.5 ? ' Sobras = o que está guardado ' + (nc.nomesSaldo.length > 1 ? 'nas caixinhas ' + nc.nomesSaldo.join(' e ') : 'na ' + nc.nomesSaldo[0]) + '.' : '');
       } else if (ren > 0) L.push(['renda', brl(ren)]);
+      // v1.15 · mês futuro: o Livre desconta o consumo que o modelo ainda espera (o mesmo da Cascata logo abaixo)
+      const pvL = consumoPrevistoMes(mes), livre = lp.sobra - (pvL ? pvL.v : 0);
+      if (pvL) { L.push(['consumo previsto', brl(pvL.v)]); d += ' Mês futuro: já desconta ' + brl(pvL.v) + ' de consumo que o modelo ainda espera (só com o lançado, sobrariam ' + brl(lp.sobra) + ').'; }
       d += ' A barra é o gasto do mês (consumo, fixos, parcelas, caixinhas e investimento) sobre a renda.' + (nc ? ' Toque para ver a conta.' : '');
-      h += kpi('Livre', brl(lp.sobra), L, lp.sobra < -0.5, nc ? 'naconta' : '', d,
+      h += kpi('Livre', brl(livre), L, livre < -0.5, nc ? 'naconta' : '', d,
         ren > 0 ? { v: orc.total / ren, t: 'gasto ' + brl(orc.total) + ' de ' + brl(ren) + ' · ' + pct(orc.total / ren), ruim: orc.total > ren + 0.5 } : null, 'kpi-livre');
     } else h += kpi('Gasto do mês', brl(orc.total), [], false, '', 'Tudo que saiu no mês: consumo, fixos, parcelas, caixinhas e investimento.', null, 'kpi-livre');
     // taxa de investimento (v0.89 · sem a média e o "com o plano"; a média fica na dica)
@@ -20837,8 +20865,9 @@ function mexe(el, n) { if (calmo() || !el || !el.animate) return; el.animate(MEX
       dica = 'Consumo do dia a dia no mês fechado, comparado com a linha da última fase (' + brl(linha) + '). Meta: ' + brl(rt.meta) + '.';
     } else {
       const lp = lpVisto(R.painel.find((x) => x.mes === mes)); if (!lp) return '';
-      rot = 'Livre previsto'; val = vv(lp.sobra); sub = [['renda', brl(lp.renda)], ['gasto previsto', brl(lp.renda - lp.sobra)]];
-      dica = 'Mês futuro: o que deve sobrar livre com o que já está lançado e previsto' + (lp.temPrevisto ? ', depois do resto previsto de ' + nomeMes(lp.mesAnterior) + ' (' + brl(lp.restante) + ')' : '') + '.';
+      const pv = consumoPrevistoMes(mes), sob = lp.sobra - (pv ? pv.v : 0);   // v1.15 · com o consumo previsto, como a Cascata
+      rot = 'Livre previsto'; val = vv(sob); sub = [['renda', brl(lp.renda)], ['gasto previsto', brl(lp.renda - sob)]];
+      dica = 'Mês futuro: o que deve sobrar livre com o que já está lançado e previsto' + (lp.temPrevisto ? ', depois do resto previsto de ' + nomeMes(lp.mesAnterior) + ' (' + brl(lp.restante) + ')' : '') + (pv ? ', contando ' + brl(pv.v) + ' de consumo que o modelo ainda espera (só com o lançado: ' + brl(lp.sobra) + ')' : '') + '.';
     }
     return `<div class="kpi kpi-dia clicavel" data-acao="ritmo"><div class="rot">${esc(rot)}${info(dica)}</div><div class="val">${val}</div>${typeof sub === 'string' ? sub : `<div class="kl">${sub.map(([a, b]) => `<div><span>${esc(a)}</span><b>${esc(b)}</b></div>`).join('')}</div>`}${dias}</div>`;
   }
@@ -20856,17 +20885,19 @@ function mexe(el, n) { if (calmo() || !el || !el.animate) return; el.animate(MEX
     for (let k = 1; meses.length < N && k <= 24; k++) { const m = Motor.somaMes(mesFim, k), o = R.orcamento(m); if (!(o.rendaPainel > 0) && o.total < 0.5) break; meses.push(m); }   // sobra espaço: completa com os meses seguintes (previstos)
     const dados = meses.map((m) => {
       const o = R.orcamento(m), lin = (n) => (o.linhas.find((l) => l.linha === n) || {}).gastei || 0;
-      return { m, renda: o.rendaPainel || 0, fixos: lin('Fixos'), ess: lin('Essencial'), esc: lin('Escolha'), cx: o.pagoPorCaixinha || 0, guard: Math.max(0, lin('Investir') + lin('Caixinhas') - (o.pagoPorCaixinha || 0)), o };
+      const pv = consumoPrevistoMes(m);   // v1.15 · mês futuro: o consumo que o modelo ainda espera, pontilhado em cima do lançado
+      return { m, renda: o.rendaPainel || 0, fixos: lin('Fixos'), ess: lin('Essencial'), esc: lin('Escolha'), prev: pv ? pv.v : 0, cx: o.pagoPorCaixinha || 0, guard: Math.max(0, lin('Investir') + lin('Caixinhas') - (o.pagoPorCaixinha || 0)), o };
     });
     const sel = dados.find((x) => x.m === (E.orcSel && meses.includes(E.orcSel) ? E.orcSel : mesFim)) || dados[dados.length - 1];
     if (!sel) return '';
-    const topo = Math.max(1, ...dados.map((d) => Math.max(d.renda, d.fixos + d.ess + d.esc + d.cx + d.guard)));
-    const CORES = [['fixos', 'Fixos', 'var(--c-fixos)'], ['ess', 'Essencial', 'var(--c-ess)'], ['esc', 'Escolha', 'var(--c-esc)'], ['cx', 'Pago por caixinha', 'var(--c-cx)'], ['guard', 'Guardado', '']];
+    const topo = Math.max(1, ...dados.map((d) => Math.max(d.renda, d.fixos + d.ess + d.esc + d.prev + d.cx + d.guard)));
+    const temPrev = dados.some((d) => d.prev > 0.5);
+    const CORES = [['fixos', 'Fixos', 'var(--c-fixos)'], ['ess', 'Essencial', 'var(--c-ess)'], ['esc', 'Escolha', 'var(--c-esc)'], ...(temPrev ? [['prev', 'Consumo previsto', '']] : []), ['cx', 'Pago por caixinha', 'var(--c-cx)'], ['guard', 'Guardado', '']];
     const col = (d, ci) => {
-      const consumo = d.fixos + d.ess + d.esc + d.cx, tot = consumo + d.guard;
+      const consumo = d.fixos + d.ess + d.esc + d.cx;
       const seg = CORES.map(([k, , c]) => d[k] > 0.5 ? `<i class="seg-${k}" style="height:${(d[k] / topo * 100).toFixed(2)}%${c ? ';background:' + c : ''}"></i>` : '').join('');
       const nm = MESES[+d.m.slice(5) - 1].slice(0, 3);
-      return `<button class="ob${d.m === sel.m ? ' on' : ''}${d.m > E.hoje.slice(0, 7) ? ' fut' : ''}" style="--i:${ci}" data-orcmes="${d.m}" data-tip="${nm}/${d.m.slice(2, 4)}: gasto ${brl(consumo)}, guardado ${brl(d.guard)}, renda ${brl(d.renda)}">
+      return `<button class="ob${d.m === sel.m ? ' on' : ''}${d.m > E.hoje.slice(0, 7) ? ' fut' : ''}" style="--i:${ci}" data-orcmes="${d.m}" data-tip="${nm}/${d.m.slice(2, 4)}: gasto ${brl(consumo)}${d.prev > 0.5 ? ' + previsto ' + brl(d.prev) : ''}, guardado ${brl(d.guard)}, renda ${brl(d.renda)}">
         <span class="ob-v">${d.renda > 0 && d.m <= E.hoje.slice(0, 7) ? pct(consumo / d.renda) : ''}</span><span class="ob-pilha">${d.renda > 0 ? `<b class="ob-renda" style="bottom:${(d.renda / topo * 100).toFixed(2)}%"></b>` : ''}${seg}</span><span class="ob-m">${nm}${d.m.slice(5) === '01' ? '<small>' + d.m.slice(2, 4) + '</small>' : ''}</span></button>`;
     };
     const o = sel.o, nomeSel = MESES[+sel.m.slice(5) - 1];
@@ -20878,11 +20909,11 @@ function mexe(el, n) { if (calmo() || !el || !el.animate) return; el.animate(MEX
     const T = seguro(() => Tendencia.calcular(E.dados, R, E.hoje, mesFim), null), C = T && T.cartoes;
     const stat = (c, d) => (c ? `<div class="ost"><span>${esc(c.rot)}${info(String(d || '').replace(/\n/g, '. ').replace(/\.\. /g, '. '))}</span><b>${esc(c.val)}<small> ${esc(c.un || '')}</small></b></div>` : '');
     const estado = o.congelado ? `orçamento congelado · ${pct(o.total / o.totalPlano)} usado` : 'sem orçamento congelado';
-    return `<section class="painel orc" data-mi="orc"><div class="orc-cab"><div><h2>Orçamento ${info('Cada coluna é um mês: o quanto da renda foi para fixos, essencial, escolha e o que a caixinha pagou; em cima, mais claro, o que foi guardado (caixinhas e investimento). O traço é a renda do mês. Toque num mês para ver as linhas do plano.')}</h2><div class="sub">${esc(nomeSel)} · ${esc(estado)}</div></div>
+    return `<section class="painel orc" data-mi="orc"><div class="orc-cab"><div><h2>Orçamento ${info('Cada coluna é um mês: o quanto da renda foi para fixos, essencial, escolha e o que a caixinha pagou; em cima, mais claro, o que foi guardado (caixinhas e investimento). O traço é a renda do mês.' + (temPrev ? ' Nos meses que vêm, a parte pontilhada é o consumo que o modelo ainda espera, além do que já está lançado.' : '') + ' Toque num mês para ver as linhas do plano.')}</h2><div class="sub">${esc(nomeSel)} · ${esc(estado)}</div></div>
       <div class="orc-stats">${C ? stat(C.gasto, T.dicas.gasto) + stat(C.rig, T.dicas.rig) + stat(C.dias, T.dicas.dias) : ''}</div></div>
       <div class="orc-corpo"><div class="orc-graf"><div class="orc-cols" style="--n:${dados.length}">${dados.map((d, i) => col(d, i)).join('')}</div>
         <div class="orc-leg">${CORES.map(([k, t, c]) => `<span><i class="seg-${k}"${c ? ` style="background:${c}"` : ''}></i>${t}</span>`).join('')}<span><i class="leg-renda"></i>Renda</span></div></div>
-        <div class="orc-lin">${linhas}${o.pendente ? `<div class="ol"><div class="ol-t"><span>Sem Precisava?</span><span><b>${brl(o.pendente)}</b></span></div></div>` : ''}
+        <div class="orc-lin">${linhas}${sel.prev > 0.5 ? `<div class="ol ol-prev"><div class="ol-t"><span>Consumo previsto ${info('O consumo do dia a dia que o modelo da Projeção ainda espera para o mês, além do que já está lançado. Fica fora do Gasto e das linhas acima até virar gasto de verdade.')}</span><span><b>+${brl(sel.prev)}</b></span></div></div>` : ''}${o.pendente ? `<div class="ol"><div class="ol-t"><span>Sem Precisava?</span><span><b>${brl(o.pendente)}</b></span></div></div>` : ''}
         <div class="ol-rod"><span>Gasto ${brl(o.total)}${o.totalPlano ? ' de ' + brl(o.totalPlano) : ''}</span><span>Renda ${brl(o.rendaPainel)}</span></div></div></div></section>`;
   }
 
@@ -20939,24 +20970,29 @@ function mexe(el, n) { if (calmo() || !el || !el.animate) return; el.animate(MEX
     const dif = lp.disponivel - (lp.renda - lp.separado + lp.saldoAnterior + (lp.ajuste || 0));
     pon('Outras entradas', 'Outras', dif);
     const parc = Math.max(0, lp.disponivel - (lp.arrasto || 0) - lp.paraConsumo), cons = lp.consumo - parc;
-    if (cons >= 0.5) sai.push({ n: 'Consumo', c: 'Consumo', v: -cons, k: 'out' });
+    // v1.15 · o consumo que o modelo ainda espera entra na mesma coluna, listrado embaixo do que já está lançado
+    const pv = consumoPrevistoMes(lp.mes), extra = pv ? pv.v : 0, sobraP = lp.sobra - extra;
+    if (cons + extra >= 0.5) sai.push({ n: 'Consumo', c: 'Consumo', v: -(cons + extra), k: 'out', lanc: cons, prev: extra });
     if (parc >= 0.5) sai.push({ n: 'Parcelas', c: 'Parcelas', v: -parc, k: 'out' });
     if ((lp.arrasto || 0) >= 0.5) sai.push({ n: 'Arrasto', c: 'Arrasto', v: -lp.arrasto, k: 'out' });
-    const passos = entra.concat(sai); passos.push({ n: 'Sobra', c: 'Sobra', v: lp.sobra, k: 'tot' });
+    const passos = entra.concat(sai); passos.push({ n: extra ? 'Sobra prevista' : 'Sobra', c: 'Sobra', v: sobraP, k: 'tot' });
     let run = 0; const pos = passos.map((x) => { if (x.k === 'tot') { run = x.v; return { a: 0, b: x.v, fim: x.v }; } const a = run; run += x.v; return { a, b: run, fim: run }; });
     const lo = Math.min(0, ...pos.map((q) => Math.min(q.a, q.b))), hi = Math.max(1, ...pos.map((q) => Math.max(q.a, q.b))), amp = (hi - lo) * 1.12, P = (v) => ((v - lo) / amp * 100).toFixed(2);
     const cur = (v) => { const a = Math.abs(v); return (v < 0 ? '−' : '') + (a >= 10000 ? (a / 1000).toFixed(a >= 100000 ? 0 : 1).replace('.', ',') + 'k' : nf0.format(Math.round(a))); };
     const nEnt = entra.length;
     const cols = passos.map((x, i) => {
       const q = pos[i], l = Math.min(q.a, q.b), w = Math.abs(q.b - q.a), cor = x.k === 'tot' ? (x.v < 0 ? 'var(--ruim)' : 'var(--acento)') : x.k === 'in' ? 'var(--bom)' : 'color-mix(in srgb, var(--ruim) 62%, var(--card))';
-      const tip = `<strong>${esc(x.n)}</strong> ${x.k === 'tot' ? '' : x.v >= 0 ? '+' : '−'}${brl(Math.abs(x.v)).replace('−', '')}${lp.renda > 0 ? ' · ' + Math.round(Math.abs(x.v) / lp.renda * 100) + '% da renda' : ''}${x.k === 'tot' ? '' : '<br>saldo depois: ' + brl(q.fim)}`;
+      const tip = `<strong>${esc(x.n)}</strong> ${x.k === 'tot' ? '' : x.v >= 0 ? '+' : '−'}${brl(Math.abs(x.v)).replace('−', '')}${lp.renda > 0 ? ' · ' + Math.round(Math.abs(x.v) / lp.renda * 100) + '% da renda' : ''}${x.prev ? '<br>lançado ' + brl(Math.max(0, x.lanc)) + ' · previsto ' + brl(x.prev) : ''}${x.k === 'tot' && extra ? '<br>só com o lançado: ' + brl(lp.sobra) : ''}${x.k === 'tot' ? '' : '<br>saldo depois: ' + brl(q.fim)}`;
       const topo = Math.max(q.a, q.b);
-      return `<div class="cs-c ${x.k}${i === nEnt ? ' ini' : ''}" style="--i:${i}" data-v="${Math.round(x.v)}" data-k="${x.k}" data-n="${esc(x.c)}" data-tip="${esc(tip)}"><div class="cs-t"><b class="cs-z" style="bottom:${P(0)}%"></b>${i < passos.length - 1 ? `<u style="bottom:${P(q.fim)}%"></u>` : ''}<i style="bottom:${P(l)}%;height:${Math.max(0.8, w / amp * 100).toFixed(2)}%;background:${cor}"></i><em class="${x.v < 0 && x.k === 'tot' ? 'ruim' : ''}" style="bottom:calc(${P(topo)}% + 3px)">${x.k === 'tot' ? '' : x.v >= 0 ? '+' : ''}${cur(x.v)}</em></div><span class="cs-n">${esc(x.c)}</span></div>`;
+      // a parte prevista fica embaixo (é o que sai por último), listrada; a de cima é o que já está lançado
+      const fp = x.prev ? Math.min(100, x.prev / Math.abs(x.v) * 100).toFixed(1) : 0, fundo = x.prev ? `linear-gradient(to top, transparent ${fp}%, ${cor} ${fp}%), repeating-linear-gradient(45deg, color-mix(in srgb, var(--ruim) 38%, var(--card)) 0 4px, color-mix(in srgb, var(--ruim) 14%, var(--card)) 4px 8px)` : cor;
+      return `<div class="cs-c ${x.k}${i === nEnt ? ' ini' : ''}" style="--i:${i}" data-v="${Math.round(x.v)}" data-k="${x.k}" data-n="${esc(x.c)}" data-tip="${esc(tip)}"><div class="cs-t"><b class="cs-z" style="bottom:${P(0)}%"></b>${i < passos.length - 1 ? `<u style="bottom:${P(q.fim)}%"></u>` : ''}<i${x.prev ? ' class="cs-prev"' : ''} style="bottom:${P(l)}%;height:${Math.max(0.8, w / amp * 100).toFixed(2)}%;background:${fundo}"></i><em class="${x.v < 0 && x.k === 'tot' ? 'ruim' : ''}" style="bottom:calc(${P(topo)}% + 3px)">${x.k === 'tot' ? '' : x.v >= 0 ? '+' : ''}${cur(x.v)}</em></div><span class="cs-n">${esc(x.c)}</span></div>`;
     }).join('');
     const dias = new Date(+lp.mes.slice(0, 4), +lp.mes.slice(5), 0).getDate(), pd = lp.paraConsumo > 0 ? lp.paraConsumo / dias : 0;
-    return `<div class="painel cs"><div class="cab"><div><h2>Cascata de ${nomeM}</h2><div class="sub">o que entra, depois o que sai</div></div><span class="pil ${lp.sobra < 0 ? 'ruim' : 'bom'}"><b>${brl(lp.sobra)}</b>${lp.sobra < 0 ? 'faltando' : 'sobrando'}</span></div>
-      <div class="cs-cols mi-cs" data-mi="cs">${cols}</div>
-      <div class="cs-ms"><div><small>Para consumo</small><b>${brl(Math.max(0, lp.paraConsumo))}</b></div><div><small>Por dia</small><b>${brl(pd)}</b></div><div><small>Sobra da renda</small><b>${lp.renda > 0 ? pct(lp.sobra / lp.renda) : '—'}</b></div></div></div>`;
+    const leg = extra ? `<div class="cs-leg"><span><i class="cs-lg-l"></i>lançado</span><span><i class="cs-lg-p"></i>previsto pelo modelo</span>${info('Consumo previsto = o consumo típico do dia a dia' + (pv.meses ? ' (' + pv.meses + ')' : '') + ' e os planejados do mês, o mesmo da Projeção de 12 meses, menos o que já está lançado (' + brl(pv.lancado) + '). Com ele, a sobra prevista é ' + brl(sobraP) + '; só com o lançado, ' + brl(lp.sobra) + '.')}</div>` : '';
+    return `<div class="painel cs"><div class="cab"><div><h2>Cascata de ${nomeM}</h2><div class="sub">${extra ? 'o que entra, depois o que sai, com o consumo previsto' : 'o que entra, depois o que sai'}</div></div><span class="pil ${sobraP < 0 ? 'ruim' : 'bom'}"><b>${brl(sobraP)}</b>${sobraP < 0 ? 'faltando' : 'sobrando'}</span></div>
+      <div class="cs-cols mi-cs" data-mi="cs">${cols}</div>${leg}
+      <div class="cs-ms"><div><small>Para consumo</small><b>${brl(Math.max(0, lp.paraConsumo))}</b></div><div><small>Por dia</small><b>${brl(pd)}</b></div><div><small>Sobra da renda</small><b>${lp.renda > 0 ? pct(sobraP / lp.renda) : '—'}</b></div></div></div>`;
   }
   // Consumo do mês por grupo, com a mesma regra dos grupos do Fluxo: sem parcelas e sem pago por caixinha; o arrasto
   // (compra de antes do mês que transbordou para ele) fica fora, e a compra do mês que transbordou para a fatura seguinte entra.

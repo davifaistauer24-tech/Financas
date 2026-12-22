@@ -691,6 +691,10 @@ h2 .info { vertical-align: 2px; }
 .ob-pilha i { display: block; border-radius: 4px; flex: none; transform-origin: bottom; }   /* v1.15 · a subida das colunas é do MicroApp (orcamento), quando o painel aparece na tela */
 .ob.fut .ob-pilha i { opacity: .45; }
 .seg-guard, .orc-leg i.seg-guard { background: repeating-linear-gradient(-45deg, color-mix(in srgb, var(--c-guard) 70%, var(--card)) 0 3px, color-mix(in srgb, var(--c-guard) 35%, var(--card)) 3px 6px); }
+/* v1.15 · consumo que o modelo ainda espera nos meses futuros: pontilhado e contorno tracejado (o Guardado já é listrado) */
+.seg-prev, .orc-leg i.seg-prev { box-sizing: border-box; border: 1.5px dashed color-mix(in srgb, var(--c-ess) 75%, var(--card)); background: radial-gradient(circle, color-mix(in srgb, var(--c-ess) 65%, var(--card)) 0 1.1px, transparent 1.4px) 0 0 / 5px 5px, color-mix(in srgb, var(--c-ess) 12%, var(--card)); }
+.ob.fut .ob-pilha i.seg-prev { opacity: .8; }
+.ol-prev .ol-t span:first-child { color: var(--sub); }
 .ob-renda { position: absolute; left: -3px; right: -3px; height: 2px; border-radius: 2px; background: var(--txt); opacity: .7; z-index: 1; }
 .ob-m { text-align: center; font-size: var(--fs-xs); font-weight: 700; color: var(--sub); margin-top: 8px; text-transform: capitalize; white-space: nowrap; }
 .ob-m small { font-size: 11px; margin-left: 1px; opacity: .8; }
@@ -1397,6 +1401,10 @@ html.travado, html.travado body { overflow: hidden; } html.travado #app { visibi
 @media (max-width: 640px) { .lb-duo { grid-template-columns: minmax(0, 1fr); } .lb-hero { flex-direction: column; align-items: stretch; gap: 16px; } .lb-anel { margin: 0 auto; } .lb-em { text-align: center; } }
 
 /* ===== v0.22 Cascata (meses futuros) ===== */
+.cs-leg { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; margin-top: 8px; font-size: var(--fs-xs); color: var(--sub); font-weight: 700; } .cs-leg span { display: inline-flex; align-items: center; gap: 6px; }
+.cs-leg i { width: 10px; height: 10px; border-radius: 3px; display: inline-block; } .cs-leg i.cs-lg-l { background: color-mix(in srgb, var(--ruim) 62%, var(--card)); }
+.cs-leg i.cs-lg-p { background: repeating-linear-gradient(45deg, color-mix(in srgb, var(--ruim) 38%, var(--card)) 0 3px, color-mix(in srgb, var(--ruim) 14%, var(--card)) 3px 6px); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ruim) 45%, transparent); }
+.cs-t i.cs-prev { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ruim) 40%, transparent); }
 .cs-ms { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-top: 16px; } .cs-ms > div { background: var(--campo); border-radius: var(--r-m); padding: 8px 8px; display: grid; gap: 1px; } .cs-ms small { color: var(--sub); font-size: var(--fs-xs); font-weight: 700; } .cs-ms b { font-size: 15px; font-variant-numeric: tabular-nums; }
 .sh-det { grid-template-columns: minmax(0, 1fr); } .sh-det > * { min-width: 0; } .lb-abas { overflow-x: auto; scrollbar-width: none; } .lb-abas::-webkit-scrollbar { display: none; }
 
