@@ -8,7 +8,9 @@
   let cache = { k: '', v: null };
   // meses fechados: o modelo de hoje testado em cada mês sem ver o próprio mês (vista "Ajuste do modelo")
   function fechados(dados, hoje) {
-    const k = hoje + '|' + dados.gastos.length + '|' + (dados.mesesForaModelo || '') + '|' + dados.gastos.reduce((t, g) => t + (+g.valor || 0), 0).toFixed(2);
+    // v1.14 · a chave leva o conteúdo dos lançamentos (data, forma, descrição…), não só quantos são e a soma: mudar a data
+    // ou a forma de um gasto, com o mesmo valor, deixava a vista dos meses fechados com o cálculo antigo
+    const k = hoje + '|' + (dados.mesesForaModelo || '') + '|' + JSON.stringify([dados.gastos, dados.renda, dados.ganhos, dados.acertos, dados.percentuais, dados.ipca, dados.entradas]);
     if (cache.k !== k) { let r = null; try { r = MD().recalibrar(dados, hoje); } catch (e) { r = null; } cache = { k, v: r && r.ok ? r : null }; }
     return cache.v;
   }
