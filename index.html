@@ -2531,6 +2531,11 @@ header.topo.com-voltar { -webkit-mask-image: none; mask-image: none; }
 @media (min-width: 1000px) { :root { --lateral: 264px; } .lat-it { white-space: nowrap; } }
 /* ano nos meses do Orçamento: "Jan/27" em vez de "Jan27" */
 .ob-m small::before { content: '/'; }
+/* v1.12d · Caixinhas: o resumo do topo (Guardado hoje + depósito do mês) não é mais um cartão dentro do cartão; vira o topo dele, com um fio embaixo */
+.cx .ct-corpo > .cx-hero { background: transparent; background-image: none; border: 0; border-radius: 0; box-shadow: none; padding: 0 0 16px; margin-bottom: 16px; border-bottom: 1px solid var(--fio);
+  -webkit-backdrop-filter: none; backdrop-filter: none; }
+/* Extrato no celular: a busca mostra o texto inteiro ("Buscar em todos os meses") ao lado de Filtros */
+@media (max-width: 640px) { .ex-busca .busca { padding-right: 12px; } .ex-fbt { padding: 8px 12px; } }
 /* painel lateral: as telas do mês (Orçamento, Cartões, Caixinhas, Virada, Assinaturas) e as Remessas são estreitas;
    no computador o véu é mais leve, para a tela de baixo continuar legível */
 @media (min-width: 1000px) {
@@ -2993,7 +2998,7 @@ html, .folha-corpo { overflow-anchor: none; }
 <dialog id="dlg"></dialog>
 <script>
 window.addEventListener('DOMContentLoaded', function () {
-window.VERSAO_APP = 'v1.13 · 22/12 05:23';
+window.VERSAO_APP = 'v1.13 · 22/12 05:24';
 // Ferramentas comuns dos gráficos do app: curva suave, linha vertical que segue o mouse/dedo com os valores,
 // dica flutuante (data-tip) e animações de entrada. Sem dependência do resto do app.
 (function (root) {
@@ -18530,7 +18535,7 @@ function mexe(el, n) { if (calmo() || !el || !el.animate) return; el.animate(MEX
     const perT = { ano: 'Ano ' + ano, tudo: 'Todo o tempo', custom: (E.exDe || ano + '-01-01').split('-').reverse().join('/') + ' a ' + (E.exAte || E.hoje).split('-').reverse().join('/') };
     const ativos = [per !== 'mes' ? ['per', perT[per]] : null, E.fGrupo ? ['Grupo', E.fGrupo] : null, E.fForma ? ['Forma', E.fForma] : null,
       PREC[E.fPrec] ? ['Prec', PREC[E.fPrec]] : null, (E.fMin || '').trim() ? ['Min', 'valor ≥ ' + E.fMin.trim()] : null].filter(Boolean);
-    h += `<div class="ex-busca"><input class="busca" id="busca" placeholder="Buscar em todos os meses…" value="${esc(E.busca)}"><button class="ex-fbt${E.exFil ? ' aberto' : ''}${ativos.length ? ' ativo' : ''}" data-exfil="1" aria-expanded="${!!E.exFil}">Filtros${ativos.length ? ' · ' + ativos.length : ''}</button></div>`;
+    h += `<div class="ex-busca"><input class="busca" id="busca" placeholder="Buscar em todos os meses" value="${esc(E.busca)}"><button class="ex-fbt${E.exFil ? ' aberto' : ''}${ativos.length ? ' ativo' : ''}" data-exfil="1" aria-expanded="${!!E.exFil}">Filtros${ativos.length ? ' · ' + ativos.length : ''}</button></div>`;
     if (ativos.length) h += `<div class="ex-ativos">${ativos.map(([k, t]) => `<button class="ex-ch ativo" style="--tp:var(--acento)" data-exlimpa="${k}" aria-label="Tirar filtro ${esc(t)}"><span class="ex-chn">${esc(t)}</span><em>×</em></button>`).join('')}</div>`;
     if (E.exFil) {
       h += `<div class="ex-fpainel"><div class="ng-cap">Período</div><div class="seg-dir" role="group" aria-label="Período">${[['mes', 'Mês do topo'], ['ano', 'Ano ' + ano], ['tudo', 'Todo o tempo'], ['custom', 'De… até…']].map(([k, t]) => `<button class="${per === k ? 'ativo' : ''}" data-perx="${k}">${t}</button>`).join('')}</div>${per === 'custom' ? `<div class="ex-datas"><label>de<input type="date" data-exd="De" value="${esc(E.exDe || ano + '-01-01')}"></label><label>até<input type="date" data-exd="Ate" value="${esc(E.exAte || E.hoje)}"></label></div>` : ''}
@@ -18576,7 +18581,7 @@ function mexe(el, n) { if (calmo() || !el || !el.animate) return; el.animate(MEX
     const E = C.E, esc = C.esc, b = E.busca.trim().toLowerCase(), mesH = E.hoje.slice(0, 7), ano = E.mes.slice(0, 4);
     const per = ['prox', 'mes', 'ano', 'tudo'].includes(E.rPer) ? E.rPer : 'prox', soSal = !!E.rSal, soOut = !soSal && !!E.rOut, Rd = typeof module !== 'undefined' && module.exports ? require('./rendas.js') : root.Rendas, ehSal = (r) => Rd.tipoDaRenda(r) === 'Salário';
     let h = `<div class="ex-topo"><div class="filtros"><button data-lista="gastos">Gastos</button><button class="ativo" data-lista="renda">Renda</button></div><div class="ex-novos"><button class="btn" data-acao="novarenda">+ Lançar renda</button><button class="btn" data-ganho="">+ Outra entrada</button></div></div>`;
-    h += `<input class="busca" id="busca" placeholder="Buscar em todos os meses…" value="${esc(E.busca)}">`;
+    h += `<input class="busca" id="busca" placeholder="Buscar em todos os meses" value="${esc(E.busca)}">`;
     h += `<div class="ex-per"><div class="seg-dir" role="group" aria-label="Período">${[['prox', 'A partir de hoje'], ['mes', 'Mês'], ['ano', 'Ano ' + ano], ['tudo', 'Tudo']].map(([k, t]) => `<button class="${per === k ? 'ativo' : ''}" data-rper="${k}">${t}</button>`).join('')}</div><button class="ex-ch ex-sal${soSal ? ' ativo' : ''}" style="--tp:var(--acento)" data-rsal="1" aria-pressed="${soSal}"><span class="ex-chn">Só salário</span></button><button class="ex-ch ex-sal${soOut ? ' ativo' : ''}" style="--tp:var(--bom)" data-rout="1" aria-pressed="${soOut}"><span class="ex-chn">Outras entradas</span></button></div>`;
     const noPer = (d) => (per === 'tudo' ? true : per === 'ano' ? d.slice(0, 4) === ano : per === 'mes' ? d.slice(0, 7) === E.mes : d.slice(0, 7) >= mesH);
     // v0.45: as outras entradas (dados.ganhos) aparecem junto da renda; tocar abre para editar ou apagar
@@ -21176,7 +21181,7 @@ function mexe(el, n) { if (calmo() || !el || !el.animate) return; el.animate(MEX
         const doMes = L.itens.slice(k).filter((y) => y.data.slice(0, 7) === m);
         const abertos = doMes.filter((y) => !Cartoes.quitada(y)), tot = abertos.reduce((s, y) => s + Cartoes.aberto(y), 0);
         let t = nomeMes(m);
-        if (m > mh) t += op.futuras ? '' : ' · adiantado'; else if (abertos.length) t += ' · falta pagar ' + brl2(tot) + ' (' + abertos.length + ')';
+        if (m > mh) t += op.futuras ? '' : ' · adiantado'; else if (abertos.length) t += ' · falta pagar ' + brl2(tot) + '\u00a0(' + abertos.length + ')';   // v1.12d · o "(13)" não fica sozinho na linha
         // item 32 · a fatura do mês inteira num toque (marca todas as em aberto; tocar de novo desmarca)
         const am = m <= mh ? Cartoes.abertosDoMes(L.itens, m, E.ct.sel) : null;
         const bt = am && am.n ? `<button class="btn peq ct-todas${am.todas ? ' on' : ''}" data-ctmes="${m}">${am.todas ? (am.n === 1 ? 'Desmarcar 1' : 'Desmarcar as ' + am.n) : (am.n === 1 ? 'Marcar 1' : 'Marcar as ' + am.n) + ' (' + brl2(am.total) + ')'}</button>` : '';

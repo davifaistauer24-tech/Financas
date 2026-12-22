@@ -75,3 +75,11 @@ test('Fluxo no computador: faixas de um bloco com galhos saem na mesma ordem em 
   assert.deepEqual(porSaida, porChegada);
   assert.ok(saem.every((f) => f.y1 >= inv.y - 0.01 && f.y1 + f.h <= inv.y + inv.h + 0.01), 'tudo sai de dentro do bloco');
 });
+
+test('v1.12d · Cartões "(13)" junto do valor, busca do Extrato sem reticências, Caixinhas sem cartão dentro de cartão', () => {
+  assert.ok(ler('app.js').includes("brl2(tot) + '\\u00a0(' + abertos.length + ')'"));
+  const ex = ler('tela_extrato.js');
+  assert.ok(!ex.includes('Buscar em todos os meses…') && ex.includes('placeholder="Buscar em todos os meses"'));
+  assert.match(css, /\.cx \.ct-corpo > \.cx-hero \{ background: transparent;[^}]*border: 0;[^}]*box-shadow: none;/);
+  assert.match(css, /@media \(max-width: 640px\) \{ \.ex-busca \.busca \{ padding-right: 12px; \} \.ex-fbt \{ padding: 8px 12px; \} \}/);
+});
