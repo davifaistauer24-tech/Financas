@@ -2993,7 +2993,7 @@ html, .folha-corpo { overflow-anchor: none; }
 <dialog id="dlg"></dialog>
 <script>
 window.addEventListener('DOMContentLoaded', function () {
-window.VERSAO_APP = 'v1.12 · 22/12 05:06';
+window.VERSAO_APP = 'v1.13-bugs · 22/12 05:31';
 // Ferramentas comuns dos gráficos do app: curva suave, linha vertical que segue o mouse/dedo com os valores,
 // dica flutuante (data-tip) e animações de entrada. Sem dependência do resto do app.
 (function (root) {
@@ -9954,7 +9954,7 @@ function mexe(el, n) { if (calmo() || !el || !el.animate) return; el.animate(MEX
     const folgaHtml = (f, d) => { const na = Math.abs(f) < 0.5, ruim = f < -0.5; return `<div class="hero-folga${ruim ? ' acima' : ''}${hero ? '' : ' peq'}"><span>${na ? 'Na linha no dia ' + d : ruim ? 'Acima da linha no dia ' + d : 'Folga no dia ' + d}</span>${na ? '' : `<b>${brl(Math.abs(f))}</b>`}</div>`; };
     const troca = (h) => { const f2 = $('.hero-folga', card); if (f2) f2.outerHTML = h; };
     const mostra = (d) => {
-      const [r, v, f, fut] = J.d[d - 1], a = Math.abs(v), i = Math.floor(a + 1e-9), c = Math.round((a - i) * 100), sI = (v < 0 ? '−' : '') + nf0.format(i), sC = ',' + String(c === 100 ? 0 : c).padStart(2, '0');
+      const [r, v, f, fut] = J.d[d - 1], tc = Math.round(Math.abs(v) * 100), i = Math.floor(tc / 100), sI = (v < 0 && tc > 0 ? '−' : '') + nf0.format(i), sC = ',' + String(tc % 100).padStart(2, '0');
       if (rot) rot.textContent = d === J.h ? rotTxt : r;
       if (hero) { if (!odo) { card.querySelector('.dias.anima') && card.querySelector('.dias').classList.remove('anima'); odo = M().Odo(intEl); } odo.set(sI); cent.textContent = sC; if (por) por.textContent = fut || /Passou/.test(r) ? '' : 'por dia'; }
       else val.innerHTML = `${v < 0 ? '−' : ''}R$ ${nf0.format(i)}<small>${sC}</small>${fut || /Passou/.test(r) ? '' : '<small class="por">/dia</small>'}`;
@@ -15534,7 +15534,9 @@ function mexe(el, n) { if (calmo() || !el || !el.animate) return; el.animate(MEX
   let cache = { k: '', v: null };
   // meses fechados: o modelo de hoje testado em cada mês sem ver o próprio mês (vista "Ajuste do modelo")
   function fechados(dados, hoje) {
-    const k = hoje + '|' + dados.gastos.length + '|' + (dados.mesesForaModelo || '') + '|' + dados.gastos.reduce((t, g) => t + (+g.valor || 0), 0).toFixed(2);
+    // v1.13 · a chave leva o conteúdo dos lançamentos (data, forma, descrição…), não só quantos são e a soma: mudar a data
+    // ou a forma de um gasto, com o mesmo valor, deixava a vista dos meses fechados com o cálculo antigo
+    const k = hoje + '|' + (dados.mesesForaModelo || '') + '|' + JSON.stringify([dados.gastos, dados.renda, dados.ganhos, dados.acertos, dados.percentuais, dados.ipca, dados.entradas]);
     if (cache.k !== k) { let r = null; try { r = MD().recalibrar(dados, hoje); } catch (e) { r = null; } cache = { k, v: r && r.ok ? r : null }; }
     return cache.v;
   }
@@ -17444,12 +17446,18 @@ function mexe(el, n) { if (calmo() || !el || !el.animate) return; el.animate(MEX
   }
   function deposito(dados, res, hoje) {
     const o = dados.cxOpcoes || {}; if (o.dia === undefined || String(o.dia).trim() === '') return [];
-    const Cx = mod('Caixinhas', 'caixinhas.js'), S = Cx.carregar(dados, res.renda, hoje), dia = S.op.diaDela, mes = hoje.slice(0, 7);
-    const ult = new Date(Date.UTC(+mes.slice(0, 4), +mes.slice(5, 7), 0)).getUTCDate(), alvo = Math.min(dia, ult), d = +hoje.slice(8, 10);
-    if (d < alvo - 1 || d > alvo + 3) return [];
+    const Cx = mod('Caixinhas', 'caixinhas.js'), S = Cx.carregar(dados, res.renda, hoje), dia = S.op.diaDela;
+    // v1.13 · a janela (véspera até 3 dias depois) passa da virada do mês: depósito no dia 1 avisa no último dia do mês
+    // anterior, e o do dia 30 ainda cobra nos dias 1 e 2 do mês seguinte (antes os dois casos ficavam sem lembrete)
+    const somaMes = (k, n) => { const t = +k.slice(0, 4) * 12 + (+k.slice(5, 7) - 1) + n; return Math.floor(t / 12) + '-' + String(t % 12 + 1).padStart(2, '0'); };
+    const dn = (iso) => Date.UTC(+iso.slice(0, 4), +iso.slice(5, 7) - 1, +iso.slice(8, 10)) / 864e5;
+    const dataAlvo = (k) => { const ult = new Date(Date.UTC(+k.slice(0, 4), +k.slice(5, 7), 0)).getUTCDate(); return k + '-' + String(Math.min(dia, ult)).padStart(2, '0'); };
+    const mesH = hoje.slice(0, 7), mes = [mesH, somaMes(mesH, 1), somaMes(mesH, -1)].find((k) => { const x = dn(hoje) - dn(dataAlvo(k)); return x >= -1 && x <= 3; });
+    if (!mes) return [];
+    const dAlvo = dataAlvo(mes), alvo = +dAlvo.slice(8, 10), dif = dn(hoje) - dn(dAlvo);
     const falta = S.itens.filter((i) => !i.soMinha && i.delaModo && i.delaDesde && mes >= i.delaDesde && mes >= i.criada && !S.delaRegistrado(i, mes)).map((i) => i.nome);
     if (!falta.length) return [];
-    const tit = d < alvo ? 'Alice deposita amanhã (dia ' + alvo + ')' : d === alvo ? 'Alice deposita hoje (dia ' + alvo + ')' : 'Depósito da Alice do dia ' + alvo + ' não registrado';
+    const tit = dif < 0 ? 'Alice deposita amanhã (dia ' + alvo + ')' : dif === 0 ? 'Alice deposita hoje (dia ' + alvo + ')' : 'Depósito da Alice do dia ' + alvo + ' não registrado';
     return [{ chave: 'deposito', tipo: 'lembrete', ir: 'caixinhas', txt: tit + ': ' + falta.join(', ') + ' ainda sem o depósito de ' + MESES[+mes.slice(5, 7) - 1] }];
   }
   function lista(dados, res, hoje) {
@@ -19535,6 +19543,8 @@ function mexe(el, n) { if (calmo() || !el || !el.animate) return; el.animate(MEX
   const nomeMes = (k) => { const m = MESES[+k.slice(5, 7) - 1]; return m[0].toUpperCase() + m.slice(1) + ' ' + k.slice(0, 4); };
   const mesCurto = (k) => MESES[+k.slice(5, 7) - 1].slice(0, 3) + '/' + k.slice(2, 4);
   const dataBR = (iso) => iso ? iso.slice(8, 10) + '/' + iso.slice(5, 7) + '/' + iso.slice(0, 4) : '';
+  // v1.13 · reais e centavos de um valor: arredonda para o centavo ANTES de separar (12,996 é 13,00, e não 12,00)
+  const centavos = (v) => { const t = Math.round(Math.abs(+v || 0) * 100); return { neg: v < 0 && t > 0, i: Math.floor(t / 100), c: String(t % 100).padStart(2, '0') }; };
   function hojeISO() {
     const d = new Date();
     return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
@@ -20085,7 +20095,7 @@ function mexe(el, n) { if (calmo() || !el || !el.animate) return; el.animate(MEX
     const car = () => seguro(() => { const K = Carteira.calcular(D); return K.ok ? { v: brl(K.total), s: K.nAtivos + ' ativos em ' + K.classes.length + ' classes' } : { v: '', s: 'nenhum ativo ainda' }; }, { v: '', s: '' });
     const sau = () => seguro(() => { const S = Saude.calcular(D, R, E.hoje); return { v: '', s: S.resumo || 'reserva, parcelas, carteira × CDI', ruim: S.alerta }; }, { v: '', s: 'reserva, parcelas, carteira × CDI' });
     const lib = () => seguro(() => { const L = Liberdade.calcular(D, R, E.hoje); return { v: pct(L.pct), s: 'do caminho até viver de renda' }; }, { v: '', s: 'meta, marcos e projeção' });
-    const proj = () => seguro(() => { const P = E.proj; return P ? { v: '', s: P.chanceDeficit >= 0.5 ? 'risco de faltar dinheiro' : 'sobra mês a mês, faixa P10–P90', ruim: P.chanceDeficit >= 0.5 } : { v: '', s: 'sobra mês a mês' }; }, { v: '', s: '' });
+    const proj = () => seguro(() => { const P = E.proj; return P && P.tabela ? { v: '', s: P.chanceDeficit >= 0.5 ? 'risco de faltar dinheiro' : 'sobra mês a mês, faixa P10–P90', ruim: P.chanceDeficit >= 0.5 } : { v: '', s: 'sobra mês a mês' }; }, { v: '', s: '' });
     const vir = () => seguro(() => { const b = TelaVirada.resumoBanner(ctxVirada()); return { v: '', s: b ? 'tem coisa para fechar' : 'fechamento e abertura do mês', ruim: !!b }; }, { v: '', s: '' });
     const G = {
       // v0.91 · o "Este mês" de Planejar virou a faixa de atalhos do Hoje (atalhosMes); os compromissos entram no Futuro
@@ -20163,7 +20173,7 @@ function mexe(el, n) { if (calmo() || !el || !el.animate) return; el.animate(MEX
   }
   function heroHoje() {
     const R = E.res, mes = E.mes, mh = E.hoje.slice(0, 7), rt = R.ritmo.meses[mes], nomeM = MESES[+mes.slice(5) - 1];
-    const partes = (v) => { const a = Math.abs(v), i = Math.floor(a + 1e-9), c = Math.round((a - i) * 100); return { i: (v < 0 ? '−' : '') + nf0.format(i), c: String(c === 100 ? 0 : c).padStart(2, '0'), n: i }; };
+    const partes = (v) => { const cc = centavos(v); return { i: (cc.neg ? '−' : '') + nf0.format(cc.i), c: cc.c, n: cc.i }; };
     let rot, val, cent = '', por = '', det = '', pil = '', dias = '', trilho = '', rodape = '', alvo = 0;
     if (mes === mh && R.ritmo.cartao && rt) {
       const c = R.ritmo.cartao, pd = porDiaCartao(c);
@@ -20524,7 +20534,7 @@ function mexe(el, n) { if (calmo() || !el || !el.animate) return; el.animate(MEX
   }
   function cartaoDia() {
     const R = E.res, mes = E.mes, mh = E.hoje.slice(0, 7), rt = R.ritmo.meses[mes], nomeM = MESES[+mes.slice(5) - 1];
-    const vv = (v) => { const a = Math.abs(v), i = Math.floor(a + 1e-9), c = Math.round((a - i) * 100); return `${v < 0 ? '−' : ''}R$ ${nf0.format(i)}<small>,${String(c === 100 ? 0 : c).padStart(2, '0')}</small>`; };
+    const vv = (v) => { const cc = centavos(v); return `${cc.neg ? '−' : ''}R$ ${nf0.format(cc.i)}<small>,${cc.c}</small>`; };
     let rot, val, sub, dica, dias = '';
     if (mes === mh && R.ritmo.cartao && rt) {
       const c = R.ritmo.cartao, pd = porDiaCartao(c);
@@ -21235,7 +21245,8 @@ function mexe(el, n) { if (calmo() || !el || !el.animate) return; el.animate(MEX
   // ---------- Cartão "Caixinhas até dez/27" (Projeção Z3:Z12 da planilha) ----------
   function cartaoProjecao() {
     const P = E.proj;
-    if (!P) return kpi('Caixinhas 12m', '—', [['', 'sem projeção']], false, '', E.dados.projecaoPlanilha ? 'Não deu para calcular a projeção.' : 'Faltam meses de consumo para projetar.');
+    // v1.13 · projeção que não rodou volta { erro } (sem tabela): antes o cartão mostrava "do plano cabe até undefined"
+    if (!P || !P.tabela) return kpi('Caixinhas 12m', '—', [['', 'sem projeção']], false, '', (P && P.erro) || (E.dados.projecaoPlanilha ? 'Não deu para calcular a projeção.' : 'Faltam meses de consumo para projetar.'));
     const val = P.faltaP50 < 1 ? 'Cabe' : pct(P.pctPlano);   // v0.62 · a dica não compara mais com a planilha
     // v0.91 · duas linhas no máximo (regra dos cartões): o pior caso vai para a dica
     // v0.96 · a mesma regra do resumo da Projeção da planilha (TextosResumo): com o plano cabendo e nenhum mês típico no vermelho,
@@ -21266,7 +21277,7 @@ function mexe(el, n) { if (calmo() || !el || !el.animate) return; el.animate(MEX
   // v1.00 · o cartão "Caixinhas até dez/27" abre uma tela que diz algo: o veredito, o caminho do saldo em leque (toque num mês),
   // cada caixinha de hoje até o fim (meta, quando chega, o que sai) com atalho para ela, e a conta por trás guardada em "Como a conta é feita".
   function mostrarProjecao() {
-    const P = E.proj; if (!P) return;
+    const P = E.proj; if (!P || !P.tabela) return;
     const d = $('#dlg'); d.className = 'cxp-dlg';
     const ok = P.faltaP50 < 1, pode = ok && !P.piorMes && P.podeP25 >= 1;
     const T = P.tabela || [], n = T.length;

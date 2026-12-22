@@ -236,7 +236,7 @@
     const folgaHtml = (f, d) => { const na = Math.abs(f) < 0.5, ruim = f < -0.5; return `<div class="hero-folga${ruim ? ' acima' : ''}${hero ? '' : ' peq'}"><span>${na ? 'Na linha no dia ' + d : ruim ? 'Acima da linha no dia ' + d : 'Folga no dia ' + d}</span>${na ? '' : `<b>${brl(Math.abs(f))}</b>`}</div>`; };
     const troca = (h) => { const f2 = $('.hero-folga', card); if (f2) f2.outerHTML = h; };
     const mostra = (d) => {
-      const [r, v, f, fut] = J.d[d - 1], a = Math.abs(v), i = Math.floor(a + 1e-9), c = Math.round((a - i) * 100), sI = (v < 0 ? '−' : '') + nf0.format(i), sC = ',' + String(c === 100 ? 0 : c).padStart(2, '0');
+      const [r, v, f, fut] = J.d[d - 1], tc = Math.round(Math.abs(v) * 100), i = Math.floor(tc / 100), sI = (v < 0 && tc > 0 ? '−' : '') + nf0.format(i), sC = ',' + String(tc % 100).padStart(2, '0');
       if (rot) rot.textContent = d === J.h ? rotTxt : r;
       if (hero) { if (!odo) { card.querySelector('.dias.anima') && card.querySelector('.dias').classList.remove('anima'); odo = M().Odo(intEl); } odo.set(sI); cent.textContent = sC; if (por) por.textContent = fut || /Passou/.test(r) ? '' : 'por dia'; }
       else val.innerHTML = `${v < 0 ? '−' : ''}R$ ${nf0.format(i)}<small>${sC}</small>${fut || /Passou/.test(r) ? '' : '<small class="por">/dia</small>'}`;

@@ -30,12 +30,18 @@
   }
   function deposito(dados, res, hoje) {
     const o = dados.cxOpcoes || {}; if (o.dia === undefined || String(o.dia).trim() === '') return [];
-    const Cx = mod('Caixinhas', 'caixinhas.js'), S = Cx.carregar(dados, res.renda, hoje), dia = S.op.diaDela, mes = hoje.slice(0, 7);
-    const ult = new Date(Date.UTC(+mes.slice(0, 4), +mes.slice(5, 7), 0)).getUTCDate(), alvo = Math.min(dia, ult), d = +hoje.slice(8, 10);
-    if (d < alvo - 1 || d > alvo + 3) return [];
+    const Cx = mod('Caixinhas', 'caixinhas.js'), S = Cx.carregar(dados, res.renda, hoje), dia = S.op.diaDela;
+    // v1.13 · a janela (véspera até 3 dias depois) passa da virada do mês: depósito no dia 1 avisa no último dia do mês
+    // anterior, e o do dia 30 ainda cobra nos dias 1 e 2 do mês seguinte (antes os dois casos ficavam sem lembrete)
+    const somaMes = (k, n) => { const t = +k.slice(0, 4) * 12 + (+k.slice(5, 7) - 1) + n; return Math.floor(t / 12) + '-' + String(t % 12 + 1).padStart(2, '0'); };
+    const dn = (iso) => Date.UTC(+iso.slice(0, 4), +iso.slice(5, 7) - 1, +iso.slice(8, 10)) / 864e5;
+    const dataAlvo = (k) => { const ult = new Date(Date.UTC(+k.slice(0, 4), +k.slice(5, 7), 0)).getUTCDate(); return k + '-' + String(Math.min(dia, ult)).padStart(2, '0'); };
+    const mesH = hoje.slice(0, 7), mes = [mesH, somaMes(mesH, 1), somaMes(mesH, -1)].find((k) => { const x = dn(hoje) - dn(dataAlvo(k)); return x >= -1 && x <= 3; });
+    if (!mes) return [];
+    const dAlvo = dataAlvo(mes), alvo = +dAlvo.slice(8, 10), dif = dn(hoje) - dn(dAlvo);
     const falta = S.itens.filter((i) => !i.soMinha && i.delaModo && i.delaDesde && mes >= i.delaDesde && mes >= i.criada && !S.delaRegistrado(i, mes)).map((i) => i.nome);
     if (!falta.length) return [];
-    const tit = d < alvo ? 'Alice deposita amanhã (dia ' + alvo + ')' : d === alvo ? 'Alice deposita hoje (dia ' + alvo + ')' : 'Depósito da Alice do dia ' + alvo + ' não registrado';
+    const tit = dif < 0 ? 'Alice deposita amanhã (dia ' + alvo + ')' : dif === 0 ? 'Alice deposita hoje (dia ' + alvo + ')' : 'Depósito da Alice do dia ' + alvo + ' não registrado';
     return [{ chave: 'deposito', tipo: 'lembrete', ir: 'caixinhas', txt: tit + ': ' + falta.join(', ') + ' ainda sem o depósito de ' + MESES[+mes.slice(5, 7) - 1] }];
   }
   function lista(dados, res, hoje) {

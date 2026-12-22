@@ -27,6 +27,8 @@
   const nomeMes = (k) => { const m = MESES[+k.slice(5, 7) - 1]; return m[0].toUpperCase() + m.slice(1) + ' ' + k.slice(0, 4); };
   const mesCurto = (k) => MESES[+k.slice(5, 7) - 1].slice(0, 3) + '/' + k.slice(2, 4);
   const dataBR = (iso) => iso ? iso.slice(8, 10) + '/' + iso.slice(5, 7) + '/' + iso.slice(0, 4) : '';
+  // v1.13 · reais e centavos de um valor: arredonda para o centavo ANTES de separar (12,996 é 13,00, e não 12,00)
+  const centavos = (v) => { const t = Math.round(Math.abs(+v || 0) * 100); return { neg: v < 0 && t > 0, i: Math.floor(t / 100), c: String(t % 100).padStart(2, '0') }; };
   function hojeISO() {
     const d = new Date();
     return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
@@ -577,7 +579,7 @@
     const car = () => seguro(() => { const K = Carteira.calcular(D); return K.ok ? { v: brl(K.total), s: K.nAtivos + ' ativos em ' + K.classes.length + ' classes' } : { v: '', s: 'nenhum ativo ainda' }; }, { v: '', s: '' });
     const sau = () => seguro(() => { const S = Saude.calcular(D, R, E.hoje); return { v: '', s: S.resumo || 'reserva, parcelas, carteira × CDI', ruim: S.alerta }; }, { v: '', s: 'reserva, parcelas, carteira × CDI' });
     const lib = () => seguro(() => { const L = Liberdade.calcular(D, R, E.hoje); return { v: pct(L.pct), s: 'do caminho até viver de renda' }; }, { v: '', s: 'meta, marcos e projeção' });
-    const proj = () => seguro(() => { const P = E.proj; return P ? { v: '', s: P.chanceDeficit >= 0.5 ? 'risco de faltar dinheiro' : 'sobra mês a mês, faixa P10–P90', ruim: P.chanceDeficit >= 0.5 } : { v: '', s: 'sobra mês a mês' }; }, { v: '', s: '' });
+    const proj = () => seguro(() => { const P = E.proj; return P && P.tabela ? { v: '', s: P.chanceDeficit >= 0.5 ? 'risco de faltar dinheiro' : 'sobra mês a mês, faixa P10–P90', ruim: P.chanceDeficit >= 0.5 } : { v: '', s: 'sobra mês a mês' }; }, { v: '', s: '' });
     const vir = () => seguro(() => { const b = TelaVirada.resumoBanner(ctxVirada()); return { v: '', s: b ? 'tem coisa para fechar' : 'fechamento e abertura do mês', ruim: !!b }; }, { v: '', s: '' });
     const G = {
       // v0.91 · o "Este mês" de Planejar virou a faixa de atalhos do Hoje (atalhosMes); os compromissos entram no Futuro
@@ -655,7 +657,7 @@
   }
   function heroHoje() {
     const R = E.res, mes = E.mes, mh = E.hoje.slice(0, 7), rt = R.ritmo.meses[mes], nomeM = MESES[+mes.slice(5) - 1];
-    const partes = (v) => { const a = Math.abs(v), i = Math.floor(a + 1e-9), c = Math.round((a - i) * 100); return { i: (v < 0 ? '−' : '') + nf0.format(i), c: String(c === 100 ? 0 : c).padStart(2, '0'), n: i }; };
+    const partes = (v) => { const cc = centavos(v); return { i: (cc.neg ? '−' : '') + nf0.format(cc.i), c: cc.c, n: cc.i }; };
     let rot, val, cent = '', por = '', det = '', pil = '', dias = '', trilho = '', rodape = '', alvo = 0;
     if (mes === mh && R.ritmo.cartao && rt) {
       const c = R.ritmo.cartao, pd = porDiaCartao(c);
@@ -1016,7 +1018,7 @@
   }
   function cartaoDia() {
     const R = E.res, mes = E.mes, mh = E.hoje.slice(0, 7), rt = R.ritmo.meses[mes], nomeM = MESES[+mes.slice(5) - 1];
-    const vv = (v) => { const a = Math.abs(v), i = Math.floor(a + 1e-9), c = Math.round((a - i) * 100); return `${v < 0 ? '−' : ''}R$ ${nf0.format(i)}<small>,${String(c === 100 ? 0 : c).padStart(2, '0')}</small>`; };
+    const vv = (v) => { const cc = centavos(v); return `${cc.neg ? '−' : ''}R$ ${nf0.format(cc.i)}<small>,${cc.c}</small>`; };
     let rot, val, sub, dica, dias = '';
     if (mes === mh && R.ritmo.cartao && rt) {
       const c = R.ritmo.cartao, pd = porDiaCartao(c);
@@ -1727,7 +1729,8 @@
   // ---------- Cartão "Caixinhas até dez/27" (Projeção Z3:Z12 da planilha) ----------
   function cartaoProjecao() {
     const P = E.proj;
-    if (!P) return kpi('Caixinhas 12m', '—', [['', 'sem projeção']], false, '', E.dados.projecaoPlanilha ? 'Não deu para calcular a projeção.' : 'Faltam meses de consumo para projetar.');
+    // v1.13 · projeção que não rodou volta { erro } (sem tabela): antes o cartão mostrava "do plano cabe até undefined"
+    if (!P || !P.tabela) return kpi('Caixinhas 12m', '—', [['', 'sem projeção']], false, '', (P && P.erro) || (E.dados.projecaoPlanilha ? 'Não deu para calcular a projeção.' : 'Faltam meses de consumo para projetar.'));
     const val = P.faltaP50 < 1 ? 'Cabe' : pct(P.pctPlano);   // v0.62 · a dica não compara mais com a planilha
     // v0.91 · duas linhas no máximo (regra dos cartões): o pior caso vai para a dica
     // v0.96 · a mesma regra do resumo da Projeção da planilha (TextosResumo): com o plano cabendo e nenhum mês típico no vermelho,
@@ -1758,7 +1761,7 @@
   // v1.00 · o cartão "Caixinhas até dez/27" abre uma tela que diz algo: o veredito, o caminho do saldo em leque (toque num mês),
   // cada caixinha de hoje até o fim (meta, quando chega, o que sai) com atalho para ela, e a conta por trás guardada em "Como a conta é feita".
   function mostrarProjecao() {
-    const P = E.proj; if (!P) return;
+    const P = E.proj; if (!P || !P.tabela) return;
     const d = $('#dlg'); d.className = 'cxp-dlg';
     const ok = P.faltaP50 < 1, pode = ok && !P.piorMes && P.podeP25 >= 1;
     const T = P.tabela || [], n = T.length;
