@@ -1001,7 +1001,7 @@
         const desv = Math.round(fimP - marco);
         if (desv !== 0) pil = `<span class="pil ${desv > 0 ? 'ruim' : 'bom'}"><b>${desv > 0 ? '+' : '−'}${brl(Math.abs(desv)).replace('−', '')}</b>${desv > 0 ? 'acima' : 'abaixo'} ${rt.tipoLinhaVer === 'S' ? 'da Sustentável' : 'da linha da fase'}${rt.corrente ? ' no fim do mês' : ''}</span>`;
       }
-      gr += `<div class="painel"><div class="cab"><div><h2>Ritmo ${info('Consumo do dia a dia somado ao longo do mês. A linha tracejada é a linha da fase: uma reta de 0 até Sustentável − Sobra e, passou dela, uma reta de 0 até a Sustentável, a mesma linha do Por dia. Ela não recomeça do teu gasto na troca de fase e não passa da Sustentável. A Meta, que inclui a sobra dos meses anteriores, só aparece (reta fina) quando o gasto passa da Sustentável, na fase 3; os pontinhos são a projeção até o fim do mês e o colchete, a faixa de 80%. ' + (rt.corrente ? 'Toque no ponto de hoje para ampliar os dias em volta.' : ''))}</h2><div class="sub">${rt.corrente ? 'dia ' + diaFim + ' de ' + rt.dias : 'mês fechado'}${rt.marcos.length > 1 ? ' · fase ' + (rt.faseFim + 1) + ' de ' + rt.marcos.length : ''}</div></div>${pil}${rt.corrente ? `<button class="rt-prev" data-ir="prev" title="Como a previsão do fim do mês foi mudando">${ICN.lupa}Previsão</button>` : ''}</div>
+      gr += `<div class="painel"><div class="cab"><div><h2>Ritmo ${info('Consumo do dia a dia somado ao longo do mês. A linha tracejada é a linha da fase: uma reta de 0 até Sustentável − Sobra e, passou dela, uma reta de 0 até a Sustentável, a mesma linha do Por dia. Ela não recomeça do teu gasto na troca de fase e não passa da Sustentável. Passou de Sustentável − Sobra, a reta até ela continua bem apagada, só como referência. A Meta, que inclui a sobra dos meses anteriores, só aparece (reta fina) quando o gasto passa da Sustentável, na fase 3; os pontinhos são a projeção até o fim do mês e o colchete, a faixa de 80%. ' + (rt.corrente ? 'Toque no ponto de hoje para ampliar os dias em volta.' : ''))}</h2><div class="sub">${rt.corrente ? 'dia ' + diaFim + ' de ' + rt.dias : 'mês fechado'}${rt.marcos.length > 1 ? ' · fase ' + (rt.faseFim + 1) + ' de ' + rt.marcos.length : ''}</div></div>${pil}${rt.corrente ? `<button class="rt-prev" data-ir="prev" title="Como a previsão do fim do mês foi mudando">${ICN.lupa}Previsão</button>` : ''}</div>
         <div class="legenda" id="legRitmo"></div><div id="grafRitmo"></div>${rt.corrente ? '<div class="rt-rastro" id="rtRastro"></div>' : ''}
 </div>`;
     } else if (lp) gr += painelCascata(lp, nomeM);
@@ -1306,6 +1306,9 @@
     const dReal = Graf.suave(ptsReal);
     g += `<path d="${dReal} L${x(diaFim).toFixed(1)},${y(0).toFixed(1)} L${x(0).toFixed(1)},${y(0).toFixed(1)} Z" fill="url(#rtArea)" stroke="none"/>`;
     if (metaF) g += `<path d="M${x(0).toFixed(1)} ${y(0).toFixed(1)} L${x(n).toFixed(1)} ${y(metaF).toFixed(1)}" fill="none" stroke="var(--sub)" stroke-width="1.2" stroke-dasharray="2 4" opacity=".7" stroke-linecap="round"/>`;
+    // v1.15 · nas fases 2 e 3, a reta de 0 até Sustentável − Sobra fica bem apagada, só como referência (não entra na escala)
+    const refS = m.refSobra > 0.5 && m.refSobra < marco - 0.5 ? m.refSobra : 0;
+    if (refS) g += `<path class="rt-refsobra" d="M${x(0).toFixed(1)} ${y(0).toFixed(1)} L${x(n).toFixed(1)} ${y(refS).toFixed(1)}" fill="none" stroke="var(--sub)" stroke-width="1" stroke-dasharray="3 5" opacity=".3" stroke-linecap="round"/>`;
     g += `<path d="${Graf.suave(ptsLinha)}" fill="none" stroke="var(--ref)" stroke-width="2.4" stroke-dasharray="7 6" stroke-linecap="round" stroke-linejoin="round"/>`;
     if (proj) g += `<path d="${Graf.suave(serie(projD, diaFim, n))}" fill="none" stroke="var(--burn)" stroke-width="3.6" stroke-dasharray="0.1 7.5" stroke-linecap="round" stroke-linejoin="round"/>`;
     g += `<path d="${dReal}" fill="none" stroke="var(--burn)" stroke-width="3.8" stroke-linejoin="round" stroke-linecap="round"/>`;
@@ -1316,6 +1319,7 @@
     const lado = W - Rr + 10, rotsDir = [];
     rotsDir.push({ v: marco, t: (m.tipoLinhaVer === 'M' ? 'meta ' : m.tipoLinhaVer === 'S' ? 'sustentável ' : 'linha ') + brl(marco), cor: 'var(--sub)' });
     if (metaF) { g += `<circle cx="${x(n)}" cy="${y(metaF)}" r="3" fill="var(--sub)" opacity=".7"/>`; rotsDir.push({ v: metaF, t: 'meta ' + brl(metaF), cor: 'var(--sub)', fino: true }); }
+    if (refS) rotsDir.push({ v: refS, t: '− sobra ' + brl(refS), cor: 'var(--sub)', fino: true, op: 0.55 });
     if (proj) {
       const pf = fx ? fx.fim : proj[n];
       g += `<circle cx="${x(n)}" cy="${y(pf)}" r="4.5" fill="var(--burn)"/>`;
@@ -1324,7 +1328,7 @@
     }
     rotsDir.sort((a, b) => b.v - a.v);
     let yAnt = -99;
-    if (!cel && noFim) rotsDir.forEach((r) => { let yy = y(r.v) + 4; if (yy < yAnt + 14) yy = yAnt + 14; yAnt = yy; g += `<text class="rt-lb" x="${lado + 8}" y="${yy.toFixed(1)}" style="fill:${r.cor}${r.b ? ';font-weight:800' : ''}" font-size="${r.fino ? 10 : 11.5}">${esc(r.t)}</text>`; });
+    if (!cel && noFim) rotsDir.forEach((r) => { let yy = y(r.v) + 4; if (yy < yAnt + 14) yy = yAnt + 14; yAnt = yy; g += `<text class="rt-lb" x="${lado + 8}" y="${yy.toFixed(1)}" style="fill:${r.cor}${r.b ? ';font-weight:800' : ''}${r.op ? ';opacity:' + r.op : ''}" font-size="${r.fino ? 10 : 11.5}">${esc(r.t)}</text>`; });
     g += `<path d="M${x(diaFim)} ${y(m.real[diaFim])} V${y(m.linhaVer[diaFim])}" stroke="var(--borda)" stroke-width="1.4" stroke-dasharray="2 3"/>`;
     g += `<circle class="${m.corrente ? 'rt-hoje' : ''}" cx="${x(diaFim)}" cy="${y(m.real[diaFim])}" r="5.5" fill="var(--card)" stroke="var(--burn)" stroke-width="3"/>`;
     if (m.corrente && !zoom) g += `<circle class="lp-alvo" cx="${x(diaFim)}" cy="${y(m.real[diaFim])}" r="16" fill="transparent" stroke="none"><title>Toque para ampliar os últimos e os próximos dias</title></circle>`;

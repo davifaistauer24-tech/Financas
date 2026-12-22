@@ -485,9 +485,11 @@
     // v1.11 · a linha do gráfico é uma reta fixa de 0 até o marco da fase (no máximo a Sustentável): na troca de fase
     // ela não recomeça mais do gasto da véspera (o salto que aparecia no dia da troca).
     const reta = (alvo) => { c.linhaVer = [0]; for (let d = 1; d <= c.dias; d++) c.linhaVer[d] = r2(c.marcos[alvo] * d / c.dias); c.tipoLinhaVer = c.tipos[alvo]; };
-    if (iS >= ult) { reta(c.faseFim); c.metaFixa = 0; c.metaRef = 0; return; }
+    // v1.15 · passou de Sustentável − Sobra (fases 2 e 3), a reta até ela continua no gráfico, bem apagada, só como referência
+    const refP = () => { c.refSobra = c.tipos[0] === 'P' && c.tipoLinhaVer !== 'P' ? c.marcos[0] : 0; };
+    if (iS >= ult) { reta(c.faseFim); refP(); c.metaFixa = 0; c.metaRef = 0; return; }
     const f = faseDoMes(chave, c.dias, diaFim, c.real, c.marcos.slice(0, iS + 1), evs);
-    reta(f.faseFim);
+    reta(f.faseFim); refP();
     // v0.95 · a reta da Meta só aparece na fase 3, quando o gasto real já passou da Sustentável (antes disso ela só puxava a escala para cima)
     const dReal = Math.min(Math.max(diaFim, 1), c.dias);
     c.metaRef = c.marcos[ult]; c.metaFixa = c.real[dReal] > c.marcos[iS] + 0.005 ? c.marcos[ult] : 0;
