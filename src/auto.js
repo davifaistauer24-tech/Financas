@@ -66,9 +66,13 @@
             out.criadas++;
           } else {
             const e = existentes[k], g = dados.gastos[e.i];
-            if (Math.abs(e.valor - valor) > 0.001) { g.valor = valor; out.atualizadas++; }
-            if (e.data !== data) { g.data = data; out.redatadas++; }
-            existentes[k] = { i: e.i, valor, data };
+            // v1.15 · cobrança que já saiu (hoje ou antes) fica como está: o valor e a data que a pessoa corrigiu no
+            // Extrato não voltam, e trocar o dia da assinatura não move a cobrança que já aconteceu
+            if (String(g.data || '') > hoje) {
+              if (Math.abs(e.valor - valor) > 0.001) { g.valor = valor; out.atualizadas++; }
+              if (e.data !== data) { g.data = data; out.redatadas++; }
+              existentes[k] = { i: e.i, valor, data };
+            }
           }
         }
         mes = somaMes(mes, iv);

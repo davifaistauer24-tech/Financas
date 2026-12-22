@@ -279,6 +279,10 @@
         if (consumo) h = parteDela(b, hojeN);
         else fl.forEach((f) => { if (f.dela && f.dn <= hojeN) h += f.v * fator(hojeN - f.dn); });
       }
+      // v1.15 · a parte dela nunca passa do saldo: depois de um resgate grande (pagar a viagem), a soma dos depósitos dela
+      // passava do total e a sua parte ficava negativa
+      const teto = (x, sal) => Math.max(0, Math.min(x, Math.max(0, sal)));
+      h = teto(h, b);
       it.hoje = b; it.hojeDela = h;
 
       // 3. histórico: fim de cada mês passado = hoje, desfazendo o que veio depois
@@ -296,6 +300,7 @@
           it.hist[j] = s; it.histOk[j] = true;
           if (consumo) it.histDela[j] = parteDela(s, t);
           else fl.forEach((f) => { if (f.dela && f.dn <= t) it.histDela[j] += f.v * fator(t - f.dn); });
+          it.histDela[j] = teto(it.histDela[j], s);
         }
       }
 
@@ -336,6 +341,7 @@
           b += v * fator(fim[k] - d); h += v * fator(fim[k] - d); soma += v; somaDela += v;
         }
         if (it.saidaPlan[k] > 0) { b -= it.saidaPlan[k] * fator(fim[k] - dIni); soma -= it.saidaPlan[k]; }
+        h = teto(h, b);
         it.serie[k] = b; it.serieDela[k] = h; it.contrib[k] = soma; it.contribDela[k] = somaDela;
         tAnt = fim[k];
       }
@@ -411,6 +417,13 @@
       for (let k = HOR + 1; k <= LONGE; k++) { if (b > 0) b *= f; b += aP + dl; if (b >= valor) return k; }
       return -1;
     };
+    function serieEm(it, k) {
+      if (k <= HOR || it.tipo === T_CONS) return it.serie[Math.min(k, HOR)];
+      let b = it.serie[HOR];
+      const R = taxaDe(it), f = R > 0 ? Math.pow(1 + R, 1 / 12) : 1, aP = it.aporte[HOR], dl = it.delaMes[HOR];
+      for (let j = HOR + 1; j <= k; j++) { if (b > 0) b *= f; b += aP + dl; }
+      return b;
+    }
     function planoComExtra(it, kT, pp) {
       if (kT < 1) return '';
       let kIni = 1, pAtual = pctMes(it, meses[1]), t = '', n = 0;
@@ -436,8 +449,8 @@
       if (it.metaAte) {
         let kT = mesRel(it.metaAte); if (kT < 0) kT = -1;
         if (kT < 0) { R.estado = -1; R.linha1 = 'O prazo (' + rotuloMes(it.metaAte) + ') já passou.'; R.linha2 = 'Escolha outro mês para a meta.'; return R; }
-        if (kT > HOR) kT = HOR;
-        const p = it.serie[kT];
+        // v1.15 · prazo depois dos 60 meses da série: segue a conta além dela (como o "chega em"), em vez de usar o mês 60
+        const p = serieEm(it, kT);
         if (p >= it.meta - 0.5) { R.estado = 1; R.linha1 = '✓ No ritmo: chega a ' + rs(p) + ' em ' + rotuloMes(it.metaAte) + '.'; R.linha2 = 'Sobram ' + rs(p - it.meta) + ' acima da meta.'; }
         else {
           R.estado = -1;
@@ -447,7 +460,7 @@
           else {
             const extra = falta / kT, sal = salario(meses[1]);
             R.linha2 = 'Aporte necessário: +' + rs(extra) + '/mês além do plano, até ' + rotuloMes(it.metaAte) + '.';
-            if (sal > 0) R.linha2 += '\n= +' + pctTexto(extra / sal) + ' do salário em cada mês: ' + planoComExtra(it, kT, extra / sal);
+            if (sal > 0) R.linha2 += '\n= +' + pctTexto(extra / sal) + ' do salário em cada mês: ' + planoComExtra(it, Math.min(kT, HOR), extra / sal);
           }
         }
         return R;
@@ -618,7 +631,10 @@
     }
     const g = dados.gastos[linhas[0]];
     let obs = tirarMarcaTransf(g.obs);
-    if (!dataReal && mesK >= S.cur && obs.trim() === '') { dados.gastos.splice(linhas[0], 1); return ''; }   // desfazer no mês atual/futuro sem outra observação: volta a ser só previsão
+    // desfazer no mês atual/futuro sem outra observação: volta a ser só previsão. v1.15 · num mês que já passou, a linha que o
+    // próprio app criou ao marcar (dia 1º, só com "transferido em") também sai; antes ficava, e o depósito seguia no saldo.
+    if (!dataReal && obs.trim() === '' && (mesK >= S.cur || (dataTransferida(g.obs) && String(g.data || '') === mesK + '-01'))) { dados.gastos.splice(linhas[0], 1); return ''; }
+    if (!dataReal && mesK < S.cur) return 'esse depósito está lançado na aba Gastos; para desfazer, apague ou corrija pelo Extrato.';
     if (dataReal) { g.valor = r2(valor); if (obs) obs += ' · '; obs += marcaTransf(dataReal); }
     g.obs = obs;
     return '';

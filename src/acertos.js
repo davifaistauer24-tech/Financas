@@ -30,7 +30,11 @@
     valor = r2(+valor);
     if (!(valor > 0)) return 'Valor precisa ser maior que zero.';
     if (!String(pessoa || '').trim()) return 'Falta o nome da pessoa.';
-    const id = lista(d).reduce((m, a) => Math.max(m, +a.id || 0), 0) + 1;
+    // v1.15 · o número novo passa também dos "(acerto N)" que ficaram nos lançamentos de um acerto apagado ("Apagar só o
+    // acerto"): senão o acerto novo herda os lançamentos do antigo, e apagá-lo com os lançamentos apaga os do outro
+    let id = lista(d).reduce((m, a) => Math.max(m, +a.id || 0), 0);
+    (d.gastos || []).concat(d.ganhos || []).forEach((x) => { const m = /\(acerto (\d+)\)\s*$/.exec(String((x && x.obs) || '')); if (m) id = Math.max(id, +m[1]); });
+    id++;
     const a = { id, tipo, data, desc: String(desc || '').trim(), pessoa: String(pessoa).trim(), valor, acertado: 0, situacao: ABERTO, quando: '', prec: precisava || precisavaDoGasto(d, data, desc), hist: 'registrado em ' + br(hoje) + ';' };
     d.acertos.push(a);
     if (tipo === RECEBER && pagoEm) return quitar(d, a, valor, pagoEm, hoje, true);

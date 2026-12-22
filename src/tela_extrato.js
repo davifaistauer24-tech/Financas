@@ -122,18 +122,21 @@
         <div class="ng-cap">Essencial ou escolha</div><div class="seg-dir" role="group" aria-label="Essencial ou escolha">${[['', 'Tanto faz'], ['sim', 'Essencial'], ['nao', 'Escolha'], ['vazio', 'Sem resposta']].map(([k, t]) => `<button class="${(E.fPrec || '') === k ? 'ativo' : ''}" data-fprec="${k || 'todos'}">${t}</button>`).join('')}</div>
         <div class="ng-cap">Valor mínimo</div><input class="busca ex-min" inputmode="decimal" placeholder="R$ 0,00" data-fl="Min" value="${esc(E.fMin || '')}"></div>`;
     }
-    const b = E.busca.trim().toLowerCase(), fMin = Math.abs(M.lerValor(E.fMin)) || 0;
+    // v1.15 · busca sem acento: "combustivel" acha "Combustível" (no celular quase ninguém digita o acento)
+    const semAc = (t) => String(t || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+    const b = semAc(E.busca.trim()), fMin = Math.abs(M.lerValor(E.fMin)) || 0;
     // v0.62 · Notas do mês (saíram do seletor de gráficos do Hoje): fechadas, abrem com um toque; salva ao sair do campo
     if (!b && per === 'mes') {
       const nota = String((E.dados.notasMes || {})[E.mes] || ''), nomeM = C.MESES[+E.mes.slice(5) - 1];
       h += `<details class="ex-nota painel"${E.exNota === E.mes ? ' open' : ''} data-exnota="${E.mes}"><summary><b>Nota de ${nomeM}</b><span>${nota ? esc(nota.length > 60 ? nota.slice(0, 58) + '…' : nota) : 'nenhuma ainda'}</span></summary>
         <textarea class="campo" data-nota="${E.mes}" rows="5" placeholder="O que aconteceu ou o que planejou neste mês…">${esc(nota)}</textarea><p class="det">Salva ao sair do campo.</p></details>`;
     }
-    let itens = E.dados.gastos.map((g, idx) => ({ g, idx, base: E.res.base.g[idx] })).filter(({ g }) => (b ? (g.desc + ' ' + g.obs).toLowerCase().includes(b) : noPeriodo(E, per, g.data || '')));
+    let itens = E.dados.gastos.map((g, idx) => ({ g, idx, base: E.res.base.g[idx] })).filter(({ g }) => (b ? semAc(g.desc + ' ' + (g.obs || '')).includes(b) : noPeriodo(E, per, g.data || '')));
     itens = itens.filter(({ g }) => {
       if (E.fGrupo && GR.grupoDe(g.desc, g.obs) !== E.fGrupo) return false;
       if (E.fForma && g.forma !== E.fForma) return false;
-      if (E.fPrec) { const q = String(g.precisava || '').trim().toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, ''), k = q === '' ? 'vazio' : q.startsWith('s') ? 'sim' : 'nao'; if (k !== E.fPrec) return false; }
+      // v1.15 · '—' (assinatura, investimento, caixinha) não é Escolha nem "sem resposta"
+      if (E.fPrec) { const q = String(g.precisava || '').trim().toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, ''), k = q === '' ? 'vazio' : q.startsWith('s') ? 'sim' : q.startsWith('n') ? 'nao' : 'outro'; if (k !== E.fPrec) return false; }
       if (fMin && Math.abs(g.valor) < fMin) return false;
       return true;
     });
@@ -157,7 +160,8 @@
 
   // Renda: por padrão do mês atual para frente (crescente); filtros Mês, Ano, Todo o tempo e "só salário"
   function renda(C) {
-    const E = C.E, esc = C.esc, b = E.busca.trim().toLowerCase(), mesH = E.hoje.slice(0, 7), ano = E.mes.slice(0, 4);
+    const semAc = (t) => String(t || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+    const E = C.E, esc = C.esc, b = semAc(E.busca.trim()), mesH = E.hoje.slice(0, 7), ano = E.mes.slice(0, 4);
     const per = ['prox', 'mes', 'ano', 'tudo'].includes(E.rPer) ? E.rPer : 'prox', soSal = !!E.rSal, soOut = !soSal && !!E.rOut, Rd = typeof module !== 'undefined' && module.exports ? require('./rendas.js') : root.Rendas, ehSal = (r) => Rd.tipoDaRenda(r) === 'Salário';
     let h = `<div class="ex-topo"><div class="filtros"><button data-lista="gastos">Gastos</button><button class="ativo" data-lista="renda">Renda</button></div><div class="ex-novos"><button class="btn" data-acao="novarenda">+ Lançar renda</button><button class="btn" data-ganho="">+ Outra entrada</button></div></div>`;
     h += `<input class="busca" id="busca" placeholder="Buscar em todos os meses" value="${esc(E.busca)}">`;
@@ -165,7 +169,7 @@
     const noPer = (d) => (per === 'tudo' ? true : per === 'ano' ? d.slice(0, 4) === ano : per === 'mes' ? d.slice(0, 7) === E.mes : d.slice(0, 7) >= mesH);
     // v0.45: as outras entradas (dados.ganhos) aparecem junto da renda; tocar abre para editar ou apagar
     const ganhos = soSal ? [] : (E.dados.ganhos || []).map((g, gi) => ({ r: { data: g.data || '', desc: String(g.desc || ''), valor: +g.valor || 0, obs: g.obs || '', tipo: g.tipo }, gi }));
-    let itens = (soOut ? [] : E.dados.renda.map((r, i) => ({ r, i }))).concat(ganhos).filter(({ r }) => (b ? (r.desc + ' ' + (r.obs || '')).toLowerCase().includes(b) : noPer(r.data || '9999')) && (!soSal || ehSal(r)));
+    let itens = (soOut ? [] : E.dados.renda.map((r, i) => ({ r, i }))).concat(ganhos).filter(({ r }) => (b ? semAc(r.desc + ' ' + (r.obs || '')).includes(b) : noPer(r.data || '9999')) && (!soSal || ehSal(r)));
     const asc = per === 'prox' && !b; itens.sort((a, c) => (asc ? 1 : -1) * (a.r.data || '').localeCompare(c.r.data || ''));
     if (!itens.length) return h + '<div class="lista painel"><div class="vazio">Nada aqui.</div></div>';
     const meses = []; itens.forEach((it) => { const k = (it.r.data || '').slice(0, 7), u = meses[meses.length - 1]; if (u && u.k === k) u.l.push(it); else meses.push({ k, l: [it] }); });

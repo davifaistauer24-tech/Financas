@@ -216,6 +216,8 @@
     const forma = inv ? 'Investimento' : tipo === T.DEVO ? 'PIX' : f.forma;
     const n = tipo === T.PARC ? Math.max(1, Math.min(48, +f.parcelas || 1)) : 1;
     const parcelado = n > 1;
+    // v1.15 · cada parcela precisa de pelo menos 1 centavo (R$ 0,10 em 12x deixava a última negativa)
+    if (parcelado && Math.round(Math.abs(cx ? valorCx : valor) * 100) < n) return erro('Valor pequeno demais para ' + n + ' parcelas: cada uma precisa de pelo menos R$ 0,01.', 'valor');
     let obs = obsUsuario;
     if (tipo === T.REEMB) obs = ('reembolso ' + obs).trim();
     if (parcelado) obs = Pa().obsComCodigo(obs, Pa().proximoCodigo(dados));

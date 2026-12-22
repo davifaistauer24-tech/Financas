@@ -82,19 +82,23 @@
   // outra aba) ou reordenada. orig = o objeto de quando abriu; foto = JSON dele naquela hora; iAntigo = o índice de então.
   // Ordem: o mesmo objeto; o mesmo ID de compra no cartão (idCartao, do atribuirIDs); o mesmo conteúdo (o mais perto do
   // índice antigo). -1 = sumiu ou mudou: não grava.
+  // v1.15 · compara pelo conteúdo, sem depender da ordem das chaves: a nuvem (jsonb) devolve as chaves em outra ordem
+  const canon = (x) => Array.isArray(x) ? '[' + x.map(canon).join(',') + ']' : x && typeof x === 'object' ? '{' + Object.keys(x).filter((k) => x[k] !== undefined && k !== 'uid').sort().map((k) => JSON.stringify(k) + ':' + canon(x[k])).join(',') + '}' : JSON.stringify(x);
   function acharRegistro(lista, orig, foto, iAntigo) {
     if (!Array.isArray(lista) || !orig) return -1;
+    let f0 = null; try { f0 = JSON.parse(foto); } catch (e) { /* */ }
+    const cf = f0 ? canon(f0) : null, mesmo = (g) => cf !== null && canon(g) === cf;
     if (lista[iAntigo] === orig) return iAntigo;
     const j = lista.indexOf(orig); if (j >= 0) return j;
     // v1.13 · com identificador fixo: o mesmo uid; se o conteúdo mudou desde que o diálogo abriu, não grava
-    if (orig.uid) { const u = lista.findIndex((g) => g && g.uid === orig.uid); if (u >= 0) { const sem = (o) => { const c = Object.assign({}, o); delete c.uid; return JSON.stringify(c); }; let f0 = null; try { f0 = JSON.parse(foto); } catch (e) { /* */ } return f0 && sem(lista[u]) === sem(f0) ? u : -1; } }
+    if (orig.uid) { const u = lista.findIndex((g) => g && g.uid === orig.uid); if (u >= 0) return mesmo(lista[u]) ? u : -1; }
     const id = String(orig.idCartao || '').trim();
     if (id) {
       const k = lista.reduce((a, g, i) => (g && String(g.idCartao || '').trim() === id ? a.concat(i) : a), []);
-      if (k.length === 1) return JSON.stringify(lista[k[0]]) === foto ? k[0] : -1;
+      if (k.length === 1) return mesmo(lista[k[0]]) ? k[0] : -1;
     }
     let melhor = -1;
-    lista.forEach((g, i) => { if (JSON.stringify(g) === foto && (melhor < 0 || Math.abs(i - iAntigo) < Math.abs(melhor - iAntigo))) melhor = i; });
+    lista.forEach((g, i) => { if (mesmo(g) && (melhor < 0 || Math.abs(i - iAntigo) < Math.abs(melhor - iAntigo))) melhor = i; });
     return melhor;
   }
   // virada de dia com o app aberto: novo E.mes (avança se estava no mês de hoje)

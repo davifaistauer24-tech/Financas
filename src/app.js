@@ -57,13 +57,15 @@
   // v1.13 · identificador fixo (uid) dos gastos, rendas e entradas: quem não tem ganha ao gravar. Na primeira vez neste
   // navegador fica uma cópia de segurança de como estava (Configurações › Cópias).
   const CHAVE_UIDS = 'financas.uids.v1';
-  function garantirUids() {
+  // novos = a gravação vem de uma ação da pessoa (mudou): o que está sem uid acabou de ser lançado e ganha uid sorteado,
+  // desde que a migração deste navegador já tenha acontecido (antes dela, os antigos precisam do uid pelo conteúdo).
+  function garantirUids(novos) {
     if (!E.dados) return;
     const falta = ['gastos', 'renda', 'ganhos'].some((k) => Array.isArray(E.dados[k]) && E.dados[k].some((x) => x && typeof x === 'object' && !x.uid));
     if (!falta) return;
     let ja = null; try { ja = localStorage.getItem(CHAVE_UIDS); } catch (e) { /* */ }
     if (!ja && Sincro.temDados(E.dados)) { guardarCopia(JSON.parse(JSON.stringify(E.dados)), 'antes do identificador fixo dos lançamentos'); try { localStorage.setItem(CHAVE_UIDS, new Date().toISOString()); } catch (e) { /* */ } }
-    Juntar.garantirIds(E.dados);
+    Juntar.garantirIds(E.dados, !!(novos && ja));
   }
   function salvarLocal(auto) {
     garantirUids();
@@ -139,6 +141,7 @@
   function mudou() {
     nMudou++;
     E.dados.atualizadoEm = new Date().toISOString();
+    garantirUids(true);                                       // v1.15 · lançado agora: uid sorteado
     const ok = salvarLocal();
     if (ok) {
       marcarPendente();
@@ -2074,6 +2077,7 @@
       if (!isFinite(valor)) return Pergunta.erro(ev.target, 'Valor inválido. Use reais, ex.: 12,50.');
       const item = { data: f.get('data'), desc: String(f.get('desc')).trim(), valor, precisava: f.get('precisava'), forma: f.get('forma'), obs: String(f.get('obs') || ''), idCartao: g.idCartao || '' };
       if (g.uid) item.uid = g.uid;   // v1.13 · editar não troca o identificador do lançamento
+      if (g.antOrig) item.antOrig = g.antOrig;   // v1.15 · parcela antecipada: o Desfazer da antecipação ainda sabe a data e o valor de antes
       const cxNome = String(f.get('cxNome') || ''), cxV = String(f.get('cxValor') || '').trim(), vCx = cxV === '' ? valor : lerNum(cxV);
       if (cxNome && !(vCx > 0 && vCx <= valor + 0.004)) return Pergunta.erro(ev.target, 'Quanto saiu da caixinha: entre 0,01 e ' + String(valor).replace('.', ',') + '.');
       dadosFrescos();
@@ -2114,7 +2118,7 @@
     const lst = () => (ehG ? (E.dados.ganhos = E.dados.ganhos || []) : E.dados.renda);   // lida na hora de gravar: E.dados pode ter sido trocado
     let tipo = novo ? (Rendas.TIPOS.includes(tipo0) ? tipo0 : 'Salário') : ehG ? Rendas.tipoDaEntrada(r) : Rendas.tipoDaRenda(r);
     const dataPadrao = (t) => (t === 'Salário' ? E.mes + '-01' : E.hoje);
-    const v0 = r ? r.valor : '', pi = r && r.pctInvestir !== null && r.pctInvestir !== undefined ? String(r.pctInvestir > 1 ? r.pctInvestir : r.pctInvestir * 100).replace('.', ',') : '';
+    const v0 = r ? r.valor : '', pi = r && r.pctInvestir !== null && r.pctInvestir !== undefined ? String(Math.round((r.pctInvestir > 1 ? r.pctInvestir : r.pctInvestir * 100) * 1e6) / 1e6).replace('.', ',') : '';
     const d = $('#dlg');
     d.innerHTML = `<form class="form ng" id="fmRenda" autocomplete="off" novalidate>${novo ? `<div class="duplo ng-modo" role="group" aria-label="O que lançar"><button type="button" data-rdmodo="gasto">Gasto</button><button type="button" class="ativo" aria-pressed="true">Renda</button></div>` : ''}
       <h3>${novo ? 'Lançar renda' : ehG ? 'Editar entrada' : 'Editar renda'}</h3>
@@ -2242,7 +2246,7 @@
       const d = JSON.parse(await arq.text());
       if (!d || !Array.isArray(d.gastos)) throw new Error('arquivo não é um backup do app');
       if (!(await Pergunta.confirmar('Substituir os dados atuais por este backup?', 'Os dados de agora são trocados pelos do arquivo.', 'Substituir', 'Voltar', true))) return;
-      E.dados = d; mudou();
+      E.dados = d; garantirUids(); mudou();          // v1.15 · registros antigos: uid pelo conteúdo, o mesmo dos outros aparelhos
     } catch (e) { aviso('Backup inválido: ' + e.message); }
   }
 
@@ -2304,7 +2308,7 @@
       <div class="lado"><label>Valor (R$)<input name="valor" inputmode="decimal" ${novo ? 'required' : ''} value="${valor === '' ? '' : String(valor).replace('.', ',')}"></label>
       ${novo || reativar ? `<label>${reativar ? 'Próxima cobrança' : '1ª cobrança'}<input name="primeira" type="date" required value="${sug}"></label>` : `<label>Dia da cobrança<input name="dia" type="number" min="1" max="31" value="${c.dia || 1}"></label>`}</div>
       ${novo ? '' : (() => { const v = Icones.assinatura(c.nome, c); return `<div class="lado"><label>Ícone (categoria)<select name="categoria"><option value="">automático (${esc(v.categoria)})</option>${Icones.CATEGORIAS.map((k) => `<option${c.categoria === k ? ' selected' : ''}>${k}</option>`).join('')}</select></label><label>Cor<select name="cor"><option value="0">automática</option>${Icones.PALETA.map((p, i) => `<option value="${i + 1}"${c.cor === i + 1 ? ' selected' : ''}>${p[0]}</option>`).join('')}</select></label></div>`; })()}
-      ${novo ? '' : '<div class="det">Valor novo vale a partir da próxima cobrança (se a deste mês já saiu, do mês que vem); o dia muda os lançamentos do mês atual em diante.</div>'}
+      ${novo ? '' : '<div class="det">Valor novo vale a partir da próxima cobrança (se a deste mês já saiu, do mês que vem); o dia muda as próximas cobranças (a que já saiu fica como está).</div>'}
       ${reativar && prev >= E.hoje ? `<div class="det">Pelo ciclo antigo, a próxima cobrança seria em ${dataBR(prev)}.</div>` : ''}
       <div class="botoes">${novo || reativar ? '' : '<button type="button" class="btn perigo" id="btDesativar">Desativar</button>'}<button type="button" class="btn" id="btCancelar">Cancelar</button><button class="btn pri">${reativar ? 'Reativar' : 'Salvar'}</button></div></form>`;
     d.showModal(); $('#btCancelar', d).onclick = () => d.close();
@@ -2536,7 +2540,7 @@
       case 'btBackup': baixarBackup(); break;
       case 'btDiag': abrirDiagnostico(); break;
       case 'btRestaurar': $('#arqJson').click(); break;
-      case 'btVoltarBkp': { const b = backupsLista()[+$('#selBkp').value]; if (b) Pergunta.confirmar('Voltar para a cópia de ' + dataBR(b.dia) + '?', 'Os dados de agora ficam guardados como mais uma cópia automática. Se quiser guardar fora do aparelho, baixe um backup antes.', 'Voltar para a cópia', 'Cancelar', true).then((sim) => { if (!sim) return; guardarCopia(E.dados, 'antes de voltar para uma cópia'); E.dados = b.dados; Auto.log(E.dados, 'Voltou para a cópia automática de ' + b.dia); mudou(); aplicarTema(); }); break; }
+      case 'btVoltarBkp': { const b = backupsLista()[+$('#selBkp').value]; if (b) Pergunta.confirmar('Voltar para a cópia de ' + dataBR(b.dia) + '?', 'Os dados de agora ficam guardados como mais uma cópia automática. Se quiser guardar fora do aparelho, baixe um backup antes.', 'Voltar para a cópia', 'Cancelar', true).then((sim) => { if (!sim) return; guardarCopia(E.dados, 'antes de voltar para uma cópia'); E.dados = b.dados; Auto.log(E.dados, 'Voltou para a cópia automática de ' + b.dia); garantirUids(); mudou(); aplicarTema(); }); break; }
       case 'btSupaSalvar': {
         let url = $('#supaUrl').value.trim(), key = $('#supaKey').value.trim();
         try { url = new URL(url).origin; } catch (e) { url = ''; }
