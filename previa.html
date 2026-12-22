@@ -3113,6 +3113,7 @@ header.topo { margin-inline: -16px; padding-inline: 16px; }
 .ex-pn { flex: none; }
 .ng-info#rdDica { margin-top: 8px; }
 .form .lado input:is([type=month], [type=date]) { padding-inline: 8px; font-size: 13px; }
+@media (max-width: 640px) { .pq-leg span { gap: 4px; } .pq-leg em { overflow-wrap: normal; } }
 </style>
 </head>
 <body>
@@ -3121,7 +3122,7 @@ header.topo { margin-inline: -16px; padding-inline: 16px; }
 <dialog id="dlg"></dialog>
 <script>
 window.addEventListener('DOMContentLoaded', function () {
-window.VERSAO_APP = 'v1.18 · 22/12 09:12';
+window.VERSAO_APP = 'v1.18 · 22/12 09:13';
 // Ferramentas comuns dos gráficos do app: curva suave, linha vertical que segue o mouse/dedo com os valores,
 // dica flutuante (data-tip) e animações de entrada. Sem dependência do resto do app.
 (function (root) {
@@ -21159,8 +21160,6 @@ function mexe(el, n) { if (calmo() || !el || !el.animate) return; el.animate(MEX
       if (fAntes) { E.folhaBase = ''; if (!deVolta) rolarTopo(); }
     }
     if (!trocou) roladas.forEach(([cl, ix, sl]) => { const q = [...root.getElementsByClassName(cl)].filter((e) => e.className === cl)[ix]; if (q) q.scrollLeft = sl; });
-    // v1.18 · a aba escolhida nunca fica escondida fora da fila (Histórico, Divisão da renda)
-    root.querySelectorAll('.ex-vis, .ct-abas').forEach(mostrarAtiva);
     $('#abas').innerHTML = barraBaixo(sec);
     moverGota(); moverGotaLat();
     if (E.mexerAba && typeof IconesSvg !== 'undefined') { const i = document.querySelector('#abas button.ativo .ic svg') || ((document.querySelector('.lateral-app') || {}).offsetWidth ? document.querySelector('.lateral-app .lat-it.ativo svg') : null); IconesSvg.mexe(i, E.mexerAba === 'futuro' ? 'futuro' : E.mexerAba); if (typeof Micro !== 'undefined') Micro.buzz(4); }
@@ -21169,6 +21168,8 @@ function mexe(el, n) { if (calmo() || !el || !el.animate) return; el.animate(MEX
     if (E.aba === 'painel' && E.res) { seguro(() => { desenharRitmo(); Explorar.depois(ctxVirada()); }, null); if (E.animarHero) { if (ehCel()) contarHero(); E.animarHero = false; } }
     if (E.aba === 'patrimonio' || document.querySelector('.pt-svg')) seguro(desenharPatrimonio, null);
     if (typeof MicroApp !== 'undefined' && E.res) seguro(() => MicroApp.liga(root, ctxVirada()), null);   // v0.79 · microinterações das telas
+    // v1.18 · a aba escolhida nunca fica escondida fora da fila (Histórico, Divisão da renda)
+    root.querySelectorAll('.ex-vis, .ct-abas').forEach(mostrarAtiva);
     if (!trocou) devolverFoco(root, foco);
     if (travar && !document.documentElement.classList.contains('com-folha')) {
       root.style.minHeight = '';
