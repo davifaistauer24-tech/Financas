@@ -3023,7 +3023,7 @@ html, .folha-corpo { overflow-anchor: none; }
 <dialog id="dlg"></dialog>
 <script>
 window.addEventListener('DOMContentLoaded', function () {
-window.VERSAO_APP = 'v1.15 · 22/12 06:03';
+window.VERSAO_APP = 'v1.15 · 22/12 06:10';
 // Ferramentas comuns dos gráficos do app: curva suave, linha vertical que segue o mouse/dedo com os valores,
 // dica flutuante (data-tip) e animações de entrada. Sem dependência do resto do app.
 (function (root) {
@@ -4483,13 +4483,20 @@ window.VERSAO_APP = 'v1.15 · 22/12 06:03';
   const rs = (v) => (v < 0 ? '−R$ ' : 'R$ ') + Math.abs(v).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   const ddmm = (iso) => iso.slice(8, 10) + '/' + iso.slice(5, 7);
 
-  function cartaoDaForma(forma) {
+  // v1.15 · cartão das assinaturas: o escolhido em cartoesCfg.assinatura; senão o BTG, se ele estiver nos cartões (como na
+  // planilha); senão o primeiro cartão configurado. Antes era sempre "BTG", e quem não tem BTG ganhava uma aba BTG fantasma.
+  function cartaoAssinatura(dados) {
+    const c = (dados && dados.cartoesCfg) || {}, cs = config(dados).cartoes;
+    const esc = String(c.assinatura || '').trim(), achado = esc && cs.find((x) => eqi(x, esc)); if (achado) return achado;
+    return cs.find((x) => eqi(x, CARTAO_ASSINATURA)) || cs[0] || CARTAO_ASSINATURA;
+  }
+  function cartaoDaForma(forma, dados) {
     forma = String(forma || '').trim();
     if (forma.slice(0, 7).toLowerCase() === 'cartão ') return forma.slice(7).trim();
-    if (eqi(forma, 'Assinatura')) return CARTAO_ASSINATURA;
+    if (eqi(forma, 'Assinatura')) return cartaoAssinatura(dados);
     return '';
   }
-  const ehCompraCartao = (g) => ehData(g.data) && String(g.desc || '').trim() !== '' && (+g.valor || 0) !== 0 && cartaoDaForma(g.forma) !== '';
+  const ehCompraCartao = (g, dados) => ehData(g.data) && String(g.desc || '').trim() !== '' && (+g.valor || 0) !== 0 && cartaoDaForma(g.forma, dados) !== '';
   function garantir(dados) {
     if (!dados.cartoes) dados.cartoes = { pagamentos: [], alocacoes: [], conferencias: [] };
     const c = dados.cartoes;
@@ -4503,7 +4510,7 @@ window.VERSAO_APP = 'v1.15 · 22/12 06:03';
     (dados.gastos || []).forEach((g) => { const m = String(g.idCartao || '').match(/^C(\d+)$/); if (m && +m[1] > maxN) maxN = +m[1]; });
     const vistos = new Set();
     (dados.gastos || []).forEach((g) => {
-      if (!ehCompraCartao(g)) return;
+      if (!ehCompraCartao(g, dados)) return;
       let s = String(g.idCartao || '').trim();
       if (!s || vistos.has(s)) { maxN++; s = 'C' + String(maxN).padStart(6, '0'); g.idCartao = s; mudou = true; }
       vistos.add(s);
@@ -4515,15 +4522,17 @@ window.VERSAO_APP = 'v1.15 · 22/12 06:03';
   // cartões e contas de débito que o usuário escolheu usar (dados.cartoesCfg); padrão = o que a planilha sempre teve
   function config(dados) {
     const c = (dados && dados.cartoesCfg) || {};
-    return { cartoes: Array.isArray(c.cartoes) && c.cartoes.length ? c.cartoes.slice() : ['BTG', 'Nubank'], debito: Array.isArray(c.debito) ? c.debito.slice() : [] };
+    const o = { cartoes: Array.isArray(c.cartoes) && c.cartoes.length ? c.cartoes.slice() : ['BTG', 'Nubank'], debito: Array.isArray(c.debito) ? c.debito.slice() : [] };
+    if (String(c.assinatura || '').trim()) o.assinatura = String(c.assinatura).trim();   // v1.15 · cartão das assinaturas
+    return o;
   }
   const formas = (dados) => { const c = config(dados); return c.cartoes.map((x) => 'Cartão ' + x).concat(c.debito.map((x) => 'Débito ' + x), ['PIX', 'Dinheiro']); };
   function carregar(dados, hoje) {
     const c = garantir(dados);
     const compras = [], idx = {}, cartoes = config(dados).cartoes;
     (dados.gastos || []).forEach((g, lin) => {
-      if (!ehCompraCartao(g) || !String(g.idCartao || '').trim()) return;
-      const card = cartaoDaForma(g.forma);
+      if (!ehCompraCartao(g, dados) || !String(g.idCartao || '').trim()) return;
+      const card = cartaoDaForma(g.forma, dados);
       if (!cartoes.some((x) => eqi(x, card))) cartoes.push(card);
       const desc = String(g.desc).trim(), parcela = ehParcela(desc), obs = String(g.obs || '');
       const tags = [];
@@ -4860,7 +4869,7 @@ window.VERSAO_APP = 'v1.15 · 22/12 06:03';
   }
 
   const api = { config, formas,
-    cartaoDaForma, atribuirIDs, carregar, aberto, quitada, temDiferenca, cobrada, credito, esperadoApp, resumo, pagoPorMes,
+    cartaoDaForma, cartaoAssinatura, atribuirIDs, carregar, aberto, quitada, temDiferenca, cobrada, credito, esperadoApp, resumo, pagoPorMes,
     pagar, desmarcar, atualizarValor, voltarValor, desfazerPagamento, comprasDoPagamento, listaCartao, abertosDoMes, marcarMes, totais, salvar,
     candidatosApp, candidatosConta, combinar, veredito, ultimaVezQueBateu, ultimaConferencia, gravarConferencia, parcelas, faltaParcelas, rs,
   };
@@ -6829,7 +6838,9 @@ window.VERSAO_APP = 'v1.15 · 22/12 06:03';
   }
 
   // Nova assinatura (frm_GerenciarAssinaturas "+ Nova"): dia e mês de início vêm da 1ª cobrança
-  function novaAssinatura(dados, nome, freq, valor, primeira) {
+  // v1.15 · passadas = hoje ('aaaa-mm-dd'): com a 1ª cobrança num mês que já passou, lança também as cobranças dos meses
+  // passados (o gerar só cria do mês atual em diante). Mês que já tem um lançamento com esse nome fica como está.
+  function novaAssinatura(dados, nome, freq, valor, primeira, passadas) {
     nome = String(nome || '').trim();
     if (!nome) return { ok: false, erro: 'Informe o nome.' };
     if (!INTERVALO[freq]) return { ok: false, erro: 'Frequência inválida.' };
@@ -6840,7 +6851,17 @@ window.VERSAO_APP = 'v1.15 · 22/12 06:03';
     dados.assinaturas = dados.assinaturas || []; dados.assinaturasConfig = dados.assinaturasConfig || [];
     dados.assinaturas.push({ nome, frequencia: freq, ativa: true, dia: +primeira.slice(8), inicio: '', essencial: '' });
     dados.assinaturasConfig.push({ nome, valor: r2(valor), vig: primeira.slice(0, 7) });
-    return { ok: true };
+    let criadas = 0;
+    if (/^\d{4}-\d{2}-\d{2}$/.test(passadas || '')) {
+      const mesAtual = passadas.slice(0, 7), dia = diaCobranca(+primeira.slice(8)), iv = INTERVALO[freq], tem = new Set();
+      (dados.gastos = dados.gastos || []).forEach((g) => { if (mesmaAss(g.desc, nome)) tem.add(String(g.data || '').slice(0, 7)); });
+      for (let mes = primeira.slice(0, 7), n = 0; mes < mesAtual && n < 600; mes = somaMes(mes, iv), n++) {
+        if (tem.has(mes)) continue;
+        dados.gastos.push({ data: dataNoMes(mes, dia), desc: nome, valor: r2(valor), precisava: '—', forma: 'Assinatura', obs: '', idCartao: '' }); criadas++;
+      }
+      if (criadas) dados.gastos.sort((a, b) => String(a.data || '').localeCompare(String(b.data || '')));
+    }
+    return { ok: true, passadas: criadas };
   }
 
   // Editar (nome, valor, dia). Valor novo vale a partir da próxima cobrança: o mês atual se a deste mês ainda não saiu, senão o
@@ -8746,13 +8767,35 @@ window.VERSAO_APP = 'v1.15 · 22/12 06:03';
         return tot > 0.005 ? Math.max(0, Math.min(1, dl / tot)) : 0;
       };
       const parteDela = (saldo, t) => (saldo > 0 ? saldo * fracDela(t) : 0);
+      // v1.15 · nas outras caixinhas, a parte dela é a soma dos depósitos dela (com o rendimento) até o primeiro resgate; cada
+      // resgate (seu) sai das duas partes na proporção de cada uma naquele dia. Antes o resgate saía só da sua parte, e depois
+      // de pagar a viagem a parte dela passava do total.
+      const saldoQualquer = (t) => {
+        if (t >= saldoEmN) return saldoNaData(t);
+        let x = base0; fl.forEach((f) => { if (f.dn > t && f.dn <= saldoEmN) x -= f.v * fator(saldoEmN - f.dn); });
+        return x > 0 ? x / fator(saldoEmN - t) : x;
+      };
+      const parteOutras = (T) => {
+        const l = fl.filter((f) => f.dn <= T).sort((x, y) => x.dn - y.dn || y.v - x.v);
+        let H = 0, tA = null, resgatou = false;
+        l.forEach((f, i) => {
+          if (tA !== null) H *= fator(f.dn - tA); tA = f.dn;
+          if (f.dela) { H += f.v; return; }
+          if (f.v >= 0) return;
+          let resto = 0; for (let j = i; j < l.length && l[j].dn === f.dn; j++) resto += l[j].v;
+          const antes = saldoQualquer(f.dn) - resto, depois = antes + f.v;
+          H = antes > 0.005 ? H * Math.max(0, depois) / antes : 0; resgatou = true;
+        });
+        if (tA !== null) H *= fator(T - tA);
+        return { H, resgatou };
+      };
 
       // 2. hoje e a parte dela hoje
       let b = 0, h = 0;
       if (it.temSaldo) {
         b = saldoNaData(hojeN);
         if (consumo) h = parteDela(b, hojeN);
-        else fl.forEach((f) => { if (f.dela && f.dn <= hojeN) h += f.v * fator(hojeN - f.dn); });
+        else h = parteOutras(hojeN).H;
       }
       // v1.15 · a parte dela nunca passa do saldo: depois de um resgate grande (pagar a viagem), a soma dos depósitos dela
       // passava do total e a sua parte ficava negativa
@@ -8774,7 +8817,7 @@ window.VERSAO_APP = 'v1.15 · 22/12 06:03';
           }
           it.hist[j] = s; it.histOk[j] = true;
           if (consumo) it.histDela[j] = parteDela(s, t);
-          else fl.forEach((f) => { if (f.dela && f.dn <= t) it.histDela[j] += f.v * fator(t - f.dn); });
+          else it.histDela[j] = parteOutras(t).H;
           it.histDela[j] = teto(it.histDela[j], s);
         }
       }
@@ -8815,7 +8858,7 @@ window.VERSAO_APP = 'v1.15 · 22/12 06:03';
           const v = it.delaMes[k];
           b += v * fator(fim[k] - d); h += v * fator(fim[k] - d); soma += v; somaDela += v;
         }
-        if (it.saidaPlan[k] > 0) { b -= it.saidaPlan[k] * fator(fim[k] - dIni); soma -= it.saidaPlan[k]; }
+        if (it.saidaPlan[k] > 0) { const b0 = b; b -= it.saidaPlan[k] * fator(fim[k] - dIni); soma -= it.saidaPlan[k]; h = b0 > 0.005 ? h * Math.max(0, b) / b0 : 0; }   // saída planejada: das duas partes, na proporção
         h = teto(h, b);
         it.serie[k] = b; it.serieDela[k] = h; it.contrib[k] = soma; it.contribDela[k] = somaDela;
         tAnt = fim[k];
@@ -21372,6 +21415,7 @@ function mexe(el, n) { if (calmo() || !el || !el.animate) return; el.animate(MEX
     return `<div class="ct-cfg"><div class="ct-cg"><b>Cartões de crédito</b><div class="ct-chips">${cf.cartoes.map((n) => chip('cartao', n)).join('')}</div><div class="ct-add"><input id="ctNovoCartao" placeholder="Novo cartão (ex.: Inter)"><button class="btn peq" data-ctcfg="add:cartao">Adicionar</button></div></div>
       <div class="ct-cg"><b>Conta / débito</b><div class="ct-chips">${cf.debito.map((n) => chip('debito', n)).join('') || '<small class="det">nenhum</small>'}</div><div class="ct-add"><input id="ctNovoDebito" placeholder="Nova conta (ex.: Nubank)"><button class="btn peq" data-ctcfg="add:debito">Adicionar</button></div></div>
       <small class="det">Aparecem como forma de pagamento na nova despesa, na edição e nas caixinhas, e cada cartão ganha a sua coluna no Painel mensal.</small>
+      <div class="ct-cg"><b>Assinaturas no cartão${info('As cobranças com forma Assinatura entram na fatura deste cartão.')}</b><div class="seg-dir" role="group" aria-label="Cartão das assinaturas">${cf.cartoes.map((n) => { const at = n.toLowerCase() === Cartoes.cartaoAssinatura(E.dados).toLowerCase(); return `<button class="${at ? 'ativo' : ''}" data-ctcfg="ass:${esc(n)}"${at ? ' aria-pressed="true"' : ''}>${esc(n)}</button>`; }).join('')}</div></div>
       <div class="ct-cg"><b>Fechamento e vencimento${info('Opcional. Com os dois dias preenchidos, o app mostra a fatura atual, a próxima e o melhor dia de compra. Compra feita no dia do fechamento já cai na fatura seguinte. Dia que não existe no mês (31 em abril) vira o último dia.')}</b>${cf.cartoes.map((n) => { const c = ((E.dados.cartoesCiclo || {})[Object.keys(E.dados.cartoesCiclo || {}).find((k) => k.toLowerCase() === n.toLowerCase()) || n]) || {};
         return `<div class="ct-ciclo"><span>${esc(n)}</span><label>fecha dia <input class="campo" data-ciclo="${esc(n)}|fecha" inputmode="numeric" maxlength="2" placeholder="—" value="${c.fecha || ''}"></label><label>vence dia <input class="campo" data-ciclo="${esc(n)}|vence" inputmode="numeric" maxlength="2" placeholder="—" value="${c.vence || ''}"></label></div>`; }).join('')}</div></div>`;
   }
@@ -22212,7 +22256,12 @@ function mexe(el, n) { if (calmo() || !el || !el.animate) return; el.animate(MEX
       const f = new FormData(ev.target), vt = String(f.get('valor') || '').trim(), v = vt === '' ? NaN : lerNum(vt);
       if (vt !== '' && !isFinite(v)) return Pergunta.erro(ev.target, 'Valor inválido. Use reais, ex.: 12,50.');
       let r;
-      if (novo) r = Auto.novaAssinatura(E.dados, f.get('nome'), f.get('freq'), v, f.get('primeira'));
+      if (novo) {
+        // v1.15 · 1ª cobrança num mês que já passou: pergunta se lança as cobranças desde lá
+        const pr = String(f.get('primeira') || ''), antes = /^\d{4}-\d{2}-\d{2}$/.test(pr) && pr.slice(0, 7) < E.hoje.slice(0, 7);
+        const passadas = antes && (await Pergunta.confirmar('Lançar as cobranças desde ' + mesBR(pr.slice(0, 7)) + '?', 'A 1ª cobrança foi num mês que já passou. Os meses que já têm um lançamento com esse nome ficam como estão.', 'Lançar desde ' + mesBR(pr.slice(0, 7)), 'Só daqui para frente'));
+        r = Auto.novaAssinatura(E.dados, f.get('nome'), f.get('freq'), v, pr, passadas ? E.hoje : '');
+      }
       else if (reativar) r = Auto.reativarAssinatura(E.dados, c.nome, f.get('primeira'), isFinite(v) ? v : undefined);
       else {
         const nome = String(f.get('nome')).trim();
@@ -22347,6 +22396,7 @@ function mexe(el, n) { if (calmo() || !el || !el.animate) return; el.animate(MEX
       const p = t.dataset.ctcfg.split(':'), cf = Cartoes.config(E.dados), lst = (tp) => (tp === 'cartao' ? cf.cartoes : cf.debito);
       if (p[0] === 'abre') E.ct.cfg = !E.ct.cfg;
       else if (p[0] === 'add') { const el = document.getElementById(p[1] === 'cartao' ? 'ctNovoCartao' : 'ctNovoDebito'), n = (el && el.value || '').trim(); if (n && !lst(p[1]).some((x) => x.toLowerCase() === n.toLowerCase())) { lst(p[1]).push(n); E.dados.cartoesCfg = cf; mudou(); } }
+      else if (p[0] === 'ass') { cf.assinatura = p.slice(1).join(':'); E.dados.cartoesCfg = cf; mudou(); }
       else if (p[0] === 'rm') { const n = p.slice(2).join(':'), l = lst(p[1]); if (p[1] === 'cartao' && l.length <= 1) return; l.splice(l.indexOf(n), 1); E.dados.cartoesCfg = cf; if (E.ct.aba === n) E.ct.aba = cf.cartoes[0]; mudou(); }
       render(); return;
     }

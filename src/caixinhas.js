@@ -271,13 +271,35 @@
         return tot > 0.005 ? Math.max(0, Math.min(1, dl / tot)) : 0;
       };
       const parteDela = (saldo, t) => (saldo > 0 ? saldo * fracDela(t) : 0);
+      // v1.15 · nas outras caixinhas, a parte dela é a soma dos depósitos dela (com o rendimento) até o primeiro resgate; cada
+      // resgate (seu) sai das duas partes na proporção de cada uma naquele dia. Antes o resgate saía só da sua parte, e depois
+      // de pagar a viagem a parte dela passava do total.
+      const saldoQualquer = (t) => {
+        if (t >= saldoEmN) return saldoNaData(t);
+        let x = base0; fl.forEach((f) => { if (f.dn > t && f.dn <= saldoEmN) x -= f.v * fator(saldoEmN - f.dn); });
+        return x > 0 ? x / fator(saldoEmN - t) : x;
+      };
+      const parteOutras = (T) => {
+        const l = fl.filter((f) => f.dn <= T).sort((x, y) => x.dn - y.dn || y.v - x.v);
+        let H = 0, tA = null, resgatou = false;
+        l.forEach((f, i) => {
+          if (tA !== null) H *= fator(f.dn - tA); tA = f.dn;
+          if (f.dela) { H += f.v; return; }
+          if (f.v >= 0) return;
+          let resto = 0; for (let j = i; j < l.length && l[j].dn === f.dn; j++) resto += l[j].v;
+          const antes = saldoQualquer(f.dn) - resto, depois = antes + f.v;
+          H = antes > 0.005 ? H * Math.max(0, depois) / antes : 0; resgatou = true;
+        });
+        if (tA !== null) H *= fator(T - tA);
+        return { H, resgatou };
+      };
 
       // 2. hoje e a parte dela hoje
       let b = 0, h = 0;
       if (it.temSaldo) {
         b = saldoNaData(hojeN);
         if (consumo) h = parteDela(b, hojeN);
-        else fl.forEach((f) => { if (f.dela && f.dn <= hojeN) h += f.v * fator(hojeN - f.dn); });
+        else h = parteOutras(hojeN).H;
       }
       // v1.15 · a parte dela nunca passa do saldo: depois de um resgate grande (pagar a viagem), a soma dos depósitos dela
       // passava do total e a sua parte ficava negativa
@@ -299,7 +321,7 @@
           }
           it.hist[j] = s; it.histOk[j] = true;
           if (consumo) it.histDela[j] = parteDela(s, t);
-          else fl.forEach((f) => { if (f.dela && f.dn <= t) it.histDela[j] += f.v * fator(t - f.dn); });
+          else it.histDela[j] = parteOutras(t).H;
           it.histDela[j] = teto(it.histDela[j], s);
         }
       }
@@ -340,7 +362,7 @@
           const v = it.delaMes[k];
           b += v * fator(fim[k] - d); h += v * fator(fim[k] - d); soma += v; somaDela += v;
         }
-        if (it.saidaPlan[k] > 0) { b -= it.saidaPlan[k] * fator(fim[k] - dIni); soma -= it.saidaPlan[k]; }
+        if (it.saidaPlan[k] > 0) { const b0 = b; b -= it.saidaPlan[k] * fator(fim[k] - dIni); soma -= it.saidaPlan[k]; h = b0 > 0.005 ? h * Math.max(0, b) / b0 : 0; }   // saída planejada: das duas partes, na proporção
         h = teto(h, b);
         it.serie[k] = b; it.serieDela[k] = h; it.contrib[k] = soma; it.contribDela[k] = somaDela;
         tAnt = fim[k];

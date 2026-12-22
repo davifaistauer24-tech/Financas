@@ -1489,6 +1489,7 @@
     return `<div class="ct-cfg"><div class="ct-cg"><b>Cartões de crédito</b><div class="ct-chips">${cf.cartoes.map((n) => chip('cartao', n)).join('')}</div><div class="ct-add"><input id="ctNovoCartao" placeholder="Novo cartão (ex.: Inter)"><button class="btn peq" data-ctcfg="add:cartao">Adicionar</button></div></div>
       <div class="ct-cg"><b>Conta / débito</b><div class="ct-chips">${cf.debito.map((n) => chip('debito', n)).join('') || '<small class="det">nenhum</small>'}</div><div class="ct-add"><input id="ctNovoDebito" placeholder="Nova conta (ex.: Nubank)"><button class="btn peq" data-ctcfg="add:debito">Adicionar</button></div></div>
       <small class="det">Aparecem como forma de pagamento na nova despesa, na edição e nas caixinhas, e cada cartão ganha a sua coluna no Painel mensal.</small>
+      <div class="ct-cg"><b>Assinaturas no cartão${info('As cobranças com forma Assinatura entram na fatura deste cartão.')}</b><div class="seg-dir" role="group" aria-label="Cartão das assinaturas">${cf.cartoes.map((n) => { const at = n.toLowerCase() === Cartoes.cartaoAssinatura(E.dados).toLowerCase(); return `<button class="${at ? 'ativo' : ''}" data-ctcfg="ass:${esc(n)}"${at ? ' aria-pressed="true"' : ''}>${esc(n)}</button>`; }).join('')}</div></div>
       <div class="ct-cg"><b>Fechamento e vencimento${info('Opcional. Com os dois dias preenchidos, o app mostra a fatura atual, a próxima e o melhor dia de compra. Compra feita no dia do fechamento já cai na fatura seguinte. Dia que não existe no mês (31 em abril) vira o último dia.')}</b>${cf.cartoes.map((n) => { const c = ((E.dados.cartoesCiclo || {})[Object.keys(E.dados.cartoesCiclo || {}).find((k) => k.toLowerCase() === n.toLowerCase()) || n]) || {};
         return `<div class="ct-ciclo"><span>${esc(n)}</span><label>fecha dia <input class="campo" data-ciclo="${esc(n)}|fecha" inputmode="numeric" maxlength="2" placeholder="—" value="${c.fecha || ''}"></label><label>vence dia <input class="campo" data-ciclo="${esc(n)}|vence" inputmode="numeric" maxlength="2" placeholder="—" value="${c.vence || ''}"></label></div>`; }).join('')}</div></div>`;
   }
@@ -2329,7 +2330,12 @@
       const f = new FormData(ev.target), vt = String(f.get('valor') || '').trim(), v = vt === '' ? NaN : lerNum(vt);
       if (vt !== '' && !isFinite(v)) return Pergunta.erro(ev.target, 'Valor inválido. Use reais, ex.: 12,50.');
       let r;
-      if (novo) r = Auto.novaAssinatura(E.dados, f.get('nome'), f.get('freq'), v, f.get('primeira'));
+      if (novo) {
+        // v1.15 · 1ª cobrança num mês que já passou: pergunta se lança as cobranças desde lá
+        const pr = String(f.get('primeira') || ''), antes = /^\d{4}-\d{2}-\d{2}$/.test(pr) && pr.slice(0, 7) < E.hoje.slice(0, 7);
+        const passadas = antes && (await Pergunta.confirmar('Lançar as cobranças desde ' + mesBR(pr.slice(0, 7)) + '?', 'A 1ª cobrança foi num mês que já passou. Os meses que já têm um lançamento com esse nome ficam como estão.', 'Lançar desde ' + mesBR(pr.slice(0, 7)), 'Só daqui para frente'));
+        r = Auto.novaAssinatura(E.dados, f.get('nome'), f.get('freq'), v, pr, passadas ? E.hoje : '');
+      }
       else if (reativar) r = Auto.reativarAssinatura(E.dados, c.nome, f.get('primeira'), isFinite(v) ? v : undefined);
       else {
         const nome = String(f.get('nome')).trim();
@@ -2464,6 +2470,7 @@
       const p = t.dataset.ctcfg.split(':'), cf = Cartoes.config(E.dados), lst = (tp) => (tp === 'cartao' ? cf.cartoes : cf.debito);
       if (p[0] === 'abre') E.ct.cfg = !E.ct.cfg;
       else if (p[0] === 'add') { const el = document.getElementById(p[1] === 'cartao' ? 'ctNovoCartao' : 'ctNovoDebito'), n = (el && el.value || '').trim(); if (n && !lst(p[1]).some((x) => x.toLowerCase() === n.toLowerCase())) { lst(p[1]).push(n); E.dados.cartoesCfg = cf; mudou(); } }
+      else if (p[0] === 'ass') { cf.assinatura = p.slice(1).join(':'); E.dados.cartoesCfg = cf; mudou(); }
       else if (p[0] === 'rm') { const n = p.slice(2).join(':'), l = lst(p[1]); if (p[1] === 'cartao' && l.length <= 1) return; l.splice(l.indexOf(n), 1); E.dados.cartoesCfg = cf; if (E.ct.aba === n) E.ct.aba = cf.cartoes[0]; mudou(); }
       render(); return;
     }

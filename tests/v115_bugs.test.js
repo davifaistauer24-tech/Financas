@@ -266,4 +266,45 @@ test('caixinha com a Alice: depois de um resgate grande, a parte dela não passa
   assert.ok(it.hojeDela <= it.hoje + 0.005);
   assert.ok(r.eu >= 0, JSON.stringify(r));
   assert.ok(it.serieDela.every((v, k) => v <= it.serie[k] + 0.005));
+  assert.ok(r.ela < 600, 'não fica com tudo');
+});
+
+// ---------- os 3 pontos que tinham ficado de fora ----------
+test('assinaturas entram no cartão configurado: o escolhido, o BTG se existir, senão o primeiro', () => {
+  const d = previa(); C.atribuirIDs(d);                 // cartões: só Azul
+  assert.equal(C.cartaoAssinatura(d), 'Azul');
+  const S = C.carregar(d, '2026-12-22');
+  assert.ok(!S.cartoes.some((x) => /btg/i.test(x)), 'sem aba BTG fantasma: ' + S.cartoes);
+  assert.ok(S.compras.some((x) => x.card === 'Azul' && /assinatura/.test(x.tag)));
+  d.cartoesCfg.cartoes = ['Azul', 'BTG']; assert.equal(C.cartaoAssinatura(d), 'BTG', 'com BTG: como na planilha');
+  d.cartoesCfg.assinatura = 'Azul'; assert.equal(C.cartaoAssinatura(d), 'Azul', 'o escolhido');
+  assert.equal(C.config(d).assinatura, 'Azul', 'a escolha não se perde ao gravar a configuração');
+  d.cartoesCfg.cartoes = ['BTG']; assert.equal(C.cartaoAssinatura(d), 'BTG', 'escolhido removido: volta à regra');
+  assert.equal(C.cartaoAssinatura({}), 'BTG', 'sem configuração: BTG, como antes');
+  assert.match(ler('app.js'), /data-ctcfg="ass:\$\{esc\(n\)\}"/);
+});
+
+test('caixinha com a Alice: o resgate sai das duas partes na proporção de cada uma', () => {
+  const d = previa(), hoje = '2026-12-22', Cj = S('conjunta.js');
+  d.caixinhasDela = [{ caixinha: 'Viagem', mes: '2026-10', valor: 1000, obs: '', depositado: '2026-10-10' }];
+  Object.assign(d.caixinhas[0], { delaModo: 'R$ fixo', delaValor: 0, delaDesde: '2026-10' });
+  const antes = caixas(d, hoje).it, fr = antes.hojeDela / antes.hoje;
+  d.gastos.push({ data: '2026-12-15', desc: 'Resgate: Viagem', valor: -2500, precisava: '—', forma: 'Reserva', obs: '', idCartao: '' });
+  const { S: Sx, it } = caixas(d, hoje), r = Cj.resumo(Sx)[0];
+  assert.ok(Math.abs(it.hojeDela - it.hoje * fr) < 1, it.hojeDela + ' ≈ ' + (it.hoje * fr));
+  assert.ok(r.eu > 0 && r.ela > 0, JSON.stringify(r));
+});
+
+test('assinatura nova com a 1ª cobrança no passado lança os meses que já passaram, se a pessoa quiser', () => {
+  const hoje = '2026-12-22', d = { gastos: [{ data: '2026-10-08', desc: 'Netflix', valor: 55.9, precisava: 'Não', forma: 'Cartão BTG', obs: '', idCartao: '' }] };
+  const r = Au.novaAssinatura(d, 'Netflix', 'Mensal', 55.9, '2026-09-08', hoje);
+  assert.equal(r.ok, true); assert.equal(r.passadas, 2, 'set e nov (out já tinha)');
+  Au.atualizar(d, hoje);
+  const meses = d.gastos.filter((g) => g.desc === 'Netflix').map((g) => g.data.slice(0, 7));
+  ['2026-09', '2026-10', '2026-11', '2026-12', '2027-01'].forEach((m) => assert.equal(meses.filter((x) => x === m).length, 1, m));
+  const sem = { gastos: [] }; Au.novaAssinatura(sem, 'Spotify', 'Mensal', 21.9, '2026-09-15'); Au.atualizar(sem, hoje);
+  assert.ok(!sem.gastos.some((g) => g.data < '2026-12'), 'sem pedir: só do mês atual em diante, como antes');
+  const tri = { gastos: [] }; Au.novaAssinatura(tri, 'Seguro', 'Trimestral', 90, '2026-03-31', hoje);
+  assert.deepEqual(tri.gastos.map((g) => g.data), ['2026-03-31', '2026-06-30', '2026-09-30']);
+  assert.match(ler('app.js'), /Lançar as cobranças desde/);
 });
