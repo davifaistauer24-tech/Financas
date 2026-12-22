@@ -235,6 +235,9 @@
     // ficava maior do que o Livre previsto do Hoje e a Sobra prevista da Cascata do mesmo mês)
     let consPrev = 0; const CP = (opc && opc.consumoPrevisto) || {};
     meses.forEach((k) => { if (k > mesHoje && +CP[k] > 0.005) consPrev += +CP[k]; });
+    // v1.17 · período que começa no mês atual e vai até um mês futuro: o resto previsto deste mês também sai (senão o
+    // "Ainda livre" de dez–fev ficava maior que o de jan–fev, que já parte da sobra prevista de dezembro)
+    if (consPrev > 0.005 && noPer(mesHoje)) { const rc = res.ritmo && res.ritmo.meses && res.ritmo.meses[mesHoje]; if (rc && rc.restantePrevisto > 0.005) consPrev += rc.restantePrevisto; }
     if (consPrev > 0.005) { gList.push({ nome: 'Consumo previsto', v: consPrev, previsto: true }); mostrado += consPrev; }
     if (parc < 0) { reemb -= parc; parc = 0; }
     if (ass < 0) { reemb -= ass; ass = 0; }

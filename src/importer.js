@@ -38,7 +38,10 @@
   function num(v) {
     if (typeof v === 'number' && isFinite(v)) return v;
     if (v === null || v === undefined || v === '') return 0;
-    const n = Number(String(v).replace(',', '.'));
+    // v1.17 · célula de texto com número brasileiro ("1.234,56", "R$ 50,00") virava 0
+    let s = String(v).trim().replace(/R\$|\s|\u00a0/g, '').replace(/\u2212/g, '-');
+    if (/,\d*$/.test(s) && s.indexOf('.') >= 0) s = s.replace(/\./g, '');
+    const n = Number(s.replace(',', '.'));
     return isFinite(n) ? n : 0;
   }
 

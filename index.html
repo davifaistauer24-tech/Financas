@@ -3023,7 +3023,7 @@ html, .folha-corpo { overflow-anchor: none; }
 <dialog id="dlg"></dialog>
 <script>
 window.addEventListener('DOMContentLoaded', function () {
-window.VERSAO_APP = 'v1.16 · 22/12 07:11';
+window.VERSAO_APP = 'v1.17 · 22/12 07:52';
 // Ferramentas comuns dos gráficos do app: curva suave, linha vertical que segue o mouse/dedo com os valores,
 // dica flutuante (data-tip) e animações de entrada. Sem dependência do resto do app.
 (function (root) {
@@ -3985,7 +3985,10 @@ window.VERSAO_APP = 'v1.16 · 22/12 07:11';
   function num(v) {
     if (typeof v === 'number' && isFinite(v)) return v;
     if (v === null || v === undefined || v === '') return 0;
-    const n = Number(String(v).replace(',', '.'));
+    // v1.17 · célula de texto com número brasileiro ("1.234,56", "R$ 50,00") virava 0
+    let s = String(v).trim().replace(/R\$|\s|\u00a0/g, '').replace(/\u2212/g, '-');
+    if (/,\d*$/.test(s) && s.indexOf('.') >= 0) s = s.replace(/\./g, '');
+    const n = Number(s.replace(',', '.'));
     return isFinite(n) ? n : 0;
   }
 
@@ -4585,7 +4588,7 @@ window.VERSAO_APP = 'v1.16 · 22/12 07:11';
 
   // ---------- gravar (estado -> dados.cartoes) ----------
   function gravar(S) {
-    const c = garantir(S.dados), agora = new Date().toISOString();
+    const c = garantir(S.dados), agora = agoraLocal();   // v1.17 · hora local (antes: Greenwich, o dia virava às 21h)
     c.pagamentos = S.pags.map((p) => ({ cod: p.cod, data: p.data, cartao: p.cartao, valor: p.valor, obs: p.obs || '', gravadoEm: p.gravadoEm || agora }));
     c.alocacoes = S.alocs.map((a) => ({ pg: a.pg, id: a.id, valor: r2(+a.valor), snap: r2(+a.snap), em: a.em || agora }));
   }
@@ -4600,7 +4603,7 @@ window.VERSAO_APP = 'v1.16 · 22/12 07:11';
     return p;
   }
   function novaAlocacao(S, p, x, valor) {
-    S.alocs.push({ pg: p.cod, id: x.id, valor: r2(valor), snap: x.valor, em: new Date().toISOString() });
+    S.alocs.push({ pg: p.cod, id: x.id, valor: r2(valor), snap: x.valor, em: agoraLocal() });
     x.pago = r2(x.pago + valor); x.temAloc = true; x.snap = x.valor;
     p.livre = r2(p.livre - valor); p.qtd++;
   }
@@ -6786,12 +6789,14 @@ window.VERSAO_APP = 'v1.16 · 22/12 07:11';
   }
 
   // Preço vigente no mês (ObterValorAtualAssinatura): a vigência mais recente <= mês; senão a 1ª
+  // v1.17 · valor gravado em texto ("39,90") vira número: antes punha NaN na tela das Assinaturas e dos Programados
+  const numero = (v) => (typeof v === 'number' ? (isFinite(v) ? v : 0) : (Number(String(v === undefined || v === null ? '' : v).trim().replace(',', '.')) || 0));
   function valorAssinatura(dados, nome, mes) {
     const l = (dados.assinaturasConfig || []).filter((x) => mesmaAss(x.nome, nome));
     let melhor = null;
     l.forEach((x) => { if (x.vig <= mes && (!melhor || x.vig >= melhor.vig)) melhor = x; });
     if (!melhor) l.forEach((x) => { if (!melhor || x.vig < melhor.vig) melhor = x; });
-    return melhor ? melhor.valor : 0;
+    return melhor ? numero(melhor.valor) : 0;
   }
   const primeiraVigencia = (dados, nome) => (dados.assinaturasConfig || []).filter((x) => mesmaAss(x.nome, nome)).reduce((m, x) => (m === '' || x.vig < m ? x.vig : m), '');
 
@@ -7002,7 +7007,7 @@ window.VERSAO_APP = 'v1.16 · 22/12 07:11';
     const n = difMeses(it.ini, mes);
     if (it.tipo === 'Provisão') { if (n !== 0) return r(0); } else { if (it.cada < 1 || n % it.cada !== 0) return r(0); }
     const anos = +mes.slice(0, 4) - +it.ini.slice(0, 4);
-    return r(it.valor * Math.pow(1 + it.reajuste, anos > 0 ? anos : 0));
+    return r(numero(it.valor) * Math.pow(1 + (+it.reajuste || 0), anos > 0 ? anos : 0));
   }
   const dataNoMesItem = (it, mes) => dataNoMes(mes, it.dia > 0 ? it.dia : 31);   // 0 = último dia do mês
 
@@ -7524,7 +7529,7 @@ window.VERSAO_APP = 'v1.16 · 22/12 07:11';
   const mesExtenso = (k) => MESES[+k.slice(5, 7) - 1];
   const ddmm = (iso) => iso.slice(8, 10) + '/' + iso.slice(5, 7);
   const milhar = (v) => String(roundXL(v)).replace(/\B(?=(\d{3})+(?!\d))/g, '.');            // Format(v, "#,##0") em pt-BR
-  const rsTxt = (v) => 'R$ ' + milhar(v);
+  const rsTxt = (v) => 'R$ ' + milhar(typeof v === 'number' ? v : (Number(String(v).replace(',', '.')) || 0));   // v1.17 · valor gravado em texto não vira R$ NaN
   const LINHAS = ['Investir', 'Caixinhas', 'Fixos', 'Essencial', 'Escolha'];
   const SOBRA_PLAN = 'Sobra planejada';
   const PCT_ESSENCIAL_PADRAO = 20, PCT_ESCOLHA_PADRAO = 12;
@@ -10934,6 +10939,7 @@ function mexe(el, n) { if (calmo() || !el || !el.animate) return; el.animate(MEX
   }
   // Gastos programados: passar o mouse num item (ou segurar o nome no toque, ou focar com o teclado) acende os meses dele
   // em onda e mostra, no Total de cada mês, quanto é desse item.
+  let foraPj = [];   // [grade, ouvinte] dos programados ainda no documento
   function programadosOnda(gr) {
     if (!uma(gr, 'pj')) return;
     const rows = $$('.pj-r', gr), foot = $$('.pj-f > span', gr).slice(1);
@@ -10960,7 +10966,10 @@ function mexe(el, n) { if (calmo() || !el || !el.animate) return; el.animate(MEX
       n.addEventListener('pointerup', solta); n.addEventListener('pointercancel', () => { solta(); apaga(); });
       n.addEventListener('focus', () => acende(row)); n.addEventListener('blur', apaga);
     });
-    document.addEventListener('pointerdown', (e) => { if (at && !mouse(e) && !e.target.closest('.pj-r')) apaga(); }, { passive: true });
+    // v1.17 · um só por grade: sai quando a grade some (antes cada redesenho deixava mais um no documento)
+    const fora = (e) => { if (at && !mouse(e) && !e.target.closest('.pj-r')) apaga(); };
+    foraPj = foraPj.filter(([g, f]) => { if (g.isConnected) return true; document.removeEventListener('pointerdown', f); return false; });
+    foraPj.push([gr, fora]); document.addEventListener('pointerdown', fora, { passive: true });
   }
 
   // ---------- 16. bolinhas que caem nas faixas (Para onde vai › Natureza › Tamanho dos gastos) ----------
@@ -11027,7 +11036,7 @@ function mexe(el, n) { if (calmo() || !el || !el.animate) return; el.animate(MEX
       }
       t += dt;
     };
-    const quadro = (dt) => { passo(dt); desenha(); const fim = t > 7; if (fim) rodando = false; return fim; };
+    const quadro = (dt) => { if (!cv.isConnected) { rodando = false; return true; } passo(dt); desenha(); const fim = t > 7; if (fim) rodando = false; return fim; };   // v1.17 · para quando a tela redesenha
     const roda = () => {
       tam(); solta();
       if (M().calmo()) { for (let k = 0; k < 360; k++) passo(1 / 60); desenha(); return; }
@@ -11055,7 +11064,7 @@ function mexe(el, n) { if (calmo() || !el || !el.animate) return; el.animate(MEX
       L.forEach((q) => { q.vy = -700 - Math.random() * 300; }); t = 0;
       if (!rodando) { rodando = true; M().anima(quadro); }
     });
-    if (typeof ResizeObserver !== 'undefined') { const ro = new ResizeObserver(() => { const w = cv.getBoundingClientRect().width; if (w && Math.abs(w - W) > 2) roda(); }); ro.observe(cv); }
+    if (typeof ResizeObserver !== 'undefined') { const ro = new ResizeObserver(() => { if (!cv.isConnected) { ro.disconnect(); return; } const w = cv.getBoundingClientRect().width; if (w && Math.abs(w - W) > 2) roda(); }); ro.observe(cv); }
     quandoVisivel(cv, roda);
   }
 
@@ -11176,7 +11185,7 @@ function mexe(el, n) { if (calmo() || !el || !el.animate) return; el.animate(MEX
     const fundo = document.createElement('div'); fundo.className = 'mi-folha-fundo';
     // a folha vai para o fim do body (um pai com transform prenderia o position: fixed) e some quando a tela redesenha
     const lugar = document.createComment('folha do dia'); el.before(lugar);
-    const tira = () => { clearInterval(vigia); fundo.remove(); el.remove(); lugar.remove(); };
+    const tira = () => { clearInterval(vigia); document.removeEventListener('keydown', esc); fundo.remove(); el.remove(); lugar.remove(); };   // v1.17 · tira o Esc junto
     const vigia = setInterval(() => { if (!selEl.isConnected) tira(); }, 400);
     const fecha = () => { const ok = selEl.isConnected; tira(); if (ok) selEl.click(); };
     document.body.append(fundo, el); el.classList.add('mi-folha'); el.setAttribute('role', 'dialog'); el.setAttribute('aria-label', 'Compras do dia');
@@ -11923,6 +11932,10 @@ function mexe(el, n) { if (calmo() || !el || !el.animate) return; el.animate(MEX
   function relativo(el) { if (!el || getComputedStyle(el).position !== 'static') return; el.style.position = 'relative'; el.style.inset = '0'; }
   function liga(raiz, C) {
     if (!root.Micro || !raiz) return;
+    // v1.17 · com uma folha aberta, a tela de baixo é uma cópia parada (inert): não liga nada nela, senão cada toque dentro
+    // da folha fazia as barras do fundo sumirem e crescerem de novo
+    const fo = raiz.querySelector && raiz.querySelector(':scope > .folha');
+    if (fo && raiz.querySelector(':scope > .folha-base')) raiz = fo;
     const E = C && C.E;
     $$('[data-mi="ob"]', raiz).forEach(barraOb);
     $$('[data-mi="as"]', raiz).forEach((el) => assinatura(el, C));
@@ -14289,6 +14302,9 @@ function mexe(el, n) { if (calmo() || !el || !el.animate) return; el.animate(MEX
     // ficava maior do que o Livre previsto do Hoje e a Sobra prevista da Cascata do mesmo mês)
     let consPrev = 0; const CP = (opc && opc.consumoPrevisto) || {};
     meses.forEach((k) => { if (k > mesHoje && +CP[k] > 0.005) consPrev += +CP[k]; });
+    // v1.17 · período que começa no mês atual e vai até um mês futuro: o resto previsto deste mês também sai (senão o
+    // "Ainda livre" de dez–fev ficava maior que o de jan–fev, que já parte da sobra prevista de dezembro)
+    if (consPrev > 0.005 && noPer(mesHoje)) { const rc = res.ritmo && res.ritmo.meses && res.ritmo.meses[mesHoje]; if (rc && rc.restantePrevisto > 0.005) consPrev += rc.restantePrevisto; }
     if (consPrev > 0.005) { gList.push({ nome: 'Consumo previsto', v: consPrev, previsto: true }); mostrado += consPrev; }
     if (parc < 0) { reemb -= parc; parc = 0; }
     if (ass < 0) { reemb -= ass; ass = 0; }
@@ -18584,7 +18600,13 @@ function mexe(el, n) { if (calmo() || !el || !el.animate) return; el.animate(MEX
   const num = (v) => (vazio(v) || !isFinite(+v) ? '' : String(Math.round(+v * 1e6) / 1e6));   // ponto decimal, sem milhar
   const txt = (v) => (vazio(v) ? '' : String(v));
   const simNao = (b) => (b ? 'Sim' : 'Não');
-  const dataHora = (v) => { const s = txt(v); return /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(s) ? s.slice(0, 16) : s.slice(0, 16); };
+  // v1.17 · hora gravada em Greenwich (termina em Z, de antes da v1.17) sai na hora local: depois das 21h ia com o dia seguinte
+  const p2 = (n) => String(n).padStart(2, '0');
+  const dataHora = (v) => {
+    const s = txt(v);
+    if (/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d+)?)?Z$/.test(s)) { const d = new Date(s); if (!isNaN(d)) return d.getFullYear() + '-' + p2(d.getMonth() + 1) + '-' + p2(d.getDate()) + 'T' + p2(d.getHours()) + ':' + p2(d.getMinutes()); }
+    return s.slice(0, 16);
+  };
 
   // [arquivo, aba, onde na aba, cabeçalho, linhas]
   function tabelas(d) {
@@ -19611,10 +19633,13 @@ function mexe(el, n) { if (calmo() || !el || !el.animate) return; el.animate(MEX
     return D.quadro;
   }
   const hojeISO = () => { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
-  const dBR = (iso) => (iso ? iso.slice(8, 10) + '/' + iso.slice(5, 7) : '');
+  // v1.17 · as horas são gravadas em Greenwich (toISOString): o dia é o daqui, senão o que foi criado depois das 21h
+  // aparecia como de amanhã ("hoje" no dia seguinte, "ontem" dois dias depois)
+  const diaLocal = (iso) => { const s = String(iso || ''); if (s.length <= 10) return s; const d = new Date(s); return isNaN(d) ? s.slice(0, 10) : d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
+  const dBR = (iso) => { const d = diaLocal(iso); return d ? d.slice(8, 10) + '/' + d.slice(5, 7) : ''; };
   function idade(iso) {
     if (!iso) return '';
-    const dias = Math.round((new Date(hojeISO() + 'T12:00') - new Date(iso.slice(0, 10) + 'T12:00')) / 864e5);
+    const dias = Math.round((new Date(hojeISO() + 'T12:00') - new Date(diaLocal(iso) + 'T12:00')) / 864e5);
     return dias <= 0 ? 'hoje' : dias === 1 ? 'ontem' : dias < 30 ? 'há ' + dias + ' d' : dBR(iso);
   }
   function nomeOnde(C, k) {
@@ -20799,6 +20824,7 @@ function mexe(el, n) { if (calmo() || !el || !el.animate) return; el.animate(MEX
     const fAntes = root && root.querySelector('.folha'), fCorpo = fAntes && fAntes.querySelector('.folha-corpo'), yAntes = window.scrollY || 0, abaAntes = ultimaAba;
     const fScroll = fCorpo ? fCorpo.scrollTop : 0, cascaAntes = !fAntes && root ? root.querySelector('.casca') : null;
     let travar = false;   // v1.16 · ver abaixo: segura a altura da página no redesenho da mesma tela
+    if (root) root.style.removeProperty('min-height');   // v1.17 · um redesenho que deu erro no meio não deixa a altura presa nas outras telas
     // barras de abas roláveis (celular) guardam a posição: trocar de gráfico não leva a barra de volta ao início
     const roladas = [], cln = (c) => c.replace(/\s*\bro-[ed]\b/g, ''); if (root) root.querySelectorAll('*').forEach((el) => { if (el.scrollLeft > 0 && el.scrollWidth > el.clientWidth && typeof el.className === 'string' && el.className) { const c = cln(el.className), mesmos = [...root.getElementsByClassName(c)].filter((q) => cln(q.className) === c); roladas.push([c, mesmos.indexOf(el), el.scrollLeft]); } });
     if (!E.mes) E.mes = E.hoje.slice(0, 7);
@@ -20888,7 +20914,7 @@ function mexe(el, n) { if (calmo() || !el || !el.animate) return; el.animate(MEX
     if (E.mexerAba && typeof IconesSvg !== 'undefined') { const i = document.querySelector('#abas button.ativo .ic svg') || ((document.querySelector('.lateral-app') || {}).offsetWidth ? document.querySelector('.lateral-app .lat-it.ativo svg') : null); IconesSvg.mexe(i, E.mexerAba === 'futuro' ? 'futuro' : E.mexerAba); if (typeof Micro !== 'undefined') Micro.buzz(4); }
     E.mexerAba = '';
     prepararSeletor(root);
-    if (E.aba === 'painel' && E.res) { desenharRitmo(); Explorar.depois(ctxVirada()); if (E.animarHero) { if (ehCel()) contarHero(); E.animarHero = false; } }
+    if (E.aba === 'painel' && E.res) { seguro(() => { desenharRitmo(); Explorar.depois(ctxVirada()); }, null); if (E.animarHero) { if (ehCel()) contarHero(); E.animarHero = false; } }
     if (typeof MicroApp !== 'undefined' && E.res) seguro(() => MicroApp.liga(root, ctxVirada()), null);   // v0.79 · microinterações das telas
     if (travar && !document.documentElement.classList.contains('com-folha')) {
       root.style.minHeight = '';
@@ -21138,7 +21164,11 @@ function mexe(el, n) { if (calmo() || !el || !el.animate) return; el.animate(MEX
   function painelCascata(lp, nomeM) {
     const o = seguro(() => E.res.orcamento(lp.mes), null), lin = (n) => { const l = o && o.linhas.find((q) => q.linha === n); return l ? (l.gastei > 0.5 ? l.gastei : (l.plano || 0)) : 0; };
     const entra = [{ n: 'Renda', c: 'Renda', v: lp.renda, k: 'in' }], sai = [];
-    const sep = [['Fixos', lin('Fixos')], ['Investir', lin('Investir')], ['Caixinhas', lin('Caixinhas')]].filter((x) => x[1] > 0.5), soma = sep.reduce((q, x) => q + x[1], 0);
+    // v1.17 · as parcelas ficam na linha Fixos do Orçamento, mas aqui têm coluna própria (Parcelas): tira de Fixos para não
+    // aparecer duas vezes (e Investir e Caixinhas encolherem num "Plano e outros" menor do que é)
+    const parc = Math.max(0, lp.disponivel - (lp.arrasto || 0) - lp.paraConsumo), lFix = o && o.linhas.find((q) => q.linha === 'Fixos');
+    const fixos = lFix && lFix.gastei > 0.5 ? Math.max(0, lFix.gastei - parc) : lin('Fixos');
+    const sep = [['Fixos', fixos], ['Investir', lin('Investir')], ['Caixinhas', lin('Caixinhas')]].filter((x) => x[1] > 0.5), soma = sep.reduce((q, x) => q + x[1], 0);
     if (lp.separado > 0.5) {
       if (sep.length && soma <= lp.separado + 1) { sep.forEach(([n, v]) => sai.push({ n, c: n, v: -v, k: 'out' })); if (lp.separado - soma >= 1) sai.push({ n: 'Plano e outros', c: 'Plano', v: -(lp.separado - soma), k: 'out' }); }
       else sai.push({ n: 'Separado', c: 'Separado', v: -lp.separado, k: 'out' });
@@ -21147,7 +21177,9 @@ function mexe(el, n) { if (calmo() || !el || !el.animate) return; el.animate(MEX
     pon('Saldo anterior', 'Saldo ant.', lp.saldoAnterior); pon('Ajuste', 'Ajuste', lp.ajuste || 0);
     const dif = lp.disponivel - (lp.renda - lp.separado + lp.saldoAnterior + (lp.ajuste || 0));
     pon('Outras entradas', 'Outras', dif);
-    const parc = Math.max(0, lp.disponivel - (lp.arrasto || 0) - lp.paraConsumo), cons = lp.consumo - parc;
+    // v1.17 · o consumo do Motor já inclui o arrasto (a compra de antes que transbordou para o mês): sem tirar, ele saía duas
+    // vezes (no Consumo e na coluna Arrasto) e os degraus não chegavam na Sobra
+    const cons = lp.consumo - parc - (lp.arrasto || 0);
     // v1.15 · o consumo que o modelo ainda espera entra na mesma coluna, listrado embaixo do que já está lançado
     const pv = consumoPrevistoMes(lp.mes), extra = pv ? pv.v : 0, sobraP = lp.sobra - extra;
     if (cons + extra >= 0.5) sai.push({ n: 'Consumo', c: 'Consumo', v: -(cons + extra), k: 'out', lanc: cons, prev: extra });
@@ -21170,7 +21202,7 @@ function mexe(el, n) { if (calmo() || !el || !el.animate) return; el.animate(MEX
     const leg = extra ? `<div class="cs-leg"><span><i class="cs-lg-l"></i>lançado</span><span><i class="cs-lg-p"></i>previsto pelo modelo</span>${info('Consumo previsto = o consumo típico do dia a dia' + (pv.meses ? ' (' + pv.meses + ')' : '') + ' e os planejados do mês, o mesmo da Projeção de 12 meses, menos o que já está lançado (' + brl(pv.lancado) + '). Com ele, a sobra prevista é ' + brl(sobraP) + '; só com o lançado, ' + brl(lp.sobra) + '.')}</div>` : '';
     return `<div class="painel cs"><div class="cab"><div><h2>Cascata de ${nomeM}</h2><div class="sub">${extra ? 'o que entra, depois o que sai, com o consumo previsto' : 'o que entra, depois o que sai'}</div></div><span class="pil ${sobraP < 0 ? 'ruim' : 'bom'}"><b>${brl(sobraP)}</b>${sobraP < 0 ? 'faltando' : 'sobrando'}</span></div>
       <div class="cs-cols mi-cs" data-mi="cs">${cols}</div>${leg}
-      <div class="cs-ms"><div><small>Para consumo</small><b>${brl(Math.max(0, lp.paraConsumo))}</b></div><div><small>Por dia</small><b>${brl(pd)}</b></div><div><small>Sobra da renda</small><b>${lp.renda > 0 ? pct(sobraP / lp.renda) : '—'}</b></div></div></div>`;
+      <div class="cs-ms"><div><small>Para consumo</small><b>${brl(Math.max(0, lp.paraConsumo))}</b></div><div><small>Por dia</small><b>${brl(pd)}</b></div><div><small>Sobra da renda</small><b>${lp.renda > 0 ? pct((sobraP - (lp.disponivel + lp.separado - lp.renda)) / lp.renda) : '—'}</b></div></div></div>`;
   }
   // Consumo do mês por grupo, com a mesma regra dos grupos do Fluxo: sem parcelas e sem pago por caixinha; o arrasto
   // (compra de antes do mês que transbordou para ele) fica fora, e a compra do mês que transbordou para a fatura seguinte entra.
@@ -22250,7 +22282,9 @@ function mexe(el, n) { if (calmo() || !el || !el.animate) return; el.animate(MEX
   // ciclo da assinatura mensal no mês atual: quanto do mês já passou desde a última cobrança e quantos dias faltam para a próxima
   function cicloAss(x, mes, dias, diaHoje) {
     if (!x.ativa || x.dia > 31 || x.frequencia !== 'Mensal' || mes !== E.hoje.slice(0, 7)) return null;
-    const dia = Math.min(x.dia, dias), prox = dia >= diaHoje ? dia : x.dia, falta = dia >= diaHoje ? dia - diaHoje : dias - diaHoje + Math.min(x.dia, Motor.diasNoMes ? Motor.diasNoMes(Motor.somaMes(mes, 1)) : 28);
+    // v1.17 · a data também respeita o tamanho do mês seguinte (dia 30 visto em 31/01 cobra em 28/02, não em 30/02)
+    const dia = Math.min(x.dia, dias), dProx = Math.min(x.dia, Motor.diasNoMes ? Motor.diasNoMes(Motor.somaMes(mes, 1)) : 28);
+    const prox = dia >= diaHoje ? dia : dProx, falta = dia >= diaHoje ? dia - diaHoje : dias - diaHoje + dProx;
     const mp = dia >= diaHoje ? mes : Motor.somaMes(mes, 1);
     return { falta, q: Math.max(0, Math.min(1, 1 - falta / dias)), data: String(prox).padStart(2, '0') + '/' + mp.slice(5, 7) };
   }

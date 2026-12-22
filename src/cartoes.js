@@ -120,7 +120,7 @@
 
   // ---------- gravar (estado -> dados.cartoes) ----------
   function gravar(S) {
-    const c = garantir(S.dados), agora = new Date().toISOString();
+    const c = garantir(S.dados), agora = agoraLocal();   // v1.17 · hora local (antes: Greenwich, o dia virava às 21h)
     c.pagamentos = S.pags.map((p) => ({ cod: p.cod, data: p.data, cartao: p.cartao, valor: p.valor, obs: p.obs || '', gravadoEm: p.gravadoEm || agora }));
     c.alocacoes = S.alocs.map((a) => ({ pg: a.pg, id: a.id, valor: r2(+a.valor), snap: r2(+a.snap), em: a.em || agora }));
   }
@@ -135,7 +135,7 @@
     return p;
   }
   function novaAlocacao(S, p, x, valor) {
-    S.alocs.push({ pg: p.cod, id: x.id, valor: r2(valor), snap: x.valor, em: new Date().toISOString() });
+    S.alocs.push({ pg: p.cod, id: x.id, valor: r2(valor), snap: x.valor, em: agoraLocal() });
     x.pago = r2(x.pago + valor); x.temAloc = true; x.snap = x.valor;
     p.livre = r2(p.livre - valor); p.qtd++;
   }

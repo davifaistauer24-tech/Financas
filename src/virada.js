@@ -19,7 +19,7 @@
   const mesExtenso = (k) => MESES[+k.slice(5, 7) - 1];
   const ddmm = (iso) => iso.slice(8, 10) + '/' + iso.slice(5, 7);
   const milhar = (v) => String(roundXL(v)).replace(/\B(?=(\d{3})+(?!\d))/g, '.');            // Format(v, "#,##0") em pt-BR
-  const rsTxt = (v) => 'R$ ' + milhar(v);
+  const rsTxt = (v) => 'R$ ' + milhar(typeof v === 'number' ? v : (Number(String(v).replace(',', '.')) || 0));   // v1.17 · valor gravado em texto não vira R$ NaN
   const LINHAS = ['Investir', 'Caixinhas', 'Fixos', 'Essencial', 'Escolha'];
   const SOBRA_PLAN = 'Sobra planejada';
   const PCT_ESSENCIAL_PADRAO = 20, PCT_ESCOLHA_PADRAO = 12;
