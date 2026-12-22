@@ -124,14 +124,16 @@
     const nome = 'Aporte ' + hoje;
     // GravarRendimentosPlano: rendimentos usados por este plano (substitui se já tinha)
     dados.carteiraRendimentos = (dados.carteiraRendimentos || []).filter((r) => r.aporte !== nome);
-    if ((+p.rendBR || 0) || (+p.rendUS || 0)) dados.carteiraRendimentos.push({ aporte: nome, rendBR: +p.rendBR || 0, rendUS: +p.rendUS || 0 });
+    // v1.09 · guarda também quanto sai do bolso (aporteValor): quando o aporte termina, o que sobrar disso ficou na corretora
+    if ((+p.rendBR || 0) || (+p.rendUS || 0) || (+p.aporte || 0)) dados.carteiraRendimentos.push({ aporte: nome, rendBR: +p.rendBR || 0, rendUS: +p.rendUS || 0, aporteValor: +p.aporte || 0 });
     // v1.04 · recalcular não perde o que já foi digitado (rascunho de ordem ainda não executada)
     const ras = {}; ((dados.carteiraPlano && dados.carteiraPlano.linhas) || []).forEach((l) => { if (!l.feito && l.rascunho) ras[String(l.ticker).toLowerCase()] = l; });
     dados.carteiraPlano = { nome, criado: hoje, linhas: res.linhas.map((l) => { const o = ras[String(l.ticker).toLowerCase()]; return o ? { ...l, feito: false, rascunho: o.rascunho, rascunhoEm: o.rascunhoEm } : { ...l, feito: false }; }), rendBR: +p.rendBR || 0, rendUS: +p.rendUS || 0, extValor: res.extValor, extEnviar: res.extEnviar, sobra: res.sobra, semRemessa: res.semRemessa };
     return nome;
   }
   function pendentes(dados) { const P = dados.carteiraPlano; return P ? P.linhas.filter((l) => !l.feito).length : 0; }
-  function limparPlano(dados) { dados.carteiraPlano = null; }
+  // v1.09 · descartado não conta sobra na corretora (o dinheiro que não virou compra pode nem ter saído da conta)
+  function limparPlano(dados) { const P = dados.carteiraPlano; if (P) (dados.carteiraRendimentos || []).forEach((r) => { if (r.aporte === P.nome) r.descartado = true; }); dados.carteiraPlano = null; }
 
   // compra de um ticker do plano: qtd (ou em R$) → Carteira_Compras + valor/qtd do ativo
   function aportar(dados, ticker, qtd, valor, hoje) {
@@ -175,6 +177,28 @@
       push(c.data, v, c.ticker);
     });
     Object.keys(T).forEach((k) => T[k].forEach((t) => { if (t.rest > 0.004) push(t.data, t.rest, 'Na corretora (ainda não comprado)'); }));
+    // v1.09 · aporte terminado sem transferência registrada: o que ele pôs do bolso (aporteValor) e não virou compra nem remessa
+    // ficou parado na corretora (sobra do arredondamento das cotas), então também saiu da conta
+    sobrasDeAporte(dados).forEach((x) => push(x.data, x.v, 'Na corretora (sobra do aporte)'));
+    return out;
+  }
+  function sobrasDeAporte(dados) {
+    const P = dados.carteiraPlano, R = dados.carteiraRendimentos || [], cfg = (dados.carteira && dados.carteira.cfg) || {}, out = [];
+    const comT = new Set((dados.carteiraTransferencias || []).map((t) => t.aporte));
+    const nomes = [...new Set((dados.carteiraCompras || []).map((c) => c.aporte).filter((n) => /^Aporte \d{4}-\d{2}-\d{2}$/.test(n || '')))].sort(), ultimo = nomes[nomes.length - 1];
+    nomes.forEach((k) => {
+      if ((P && P.nome === k) || comT.has(k)) return;                       // em andamento, ou com transferência: já está nas contas
+      const e = R.find((x) => x.aporte === k), CB = comprasBR(dados).filter((c) => c.aporte === k), rend = rendPorPlano(dados)[k] || 0;
+      const comprasK = (dados.carteiraCompras || []).filter((c) => c.aporte === k); if (!comprasK.length) return;
+      // aporte antigo sem aporteValor guardado: só o mais recente, com o valor do Calcular (cfg), e só se a sobra for pequena
+      let valor = e && +e.aporteValor > 0 ? +e.aporteValor : 0, legado = false;
+      if (!valor && k === ultimo && +cfg.aporte > 0) { valor = +cfg.aporte; legado = true; }
+      if (!valor || (e && e.descartado)) return;
+      const br = Math.max(0, CB.reduce((a, c) => a + (+c.valor || 0), 0) - rend), rem = (dados.carteiraRemessas || []).filter((x) => x.aporte === k).reduce((a, x) => a + (+x.enviado || 0), 0);
+      const sobra = r2(valor - br - rem);
+      if (!(sobra > 0.004) || (legado && sobra > valor * 0.02)) return;
+      out.push({ aporte: k, data: comprasK.map((c) => c.data).sort().pop(), v: sobra });
+    });
     return out;
   }
   // saldo estimado na corretora (R$) do aporte mais recente: rendimento parado + transferido − comprado no Brasil
@@ -187,7 +211,8 @@
     const rend = rendPorPlano(dados)[k] || 0;
     const transferido = (dados.carteiraTransferencias || []).filter((t) => t.aporte === k).reduce((s, t) => s + (+t.valor || 0), 0);
     const comprado = comprasBR(dados).filter((c) => c.aporte === k).reduce((s, c) => s + (+c.valor || 0), 0);
-    return { valor: r2(Math.max(0, rend + transferido - comprado)), plano: k, rend: r2(rend), transferido: r2(transferido), comprado: r2(comprado) };
+    const sobra = r2(sobrasDeAporte(dados).filter((x) => x.aporte === k).reduce((a, x) => a + x.v, 0));   // v1.09
+    return { valor: r2(Math.max(0, rend + transferido - comprado) + sobra), plano: k, rend: r2(rend), transferido: r2(transferido), comprado: r2(comprado), sobra };
   }
   // quanto ainda falta transferir para comprar o que está pendente no Brasil
   function faltaTransferir(dados) {

@@ -188,7 +188,7 @@
     // v1.06 · Investir previsto fica dentro do bloco Investimentos: comprados aparecem pelo ticker, o que falta como "Investir previsto · TICKER"
     if (prevInv > 0.005) {
       inv += prevInv; const I = itens.Investimentos = itens.Investimentos || {};
-      if (prevItens) Object.keys(prevItens).forEach((k) => { I[k] = (I[k] || 0) + prevItens[k]; }); else I['Investir previsto'] = (I['Investir previsto'] || 0) + prevInv;
+      if (prevItens) Object.keys(prevItens).forEach((k) => { I[k] = (I[k] || 0) + prevItens[k]; }); else I['Investir previsto · sem ativo definido'] = (I['Investir previsto · sem ativo definido'] || 0) + prevInv;   // v1.09: sempre como galho
       prevInv = 0;
     }
     // v1.07 · barras intermediárias de Investimentos: os ativos comprados se juntam pela classe (Ações Nacionais, Cripto...) e

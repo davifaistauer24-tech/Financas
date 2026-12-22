@@ -272,14 +272,17 @@
     });
     return guardarCandidatos(t);
   }
-  function candidatosConta(dados, hoje) {
-    const t = [], mh = mesDe(hoje), limPix = somaDias(hoje, -DIAS_PIX);
+  // v1.09 · só o recente pode "ainda não ter entrado/saído": renda e investimento de dias atrás já caíram no banco.
+  // A linha automática "Carteira: aportes" nunca é candidata: ela nasce das compras e transferências já feitas.
+  // extra: candidatos que o app calcula (ex.: investimento planejado ainda não registrado)
+  function candidatosConta(dados, hoje, extra) {
+    const t = (extra || []).filter((c) => Math.abs(+c.val || 0) >= 0.005).map((c) => ({ pri: 1, data: hoje, ...c })), mh = mesDe(hoje), limPix = somaDias(hoje, -DIAS_PIX);
     (dados.gastos || []).forEach((g) => {
       if (!ehData(g.data) || !String(g.desc || '').trim()) return;
       const forma = String(g.forma || '').trim() || 'Dinheiro', v = +g.valor || 0, obs = String(g.obs || '').toLowerCase(), desc = String(g.desc).trim();
       if (!v || mesDe(g.data) !== mh) return;
       if (forma === 'Reserva' || forma === 'Investimento') {
-        if (!obs.includes('transferido em')) t.push({ data: g.data, pri: 1, val: v, txt: ddmm(g.data) + ' ' + desc + ' ' + rs(Math.abs(v)) + (v > 0 ? ': ainda não saiu da conta' : ': ainda não entrou na conta') });
+        if (!obs.includes('transferido em') && !obs.startsWith('automático:') && g.data >= limPix) t.push({ data: g.data, pri: 1, val: v, txt: ddmm(g.data) + ' ' + desc + ' ' + rs(Math.abs(v)) + (v > 0 ? ': ainda não saiu da conta' : ': ainda não entrou na conta') });
       }
       if (String(g.cx || '').trim() && v > 0 && forma !== 'Reserva' && forma !== 'Investimento' && forma !== 'Assinatura') {   // pago com caixinha: o resgate dela
         t.push({ data: g.data, pri: 1, val: -v, txt: ddmm(g.data) + ' Resgate: ' + String(g.cx).trim() + ' (' + desc + ') ' + rs(v) + ': ainda não entrou na conta' });
@@ -292,11 +295,15 @@
     });
     (dados.renda || []).forEach((r) => {
       const v = +r.valor || 0;
-      if (ehData(r.data) && mesDe(r.data) === mh && r.data <= hoje && v) t.push({ data: r.data, pri: 1, val: -v, txt: ddmm(r.data) + ' ' + r.desc + ' ' + rs(v) + ': ainda não entrou na conta' });
+      if (ehData(r.data) && mesDe(r.data) === mh && r.data <= hoje && r.data >= limPix && v) t.push({ data: r.data, pri: 1, val: -v, txt: ddmm(r.data) + ' ' + r.desc + ' ' + rs(v) + ': ainda não entrou na conta' });
     });
     return guardarCandidatos(t);
   }
-  function combinar(cand, alvo, tol) {
+  // v1.09 · uma explicação com itens de sinais opostos só vale se eles não forem muito maiores que a diferença
+  // (senão 3.111 que "não saiu" menos 3.116 que "não entrou" explicaria qualquer diferença de R$ 4,78)
+  const plausivel = (v, idx, alvo) => { const s = idx.map((i) => Math.sign(v[i])); if (s.every((x) => x === s[0])) return true; return idx.reduce((a, i) => a + Math.abs(v[i]), 0) <= 2 * Math.abs(alvo) + 100; };
+  function combinar(cand, alvo, tol) { const r = combinar0(cand, alvo, tol); return r.length && plausivel(cand.map((c) => c.cent), r, alvo) ? r : []; }
+  function combinar0(cand, alvo, tol) {
     const n = cand.length, v = cand.map((c) => c.cent);
     for (let a = 0; a < n; a++) if (Math.abs(v[a] - alvo) <= tol) return [a];
     for (let a = 0; a < n - 1; a++) for (let b = a + 1; b < n; b++) if (Math.abs(v[a] + v[b] - alvo) <= tol) return [a, b];
@@ -306,18 +313,18 @@
   }
   // Veredito: { sit: Bate | Centavos | Explicada | Sem explicação, dif, txt, exp }
   function veredito(banco, esperado, cand, nome, ultimaVezBateu) {
-    const dif = r2(banco - esperado), base = nome + ' ' + rs(esperado);
-    if (Math.abs(dif) < 0.005) return { sit: 'Bate', dif, txt: '✓ Bate (' + base + ').', exp: '' };
-    if (Math.abs(dif) <= 1) return { sit: 'Centavos', dif, txt: '✓ Bate, diferença de centavos (' + rs(dif) + '; ' + base + ').', exp: '' };
+    const dif = r2(banco - esperado), base = nome ? nome + ' ' + rs(esperado) : '';
+    if (Math.abs(dif) < 0.005) return { sit: 'Bate', dif, txt: '✓ Bate' + (base ? ' (' + base + ')' : '') + '.', exp: '' };
+    if (Math.abs(dif) <= 1) return { sit: 'Centavos', dif, txt: '✓ Bate, diferença de centavos (' + rs(dif) + (base ? '; ' + base : '') + ').', exp: '' };
     const alvo = Math.round(dif * 100);
     let esc = combinar(cand, alvo, 0);
     if (!esc.length) esc = combinar(cand, alvo, 50);
     if (esc.length) {
       const resto = esc.reduce((s, k) => s - cand[k].cent, alvo);
       const exp = esc.map((k) => cand[k].txt).join('; ');
-      return { sit: 'Explicada', dif, exp, txt: 'Diferença ' + rs(dif) + ' (' + base + '), explicada por: ' + exp + (Math.abs(resto) >= 1 ? ' (+ ' + rs(Math.abs(resto) / 100) + ' de centavos digitados errado?)' : '') };
+      return { sit: 'Explicada', dif, exp, txt: 'Diferença ' + rs(dif) + (base ? ' (' + base + ')' : '') + ', explicada por: ' + exp + (Math.abs(resto) >= 1 ? ' (+ ' + rs(Math.abs(resto) / 100) + ' de centavos digitados errado?)' : '') };
     }
-    let txt = 'Diferença ' + rs(dif) + ' sem explicação (' + base + '): ' + (dif > 0 ? 'o banco tem mais. Falta lançar uma entrada ou um valor está maior na planilha.' : 'o banco tem menos. Falta lançar um gasto ou um valor está menor na planilha.');
+    let txt = 'Diferença ' + rs(dif) + ' sem explicação' + (base ? ' (' + base + ')' : '') + ': ' + (dif > 0 ? 'o banco tem mais. Falta lançar uma entrada ou um valor está maior no app.' : 'o banco tem menos. Falta lançar um gasto ou um valor está menor no app.');
     if (ultimaVezBateu) txt += ' Bateu pela última vez em ' + ddmm(ultimaVezBateu) + ': procure no que foi lançado ou pago depois disso.';
     return { sit: 'Sem explicação', dif, txt, exp: '' };
   }

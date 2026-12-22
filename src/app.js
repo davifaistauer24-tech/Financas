@@ -129,6 +129,8 @@
     if (!E.dados || !E.dados.gastos.length) { E.res = null; return; }
     try {
       const au = Auto.atualizar(E.dados, E.hoje);              // assinaturas e planejados do Atualizar (começo da cascata)
+      // v1.09 · a linha automática "Carteira: aportes" acompanha a conta nova (sobra do aporte na corretora) sem esperar uma ação na Carteira
+      try { if (E.dados.carteira && typeof Aporte !== 'undefined') { const lin = () => JSON.stringify(E.dados.gastos.filter((g) => g.desc === Aporte.DESC_APORTES)); const a0 = lin(); Aporte.sincronizarGastos(E.dados); if (lin() !== a0) salvarEEnviar('auto'); } } catch (e) { /* carteira sem dados */ }
       if (au.mudou) { const x = au.assinaturas || {}; if (x.criadas) Auto.log(E.dados, x.criadas + ' assinatura(s) lançada(s) sozinha(s)'); if (au.planejados) Auto.log(E.dados, au.planejados + ' mudança(s) nas provisões dos planejados'); salvarEEnviar('auto'); }
       try {                                                   // v0.39: "pago com caixinha" vira campo do gasto (marca nas Observações e resgate "cobre:" saem)
         const mg = Caixinhas.migrarPagosCx(E.dados);
@@ -1665,6 +1667,11 @@
       if (p && !matchMedia('(prefers-reduced-motion: reduce)').matches) { p.classList.remove('ct-pulso'); void p.offsetWidth; p.classList.add('ct-pulso'); setTimeout(() => p.classList.remove('ct-pulso'), 900); }
     }, 60);
   }
+  // v1.09 · o que o app conta como ainda na conta e pode já ter ido para a corretora: o investimento planejado não registrado
+  function extrasConta(nc) {
+    const p = (nc.partes || []).find((x) => x[0] === 'investir não aportado'), v = p ? +p[1] || 0 : 0;
+    return v >= 0.005 ? [{ val: -v, txt: 'investimento planejado ainda não registrado ' + brl2(v) + ': se já foi para a corretora, registre em Aporte > Transferi' }] : [];
+  }
   function conferirConta(gravar) {
     const el = $('#ctContaRes'), bt = $('#btAjustar'); if (!el) return;
     const nc = E.res && E.res.naConta(); if (!nc) return;
@@ -1672,7 +1679,7 @@
     bt.style.display = 'none';
     if (!txt) { el.innerHTML = confCurta('Conta'); el.className = 'ct-res'; return; }
     const v = lerNum(txt); if (!isFinite(v)) return;
-    const vr = Cartoes.veredito(v, nc.conta, Cartoes.candidatosConta(E.dados, E.hoje), 'na conta', Cartoes.ultimaVezQueBateu(E.dados, 'Conta'));
+    const vr = Cartoes.veredito(v, nc.conta, Cartoes.candidatosConta(E.dados, E.hoje, extrasConta(nc)), 'na conta', Cartoes.ultimaVezQueBateu(E.dados, 'Conta'));
     el.textContent = vr.txt; el.className = 'ct-res ' + (vr.sit === 'Bate' || vr.sit === 'Centavos' ? 'ok' : vr.sit === 'Explicada' ? '' : 'ruim');
     E.ct.difConta = (vr.sit === 'Sem explicação' || vr.sit === 'Centavos') && Math.abs(vr.dif) >= 0.005 && Math.abs(vr.dif) <= 5 ? Motor.r2(vr.dif) : 0;   // v1.02: centavos também ganham o botão
     if (E.ct.difConta) { bt.textContent = 'Ajustar ' + brl2(E.ct.difConta); bt.style.display = ''; }
@@ -1685,7 +1692,7 @@
     if (!txt) { el.innerHTML = confCurta(card); el.className = 'ct-res'; return; }
     const v = lerNum(txt); if (!isFinite(v)) return;
     const esp = Cartoes.esperadoApp(S, card);
-    const vr = Cartoes.veredito(v, esp, Cartoes.candidatosApp(S, card), 'planilha', Cartoes.ultimaVezQueBateu(E.dados, card));
+    const vr = Cartoes.veredito(v, esp, Cartoes.candidatosApp(S, card), '', Cartoes.ultimaVezQueBateu(E.dados, card));   // v1.09: sem "(planilha …)"
     el.textContent = vr.txt; el.className = 'ct-res ' + (vr.sit === 'Bate' || vr.sit === 'Centavos' ? 'ok' : vr.sit === 'Explicada' ? '' : 'ruim');
     if (gravar) { Cartoes.gravarConferencia(E.dados, card, v, esp, vr.sit, vr.exp); salvarEEnviar(); }
   }
