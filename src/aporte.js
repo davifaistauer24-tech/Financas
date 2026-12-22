@@ -182,6 +182,38 @@
     sobrasDeAporte(dados).forEach((x) => push(x.data, x.v, 'Na corretora (sobra do aporte)'));
     return out;
   }
+  // v1.10 · o aporte mais recente comparado com o que você pôs do bolso: sobra (> 0, ficou na corretora) ou passou (< 0, a cotação
+  // subiu e as compras custaram mais; a diferença sai da sua conta). Só para aporte terminado ou em andamento com compras.
+  function balancoAporte(dados) {
+    const P = dados.carteiraPlano, R = dados.carteiraRendimentos || [];
+    const nomes = [...new Set((dados.carteiraCompras || []).map((c) => c.aporte).filter((n) => /^Aporte \d{4}-\d{2}-\d{2}$/.test(n || '')))].sort();
+    const k = P && (dados.carteiraCompras || []).some((c) => c.aporte === P.nome) ? P.nome : nomes[nomes.length - 1]; if (!k) return null;
+    // o que você pôs do bolso: o aporte guardado no Calcular (aporteValor); aporte antigo sem ele, as transferências registradas.
+    // O valor do Calcular (cfg) não serve: muda a cada Calcular novo.
+    const e = R.find((x) => x.aporte === k), tr = (dados.carteiraTransferencias || []).filter((t) => t.aporte === k).reduce((a, t) => a + (+t.valor || 0), 0);
+    const valor = e && +e.aporteValor > 0 ? +e.aporteValor : tr;
+    if (!(valor > 0) || (e && e.descartado)) return null;
+    const rend = rendPorPlano(dados)[k] || 0, comprado = comprasBR(dados).filter((c) => c.aporte === k).reduce((a, c) => a + (+c.valor || 0), 0);
+    const rem = (dados.carteiraRemessas || []).filter((x) => x.aporte === k).reduce((a, x) => a + (+x.enviado || 0), 0);
+    const transferido = tr, doBolso = Math.max(0, comprado - rend) + rem;
+    return { aporte: k, valor: r2(valor), rend: r2(rend), comprado: r2(comprado), remessas: r2(rem), transferido: r2(transferido), doBolso: r2(doBolso),
+      emAndamento: !!(P && P.nome === k), passou: r2(Math.max(0, doBolso - valor)), sobra: r2(Math.max(0, valor - doBolso)) };
+  }
+  // v1.10 · aporte mais recente com compras mas sem o valor que você pôs do bolso (aporte antigo, antes de o Calcular guardar):
+  // o app pergunta esse valor uma vez para poder dizer quanto passou ou sobrou
+  function aporteSemValor(dados) {
+    const nomes = [...new Set((dados.carteiraCompras || []).map((c) => c.aporte).filter((n) => /^Aporte \d{4}-\d{2}-\d{2}$/.test(n || '')))].sort(), k = nomes[nomes.length - 1];
+    if (!k || (dados.carteiraPlano && dados.carteiraPlano.nome !== k)) return '';
+    const e = (dados.carteiraRendimentos || []).find((x) => x.aporte === k);
+    if ((e && (e.descartado || +e.aporteValor > 0)) || (dados.carteiraTransferencias || []).some((t) => t.aporte === k)) return '';
+    return k;
+  }
+  function definirAporteValor(dados, nome, valor) {
+    if (!(valor > 0) || !/^Aporte \d{4}-\d{2}-\d{2}$/.test(nome || '')) return 'Valor inválido.';
+    const R = (dados.carteiraRendimentos = dados.carteiraRendimentos || []);
+    let e = R.find((x) => x.aporte === nome); if (!e) { e = { aporte: nome, rendBR: 0, rendUS: 0 }; R.push(e); }
+    e.aporteValor = r2(valor); return '';
+  }
   function sobrasDeAporte(dados) {
     const P = dados.carteiraPlano, R = dados.carteiraRendimentos || [], cfg = (dados.carteira && dados.carteira.cfg) || {}, out = [];
     const comT = new Set((dados.carteiraTransferencias || []).map((t) => t.aporte));
@@ -297,6 +329,6 @@
     C.ativos.forEach((a) => { if (eqi(a.ticker, ticker)) a.nota = 2 * sim - n; });
     return '';
   }
-  const api = { saidasBR, saldoCorretora, faltaTransferir, registrarTransferencia, apagarTransferencia, DESC_APORTES, MES_INICIO, ativosComQuestionario, perguntasDe, salvarRespostas, calcular, guardarPlano, pendentes, limparPlano, aportar, sincronizarGastos, registrarRemessa, editarRemessa, apagarRemessa, ajustarExteriorAoRecebido, ehExterior, custoRemessa, encherClasse };
+  const api = { balancoAporte, aporteSemValor, definirAporteValor, saidasBR, saldoCorretora, faltaTransferir, registrarTransferencia, apagarTransferencia, DESC_APORTES, MES_INICIO, ativosComQuestionario, perguntasDe, salvarRespostas, calcular, guardarPlano, pendentes, limparPlano, aportar, sincronizarGastos, registrarRemessa, editarRemessa, apagarRemessa, ajustarExteriorAoRecebido, ehExterior, custoRemessa, encherClasse };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Aporte = api;
 })(typeof window !== 'undefined' ? window : globalThis);
