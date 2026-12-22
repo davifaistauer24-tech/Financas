@@ -55,7 +55,7 @@ test('Sem Meta acima da Sustentável: nada muda e não há reta da Meta', () => 
   const renda = [{ data: '2026-12-05', desc: 'Salário', valor: 2000, situacao: 'Real', pctInvestir: 0 }];
   const res = Motor.calcular(base({ renda, gastos: [g('2026-12-03', 2500)] }), HOJE);
   const m = res.ritmo.meses['2026-12'];
-  assert.equal(m.metaFixa, 0); assert.equal(m.linhaVer, m.linhaFase);
+  assert.equal(m.metaFixa, 0); perto(m.linhaVer[m.dias], m.linhaFase[m.dias]);   // v1.11: a linha é a reta até o mesmo marco
 });
 
 test('O gráfico, a pílula, a lupa e os dias usam a linha que para na Sustentável', () => {
