@@ -255,8 +255,10 @@
   function registrarTransferencia(dados, valor, data) {
     if (!(valor > 0)) return 'Valor inválido.';
     if (!/^\d{4}-\d{2}-\d{2}$/.test(data || '')) return 'Data inválida.';
-    const P = dados.carteiraPlano; if (!P) return 'Sem aporte em andamento.';
-    (dados.carteiraTransferencias = dados.carteiraTransferencias || []).push({ data, valor: r2(valor), aporte: P.nome });
+    // v1.10 · sem aporte em andamento, vai para o último aporte com compras (ex.: o que faltou porque a cotação subiu)
+    const P = dados.carteiraPlano, nomes = [...new Set((dados.carteiraCompras || []).map((c) => c.aporte).filter((n) => /^Aporte \d{4}-\d{2}-\d{2}$/.test(n || '')))].sort();
+    const k = P ? P.nome : nomes[nomes.length - 1]; if (!k) return 'Nenhum aporte para ligar a transferência.';
+    (dados.carteiraTransferencias = dados.carteiraTransferencias || []).push({ data, valor: r2(valor), aporte: k });
     return '';
   }
   function apagarTransferencia(dados, i) {
