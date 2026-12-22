@@ -82,3 +82,17 @@ test('telas: Na corretora no Aporte e no Na conta', () => {
   assert.match(t, /Na corretora \(Brasil\)/); assert.match(t, /data-ap="transf"/);
   assert.match(a, /\['Na corretora', brl\(nc\.corretora\)\]/);
 });
+
+test('v1.07 · barras intermediárias: Investir previsto e a classe dos comprados viram galhos no celular e no computador', () => {
+  const { d } = comPlano(); d.gastos.push({ data: '2026-12-15', desc: 'Fundo de investimento Verallia', valor: 500, precisava: '', forma: 'Investimento', obs: '', idCartao: '' });
+  const F = Fx.calcular(d, Motor.calcular(d, HOJE), HOJE, '2026-12'), G = F.galhos.Investimentos;
+  const prev = G.find((g) => g.nome === 'Investir previsto'), cr = G.find((g) => g.nome === 'Cripto');
+  assert.ok(prev && prev.filhos.TOTS3 > 0, 'TOTS3 sai do Investir previsto'); assert.ok(cr && cr.filhos.BTC > 0, 'BTC sai da barra Cripto');
+  assert.ok(G.some((g) => g.nome === 'Fundo de investimento Verallia' && !g.filhos), 'o Fundo sai direto de Investimentos');
+  assert.equal(G[G.length - 1].nome, 'Investir previsto', 'Investir previsto por último');
+  const iv = F.destinos.find((x) => x.nome === 'Investimentos');
+  assert.ok(Math.abs(G.reduce((s, g) => s + g.v, 0) - iv.v) < 0.5);
+  const Lc = Fx.layoutCel(F, 390, 'Investimentos');
+  assert.ok(Lc.blocos.some((b) => /^c3:Investir previsto\|TOTS3/.test(b.k)), 'celular: TOTS3 numa linha abaixo do galho');
+  assert.ok(Lc.tronco.some((t) => t.k === 't3|Investir previsto'), 'celular: cano do galho');
+});

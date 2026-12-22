@@ -2961,7 +2961,7 @@ html, .folha-corpo { overflow-anchor: none; }
 <dialog id="dlg"></dialog>
 <script>
 window.addEventListener('DOMContentLoaded', function () {
-window.VERSAO_APP = 'v1.08 · 22/12 00:10';
+window.VERSAO_APP = 'v1.08 · 22/12 01:19';
 // Ferramentas comuns dos gráficos do app: curva suave, linha vertical que segue o mouse/dedo com os valores,
 // dica flutuante (data-tip) e animações de entrada. Sem dependência do resto do app.
 (function (root) {
@@ -13807,6 +13807,24 @@ function mexe(el, n) { if (calmo() || !el || !el.animate) return; el.animate(MEX
       if (prevItens) Object.keys(prevItens).forEach((k) => { I[k] = (I[k] || 0) + prevItens[k]; }); else I['Investir previsto'] = (I['Investir previsto'] || 0) + prevInv;
       prevInv = 0;
     }
+    // v1.07 · barras intermediárias de Investimentos: os ativos comprados se juntam pela classe (Ações Nacionais, Cripto...) e
+    // o que falta comprar sai de uma barra "Investir previsto"; o resto (Fundo, taxas do envio...) sai direto
+    const galhos = {};
+    (() => {
+      const I = itens.Investimentos; if (!I || Object.keys(I).some((k) => I[k] < -0.005)) return;
+      const cls = {}; ((dados.carteira && dados.carteira.ativos) || []).forEach((a) => { const c = String(a.classe || '').trim(); if (c) cls[String(a.ticker || '').trim().toLowerCase()] = c; });
+      const PV = 'Investir previsto · ', nos = {}, folhas = [];
+      Object.keys(I).forEach((k) => {
+        const v = I[k]; if (!(v > 0.005)) return;
+        let no = '', filho = k;
+        if (k.indexOf(PV) === 0) { no = 'Investir previsto'; filho = k.slice(PV.length); } else { const t = k.replace(/ \(exterior\)$/, '').trim().toLowerCase(); if (cls[t]) no = cls[t]; }
+        if (no) (nos[no] = nos[no] || {})[filho] = v; else folhas.push({ nome: k, v });
+      });
+      if (!Object.keys(nos).length) return;
+      const L = Object.keys(nos).map((n) => ({ nome: n, v: Object.values(nos[n]).reduce((a, x) => a + x, 0), filhos: nos[n] })).concat(folhas);
+      L.sort((a, b) => (a.nome === 'Investir previsto') - (b.nome === 'Investir previsto') || b.v - a.v);
+      galhos.Investimentos = L;
+    })();
     if (cx < 0) cx = 0;
 
     // 5. grupos do consumo: os maiores + "Outros"
@@ -13857,13 +13875,20 @@ function mexe(el, n) { if (calmo() || !el || !el.animate) return; el.animate(MEX
     const total = s + alem;
     return {
       ok: true, mes, mesFim, total, entrou: total - mFaltou, mFaltou, fontes: fList, destinos: dest, grupos: gl, rendaFluxo, nu, alem, aviso, esperado, itens,
-      projetado, nomeLivre, nomeAlem, atual, soma: { s, d }, grupoLista: grupos, aporteAtivo,
+      projetado, nomeLivre, nomeAlem, atual, soma: { s, d }, grupoLista: grupos, aporteAtivo, galhos,
     };
   }
 
   // Itens de um destino (Parcelas, Caixinhas...) para abrir em faixas na 4ª coluna: os 3 maiores + "Outros".
   // Só abre se os itens forem todos positivos e somarem o valor do bloco (senão a faixa não fecharia).
+  // v1.07 · com galhos (barras intermediárias), devolve os galhos (cada um com .filhos, os itens que saem dele)
   function abertura(F, nome, v, k) {
+    const G = F.galhos && F.galhos[nome];
+    if (G && G.length && v > 0.005 && Math.abs(G.reduce((a, g) => a + g.v, 0) - v) <= 0.5) {
+      const top = {}; G.forEach((g) => { top[g.nome] = g.v; });
+      const ord = (n) => { const i = G.findIndex((y) => y.nome === n); return i < 0 ? 1e9 : i; };   // na ordem dos galhos: Investir previsto por último
+      return maiores(top, Math.max(k || 3, 12), 'Outros', v).sort((a, b) => ord(a.nome) - ord(b.nome)).map((x) => { const g = G.find((y) => y.nome === x.nome); return g && g.filhos ? { ...x, filhos: g.filhos } : x; });
+    }
     const d = F.itens[nome]; if (!d || !(v > 0.005)) return [];
     let soma = 0, neg = false; Object.keys(d).forEach((k) => { soma += d[k]; if (d[k] < -0.005) neg = true; });
     if (neg || Math.abs(soma - v) > 0.5) return [];
@@ -13967,7 +13992,12 @@ function mexe(el, n) { if (calmo() || !el || !el.animate) return; el.animate(MEX
         else its = K > 0 && dAb && dd.nome === dAb.nome ? abertura(F, dd.nome, dd.v, K) : [];
         its = its.filter((x) => x.v >= 0.5);
         if (!its.length) return;
-        const rows = its.map((x) => { const h = Math.max(x.livre ? 6 : 2.5, x.v * sc); return { ...x, de: dd.nome, cor: x.livre ? 'livre' : dd.nome === d0.nome ? 'consumo' : dd.cor, h, slot: Math.max(h, ROW) }; });
+        // v1.07 · galho (barra intermediária): os filhos viram as linhas da 4ª coluna e o galho fica entre as colunas
+        const lin = []; its.forEach((x) => {
+          if (x.filhos && Object.keys(x.filhos).length) maiores(x.filhos, Math.max(1, K), 'Outros', x.v).forEach((c) => lin.push({ nome: c.nome, v: c.v, pai: x.nome, paiV: x.v }));
+          else lin.push(x);
+        });
+        const rows = lin.map((x) => { const h = Math.max(x.livre ? 6 : 2.5, x.v * sc); return { ...x, de: dd.nome, cor: x.livre ? 'livre' : dd.nome === d0.nome ? 'consumo' : dd.cor, h, slot: Math.max(h, ROW) }; });
         const alt = rows.reduce((a, r) => a + r.slot, 0) + (rows.length - 1) * G4;
         blocos.push({ dd, rows, alt });
       });
@@ -13978,14 +14008,23 @@ function mexe(el, n) { if (calmo() || !el || !el.animate) return; el.animate(MEX
       let fim = yTop - GG; blocos.forEach((b) => { b.y = Math.max(yTop, b.dd.y + b.dd.h / 2 - b.alt / 2, fim + GG); fim = b.y + b.alt; });
       let lim = yBot; for (let i = blocos.length - 1; i >= 0; i--) { const b = blocos[i]; b.y = Math.min(b.y, lim - b.alt); lim = b.y - GG; }
       if (blocos.length && blocos[0].y < yTop) { let y = yTop; blocos.forEach((b) => { b.y = Math.max(b.y, y); y = b.y + b.alt + GG; }); }
-      const out = { ...base, larga: true, H, LW, grupos: [], sub: [], aberto: '' };
+      const out = { ...base, larga: true, H, LW, grupos: [], sub: [], aberto: '', nos: [] };
       out.faixas = base.faixas.slice();
+      const xn = xc[2] + nW + (xc[3] - xc[2] - nW) * 0.5 - nW / 2;
       blocos.forEach((b) => {
-        let y = b.y, o = 0;
+        let y = b.y, o = 0; const pais = {};
         b.rows.forEach((r) => {
           out.grupos.push({ ...r, y, cy: y + Math.max(r.h, ROW) / 2 });
-          out.faixas.push({ de: b.dd.nome === d0.nome ? 'g' : 'd', nome: b.dd.nome === d0.nome ? r.nome : b.dd.nome, cor: r.cor, x1: xc[2] + nW, y1: b.dd.y + o, x2: xc[3], y2: y, h: r.v * sc, dn: b.dd.nome, gn: r.nome });
-          o += r.v * sc; y += r.slot + G4;
+          if (r.pai) { const p = pais[r.pai] = pais[r.pai] || { nome: r.pai, v: r.paiV, ys: y, filhos: [] }; p.ye = y + r.slot; p.filhos.push({ r, y }); }
+          else { out.faixas.push({ de: b.dd.nome === d0.nome ? 'g' : 'd', nome: b.dd.nome === d0.nome ? r.nome : b.dd.nome, cor: r.cor, x1: xc[2] + nW, y1: b.dd.y + o, x2: xc[3], y2: y, h: r.v * sc, dn: b.dd.nome, gn: r.nome }); o += r.v * sc; }
+          y += r.slot + G4;
+        });
+        // galhos: bloco do destino → galho → cada filho
+        let og = o; Object.values(pais).forEach((p) => {
+          const h = Math.max(2.5, p.v * sc), yg = (p.ys + p.ye) / 2 - h / 2;
+          out.nos.push({ x: xn, y: yg, h, nome: p.nome, v: p.v, cor: b.dd.cor, de: b.dd.nome });
+          out.faixas.push({ de: 'd', nome: b.dd.nome, cor: b.dd.cor, x1: xc[2] + nW, y1: b.dd.y + og, x2: xn, y2: yg, h: p.v * sc, dn: b.dd.nome, gn: p.nome }); og += p.v * sc;
+          let oc = 0; p.filhos.forEach(({ r, y: yr }) => { out.faixas.push({ de: 'd', nome: b.dd.nome, cor: r.cor, x1: xn + nW, y1: yg + oc, x2: xc[3], y2: yr, h: r.v * sc, dn: b.dd.nome, gn: p.nome + '|' + r.nome }); oc += r.v * sc; });
         });
       });
       const mostrados = out.grupos.filter((g) => g.nome !== 'Outros' && !g.livre).length;
@@ -14165,7 +14204,7 @@ function mexe(el, n) { if (calmo() || !el || !el.animate) return; el.animate(MEX
     // 4. destino aberto: o cano dele desce ao lado do título e se abre (como uma lupa) nos itens, na largura toda
     let itens = [];
     if (dAb && dAb.nome === d0.nome) itens = (F.grupos || []).filter((g) => g.v >= 0.5).map((g) => ({ nome: g.nome, v: g.v, livre: !!g.livre, cor: g.livre ? 'livre' : 'consumo', chave: 'g', an: g.nome, de: 'g', dn: d0.nome, gn: g.nome, base: g.livre ? 0 : d0.v }));
-    else if (dAb) itens = abertura(F, dAb.nome, dAb.v, dAb.nome === 'Investimentos' ? 12 : 6).filter((x) => x.v >= 0.5).map((x) => ({ nome: x.nome, v: x.v, cor: dAb.cor, chave: 'd', an: '', de: 'd', dn: dAb.nome, gn: x.nome, base: dAb.v }));
+    else if (dAb) itens = abertura(F, dAb.nome, dAb.v, dAb.nome === 'Investimentos' ? 12 : 6).filter((x) => x.v >= 0.5).map((x) => ({ nome: x.nome, v: x.v, cor: dAb.cor, chave: 'd', an: '', de: 'd', dn: dAb.nome, gn: x.nome, base: dAb.v, filhos: x.filhos }));
     const soma = itens.reduce((a, x) => a + x.v, 0);
     out.aberto = abrir && dAb ? dAb.nome : '';
     if (dAb) {
@@ -14186,11 +14225,34 @@ function mexe(el, n) { if (calmo() || !el || !el.animate) return; el.animate(MEX
           out.faixas.push({ de: r.de, nome: r.de === 'g' ? r.nome : dAb.nome, cor: r.cor, x1: n2(rAb.x + o), x2: n2(r.x), y1: yS, y2: yI, h: r.wf, v: r.v, dn: r.dn, gn: r.gn || '', k: 'c2', d: g.d, dc: g.dc });
           o += wa;
         });
-        const li = ri.map((r) => rotulo(r, r.nome, r.v, pctDe(r.v, r.base), r.an ? r.chave + ':' + r.an : '', 'c2:' + dAb.nome + '|' + r.nome, { livre: !!r.livre }));
+        const li = ri.map((r) => rotulo(r, r.nome, r.v, pctDe(r.v, r.base), r.an ? r.chave + ':' + r.an : '', 'c2:' + dAb.nome + '|' + r.nome, { livre: !!r.livre, forte: !!r.filhos }));
         const nLi = colocar(li, 0, W);
         y = yI + nW + 6;
         assentar(li, y, false, yI + nW);
         y += nLi * alturaLinha(li);
+        // v1.07 · barras intermediárias: de cada galho (classe, Investir previsto) desce um cano até os ativos dele
+        const nos = ri.filter((r) => r.filhos && Object.keys(r.filhos).length);
+        if (nos.length) {
+          const yC = y + 6, yJ = yC + FX, fil = [];
+          nos.forEach((r) => maiores(r.filhos, 8, 'Outros', r.v).forEach((c) => fil.push({ nome: c.nome, v: c.v, pai: r, cor: r.cor })));
+          const sc3 = escala(fil, W), rj = linha(fil, sc3, null, W), cano = new Map();
+          nos.forEach((r) => {
+            const cw = Math.min(r.w, 14), y0 = yI + nW, y1 = Math.min(yC, y0 + 10);
+            cano.set(r, { x: r.x, w: cw, o: 0 });
+            out.tronco.push({ d: `M${n2(r.x)},${n2(y0)} L${n2(r.x + r.w)},${n2(y0)} C${n2(r.x + r.w)},${n2(y0 + 6)} ${n2(r.x + cw)},${n2(y1 - 4)} ${n2(r.x + cw)},${n2(y1)} L${n2(r.x + cw)},${n2(yC)} L${n2(r.x)},${n2(yC)} Z`, cor: r.cor, k: 't3|' + r.nome, an: 'd:' + dAb.nome });
+          });
+          rj.forEach((c) => {
+            const k = cano.get(c.pai), wa = c.v * (k.w / Math.max(c.pai.v, 0.01)), g = desce(k.x + k.o, wa, yC, c.x, c.wf, yJ);
+            out.blocos.push({ x: n2(c.x), y: yJ, w: n2(c.w), h: nW, cor: c.cor, chave: 'd', nome: dAb.nome, sub: c.pai.nome + ' · ' + c.nome, k: 'c3:' + c.pai.nome + '|' + c.nome });
+            out.faixas.push({ de: 'd', nome: dAb.nome, cor: c.cor, x1: n2(k.x + k.o), x2: n2(c.x), y1: yC, y2: yJ, h: c.wf, v: c.v, dn: dAb.nome, gn: c.pai.nome, k: 'c3', d: g.d, dc: g.dc });
+            k.o += wa;
+          });
+          const lj = rj.map((c) => rotulo(c, c.nome, c.v, pctDe(c.v, c.pai.v), '', 'c3:' + c.pai.nome + '|' + c.nome));
+          const nLj = colocar(lj, 0, W);
+          y = yJ + nW + 6;
+          assentar(lj, y, false, yJ + nW);
+          y += nLj * alturaLinha(lj);
+        }
       } else {
         out.titulos.push({ x: n2(xLiv), y: yS + 4, t: 'Sem itens para abrir neste destino.' }); y = yS + 12;
       }
@@ -14448,7 +14510,8 @@ function mexe(el, n) { if (calmo() || !el || !el.animate) return; el.animate(MEX
     (L.guias || []).forEach((g) => ctx.guia(g));
     L.blocos.forEach(ctx.bloco);
     L.rotulos.forEach((r) => {
-      const an = r.an ? ` data-an="fluxo:${esc(r.an)}"` : '', cls = `fx-rl${r.livre ? ' livre' : ''}`;
+      // v1.07 · rótulo de galho (barra intermediária) leva um contorno da cor do fundo, para ler por cima do cano
+      const an = (r.an ? ` data-an="fluxo:${esc(r.an)}"` : '') + (r.forte ? ' paint-order="stroke" stroke="var(--card)" stroke-width="3" stroke-linejoin="round"' : ''), cls = `fx-rl${r.livre ? ' livre' : ''}`;
       texto(`rn|${r.k}|${n2(r.cy)}`, `class="${cls}" x="${r.x}" y="${n2(r.cy - 2)}"${an} style="font-size:12px"`, `<tspan class="n"${r.forte ? ' font-weight="800"' : ''}>${esc(r.nome)}</tspan><title>${esc(r.titulo)}</title>`);
       // v0.85: nome comprido em duas linhas (rótulos deitados, lado a lado)
       if (r.nome2) texto(`rn2|${r.k}|${n2(r.cy)}`, `class="${cls}" x="${r.x}" y="${n2(r.cy + 12)}"${an} style="font-size:12px"`, `<tspan class="n"${r.forte ? ' font-weight="800"' : ''}>${esc(r.nome2)}</tspan><title>${esc(r.titulo)}</title>`);
@@ -14513,6 +14576,13 @@ function mexe(el, n) { if (calmo() || !el || !el.animate) return; el.animate(MEX
         bloco(L.xc[3], g.y, g.h, g.cor, ch, nm, g.nome);
         texto(`r|${g.de}|${g.nome}|${n2(g.cy)}|${g.v}`, `class="fx-rl${g.livre ? ' livre' : ''}" x="${L.xc[3] + nW + 7}" y="${n2(g.cy + 3.8)}" data-an="fluxo:${ch}:${esc(nm)}"`,
           `<tspan class="n">${esc(trunc(g.nome, nc))}</tspan><tspan class="v" dx="6">${brl(g.v)}${!g.livre && base > 0 ? ' · ' + Math.round(g.v / base * 100) + '%' : ''}</tspan><title>${esc(g.de === d0 ? g.nome : g.de + ' · ' + g.nome)}</title>`);
+      });
+      // v1.07 · barras intermediárias (galhos): classe dos ativos comprados e "Investir previsto", com nome e valor em cima
+      (L.nos || []).forEach((n) => {
+        bloco(n.x, n.y, n.h, n.cor, 'd', n.de, n.nome);
+        const halo = 'paint-order="stroke" stroke="var(--card)" stroke-width="3" stroke-linejoin="round"', b = vDe[n.de] || 0;
+        texto(`t|nos|${n.nome}|${n2(n.y)}`, `x="${n.x}" y="${n2(n.y - 14)}" font-weight="800" fill="var(--txt)" ${halo}`, `${esc(n.nome)}<title>${esc(n.de + ' · ' + n.nome)}</title>`);
+        texto(`v|nos|${n.nome}|${n2(n.y)}|${n.v}`, `x="${n.x}" y="${n2(n.y - 3)}" fill="var(--sub)" ${halo}`, `${brl(n.v)}${b > 0 ? ' · ' + Math.round(n.v / b * 100) + '%' : ''}`);
       });
     } else L.grupos.forEach((g) => { bloco(L.xc[3], g.y, g.h, g.livre ? 'livre' : 'consumo', 'g', g.nome); rot(L.xc[3], g.y, g.nome, g.v, g.livre ? 0 : F.destinos[0].v, true, ncol(W * (est_ ? 0.24 : 0.3)), g.livre); });
     const vAb = L.aberto ? (F.destinos.find((x) => x.nome === L.aberto) || {}).v : 0;
