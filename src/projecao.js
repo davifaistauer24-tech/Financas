@@ -158,7 +158,7 @@
     const chaves = []; for (let m = 1; m <= N_MESES; m++) chaves.push(somaMes(cur, m));
     const idxFut = {}; chaves.forEach((c, i) => { idxFut[c] = i; });
     const zeros = () => new Array(N_MESES).fill(0);
-    const assin = zeros(), invAp = zeros(), invRes = zeros(), cxLanc = zeros(), parc = zeros(), varLanc = zeros(), pagoCxFut = zeros();
+    const assin = zeros(), invAp = zeros(), invRes = zeros(), cxLanc = zeros(), parc = zeros(), varLanc = zeros(), pagoCxFut = zeros(), estornoFut = zeros();
     const histVar = {}, varDia = {};
     let curLanc = 0;
     const fora = ';' + String(dados.mesesForaModelo || '') + ';';
@@ -183,7 +183,7 @@
           case 'Aporte': invAp[m] += v; break;
           case 'Resgate': invRes[m] += v; break;
           case 'Caixinha': case 'Resgate de caixinha': cxLanc[m] += v; break;
-          case 'Consumo': if (b.pagoCx) pagoCxFut[m] += v; else if (b.parcela) parc[m] += v; else varLanc[m] += v; break;
+          case 'Consumo': if (b.pagoCx) pagoCxFut[m] += v; else if (b.parcela) parc[m] += v; else if (v < 0) estornoFut[m] -= v; else varLanc[m] += v; break;
           default:
         }
       }
@@ -191,7 +191,9 @@
 
     // v1.15 · o consumo do dia a dia já lançado em cada mês futuro (antes de tirar os planejados): a tabela diz quanto o
     // modelo espera a mais do que isso, para os gráficos dos meses futuros (Cascata e Orçamento) mostrarem o previsto
-    const varBruto = varLanc.slice();
+    // v1.17 · estorno (consumo negativo) lançado num mês futuro fica à parte: o consumo típico do modelo não "completa" de volta
+    // o que voltou, então o estorno aumenta o Livre do mês (antes baixava o lançado e o previsto subia o mesmo tanto)
+    const varBruto = varLanc.map((v, m) => v - estornoFut[m]);
     // planejados: tira do histórico o que já foi gasto com eles; cada mês futuro ganha o planejado
     const pl = criarPlan(dados), planM = zeros();
     let planTotal = 0;
@@ -306,7 +308,7 @@
         const u = rnd() * somaPesoH;
         let k = 0; while (k < nHist - 1) { if (u < cumH[k]) break; k++; }
         let consumo = hist[k]; if (varLanc[m] > consumo) consumo = varLanc[m];
-        consumo = consumo + planM[m] + pagoCxFut[m];
+        consumo = consumo + planM[m] + pagoCxFut[m] - estornoFut[m];
         sob[m][c] = det[m] - consumo; acumulado += sob[m][c]; acu[m][c] = acumulado;
         if (acumulado < fol) fol = acumulado; if (acumulado / (m + 1) < folMes) folMes = acumulado / (m + 1);
         const disp = carry + rendaM[m] - inv[m] - assin[m] - parc[m] - consumo;
@@ -332,7 +334,7 @@
         for (let m = 0; m < N_MESES; m++) {
           const u = rn() * cw[nH - 1]; let k = 0; while (k < nH - 1) { if (u < cw[k]) break; k++; }
           let consumo = hv[k]; if (varLanc[m] > consumo) consumo = varLanc[m];
-          consumo = consumo + planM[m] + pagoCxFut[m]; aC = aC + det[m] - consumo; if (aC < fo) fo = aC;
+          consumo = consumo + planM[m] + pagoCxFut[m] - estornoFut[m]; aC = aC + det[m] - consumo; if (aC < fo) fo = aC;
         }
         f[c] = fo;
       }
@@ -379,7 +381,7 @@
     const tabela = [];
     for (let m = 0; m < N_MESES; m++) {
       const a = ordenar(acu[m]);
-      const cenMes = hist.map((h) => det[m] - planM[m] - pagoCxFut[m] - (varLanc[m] > h ? varLanc[m] : h));
+      const cenMes = hist.map((h) => det[m] - planM[m] - pagoCxFut[m] + estornoFut[m] - (varLanc[m] > h ? varLanc[m] : h));
       const sP = (p) => percentilPonderado(cenMes, pesoH, nHist, p);
       const consumoMes = det[m] - sP(0.5);
       tabela.push({ mes: nomeMesCurto(chaves[m]), chave: chaves[m], renda: rendaM[m], inv: inv[m], cx: cx[m], assin: assin[m], parc: parc[m],
