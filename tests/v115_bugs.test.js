@@ -2,14 +2,14 @@
 // renumeração de programados e acertos, registro criado sozinho nos dois lados), lançamentos (cobrança de assinatura
 // que já saiu, busca sem acento, filtro Escolha, número do acerto, parcelas de centavos), aporte (ativo do exterior
 // tirado da carteira, segundo aporte no mesmo dia, remessa repetida apagada, nota de ativo novo) e caixinhas (desmarcar
-// mês passado, meta depois de 60 meses, parte da Alice depois do resgate). Dados inventados (tests/dados_previa.json).
+// mês passado, meta depois de 60 meses, parte da Alice depois do resgate). Dados inventados (tests/previa_inventados.json).
 'use strict';
 const test = require('node:test'), assert = require('node:assert/strict');
 const fs = require('fs'), path = require('path');
 const S = (f) => require(path.join(__dirname, '..', 'src', f));
 const ler = (f) => fs.readFileSync(path.join(__dirname, '..', 'src', f), 'utf8');
 const clone = (x) => JSON.parse(JSON.stringify(x));
-const previa = () => JSON.parse(fs.readFileSync(path.join(__dirname, 'dados_previa.json'), 'utf8'));
+const previa = () => JSON.parse(fs.readFileSync(path.join(__dirname, 'previa_inventados.json'), 'utf8'));
 const J = S('juntar.js'), Sincro = S('sincro.js'), Au = S('auto.js'), Ac = S('acertos.js'), C = S('cartoes.js');
 const Ap = S('aporte.js'), Ca = S('carteira.js'), Motor = S('engine.js'), Cx = S('caixinhas.js'), NG = S('novogasto.js');
 
