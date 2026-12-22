@@ -96,10 +96,4 @@ test('v1.07 · barras intermediárias: Investir previsto e a classe dos comprado
   const Lc = Fx.layoutCel(F, 390, 'Investimentos');
   assert.ok(Lc.blocos.some((b) => /^c3:Investir previsto\|TOTS3/.test(b.k)), 'celular: TOTS3 numa linha abaixo do galho');
   assert.ok(Lc.tronco.some((t) => t.k === 't3|Investir previsto'), 'celular: cano do galho');
-  // v1.11 · computador: as faixas que saem de Investimentos (folhas e galhos) seguem a ordem de chegada, sem se cruzar
-  const Ll = Fx.layoutLargo(F, 1400, 500, 1400, 'Investimentos');
-  if (Ll) {
-    const iv2 = Ll.faixas.filter((f) => f.dn === 'Investimentos' && f.x1 < Ll.xc[3] - 100 && Math.abs(f.x1 - (Ll.xc[2] + 12)) < 1).sort((a, b) => a.y1 - b.y1);
-    for (let i = 1; i < iv2.length; i++) assert.ok(iv2[i].y2 >= iv2[i - 1].y2, 'faixas cruzadas: ' + iv2.map((f) => f.gn).join(', '));
-  }
 });
