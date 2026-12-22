@@ -183,7 +183,7 @@ nav.abas button.novo > span:not(.ic) { display: none; }
 .prog .tr { height: 6px; background: var(--campo); border-radius: 999px; overflow: hidden; margin-top: 4px; }
 .prog .tr > div { height: 100%; background: var(--acento); border-radius: 999px; }
 .prog.ruim .tr > div { background: var(--ruim); } .prog.ruim { color: var(--ruim); }
-svg text { fill: var(--sub); font-size: 11px; font-family: inherit; }
+svg text { font-size: 11px; font-family: inherit; } svg text:where(:not([fill])) { fill: var(--sub); }   /* v1.18: antes o cinza vencia a cor escrita no gráfico (o valor final da caixinha sumia na pílula) */
 .seg-dir { display: flex; gap: 8px; margin: 0 -16px 16px; padding: 0 16px 2px; overflow-x: auto; scrollbar-width: none; }
 .seg-dir::-webkit-scrollbar { display: none; }
 .seg-dir button { border: 0; background: var(--campo); color: var(--sub); flex: none; transition: background var(--rapido), color var(--rapido); }
@@ -2997,3 +2997,92 @@ html, .folha-corpo { overflow-anchor: none; }
 .apo-trl { display: flex; align-items: center; gap: 8px; font-size: var(--fs-s); } .apo-trl span { flex: 1; } .apo-trl.ok b { color: var(--bom); }
 .apo-ac select { font: inherit; padding: 8px; border-radius: var(--r-s); border: 1px solid var(--borda-campo); background: var(--campo); color: var(--txt); }
 .apo-hist { margin-top: 12px; } .apo-hist .apo-tr { margin-top: 8px; } .apo-pvd { margin-top: 12px; }
+
+/* v1.18 · sexta busca (22/12): desalinhos, textos cortados e cores que sumiam.
+   Causa que mais se repetia: classe curta demais (.vazio, .ruim, "X span") pegando peça de outra tela. */
+/* meses sem dado e células vazias: o ícone de "tela vazia" não entra em botão */
+.pm-grade button.vazio::before, .pj-c.vazio::before { content: none; }
+.pm-grade button.vazio, .pj-c.vazio { padding: 0; }
+/* ‹ mês ›: num botão de largura livre a % do ícone virava 300 px */
+:is(.as-mes, .pq-mes) button > svg.ic { width: 18px; flex: none; }
+/* Acertos */
+.ac-form label { min-width: 0; } .ac-form :is(input, select) { width: 100%; min-width: 0; }
+.ac-ac { align-items: center; } .ac-mais > summary { display: flex; width: max-content; align-items: center; margin: 0; }
+.ac-mp input[type=date] { width: 148px; } .ac-novo > summary { list-style: none; } .ac-novo > summary::-webkit-details-marker { display: none; }
+/* barra Salvar: sempre fundo cheio; dentro da folha cola embaixo (não há barra de abas ali) */
+.pp-rod.pp-rod.pp-rod { background-color: var(--card-solido, var(--card)); background-image: none; }
+.folha .pp-rod.pp-rod.pp-rod { bottom: calc(8px - var(--folha-pb, 0px) + env(safe-area-inset-bottom, 0px)); }
+/* cores que perdiam para uma regra geral */
+.ex-dia header > .ex-hoje:not(.fut) { color: var(--card); font-size: var(--fs-xs); font-weight: 800; }
+.pop-menu .mt-n.ruim { color: var(--sobre-aviso, #fff) !important; }
+.ap-pills em.ruim { color: var(--sobre-ruim, #fff) !important; }
+html[data-grupo=escuro] .campo-am { background: color-mix(in srgb, var(--entrada) 14%, var(--card)); }
+html[data-grupo=escuro] { --sombra-alta: 0 18px 50px -20px rgba(0, 0, 0, .75); }
+.dv-b i { color: var(--sobre-cat, #fff); } .dv-b i span { text-shadow: 0 0 3px color-mix(in srgb, var(--sombra-cor, #000) 45%, transparent); }
+/* folha de 640 px: as colunas olham para a folha, não para a janela */
+.folha .pq-grade { grid-template-columns: minmax(0, 1fr); }
+.folha .pq-meses { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+@media (max-width: 640px) { .folha .pq-meses { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+/* vão entre cartões nas telas que não tinham */
+.sl:not(.sh, .ac, .ds) > :is(.sh-hero, .sh-det, .lb-hero, .sh-cfg) + :is(.sh-hero, .sh-det, .lb-hero, .sh-cfg) { margin-top: 16px; }
+/* Virada › orçamento: nomes, barras e valores em colunas iguais */
+.vr-pl { grid-template-columns: max-content minmax(0, 1fr) max-content; } .vr-pl > * { grid-column: 1 / -1; }
+@supports (grid-template-columns: subgrid) { .vr-pl > .vr-p { grid-template-columns: subgrid; } }
+@media (max-width: 640px) { .vr-anel { width: 96px; height: 96px; } }
+/* centavos e unidades */
+.pc-v { display: block; white-space: nowrap; } .pc-v small { display: block; }
+.as-chips .cts { padding: 0; background: none; font-size: .78em; color: inherit; }
+.ost b small { margin-left: 4px; }
+.cxp-ch b { white-space: nowrap; letter-spacing: -.02em; }
+/* Hoje: o "!" no centro da bolinha */
+.kpi .val.ruim::before { line-height: 18px; }
+.kpi .kl > div > span { white-space: nowrap; }
+/* engrenagens e X */
+.sh-gear { padding: 0; margin: 0; } .sh-gear > svg { flex: none; }
+.sh-x.sh-x { width: 40px; height: 40px; margin: -8px; padding: 0; display: grid; place-items: center; }
+/* Custo de vida: Essencial / Escolha com cara de botão */
+.cv-r .cv-seg { background: var(--campo); box-shadow: inset 0 0 0 1px var(--fio-forte); }
+/* Cartões: fecha / vence em colunas */
+.ct-ciclo { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; } .ct-ciclo > span { min-width: 0; }
+/* Extrato */
+.ex-fpainel .filtros { padding: 2px 0; margin-inline: 0; } .ex-fpainel .seg-dir { padding-inline: 0; margin-inline: 0; }
+html body .ex-fpainel input.busca.ex-min { background-image: none; padding: 10px 16px; max-width: 200px; }
+.ex-chs .ex-ch { border-radius: 999px; }
+/* formulários */
+.form .lado { align-items: end; }
+.ng-mais[open] > * + * { margin-top: 16px; }
+.bl-form input { min-height: 46px; padding: 8px 16px; border-radius: var(--r-m); }
+.form .botoes { background: transparent; box-shadow: none; } dialog .form .botoes { background: var(--card); box-shadow: 0 -16px 16px -8px var(--card); }
+/* Assinaturas */
+.as-grade { align-items: start; } .as-dias span:has(+ .hoje) em, .as-dias .hoje + span em { display: none; }
+/* Hoje › Previsto: nome do mês em altura igual, para as barras saírem da mesma linha */
+.pf-col > span { min-height: 32px; line-height: 16px; }
+/* Futuro e Liberdade */
+.pt-graf svg { max-width: none; }
+.lb-n { overflow: hidden; } .lb-nt { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.ds-vl { align-content: start; }
+nav.abas .leque button { width: 72px; font-size: 12px; letter-spacing: -.02em; }
+.apo-ac input[type=date] { flex: 1 1 148px; } .apo-ac .btn + .btn { margin-left: 0; }
+/* título preso ao rolar: o fundo vai além da coluna, para a borda e a sombra dos cartões não passarem ao lado do título */
+header.topo { margin-inline: -16px; padding-inline: 16px; }
+@media (min-width: 1000px) { header.topo { margin-inline: -24px; padding-inline: 24px; } }
+/* título e engrenagem na mesma linha */
+.sh-top { align-items: center; } .sh-top > .sl-t { margin: 0; } .sl:not(.sh) > .sh-top { margin-bottom: 12px; }
+.cv-r { padding-left: 14px; }
+@media (max-width: 640px) {
+  .ap-pills { display: flex; justify-self: stretch; } .ap-pills button { flex: 1 1 auto; padding: 8px; }
+  .dv-r { grid-template-columns: auto minmax(0, 1fr); } .dv-n { grid-column: 1 / -1; }
+  .sh-cg { grid-template-columns: repeat(2, minmax(0, 1fr)); } .sh-cg .campo-am { width: 100%; }
+  .form .botoes .btn { padding: 0 12px; }
+  .rt-prev { margin-left: 0; }
+  .cxp-ch { padding: 8px; }
+  .pj-rol { margin: 0; }
+}
+.pq label.pq-mes { background: none; border: 0; box-shadow: none; } .pq label.pq-mes select { border-radius: 999px; padding-inline: 16px; }
+.pq-row .pp-in { border-radius: var(--r-s); }
+/* textos que terminavam em "…" sem precisar: quebram a linha */
+.sh-tx :is(b, em), .rem-v small { white-space: normal; overflow: visible; }
+.ex-pn { flex: none; }
+.ng-info#rdDica { margin-top: 8px; }
+.form .lado input:is([type=month], [type=date]) { padding-inline: 8px; font-size: 13px; }
+@media (max-width: 640px) { .pq-leg span { gap: 4px; } .pq-leg em { overflow-wrap: normal; } }

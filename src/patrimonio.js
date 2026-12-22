@@ -29,9 +29,9 @@
   }
 
   // gráfico de linha pequeno (SVG) da série; fmt(v) escreve o valor, mes(k) o mês curto. Letras de 11 px ou mais.
-  function svg(s, fmt, mes) {
+  function svg(s, fmt, mes, larg) {
     if (s.length < 2) return '';
-    const G = mod('Graf', 'graf.js'), W = 320, H = 104, L = 6, R = 6, T = 22, B = 20, n = s.length;
+    const G = mod('Graf', 'graf.js'), W = Math.max(280, Math.round(larg || 320)), H = W > 480 ? 140 : 104, L = 6, R = 6, T = 22, B = 20, n = s.length;
     const vs = s.map((p) => p.v), mx = Math.max(...vs), mn = Math.min(...vs), pad = (mx - mn) * 0.12 || Math.max(1, mx * 0.05);
     const y0 = mn - pad, y1 = mx + pad, X = (i) => L + i * (W - L - R) / (n - 1), Y = (v) => T + (1 - (v - y0) / (y1 - y0)) * (H - T - B);
     const pts = s.map((p, i) => [X(i), Y(p.v)]), d = G.suave(pts), ult = pts[n - 1];

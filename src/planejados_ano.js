@@ -27,7 +27,7 @@
       } else {
         for (let m = 1; m <= 12; m++) {
           const mm = String(m).padStart(2, '0'), v = Au.valorMes(dados, it, origem + '-' + mm);
-          if (v.mudado) { Au.definirMes(dados, it.id, destino + '-' + mm, r2(v.valor * (1 + reajuste))); n++; }
+          if (v.mudado && !Au.valorMes(dados, it, destino + '-' + mm).mudado) { Au.definirMes(dados, it.id, destino + '-' + mm, r2(v.valor * (1 + reajuste))); n++; }
         }
       }
     });

@@ -458,7 +458,14 @@
   }
 
   // ----- gravação dos itens (tela de planejados) -----
-  function proximoId(dados) { return itens(dados).reduce((m, x) => Math.max(m, +x.id || 0), 0) + 1; }
+  // v1.18 · passa também dos números que ficaram nos lançamentos e nos meses mudados à mão de um programado apagado: senão o
+  // novo nascia já realizado pelos gastos do antigo (o mesmo que os acertos corrigiram na v1.15)
+  function proximoId(dados) {
+    let m = itens(dados).reduce((a, x) => Math.max(a, +x.id || 0), 0);
+    ((dados.planejados && dados.planejados.meses) || []).forEach((x) => { m = Math.max(m, +x.id || 0); });
+    (dados.gastos || []).forEach((g) => { const r = /planejado\s*(?::|#)\s*(\d+)/gi, o = String((g && g.obs) || ''); let k; while ((k = r.exec(o))) m = Math.max(m, +k[1]); });
+    return m + 1;
+  }
   function salvarItem(dados, f) {
     dados.planejados = dados.planejados || { itens: [], meses: [] };
     const nome = String(f.nome || '').trim(); if (!nome) return { ok: false, erro: 'Informe o nome.' };

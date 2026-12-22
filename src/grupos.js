@@ -107,7 +107,7 @@
   }
 
   // Mover só estes: grava "grupo: Destino" nas Observações (troca o anterior)
-  const tirarGrupoManual = (obs) => { let o = String(obs || '').replace(/\s*;?\s*grupo\s*:\s*[^;]*/gi, '').trim(); if (o.startsWith(';')) o = o.slice(1).trim(); return o; };
+  const tirarGrupoManual = (obs) => { let o = String(obs || '').replace(/\s*;?\s*grupo\s*:\s*[^;\r\n]*/gi, '').trim(); if (o.startsWith(';')) o = o.slice(1).trim(); return o; };
   // frm_RegrasGrupos "Sem uso": quantos lançamentos cada regra decide hoje (pela chave)
   function usosDasRegras(dados) {
     const n = new Map();

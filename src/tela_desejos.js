@@ -20,13 +20,13 @@
       <section class="ds-hero"><div class="ds-k"><span class="rot">Sobra do mês</span><b>${rs(x.sobra)}</b></div>
         <div class="ds-km"><span data-tip="Itens esperando liberar"><b>${x.nEsperando}</b>esperando</span><span data-tip="Itens que já cabem"><b>${x.nLiberados}</b>liberados</span><span data-tip="Valor liberado"><b>${rs(+x.valLiberados || 0).replace(',00', '')}</b>liberado</span><span data-tip="Economizado desistindo"><b>${rs(+x.economizado || 0).replace(',00', '')}</b>poupado</span></div></section>`;
     if (st.msg) h += `<div class="msg">${esc(st.msg)}</div>`;
-    h += `<details class="ds-novo"${st.novoAberto ? ' open' : ''}><summary data-ds="novoabre">+ Novo desejo</summary><div class="ds-form"><input placeholder="O que você quer?" data-dsin="item" value="${esc(f.item)}"><input placeholder="Valor" inputmode="decimal" data-dsin="valor" value="${esc(f.valor)}">
+    h += `<details class="ds-novo"${st.novoAberto ? ' open' : ''}><summary data-ds="novoabre">+ Novo desejo</summary><div class="ds-form"><input placeholder="O que você quer?" aria-label="O que você quer?" data-dsin="item" value="${esc(f.item)}"><input placeholder="Valor" aria-label="Valor" inputmode="decimal" data-moeda="vazio" data-dsin="valor" value="${esc(f.valor)}">
       <div class="ds-pr">${De().PRI.map((p) => `<button type="button" class="${f.prio === p ? 'sel' : ''}" style="--c:${COR[p] || 'var(--sub)'}" data-ds="prio:${p}">${p}</button>`).join('')}</div><input placeholder="Obs. (opcional)" data-dsin="obs" value="${esc(f.obs)}"><button class="btn pri" data-ds="novo">Adicionar</button></div></details>
       <div class="ds-chips">${chip('abertos', 'Em aberto', aberto.length)}${chip('liberados', 'Liberados', x.nLiberados)}${chip('decididos', 'Decididos', x.linhas.length - aberto.length)}${chip('todos', 'Todos')}</div><div class="ds-lista">`;
     h += vis.map((l, k) => {
       const c = COR[l.prioridade] || 'var(--sub)', pc = l.valor > 0 ? Math.max(0, Math.min(100, x.sobra / l.valor * 100)) : 0, lib = l.situacao === 'Liberado', d = dec(l);
-      return `<article class="ds-c${d ? ' dec' : ''}${lib && !d ? ' lib' : ''}" style="--c:${c};animation-delay:${Math.min(k, 12) * 40}ms"><div class="ds-ct"><div class="ds-nm"><b>${esc(l.item)}</b><small><i class="ds-pri">${esc(l.prioridade)}</i> · desde ${dBR(l.adicionado)}${l.liberado ? ' · liberado ' + dBR(l.liberado) : ''}</small></div><div class="ds-vl"><b>${rs(l.valor)}</b><span class="ds-sit ${d ? 'd' : lib ? 'ok' : ''}">${esc(d ? l.decisao === 'Desisti' ? 'Desisti' : l.decisao : l.situacao)}</span></div></div>
-        ${d ? '' : `<div class="ds-bar" data-tip="Sobra do mês cobre ${pc.toFixed(0)}% deste item"><i style="width:${pc.toFixed(0)}%"></i></div><small class="ds-cabe">${esc(l.cabe || '')}${l.faltam != null && l.faltam !== '' ? ' · faltam ' + esc(String(l.faltam)) : ''}</small>${espera(C, l)}`}
+      return `<article class="ds-c${d ? ' dec' : ''}${lib && !d ? ' lib' : ''}" style="--c:${c};animation-delay:${Math.min(k, 12) * 40}ms"><div class="ds-ct"><div class="ds-nm"><b>${esc(l.item)}</b><small><i class="ds-pri">${esc(l.prioridade)}</i> · desde ${dBR(l.adicionado)}${l.liberado ? (l.situacao === 'Liberado' || d ? ' · liberado ' : ' · libera ') + dBR(l.liberado) : ''}</small></div><div class="ds-vl"><b>${rs(l.valor)}</b><span class="ds-sit ${d ? 'd' : lib ? 'ok' : ''}">${esc(d ? l.decisao === 'Desisti' ? 'Desisti' : l.decisao : l.situacao)}</span></div></div>
+        ${d ? '' : `<div class="ds-bar" data-tip="Sobra do mês cobre ${pc.toFixed(0)}% deste item"><i style="width:${pc.toFixed(0)}%"></i></div><small class="ds-cabe">${esc(l.cabe || '')}${l.faltam != null && l.faltam !== '' ? (+l.faltam === 1 ? ' · falta 1 dia' : ' · faltam ' + esc(String(l.faltam)) + ' dias') : ''}</small>${espera(C, l)}`}
         ${l.obs ? `<small class="ds-obs">${esc(l.obs)}</small>` : ''}
         <div class="ds-ac">${d ? `<button class="btn peq" data-ds="dec:${l.i}:">Reabrir</button>` : `<button class="btn peq pri ds-seg" data-mi="de" data-i="${l.i}" data-falta="${l.faltam > 0 ? l.faltam : 0}" aria-label="Segure para marcar ${esc(l.item)} como comprado"><svg class="de-r" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><rect x="2" y="2" width="96" height="96" rx="12" pathLength="100" vector-effect="non-scaling-stroke"/></svg><span>Segure: comprei</span></button><button class="btn peq" data-ds="dec:${l.i}:Desisti">Desisti</button>`}<button class="ac-x" data-ds="del:${l.i}" aria-label="Apagar">×</button></div>${d ? '' : '<small class="ds-seg-cap" aria-live="polite"></small>'}</article>`;
     }).join('') || '<p class="det" style="text-align:center">Nada aqui.</p>';
@@ -36,7 +36,7 @@
   function espera(C, l) {
     const tot = De().esperaDias(C.E.dados, +l.valor || 0); if (!(tot > 0)) return '';
     const falta = l.situacao === 'Liberado' ? 0 : Math.max(0, Math.min(tot, +l.faltam || 0)), q = (tot - falta) / tot;
-    return `<div class="ds-esp"><span>espera de ${tot} dia${tot > 1 ? 's' : ''}</span><b class="${falta ? '' : 'ok'}">${falta ? 'faltam ' + falta + (falta > 1 ? ' dias' : ' dia') : 'espera cumprida'}</b></div><div class="ds-esp-t"><i style="width:${(q * 100).toFixed(1)}%"></i></div>`;
+    return `<div class="ds-esp"><span>espera de ${tot} dia${tot > 1 ? 's' : ''}</span><b class="${falta ? '' : 'ok'}">${falta ? (falta > 1 ? 'faltam ' + falta + ' dias' : 'falta 1 dia') : 'espera cumprida'}</b></div><div class="ds-esp-t"><i style="width:${(q * 100).toFixed(1)}%"></i></div>`;
   }
   function entrada(C, el) { st.f[el.dataset.dsin] = el.value; }
   function acao(C, v) {
@@ -51,9 +51,14 @@
     if (a === 'novoabre') { st.novoAberto = !st.novoAberto; return false; }
     if (a === 'dec') {
       const x = D.desejos[+p[1]]; if (!x) return true;
+      // v1.18 · comprado só depois que o gasto foi salvo: fechar o Novo gasto sem salvar deixa o desejo em aberto
+      if (p[2] === 'Comprado' && C.abrirGasto) {
+        st.msg = '';
+        C.abrirGasto(null, { desc: String(x.item || ''), valor: +x.valor || 0, aviso: 'Confira o valor, a forma e a data. Ao salvar, o desejo fica como comprado.',
+          depois: () => { const y = C.E.dados.desejos.find((q) => q === x) || C.E.dados.desejos.find((q) => q.item === x.item && q.valor === x.valor && !q.decisao); if (y) y.decisao = 'Comprado'; } });
+        return true;
+      }
       x.decisao = p[2] || ''; st.msg = ''; C.mudou();
-      // item 24 · "Comprei" já abre o Novo gasto com o item e o valor (a forma, a data e o essencial ficam para conferir)
-      if (p[2] === 'Comprado' && C.abrirGasto) C.abrirGasto(null, { desc: String(x.item || ''), valor: +x.valor || 0, aviso: 'Desejo marcado como comprado. Confira o valor, a forma e a data, e salve o gasto.' });
       return true;
     }
     if (a === 'del') {

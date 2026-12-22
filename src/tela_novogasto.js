@@ -5,7 +5,7 @@
   const N = () => root.NovoGasto;
 
   function abrir(C) {
-    const E = C.E, esc = C.esc, X = N(), T = X.T, d = C.$('#dlg');
+    const E = C.E, esc = C.esc, X = N(), T = X.T, d = C.$('#dlg'); d.className = '';
     let H = X.preparar(E.dados);
     try { X.FORMAS.splice(0, X.FORMAS.length, ...root.Cartoes.formas(E.dados)); } catch (e) { /* mantém padrão */ }
     const st = { data: E.hoje, forma: X.FORMAS[0], prec: '', auto: false, cx: '' };
@@ -19,7 +19,7 @@
       <label>Descrição<input name="desc" enterkeyhint="next" placeholder="O que foi?"></label>
       <div class="ng-sug" id="ngSug" hidden></div><div class="ng-info" id="ngGrupo"></div>
       <div id="ngReemb" hidden><div class="ng-cap">De qual compra?</div><div class="ng-rlist" id="ngRList"></div></div>
-      <div id="ngFormaB"><div class="ng-cap">Forma de pagamento</div><div class="seg">${X.FORMAS.map((f) => `<button type="button" class="btn" data-forma="${f}">${f}</button>`).join('')}</div></div>
+      <div id="ngFormaB"><div class="ng-cap">Forma de pagamento</div><div class="seg">${X.FORMAS.map((f) => `<button type="button" class="btn" data-forma="${esc(f)}">${esc(f)}</button>`).join('')}</div></div>
       ${blocoData(st.data, E.hoje)}
       <div id="ngPrecB"><div class="ng-cap">Essencial ou escolha?</div><div class="seg">${[['Sim', 'Essencial'], ['Não', 'Escolha']].map(([v, t]) => `<button type="button" class="btn" data-prec="${v}">${t}</button>`).join('')}</div><div class="ng-info" id="ngDica"></div></div>
       <details class="ng-mais" id="ngMais"><summary>Mais opções <span id="ngMaisRes"></span></summary>
@@ -204,6 +204,7 @@
     function depois(r) {
       if (r.erro) { status(r.erro, 'ruim'); if (r.campo) el(r.campo).focus(); return; }
       if (r.cancelado) { status('Cancelado: nada foi gravado.', 'suave'); return; }
+      if (C.preencher && C.preencher.depois) { C.preencher.depois(); C.preencher = null; }   // v1.18 · ex.: o desejo só vira comprado aqui
       C.mudou();
       // limpa para o próximo; data e forma ficam
       ['desc', 'valor', 'obs', 'quem', 'parte', 'pagouEm', 'saiuCx'].forEach((n) => { el(n).value = ''; });

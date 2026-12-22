@@ -516,12 +516,12 @@
     };
     S.aportesJaFeitos = (it, mesK) => {                              // aportes que a desativação apagaria e que podem já ter sido feitos
       const r = [];
-      (mov[it.chave] || []).forEach((m) => { if (m.v > 0 && m.mes >= mesK && m.d <= hoje) r.push({ mes: m.mes, valor: m.v, d: m.d, adiantado: m.marcado }); });
+      (mov[it.chave] || []).forEach((m) => { if (m.v > 0 && !m.terceiros && m.mes >= mesK && m.d <= hoje) r.push({ mes: m.mes, valor: m.v, d: m.d, adiantado: m.marcado }); });
       return r;
     };
     S.resumoDesativar = (it, mesK) => {
       let n = 0, soma = 0;
-      (mov[it.chave] || []).forEach((m) => { if (m.v > 0 && m.mes >= mesK) { n++; soma += m.v; } });
+      (mov[it.chave] || []).forEach((m) => { if (m.v > 0 && !m.terceiros && m.mes >= mesK) { n++; soma += m.v; } });
       return { n, soma };
     };
     S.contarLancamentos = (it) => (mov[it.chave] || []).length;
@@ -552,6 +552,9 @@
     const c = cadastro(S, it); let rend = 0;
     if (it.tipo === T_SALDO && it.temSaldo) {                              // o que passou do guardado vira "Rendimento: <nome>" em Outras entradas
       rend = r2(valor - S.saldoSemRendimento(it));
+      // v1.18 · corrigir no mesmo dia um saldo digitado errado acerta o rendimento que o app criou hoje, em vez de deixar o errado somando no livre
+      const doDia = (g) => g && g.data === S.hoje && g.desc === 'Rendimento: ' + it.nome && g.obs === 'caixinha de Saldo (atualizou o saldo)', ja = (S.dados.ganhos || []).filter(doDia);
+      if (ja.length) { rend = r2(rend + ja.reduce((t, g) => t + (+g.valor || 0), 0)); S.dados.ganhos = S.dados.ganhos.filter((g) => !doDia(g)); }
       if (rend >= 0.01) (S.dados.ganhos = S.dados.ganhos || []).push({ data: S.hoje, desc: 'Rendimento: ' + it.nome, tipo: 'Outra entrada', valor: rend, obs: 'caixinha de Saldo (atualizou o saldo)' });
     }
     c.saldoApp = r2(valor); c.saldoEm = S.hoje; c.obsSaldo = obs || '';
@@ -726,6 +729,7 @@
     dados.gastos.forEach((x) => { if (x.cx && chave(x.cx) === it.chave) x.cx = novo; });
     [dados.caixinhasDela, dados.caixinhasSaidas, dados.caixinhasTerceiros].forEach((l) => (l || []).forEach((x) => { if (chave(x.caixinha) === it.chave) x.caixinha = novo; }));
     (dados.caixinhasSaldo || []).forEach((x) => { if (chave(x.caixinha) === it.chave) x.caixinha = novo; });
+    ((dados.planejados && dados.planejados.itens) || []).forEach((x) => { if (x.caixinha && chave(x.caixinha) === it.chave) x.caixinha = novo; });   // v1.18
     return true;
   }
   // Desativa a partir de mesK: cadastro "Não", % desse mês em diante e os aportes lançados desse mês em diante. manter = { 'aaaa-mm': true } (já feitos, ficam lançados)
@@ -741,7 +745,7 @@
       }
       return true;
     });
-    return it.nome + ' desativada: ' + nConf + ' mês(es) de % e ' + nApag + ' lançamento(s) removidos' + (nMant > 0 ? ' (' + nMant + ' já feito(s) mantido(s))' : '') + '.';
+    return it.nome + ' desativada: ' + nConf + (nConf === 1 ? ' mês' : ' meses') + ' de % e ' + nApag + (nApag === 1 ? ' lançamento removido' : ' lançamentos removidos') + (nMant > 0 ? ' (' + (nMant === 1 ? '1 já feito, mantido' : nMant + ' já feitos, mantidos') + ')' : '') + '.';
   }
   // Atualizar: os SEUS aportes do mês atual em diante que ainda não foram feitos (sem "transferido em") voltam a % x base com a renda de agora.
   // Só corrige o valor: não cria nem apaga linha, nem mexe em mês com mais de 1 aporte da mesma caixinha. Devolve quantos atualizou.
@@ -799,7 +803,7 @@
     const total = +g.valor || 0, vCx = r2(Math.min(Math.abs(+valorCx || 0), total));
     if (!(vCx > 0)) return 0;
     const resto = r2(total - vCx);
-    if (resto >= 0.01) { const r = { ...g, valor: resto }; delete r.cx; dados.gastos.push(r); }
+    if (resto >= 0.01) { const r = { ...g, valor: resto }; delete r.cx; delete r.uid; dados.gastos.push(r); }
     g.valor = vCx; g.cx = nome;
     return vCx;
   }

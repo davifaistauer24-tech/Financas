@@ -43,6 +43,8 @@
   function atribuirIDs(dados) {
     let maxN = 0, mudou = false;
     (dados.gastos || []).forEach((g) => { const m = String(g.idCartao || '').match(/^C(\d+)$/); if (m && +m[1] > maxN) maxN = +m[1]; });
+    // v1.18 · passa também dos números que já foram pagos: o de uma compra paga e apagada voltava numa compra nova, que nascia paga
+    ((dados.cartoes && dados.cartoes.alocacoes) || []).forEach((a) => { const m = String((a && a.id) || '').trim().match(/^C(\d+)$/); if (m && +m[1] > maxN) maxN = +m[1]; });
     const vistos = new Set();
     (dados.gastos || []).forEach((g) => {
       if (!ehCompraCartao(g, dados)) return;
@@ -170,7 +172,7 @@
     }
     gravar(S);
     let msg = '';
-    if (nPagas < ids.length) { msg = 'O dinheiro deu para ' + nPagas + ' de ' + ids.length + ' compra(s).'; if (parcial) msg += ' Paga em parte: ' + parcial + '.'; }
+    if (nPagas < ids.length) { msg = 'O dinheiro deu para ' + nPagas + ' de ' + ids.length + (ids.length === 1 ? ' compra.' : ' compras.'); if (parcial) msg += ' Paga em parte: ' + parcial + '.'; }
     return { ok: true, msg };
   }
   function desmarcar(S, id) { S.alocs = S.alocs.filter((a) => a.id !== id); return recarregar(S); }

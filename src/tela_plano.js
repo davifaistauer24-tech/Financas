@@ -87,6 +87,8 @@
     }
     if (v === 'salvar' || v === 'congelar') {
       const ess = ler(st.ess), esc2 = ler(st.esc), sob = ler(st.sob); if (![ess, esc2, sob].every((x) => x >= 0)) { st.msg = 'Preencha os três percentuais.'; C.render(); return true; }
+      const pp = V.planoDoMes(D, E.res, st.mes, { ess, esc: esc2, sob, editouEsc: false }), cabe = pp ? pp.pct[4] + pp.pct[5] + pp.pct[6] : 100;
+      if (ess > 100 || esc2 > 100 || sob > 100 || ess + esc2 + sob > cabe + 0.11) { st.msg = 'Essencial + Escolha + Sobra podem somar até ' + nf1.format(cabe) + '%. Agora somam ' + nf1.format(ess + esc2 + sob) + '%.'; C.render(); return true; }   // v1.18
       D.percentuais = D.percentuais || [];
       [['Essencial', ess], [V.SOBRA_PLAN, sob], ['Escolha', esc2]].forEach(([linha, pct]) => { const i = D.percentuais.findIndex((x) => x.mes === st.mes && x.linha === linha); if (i >= 0) D.percentuais[i].pct = pct; else D.percentuais.push({ mes: st.mes, linha, pct }); });
       const est = V.planoEstado(D, st.mes, E.hoje);

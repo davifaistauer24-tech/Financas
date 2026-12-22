@@ -285,7 +285,7 @@
       if (x.nota) s += '\n' + x.nota.split(/\r?\n/).map((l) => '  > ' + l).join('\n');
       return s;
     };
-    let s = `Quadro do app de finanças — ${abertos.length} ${soNovos ? 'novo(s)' : 'aberto(s)'} · ${dt}${ver ? ' · versão ' + ver : ''}\n`;
+    let s = `Quadro do app de finanças — ${abertos.length} ${soNovos ? (abertos.length === 1 ? 'novo' : 'novos') : (abertos.length === 1 ? 'aberto' : 'abertos')} · ${dt}${ver ? ' · versão ' + ver : ''}\n`;
     COLS.filter(([k]) => k !== 'feito').forEach(([k, n]) => {
       const L = ordenar(abertos.filter((x) => x.st === k), k); if (!L.length) return;
       s += `\n${n.toUpperCase()}\n` + L.map(linha).join('\n') + '\n';
@@ -316,7 +316,7 @@
     const d = document.getElementById('dlg'); d.className = '';
     d.innerHTML = `<div class="form"><h3>Texto copiado</h3><p class="det">Este envio tem ${n} foto${n > 1 ? 's' : ''}. Baixe e anexe no chat junto com o texto (os nomes batem: item12-1.jpg…).</p><div class="botoes"><button class="btn" id="qfX">Agora não</button><button class="btn pri" id="qfZip">${IC.camera} Baixar fotos (.zip)</button></div></div>`;
     d.showModal(); d.querySelector('#qfX').onclick = () => d.close();
-    d.querySelector('#qfZip').onclick = async (ev) => { ev.currentTarget.disabled = true; try { const L = await arquivosFotos(C, itens); await baixarZip(C, L); if (L.length < n) C.aviso((n - L.length) + ' foto(s) não encontradas.'); } catch (e) { C.aviso('Falhou: ' + (e.message || e)); } d.close(); };
+    d.querySelector('#qfZip').onclick = async (ev) => { ev.currentTarget.disabled = true; try { const L = await arquivosFotos(C, itens); await baixarZip(C, L); if (L.length < n) C.aviso(n - L.length === 1 ? '1 foto não foi encontrada.' : (n - L.length) + ' fotos não foram encontradas.'); } catch (e) { C.aviso('Falhou: ' + (e.message || e)); } d.close(); };
   }
   async function compartilhar(C) {
     const r = texto(C, !!Q(C.E).cfg.soNovos);

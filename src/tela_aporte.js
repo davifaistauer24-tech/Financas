@@ -155,7 +155,12 @@
       if (!q || st.resp.slice(0, n).filter((x) => x === 'Sim' || x === 'Não').length < n) { st.msg = 'Responda todas as perguntas.'; C.render(); return true; }
       st.msg = A.salvarRespostas(D, st.nota, q.questionario, st.resp, E.hoje) || 'Nota de ' + st.nota + ' salva.'; st.nota = ''; C.mudou(); return true;
     }
-    if (a === 'limpar') { A.limparPlano(D); st.msg = 'Plano descartado.'; C.mudou(); return true; }
+    if (a === 'limpar') {   // v1.18 · com compra já confirmada, um toque só perdia o plano
+      const fim = () => { A.limparPlano(C.E.dados); st.msg = 'Plano descartado.'; C.mudou(); }, ft = ((D.carteiraPlano && D.carteiraPlano.linhas) || []).filter((l) => l.feito).length;
+      if (!ft) { fim(); return true; }
+      root.Pergunta.confirmar('Descartar este aporte?', (ft === 1 ? 'A compra já confirmada continua' : 'As ' + ft + ' compras já confirmadas continuam') + ' na carteira; o que falta comprar sai do plano.', 'Descartar', 'Voltar', true).then((sim) => { if (sim) fim(); });
+      return true;
+    }
     if (a === 'transf') {
       const T = A.transferirPorCorretora(D), cor = st.tr.cor || (T && T.br.falta < 0.5 && T.cripto.falta > 0.5 ? 'cripto' : 'br');
       const v = st.tr.valor ? ler(st.tr.valor) : (T ? T[cor].falta : 0), m = A.registrarTransferencia(D, v, st.tr.data || E.hoje, cor);
@@ -182,7 +187,9 @@
     }
     if (a === 'aportar') {
       const l = D.carteiraPlano.linhas.find((x) => x.ticker === r); if (!l) return true;
-      const txt = st.q[r] !== undefined ? st.q[r] : l.rascunho, x = l.preco > 0 ? root.Motor.lerQtd(txt) : ler(txt); let qtd = 0, valor;   // com preço o campo é quantidade ("8.775" = 8,775)
+      const txt = st.q[r] !== undefined ? st.q[r] : l.rascunho, x = l.preco > 0 ? root.Motor.lerQtd(txt) : ler(txt); let qtd = 0, valor;
+      if (String(txt === undefined || txt === null ? '' : txt).trim() !== '' && !(x > 0)) { st.msg = r + ': não entendi "' + String(txt).trim() + '". Digite só o número.'; C.render(); return true; }
+      // com preço o campo é quantidade ("8.775" = 8,775)
       if (l.preco > 0) { qtd = isFinite(x) ? x : (l.qtd || 0); valor = qtd * l.preco; } else { valor = isFinite(x) ? x : l.aporte; }
       const m = A.aportar(D, r, qtd, valor, E.hoje); if (!m) { delete l.rascunho; delete l.rascunhoEm; A.sincronizarGastos(D); }
       if (!m && A.pendentes(D) === 0) { st.msg = 'Aporte concluído! Compras no histórico e linha "Carteira: aportes" nos Lançamentos.'; D.carteiraPlano = null; } else st.msg = m || r + ' aportado.';
@@ -201,7 +208,7 @@
     const E = C.E, esc = C.esc, D = E.dados; if (!D) return '';
     const R = D.carteiraRemessas || [], ed = st.rem.ed >= 0 && R[st.rem.ed] ? st.rem.ed : -1, u = R[R.length - 1];
     if (!st.rem.data) st.rem.data = E.hoje;
-    let h = '<div class="sl rem">';
+    let h = '<div class="sl rem"><h1 class="sl-t">Remessas ao exterior</h1>';
     if (st.msg) h += `<div class="apo-msg">${esc(st.msg)}</div>`;
     h += `<section class="rem-top"><div><b class="rem-pc">${pc(Ap().custoRemessa(D))}</b><small class="det">${u ? 'custo da remessa de ' + esc(dm(u.data)) : 'custo padrão, sem remessa registrada'}</small></div>
       <button class="info" type="button" data-dica="${esc('O Calcular desconta este custo do que vai para o exterior: o que sai do bolso (Brasil + exterior ÷ (1 − custo)) fecha com o aporte. Ao registrar uma remessa do aporte em andamento, as compras do exterior que faltam passam a somar o que chegou.')}" aria-label="O que é isto?">i</button></section>`;
@@ -223,7 +230,7 @@
     const fim = (m, ok) => { st.msg = m; if (ok) { A.sincronizarGastos(D); C.mudou(); } else C.render(); return true; };
     if (a === 'remessa' || a === 'remsalva') {
       const env = ler(st.rem.env), rec = ler(st.rem.rec), data = st.rem.data || E.hoje;
-      if (!/^\d{4}-\d{2}-\d{2}$/.test(data)) return fim('Data inválida.');
+      if (!root.Motor.dataValida(data)) return fim('Confira a data da remessa.'); if (data > E.hoje) return fim('A remessa não pode ser depois de hoje.');
       const m = a === 'remessa' ? A.registrarRemessa(D, env, rec, data) : A.editarRemessa(D, st.rem.ed, env, rec, data);
       if (m) return fim(m);
       if (a === 'remsalva') { const P = D.carteiraPlano; if (P) A.ajustarExteriorAoRecebido(D, P.nome, (D.carteira.cambio || {}).USD || 0); }

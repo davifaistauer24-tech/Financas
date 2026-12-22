@@ -42,7 +42,7 @@
       const n = dias(x.data), cls = n > 60 ? 'ruim' : n > 30 ? 'aviso' : '', pg = x.valor > 0 ? Math.min(100, x.acertado / x.valor * 100) : 0;
       let r = `<div class="ac-r"><div class="ac-rt"><a href="#" data-ac="ver:${x.id}" class="ac-ds">${esc(x.desc)}<small>${dBR(x.data)}</small></a><span class="ac-idade ${cls}">${idade(x.data)}</span><b>${rs(A.falta(x))}</b></div>
         ${x.acertado > 0.004 ? `<div class="ac-bar sm" data-tip="Acertado ${rs(x.acertado)} de ${rs(x.valor)}"><i class="rec" style="width:${pg}%"></i></div>` : ''}
-        <div class="ac-ac"><button class="btn peq pri" data-ac="quitar:${x.id}">${verbo} tudo</button><details class="ac-mais"><summary class="btn peq">Mais</summary><div class="ac-mp"><label>Valor<input size="7" inputmode="decimal" placeholder="${nf.format(A.falta(x))}" data-acin="q.${x.id}" value="${esc(st.q[x.id] || '')}"></label><label>Data<input type="date" max="${E.hoje}" data-acin="qd.${x.id}" value="${esc(st.qd[x.id] || E.hoje)}"></label><button class="btn peq" data-ac="quitar:${x.id}">${verbo} esse valor</button><button class="btn peq" data-ac="perdoar:${x.id}">Perdoar</button><button class="btn peq" data-ac="editar:${x.id}">Editar</button><button class="btn peq perigo" data-ac="excluir:${x.id}">Apagar</button></div></details></div>`;
+        <div class="ac-ac"><button class="btn peq pri" data-ac="quitar:${x.id}:tudo">${verbo} tudo</button><details class="ac-mais"><summary class="btn peq">Mais</summary><div class="ac-mp"><label>Valor<input size="7" inputmode="decimal" placeholder="${nf.format(A.falta(x))}" data-acin="q.${x.id}" value="${esc(st.q[x.id] || '')}"></label><label>Data<input type="date" max="${E.hoje}" data-acin="qd.${x.id}" value="${esc(st.qd[x.id] || E.hoje)}"></label><button class="btn peq" data-ac="quitar:${x.id}">${verbo} esse valor</button><button class="btn peq" data-ac="perdoar:${x.id}">Perdoar</button><button class="btn peq" data-ac="editar:${x.id}">Editar</button><button class="btn peq perigo" data-ac="excluir:${x.id}">Apagar</button></div></details></div>`;
       if (st.ver === x.id) r += `<div class="ac-hist">${esc(String(x.hist || '').trim().split(';').map((q) => q.trim()).filter(Boolean).join(' · ') || 'sem histórico')}</div>`;
       if (st.ed === x.id) {
         const ef = st.ef;
@@ -65,7 +65,11 @@
     if (a === 'aba') { st.aba = abas.includes(r) ? r : 'Me devem'; st.msg = ''; C.render(); return true; }
     if (a === 'renda') { E.aba = 'lancamentos'; E.lista = 'renda'; C.render(); return true; }
     if (a === 'novo') {
-      const f = st.f, m = A.novo(D, f.tipo, dataOk(f.data) ? f.data : E.hoje, f.desc, f.pessoa, ler(f.valor), '', dataOk(f.pago) ? f.pago : '', E.hoje);
+      const f = st.f, erro = (t) => { st.msg = t; C.render(); return true; };
+      if (!String(f.desc || '').trim()) return erro('Falta a descrição.');
+      if ((f.data && !root.Motor.dataValida(f.data)) || (f.pago && !root.Motor.dataValida(f.pago))) return erro('Confira a data: o ano tem quatro números, como 2026.');
+      if (f.pago && f.pago > E.hoje) return erro('A data em que você já recebeu não pode ser depois de hoje.');
+      const m = A.novo(D, f.tipo, dataOk(f.data) ? f.data : E.hoje, f.desc, f.pessoa, ler(f.valor), '', dataOk(f.pago) ? f.pago : '', E.hoje);
       st.msg = m || 'Acerto registrado.'; if (!m) { st.f = { tipo: f.tipo, data: '', desc: '', pessoa: '', valor: '', pago: '' }; } C.mudou(); return true;
     }
     if (a === 'ver') { st.ver = st.ver === +r ? 0 : +r; C.render(); return true; }
@@ -73,13 +77,13 @@
     if (a === 'edfechar') { st.ed = 0; C.render(); return true; }
     if (a === 'edsalvar') { const m = A.editar(D, st.ed, { ...st.ef, valor: ler(st.ef.valor) }, E.hoje); st.msg = m || 'Acerto editado.'; if (!m) st.ed = 0; m ? C.render() : C.mudou(); return true; }
     if (a === 'quitar' || a === 'perdoar' || a === 'excluir') {
-      const ac = D.acertos.find((x) => String(x.id) === r); if (!ac) return true;
+      const ac = D.acertos.find((x) => String(x.id) === p[1]), tudo = p[2] === 'tudo'; if (!ac) return true;
       if (a === 'excluir') {
         const L = A.ligados(D, ac.id), n = L.gastos.length + L.ganhos.length, quem = [ac.desc, ac.pessoa].filter(Boolean).join(' · ');
-        const fim = (v) => { if (!v) return; const D2 = C.E.dados, x = (D2.acertos || []).find((y) => y.id === ac.id); if (!x) { st.msg = 'O acerto não está mais na lista.'; C.render(); return; } A.excluir(D2, ac.id, v === 'tudo'); st.msg = v === 'tudo' ? 'Acerto e ' + n + ' lançamento(s) ligado(s) apagados.' : 'Acerto apagado.'; C.mudou(); };
+        const fim = (v) => { if (!v) return; const D2 = C.E.dados, x = (D2.acertos || []).find((y) => y.id === ac.id); if (!x) { st.msg = 'O acerto não está mais na lista.'; C.render(); return; } A.excluir(D2, ac.id, v === 'tudo'); st.msg = v === 'tudo' ? (n === 1 ? 'Acerto e o lançamento dele apagados.' : 'Acerto e os ' + n + ' lançamentos dele apagados.') : 'Acerto apagado.'; C.mudou(); };
         if (!n) { root.Pergunta.confirmar('Apagar este acerto?', quem, 'Apagar', 'Voltar', true).then((sim) => fim(sim ? 'so' : '')); return true; }
         root.Pergunta.escolher({ titulo: 'Apagar este acerto?', fechar: '',
-          texto: quem + '\n' + n + ' lançamento(s) foram criados por ele (reembolso, valor a mais ou perdão) e continuam nos gastos se você apagar só o acerto.',
+          texto: quem + '\n' + (n === 1 ? '1 lançamento foi criado' : n + ' lançamentos foram criados') + ' por ele (reembolso, valor a mais ou perdão) e ' + (n === 1 ? 'continua' : 'continuam') + ' nos gastos se você apagar só o acerto.',
           botoes: [{ v: '', t: 'Voltar' }, { v: 'so', t: 'Apagar só o acerto' }, { v: 'tudo', t: 'Apagar acerto e lançamentos', tipo: 'pri perigo-pri' }] }).then(fim);
         return true;
       }
@@ -93,14 +97,15 @@
         });
         return true;
       }
-      const val = st.q[ac.id] ? ler(st.q[ac.id]) : A.falta(ac), quando = dataOk(st.qd[ac.id]) ? st.qd[ac.id] : E.hoje;
+      const val = !tudo && st.q[ac.id] ? ler(st.q[ac.id]) : A.falta(ac),   // v1.18 · "tudo" não usa o valor parcial que ficou digitado
+         quando = dataOk(st.qd[ac.id]) ? st.qd[ac.id] : E.hoje;
       if (!(val > 0)) { st.msg = 'Digite quanto ' + (ac.tipo === 'Me devem' ? 'você recebeu' : 'você pagou') + '.'; C.render(); return true; }
       if (quando > E.hoje) { st.msg = 'A data não pode ser depois de hoje.'; C.render(); return true; }
       const fim = (m) => { delete st.q[ac.id]; delete st.qd[ac.id]; st.msg = m || (ac.tipo === 'Me devem' ? ac.pessoa + ' te pagou R$ ' + nf.format(val) + ': reembolso lançado.' : 'Você pagou R$ ' + nf.format(val) + ' para ' + ac.pessoa + '.'); C.mudou(); };
       const m = A.quitar(D, ac, val, quando, E.hoje, false);
       if (!m.startsWith('EXTRA:')) { fim(m); return true; }
       const ex = m.slice(6);
-      root.Pergunta.confirmar('R$ ' + ex + ' a mais do que faltava', ac.tipo === 'Me devem' ? 'A diferença entra no Extrato › Renda como reembolso.' : 'A diferença entra como gasto (PIX).', 'Lançar com a diferença', 'Voltar').then((sim) => {
+      root.Pergunta.confirmar(rs(+ex) + ' a mais do que faltava', ac.tipo === 'Me devem' ? 'A diferença entra no Extrato › Renda como reembolso.' : 'A diferença entra como gasto (PIX).', 'Lançar com a diferença', 'Voltar').then((sim) => {
         if (!sim) { st.msg = 'Cancelado.'; C.render(); return; }
         fim(A.quitar(D, ac, val, quando, E.hoje, true));
       });

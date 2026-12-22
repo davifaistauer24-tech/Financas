@@ -12,7 +12,9 @@
     const x = instante(a), y = instante(b);
     return x !== null && x === y;
   }
-  const temDados = (d) => !!(d && Array.isArray(d.gastos) && d.gastos.length);
+  // v1.18 · conta também renda, entradas, assinaturas e caixinhas: quem começou lançando a renda via o app vazio, e a primeira
+  // sincronização baixava a nuvem por cima dela sem cópia
+  const temDados = (d) => !!(d && Array.isArray(d.gastos) && ['gastos', 'renda', 'ganhos', 'assinaturas', 'caixinhas'].some((k) => Array.isArray(d[k]) && d[k].length));
   // os dois lados têm o mesmo conteúdo (sem contar o carimbo atualizadoEm)
   function iguais(a, b) {
     if (!a || !b) return false;

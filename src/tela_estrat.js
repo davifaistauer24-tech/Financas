@@ -2,6 +2,7 @@
 // Contexto C do app.js: { E, $, esc, brl, pct, MESES, nomeMes, mesCurto, dataBR, mudou, render }.
 (function (root) {
   'use strict';
+  const pl = (n, um, mais) => n + ' ' + (n === 1 ? um : mais);   // v1.18 · "1 descrição", "2 descrições"
   const mod = (nome, arq) => (typeof module !== 'undefined' && module.exports ? require('./' + arq) : root[nome]);
   const Es = () => mod('Estrat', 'estratificacao.js'), Gr = () => mod('Grupos', 'grupos.js'), Li = () => mod('Limites', 'limites.js');
   const st = { aba: 'resumo', meses: 0, explGrupo: 'Sem grupo', explPer: 0, explSel: '', msg: '', clsSel: '', clsMsg: '', previaChave: '', previaExata: false };
@@ -101,7 +102,7 @@
     const somaG = {}; cs.forEach((x) => { somaG[x.g] = (somaG[x.g] || 0) + x.v; });
     const topG = Object.keys(somaG).sort((a, b) => somaG[b] - somaG[a]).slice(0, 4), gi = (g) => { const k = topG.indexOf(g); return k < 0 ? topG.length : k; };
     const gr = topG.concat(Object.keys(somaG).length > topG.length ? ['Outros'] : []);
-    const j = { fx: ['Até 30', '30 a 100', '100 a 300', 'Acima de 300'], gr, n: cs.length, amostra: cs.length > sel.length, c: sel.map((x) => [Math.round(x.v * 100) / 100, x.f, Math.min(gi(x.g), gr.length - 1), String(x.d).slice(0, 40), String(x.m).slice(0, 10)]) };
+    const j = { fx: ['Até 30', '30 a 100', '100 a 300', 'Acima de 300'], gr, n: cs.length, nf: cs.reduce((a, x) => { a[x.f] = (a[x.f] || 0) + 1; return a; }, [0, 0, 0, 0]), ng: cs.reduce((a, x) => { a[Math.min(gi(x.g), gr.length - 1)]++; return a; }, gr.map(() => 0)), vf: cs.reduce((a, x) => { a[x.f] = (a[x.f] || 0) + x.v; return a; }, [0, 0, 0, 0]).map(Math.round), vg: cs.reduce((a, x) => { a[Math.min(gi(x.g), gr.length - 1)] += x.v; return a; }, gr.map(() => 0)).map(Math.round), amostra: cs.length > sel.length, c: sel.map((x) => [Math.round(x.v * 100) / 100, x.f, Math.min(gi(x.g), gr.length - 1), String(x.d).slice(0, 40), String(x.m).slice(0, 10)]) };
     return `<div class="mi-bl" data-mi="bl" data-j="${C.esc(JSON.stringify(j))}"></div>`;
   }
 
@@ -160,7 +161,7 @@
     let h = `<div class="det">Escolha um grupo e veja tudo que caiu nele, por descrição, com o motivo.</div>
       <div class="filtros"><select data-esin="expgrupo">${opt('Sem grupo', '(Sem grupo)')}${opt('*todos*', '(Todos)')}${grupos.map((g) => opt(g, g)).join('')}</select>
       <select data-esin="expper"><option value="0"${st.explPer === 0 ? ' selected' : ''}>Últimos 12 meses</option><option value="1"${st.explPer === 1 ? ' selected' : ''}>Tudo até hoje</option><option value="2"${st.explPer === 2 ? ' selected' : ''}>Tudo (com futuro)</option></select></div>
-      <div class="det">${r.itens.length} descrição(ões) · ${r.qtd} lançamento(s) · R$ ${n0(r.total)} · ${r.meses} mês(es)</div>`;
+      <div class="det">${pl(r.itens.length, 'descrição', 'descrições')} · ${pl(r.qtd, 'lançamento', 'lançamentos')} · R$ ${n0(r.total)} · ${pl(r.meses, 'mês', 'meses')}</div>`;
     h += tabela(['Descrição', 'Vezes', 'Total', 'Motivo'], r.itens.map((x) => [`<a href="#" data-es="sel:${esc(x.chave)}">${esc(x.descricao)}</a>`, x.vezes, rs(x.total), esc(x.origem)]));
     const sel = r.itens.find((x) => x.chave === st.explSel);
     if (sel) {
@@ -178,7 +179,7 @@
     const E = C.E, esc = C.esc, D = E.dados, G = Gr(), fila = G.filaSemGrupo(D, E.res), grupos = G.listaDeGrupos(D);
     if (!st.clsSel && fila.length) st.clsSel = fila[0].descricao;
     const sel = fila.find((x) => x.descricao === st.clsSel) || fila[0];
-    let h = `<div class="det">${fila.length} descrição(ões) sem grupo. Clique numa para trazer a palavra-chave; salve a regra e ela sai da fila.</div>`;
+    let h = `<div class="det">${pl(fila.length, 'descrição', 'descrições')} sem grupo. Escolha uma para trazer a palavra-chave; salve a regra e ela sai da fila.</div>`;
     if (!fila.length) return h + '<div class="det">Tudo classificado.</div>';
     h += tabela(['Descrição', 'Vezes', 'R$ total'], fila.slice(0, 40).map((x) => [`<a href="#" data-es="cls:${esc(x.descricao)}">${esc(x.descricao)}</a>`, x.vezes, rs(x.total)]));
     const chave = st.clsChave !== undefined && st.clsChave !== null ? st.clsChave : (sel ? Es().normTxt(sel.descricao) : '');
@@ -187,7 +188,7 @@
       <label><input type="checkbox" data-esin="clsexata"${st.clsExata ? ' checked' : ''}> Exata</label>
       <input class="campo" list="gruposLista2" data-esin="clsgrupo" placeholder="Grupo" value="${esc(st.clsGrupo || '')}"><datalist id="gruposLista2">${grupos.map((g) => `<option value="${esc(g)}">`).join('')}</datalist>
       <button class="btn pri" data-es="clssalvar">Salvar regra</button><button class="btn" data-es="clsso" data-tip="Grava &quot;grupo: X&quot; nas Observações só dos lançamentos desta descrição, sem criar regra">Só nestes</button><button class="btn" data-es="clspular" data-tip="Vai para a próxima descrição sem mudar nada">Pular</button></div>
-      <div class="det">${pv.itens.length ? `Pegaria ${pv.itens.length} descrição(ões), ${pv.qtd} lançamento(s), R$ ${n0(pv.total)}: ${pv.itens.slice(0, 6).map((x) => esc(x.descricao) + ' (' + esc(x.grupoAtual) + ')').join(', ')}` : 'Nenhuma descrição casa com essa palavra.'}</div>
+      <div class="det">${pv.itens.length ? `Pegaria ${pl(pv.itens.length, 'descrição', 'descrições')}, ${pl(pv.qtd, 'lançamento', 'lançamentos')}, R$ ${n0(pv.total)}: ${pv.itens.slice(0, 6).map((x) => esc(x.descricao) + ' (' + esc(x.grupoAtual) + ')').join(', ')}` : 'Nenhuma descrição casa com essa palavra.'}</div>
       ${st.clsMsg ? `<div class="det ruim">${esc(st.clsMsg)}</div>` : ''}</section>`;
     return h;
   }
@@ -238,7 +239,7 @@
       const fila = G.filaSemGrupo(D, C.E.res), k = Math.max(0, fila.findIndex((x) => x.descricao === st.clsSel)), sel = fila[k]; if (!sel) return true;
       if (a === 'clspular') { st.clsSel = (fila[k + 1] || fila[0]).descricao; st.clsChave = null; st.clsMsg = ''; C.render(); return true; }
       const g = String(st.clsGrupo || '').trim(); if (!g) { st.clsMsg = 'Escolha ou digite um grupo.'; C.render(); return true; }
-      G.moverLinhas(D, sel.linhas, g); st.clsMsg = ''; st.msg = '"' + sel.descricao + '" → ' + g + ' só nestes ' + sel.linhas.length + ' lançamento(s).'; st.clsSel = ''; st.clsChave = null; C.mudou(); return true;
+      G.moverLinhas(D, sel.linhas, g); st.clsMsg = ''; st.msg = '"' + sel.descricao + '" → ' + g + (sel.linhas.length === 1 ? ' só neste lançamento.' : ' só nestes ' + sel.linhas.length + ' lançamentos.'); st.clsSel = ''; st.clsChave = null; C.mudou(); return true;
     }
     if (a === 'rver') { st.rSemUso = !st.rSemUso; C.render(); return true; }
     if (a === 'rnova') { const er = G.salvarRegra(D, -1, st.rChave, st.rGrupo, st.rExata); st.msg = er || 'Regra salva.'; if (!er) { st.rChave = ''; C.mudou(); } else C.render(); return true; }

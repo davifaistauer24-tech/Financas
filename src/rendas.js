@@ -7,13 +7,9 @@
   const NA_RENDA = ['Salário', 'Extra'];
   const vaiParaRenda = (t) => NA_RENDA.includes(t);
   const r2 = (x) => Math.round(x * 100) / 100;
-  const lerValor = (s) => {
-    if (typeof s === 'number') return s;
-    let t = String(s === undefined || s === null ? '' : s).trim().replace(/R\$\s*/gi, '').replace(/\s/g, '');   // v1.12 · "-R$ 100,00" (máscara do negativo) também
-    if (!t) return NaN;
-    if (t.includes(',')) t = t.replace(/\./g, '').replace(',', '.');
-    return Number(t);
-  };
+  // v1.18 · a mesma leitura do resto do app: "5.500" é cinco mil e quinhentos (aqui virava R$ 5,50)
+  const Mt = () => (typeof module !== 'undefined' && module.exports ? require('./engine.js') : root.Motor);
+  const lerValor = (s) => (typeof s === 'number' ? s : Mt().lerValor(s));
   function tipoDaRenda(r) {
     if (r && NA_RENDA.includes(r.tipo)) return r.tipo;
     return /^\s*sal[aá]rio/i.test(String((r && r.desc) || '')) ? 'Salário' : 'Extra';
@@ -37,12 +33,14 @@
     if (!desc) return { erro: 'Escreva a descrição.', campo: 'desc' };
     const valor = lerValor(f.valor);
     if (naRenda ? !isFinite(valor) : !(valor > 0)) return { erro: naRenda ? 'Valor inválido.' : 'Digite um valor maior que zero.', campo: 'valor' };
-    const data = /^\d{4}-\d{2}-\d{2}$/.test(f.data || '') ? f.data : hoje;
+    if (f.data && !Mt().dataValida(f.data)) return { erro: 'Confira a data: o ano tem quatro números, como 2026.', campo: 'data' };
+    const data = f.data || hoje;
     if (naRenda) {
       const p = String(f.pct === undefined || f.pct === null ? '' : f.pct).trim(), pv = p === '' ? null : lerValor(p) / 100;
       if (p !== '' && !(isFinite(pv) && pv >= 0 && pv <= 1)) return { erro: '% investir: de 0 a 100 (vazio = o de sempre).', campo: 'pct' };
       const L = dados.renda = dados.renda || [], antes = i === undefined || i === null ? null : L[i];
-      const item = Object.assign({}, antes || {}, { data, desc, valor: r2(valor), situacao: (antes && antes.situacao) || 'Real', pctInvestir: p === '' ? null : pv, tipo });
+      const item = Object.assign({}, antes || {}, { data, desc, valor: r2(valor), situacao: data <= hoje ? 'Real' : (antes && antes.situacao) || 'Real',   // v1.18 · salvar uma renda prevista cujo dia já chegou confirma que ela entrou
+         pctInvestir: p === '' ? null : pv, tipo });
       if (antes) L[i] = item; else L.push(item);
       L.sort((a, c) => (a.data || '').localeCompare(c.data || ''));
       return { ok: true, lista: 'renda', item };

@@ -4,7 +4,7 @@
   'use strict';
   const mod = (nome, arq) => (typeof module !== 'undefined' && module.exports ? require('./' + arq) : root[nome]);
   const somaMes = (k, n) => { const t = +k.slice(0, 4) * 12 + (+k.slice(5, 7) - 1) + n; return Math.floor(t / 12) + '-' + String((t % 12) + 1).padStart(2, '0'); };
-  const FORMAS_OK = (f) => ['', 'Dinheiro', 'PIX', 'Assinatura', 'Reserva', 'Investimento'].includes(f) || f.startsWith('Cartão');
+  const FORMAS_OK = (f) => ['', 'Dinheiro', 'PIX', 'Assinatura', 'Reserva', 'Investimento'].includes(f) || f.startsWith('Cartão') || /^d[ée]bito\b/i.test(f);   // v1.18 · as contas de débito cadastradas no app também valem
   // v1.11 · cada nome uma vez só (era "Mercado, Mercado, Restaurante…")
   const nomes = (l, max) => { const u = [...new Set(l)]; return u.slice(0, max || 4).join(', ') + (u.length > (max || 4) ? '…' : ''); };
   const br = (iso) => iso.slice(8, 10) + '/' + iso.slice(5, 7);
@@ -19,7 +19,7 @@
     l.length ? add('erro', l.length + (l.length === 1 ? ' gasto não entra' : ' gastos não entram') + ' em nenhuma conta (data inválida ou sem descrição): ' + nomes(l), 'gasto:' + fora[0].idx, l.length) : add('ok', 'Nenhum gasto com data inválida');
     const lim = new Date(Date.parse(hoje) - 60 * 864e5).toISOString().slice(0, 10), vis = new Set(); l = [];
     B.forEach((b) => { if (b.ok && b.tipo === 'Consumo' && !b.parcela && b.status !== 2 && b.data >= lim && b.valor > 0) { const k = b.data + '|' + b.desc.trim().toLowerCase() + '|' + b.valor.toFixed(2); if (vis.has(k)) l.push(b.desc + ' ' + br(b.data) + ' R$ ' + b.valor.toFixed(2).replace('.', ',')); else vis.add(k); } });
-    const nRep = l.length; nRep ? add('aviso', nRep + ' possível(is) lançamento(s) repetido(s) (mesmo dia, descrição e valor): ' + nomes(l), 'lancamentos', nRep) : add('ok', 'Nenhum lançamento repetido nos últimos 60 dias');
+    const nRep = l.length; nRep ? add('aviso', nRep + (nRep === 1 ? ' possível lançamento repetido' : ' possíveis lançamentos repetidos') + ' (mesmo dia, descrição e valor): ' + nomes(l), 'lancamentos', nRep) : add('ok', 'Nenhum lançamento repetido nos últimos 60 dias');
     l = B.filter((b) => b.ok && b.status === 2 && b.data < hoje).map((b) => b.desc + ' ' + br(b.data));
     const nProv = l.length; nProv ? add('aviso', nProv + (nProv === 1 ? ' gasto programado passou' : ' gastos programados passaram') + ' da data (foi gasto?): ' + nomes(l), 'virada', nProv) : add('ok', 'Nenhuma provisão vencida');
     const sg = [], sp = [];
@@ -38,7 +38,7 @@
   function resumo(dados, res, hoje) {
     const out = {}, mesA = hoje.slice(0, 7), mesP = somaMes(mesA, -1), B = res.base.g;
     try { const L = mod('Liberdade', 'liberdade.js').calcular(dados, res, hoje); out.liberdade = !(L.meta > 0) ? { txt: 'preencha as premissas', alerta: true } : { txt: Math.round(L.pct * 100) + '%' + (L.pct >= 1 ? ' · chegou!' : isFinite(L.anos) ? ' · ' + L.anos.toFixed(1).replace('.', ',') + ' anos (' + L.anoFI + ')' : '') }; } catch (e) { out.liberdade = { txt: '—' }; }
-    const C = dados.carteira; if (C && C.ativos) { const P = dados.carteiraPlano; let t = 'R$ ' + Math.round(C.ativos.reduce((s, a) => s + (+a.valor || 0), 0)).toLocaleString('pt-BR'), al = false; if (P && P.linhas.length) { const f = P.linhas.filter((x) => !x.feito).length; if (f) { t += ' · faltam ' + f + ' de ' + P.linhas.length; al = true; } else t += ' · aporte ✓'; } out.carteira = { txt: t, alerta: al }; }
+    const C = dados.carteira; if (C && C.ativos) { const P = dados.carteiraPlano; let t = 'R$ ' + Math.round(C.ativos.reduce((s, a) => s + (+a.valor || 0), 0)).toLocaleString('pt-BR'), al = false; if (P && P.linhas.length) { const f = P.linhas.filter((x) => !x.feito).length; if (f) { t += (f === 1 ? ' · falta ' : ' · faltam ') + f + ' de ' + P.linhas.length; al = true; } else t += ' · aporte ✓'; } out.carteira = { txt: t, alerta: al }; }
     try { const D = mod('Desejos', 'desejos.js').calcular(dados, res, hoje); const lib = D.linhas.filter((x) => x.situacao === 'Liberado'), esp = D.linhas.filter((x) => x.situacao === 'Esperando').length, cabe = lib.filter((x) => String(x.cabe).startsWith('cabe')).length;
       out.desejos = { txt: !lib.length && !esp ? 'lista vazia' : !lib.length ? esp + ' esperando' : lib.length + (lib.length === 1 ? ' liberado, ' : ' liberados, ') + cabe + (cabe === 1 ? ' cabe' : ' cabem') + ' · ' + esp + ' esperando' }; } catch (e) { out.desejos = { txt: '—' }; }
     let aA = 0, aP = 0, nA = 0; B.forEach((b) => { if (b.ok && b.tipo === 'Assinatura') { if (b.mes === mesA) { aA += b.valor; nA++; } else if (b.mes === mesP) aP += b.valor; } });

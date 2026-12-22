@@ -132,7 +132,7 @@
     if (a === 'copiar') {
       const rej = (ler(st.rej) || 0) / 100;
       if (!(st.destino > 2000) || st.destino === st.ano) { st.msg = 'Escolha um ano de destino diferente.'; C.render(); return true; }
-      const n = PA().copiarAno(D, st.ano, st.destino, rej); Au().sincronizarPlanejados(D, E.hoje, {}); st.msg = n + ' item(ns)/mês(es) copiado(s) para ' + st.destino + '.'; st.modo = ''; C.mudou(); return true;
+      const n = PA().copiarAno(D, st.ano, st.destino, rej); Au().sincronizarPlanejados(D, E.hoje, {}); st.msg = (n === 1 ? '1 valor copiado para ' : n + ' valores copiados para ') + st.destino + '.'; st.modo = ''; C.mudou(); return true;
     }
     return false;
   }
