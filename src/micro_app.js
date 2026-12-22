@@ -175,11 +175,13 @@
         $('.ap-a', e).style.width = base / maxPct * 100 + '%'; $('.ap-b', e).style.left = base / maxPct * 100 + '%'; $('.ap-b', e).style.width = Math.max(0, x.novo - base) / maxPct * 100 + '%';
         $('.ap-mk', e).style.left = x.meta / maxPct * 100 + '%';
         const chegou = x.novo >= x.meta - 0.002;   // v1.11 · o estado vem escrito: ✓ na meta, ou quanto falta (o traço na barra é a meta)
-        $('.ap-n', e).textContent = (chegou ? '✓ ' : '') + (x.add >= 1 ? '+' + brl(x.add) + ' · ' : '') + pc(x.novo) + (chegou ? ' · na meta (' + pc(x.meta) + ')' : ' · meta ' + pc(x.meta));
+        // v1.16 · acima da meta por mais de 1 ponto diz "acima da meta", como a Carteira ("passou"); antes dizia "na meta"
+        const acima = x.novo > x.meta + 0.01;
+        $('.ap-n', e).textContent = (chegou ? '✓ ' : '') + (x.add >= 1 ? '+' + brl(x.add) + ' · ' : '') + pc(x.novo) + (chegou ? (acima ? ' · acima da meta (' : ' · na meta (') + pc(x.meta) + ')' : ' · meta ' + pc(x.meta));
         if (chegou && !ok[i] && gesto) { M().buzz(9); mk[i].por(0.4).para(1, 14); }
         e.classList.toggle('ok', chegou); ok[i] = chegou;
       });
-      const nOk = ok.filter(Boolean).length; cap.innerHTML = `<b>${nOk} de ${CL.length}</b> classes na meta com esse aporte` + exterior();
+      const nOk = ok.filter(Boolean).length; cap.innerHTML = `<b>${nOk} de ${CL.length}</b> classes na meta ou acima com esse aporte` + exterior();
     }
     let a = clamp(J.ap || 0, 0, MAXA);
     desenha(a, false);

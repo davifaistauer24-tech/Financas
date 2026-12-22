@@ -3023,7 +3023,7 @@ html, .folha-corpo { overflow-anchor: none; }
 <dialog id="dlg"></dialog>
 <script>
 window.addEventListener('DOMContentLoaded', function () {
-window.VERSAO_APP = 'v1.16-orcamento-rolagem · 22/12 06:14';
+window.VERSAO_APP = 'dev · 22/12 07:09';
 // Ferramentas comuns dos gráficos do app: curva suave, linha vertical que segue o mouse/dedo com os valores,
 // dica flutuante (data-tip) e animações de entrada. Sem dependência do resto do app.
 (function (root) {
@@ -10147,11 +10147,13 @@ function mexe(el, n) { if (calmo() || !el || !el.animate) return; el.animate(MEX
         $('.ap-a', e).style.width = base / maxPct * 100 + '%'; $('.ap-b', e).style.left = base / maxPct * 100 + '%'; $('.ap-b', e).style.width = Math.max(0, x.novo - base) / maxPct * 100 + '%';
         $('.ap-mk', e).style.left = x.meta / maxPct * 100 + '%';
         const chegou = x.novo >= x.meta - 0.002;   // v1.11 · o estado vem escrito: ✓ na meta, ou quanto falta (o traço na barra é a meta)
-        $('.ap-n', e).textContent = (chegou ? '✓ ' : '') + (x.add >= 1 ? '+' + brl(x.add) + ' · ' : '') + pc(x.novo) + (chegou ? ' · na meta (' + pc(x.meta) + ')' : ' · meta ' + pc(x.meta));
+        // v1.16 · acima da meta por mais de 1 ponto diz "acima da meta", como a Carteira ("passou"); antes dizia "na meta"
+        const acima = x.novo > x.meta + 0.01;
+        $('.ap-n', e).textContent = (chegou ? '✓ ' : '') + (x.add >= 1 ? '+' + brl(x.add) + ' · ' : '') + pc(x.novo) + (chegou ? (acima ? ' · acima da meta (' : ' · na meta (') + pc(x.meta) + ')' : ' · meta ' + pc(x.meta));
         if (chegou && !ok[i] && gesto) { M().buzz(9); mk[i].por(0.4).para(1, 14); }
         e.classList.toggle('ok', chegou); ok[i] = chegou;
       });
-      const nOk = ok.filter(Boolean).length; cap.innerHTML = `<b>${nOk} de ${CL.length}</b> classes na meta com esse aporte` + exterior();
+      const nOk = ok.filter(Boolean).length; cap.innerHTML = `<b>${nOk} de ${CL.length}</b> classes na meta ou acima com esse aporte` + exterior();
     }
     let a = clamp(J.ap || 0, 0, MAXA);
     desenha(a, false);
@@ -14128,8 +14130,17 @@ function mexe(el, n) { if (calmo() || !el || !el.animate) return; el.animate(MEX
     return { itens: out, soma, pend };
   }
 
+  // v1.16 · o consumo do dia a dia que o modelo da Projeção ainda espera em cada mês futuro (além do já lançado): a mesma conta
+  // que a Cascata, o Orçamento e o Livre previsto do Hoje usam. Devolve { 'aaaa-mm': valor } só dos meses depois do atual.
+  function previstoDaProjecao(proj, hoje) {
+    const o = {}, mh = String(hoje || '').slice(0, 7);
+    ((proj && proj.tabela) || []).forEach((l) => { if (l && l.chave > mh && l.consumoPrevisto >= 0.5) o[l.chave] = l.consumoPrevisto; });
+    return o;
+  }
+
   // mesFim: período de vários meses (semestre), como o PeriodoDoPainel da planilha; vazio = só o mês
-  function calcular(dados, res, hoje, mes, mesFim) {
+  // opc.consumoPrevisto (v1.16): { mês: valor } de previstoDaProjecao; nos meses futuros vira o grupo "Consumo previsto"
+  function calcular(dados, res, hoje, mes, mesFim, opc) {
     const Mo = M_(), mesHoje = hoje.slice(0, 7), mesSeg = Mo.somaMes(mesHoje, 1);
     mesFim = mesFim && mesFim > mes ? mesFim : mes; const noPer = (k) => k >= mes && k <= mesFim, meses = []; for (let k = mes; k <= mesFim; k = Mo.somaMes(k, 1)) meses.push(k);
     const iniPer = mes + '-01', fimPer = mesFim + '-' + String(Mo.diasNoMes(mesFim)).padStart(2, '0');
@@ -14274,6 +14285,11 @@ function mexe(el, n) { if (calmo() || !el || !el.animate) return; el.animate(MEX
     const gList = maiores(grupos, MAX_GRUPOS, 'Outros', consNet);
     let mostrado = 0; gList.forEach((x) => { mostrado += x.v; });
     if (mostrado - consNet > 0.005) reemb = mostrado - consNet;
+    // v1.16 · mês futuro: o consumo que o modelo ainda espera sai do Livre (antes o "Ainda livre" mostrava só o lançado e
+    // ficava maior do que o Livre previsto do Hoje e a Sobra prevista da Cascata do mesmo mês)
+    let consPrev = 0; const CP = (opc && opc.consumoPrevisto) || {};
+    meses.forEach((k) => { if (k > mesHoje && +CP[k] > 0.005) consPrev += +CP[k]; });
+    if (consPrev > 0.005) { gList.push({ nome: 'Consumo previsto', v: consPrev, previsto: true }); mostrado += consPrev; }
     if (parc < 0) { reemb -= parc; parc = 0; }
     if (ass < 0) { reemb -= ass; ass = 0; }
 
@@ -14317,7 +14333,7 @@ function mexe(el, n) { if (calmo() || !el || !el.animate) return; el.animate(MEX
     const total = s + alem;
     return {
       ok: true, mes, mesFim, total, entrou: total - mFaltou, mFaltou, fontes: fList, destinos: dest, grupos: gl, rendaFluxo, nu, alem, aviso, esperado, itens,
-      projetado, nomeLivre, nomeAlem, atual, soma: { s, d }, grupoLista: grupos, aporteAtivo, galhos,
+      projetado, nomeLivre, nomeAlem, atual, soma: { s, d }, grupoLista: grupos, aporteAtivo, galhos, consumoPrevisto: consPrev,
     };
   }
 
@@ -14706,7 +14722,7 @@ function mexe(el, n) { if (calmo() || !el || !el.animate) return; el.animate(MEX
     return out;
   }
 
-  const api = { calcular, detalharAportes, layout, layoutLargo, layoutCel, dicaDe, maiores, abertura };
+  const api = { calcular, previstoDaProjecao, detalharAportes, layout, layoutLargo, layoutCel, dicaDe, maiores, abertura };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.Fluxo = api;
 })(typeof window !== 'undefined' ? window : globalThis);
@@ -15121,9 +15137,11 @@ function mexe(el, n) { if (calmo() || !el || !el.animate) return; el.animate(MEX
     agenda(passo);
     return plano;
   }
+  // v1.16 · o Fluxo dos meses futuros desconta o consumo previsto pelo modelo, como a Cascata e o Livre previsto do Hoje
+  const fxOpc = (E) => ({ consumoPrevisto: Fx().previstoDaProjecao ? Fx().previstoDaProjecao(E.proj, E.hoje) : {} });
   function fluxoF(C) {
     const E = C.E, ano = E.mes.slice(0, 4), per = est.fluxoPer || 'mes', ini = per === 's1' ? ano + '-01' : per === 's2' ? ano + '-07' : E.mes, fim = per === 's1' ? ano + '-06' : per === 's2' ? ano + '-12' : E.mes;
-    let F; try { F = Fx().calcular(E.dados, E.res, E.hoje, ini, fim); } catch (e) { return null; }
+    let F; try { F = Fx().calcular(E.dados, E.res, E.hoje, ini, fim, fxOpc(E)); } catch (e) { return null; }
     return F && F.total > 0.005 && F.fontes.length ? F : null;
   }
   function atualizarFluxo(C) {
@@ -15161,7 +15179,7 @@ function mexe(el, n) { if (calmo() || !el || !el.animate) return; el.animate(MEX
     const ano = E.mes.slice(0, 4), per = est.fluxoPer || 'mes', ini = per === 's1' ? ano + '-01' : per === 's2' ? ano + '-07' : E.mes, fim = per === 's1' ? ano + '-06' : per === 's2' ? ano + '-12' : E.mes;
     const nomeP = per === 'mes' ? C.nomeMes(E.mes) : (per === 's1' ? '1º' : '2º') + ' semestre de ' + ano;
     const segP = `<div class="filtros">${[['mes', 'Mês'], ['s1', '1º semestre'], ['s2', '2º semestre']].map(([k, t]) => `<button class="${per === k ? 'ativo' : ''}" data-an="fluxo:per:${k}">${t}</button>`).join('')}</div>`;
-    let F; try { F = Fx().calcular(E.dados, E.res, E.hoje, ini, fim); } catch (e) { return '<p class="det">Não foi possível montar o fluxo deste mês.</p>'; }
+    let F; try { F = Fx().calcular(E.dados, E.res, E.hoje, ini, fim, fxOpc(E)); } catch (e) { return '<p class="det">Não foi possível montar o fluxo deste mês.</p>'; }
     if (!(F.total > 0.005) || !F.fontes.length) return `<h2>Fluxo do dinheiro</h2>${segP}<p class="det">Sem entradas em ${nomeP}.</p>`;
     let h = `<h2>Fluxo do dinheiro</h2>${segP}<div class="sub">${nomeP} · de onde veio e para onde foi${F.mFaltou > 0.005 ? ` · <b class="ruim">gastou ${brl(F.mFaltou)} a mais do que tinha</b>` : ''}${F.aviso ? ` · <b class="ruim">${esc(F.aviso)}</b>` : ''}</div>
       <div style="margin:4px 0"><b style="font-size:22px">${rs2(F.entrou)}</b> <small>entrou no período</small></div>${W ? fluxoSvg(C, F, W) : '<div class="ex-graf ex-fluxo" data-ex="fluxo"></div>'}`;
@@ -15174,7 +15192,8 @@ function mexe(el, n) { if (calmo() || !el || !el.animate) return; el.animate(MEX
     const d = cat ? Fx().dicaDe(F, nome, cat) : '';
     const exp = { 'd:Livre para o mês': 'o que sobra depois de parcelas, arrasto, assinaturas, caixinhas e investimentos = consumo do dia a dia + não usado', 'd:Investir previsto': 'plano da aba Renda (% investir) que ainda não saiu da conta: os ativos do aporte em andamento que faltam comprar',
       'd:Caixinhas previstas': '% das caixinhas ainda não lançado neste mês', 'd:Arrasto': 'cartão de antes do período que passou para ele', 'd:Arrasto previsto': 'a previsão do Ritmo passa da meta: o cartão deve transbordar', 'd:Ajuste manual': 'a coluna Ajuste do Painel mensal', 'f:Ajuste manual': 'a coluna Ajuste do Painel mensal',
-      'g:Ainda livre': 'o que ainda pode gastar no mês (= Sobra do Painel, que já desconta o investimento e as caixinhas previstos)', 'g:Não usado': 'o que sobrou do livre (= Sobra do Painel mensal)', 'f:Outras entradas': 'presentes, PIX de alguém (Config > Outras entradas)',
+      'g:Ainda livre': 'o que ainda pode gastar no mês (= Sobra do Painel, que já desconta o investimento e as caixinhas previstos; nos meses que vêm, também o consumo previsto)',
+      'g:Consumo previsto': 'o consumo do dia a dia que o modelo da Projeção ainda espera para o mês, além do que já está lançado (o mesmo da Cascata e do Livre previsto)', 'g:Não usado': 'o que sobrou do livre (= Sobra do Painel mensal)', 'f:Outras entradas': 'presentes, PIX de alguém (Config > Outras entradas)',
       'f:Resgate de investimento': 'resgatou mais do que aportou no período', 'f:Gastou além do disponível': 'PIX/dinheiro que passou do disponível', 'f:Falta no planejado': 'o planejado e o lançado passam do que vai entrar' };
     const alvo = [].concat(F.fontes.map((x) => ['f', x]), F.destinos.map((x) => ['d', x]), F.grupos.map((x) => ['g', x]), [['m', { nome, v: F.total }]]).find((x) => x[0] === tipo && x[1].nome === nome);
     let h = `<div class="decomp" style="margin-top:8px"><div class="total"><span>${esc(nomeVis(nome))}</span><span>${alvo ? brl(alvo[1].v) : ''}</span></div>`;
@@ -19628,7 +19647,7 @@ function mexe(el, n) { if (calmo() || !el || !el.animate) return; el.animate(MEX
     h += `<div class="qd-novo"><div class="qd-linha"><input id="qdTexto" class="qd-in" placeholder="Anotar um bug, melhoria ou ideia…" value="${esc(f.t)}" autocomplete="off" enterkeyhint="done"><button class="qd-add" data-q="add" aria-label="Adicionar"${f.t.trim() || f.fotos.length ? '' : ' disabled'}>${IC.mais}</button></div>${f.fotos.length ? `<div class="qd-prev">${f.fotos.map((x, k) => miniatura(x, `tirar:${k}`, true)).join('')}</div>` : ''}
       <div class="qd-opts"><div class="qd-seg">${TIPOS.map(([k, n]) => `<button class="${k}${f.tipo === k ? ' ativo' : ''}" data-q="tipo:${k}">${IC[k]}<span>${n}</span></button>`).join('')}</div>
       <select class="qd-sel" data-qsel="onde" aria-label="Onde">${opcoesOnde(C, f.onde)}</select>
-      <button class="qd-flag${f.pri ? ' ativo' : ''}" data-q="pri" aria-pressed="${f.pri}" data-tip="Urgente: vai para o topo">${IC.flag}</button>
+      <button class="qd-flag${f.pri ? ' ativo' : ''}" data-q="pri" aria-pressed="${f.pri}" aria-label="Urgente" data-tip="Urgente: vai para o topo">${IC.flag}</button>
       <button class="qd-flag" data-q="foto" aria-label="Anexar foto" data-tip="Foto ou print (no computador dá para colar com Ctrl+V)">${IC.camera}</button></div></div>`;
     // filtros + abas (abas só no celular)
     h += `<div class="qd-barra"><div class="seg-dir qd-abas">${cols.map(([k, n]) => `<button class="${st.col === k ? 'ativo' : ''}" data-q="col:${k}">${n} <i>${I.filter((x) => x.st === k && vis(x)).length}</i></button>`).join('')}</div>
@@ -20650,7 +20669,7 @@ function mexe(el, n) { if (calmo() || !el || !el.animate) return; el.animate(MEX
       const lp = lpVisto(R.painel.find((x) => x.mes === mes)); if (!lp) return '';
       const pv = consumoPrevistoMes(mes), p = partes(lp.sobra - (pv ? pv.v : 0)); alvo = p.n;   // v1.15 · com o consumo previsto, como a Cascata
       rot = 'Livre previsto em ' + nomeM; val = p.i; cent = ',' + p.c;
-      det = 'Mês futuro: renda ' + brl(lp.renda) + ', com o que já está lançado e previsto' + (lp.temPrevisto ? ' (e o resto previsto de ' + nomeMes(lp.mesAnterior) + ')' : '') + (pv ? ', e ' + brl(pv.v) + ' de consumo previsto pelo modelo' : '') + '.';
+      det = 'Mês futuro: renda ' + brl(lp.renda) + ', com o que já está lançado e previsto' + (lp.temPrevisto ? ' (e o resto previsto de ' + nomeMes(lp.mesAnterior).toLowerCase() + ')' : '') + (pv ? ', e ' + brl(pv.v) + ' de consumo previsto pelo modelo' : '') + '.';
     }
     // v1.02 · no celular o Por dia também abre a conferência com o banco (antes só o cartão do computador era tocável)
     const toca = mes === mh && R.ritmo.cartao && rt;
@@ -21021,8 +21040,11 @@ function mexe(el, n) { if (calmo() || !el || !el.animate) return; el.animate(MEX
     } else {
       const lp = lpVisto(R.painel.find((x) => x.mes === mes)); if (!lp) return '';
       const pv = consumoPrevistoMes(mes), sob = lp.sobra - (pv ? pv.v : 0);   // v1.15 · com o consumo previsto, como a Cascata
-      rot = 'Livre previsto'; val = vv(sob); sub = [['renda', brl(lp.renda)], ['gasto previsto', brl(lp.renda - sob)]];
-      dica = 'Mês futuro: o que deve sobrar livre com o que já está lançado e previsto' + (lp.temPrevisto ? ', depois do resto previsto de ' + nomeMes(lp.mesAnterior) + ' (' + brl(lp.restante) + ')' : '') + (pv ? ', contando ' + brl(pv.v) + ' de consumo que o modelo ainda espera (só com o lançado: ' + brl(lp.sobra) + ')' : '') + '.';
+      // v1.16 · gasto previsto = tudo o que sai no mês (separado + consumo + consumo previsto). Antes era renda − sobra, e a sobra
+      // traz o saldo do mês anterior: com saldo, o gasto saía menor do que é ou até negativo (−R$ 5.015 com R$ 9.897 de saldo)
+      const entra = lp.disponivel + lp.separado, antes = entra - lp.renda;   // renda + saldo anterior (+ ajuste e outras entradas)
+      rot = 'Livre previsto'; val = vv(sob); sub = [['renda', brl(lp.renda)]].concat(Math.abs(antes) >= 0.5 ? [['saldo anterior', brl(antes)]] : [], [['gasto previsto', brl(entra - sob)]]);
+      dica = 'Mês futuro: o que deve sobrar livre com o que já está lançado e previsto' + (lp.temPrevisto ? ', depois do resto previsto de ' + nomeMes(lp.mesAnterior).toLowerCase() + ' (' + brl(lp.restante) + ')' : '') + (pv ? ', contando ' + brl(pv.v) + ' de consumo que o modelo ainda espera (só com o lançado: ' + brl(lp.sobra) + ')' : '') + '.';
     }
     return `<div class="kpi kpi-dia clicavel" data-acao="ritmo"><div class="rot">${esc(rot)}${info(dica)}</div><div class="val">${val}</div>${typeof sub === 'string' ? sub : `<div class="kl">${sub.map(([a, b]) => `<div><span>${esc(a)}</span><b>${esc(b)}</b></div>`).join('')}</div>`}${dias}</div>`;
   }
@@ -21052,7 +21074,7 @@ function mexe(el, n) { if (calmo() || !el || !el.animate) return; el.animate(MEX
       const consumo = d.fixos + d.ess + d.esc + d.cx;
       const seg = CORES.map(([k, , c]) => d[k] > 0.5 ? `<i class="seg-${k}" style="height:${(d[k] / topo * 100).toFixed(2)}%${c ? ';background:' + c : ''}"></i>` : '').join('');
       const nm = MESES[+d.m.slice(5) - 1].slice(0, 3);
-      return `<button class="ob${d.m === sel.m ? ' on' : ''}${d.m > E.hoje.slice(0, 7) ? ' fut' : ''}" style="--i:${ci}" data-orcmes="${d.m}" data-tip="${nm}/${d.m.slice(2, 4)}: gasto ${brl(consumo)}${d.prev > 0.5 ? ' + previsto ' + brl(d.prev) : ''}, guardado ${brl(d.guard)}, renda ${brl(d.renda)}">
+      return `<button class="ob${d.m === sel.m ? ' on' : ''}${d.m > E.hoje.slice(0, 7) ? ' fut' : ''}" style="--i:${ci}" data-orcmes="${d.m}" aria-pressed="${d.m === sel.m}" data-tip="${nm}/${d.m.slice(2, 4)}: gasto ${brl(consumo)}${d.prev > 0.5 ? ' + previsto ' + brl(d.prev) : ''}, guardado ${brl(d.guard)}, renda ${brl(d.renda)}">
         <span class="ob-v">${d.renda > 0 && d.m <= E.hoje.slice(0, 7) ? pct(consumo / d.renda) : ''}</span><span class="ob-pilha">${d.renda > 0 ? `<b class="ob-renda" style="bottom:${(d.renda / topo * 100).toFixed(2)}%"></b>` : ''}${seg}</span><span class="ob-m">${nm}${d.m.slice(5) === '01' ? '<small>' + d.m.slice(2, 4) + '</small>' : ''}</span></button>`;
     };
     const o = sel.o, nomeSel = MESES[+sel.m.slice(5) - 1];
@@ -21907,7 +21929,7 @@ function mexe(el, n) { if (calmo() || !el || !el.animate) return; el.animate(MEX
     h += `<section class="painel"><h2>Seus dados</h2>${temDados ? `<p>${E.dados.gastos.length} gastos e ${E.dados.renda.length} rendas${E.dados.importadoEm ? ' · importado em ' + dataBR(E.dados.importadoEm.slice(0, 10)) : ''}.</p>` : '<p>Nenhum dado ainda. Traga os dados pela nuvem (abaixo) ou pela planilha antiga.</p>'}
       <div class="seg"><button class="btn pri" id="btBackup">Baixar backup (.json)</button><button class="btn" id="btRestaurar">Restaurar backup</button><button class="btn" id="btDiag" data-tip="Arquivo com o que explica o saldo das caixinhas (sem números de cartão ou conta), para mandar ao Claude">Gerar diagnóstico</button></div>
       <p class="det" id="impStatus" style="font-weight:600">${esc(E.impStatus || '')}</p>
-      ${(() => { const L = backupsLista(); return L.length ? `<p>Cópias automáticas neste aparelho (1 por dia, e uma antes de trocar uma versão dos dados por outra): <select class="campo" id="selBkp">${L.map((b, i) => `<option value="${i}">${dataBR(b.dia)}${b.hora ? ' ' + esc(b.hora) : ''} · ${b.n} gastos${b.motivo ? ' · ' + esc(b.motivo) : ''}</option>`).join('')}</select> <button class="btn" id="btVoltarBkp">Voltar para esta cópia</button></p>` : ''; })()}
+      ${(() => { const L = backupsLista(); return L.length ? `<p>Cópias automáticas neste aparelho (1 por dia, e uma antes de trocar uma versão dos dados por outra): <select class="campo" id="selBkp" aria-label="Cópia automática para voltar">${L.map((b, i) => `<option value="${i}">${dataBR(b.dia)}${b.hora ? ' ' + esc(b.hora) : ''} · ${b.n} gastos${b.motivo ? ' · ' + esc(b.motivo) : ''}</option>`).join('')}</select> <button class="btn" id="btVoltarBkp">Voltar para esta cópia</button></p>` : ''; })()}
       </section>`;
     h += '<section class="painel"><h2>Nuvem (Supabase)</h2>';
     if (!c) {
