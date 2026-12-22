@@ -18,7 +18,13 @@
   }
   function acao(C, v) {
     const E = C.E;
-    if (v === 'lancamentos:prec') { E.fPrec = 'vazio'; E.busca = ''; E.aba = 'lancamentos'; }
+    if (v === 'lancamentos:prec') {
+      // v1.21 · abre a lista de Gastos no período que tem as pendências (antes ficava em Renda, ou no mês atual com a pendência no
+      // mês passado, e a lista vinha vazia), sem os outros filtros
+      const P = mod('Pendencias', 'pendencias.js').mesesSemPrec(E.res, E.hoje);
+      E.fPrec = 'vazio'; E.busca = ''; E.lista = 'gastos'; E.filtro = 'consumo'; E.fGrupo = E.fForma = E.fMin = ''; E.aba = 'lancamentos';
+      if (P.length > 1) { E.exPer = 'custom'; E.exDe = P[0] + '-01'; E.exAte = P[P.length - 1] + '-' + mod('Motor', 'engine.js').diasNoMes(P[P.length - 1]); } else { E.exPer = 'mes'; E.mes = P[0] || E.hoje.slice(0, 7); }
+    }
     else if (v === 'estrat') { mod('TelaEstrat', 'tela_estrat.js').acao(C, 'aba:classificar'); return true; }   // v0.62 · a fila sem grupo mora em Grupos e regras
     else E.aba = v;
     C.render(); if (C.rolarTopo) C.rolarTopo(); else if (typeof window !== 'undefined') window.scrollTo(0, 0); return true;

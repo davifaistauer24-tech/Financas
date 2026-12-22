@@ -1004,10 +1004,22 @@
     const lp = res.painel.find((x) => x.mes === mes);
     if (!lp) return null;
     let consumoLanc = 0, futuro = 0, assin = 0, rendaF = 0, ganhosF = 0;
+    // v1.21 · investimento e caixinha: o que vale é o dia em que o dinheiro saiu. Agendado para depois de hoje ainda está na conta;
+    // depósito de um mês que vem já transferido ("transferido em") não está mais
+    let agendado = 0, adiantado = 0;
+    const deSaldo = new Set((dados.caixinhas || []).filter((c) => c.ativa && tipoCx(c.tipo) === 'Saldo').map((c) => chaveTxt(c.nome)));
+    res.base.g.forEach((b) => {
+      if (!b.ok || b.virtual || b.tipo === 'Consumo' || b.tipo === 'Assinatura') return;
+      const saiu = dataTransferida(b.obs) || b.data;
+      if (b.mes === mes && saiu > hoje) agendado += b.valor;
+      else if (b.mes > mes && saiu <= hoje && !deSaldo.has(prefixoCaixinha(b.desc))) adiantado += b.valor;   // a de Saldo já sai em "Saldo (fora da conta)"
+    });
     res.base.g.forEach((b) => {
       if (!b.ok || b.mes !== mes) return;
       if (b.tipo === 'Consumo' && !b.pagoCx) consumoLanc += b.valor;
-      if (b.data > hoje && !b.parcela && (b.forma === 'PIX' || b.forma === 'Dinheiro' || b.forma.slice(0, 6) === 'Cartão' || /^d[ée]bito\b/i.test(b.forma))) futuro += b.valor;
+      // v1.21 · todo consumo com data depois de hoje ainda não saiu da conta (também o parcelado no PIX e o sem forma). Fica de fora
+      // o pago com caixinha, que não mexe no livre, e a parcela do cartão, que já está na fatura do mês
+      if (b.data > hoje && b.tipo === 'Consumo' && !b.pagoCx && !(b.parcela && /^cart[ãa]o/i.test(b.forma))) futuro += b.valor;
       if (b.forma === 'Assinatura' && b.data > hoje) assin += b.valor;
     });
     res.base.r.forEach((x) => { if (x.ok && x.mes === mes && x.data > hoje && x.valor > 0) rendaF += x.valor; });
@@ -1021,10 +1033,15 @@
     const plano = res.plano[mes] || { inv: 0, cx: 0 };
     const g = guardadoComoCaixinhas(dados, res) || guardadoSaldo(dados, hoje);
     const fatura = lp.faturaEsperada;
+    // v1.21 · fatura de um mês que já fechou e ainda não foi paga: o dinheiro segue na conta. Antes a virada do mês tirava esse valor
+    // antes do pagamento. Só vale a partir do 1º mês com pagamento marcado em Cartões: antes dele não dá para saber o que foi pago
+    const comPago = res.painel.filter((x) => x.pago !== null).map((x) => x.mes).sort()[0] || '';
+    const faturaAnt = comPago ? r2(res.painel.reduce((t, x) => t + (x.mes >= comPago && x.mes < mes ? x.faturaEsperada : 0), 0)) : 0;
     const partes = [
       ['Saldo (fora da conta)', -(g.semRend !== undefined ? g.semRend : g.total)], ['PIX/compras futuras', futuro], ['assinaturas a cobrar', assin],
-      [fatura < 0 ? 'fatura paga adiantada' : 'fatura até hoje', fatura], ['investir não aportado', plano.inv],
-      ['caixinhas não aportadas', plano.cx], ['você deve', devo], ['renda a entrar', -rendaF],
+      [fatura < 0 ? 'fatura paga adiantada' : 'fatura até hoje', fatura],
+      [faturaAnt < 0 ? 'pago a mais em faturas anteriores' : 'faturas anteriores não pagas', faturaAnt], ['investir não aportado', plano.inv],
+      ['caixinhas não aportadas', plano.cx], ['investimentos e caixinhas com data futura', agendado], ['depósitos adiantados', -adiantado], ['você deve', devo], ['renda a entrar', -rendaF],
       ['outras entradas', -ganhosF], ['foi p/ o próximo mês', -transb],
     ];
     const conta = lp.sobra + partes.reduce((s, p) => s + p[1], 0);

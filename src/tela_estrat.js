@@ -69,7 +69,7 @@
     e.grupos.forEach((g, i) => {
       if (e.nTopG && i === e.nTopG) h += '<div class="es-corte"><span>80% do gasto</span></div>';
       const t = g.tendencia, sub = t > 0.5 ? 'sobe' : t < -0.5 ? 'cai' : '';
-      h += `<a href="#" class="es-g ${i < e.nTopG ? 'top' : ''}" style="animation-delay:${Math.min(i, 14) * 30}ms" data-es="exp:${esc(g.grupo)}" data-tip="<b>${esc(g.grupo)}</b><br>${n0(g.total)}/mês · ${p0(g.pct)} (acum. ${p0(g.acum)})<br>${g.vezes} lançamentos${g.sinal ? '<br>' + esc(g.sinal) : ''}"><span class="es-n"><i style="background:${pal(i)}"></i>${esc(g.grupo)}</span><div class="es-b" style="width:${g.total / mx * 100}%"><i class="ess" style="flex:${g.essencial}"></i><i class="esc" style="flex:${g.escolha}"></i><i class="fix" style="flex:${g.fixo}"></i></div><em>${n0(g.total)}</em><u class="${sub}">${sub ? (t > 0 ? '▲' : '▼') + ' ' + n0(Math.abs(t)) : ''}</u></a>`;
+      h += `<a href="#" class="es-g ${i < e.nTopG ? 'top' : ''}" style="animation-delay:${Math.min(i, 14) * 30}ms" data-es="exp:${esc(g.grupo)}" data-tip="<b>${esc(g.grupo)}</b><br>${n0(g.total)}/mês · ${p0(g.pct)} (acum. ${p0(g.acum)})<br>${pl(g.vezes, 'lançamento', 'lançamentos')}${g.sinal ? '<br>' + esc(g.sinal) : ''}"><span class="es-n"><i style="background:${pal(i)}"></i>${esc(g.grupo)}</span><div class="es-b" style="width:${g.total / mx * 100}%"><i class="ess" style="flex:${g.essencial}"></i><i class="esc" style="flex:${g.escolha}"></i><i class="fix" style="flex:${g.fixo}"></i></div><em>${n0(g.total)}</em><u class="${sub}">${sub ? (t > 0 ? '▲' : '▼') + ' ' + n0(Math.abs(t)) : ''}</u></a>`;
     });
     return h + '</div><div class="sh-leg"><span><i style="background:var(--acento)"></i>essencial</span><span><i style="background:var(--aviso)"></i>escolha</span><span><i style="background:color-mix(in srgb, var(--txt) 40%, var(--card))"></i>fixo</span><span>▲ sobe · ▼ cai (R$/mês)</span><span>toque para ver os lançamentos</span></div>';
   }
@@ -81,14 +81,14 @@
     const corte = e.nCorteD ? e.nCorteD / Math.max(1, e.pareto.length - 1) * W : null;
     let h = `<div class="sh-dt"><h2>Maiores descrições</h2><span class="sh-chip" data-tip="Quantas descrições somam 80% do gasto">${e.nCorteD} de ${e.nDesc} = 80%</span></div>
       <svg viewBox="0 0 ${W} ${H}" class="es-curva" preserveAspectRatio="none"><path d="M0,${H - 3} ${pts.map((q) => 'L' + q[0].toFixed(1) + ',' + q[1].toFixed(1)).join(' ')}" fill="none" stroke="var(--acento)" stroke-width="2.4" vector-effect="non-scaling-stroke"/>${corte !== null ? `<line x1="${corte}" x2="${corte}" y1="0" y2="${H}" stroke="var(--aviso)" stroke-dasharray="4 3" vector-effect="non-scaling-stroke"/>` : ''}</svg><div class="es-gl">`;
-    L.forEach((p, i) => { h += `<div class="es-g top" style="animation-delay:${i * 30}ms" data-tip="<b>${esc(p.descricao)}</b><br>${esc(p.grupo)} · ${esc(p.natureza)}<br>${p.vezes} vezes · ticket ${n0(p.ticket)}<br>${p0(p.pct)} (acum. ${p0(p.acum)})"><span class="es-n"><i style="background:${COR_N[p.natureza] || 'var(--sub)'}"></i>${esc(p.descricao)}</span><div class="es-b" style="width:${p.mes / mx * 100}%"><i class="ess" style="flex:1;background:${COR_N[p.natureza] || 'var(--acento)'}"></i></div><em>${n0(p.mes)}</em><u>${p0(p.acum)}</u></div>`; });
+    L.forEach((p, i) => { h += `<div class="es-g top" style="animation-delay:${i * 30}ms" data-tip="<b>${esc(p.descricao)}</b><br>${esc(p.grupo)} · ${esc(p.natureza)}<br>${pl(p.vezes, 'vez', 'vezes')} · ticket ${n0(p.ticket)}<br>${p0(p.pct)} (acum. ${p0(p.acum)})"><span class="es-n"><i style="background:${COR_N[p.natureza] || 'var(--sub)'}"></i>${esc(p.descricao)}</span><div class="es-b" style="width:${p.mes / mx * 100}%"><i class="ess" style="flex:1;background:${COR_N[p.natureza] || 'var(--acento)'}"></i></div><em>${n0(p.mes)}</em><u>${p0(p.acum)}</u></div>`; });
     return h + '</div><p class="sh-nota">R$ por mês · à direita, quanto já somou do total.</p>';
   }
 
   function vNat(C, e) {
     const esc = C.esc, tot = e.naturezas.reduce((a, x) => a + x.mes, 0) || 1, fmx = Math.max(...e.faixas.map((x) => x.total), 1);
     let h = `<div class="sh-dt"><h2>Natureza</h2></div><div class="es-nat">${e.naturezas.map((x, i) => `<div class="es-nc" style="animation-delay:${i * 60}ms" data-tip="${esc(x.dica)}"><i style="background:${COR_N[x.natureza] || pal(i)}"></i><span>${esc(x.natureza)}</span><b>${n0(x.mes)}</b><small>${p0(x.pct)}${x.dica ? ' · ' + esc(x.dica) : ''}</small></div>`).join('')}</div>`;
-    h += `<div class="sh-dt" style="margin-top:6px"><h2>Tamanho dos gastos</h2><span class="sh-chip"${e.reembolsos >= 0.5 ? ` data-tip="${esc('Só as compras: R$ ' + n0(e.faixasBase / e.nMeses) + '/mês, antes de R$ ' + n0(e.reembolsos / e.nMeses) + '/mês de reembolsos. O total da tela é o líquido.')}"` : ''}>% das compras${e.reembolsos >= 0.5 ? ' (sem reembolsos)' : ''}</span></div><div class="es-gl">${e.faixas.map((x, i) => `<div class="es-g top" style="animation-delay:${i * 40}ms" data-tip="<b>${esc(x.faixa)}</b><br>${x.qtd} lançamentos · R$ ${n0(x.total)}"><span class="es-n">${esc(x.faixa)}</span><div class="es-b" style="width:${x.total / fmx * 100}%"><i class="ess" style="flex:1"></i></div><em>${p0(x.pct)}</em><u>${x.qtd}×</u></div>`).join('')}</div>`;
+    h += `<div class="sh-dt" style="margin-top:6px"><h2>Tamanho dos gastos</h2><span class="sh-chip"${e.reembolsos >= 0.5 ? ` data-tip="${esc('Só as compras: R$ ' + n0(e.faixasBase / e.nMeses) + '/mês, antes de R$ ' + n0(e.reembolsos / e.nMeses) + '/mês de reembolsos. O total da tela é o líquido.')}"` : ''}>% das compras${e.reembolsos >= 0.5 ? ' (sem reembolsos)' : ''}</span></div><div class="es-gl">${e.faixas.map((x, i) => `<div class="es-g top" style="animation-delay:${i * 40}ms" data-tip="<b>${esc(x.faixa)}</b><br>${pl(x.qtd, 'lançamento', 'lançamentos')} · R$ ${n0(x.total)}"><span class="es-n">${esc(x.faixa)}</span><div class="es-b" style="width:${x.total / fmx * 100}%"><i class="ess" style="flex:1"></i></div><em>${p0(x.pct)}</em><u>${x.qtd}×</u></div>`).join('')}</div>`;
     h += bolinhas(C, e);
     return h;
   }
@@ -120,7 +120,7 @@
     if (!c.temPalavras) return '<p class="sh-vazio">Sem palavras-chave do carro. Cadastre em “Palavras do carro” (Grupos e regras).</p>';
     const tmx = Math.max(...c.tipos.map((x) => x.mes), 1), mmx = Math.max(...c.meses.map((x) => x.total), 1);
     let h = `<div class="sh-dt"><h2>Carro</h2><button class="btn peq" data-es="aba:carro">Palavras do carro</button></div><div class="sh-ms"><div class="sh-m"><small>Por mês</small><b>${rs(c.mesMedio)}</b></div><div class="sh-m"><small>12 meses</small><b>${rs(c.total)}</b></div>${c.pctSalario !== null ? `<div class="sh-m"><small>Do salário</small><b>${(c.pctSalario * 100).toFixed(1).replace('.', ',')}%</b></div>` : ''}</div>`;
-    h += `<div class="es-gl">${c.tipos.map((x, i) => `<div class="es-g top" style="animation-delay:${i * 40}ms" data-tip="<b>${esc(x.tipo)}</b><br>${x.qtd} lançamentos · 12 meses ${n0(x.total)}"><span class="es-n"><i style="background:${pal(i)}"></i>${esc(x.tipo)}</span><div class="es-b" style="width:${x.mes / tmx * 100}%"><i class="ess" style="flex:1;background:${pal(i)}"></i></div><em>${n0(x.mes)}</em><u>${p0(x.pct)}</u></div>`).join('')}</div>`;
+    h += `<div class="es-gl">${c.tipos.map((x, i) => `<div class="es-g top" style="animation-delay:${i * 40}ms" data-tip="<b>${esc(x.tipo)}</b><br>${pl(x.qtd, 'lançamento', 'lançamentos')} · 12 meses ${n0(x.total)}"><span class="es-n"><i style="background:${pal(i)}"></i>${esc(x.tipo)}</span><div class="es-b" style="width:${x.mes / tmx * 100}%"><i class="ess" style="flex:1;background:${pal(i)}"></i></div><em>${n0(x.mes)}</em><u>${p0(x.pct)}</u></div>`).join('')}</div>`;
     h += `<div class="vr-fc es-pc" data-mi="bi" data-bi-sel=".vr-fm" data-bi-g=".vr-fb" data-bi-o="no carro">${c.meses.map((x, i) => `<div class="vr-fm" data-bv="${Math.round(x.total || 0)}" data-br="${mm(x.mes)}" data-tip="<b>${mm(x.mes)}</b><br>total ${n0(x.total)}<br>combustível ${n0(x.combustivel)} · outros ${n0(x.outros)}"><span class="vr-fb"><i style="height:${x.combustivel / mmx * 100}%;background:var(--aviso);animation-delay:${i * 40}ms;max-width:11px"></i><i style="height:${x.outros / mmx * 100}%;background:var(--acento);animation-delay:${i * 40 + 50}ms;max-width:11px"></i></span><small>${mm(x.mes).split('/')[0]}</small></div>`).join('')}</div><div class="sh-leg"><span><i style="background:var(--aviso)"></i>combustível</span><span><i style="background:var(--acento)"></i>outros</span></div>`;
     return h;
   }
@@ -165,7 +165,7 @@
     h += tabela(['Descrição', 'Vezes', 'Total', 'Motivo'], r.itens.map((x) => [`<a href="#" data-es="sel:${esc(x.chave)}">${esc(x.descricao)}</a>`, x.vezes, rs(x.total), esc(x.origem)]));
     const sel = r.itens.find((x) => x.chave === st.explSel);
     if (sel) {
-      h += `<section class="es-form"><b>${esc(sel.descricao)} · ${sel.vezes} lançamento(s)</b><div class="det">${sel.detalhe.slice(0, 12).map((d) => C.dataBR(d.data) + ' ' + nf2.format(d.valor)).join(' · ')}</div>
+      h += `<section class="es-form"><b>${esc(sel.descricao)} · ${pl(sel.vezes, 'lançamento', 'lançamentos')}</b><div class="det">${sel.detalhe.slice(0, 12).map((d) => C.dataBR(d.data) + ' ' + nf2.format(d.valor)).join(' · ')}</div>
         <div class="es-fl"><input class="campo" list="gruposLista" placeholder="Mover para…" data-esin="destino" value="${esc(st.destino || '')}"><datalist id="gruposLista">${grupos.map((g) => `<option value="${esc(g)}">`).join('')}</datalist>
         <button class="btn peq" data-es="mover">Mover só estes</button><button class="btn peq" data-es="tirar">Voltar a seguir as regras</button></div>
         <div class="es-fl"><input class="campo" placeholder="Palavra-chave da regra" data-esin="chave" value="${esc(st.previaChave || '')}">
@@ -203,7 +203,7 @@
   }
   function regras(C) {
     const E = C.E, esc = C.esc, D = E.dados, G = Gr(), lista = D.regrasGrupos || [], grupos = G.listaDeGrupos(D);
-    let h = `<div class="det">${lista.length} regra(s). "Contém" pega toda descrição com a palavra (a mais longa vale primeiro); "Exata" só a igual. A regra vale também para os lançamentos já feitos; "grupo: X" nas Observações vence a regra.</div>
+    let h = `<div class="det">${pl(lista.length, 'regra', 'regras')}. "Contém" pega toda descrição com a palavra (a mais longa vale primeiro); "Exata" só a igual. A regra vale também para os lançamentos já feitos; "grupo: X" nas Observações vence a regra.</div>
       <section class="es-form"><b>Nova regra</b><div class="es-fl"><input class="campo" data-esin="rchave" placeholder="Palavra-chave" value="${esc(st.rChave || '')}">
       <input class="campo" list="gruposLista3" data-esin="rgrupo" placeholder="Grupo" value="${esc(st.rGrupo || '')}"><datalist id="gruposLista3">${grupos.map((g) => `<option value="${esc(g)}">`).join('')}</datalist>
       <label><input type="checkbox" data-esin="rexata"${st.rExata ? ' checked' : ''}> Exata</label><button class="btn pri" data-es="rnova">Adicionar</button></div></section>`;
@@ -226,13 +226,15 @@
       const r = G.explorar(D, C.E.res, st.explGrupo, st.explPer, C.E.hoje), it = r.itens.find((x) => x.chave === st.explSel); if (!it) return true;
       if (a === 'tirar') { G.voltarARegra(D, it.linhas); st.msg = '"' + it.descricao + '" volta a seguir as regras.'; C.mudou(); return true; }
       const dest = String(st.destino || '').trim(); if (!dest) { st.msg = 'Escolha o grupo de destino em "Mover para".'; C.render(); return true; }
-      if (a === 'mover') { G.moverLinhas(D, it.linhas, dest); st.msg = '"' + it.descricao + '" → ' + dest + ' (' + it.linhas.length + ' lançamento(s)).'; C.mudou(); return true; }
+      if (a === 'mover') { G.moverLinhas(D, it.linhas, dest); st.msg = '"' + it.descricao + '" → ' + dest + ' (' + pl(it.linhas.length, 'lançamento', 'lançamentos') + ').'; C.mudou(); return true; }
       const er = G.salvarRegra(D, -1, st.previaChave, dest, st.previaExata); st.msg = er || 'Regra salva: "' + st.previaChave + '" → ' + dest + (st.previaExata ? ' (Exata)' : ' (Contém)') + '. Lançamentos com "grupo:" manual não mudam.';
       if (!er) C.mudou(); else C.render(); return true;
     }
     if (a === 'cls') { st.clsSel = rest; st.clsChave = null; st.clsMsg = ''; C.render(); return true; }
     if (a === 'clssalvar') {
-      const chave = st.clsChave !== undefined && st.clsChave !== null ? st.clsChave : Es().normTxt(st.clsSel), er = G.salvarRegra(D, -1, chave, st.clsGrupo, st.clsExata);
+      // v1.21 · a palavra é a que a tela mostra: se a descrição escolhida já saiu da fila, é a primeira (antes a regra ia com a antiga)
+      const fila = G.filaSemGrupo(D, C.E.res), sel = fila.find((x) => x.descricao === st.clsSel) || fila[0];
+      const chave = st.clsChave !== undefined && st.clsChave !== null ? st.clsChave : sel ? Es().normTxt(sel.descricao) : '', er = G.salvarRegra(D, -1, chave, st.clsGrupo, st.clsExata);
       st.clsMsg = er; if (!er) { st.clsChave = null; st.clsSel = ''; C.mudou(); } else C.render(); return true;
     }
     if (a === 'clsso' || a === 'clspular') {
