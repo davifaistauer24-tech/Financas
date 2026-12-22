@@ -2998,6 +2998,64 @@ html, .folha-corpo { overflow-anchor: none; }
 .apo-ac select { font: inherit; padding: 8px; border-radius: var(--r-s); border: 1px solid var(--borda-campo); background: var(--campo); color: var(--txt); }
 .apo-hist { margin-top: 12px; } .apo-hist .apo-tr { margin-top: 8px; } .apo-pvd { margin-top: 12px; }
 
+/* ===================== v1.21 · telas mais simples: gavetas, avisos num cartão só, "Análises" e "Mais" ===================== */
+/* gaveta: uma linha fechada com o nome e, à direita, os números principais do que está guardado */
+.gv.gv { padding: 0; margin: 16px 0 0; display: block; }
+.gv > summary { display: flex; align-items: center; gap: 12px; min-height: 52px; padding: 8px 16px; margin: 0; list-style: none; cursor: pointer; color: var(--txt); font-size: 15px; font-weight: 700; border-radius: inherit; }
+.gv > summary::-webkit-details-marker { display: none; } .gv > summary::before { content: none; }
+.gv > summary:focus-visible { outline: 2px solid var(--acento); outline-offset: -2px; }
+.gv-t { flex: 0 1 auto; min-width: 0; }
+.gv-r { flex: 1 1 0; min-width: 0; text-align: right; font-size: var(--fs-s); font-weight: 500; color: var(--sub); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-variant-numeric: tabular-nums; }
+.gv-seta { flex: none; color: var(--sub); transition: transform var(--rapido); } .gv > summary > .gv-seta:nth-child(2) { margin-left: auto; }
+.gv[open] > summary > .gv-seta { transform: rotate(180deg); }
+.gv-c { padding: 4px 16px 16px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; } .gv-c > * { min-width: 0; margin-block: 0; }
+.gv.pede > summary .gv-r { color: var(--aviso); font-weight: 800; }
+/* dentro de um cartão: só um fio em cima, sem cartão próprio */
+.gv.gv-in { margin: 12px 0 0; border-top: 1px solid var(--fio); border-radius: 0; }
+.gv.gv-in > summary { padding: 8px 0; min-height: 48px; font-size: var(--fs-s); border-radius: 0; } .gv.gv-in > .gv-c { padding: 4px 0 8px; }
+.sl .lb-duo > .gv, .virada .gv { margin-top: 0; }
+@media (hover: hover) { .gv > summary:hover .gv-t { color: var(--acento); } }
+/* Hoje: virada, pendências e limite de grupo em linhas de um cartão só */
+.avs { margin: 0 0 16px; padding: 0 16px; border-radius: var(--r-l); background: var(--card-bg, var(--card)); box-shadow: var(--sombra); }
+.av-l { width: 100%; display: flex; align-items: center; gap: 12px; min-height: 48px; padding: 8px 0; border: 0; background: none; color: var(--txt); font: inherit; font-size: var(--fs-s); font-weight: 700; text-align: left; cursor: pointer; }
+.av-l + .av-l { border-top: 1px solid var(--fio); }
+.av-t { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.av-n { width: 24px; height: 24px; flex: none; border-radius: 50%; display: grid; place-items: center; background: color-mix(in srgb, var(--aviso) 18%, var(--card)); color: var(--txt); font-size: 12px; font-weight: 800; } .av-n svg { width: 14px; height: 14px; }
+.av-l.ruim .av-n { background: var(--ruim); color: var(--sobre-ruim, #fff); }
+.av-l > .hi-seta { width: 16px; height: 16px; flex: none; color: var(--sub); }
+/* botão que guarda as opções menos usadas da fila */
+.ai-mais .ic-baixo { width: 14px !important; height: 14px !important; margin-left: -2px; }
+.seg-dir.seg-graf .ai-mais { display: inline-flex; align-items: center; gap: 4px; }
+.pop-mais .mt-it.sel { background: var(--tinta); }
+@media (max-width: 640px) {
+  .abas-int { gap: 6px; } .abas-int button { padding: 0 12px 0 8px; gap: 6px; }
+  .g-dir .seg-dir.seg-graf { gap: 6px; } .g-dir .seg-dir.seg-graf button { padding: 8px 12px; }
+  .abas-int button:not(.ai-mais) svg:first-child, .g-dir .seg-dir.seg-graf button:not(.ai-mais) .tt-ic { display: none; } .abas-int button:not(.ai-mais) { padding: 0 12px; }
+}
+/* Ritmo e Orçamento do Hoje */
+.rt-gv .rt-rastro { margin-top: 0; }
+@media (max-width: 640px) { .g-ritmo .rt-gv { margin-inline: 8px; } }
+.gv .orc-stats { width: 100%; display: grid; }
+.gp-lista > .gv.gv-in { margin-top: 0; }
+/* Extrato: os tipos numa linha que desliza, e a nota vazia vira só um atalho */
+@media (max-width: 999px) {
+  .ex-comp .ex-chs { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin: 12px -16px 0; padding: 2px 16px; -webkit-mask-image: linear-gradient(to right, transparent, #000 16px, #000 calc(100% - 32px), transparent); mask-image: linear-gradient(to right, transparent, #000 16px, #000 calc(100% - 32px), transparent); }
+  .ex-comp .ex-chs::-webkit-scrollbar { display: none; } .ex-comp .ex-chs .ex-ch { flex: none; }
+  .ex-comp { padding: 12px 16px; }
+}
+.ex-nota.painel { padding: 12px 16px; } .ex-nota.vazia { padding: 0 4px; margin: 0 0 4px; }
+.ex-nota.vazia > summary { font-size: var(--fs-s); min-height: 36px; align-items: center; padding: 0; color: var(--acento); }
+/* Assinaturas, Custo de vida, Orçamento do mês, Carteira, Virada, Configurações */
+.as-ord { align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+.as > .gv { margin-top: 0; }
+.pq-lado > .gv .pq-card { background: none; box-shadow: none; border: 0; padding: 0; } .pq-lado > .gv .pq-card:first-child h3 { display: block; } .pq-lado > .gv { margin-top: 0; }
+.gv .cr-dv { display: grid; gap: 16px; grid-template-columns: minmax(0, 1fr); } .gv .cr-dv > .sh-chip { justify-self: start; }
+.fx-tela > .painel > h2 { display: none; } .sl-t > .info { vertical-align: middle; }
+.vr-ok > summary { min-height: 44px; font-size: var(--fs-s); color: var(--sub); }
+@media (max-width: 640px) { .vr-hero .vr-chips { display: none; } }   /* no celular a lista do que falta vem logo embaixo, com os mesmos atalhos */
+.pj-fil + .pj-acoes { margin-bottom: 12px; } .pq-msg + .pj-acoes { margin-bottom: 12px; }
+.config > .gv { margin: 0 0 8px; } .config .gv-c select + .btn { margin-top: 8px; } .config .gv-c > .tm2-atual { justify-self: start; }
+
 /* v1.18 · sexta busca (22/12): desalinhos, textos cortados e cores que sumiam.
    Causa que mais se repetia: classe curta demais (.vazio, .ruim, "X span") pegando peça de outra tela. */
 /* meses sem dado e células vazias: o ícone de "tela vazia" não entra em botão */

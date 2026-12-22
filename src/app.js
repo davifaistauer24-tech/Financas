@@ -12,6 +12,8 @@
   // v0.89 · 8 gráficos no Hoje: 12 meses abre tocando no cartão das caixinhas; 12 meses, Marcos e Monte Carlo continuam no Futuro
   const GRAF = [['grupos', 'Grupos'], ['fluxo', 'Fluxo'], ['calor', 'Calor'], ['parcelas', 'Parcelas'], ['plano', 'Previsto'], ['carteira', 'Carteira'], ['saude', 'Saúde'], ['risco', 'Risco']];
   const GRAF_K = GRAF.map((x) => x[0]);
+  // v1.21 · no Hoje ficam à vista os gráficos do mês; os que têm tela própria no Futuro abrem pelo botão "Mais" [ícone, o que é]
+  const GRAF_MAIS = { parcelas: ['cartao', 'o que falta pagar, mês a mês'], plano: ['cal', 'o que já está previsto nos próximos meses'], carteira: ['pizza', 'cada classe contra a meta'], saude: ['coracao', 'reserva, parcelas e poupança'], risco: ['rede', 'quanto cada classe balança'] };
   const MESES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
   // formas de pagamento vêm dos cartões e contas configurados (Cartoes.formas); item 36: sem BTG/Nubank fixos aqui
   const formasEd = (atual) => { let f; try { f = Cartoes.formas(E.dados); } catch (e) { f = ['PIX', 'Dinheiro']; } const l = f.concat(['Assinatura', 'Reserva', 'Investimento']); if (atual && !l.includes(atual)) l.push(atual); return l; };
@@ -491,6 +493,7 @@
     analises: sv('<path d="M5 20V11M10 20V5M15 20v-7M20 20v-4"/>'),
     mais: sv('<circle cx="6" cy="12" r="1.3" fill="currentColor"/><circle cx="12" cy="12" r="1.3" fill="currentColor"/><circle cx="18" cy="12" r="1.3" fill="currentColor"/>'),
     config: sv('<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>'),
+    baixo: sv('<path d="m6 9 6 6 6-6"/>', ' class="ic-baixo" stroke-width="2.4"'),
     mais1: sv('<path d="M12 5v14M5 12h14"/>', ' stroke-width="2.4"'),
     voltar: sv('<path d="m15 18-6-6 6-6"/>', ' stroke-width="2.4"'),
     seta: sv('<path d="m9 6 6 6-6 6"/>', ' class="hi-seta" stroke-width="2.4"'),
@@ -537,6 +540,11 @@
     extrato: [['lancamentos', 'Lista', 'extrato'], ['mensal', 'Meses', 'tabela'], ['calor', 'Calor', 'calor'], ['estrat', 'Para onde vai', 'camadas'], ['fluxo', 'Fluxo', 'fluxo'], ['cv', 'Custo de vida', 'casa'], ['acertos', 'Pessoas', 'pessoas']],
     futuro: [['patrimonio', 'Resumo', 'patrimonio'], ['carteira', 'Carteira', 'pizza'], ['aporte', 'Aporte', 'moeda'], ['corr', 'Risco', 'rede'], ['saude', 'Saúde', 'coracao'], ['liberdade', 'Liberdade', 'voo'], ['proj', '12 meses', 'futuro']],
   };
+  // v1.21 · as abas de todo dia ficam à vista; as de análise (olhadas de vez em quando) ficam no botão "Análises", com o nome da que está aberta
+  const ANALISES = {
+    extrato: { calor: 'em que dias o dinheiro sai', estrat: 'grupos, itens, essencial e escolha', fluxo: 'de onde veio e para onde foi', cv: 'mínimo, básico e o de hoje' },
+    futuro: { corr: 'risco e diversificação', saude: 'reserva, parcelas e carteira', liberdade: 'quanto falta para viver de renda', proj: 'a sobra mês a mês' },
+  };
   const MENU_TELAS = ['inicio', 'regras', 'quadro', 'config'];   // abrem pelo menu do topo (e pela lateral no computador)
   const ANTIGAS = { mais: 'painel', analises: 'mensal', planejar: 'painel' };   // endereços de antes da v0.78 (e a aba Planejar, até a v0.90)
   const RAIZES = ['painel', 'lancamentos', 'patrimonio', 'config'];
@@ -549,7 +557,12 @@
   const abaInt = (a) => { const s = secaoDe(a); return !!(ABAS_INT[s] && ABAS_INT[s].some((x) => x[0] === a)); };
   function faixaAbas(a) {
     const L = ABAS_INT[secaoDe(a)]; if (!L) return '';
-    return `<nav class="abas-int seg-graf" aria-label="Partes de ${esc(TITULOS[(SECOES.find((x) => x.k === secaoDe(a)) || {}).raiz] || '')}">${L.map(([t, nome, ic]) => `<button data-ir="${t}" class="${t === a ? 'ativo' : ''}"${t === a ? ' aria-current="page"' : ''}>${ICN[ic] || ''}<span>${esc(nome)}</span></button>`).join('')}</nav>`;
+    const s = secaoDe(a), G = ANALISES[s] || {}, at = L.find((x) => x[0] === a && G[a]);
+    return `<nav class="abas-int seg-graf" aria-label="Partes de ${esc(TITULOS[(SECOES.find((x) => x.k === s) || {}).raiz] || '')}">${L.filter((x) => !G[x[0]]).map(([t, nome, ic]) => `<button data-ir="${t}" class="${t === a ? 'ativo' : ''}"${t === a ? ' aria-current="page"' : ''}>${ICN[ic] || ''}<span>${esc(nome)}</span></button>`).join('')}<button data-maisabas="${s}" class="ai-mais${at ? ' ativo' : ''}" aria-haspopup="true"${at ? ' aria-current="page"' : ''}>${ICN[at ? at[2] : 'analises']}<span>${at ? esc(at[1]) : 'Análises'}</span>${ICN.baixo}</button></nav>`;
+  }
+  // lista curta que abre de um botão "mais": a escolha vira [atributo data-…, valor, ícone, nome, o que é]
+  function abrirMais(ancora, itens, atual) {
+    abrirPop(ancora, `<div class="mt">${itens.map(([at, v, ic, nome, sub]) => `<button class="mt-it${v === atual ? ' sel' : ''}" ${at}="${v}"${v === atual ? ' aria-current="true"' : ''}><span class="hi-ic">${ICN[ic] || ''}</span><span><span class="hi-t">${esc(nome)}</span>${sub ? `<span class="hi-s">${esc(sub)}</span>` : ''}</span></button>`).join('')}</div>`, 'pop-menu pop-mais');
   }
   const SEM_TITULO = ['cartoes', 'caixinhas', 'virada', 'mensal', 'assin', 'parcelas', 'quadro'];   // telas que não escrevem o próprio título
   const ehCel = () => window.matchMedia('(max-width: 999px)').matches;
@@ -985,7 +998,7 @@
     if (E.aba === 'patrimonio' || document.querySelector('.pt-svg')) seguro(desenharPatrimonio, null);
     if (typeof MicroApp !== 'undefined' && E.res) seguro(() => MicroApp.liga(root, ctxVirada()), null);   // v0.79 · microinterações das telas
     // v1.18 · a aba escolhida nunca fica escondida fora da fila (Histórico, Divisão da renda)
-    root.querySelectorAll('.ex-vis, .ct-abas').forEach(mostrarAtiva);
+    root.querySelectorAll('.ex-vis, .ct-abas, .ex-chs').forEach(mostrarAtiva);
     if (!trocou) devolverFoco(root, foco);
     if (travar && !document.documentElement.classList.contains('com-folha')) {
       root.style.minHeight = '';
@@ -1035,12 +1048,16 @@
     const pend = atual ? seguro(() => Pendencias.conferir(E.dados, R, E.hoje), null) : null, pAlerta = pend ? pend.itens.filter((x) => x.tipo !== 'ok' && x.chave !== 'virada').sort((a, b) => (b.tipo === 'lembrete') - (a.tipo === 'lembrete')) : [];   // v0.69 · lembretes (com data) primeiro; a virada já tem a faixa própria no Hoje
     // v0.69 · aviso pequeno quando um grupo com limite passa de 80% no mês
     const limA = atual ? seguro(() => Limites.alertas(E.dados, R, mesHoje), []) : [];
-    const faixaLim = limA.length ? `<button class="lim-av${limA.some((x) => x.nivel === 2) ? ' ruim' : ''}" data-ir="estrat"><span>${limA.slice(0, 2).map((x) => `${esc(x.grupo)} <b>${x.nivel === 2 ? 'passou do limite' : pct(x.pct) + ' do limite'}</b>`).join(' · ')}${limA.length > 2 ? ' e mais ' + (limA.length - 2) : ''}</span>${ICN.seta}</button>` : '';
-    const faixaPend = pAlerta.length ? `<button class="pend" data-ir="inicio"><span class="pend-n">${pAlerta.length}</span><span>${esc(pAlerta[0].txt)}${pAlerta.length > 1 ? ' e mais ' + (pAlerta.length - 1) : ''}</span>${ICN.seta}</button>` : '';
+    const lnAv = (ir, sel, txt, ruim) => `<button class="av-l${ruim ? ' ruim' : ''}" data-ir="${ir}"><span class="av-n">${sel}</span><span class="av-t">${txt}</span>${ICN.seta}</button>`;
+    const faixaLim = limA.length ? lnAv('estrat', '!', `${limA.slice(0, 2).map((x) => `${esc(x.grupo)} <b>${x.nivel === 2 ? 'passou do limite' : pct(x.pct) + ' do limite'}</b>`).join(' · ')}${limA.length > 2 ? ' e mais ' + (limA.length - 2) : ''}`, limA.some((x) => x.nivel === 2)) : '';
+    const faixaPend = pAlerta.length ? lnAv('inicio', pAlerta.length, esc(pAlerta[0].txt) + (pAlerta.length > 1 ? ' e mais ' + (pAlerta.length - 1) : '')) : '';
+    // v1.21 · virada, pendências e limite de grupo eram três faixas de três jeitos: agora são linhas de um cartão só, embaixo do número do dia
+    const vb = TelaVirada.resumoBanner(ctxVirada()), faixaVir = vb ? lnAv('virada', ICN.virada, vb.replace(/<small>[\s\S]*?<\/small>/g, '').replace(/<[^>]+>/g, '').trim()) : '';
+    const avisosH = faixaVir + faixaPend + faixaLim ? `<div class="avs">${faixaVir + faixaPend + faixaLim}</div>` : '';
     const cel = ehCel(); E.celAnt = cel;
     // v0.92 · no computador o Hoje vira duas colunas: à esquerda o Por dia e, logo abaixo, o Ritmo (o detalhe dele);
     // à direita os quatro números em 2 × 2, a faixa dos cartões e os atalhos do mês. Depois, na largura toda, o gráfico escolhido e o Orçamento.
-    let h = TelaVirada.resumoBanner(ctxVirada()) + (cel ? heroHoje() : '') + faixaPend + faixaLim + (cel ? '' : '<div class="hoje-grade"><div class="hg-esq">' + cartaoDia() + '%%RITMO%%</div><div class="hg-dir">') + '<div class="kpis kpis-topo">';
+    let h = (cel ? heroHoje() : '') + avisosH + (cel ? '' : '<div class="hoje-grade"><div class="hg-esq">' + cartaoDia() + '%%RITMO%%</div><div class="hg-dir">') + '<div class="kpis kpis-topo">';
     // v0.89 · Livre: Na conta e Sobras no mesmo cartão; o gasto do mês vira a barra (o cartão Gasto do mês saiu)
     if (lp) {
       const ren = lp.renda, nc = atual ? R.naConta() : null, L = [];
@@ -1081,7 +1098,7 @@
         if (desv !== 0) pil = `<span class="pil ${desv > 0 ? 'ruim' : 'bom'}"><b>${desv > 0 ? '+' : '−'}${brl(Math.abs(desv)).replace('−', '')}</b>${desv > 0 ? 'acima' : 'abaixo'} ${rt.tipoLinhaVer === 'S' ? 'da Sustentável' : 'da linha da fase'}${rt.corrente ? ' no fim do mês' : ''}</span>`;
       }
       gr += `<div class="painel"><div class="cab"><div><h2>Ritmo ${info('Consumo do dia a dia somado ao longo do mês. A linha tracejada é a linha da fase: uma reta de 0 até Sustentável − Sobra e, passou dela, uma reta de 0 até a Sustentável, a mesma linha do Por dia. Ela não recomeça do teu gasto na troca de fase e não passa da Sustentável. Passou de Sustentável − Sobra, a reta até ela continua bem apagada, só como referência. A Meta, que inclui a sobra dos meses anteriores, só aparece (reta fina) quando o gasto passa da Sustentável, na fase 3; os pontinhos são a projeção até o fim do mês e o colchete, a faixa de 80%. ' + (rt.corrente ? 'Toque no ponto de hoje para ampliar os dias em volta.' : ''))}</h2><div class="sub">${rt.corrente ? 'dia ' + diaFim + ' de ' + rt.dias : 'mês fechado'}${rt.marcos.length > 1 ? ' · fase ' + (rt.faseFim + 1) + ' de ' + rt.marcos.length : ''}</div></div>${pil}${rt.corrente ? `<button class="rt-prev" data-ir="prev" title="Como a previsão do fim do mês foi mudando">${ICN.lupa}Previsão</button>` : ''}</div>
-        <div class="legenda" id="legRitmo"></div><div id="grafRitmo"></div>${rt.corrente ? '<div class="rt-rastro" id="rtRastro"></div>' : ''}
+        <div class="legenda" id="legRitmo"></div><div id="grafRitmo"></div>${rt.corrente ? Gaveta.html('hj_rastro', 'Como a previsão mudou', 'rodar o mês', '<div class="rt-rastro" id="rtRastro"></div>', { dentro: true, cls: 'rt-gv' }) : ''}
 </div>`;
     } else if (lp) gr += painelCascata(lp, nomeM);
     gr += '</div>';
@@ -1198,12 +1215,12 @@
     const T = seguro(() => Tendencia.calcular(E.dados, R, E.hoje, mesFim), null), C = T && T.cartoes;
     const stat = (c, d) => (c ? `<div class="ost"><span>${esc(c.rot)}${info(String(d || '').replace(/\n/g, '. ').replace(/\.\. /g, '. '))}</span><b>${esc(c.val)}<small> ${esc(c.un || '')}</small></b></div>` : '');
     const estado = o.congelado ? `orçamento congelado · ${pct(o.total / o.totalPlano)} usado` : 'sem orçamento congelado';
-    return `<section class="painel orc" data-mi="orc"><div class="orc-cab"><div><h2>Orçamento ${info('Cada coluna é um mês: o quanto da renda foi para fixos, essencial, escolha e o que a caixinha pagou; em cima, mais claro, o que foi guardado (caixinhas e investimento). O traço é a renda do mês.' + (temPrev ? ' Nos meses que vêm, a parte pontilhada é o consumo que o modelo ainda espera, além do que já está lançado.' : '') + ' Toque num mês para ver as linhas do plano.')}</h2><div class="sub">${esc(nomeSel)} · ${esc(estado)}</div></div>
-      <div class="orc-stats">${C ? stat(C.gasto, T.dicas.gasto) + stat(C.rig, T.dicas.rig) + stat(C.dias, T.dicas.dias) : ''}</div></div>
+    return `<section class="painel orc" data-mi="orc"><div class="orc-cab"><div><h2>Orçamento ${info('Cada coluna é um mês: o quanto da renda foi para fixos, essencial, escolha e o que a caixinha pagou; em cima, mais claro, o que foi guardado (caixinhas e investimento). O traço é a renda do mês.' + (temPrev ? ' Nos meses que vêm, a parte pontilhada é o consumo que o modelo ainda espera, além do que já está lançado.' : '') + ' Toque num mês para ver as linhas do plano.')}</h2><div class="sub">${esc(nomeSel)} · ${esc(estado)}</div></div></div>
       <div class="orc-corpo"><div class="orc-graf"><div class="orc-cols" style="--n:${dados.length}">${dados.map((d, i) => col(d, i)).join('')}</div>
         <div class="orc-leg">${CORES.map(([k, t, c]) => `<span><i class="seg-${k}"${c ? ` style="background:${c}"` : ''}></i>${t}</span>`).join('')}<span><i class="leg-renda"></i>Renda</span></div></div>
         <div class="orc-lin">${linhas}${sel.prev > 0.5 ? `<div class="ol ol-prev"><div class="ol-t"><span>Consumo previsto ${info('O consumo do dia a dia que o modelo da Projeção ainda espera para o mês, além do que já está lançado. Fica fora do Gasto e das linhas acima até virar gasto de verdade.')}</span><span><b>+${brl(sel.prev)}</b></span></div></div>` : ''}${o.pendente ? `<div class="ol"><div class="ol-t"><span>Sem Precisava?</span><span><b>${brl(o.pendente)}</b></span></div></div>` : ''}
-        <div class="ol-rod"><span>Gasto ${brl(o.total)}${o.totalPlano ? ' de ' + brl(o.totalPlano) : ''}</span><span>Renda ${brl(o.rendaPainel)}</span></div></div></div></section>`;
+        <div class="ol-rod"><span>Gasto ${brl(o.total)}${o.totalPlano ? ' de ' + brl(o.totalPlano) : ''}</span><span>Renda ${brl(o.rendaPainel)}</span></div></div></div>
+      ${C ? Gaveta.html('hj_orc', 'Rigidez e dias à frente', [C.rig, C.dias].filter(Boolean).map((c) => esc(String(c.val).trim() + (/^\d+$/.test(String(c.val).trim()) ? ' ' + (c.un || '') : ''))).join(' · '), `<div class="orc-stats">${stat(C.gasto, T.dicas.gasto) + stat(C.rig, T.dicas.rig) + stat(C.dias, T.dicas.dias)}</div>`, { dentro: true }) : ''}</section>`;
   }
 
   // ---------- balões: dica (i) e seletor de mês ----------
@@ -1303,7 +1320,7 @@
   // Área dos gráficos do Hoje: um seletor só (v0.62)
   function areaDireita(mes, lp, rm, orc) {
     const R = E.res, dir = GRAF_K.includes(E.dir) ? E.dir : 'grupos';
-    let h = `<div class="painel"><div class="seg-dir seg-graf" role="group" aria-label="Gráfico">${GRAF.map(([k, t]) => `<button data-dir="${k}" class="${dir === k ? 'ativo' : ''}" aria-pressed="${dir === k}">${t}</button>`).join('')}</div>`;
+    let h = `<div class="painel"><div class="seg-dir seg-graf" role="group" aria-label="Gráfico">${GRAF.filter((x) => !GRAF_MAIS[x[0]]).map(([k, t]) => `<button data-dir="${k}" class="${dir === k ? 'ativo' : ''}" aria-pressed="${dir === k}">${t}</button>`).join('')}<button data-maisgraf="1" class="ai-mais${GRAF_MAIS[dir] ? ' ativo' : ''}" aria-haspopup="true">${GRAF_MAIS[dir] ? GRAF.find((x) => x[0] === dir)[1] : 'Mais'}${ICN.baixo}</button></div>`;
     if (dir === 'grupos') {
       // 10 + Outros (como na planilha); a linha de 80% do antigo Pareto fica dentro da lista (v0.62)
       const maxG = 10;
@@ -1327,7 +1344,7 @@
     if (!dir || getComputedStyle(esq).display !== 'flex' || !dir.lastElementChild) return padrao;
     const painel = alvo.closest('.painel'), pb = painel ? parseFloat(getComputedStyle(painel).paddingBottom) || 0 : 0;
     const ult = dir.lastElementChild; ult.style.flex = 'none';                 // a medida é a do conteúdo (os atalhos esticam depois, para as bases baterem)
-    const rx = document.getElementById('rtRastro'), rxH = rx ? rx.offsetHeight + (parseFloat(getComputedStyle(rx).marginTop) || 0) : 0;
+    const rx = document.getElementById('rtRastro'), rg = rx && rx.closest('.gv'), rxH = rg ? rg.offsetHeight + (parseFloat(getComputedStyle(rg).marginTop) || 0) : 0;
     const sobra = ult.getBoundingClientRect().bottom - alvo.getBoundingClientRect().top - pb - rxH; ult.style.flex = '';
     return Math.round(Math.max(180, Math.min(440, sobra)));
   }
@@ -1473,7 +1490,7 @@
     alvo.innerHTML = `<svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="Gráfico do ritmo do mês">${g}</svg>`;
     const svgR = alvo.querySelector('svg'), MA = typeof MicroApp !== 'undefined' ? MicroApp : null;
     if (MA && RX) MA.rastroRitmo({ sv: svgR, box: $('#rtRastro'), x, y, n, xE: +(x(n) + (cel ? 4 : 12)).toFixed(1), xL: !cel && noFim ? W - Rr + 18 : null, real: realD, dias: RX, de: E.rxDia });
-    else if ($('#rtRastro')) $('#rtRastro').innerHTML = '';
+    else if ($('#rtRastro')) { $('#rtRastro').innerHTML = ''; const gv = $('#rtRastro').closest('.gv'); if (gv) gv.hidden = true; }   // sem dias para comparar, a gaveta não aparece
     const etq = MA ? MA.etiqueta(svgR, { W, T }) : null;
     // linha vertical que acompanha o mouse/dedo e mostra os valores do dia (v0.97: com a etiqueta pendurada do mockup)
     Graf.cursor({
@@ -1636,13 +1653,14 @@
       + (r.credito >= 0.005 ? `<span class="ct-selo">crédito ${brl2(r.credito)}</span>` : '') + '</div>';
     h += cicloCartao(S, card);
     h += `<div class="ct-conf" style="margin-top:8px"><label class="det">App do ${esc(card)}${info('Digite o valor que o app do ' + card + ' mostra (crédito vai com sinal de menos). A conferência sai enquanto você digita e fica gravada em Conferências.')} <input class="campo" id="ctApp" inputmode="decimal" placeholder="crédito com −" value="${esc(E.ct.app[card] || '')}"></label></div><div class="ct-res" id="ctAppRes"></div>`;
-    h += `<div class="ct-barra"><span class="duplo"><button class="${!op.tudo ? 'ativo' : ''}" data-ctop="comp">Competência</button><button class="${op.tudo ? 'ativo' : ''}" data-ctop="tudo">Tudo</button></span>
+    const vendo = [op.tudo ? 'tudo' : 'por competência', op.ocultar ? 'sem as pagas' : '', op.futuras ? 'com próximos meses' : ''].filter(Boolean).join(' · ');
+    h += Gaveta.html('ct_vendo', 'O que aparece na lista', vendo, `<div class="ct-barra"><span class="duplo"><button class="${!op.tudo ? 'ativo' : ''}" data-ctop="comp">Competência</button><button class="${op.tudo ? 'ativo' : ''}" data-ctop="tudo">Tudo</button></span>
       <button class="pilula${op.ocultar ? ' ativo' : ''}" data-ctop="ocultar">Ocultar pagas</button>
-      <button class="pilula${op.futuras ? ' ativo' : ''}" data-ctop="futuras">Próximos meses</button></div>`;
+      <button class="pilula${op.futuras ? ' ativo' : ''}" data-ctop="futuras">Próximos meses</button></div>@@AV@@`, { dentro: true });
     const avisos = [];
     if (L.nOcultas) avisos.push((L.nOcultas === 1 ? '1 paga' : L.nOcultas + ' pagas') + ' antes de ' + mesCurto(L.inicio) + ' em Tudo');
     if (L.nPagas) avisos.push(L.nPagas === 1 ? '1 paga oculta' : L.nPagas + ' pagas ocultas');
-    if (avisos.length) h += `<div class="det">${esc(avisos.join(' · '))}</div>`;
+    h = h.replace('@@AV@@', () => (avisos.length ? `<div class="det">${esc(avisos.join(' · '))}</div>` : ''));
     h += '<div class="ct-lista">';
     let ult = '';
     L.itens.forEach((x, k) => {
@@ -2044,12 +2062,12 @@
     let h = '<div class="config">';
     // v0.62 · backup e nuvem primeiro; a planilha antiga (importar/exportar) num bloco fechado; diagnóstico continua à mão
     const temDados = !!(E.dados && E.dados.gastos.length), ab = (k, padrao) => ((E.cfgAberto || {})[k] ?? padrao) ? ' open' : '';
-    h += `<section class="painel"><h2>Seus dados</h2>${temDados ? `<p>${E.dados.gastos.length} gastos e ${E.dados.renda.length} rendas${E.dados.importadoEm ? ' · importado em ' + dataBR(E.dados.importadoEm.slice(0, 10)) : ''}.</p>` : '<p>Nenhum dado ainda. Traga os dados pela nuvem (abaixo) ou pela planilha antiga.</p>'}
+    // v1.21 · cada assunto numa gaveta com o estado à direita; só abre sozinha a que está pedindo algo (sem dados, sem login)
+    h += Gaveta.html('cf_dados', 'Dados e backup', temDados ? E.dados.gastos.length + ' gastos' : 'nenhum dado', `${temDados ? `<p>${E.dados.gastos.length} gastos e ${E.dados.renda.length} rendas${E.dados.importadoEm ? ' · importado em ' + dataBR(E.dados.importadoEm.slice(0, 10)) : ''}.</p>` : '<p>Nenhum dado ainda. Traga os dados pela nuvem (abaixo) ou pela planilha antiga.</p>'}
       <div class="seg"><button class="btn pri" id="btBackup">Baixar backup (.json)</button><button class="btn" id="btRestaurar">Restaurar backup</button><button class="btn" id="btDiag" data-tip="Arquivo com o que explica o saldo das caixinhas (sem números de cartão ou conta), para mandar ao Claude">Gerar diagnóstico</button></div>
       <p class="det" id="impStatus" style="font-weight:600">${esc(E.impStatus || '')}</p>
-      ${(() => { const L = backupsLista(); return L.length ? `<p>Cópias automáticas neste aparelho (1 por dia, e uma antes de trocar uma versão dos dados por outra): <select class="campo" id="selBkp" aria-label="Cópia automática para voltar">${L.map((b, i) => `<option value="${i}">${dataBR(b.dia)}${b.hora ? ' ' + esc(b.hora) : ''} · ${b.n} gastos${b.motivo ? ' · ' + esc(b.motivo) : ''}</option>`).join('')}</select> <button class="btn" id="btVoltarBkp">Voltar para esta cópia</button></p>` : ''; })()}
-      </section>`;
-    h += '<section class="painel"><h2>Nuvem (Supabase)</h2>';
+      ${(() => { const L = backupsLista(); return L.length ? `<p>Cópias automáticas neste aparelho (1 por dia, e uma antes de trocar uma versão dos dados por outra): <select class="campo" id="selBkp" aria-label="Cópia automática para voltar">${L.map((b, i) => `<option value="${i}">${dataBR(b.dia)}${b.hora ? ' ' + esc(b.hora) : ''} · ${b.n} gastos${b.motivo ? ' · ' + esc(b.motivo) : ''}</option>`).join('')}</select> <button class="btn" id="btVoltarBkp">Voltar para esta cópia</button></p>` : ''; })()}`, { aberta: !temDados || !!E.impStatus });
+    const antesNv = h; h = '';
     if (!c) {
       h += `<p>Sem nuvem: os dados ficam só neste navegador. Para abrir em qualquer computador, ligue o Supabase (instruções no README).</p>
         <div class="form" style="padding:0"><label>URL do projeto<input id="supaUrl" placeholder="https://xxxx.supabase.co"></label>
@@ -2062,27 +2080,26 @@
       const kb = (() => { try { return Math.round(JSON.stringify(E.dados).length / 1024); } catch (e) { return 0; } })();
       h += `<p>Conectado como <b>${esc(E.usuario.email)}</b> · ${esc(E.statusSync)} · tamanho dos dados ${kb} KB${canalOk ? ' · tempo real ligado' : ''}</p><div class="seg"><button class="btn" id="btSincronizar">Sincronizar agora</button><button class="btn" id="btSair">Sair</button></div>`;
     }
-    h += '</section>';
+    h = antesNv + Gaveta.html('cf_nuvem', 'Nuvem', !c ? 'desligada' : !E.usuario ? 'falta entrar' : 'ligada', h, { aberta: c ? !E.usuario : !temDados });
     const tm = temaAtual(), nomesT = Object.keys((E.dados && E.dados.temas) || {});
     // v0.62 · o tema mostra só o atual; os outros abrem em "Trocar tema"
-    if (nomesT.length) h += `<section class="painel tm2"><h2>Tema <small class="det">${esc(tm.nome)} · ${Temas.estiloDe(tm.nome, tm.t || {})}</small></h2>
-      <div class="tm2-atual">${temaCartao(tm.nome, tm.nome)}</div>
+    if (nomesT.length) h += Gaveta.html('cf_tema', 'Tema', esc(tm.nome) + ' · ' + Temas.estiloDe(tm.nome, tm.t || {}), `<div class="tm2-atual">${temaCartao(tm.nome, tm.nome)}</div>
       <details class="cfg-blk" data-cfgab="temas"${ab('temas', false)}><summary>Trocar tema · ${nomesT.length} temas</summary>${Temas.porGrupo(E.dados.temas).map((gr) => `<div class="tm2-gr"><div class="tm2-gt"><b>${gr.tit}</b><span>${gr.nomes.length}</span><i></i></div><div class="tm2-grade">${gr.nomes.map((n) => temaCartao(n, tm.nome)).join('')}</div></div>`).join('')}</details>
       <details class="cfg-blk" data-cfgab="cores"${ab('cores', false)}><summary>Editar cores de "${esc(tm.nome)}"</summary><div class="lado" style="flex-wrap:wrap">${Object.keys(PAPEIS).map((p) => `<label style="min-width:130px">${p.replace('_', ' ')}<input type="color" data-tema="${p}" value="${/^#[0-9a-f]{6}$/i.test((tm.t || {})[p] || '') ? tm.t[p] : '#888888'}"></label>`).join('')}</div>
       <label>Modo <select data-tema="modo"><option value="claro"${(tm.t || {}).modo !== 'escuro' ? ' selected' : ''}>claro</option><option value="escuro"${(tm.t || {}).modo === 'escuro' ? ' selected' : ''}>escuro</option><option value="pastel"${(tm.t || {}).modo === 'pastel' ? ' selected' : ''}>pastel</option></select></label>
       <label>Estilo <select data-tema="estilo"><option value="">automático (${Temas.estiloDe(tm.nome, tm.t || {})})</option>${Temas.ESTILOS.map((x) => `<option value="${x}"${(tm.t || {}).estilo === x ? ' selected' : ''}>${x}</option>`).join('')}</select></label>
-      <div class="seg"><button class="btn" data-temaacao="copiar">Copiar como tema novo</button>${nomesT.length > 1 ? '<button class="btn" data-temaacao="apagar">Apagar este tema</button>' : ''}</div></details></section>`;
+      <div class="seg"><button class="btn" data-temaacao="copiar">Copiar como tema novo</button>${nomesT.length > 1 ? '<button class="btn" data-temaacao="apagar">Apagar este tema</button>' : ''}</div></details>`, { cls: 'tm2' });
     const mr = E.dados && E.dados.modeloRitmo;
     h += Bloqueio.cartao(ctxVirada());
-    h += `<section class="painel"><details class="cfg-blk" data-cfgab="log"${ab('log', false)}><summary><h2>Log do app</h2><span class="det">o que o app fez sozinho</span></summary>${TelaInicio.logHtml(ctxVirada())}</details></section>`;
-    h += `<section class="painel"><details class="cfg-blk" data-cfgab="planilha"${ab('planilha', !temDados)}><summary><h2>Planilha antiga</h2><span class="det">importar e exportar o Gastos.xlsm</span></summary>
+    h += Gaveta.html('cf_log', 'Log do app', 'o que o app fez sozinho', TelaInicio.logHtml(ctxVirada()));
+    h += Gaveta.html('cf_plan', 'Planilha antiga', 'importar e exportar', `
       <div class="seg"><button class="btn" id="btImportar">Importar Gastos.xlsm</button><button class="btn" id="btExportarCsv" data-tip="CSV de cada aba, num .zip, para gravar de volta no Gastos.xlsm">Exportar para a planilha</button></div>
       <p>Importar substitui todos os dados do app pelos da planilha.</p>
-      <p class="det">Leitor do Excel: ${window.XLSX ? 'carregado' : '<b class="ruim">não carregou</b>'}. A lógica do app foi conferida contra o Gastos.xlsm de 07/12/2026 (tools/validar.js), com 0 diferenças.</p></details></section>`;
-    h += `<section class="painel"><h2>Sobre o app</h2>
+      <p class="det">Leitor do Excel: ${window.XLSX ? 'carregado' : '<b class="ruim">não carregou</b>'}. A lógica do app foi conferida contra o Gastos.xlsm de 07/12/2026 (tools/validar.js), com 0 diferenças.</p>`, { aberta: !temDados });
+    h += Gaveta.html('cf_sobre', 'Sobre o app', esc(String(window.VERSAO_APP || '').split(' · ')[0]), `
       <p class="det">Versão do app: ${esc(window.VERSAO_APP || '?')} · <button class="btn" data-atualizarapp="1">Atualizar o app</button> ${E.versaoMsg ? esc(E.versaoMsg) : ''}</p>
       <p>Modelo do Ritmo: ${mr ? 'calibrado em ' + dataBR(mr.calibradoEm) + ' (base ' + esc(mr.baseDe ? mesCurto(String(mr.baseDe)) : '') + ' a ' + esc(mr.baseAte ? mesCurto(String(mr.baseAte)) : '') + '). Recalibra sozinho quando entra mês novo.' : 'sem calibração (importe o xlsm).'}</p>
-      <p>Cotações automáticas: função "cotacoes" do Supabase (README, seção 3).</p></section>`;
+      <p>Cotações automáticas: função "cotacoes" do Supabase (README, seção 3).</p>`, { aberta: !!E.versaoMsg });
     return h + '</div>';
   }
 
@@ -2275,7 +2292,7 @@
   // a página recarregou com o seletor de arquivos aberto? (Android fecha a aba por falta de memória)
   { let x = null; try { x = sessionStorage.getItem('financas.imp'); sessionStorage.removeItem('financas.imp'); } catch (e) { /* */ }
     if (x && Date.now() - +x < 10 * 60e3) { E.aba = 'config'; E.impStatus = 'A página recarregou enquanto o seletor de arquivos estava aberto: o Android fechou a aba para liberar memória e o arquivo se perdeu. Feche outras abas/apps e tente de novo.'; } }
-  function impSt(t) { E.impStatus = t; const el = document.getElementById('impStatus'); if (el) el.textContent = t; }
+  function impSt(t) { E.impStatus = t; const el = document.getElementById('impStatus'); if (!el) return; el.textContent = t; const gv = el.closest('details'); if (gv) { gv.open = true; Gaveta.marcar(gv.dataset.gv, true); } }
   async function importarXlsm(arq) {
     try { sessionStorage.removeItem('financas.imp'); } catch (e) { /* */ }
     impSt('Arquivo recebido: ' + arq.name + ' (' + Math.round(arq.size / 1024) + ' KB).');
@@ -2356,25 +2373,27 @@
     const porDia = {}; linhas.forEach((x) => { if (x.dia <= 31) (porDia[x.dia] = porDia[x.dia] || []).push(x); });
     // composição do ano por assinatura (as 7 maiores + outras)
     const top = ativas.slice().sort((a, b) => b.ano - a.ano), maiores = top.slice(0, 7), resto = top.slice(7).reduce((a, x) => a + x.ano, 0);
+    // v1.21 · o ano muda pouco: o total, o peso e os dias de cobrança ficam guardados embaixo da lista
+    const chips = `<div class="as-chips"><span><b>${brl2(V.totalAno)}</b> por ano</span>${pctSal !== null ? `<span><b>${pctSal}%</b> da renda</span><span><b>${diasSal}</b> dias de salário</span>` : ''}<span><b>${V.nAtivas}</b> ativas</span></div>`;
+    const peso = Gaveta.html('as_ano', 'Peso no ano', brl(V.totalAno) + (pctSal !== null ? ' · ' + pctSal + '% da renda' : ''), chips + `<div class="as-comp">${maiores.map((x, i) => `<i style="flex:${x.ano};background:${x.vi.cor};animation-delay:${i * 60}ms" data-tip="${esc(x.nome)}: ${brl2(x.ano)}/ano · ${Math.round(x.ano / somaAno * 100)}%"></i>`).join('')}${resto > 0 ? `<i style="flex:${resto};background:var(--naousado, #999);animation-delay:420ms" data-tip="Outras: ${brl2(resto)}/ano"></i>` : ''}</div>
+      <div class="as-dias" aria-label="Dias de cobrança">${Array.from({ length: dias }, (_, i) => { const d = i + 1, L = porDia[d] || [], tot = L.reduce((a, x) => a + x.valor, 0); return `<span class="${L.length ? 'tem' : ''}${d <= diaHoje && L.length ? ' feito' : ''}${d === diaHoje ? ' hoje' : ''}"${L.length ? ` data-tip="Dia ${d}: ${esc(L.map((x) => x.nome).join(', '))} · ${brl2(tot)}"` : ''}><em>${d}</em>${L.length ? `<b style="height:${Math.min(100, 28 + L.length * 22)}%;background:${L[0].vi.cor}"></b>` : ''}</span>`; }).join('')}</div>`, { cls: 'as-gv' });
     let h = `<div class="as"><section class="as-hero"><div class="as-topo"><div><span class="rot">Assinaturas em ${esc(nomeMes(mes))}</span><b class="as-n">${brl2(V.total)}</b></div>
       <div class="as-mes"><button data-assmes="-1" aria-label="mês anterior">‹</button><button data-assmes="0" data-tip="voltar ao mês atual">${esc(mesCurto(mes))}</button><button data-assmes="1" aria-label="próximo mês">›</button></div></div>
-      <div class="as-chips"><span><b>${brl2(V.totalAno)}</b> por ano</span>${pctSal !== null ? `<span><b>${pctSal}%</b> da renda</span><span><b>${diasSal}</b> dias de salário</span>` : ''}<span><b>${V.nAtivas}</b> ativas</span></div>
       <div class="as-prog" data-tip="Cobrado até hoje: ${brl2(V.cobrado)} de ${brl2(V.total)}"><i style="width:${V.total > 0 ? Math.min(100, V.cobrado / V.total * 100) : 0}%"></i></div><div class="as-leg"><span>já cobrado ${brl2(V.cobrado)}</span><span>a cobrar ${brl2(Math.max(0, V.total - V.cobrado))}</span></div></section>
-      <section class="as-card"><div class="as-tt"><h2>Peso no ano</h2></div><div class="as-comp">${maiores.map((x, i) => `<i style="flex:${x.ano};background:${x.vi.cor};animation-delay:${i * 60}ms" data-tip="${esc(x.nome)}: ${brl2(x.ano)}/ano · ${Math.round(x.ano / somaAno * 100)}%"></i>`).join('')}${resto > 0 ? `<i style="flex:${resto};background:var(--naousado, #999);animation-delay:420ms" data-tip="Outras: ${brl2(resto)}/ano"></i>` : ''}</div>
-      <div class="as-dias" aria-label="Dias de cobrança">${Array.from({ length: dias }, (_, i) => { const d = i + 1, L = porDia[d] || [], tot = L.reduce((a, x) => a + x.valor, 0); return `<span class="${L.length ? 'tem' : ''}${d <= diaHoje && L.length ? ' feito' : ''}${d === diaHoje ? ' hoje' : ''}"${L.length ? ` data-tip="Dia ${d}: ${esc(L.map((x) => x.nome).join(', '))} · ${brl2(tot)}"` : ''}><em>${d}</em>${L.length ? `<b style="height:${Math.min(100, 28 + L.length * 22)}%;background:${L[0].vi.cor}"></b>` : ''}</span>`; }).join('')}</div></section>
-      <div class="as-ord"><div class="ex-vis">${[['valor', 'Maiores'], ['dia', 'Por dia'], ['nome', 'A–Z']].map(([k, t]) => `<button class="${ord === k ? 'ativo' : ''}" data-assord="${k}">${t}</button>`).join('')}</div></div>
+      <div class="as-ord"><div class="ex-vis">${[['valor', 'Maiores'], ['dia', 'Por dia'], ['nome', 'A–Z']].map(([k, t]) => `<button class="${ord === k ? 'ativo' : ''}" data-assord="${k}">${t}</button>`).join('')}</div><button class="btn pri" id="btAssNova">+ Nova</button></div>
       <div class="as-grade">${lista.map((x, i) => { const cobrada = /dia \d/.test(x.quando) && !/de \d\d\/\d\d/.test(x.quando) && x.dia <= diaHoje, sem = /sem cobrança/.test(x.quando);
         // v0.79 · o cartão vira: na frente o de sempre; atrás o ano, o peso, o ciclo até a próxima cobrança e o Editar
         const cic = cicloAss(x, mes, dias, diaHoje), perto = cic && cic.falta <= 3;
         return `<div class="as-c${x.ativa ? '' : ' off'}" data-mi="as" role="button" tabindex="0" aria-pressed="false" aria-label="${esc(x.nome)}: toque para virar e ver o ano e a próxima cobrança" style="--cor:${x.vi.cor};animation-delay:${Math.min(i, 12) * 40}ms"><span class="as-ic${perto ? ' pulsa' : ''}"${perto ? ` style="--pulso:${(0.45 + cic.falta * 0.25).toFixed(2)}s"` : ''}>${x.vi.svg}</span><span class="as-nm"><b>${esc(x.nome)}</b><small>${esc(x.frequencia)}${x.dia < 99 ? ' · dia ' + x.dia : ''}</small></span><span class="as-v">${brl2(x.valor)}</span>
           <span class="as-bar"><i style="width:${x.ativa ? Math.max(3, x.ano / (top[0] ? top[0].ano : 1) * 100) : 0}%"></i></span><span class="as-st ${cobrada ? 'ok' : sem ? 'sem' : ''}">${x.ativa ? (cobrada ? '✓ cobrada' : sem ? 'sem cobrança' : 'a cobrar') : 'desativada'}</span>
           <span class="as-bk"><b>${esc(x.nome)}</b><span class="as-l"><span>Por ano</span><b>${brl2(x.ano)}</b></span><span class="as-l"><span>Parte das assinaturas</span><b>${Math.round(x.ano / somaAno * 100)}%</b></span><span class="as-l"><span>Em ${esc(mesCurto(mes))}</span><b>${esc(x.quando)}</b></span>${cic ? `<span class="as-cic"><span class="as-trk"><i style="width:${(cic.q * 100).toFixed(1)}%"></i><u style="left:${(cic.q * 100).toFixed(1)}%"></u></span><small class="${cic.falta <= 3 ? 'aviso' : ''}">${cic.falta === 0 ? 'cobra hoje' : 'cobra em ' + cic.falta + (cic.falta > 1 ? ' dias' : ' dia')} · ${cic.data}</small></span>` : ''}<span class="as-bt"><button class="btn peq" data-ass="${x.idx}">Editar</button><small>toque para voltar</small></span></span></div>`; }).join('')}</div>`;
-    if (inat.length) h += `<details class="as-inat"><summary>${inat.length} desativada${inat.length > 1 ? 's' : ''}</summary><div class="as-grade">${inat.map((x) => `<button class="as-c off" data-ass="${x.idx}"><span class="as-nm"><b>${esc(x.nome)}</b><small>${esc(x.frequencia)} · dia ${x.dia}</small></span><span class="as-v">${brl2(x.valor || 0)}</span></button>`).join('')}</div></details>`;
+    h += peso;
+    if (inat.length) h += Gaveta.html('as_inat', 'Desativadas', String(inat.length), `<div class="as-grade">${inat.map((x) => `<button class="as-c off" data-ass="${x.idx}"><span class="as-nm"><b>${esc(x.nome)}</b><small>${esc(x.frequencia)} · dia ${x.dia}</small></span><span class="as-v">${brl2(x.valor || 0)}</span></button>`).join('')}</div>`);
     if (E.assConf) {
       const c = E.assConf, bl = (t, l) => (l.length ? `<b>${t}</b><br>${l.map((x) => '• ' + esc(x)).join('<br>')}<br>` : '');
       h += `<div class="det">${c.dup.length + c.orf.length + c.conf.length + c.cad.length ? bl('Mesmo mês lançado mais de uma vez:', c.dup) + bl('Lançamentos sem assinatura no cadastro (nome diferente?):', c.orf) + bl('Preços de assinatura que não está no cadastro:', c.conf) + bl('Cadastro:', c.cad) + 'Nada foi alterado.' : 'Tudo certo: sem repetidas nem soltas.'}</div>`;
     }
-    return h + '<div class="seg"><button class="btn pri" id="btAssNova">+ Nova assinatura</button><button class="btn" id="btAssConf">Conferir</button></div></div>';
+    return h + '<div class="seg"><button class="btn" id="btAssConf" data-tip="Procura cobranças repetidas ou sem cadastro">Conferir cobranças</button></div></div>';
   }
   // ciclo da assinatura mensal no mês atual: quanto do mês já passou desde a última cobrança e quantos dias faltam para a próxima
   function cicloAss(x, mes, dias, diaHoje) {
@@ -2499,8 +2518,15 @@
     const nv = ev.target.closest('[data-novo]'); if (nv) { novoDoLeque(nv.dataset.novo); return; }
     const mb = ev.target.closest('#btMenu');
     if (mb) { const ja = document.getElementById('pop'); if (ja && ja.classList.contains('pop-menu')) fecharPop(); else abrirMenu(mb); return; }
+    const ma = ev.target.closest('[data-maisabas],[data-maisgraf]');
+    if (ma) {   // v1.21 · "Análises" (Extrato e Futuro) e "Mais" (gráficos do Hoje)
+      if (document.querySelector('#pop.pop-mais')) { fecharPop(); return; }
+      if (ma.dataset.maisabas) { const s = ma.dataset.maisabas, G = ANALISES[s]; abrirMais(ma, ABAS_INT[s].filter((x) => G[x[0]]).map(([t, nome, ic]) => ['data-ir', t, ic, nome, G[t]]), E.aba); }
+      else abrirMais(ma, GRAF.filter((x) => GRAF_MAIS[x[0]]).map(([k, t]) => ['data-dir', k, GRAF_MAIS[k][0], t, GRAF_MAIS[k][1]]), E.dir);
+      return;
+    }
     const pi = ev.target.closest('#pop');
-    if (pi) {
+    if (pi && !ev.target.closest('#pop [data-dir]')) {
       const ir = ev.target.closest('[data-ir]'); if (ir) { fecharPop(); E.aba = ir.dataset.ir; render(); rolarTopo(); return; }
       const b = ev.target.closest('[data-popmes],[data-popano]'); if (!b) return;
       if (b.dataset.popano) { E.popAno = (E.popAno || +E.mes.slice(0, 4)) + +b.dataset.popano; const anc = document.querySelector('[data-mespick]'); if (anc) popMes(anc); return; }
@@ -2767,6 +2793,8 @@
   if (!document.getElementById('arqXlsm')) document.body.insertAdjacentHTML('beforeend', '<input type="file" id="arqXlsm" hidden><input type="file" id="arqJson" accept=".json,application/json" hidden>');
   E.dados = carregarLocal() || dadosVazios();
   lerSyncGuardado();
+  // a régua do Ritmo muda a altura da coluna no computador: o gráfico se ajusta ao abrir e fechar
+  Gaveta.iniciar((k) => { if (k === 'hj_rastro' && !ehCel() && E.aba === 'painel') seguro(desenharRitmo, null); });
   Bloqueio.iniciar({ render, esc, nuvem: () => ({ login: !!E.usuario, pendente: !!E.pendente }), sair: async () => { if (E.supa) await E.supa.auth.signOut(); } });
   { const a = (location.hash.match(/^#\/(\w+)/) || [])[1]; if (a && (TITULOS[a] || a === 'painel' || ANTIGAS[a])) E.aba = ANTIGAS[a] || a; }
   aplicarTema();

@@ -2,6 +2,7 @@
 // É uma trava de tela: o PIN não vai para a nuvem e não substitui o e-mail e a senha do Supabase (a sessão continua salva no aparelho).
 (function (root) {
   'use strict';
+  const Gv = () => (typeof module !== 'undefined' && module.exports ? require('./gaveta.js') : root.Gaveta);
   // v1.18 · as chaves de verdade dos dados neste aparelho (a que estava aqui não existia: o "Esqueci o PIN" só tirava o PIN)
   const K = 'financas.bloqueio', CHAVES = ['financas.dados.v1', 'financas.backups', 'financas.uids.v1', 'financas.sync', 'financas.sync.dados'];
   const enc = new TextEncoder();
@@ -67,12 +68,12 @@
   // ---------- cartão da Configuração ----------
   function cartao(C) {
     const o = ler(), bio = bioDisp, esc = C.esc;
-    if (!o || !o.hash) return `<section class="painel"><h2>Bloqueio do app</h2><p class="det">Peça um PIN para abrir o app neste aparelho${bio ? ' (e use digital ou rosto)' : ''}.</p>
-      <div class="bl-form"><label>PIN (4 a 6 números)<input id="blPin1" type="password" inputmode="numeric" maxlength="6" autocomplete="off"></label><label>Repita o PIN<input id="blPin2" type="password" inputmode="numeric" maxlength="6" autocomplete="off"></label><button class="btn pri" data-bl="criar">Ativar PIN</button></div><p class="det" id="blMsg"></p></section>`;
-    return `<section class="painel"><h2>Bloqueio do app</h2><div class="bl-lin"><span>PIN</span><b class="ok">ativo (${o.tamanho} números)</b></div>
+    if (!o || !o.hash) return Gv().html('cf_pin', 'Bloqueio do app', 'desligado', `<p class="det">Peça um PIN para abrir o app neste aparelho${bio ? ' (e use digital ou rosto)' : ''}.</p>
+      <div class="bl-form"><label>PIN (4 a 6 números)<input id="blPin1" type="password" inputmode="numeric" maxlength="6" autocomplete="off"></label><label>Repita o PIN<input id="blPin2" type="password" inputmode="numeric" maxlength="6" autocomplete="off"></label><button class="btn pri" data-bl="criar">Ativar PIN</button></div><p class="det" id="blMsg"></p>`);
+    return Gv().html('cf_pin', 'Bloqueio do app', 'PIN ligado', `<div class="bl-lin"><span>PIN</span><b class="ok">ativo (${o.tamanho} números)</b></div>
       <div class="bl-lin"><span>Digital ou rosto</span>${bio ? `<button class="btn peq${o.bio ? ' pri' : ''}" data-bl="${o.bio ? 'biooff' : 'bioon'}">${o.bio ? 'Ligado' : 'Ligar'}</button>` : '<small>não disponível neste aparelho</small>'}</div>
       <div class="bl-lin"><span>Pedir de novo</span><select class="campo" data-bl-apos>${[[0, 'sempre ao voltar'], [60, 'após 1 min'], [300, 'após 5 min'], [900, 'após 15 min'], [3600, 'após 1 hora']].map(([v, t]) => `<option value="${v}"${(o.apos === undefined ? 60 : o.apos) === v ? ' selected' : ''}>${t}</option>`).join('')}</select></div>
-      <div class="seg"><button class="btn" data-bl="trancar">Bloquear agora</button><button class="btn perigo" data-bl="remover">Remover PIN</button></div><p class="det" id="blMsg"></p></section>`;
+      <div class="seg"><button class="btn" data-bl="trancar">Bloquear agora</button><button class="btn perigo" data-bl="remover">Remover PIN</button></div><p class="det" id="blMsg"></p>`);
   }
   async function acao(a) {
     const msg = (t) => { const m = document.getElementById('blMsg'); if (m) m.textContent = t; };

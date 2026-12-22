@@ -1,6 +1,7 @@
 // Tela Plano do mês (porte de frm_Orcamento): % de Essencial / Escolha / Sobra planejada, congelar e dias de prazo.
 (function (root) {
   'use strict';
+  const Gv = () => (typeof module !== 'undefined' && module.exports ? require('./gaveta.js') : root.Gaveta);
   const Vi = () => (typeof module !== 'undefined' && module.exports ? require('./virada.js') : root.Virada);
   const nf0 = new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 0 }), nf1 = new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 1 });
   const rs = (v) => 'R$ ' + nf0.format(v);
@@ -49,8 +50,8 @@
       <div class="pq-tot"><span>Total</span><span>${nf1.format(totPct)}%</span><b>${rs(totRs)}</b></div>
       <p class="pq-nota">Base ${rs(p.base)} (renda ${rs(p.renda)}). Essencial + Escolha + Sobra = ${nf1.format(p.pct[4] + p.pct[5] + p.pct[6])}%: o que Investir, Caixinhas e Fixos deixam.</p>
       ${ed ? `<div class="pq-acoes"><button class="btn pri" data-pl="salvar">${est === 'rascunho' ? 'Salvar rascunho' : 'Salvar no congelado'}</button>${est === 'rascunho' && ehHoje ? '<button class="btn" data-pl="congelar">Congelar agora</button>' : ''}</div>` : '<p class="pq-nota">Orçamento travado: não dá mais para ajustar este mês.</p>'}</section>
-      <div class="pq-lado"><section class="pq-card"><h3>Congelamento</h3><div class="pq-dias"><label>Congela no dia<input inputmode="numeric" data-moeda="nao" data-plin="d1" value="${esc(st.d1)}"></label><label>Ajusta até o dia<input inputmode="numeric" data-moeda="nao" data-plin="d2" value="${esc(st.d2)}"></label><button class="btn" data-pl="dias">Salvar</button></div></section>
-      ${indicadores(C)}</div></div>`;
+      <div class="pq-lado">${Gv().html('pl_aj', 'Ajustes do orçamento', `congela dia ${esc(st.d1)}`, `<section class="pq-card"><h3>Congelamento</h3><div class="pq-dias"><label>Congela no dia<input inputmode="numeric" data-moeda="nao" data-plin="d1" value="${esc(st.d1)}"></label><label>Ajusta até o dia<input inputmode="numeric" data-moeda="nao" data-plin="d2" value="${esc(st.d2)}"></label><button class="btn" data-pl="dias">Salvar</button></div></section>
+      ${indicadores(C)}`)}</div></div>`;
     return h + '</div>';
   }
   // aba Indicadores do frm_Orcamento: dias à frente (só consumo × consumo + assinaturas) e a meta

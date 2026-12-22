@@ -129,7 +129,7 @@
     // v0.62 · Notas do mês (saíram do seletor de gráficos do Hoje): fechadas, abrem com um toque; salva ao sair do campo
     if (!b && per === 'mes') {
       const nota = String((E.dados.notasMes || {})[E.mes] || ''), nomeM = C.MESES[+E.mes.slice(5) - 1];
-      h += `<details class="ex-nota painel"${E.exNota === E.mes ? ' open' : ''} data-exnota="${E.mes}"><summary><b>Nota de ${nomeM}</b><span>${nota ? esc(nota.length > 60 ? nota.slice(0, 58) + '…' : nota) : 'nenhuma ainda'}</span></summary>
+      h += `<details class="ex-nota ${nota ? 'painel' : 'vazia'}"${E.exNota === E.mes ? ' open' : ''} data-exnota="${E.mes}"><summary><b>${nota ? '' : '+ '}Nota de ${nomeM}</b><span>${nota ? esc(nota.length > 60 ? nota.slice(0, 58) + '…' : nota) : ''}</span></summary>
         <textarea class="campo" data-nota="${E.mes}" rows="5" placeholder="O que aconteceu ou o que planejou neste mês…">${esc(nota)}</textarea><p class="det">Salva ao sair do campo.</p></details>`;
     }
     let itens = E.dados.gastos.map((g, idx) => ({ g, idx, base: E.res.base.g[idx] })).filter(({ g }) => (b ? semAc(g.desc + ' ' + (g.obs || '')).includes(b) : noPeriodo(E, per, g.data || '')));
