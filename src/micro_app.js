@@ -1820,7 +1820,7 @@
     if (typeof document === 'undefined' || document._miOnda) return; document._miOnda = true;
     document.addEventListener('pointerdown', (e) => {
       if (calmoMi() || e.button > 0) return;
-      const el = e.target.closest && e.target.closest('.btn, .ex-l, .kpi, .ha-it, .hub-it, .ct-item, .cx-card, .lat-it, .ct-abas button, .seg-graf button'); if (!el || el.disabled) return;
+      const el = e.target.closest && e.target.closest('.btn, .ex-l, .kpi, .ha-it, .hub-it, .ct-item, .cx-card, .lat-it, .ct-abas button, .seg-graf button, .ob'); if (!el || el.disabled) return;
       const r = el.getBoundingClientRect(), d = Math.max(r.width, r.height) * 2.2;
       const o = document.createElement('span'); o.className = 'onda-toque'; o.setAttribute('aria-hidden', 'true');
       const c = document.createElement('i'); c.style.cssText = `left:${e.clientX - r.left - d / 2}px;top:${e.clientY - r.top - d / 2}px;width:${d}px;height:${d}px`;
@@ -1837,6 +1837,111 @@
       quandoVisivel(b, () => { if (getComputedStyle(b).display === 'inline') return; b.style.transformOrigin = 'left center'; b.animate([{ transform: 'scaleX(0)' }, { transform: 'scaleX(1.03)', offset: 0.75 }, { transform: 'scaleX(1)' }], { duration: 650, easing: 'cubic-bezier(.3,.7,.3,1)', delay: Math.random() * 120 }); });
     });
   }
+  // ---------- v1.15 · Orçamento: colunas que sobem quando aparecem, a luz que corre até o mês tocado, as linhas que enchem ----------
+  // HTML: <section class="orc" data-mi="orc"> com .orc-cols > button.ob[data-orcmes] (o escolhido tem .on) e .orc-lin > .ol[data-ln][data-g].
+  // Tocar num mês redesenha a tela inteira; a memória abaixo guarda o que estava antes para a troca parecer um movimento só.
+  let orcMem = null;
+  const brlOrc = (v) => { v = Math.round(v || 0); return (v < 0 ? '−R$ ' : 'R$ ') + nf0.format(Math.abs(v)); };   // igual ao brl do app.js
+  const larguraOl = (d) => parseFloat(d && d.style.width) || 0;
+  function orcamento(sec) {
+    if (!uma(sec, 'orc')) return;
+    const cols = $('.orc-cols', sec), obs = $$('.ob[data-orcmes]', sec), lin = $('.orc-lin', sec); if (!cols || !obs.length) return;
+    const on = obs.find((b) => b.classList.contains('on')) || obs[obs.length - 1], sel = on.dataset.orcmes;
+    const chave = obs[0].dataset.orcmes + '>' + obs[obs.length - 1].dataset.orcmes + '#' + obs.length;
+    const ols = lin ? $$('.ol', lin) : [], barra = (ol) => $('.ol-tr > div', ol);
+    const alvo = {}; ols.forEach((ol) => { if (ol.dataset.ln) alvo[ol.dataset.ln] = { w: larguraOl(barra(ol)), g: +ol.dataset.g || 0 }; });
+    const ant = orcMem, novo = !sec.closest('.fluir') && ant && ant.chave === chave ? ant : null;
+    const calmo = M().calmo(), dirMes = novo && novo.sel !== sel ? (sel > novo.sel ? 1 : -1) : 0;
+    orcMem = { chave, sel, alvo, viu: !!(novo && novo.viu) || calmo, foco: false };
+    const mem = orcMem;
+    // as barras das linhas enchem com mola (passam um pouco e assentam); a que passou do plano treme no fim
+    const enche = (ol, de, atraso) => {
+      const b = barra(ol), a = alvo[ol.dataset.ln]; if (!b || !a) return;
+      const m = new (M().Mola)(de, { k: 140, c: 13, eps: 0.05, on: (w) => { b.style.width = Math.max(0, Math.min(100, w)).toFixed(2) + '%'; } }).por(de);
+      setTimeout(() => { m.para(a.w); if (b.classList.contains('passou')) setTimeout(() => { const tr = b.parentElement; tr.classList.remove('treme'); void tr.offsetWidth; tr.classList.add('treme'); }, 620); }, atraso);
+    };
+    // o valor gasto da linha conta do número de antes até o novo
+    const conta = (ol, de) => {
+      const el = $('.ol-t b', ol), a = alvo[ol.dataset.ln]; if (!el || !a || Math.abs(a.g - de) < 1) return;
+      const fim = el.textContent; let t = 0;
+      M().anima((dt) => { if (!el.isConnected) return true; t += dt; const k = Math.min(1, t / 0.5), e = 1 - Math.pow(1 - k, 3); el.textContent = k >= 1 ? fim : brlOrc(de + (a.g - de) * e); return k >= 1; });
+    };
+    if (!calmo) {
+      if (dirMes) {
+        // troca de mês: a luz corre da coluna de antes até a tocada (a ponta da frente vai na frente), a coluna dá um pulinho,
+        // as barras vão das larguras de antes até as novas, os números contam e as linhas chegam pelo lado do mês tocado
+        M().buzz(5);
+        const velho = obs.find((b) => b.dataset.orcmes === novo.sel);
+        if (velho) {
+          relativo(cols);
+          const luz = document.createElement('span'); luz.className = 'orc-luz'; luz.setAttribute('aria-hidden', 'true'); cols.prepend(luz); on.classList.add('ob-indo');
+          const L0 = velho.offsetLeft, R0 = L0 + velho.offsetWidth, L1 = on.offsetLeft, R1 = L1 + on.offsetWidth, frente = dirMes > 0;
+          luz.style.top = on.offsetTop + 'px'; luz.style.height = on.offsetHeight + 'px';
+          let fim = 0; const acaba = () => { if (++fim === 2 || !luz.isConnected) { luz.remove(); on.classList.remove('ob-indo'); } };
+          const pinta = () => { luz.style.transform = `translateX(${Le.x}px)`; luz.style.width = Math.max(6, Ri.x - Le.x) + 'px'; };
+          const Le = new (M().Mola)(L0, { k: frente ? 120 : 380, c: frente ? 17 : 28, eps: 0.3, on: pinta }), Ri = new (M().Mola)(R0, { k: frente ? 380 : 120, c: frente ? 28 : 17, eps: 0.3, on: pinta });
+          pinta();
+          [[Le, L1], [Ri, R1]].forEach(([m, x]) => { m.para(x); M().anima(() => { if (Math.abs(m.x - x) < 0.5 && Math.abs(m.v) < 1) { acaba(); return true; } return false; }); });
+          setTimeout(() => { luz.remove(); on.classList.remove('ob-indo'); }, 1200);
+        }
+        const pl = $('.ob-pilha', on); if (pl && pl.animate) pl.animate([{ transform: 'scaleY(.9)' }, { transform: 'scaleY(1.05)', offset: 0.55 }, { transform: 'scaleY(1)' }], { duration: 420, easing: 'cubic-bezier(.3,.7,.3,1)' });
+        const sub = $('.orc-cab .sub', sec); if (sub && sub.animate) sub.animate([{ opacity: 0, transform: `translateX(${dirMes * 10}px)` }, { opacity: 1, transform: 'none' }], { duration: 260, easing: 'ease-out' });
+        if (lin && lin.animate) lin.animate([{ opacity: 0.35, transform: `translateX(${dirMes * 18}px)` }, { opacity: 1, transform: 'none' }], { duration: 320, easing: 'cubic-bezier(.2,.8,.2,1)' });
+        ols.forEach((ol) => { const a = novo.alvo[ol.dataset.ln]; if (!ol.dataset.ln) return; enche(ol, a ? a.w : 0, 0); conta(ol, a ? a.g : 0); });
+      } else if (!mem.viu) {
+        // entrada (a tela abriu ou mudou de assunto): espera o painel aparecer na tela; até lá fica tudo embaixo, sem piscar cheio
+        const segs = obs.map((b) => $$('.ob-pilha > i', b)), rendas = $$('.ob-renda', sec), vs = $$('.ob-v', sec), sts = $$('.ost', sec);
+        if (segs[0] && segs[0][0] && segs[0][0].animate) {
+          segs.forEach((L) => L.forEach((i) => { i.style.transform = 'scaleY(0)'; }));
+          rendas.concat(vs).forEach((x) => { x.style.opacity = '0'; });
+          ols.forEach((ol) => { const b = barra(ol); if (b && ol.dataset.ln) b.style.width = '0%'; });
+          quandoVisivel(sec, () => {
+            if (!sec.isConnected) return; mem.viu = true;
+            const passo = Math.min(34, 420 / obs.length);
+            segs.forEach((L, c) => L.forEach((i, k) => {
+              const an = i.animate([{ transform: 'scaleY(0)' }, { transform: 'scaleY(1.06)', offset: 0.7 }, { transform: 'scaleY(1)' }], { duration: 560, delay: c * passo + k * 55, easing: 'cubic-bezier(.3,.7,.3,1)', fill: 'backwards' });
+              i.style.transform = ''; an.onfinish = () => { i.style.transform = ''; };
+            }));
+            const fimCols = obs.length * passo + 380;
+            rendas.forEach((r, k) => { r.style.opacity = ''; r.animate([{ opacity: 0, transform: 'translateY(-8px) scaleX(.4)' }, { opacity: 0.7, transform: 'none' }], { duration: 360, delay: fimCols * 0.6 + k * 20, easing: 'cubic-bezier(.2,.8,.2,1)', fill: 'backwards' }); });
+            vs.forEach((v, k) => { v.style.opacity = ''; v.animate([{ opacity: 0, transform: 'translateY(4px)' }, { opacity: 1, transform: 'none' }], { duration: 260, delay: k * passo + 300, fill: 'backwards' }); });
+            sts.forEach((s, k) => s.animate([{ opacity: 0, transform: 'translateY(6px)' }, { opacity: 1, transform: 'none' }], { duration: 320, delay: 80 + k * 70, easing: 'ease-out', fill: 'backwards' }));
+            ols.filter((ol) => ol.dataset.ln).forEach((ol, k) => enche(ol, 0, 160 + k * 70));
+          });
+        }
+      }
+    }
+    // resposta ao toque: a coluna afunda um pouco no dedo e volta com mola; no computador as outras ficam mais claras (CSS)
+    obs.forEach((b) => {
+      const pl = $('.ob-pilha', b); if (!pl) return;
+      const sq = new (M().Mola)(1, { k: 420, c: 16, eps: 0.002, on: (s) => { pl.style.transform = Math.abs(s - 1) < 0.002 ? '' : `scale(${(1 + (1 - s) * 0.4).toFixed(3)},${s.toFixed(3)})`; } });
+      b.addEventListener('pointerdown', (e) => { if (e.button > 0 || M().calmo()) return; sq.para(0.92); });
+      const solta = () => { if (sq.t !== 1) sq.para(1, -1.2); };
+      b.addEventListener('pointerup', solta); b.addEventListener('pointercancel', solta); b.addEventListener('pointerleave', solta);
+      // teclado: setas, Home e End andam pelos meses (o redesenho devolve o foco ao mês escolhido)
+      b.addEventListener('keydown', (e) => {
+        const i = obs.indexOf(b), j = e.key === 'ArrowRight' ? i + 1 : e.key === 'ArrowLeft' ? i - 1 : e.key === 'Home' ? 0 : e.key === 'End' ? obs.length - 1 : -2;
+        if (j === -2) return; e.preventDefault(); if (j < 0 || j >= obs.length || j === i) return; mem.foco = true; obs[j].click();
+      });
+    });
+    if (novo && novo.foco) { mem.foco = false; try { on.focus({ preventScroll: true }); } catch (e) { /* */ } }
+    // arrastar as linhas para o lado troca de mês (para a esquerda = o mês seguinte), como virar a folha do calendário
+    if (lin) {
+      let x0 = 0, y0 = 0, dx = 0, lado = false;
+      const volta = new (M().Mola)(0, { k: 260, c: 22, eps: 0.3, on: (x) => { lin.style.transform = Math.abs(x) < 0.3 ? '' : `translateX(${x.toFixed(1)}px)`; } });
+      M().arrasta(lin, {
+        down: (p, e) => { if (mouse(e)) return false; x0 = p.x; y0 = p.y; dx = 0; lado = false; volta.por(0); return undefined; },
+        move: (p) => { dx = p.x - x0; const dy = p.y - y0; if (!lado && Math.abs(dx) > 10 && Math.abs(dx) > Math.abs(dy) * 1.4) lado = true; if (lado && !M().calmo()) volta.por(dx * 0.35); },
+        up: () => {
+          const i = obs.indexOf(on), j = dx < 0 ? i + 1 : i - 1;
+          if (lado && Math.abs(dx) > 56 && obs[j]) { lin.style.transform = ''; obs[j].click(); return; }
+          if (lado && Math.abs(dx) > 56) M().buzz([6, 40, 6]);   // não há mês para esse lado
+          volta.para(0);
+        },
+      });
+    }
+  }
+
   // o que os enfeites acrescentam (ícone, onda) não pede outro liga
   const soEnfeite = (m) => [...m.addedNodes, ...m.removedNodes].every((n) => n.nodeType === 1 && (n.classList.contains('onda-toque') || n.classList.contains('tt-ic')));
   // v0.98 · vira 'relative' só para posicionar algo dentro, sem andar: um 'top' que sobrou de outra regra (o seletor de
@@ -1874,6 +1979,7 @@
     $$('[data-mi="sp"]', raiz).forEach(sparkAbre);
     $$('[data-mi="mk"]', raiz).forEach(marcosCrescem);
     $$('[data-mi="dv"]', raiz).forEach((el) => divisorias(el, C));
+    $$('[data-mi="orc"]', raiz).forEach(orcamento);   // v1.15
     bolhaChips(raiz); seloPaga(raiz); rsJunto(raiz); centavos(raiz); folhasPuxam(); vibraEscolhas(); numerosCabem();
     // v0.97 · ícones em todo lugar, ícone que mexe ao toque e a onda do toque
     try { enfeita(raiz); if (typeof document !== 'undefined') document.querySelectorAll('dialog[open], .folha').forEach(enfeita); } catch (e) { /* */ }
