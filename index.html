@@ -2993,7 +2993,7 @@ html, .folha-corpo { overflow-anchor: none; }
 <dialog id="dlg"></dialog>
 <script>
 window.addEventListener('DOMContentLoaded', function () {
-window.VERSAO_APP = 'v1.12 · 22/12 05:06';
+window.VERSAO_APP = 'v1.13 · 22/12 05:23';
 // Ferramentas comuns dos gráficos do app: curva suave, linha vertical que segue o mouse/dedo com os valores,
 // dica flutuante (data-tip) e animações de entrada. Sem dependência do resto do app.
 (function (root) {
@@ -3368,6 +3368,8 @@ window.VERSAO_APP = 'v1.12 · 22/12 05:06';
     if (!Array.isArray(lista) || !orig) return -1;
     if (lista[iAntigo] === orig) return iAntigo;
     const j = lista.indexOf(orig); if (j >= 0) return j;
+    // v1.13 · com identificador fixo: o mesmo uid; se o conteúdo mudou desde que o diálogo abriu, não grava
+    if (orig.uid) { const u = lista.findIndex((g) => g && g.uid === orig.uid); if (u >= 0) { const sem = (o) => { const c = Object.assign({}, o); delete c.uid; return JSON.stringify(c); }; let f0 = null; try { f0 = JSON.parse(foto); } catch (e) { /* */ } return f0 && sem(lista[u]) === sem(f0) ? u : -1; } }
     const id = String(orig.idCartao || '').trim();
     if (id) {
       const k = lista.reduce((a, g, i) => (g && String(g.idCartao || '').trim() === id ? a.concat(i) : a), []);
@@ -3414,7 +3416,7 @@ window.VERSAO_APP = 'v1.12 · 22/12 05:06';
   const AUTO = new Set(['atualizadoEm', 'faseProj', 'log', 'modeloRitmo', 'mesesForaModelo', 'planoCongelado', 'planoDias', 'fechamentos',
     'fechamentosPlanilha', 'fotosLiberdade', 'ipca', 'cdi', 'provSemResposta', 'cxCampo']);
   // campos automáticos dentro de registros (cotação, preço, data da cotação)
-  const AUTO_CAMPO = new Set(['cotEm', 'preco', 'cot', 'em', 'cambio', 'correlacao', 'snap', 'risco']);
+  const AUTO_CAMPO = new Set(['cotEm', 'preco', 'cot', 'em', 'cambio', 'correlacao', 'snap', 'risco', 'uid']);
   // v1.12 · dentro de um campo automático (carteira.correlacao.*, classes[i].risco…) nada é conflito, em qualquer nível:
   // junta normalmente e descarta os "conflitos" (antes a correlação recalculada nos dois aparelhos travava a junção)
   const ehAuto = (caminho) => AUTO.has(caminho[0]) || caminho.some((k) => typeof k === 'string' && AUTO_CAMPO.has(k));
@@ -3422,10 +3424,39 @@ window.VERSAO_APP = 'v1.12 · 22/12 05:06';
   // JSON com chaves em ordem: o mesmo conteúdo dá o mesmo texto, seja qual for a ordem em que os campos foram criados
   function chave(x) {
     if (Array.isArray(x)) return '[' + x.map(chave).join(',') + ']';
-    if (ehObj(x)) return '{' + Object.keys(x).filter((k) => x[k] !== undefined).sort().map((k) => JSON.stringify(k) + ':' + chave(x[k])).join(',') + '}';
+    if (ehObj(x)) return '{' + Object.keys(x).filter((k) => x[k] !== undefined && k !== 'uid').sort().map((k) => JSON.stringify(k) + ':' + chave(x[k])).join(',') + '}';
     return x === undefined ? 'undefined' : JSON.stringify(x);
   }
   const igual = (a, b) => a === b || chave(a) === chave(b);
+
+  // ---------- v1.13 · identificador fixo dos lançamentos (uid) ----------
+  // Cada gasto, renda e entrada ganha um uid que nunca muda, nem quando o lançamento é editado. A junção acha o mesmo
+  // lançamento pelo uid (antes, pela posição na lista: apagar um e lançar outro num aparelho enquanto o outro editava podia
+  // misturar os dois). O uid de quem ainda não tem sai do conteúdo (mesmo lançamento = mesmo uid nos dois aparelhos, inclusive
+  // os criados sozinhos, como as assinaturas do mês que vem), e o uid não conta como conteúdo (chave ignora).
+  const LISTAS_UID = ['gastos', 'renda', 'ganhos'];
+  function hash(t) {                                             // cyrb53: 53 bits, rápido, sem dependência
+    let h1 = 0xdeadbeef, h2 = 0x41c6ce57;
+    for (let i = 0; i < t.length; i++) { const c = t.charCodeAt(i); h1 = Math.imul(h1 ^ c, 2654435761); h2 = Math.imul(h2 ^ c, 1597334677); }
+    h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^ Math.imul(h2 ^ (h2 >>> 13), 3266489909);
+    h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ Math.imul(h1 ^ (h1 >>> 13), 3266489909);
+    return (4294967296 * (2097151 & h2) + (h1 >>> 0)).toString(36);
+  }
+  // dá uid a quem não tem; devolve quantos ganharam
+  function garantirIds(dados) {
+    let n = 0; if (!ehObj(dados)) return 0;
+    LISTAS_UID.forEach((k) => {
+      const L = dados[k]; if (!Array.isArray(L)) return;
+      const usados = new Set(); L.forEach((x) => { if (ehObj(x) && typeof x.uid === 'string' && x.uid) { if (usados.has(x.uid)) delete x.uid; else usados.add(x.uid); } });
+      L.forEach((x) => {
+        if (!ehObj(x) || (typeof x.uid === 'string' && x.uid)) return;
+        const h = 'u' + hash(k + chave(x)); let u = h, i = 0; while (usados.has(u)) u = h + '-' + (++i);
+        x.uid = u; usados.add(u); n++;
+      });
+    });
+    return n;
+  }
+  const comUid = (L) => L.every((x) => ehObj(x) && typeof x.uid === 'string' && x.uid) && new Set(L.map((x) => x.uid)).size === L.length;
 
   // Diferença entre duas listas de textos (Myers, O((n+m)·D)). Devolve os trechos trocados: { b0, b1, novos: [índices em b] }
   // = base[b0..b1) virou b[novos].
@@ -3471,7 +3502,31 @@ window.VERSAO_APP = 'v1.12 · 22/12 05:06';
   }
 
   // junta uma lista (base, deste aparelho, da nuvem)
+  // os três lados com uid em todos os registros: casa pelo uid (editar, apagar e lançar em qualquer ordem, sem misturar)
+  function juntarPorUid(base, loc, rem, caminho, conflitos) {
+    const mapa = (L) => { const m = new Map(); L.forEach((x) => m.set(x.uid, x)); return m; };
+    const B = mapa(base), L = mapa(loc), R = mapa(rem), val = new Map();
+    new Set([...B.keys(), ...L.keys(), ...R.keys()]).forEach((u) => {
+      const b = B.get(u), l = L.get(u), r = R.get(u), cam = caminho.concat(u);
+      let v;
+      if (!b) v = l && r ? juntarValor(undefined, l, r, cam, conflitos) : l || r;
+      else if (!l && !r) v = null;                                            // apagado dos dois lados
+      else if (!l) { if (igual(b, r)) v = null; else { conflitos.push(cam.join('.') + ' (apagado aqui, mudado na nuvem)'); v = r; } }
+      else if (!r) { if (igual(b, l)) v = null; else { conflitos.push(cam.join('.') + ' (mudado aqui, apagado na nuvem)'); v = l; } }
+      else v = juntarValor(b, l, r, cam, conflitos);
+      if (v) val.set(u, v);
+    });
+    // ordem: a da nuvem; o que só este aparelho tem entra logo depois do vizinho de cima dele aqui
+    const out = rem.filter((x) => val.has(x.uid)).map((x) => x.uid), pos = new Set(out);
+    let ant = null;
+    loc.forEach((x) => {
+      if (val.has(x.uid) && !pos.has(x.uid)) { const i = ant === null ? -1 : out.indexOf(ant); out.splice(i + 1, 0, x.uid); pos.add(x.uid); }
+      if (pos.has(x.uid)) ant = x.uid;
+    });
+    return out.map((u) => val.get(u));
+  }
   function juntarLista(base, loc, rem, caminho, conflitos) {
+    if ((base.length || loc.length || rem.length) && comUid(base) && comUid(loc) && comUid(rem)) return juntarPorUid(base, loc, rem, caminho, conflitos);
     const kb = base.map(chave), kl = loc.map(chave), kr = rem.map(chave);
     const tl = trechos(kb, kl).map((t) => ({ ...t, lado: 'l' })), tr = trechos(kb, kr).map((t) => ({ ...t, lado: 'r' }));
     const todos = tl.concat(tr).sort((x, y) => x.b0 - y.b0 || x.b1 - y.b1);
@@ -3556,16 +3611,76 @@ window.VERSAO_APP = 'v1.12 · 22/12 05:06';
     rep(d.cartoes && d.cartoes.pagamentos, 'cod', 'cartoes.pagamentos');
     return [...new Set(out)];
   }
+  // v1.13 · número repetido (IDs "maior + 1" criados nos dois aparelhos entre uma sincronização e outra): o da nuvem fica, o
+  // que só este aparelho tinha ganha um número novo, e só as referências que também só este aparelho tinha mudam junto
+  // (um pagamento daqui só pode apontar para uma compra que este aparelho conhecia). Devolve a lista do que renomeou.
+  function repararIds(d, loc, rem) {
+    const feito = []; if (!ehObj(d) || !ehObj(loc) || !ehObj(rem)) return feito;
+    const marca = (x) => (ehObj(x) && typeof x.uid === 'string' && x.uid ? 'u:' + x.uid : 'c:' + chave(x));
+    const conj = (L) => new Set((L || []).map(marca)), noRem = (L) => { const S = conj(L); return (x) => S.has(marca(x)); };
+    const soAqui = (Lr, Lb) => { const R = noRem(Lr), B = noRem(Lb); return (x) => !R(x) && !B(x); };
+    const g = d.gastos || [], cps = (d.cartoes && d.cartoes.pagamentos) || [], als = (d.cartoes && d.cartoes.alocacoes) || [];
+    const remG = noRem(rem.gastos), aquiG = (x) => !remG(x), aquiAl = (() => { const R = noRem(rem.cartoes && rem.cartoes.alocacoes); return (x) => !R(x); })();
+    // grupos com o mesmo número em registros diferentes, um deles da nuvem: devolve [velho, registros daqui]
+    const repetidos = (L, ler, daNuvem) => {
+      const m = new Map(); L.forEach((x) => { const k = ler(x); if (!k) return; (m.get(k) || m.set(k, []).get(k)).push(x); });
+      const out = []; m.forEach((xs, k) => { const dif = new Set(xs.map(marca)); if (dif.size < 2 || !xs.some(daNuvem)) return; const aqui = xs.filter((x) => !daNuvem(x)); if (aqui.length) out.push([k, aqui]); });
+      return out;
+    };
+    // 1. compra no cartão (C000123) e os pagamentos daqui que a cobriram
+    let maxC = 0; g.forEach((x) => { const m = /^C(\d+)$/.exec(String(x.idCartao || '').trim()); if (m) maxC = Math.max(maxC, +m[1]); });
+    repetidos(g.filter((x) => /^C\d+$/.test(String(x.idCartao || '').trim())), (x) => String(x.idCartao).trim(), remG).forEach(([k, aqui]) => {
+      aqui.forEach((x) => {
+        const novo = 'C' + String(++maxC).padStart(6, '0'); x.idCartao = novo; feito.push('compra ' + k + ' → ' + novo);
+        als.forEach((a) => { if (String(a.id) === k && aquiAl(a)) a.id = novo; });
+      });
+    });
+    // 2. pagamento do cartão (P00012) e as alocações daqui
+    let maxP = 0; cps.forEach((x) => { const m = /^P(\d+)$/.exec(String(x.cod || '')); if (m) maxP = Math.max(maxP, +m[1]); });
+    repetidos(cps, (x) => String(x.cod || ''), noRem(rem.cartoes && rem.cartoes.pagamentos)).forEach(([k, aqui]) => {
+      aqui.forEach((x) => {
+        const novo = 'P' + String(++maxP).padStart(5, '0'); x.cod = novo; feito.push('pagamento ' + k + ' → ' + novo);
+        als.forEach((a) => { if (String(a.pg) === k && aquiAl(a)) a.pg = novo; });
+      });
+    });
+    // 3. código das parcelas ("parc: P003" na obs): o grupo de parcelas daqui ganha outro código
+    const codParc = (x) => { const o = String(x.obs || ''), p = o.toLowerCase().indexOf('parc:'); if (p < 0) return ''; let b = o.slice(p + 5); ['\r', '\n', ';'].forEach((c) => { const i = b.indexOf(c); if (i >= 0) b = b.slice(0, i); }); return b.trim().toUpperCase(); };
+    const novosR = soAqui(loc.gastos, base0(d)), novosL = soAqui(rem.gastos, base0(d));
+    let maxPa = 0; g.forEach((x) => { const c = codParc(x); if (/^P\d+$/.test(c)) maxPa = Math.max(maxPa, +c.slice(1)); });
+    const porCod = new Map(); g.forEach((x) => { const c = codParc(x); if (/^P\d+$/.test(c)) (porCod.get(c) || porCod.set(c, []).get(c)).push(x); });
+    porCod.forEach((xs, c) => {
+      const daNuvem = xs.filter((x) => remG(x) && novosR(x)), daqui = xs.filter((x) => aquiG(x) && novosL(x));
+      if (!daNuvem.length || !daqui.length) return;
+      const novo = 'P' + String(++maxPa).padStart(3, '0'), re = new RegExp('(parc:\\s*)' + c + '\\b', 'i');
+      daqui.forEach((x) => { x.obs = String(x.obs).replace(re, '$1' + novo); }); feito.push('parcelas ' + c + ' → ' + novo);
+    });
+    // 4. item programado (planejado: N / planejado #N) e 5. acerto (acerto N): número novo e as obs daqui junto
+    const numero = (lista, campo, refs, nome) => {
+      if (!Array.isArray(lista)) return;
+      let mx = lista.reduce((m, x) => Math.max(m, +x[campo] || 0), 0);
+      repetidos(lista, (x) => (+x[campo] ? String(+x[campo]) : ''), noRem(refs.rem)).forEach(([k, aqui]) => {
+        aqui.forEach((x) => {
+          const novo = ++mx; x[campo] = novo; feito.push(nome + ' ' + k + ' → ' + novo);
+          refs.obs.forEach(([re, f]) => { g.concat(d.ganhos || []).forEach((y) => { if (aquiG(y) && re(k).test(String(y.obs || ''))) y.obs = String(y.obs).replace(re(k), f(novo)); }); });
+        });
+      });
+    };
+    numero(d.planejados && d.planejados.itens, 'id', { rem: rem.planejados && rem.planejados.itens, obs: [[(k) => new RegExp('planejado: ' + k + '\\b', 'i'), (n) => 'planejado: ' + n], [(k) => new RegExp('planejado #' + k + '\\b', 'i'), (n) => 'planejado #' + n]] }, 'programado');
+    numero(d.acertos, 'id', { rem: rem.acertos, obs: [[(k) => new RegExp('\\(acerto ' + k + '\\)'), (n) => '(acerto ' + n + ')']] }, 'acerto');
+    return feito;
+  }
+  let baseAtual = null; const base0 = () => (baseAtual && baseAtual.gastos) || [];
   // base, local, remoto = dados inteiros. Devolve { ok, dados, conflitos }. ok = nada em conflito (pode usar sem perguntar).
   function juntar(base, local, remoto) {
     if (!ehObj(base) || !ehObj(local) || !ehObj(remoto)) return { ok: false, dados: null, conflitos: ['sem base'] };
     const conflitos = [];
     const dados = juntarValor(base, local, remoto, [], conflitos);
+    baseAtual = base; let renomeados = []; try { renomeados = repararIds(dados, local, remoto); } finally { baseAtual = null; }
     const jaTinha = new Set(idsRepetidos(local).concat(idsRepetidos(remoto)));   // repetido de antes (de um lado só) não trava
     idsRepetidos(dados).filter((c) => !jaTinha.has(c)).forEach((c) => conflitos.push(c));
-    return { ok: conflitos.length === 0, dados, conflitos };
+    return { ok: conflitos.length === 0, dados, conflitos, renomeados };
   }
-  const api = { juntar, juntarLista, juntarValor, chave, igual, trechos, AUTO };
+  const api = { juntar, juntarLista, juntarValor, chave, igual, trechos, AUTO, garantirIds, repararIds, hash };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Juntar = api;
 })(typeof window !== 'undefined' ? window : globalThis);
 
@@ -6653,7 +6768,8 @@ window.VERSAO_APP = 'v1.12 · 22/12 05:06';
     return { ok: true };
   }
 
-  // Editar (nome, valor, dia). Valor novo vale a partir do mês atual (ou da 1ª vigência, se ainda não começou)
+  // Editar (nome, valor, dia). Valor novo vale a partir da próxima cobrança: o mês atual se a deste mês ainda não saiu, senão o
+  // mês que vem (ou da 1ª vigência, se ainda não começou)
   function editarAssinatura(dados, nomeAtual, { nome, valor, dia }, hoje) {
     let nomeValor = nomeAtual, renomeados = 0;
     nome = String(nome || '').trim();
@@ -6666,6 +6782,10 @@ window.VERSAO_APP = 'v1.12 · 22/12 05:06';
       const mesAtual = hoje.slice(0, 7), atual = valorAssinatura(dados, nomeValor, mesAtual);
       if (Math.abs(valor - atual) > 0.001) {
         let mes = mesAtual; const p = primeiraVigencia(dados, nomeValor); if (p > mes) mes = p;
+        // v1.13 · a cobrança deste mês já saiu (dia de hoje ou antes): ela foi no preço antigo, então o novo vale do mês que vem.
+        // Se a deste mês veio no preço novo, é só editar esse lançamento no Extrato.
+        const jaCobrou = mes === mesAtual && dados.gastos.some((g) => ehAss(g) && mesmaAss(g.desc, nomeValor) && String(g.data || '').slice(0, 7) === mesAtual && g.data <= hoje);
+        if (jaCobrou) mes = somaMes(mesAtual, 1);
         const l = (dados.assinaturasConfig || []).find((x) => mesmaAss(x.nome, nomeValor) && x.vig === mes);
         if (l) l.valor = valor; else dados.assinaturasConfig.push({ nome: nomeValor, valor, vig: mes });
       }
@@ -19560,7 +19680,19 @@ function mexe(el, n) { if (calmo() || !el || !el.animate) return; el.animate(MEX
   // Grava E.dados neste navegador. Devolve false quando outra aba gravou antes e esta não pode passar por cima
   // (aí esta aba carrega a versão de lá e avisa; quem chamou não segue com o envio).
   // auto = a mudança é só automática (recalcular): num conflito ela se refaz sobre a versão da outra aba, sem cópia nem alarme.
+  // v1.13 · identificador fixo (uid) dos gastos, rendas e entradas: quem não tem ganha ao gravar. Na primeira vez neste
+  // navegador fica uma cópia de segurança de como estava (Configurações › Cópias).
+  const CHAVE_UIDS = 'financas.uids.v1';
+  function garantirUids() {
+    if (!E.dados) return;
+    const falta = ['gastos', 'renda', 'ganhos'].some((k) => Array.isArray(E.dados[k]) && E.dados[k].some((x) => x && typeof x === 'object' && !x.uid));
+    if (!falta) return;
+    let ja = null; try { ja = localStorage.getItem(CHAVE_UIDS); } catch (e) { /* */ }
+    if (!ja && Sincro.temDados(E.dados)) { guardarCopia(JSON.parse(JSON.stringify(E.dados)), 'antes do identificador fixo dos lançamentos'); try { localStorage.setItem(CHAVE_UIDS, new Date().toISOString()); } catch (e) { /* */ } }
+    Juntar.garantirIds(E.dados);
+  }
   function salvarLocal(auto) {
+    garantirUids();
     let antes = null; try { antes = localStorage.getItem(CHAVE_LOCAL); } catch (e) { /* */ }
     const dec = Sincro.decidirGravarAba(antes, ultimoLS, E.dados);
     if (dec !== 'gravar') { usarDadosDeOutraAba(antes, dec === 'conflito' && !auto); return false; }
@@ -19633,12 +19765,14 @@ function mexe(el, n) { if (calmo() || !el || !el.animate) return; el.animate(MEX
   function mudou() {
     nMudou++;
     E.dados.atualizadoEm = new Date().toISOString();
-    if (salvarLocal()) {
+    const ok = salvarLocal();
+    if (ok) {
       marcarPendente();
       recalcular();
       agendarEnvio();
     }
     render();
+    return ok;
   }
   function recalcular() {
     E.hoje = hojeISO();
@@ -19764,7 +19898,7 @@ function mexe(el, n) { if (calmo() || !el || !el.animate) return; el.animate(MEX
   async function aplicarDecisao(dec, r, nivel) {
     if (dec === 'nada') { E.statusSync = 'salvo na nuvem'; return; }
     if (dec === 'base') { E.baseRemota = r.atualizado_em; E.pendente = false; gravarSync(); gravarBaseDados(r.atualizado_em, JSON.stringify(r.dados)); E.statusSync = 'salvo na nuvem'; return; }
-    if (dec === 'enviar') { await enviarAgora(true); return; }
+    if (dec === 'enviar') { await enviarAgora(true, nivel, r ? r.atualizado_em : null); return; }
     if (dec === 'baixarComCopia') { guardarCopia(E.dados, 'deste aparelho antes de baixar da nuvem'); usarRemoto(r); return; }
     if (dec === 'baixar') { usarRemoto(r); return; }
     if (dec === 'perguntar') {
@@ -19777,7 +19911,7 @@ function mexe(el, n) { if (calmo() || !el || !el.animate) return; el.animate(MEX
       }
       const qual = await qualVersao(r);
       if (qual === '') { E.statusSync = 'não salvou: escolha qual versão fica'; return; }
-      if (qual === 'local') { guardarCopia(r.dados, 'da nuvem, trocada pela deste aparelho'); await enviarAgora(true); }
+      if (qual === 'local') { guardarCopia(r.dados, 'da nuvem, trocada pela deste aparelho'); await enviarAgora(true, nivel, r.atualizado_em); }
       else { guardarCopia(E.dados, 'deste aparelho, trocada pela da nuvem'); usarRemoto(r); }
     }
   }
@@ -19873,22 +20007,41 @@ function mexe(el, n) { if (calmo() || !el || !el.animate) return; el.animate(MEX
   // um envio por vez (timer, volta ao app e saída do app podem pedir juntos)
   let filaEnvio = Promise.resolve();
   function enviar(forcar) { const p = filaEnvio.then(() => enviarAgora(forcar)); filaEnvio = p.catch(() => {}); return p; }
-  async function enviarAgora(forcar, nivel) {
+  // v1.13 · esperado = o atualizado_em que a nuvem tem que ter na hora de gravar. A gravação só passa se ele não mudou
+  // (outro aparelho pode ter subido entre a conferência e o envio); se mudou, confere de novo e junta. Sem linha na nuvem,
+  // insere (se o outro aparelho inserir antes, também confere de novo). esperado null com forcar = sobrescreve (legado).
+  async function enviarAgora(forcar, nivel, esperado) {
     if (!E.supa || !E.usuario) return;
     try {
+      let semLinha = false;
+      if (esperado === undefined) esperado = forcar ? E.baseRemota || null : null;
       if (!forcar) {
         // só a data (não o JSON inteiro): economiza tráfego do Supabase; baixa tudo só se a nuvem mudou desde a base
         const q = await E.supa.from('financas').select('atualizado_em').eq('user_id', E.usuario.id).maybeSingle();
         if (q.error) throw q.error;
+        semLinha = !q.data; esperado = q.data ? q.data.atualizado_em : null;
         if (Sincro.decidirEnviar({ existeRemoto: !!q.data, remotoEm: q.data && q.data.atualizado_em, baseRemota: E.baseRemota }) === 'conferir') {
           const r = await baixarRemoto();
           const dec = Sincro.decidirSincronizar({ local: E.dados, remoto: r, baseRemota: E.baseRemota, pendente: E.pendente || true });
           if (dec !== 'enviar') { await aplicarDecisao(dec, r, nivel); render(); return; }
+          semLinha = !r; esperado = r ? r.atualizado_em : null;
         }
       }
       const agora = new Date().toISOString(), seq = seqMudanca, txt = JSON.stringify(E.dados);   // foto do que sobe (vira a base para juntar)
-      const { error } = await E.supa.from('financas').upsert({ user_id: E.usuario.id, dados: JSON.parse(txt), atualizado_em: agora });
+      const linha = { user_id: E.usuario.id, dados: JSON.parse(txt), atualizado_em: agora };
+      let error = null, passou = true;
+      if (semLinha) {
+        const q = await E.supa.from('financas').insert(linha).select('atualizado_em'); error = q.error;
+        if (error && (error.code === '23505' || /duplicate|conflict/i.test(error.message || ''))) { error = null; passou = false; }
+      } else if (esperado) {
+        const q = await E.supa.from('financas').update({ dados: linha.dados, atualizado_em: agora }).eq('user_id', E.usuario.id).eq('atualizado_em', esperado).select('atualizado_em');
+        error = q.error; if (!error) passou = Array.isArray(q.data) ? q.data.length > 0 : !!q.data;
+      } else ({ error } = await E.supa.from('financas').upsert(linha));
       if (error) throw error;
+      if (!passou) {                                            // a nuvem mudou no meio do caminho: confere e junta antes
+        if ((nivel || 0) >= 3) throw new Error('a nuvem mudou enquanto este aparelho enviava; tente de novo');
+        await enviarAgora(false, (nivel || 0) + 1); return;
+      }
       E.baseRemota = agora; if (seq === seqMudanca) E.pendente = false;   // mudou algo durante o envio: continua pendente (o timer já está agendado)
       gravarSync(); gravarBaseDados(agora, txt); E.statusSync = 'salvo na nuvem';
       avisarOutros(agora);
@@ -19903,7 +20056,10 @@ function mexe(el, n) { if (calmo() || !el || !el.animate) return; el.animate(MEX
   let desfGasto = null, tDesf = null;
   function apagarGasto(i) {
     const reg = Desfazer.apagar(E.dados, i); if (!reg) return;
-    mudou();
+    const antes = E.dados, salvou = mudou();
+    // v1.13 · se outra aba gravou primeiro (os dados daqui foram trocados pelos dela), não oferece Desfazer: ele voltaria a
+    // versão antiga desta aba por cima do que a outra gravou
+    if (!salvou || E.dados !== antes) { desfGasto = null; return; }
     desfGasto = Object.assign(reg, { dados: E.dados, n: nMudou });
     render(); clearTimeout(tDesf);
     tDesf = setTimeout(() => { desfGasto = null; const el = document.getElementById('toastDesf'); if (el) el.remove(); }, 6000);
@@ -21520,6 +21676,7 @@ function mexe(el, n) { if (calmo() || !el || !el.animate) return; el.animate(MEX
       const valor = lerNum(f.get('valor'));
       if (!isFinite(valor)) return Pergunta.erro(ev.target, 'Valor inválido. Use reais, ex.: 12,50.');
       const item = { data: f.get('data'), desc: String(f.get('desc')).trim(), valor, precisava: f.get('precisava'), forma: f.get('forma'), obs: String(f.get('obs') || ''), idCartao: g.idCartao || '' };
+      if (g.uid) item.uid = g.uid;   // v1.13 · editar não troca o identificador do lançamento
       const cxNome = String(f.get('cxNome') || ''), cxV = String(f.get('cxValor') || '').trim(), vCx = cxV === '' ? valor : lerNum(cxV);
       if (cxNome && !(vCx > 0 && vCx <= valor + 0.004)) return Pergunta.erro(ev.target, 'Quanto saiu da caixinha: entre 0,01 e ' + String(valor).replace('.', ',') + '.');
       dadosFrescos();
@@ -21750,7 +21907,7 @@ function mexe(el, n) { if (calmo() || !el || !el.animate) return; el.animate(MEX
       <div class="lado"><label>Valor (R$)<input name="valor" inputmode="decimal" ${novo ? 'required' : ''} value="${valor === '' ? '' : String(valor).replace('.', ',')}"></label>
       ${novo || reativar ? `<label>${reativar ? 'Próxima cobrança' : '1ª cobrança'}<input name="primeira" type="date" required value="${sug}"></label>` : `<label>Dia da cobrança<input name="dia" type="number" min="1" max="31" value="${c.dia || 1}"></label>`}</div>
       ${novo ? '' : (() => { const v = Icones.assinatura(c.nome, c); return `<div class="lado"><label>Ícone (categoria)<select name="categoria"><option value="">automático (${esc(v.categoria)})</option>${Icones.CATEGORIAS.map((k) => `<option${c.categoria === k ? ' selected' : ''}>${k}</option>`).join('')}</select></label><label>Cor<select name="cor"><option value="0">automática</option>${Icones.PALETA.map((p, i) => `<option value="${i + 1}"${c.cor === i + 1 ? ' selected' : ''}>${p[0]}</option>`).join('')}</select></label></div>`; })()}
-      ${novo ? '' : '<div class="det">Valor novo vale a partir do mês atual; o dia muda os lançamentos do mês atual em diante.</div>'}
+      ${novo ? '' : '<div class="det">Valor novo vale a partir da próxima cobrança (se a deste mês já saiu, do mês que vem); o dia muda os lançamentos do mês atual em diante.</div>'}
       ${reativar && prev >= E.hoje ? `<div class="det">Pelo ciclo antigo, a próxima cobrança seria em ${dataBR(prev)}.</div>` : ''}
       <div class="botoes">${novo || reativar ? '' : '<button type="button" class="btn perigo" id="btDesativar">Desativar</button>'}<button type="button" class="btn" id="btCancelar">Cancelar</button><button class="btn pri">${reativar ? 'Reativar' : 'Salvar'}</button></div></form>`;
     d.showModal(); $('#btCancelar', d).onclick = () => d.close();

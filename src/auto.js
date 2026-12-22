@@ -145,7 +145,8 @@
     return { ok: true };
   }
 
-  // Editar (nome, valor, dia). Valor novo vale a partir do mês atual (ou da 1ª vigência, se ainda não começou)
+  // Editar (nome, valor, dia). Valor novo vale a partir da próxima cobrança: o mês atual se a deste mês ainda não saiu, senão o
+  // mês que vem (ou da 1ª vigência, se ainda não começou)
   function editarAssinatura(dados, nomeAtual, { nome, valor, dia }, hoje) {
     let nomeValor = nomeAtual, renomeados = 0;
     nome = String(nome || '').trim();
@@ -158,6 +159,10 @@
       const mesAtual = hoje.slice(0, 7), atual = valorAssinatura(dados, nomeValor, mesAtual);
       if (Math.abs(valor - atual) > 0.001) {
         let mes = mesAtual; const p = primeiraVigencia(dados, nomeValor); if (p > mes) mes = p;
+        // v1.13 · a cobrança deste mês já saiu (dia de hoje ou antes): ela foi no preço antigo, então o novo vale do mês que vem.
+        // Se a deste mês veio no preço novo, é só editar esse lançamento no Extrato.
+        const jaCobrou = mes === mesAtual && dados.gastos.some((g) => ehAss(g) && mesmaAss(g.desc, nomeValor) && String(g.data || '').slice(0, 7) === mesAtual && g.data <= hoje);
+        if (jaCobrou) mes = somaMes(mesAtual, 1);
         const l = (dados.assinaturasConfig || []).find((x) => mesmaAss(x.nome, nomeValor) && x.vig === mes);
         if (l) l.valor = valor; else dados.assinaturasConfig.push({ nome: nomeValor, valor, vig: mes });
       }

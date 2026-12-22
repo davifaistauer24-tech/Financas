@@ -46,13 +46,15 @@ test('junção: correlação e risco recalculados nos dois aparelhos não viram 
   assert.strictEqual(j.dados.gastos.length, 1);
 });
 
-test('junção: o mesmo ID de compra no cartão criado nos dois aparelhos vira conflito', () => {
+test('junção: o mesmo ID de compra no cartão criado nos dois aparelhos ganha número novo (v1.13; antes virava conflito)', () => {
   const g = (desc, valor, id) => ({ data: '2026-12-20', desc, valor, forma: 'Cartão BTG', obs: '', idCartao: id });
   const base = { gastos: [g('Pão', 10, 'C000001')], cartoes: { pagamentos: [], alocacoes: [], conferencias: [] } };
   const L = JSON.parse(JSON.stringify(base)), R = JSON.parse(JSON.stringify(base));
   L.gastos.push(g('Mercado', 100, 'C000002')); R.gastos.push(g('Farmácia', 50, 'C000002'));
   const j = J.juntar(base, L, R);
-  assert.strictEqual(j.ok, false); assert.ok(j.conflitos.some((c) => /C000002/.test(c)), JSON.stringify(j.conflitos));
+  assert.ok(j.ok, JSON.stringify(j.conflitos));
+  const ids = j.dados.gastos.map((x) => x.desc + ':' + x.idCartao).sort();
+  assert.deepStrictEqual(ids, ['Farmácia:C000002', 'Mercado:C000003', 'Pão:C000001'], 'o da nuvem fica, o daqui muda');
   // repetido que já vinha de um lado só não trava toda junção
   const B2 = { gastos: [], cartoes: { pagamentos: [{ cod: 'P00001', valor: 1 }, { cod: 'P00001', valor: 2 }] } };
   const L2 = JSON.parse(JSON.stringify(B2)); L2.gastos.push({ data: '2026-12-21', desc: 'x', valor: 1, forma: 'PIX' });

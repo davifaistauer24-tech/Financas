@@ -52,7 +52,19 @@
   // Grava E.dados neste navegador. Devolve false quando outra aba gravou antes e esta não pode passar por cima
   // (aí esta aba carrega a versão de lá e avisa; quem chamou não segue com o envio).
   // auto = a mudança é só automática (recalcular): num conflito ela se refaz sobre a versão da outra aba, sem cópia nem alarme.
+  // v1.13 · identificador fixo (uid) dos gastos, rendas e entradas: quem não tem ganha ao gravar. Na primeira vez neste
+  // navegador fica uma cópia de segurança de como estava (Configurações › Cópias).
+  const CHAVE_UIDS = 'financas.uids.v1';
+  function garantirUids() {
+    if (!E.dados) return;
+    const falta = ['gastos', 'renda', 'ganhos'].some((k) => Array.isArray(E.dados[k]) && E.dados[k].some((x) => x && typeof x === 'object' && !x.uid));
+    if (!falta) return;
+    let ja = null; try { ja = localStorage.getItem(CHAVE_UIDS); } catch (e) { /* */ }
+    if (!ja && Sincro.temDados(E.dados)) { guardarCopia(JSON.parse(JSON.stringify(E.dados)), 'antes do identificador fixo dos lançamentos'); try { localStorage.setItem(CHAVE_UIDS, new Date().toISOString()); } catch (e) { /* */ } }
+    Juntar.garantirIds(E.dados);
+  }
   function salvarLocal(auto) {
+    garantirUids();
     let antes = null; try { antes = localStorage.getItem(CHAVE_LOCAL); } catch (e) { /* */ }
     const dec = Sincro.decidirGravarAba(antes, ultimoLS, E.dados);
     if (dec !== 'gravar') { usarDadosDeOutraAba(antes, dec === 'conflito' && !auto); return false; }
@@ -125,12 +137,14 @@
   function mudou() {
     nMudou++;
     E.dados.atualizadoEm = new Date().toISOString();
-    if (salvarLocal()) {
+    const ok = salvarLocal();
+    if (ok) {
       marcarPendente();
       recalcular();
       agendarEnvio();
     }
     render();
+    return ok;
   }
   function recalcular() {
     E.hoje = hojeISO();
@@ -256,7 +270,7 @@
   async function aplicarDecisao(dec, r, nivel) {
     if (dec === 'nada') { E.statusSync = 'salvo na nuvem'; return; }
     if (dec === 'base') { E.baseRemota = r.atualizado_em; E.pendente = false; gravarSync(); gravarBaseDados(r.atualizado_em, JSON.stringify(r.dados)); E.statusSync = 'salvo na nuvem'; return; }
-    if (dec === 'enviar') { await enviarAgora(true); return; }
+    if (dec === 'enviar') { await enviarAgora(true, nivel, r ? r.atualizado_em : null); return; }
     if (dec === 'baixarComCopia') { guardarCopia(E.dados, 'deste aparelho antes de baixar da nuvem'); usarRemoto(r); return; }
     if (dec === 'baixar') { usarRemoto(r); return; }
     if (dec === 'perguntar') {
@@ -269,7 +283,7 @@
       }
       const qual = await qualVersao(r);
       if (qual === '') { E.statusSync = 'não salvou: escolha qual versão fica'; return; }
-      if (qual === 'local') { guardarCopia(r.dados, 'da nuvem, trocada pela deste aparelho'); await enviarAgora(true); }
+      if (qual === 'local') { guardarCopia(r.dados, 'da nuvem, trocada pela deste aparelho'); await enviarAgora(true, nivel, r.atualizado_em); }
       else { guardarCopia(E.dados, 'deste aparelho, trocada pela da nuvem'); usarRemoto(r); }
     }
   }
@@ -365,22 +379,41 @@
   // um envio por vez (timer, volta ao app e saída do app podem pedir juntos)
   let filaEnvio = Promise.resolve();
   function enviar(forcar) { const p = filaEnvio.then(() => enviarAgora(forcar)); filaEnvio = p.catch(() => {}); return p; }
-  async function enviarAgora(forcar, nivel) {
+  // v1.13 · esperado = o atualizado_em que a nuvem tem que ter na hora de gravar. A gravação só passa se ele não mudou
+  // (outro aparelho pode ter subido entre a conferência e o envio); se mudou, confere de novo e junta. Sem linha na nuvem,
+  // insere (se o outro aparelho inserir antes, também confere de novo). esperado null com forcar = sobrescreve (legado).
+  async function enviarAgora(forcar, nivel, esperado) {
     if (!E.supa || !E.usuario) return;
     try {
+      let semLinha = false;
+      if (esperado === undefined) esperado = forcar ? E.baseRemota || null : null;
       if (!forcar) {
         // só a data (não o JSON inteiro): economiza tráfego do Supabase; baixa tudo só se a nuvem mudou desde a base
         const q = await E.supa.from('financas').select('atualizado_em').eq('user_id', E.usuario.id).maybeSingle();
         if (q.error) throw q.error;
+        semLinha = !q.data; esperado = q.data ? q.data.atualizado_em : null;
         if (Sincro.decidirEnviar({ existeRemoto: !!q.data, remotoEm: q.data && q.data.atualizado_em, baseRemota: E.baseRemota }) === 'conferir') {
           const r = await baixarRemoto();
           const dec = Sincro.decidirSincronizar({ local: E.dados, remoto: r, baseRemota: E.baseRemota, pendente: E.pendente || true });
           if (dec !== 'enviar') { await aplicarDecisao(dec, r, nivel); render(); return; }
+          semLinha = !r; esperado = r ? r.atualizado_em : null;
         }
       }
       const agora = new Date().toISOString(), seq = seqMudanca, txt = JSON.stringify(E.dados);   // foto do que sobe (vira a base para juntar)
-      const { error } = await E.supa.from('financas').upsert({ user_id: E.usuario.id, dados: JSON.parse(txt), atualizado_em: agora });
+      const linha = { user_id: E.usuario.id, dados: JSON.parse(txt), atualizado_em: agora };
+      let error = null, passou = true;
+      if (semLinha) {
+        const q = await E.supa.from('financas').insert(linha).select('atualizado_em'); error = q.error;
+        if (error && (error.code === '23505' || /duplicate|conflict/i.test(error.message || ''))) { error = null; passou = false; }
+      } else if (esperado) {
+        const q = await E.supa.from('financas').update({ dados: linha.dados, atualizado_em: agora }).eq('user_id', E.usuario.id).eq('atualizado_em', esperado).select('atualizado_em');
+        error = q.error; if (!error) passou = Array.isArray(q.data) ? q.data.length > 0 : !!q.data;
+      } else ({ error } = await E.supa.from('financas').upsert(linha));
       if (error) throw error;
+      if (!passou) {                                            // a nuvem mudou no meio do caminho: confere e junta antes
+        if ((nivel || 0) >= 3) throw new Error('a nuvem mudou enquanto este aparelho enviava; tente de novo');
+        await enviarAgora(false, (nivel || 0) + 1); return;
+      }
       E.baseRemota = agora; if (seq === seqMudanca) E.pendente = false;   // mudou algo durante o envio: continua pendente (o timer já está agendado)
       gravarSync(); gravarBaseDados(agora, txt); E.statusSync = 'salvo na nuvem';
       avisarOutros(agora);
@@ -395,7 +428,10 @@
   let desfGasto = null, tDesf = null;
   function apagarGasto(i) {
     const reg = Desfazer.apagar(E.dados, i); if (!reg) return;
-    mudou();
+    const antes = E.dados, salvou = mudou();
+    // v1.13 · se outra aba gravou primeiro (os dados daqui foram trocados pelos dela), não oferece Desfazer: ele voltaria a
+    // versão antiga desta aba por cima do que a outra gravou
+    if (!salvou || E.dados !== antes) { desfGasto = null; return; }
     desfGasto = Object.assign(reg, { dados: E.dados, n: nMudou });
     render(); clearTimeout(tDesf);
     tDesf = setTimeout(() => { desfGasto = null; const el = document.getElementById('toastDesf'); if (el) el.remove(); }, 6000);
@@ -2012,6 +2048,7 @@
       const valor = lerNum(f.get('valor'));
       if (!isFinite(valor)) return Pergunta.erro(ev.target, 'Valor inválido. Use reais, ex.: 12,50.');
       const item = { data: f.get('data'), desc: String(f.get('desc')).trim(), valor, precisava: f.get('precisava'), forma: f.get('forma'), obs: String(f.get('obs') || ''), idCartao: g.idCartao || '' };
+      if (g.uid) item.uid = g.uid;   // v1.13 · editar não troca o identificador do lançamento
       const cxNome = String(f.get('cxNome') || ''), cxV = String(f.get('cxValor') || '').trim(), vCx = cxV === '' ? valor : lerNum(cxV);
       if (cxNome && !(vCx > 0 && vCx <= valor + 0.004)) return Pergunta.erro(ev.target, 'Quanto saiu da caixinha: entre 0,01 e ' + String(valor).replace('.', ',') + '.');
       dadosFrescos();
@@ -2242,7 +2279,7 @@
       <div class="lado"><label>Valor (R$)<input name="valor" inputmode="decimal" ${novo ? 'required' : ''} value="${valor === '' ? '' : String(valor).replace('.', ',')}"></label>
       ${novo || reativar ? `<label>${reativar ? 'Próxima cobrança' : '1ª cobrança'}<input name="primeira" type="date" required value="${sug}"></label>` : `<label>Dia da cobrança<input name="dia" type="number" min="1" max="31" value="${c.dia || 1}"></label>`}</div>
       ${novo ? '' : (() => { const v = Icones.assinatura(c.nome, c); return `<div class="lado"><label>Ícone (categoria)<select name="categoria"><option value="">automático (${esc(v.categoria)})</option>${Icones.CATEGORIAS.map((k) => `<option${c.categoria === k ? ' selected' : ''}>${k}</option>`).join('')}</select></label><label>Cor<select name="cor"><option value="0">automática</option>${Icones.PALETA.map((p, i) => `<option value="${i + 1}"${c.cor === i + 1 ? ' selected' : ''}>${p[0]}</option>`).join('')}</select></label></div>`; })()}
-      ${novo ? '' : '<div class="det">Valor novo vale a partir do mês atual; o dia muda os lançamentos do mês atual em diante.</div>'}
+      ${novo ? '' : '<div class="det">Valor novo vale a partir da próxima cobrança (se a deste mês já saiu, do mês que vem); o dia muda os lançamentos do mês atual em diante.</div>'}
       ${reativar && prev >= E.hoje ? `<div class="det">Pelo ciclo antigo, a próxima cobrança seria em ${dataBR(prev)}.</div>` : ''}
       <div class="botoes">${novo || reativar ? '' : '<button type="button" class="btn perigo" id="btDesativar">Desativar</button>'}<button type="button" class="btn" id="btCancelar">Cancelar</button><button class="btn pri">${reativar ? 'Reativar' : 'Salvar'}</button></div></form>`;
     d.showModal(); $('#btCancelar', d).onclick = () => d.close();
