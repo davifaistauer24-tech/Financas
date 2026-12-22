@@ -21,6 +21,13 @@
     return x === undefined ? 'undefined' : JSON.stringify(x);
   }
   const igual = (a, b) => a === b || chave(a) === chave(b);
+  // v1.15 · igual contando o uid: dois lançamentos com o mesmo conteúdo e uid diferente são dois (duas compras iguais)
+  function chaveU(x) {
+    if (Array.isArray(x)) return '[' + x.map(chaveU).join(',') + ']';
+    if (ehObj(x)) return '{' + Object.keys(x).filter((k) => x[k] !== undefined).sort().map((k) => JSON.stringify(k) + ':' + chaveU(x[k])).join(',') + '}';
+    return x === undefined ? 'undefined' : JSON.stringify(x);
+  }
+  const igualU = (a, b) => a === b || chaveU(a) === chaveU(b);
 
   // ---------- v1.13 · identificador fixo dos lançamentos (uid) ----------
   // Cada gasto, renda e entrada ganha um uid que nunca muda, nem quando o lançamento é editado. A junção acha o mesmo
@@ -35,15 +42,25 @@
     h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ Math.imul(h1 ^ (h1 >>> 13), 3266489909);
     return (4294967296 * (2097151 & h2) + (h1 >>> 0)).toString(36);
   }
-  // dá uid a quem não tem; devolve quantos ganharam
-  function garantirIds(dados) {
+  // v1.15 · uid sorteado: para o que a pessoa acabou de lançar. Duas compras iguais de verdade (mesmo dia, nome e valor),
+  // uma em cada aparelho, não podem ganhar o mesmo uid, senão a junção fica com uma só.
+  function sorteado() {
+    let t = '';
+    try { const c = (typeof crypto !== 'undefined' && crypto) || null; if (c && c.getRandomValues) { const a = new Uint32Array(2); c.getRandomValues(a); t = a[0].toString(36) + a[1].toString(36); } } catch (e) { /* */ }
+    if (!t) t = Math.random().toString(36).slice(2) + Math.random().toString(36).slice(2, 8);
+    return 'r' + t + Date.now().toString(36);
+  }
+  // dá uid a quem não tem; devolve quantos ganharam. aleatorio = o que está sem uid foi lançado agora neste aparelho
+  // (uid sorteado). Sem ele, o uid sai do conteúdo: o mesmo registro antigo, ou criado sozinho (assinatura do mês),
+  // ganha o mesmo uid nos dois aparelhos.
+  function garantirIds(dados, aleatorio) {
     let n = 0; if (!ehObj(dados)) return 0;
     LISTAS_UID.forEach((k) => {
       const L = dados[k]; if (!Array.isArray(L)) return;
       const usados = new Set(); L.forEach((x) => { if (ehObj(x) && typeof x.uid === 'string' && x.uid) { if (usados.has(x.uid)) delete x.uid; else usados.add(x.uid); } });
       L.forEach((x) => {
         if (!ehObj(x) || (typeof x.uid === 'string' && x.uid)) return;
-        const h = 'u' + hash(k + chave(x)); let u = h, i = 0; while (usados.has(u)) u = h + '-' + (++i);
+        const h = aleatorio ? sorteado() : 'u' + hash(k + chave(x)); let u = h, i = 0; while (usados.has(u)) u = h + '-' + (++i);
         x.uid = u; usados.add(u); n++;
       });
     });
@@ -96,13 +113,25 @@
 
   // junta uma lista (base, deste aparelho, da nuvem)
   // os três lados com uid em todos os registros: casa pelo uid (editar, apagar e lançar em qualquer ordem, sem misturar)
+  // v1.15 · o mesmo registro novo dos dois lados (criado sozinho nos dois aparelhos, como a assinatura do mês): o lado que
+  // ainda tem o conteúdo de quando nasceu (o uid sai dele) serve de base, então a edição do outro lado vale sem pergunta.
+  // Sem esse lado, a base é o que os dois têm igual, e o ID de compra no cartão fica o da nuvem (o repararIds renumera o
+  // daqui se repetir).
+  function baseDosDois(l, r, lista) {
+    const intacto = (x) => typeof x.uid === 'string' && x.uid.replace(/-\d+$/, '') === 'u' + hash(lista + chave(x));
+    if (intacto(r)) return r;
+    if (intacto(l)) return l;
+    const b = {}; Object.keys(l).forEach((k) => { if (igual(l[k], r[k])) b[k] = l[k]; });
+    if ('idCartao' in l) b.idCartao = l.idCartao;
+    return b;
+  }
   function juntarPorUid(base, loc, rem, caminho, conflitos) {
     const mapa = (L) => { const m = new Map(); L.forEach((x) => m.set(x.uid, x)); return m; };
     const B = mapa(base), L = mapa(loc), R = mapa(rem), val = new Map();
     new Set([...B.keys(), ...L.keys(), ...R.keys()]).forEach((u) => {
       const b = B.get(u), l = L.get(u), r = R.get(u), cam = caminho.concat(u);
       let v;
-      if (!b) v = l && r ? juntarValor(undefined, l, r, cam, conflitos) : l || r;
+      if (!b) v = l && r ? juntarValor(baseDosDois(l, r, caminho[caminho.length - 1]), l, r, cam, conflitos) : l || r;
       else if (!l && !r) v = null;                                            // apagado dos dois lados
       else if (!l) { if (igual(b, r)) v = null; else { conflitos.push(cam.join('.') + ' (apagado aqui, mudado na nuvem)'); v = r; } }
       else if (!r) { if (igual(b, l)) v = null; else { conflitos.push(cam.join('.') + ' (mudado aqui, apagado na nuvem)'); v = l; } }
@@ -175,9 +204,9 @@
   // junta um valor qualquer; conflito vai para a lista (e fica o da nuvem, para o app decidir)
   function juntarValor(b, l, r, caminho, conflitos) {
     if (!conflitos.auto && caminho.length && ehAuto(caminho)) { const lixo = []; lixo.auto = true; return juntarValor(b, l, r, caminho, lixo); }
-    if (igual(l, r)) return l;
-    if (igual(b, l)) return r;
-    if (igual(b, r)) return l;
+    if (igualU(l, r)) return l;
+    if (igualU(b, l)) return r;
+    if (igualU(b, r)) return l;
     if (ehObj(l) && ehObj(r) && (ehObj(b) || b === undefined || b === null)) {
       const bb = ehObj(b) ? b : {}, out = {};
       const ks = new Set(Object.keys(l).concat(Object.keys(r)));
@@ -254,11 +283,13 @@
       repetidos(lista, (x) => (+x[campo] ? String(+x[campo]) : ''), noRem(refs.rem)).forEach(([k, aqui]) => {
         aqui.forEach((x) => {
           const novo = ++mx; x[campo] = novo; feito.push(nome + ' ' + k + ' → ' + novo);
-          refs.obs.forEach(([re, f]) => { g.concat(d.ganhos || []).forEach((y) => { if (aquiG(y) && re(k).test(String(y.obs || ''))) y.obs = String(y.obs).replace(re(k), f(novo)); }); });
+          const aquiGn = (() => { const R = noRem(rem.ganhos); return (y) => !R(y); })();
+          refs.obs.forEach(([re, f]) => { [[g, aquiG], [d.ganhos || [], aquiGn]].forEach(([L, aqui]) => L.forEach((y) => { if (aqui(y) && re(k).test(String(y.obs || ''))) y.obs = String(y.obs).replace(re(k), f(novo)); })); });
+          (refs.listas || []).forEach(([L, Lr]) => { const R = noRem(Lr); (L || []).forEach((y) => { if (String(+y.id) === k && !R(y)) y.id = novo; }); });
         });
       });
     };
-    numero(d.planejados && d.planejados.itens, 'id', { rem: rem.planejados && rem.planejados.itens, obs: [[(k) => new RegExp('planejado: ' + k + '\\b', 'i'), (n) => 'planejado: ' + n], [(k) => new RegExp('planejado #' + k + '\\b', 'i'), (n) => 'planejado #' + n]] }, 'programado');
+    numero(d.planejados && d.planejados.itens, 'id', { rem: rem.planejados && rem.planejados.itens, listas: [[d.planejados && d.planejados.meses, rem.planejados && rem.planejados.meses]], obs: [[(k) => new RegExp('planejado: ' + k + '\\b', 'i'), (n) => 'planejado: ' + n], [(k) => new RegExp('planejado #' + k + '\\b', 'i'), (n) => 'planejado #' + n]] }, 'programado');
     numero(d.acertos, 'id', { rem: rem.acertos, obs: [[(k) => new RegExp('\\(acerto ' + k + '\\)'), (n) => '(acerto ' + n + ')']] }, 'acerto');
     return feito;
   }

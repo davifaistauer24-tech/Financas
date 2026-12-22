@@ -10,6 +10,9 @@
   const fmtQtd = (x) => nfQ.format(q8(x));
   const eqi = (a, b) => String(a || '').trim().toLowerCase() === String(b || '').trim().toLowerCase();
 
+  // nome do aporte: "Aporte aaaa-mm-dd", e "Aporte aaaa-mm-dd (2)" para o segundo do mesmo dia (v1.15)
+  const RX_AP = /^Aporte \d{4}-\d{2}-\d{2}( \(\d+\))?$/;
+  const ordemAp = (a, b) => { const n = (x) => { const m = / \((\d+)\)$/.exec(x); return m ? +m[1] : 1; }; const da = a.slice(7, 17), db = b.slice(7, 17); return da < db ? -1 : da > db ? 1 : n(a) - n(b); };
   function ehExterior(C, a) { const m = C.exterior || {}; if (m[a.ticker] !== undefined) return !!m[a.ticker]; if (/btc|eth|cripto/i.test(a.ticker + ' ' + a.classe)) return false; if (a.moeda) return a.moeda !== 'BRL'; if (/internacion|reit/i.test(a.classe)) return true; return /^[A-Z]{2,5}(\.L)?$/.test(String(a.ticker).trim()) && (a.valorManual === '' || a.valorManual === undefined); }
   function custoRemessa(dados) {
     const R = dados.carteiraRemessas || [];
@@ -139,8 +142,12 @@
     // v1.12 · recalcular um plano do mesmo mês continua o mesmo aporte (as transferências, remessas e compras já feitas ficam
     // ligadas a ele; antes, recalcular em outro dia criava "Aporte <hoje>" e o dinheiro já transferido contava duas vezes).
     // Plano de outro mês: o antigo vale como descartado (a sobra dele não conta como saída da conta).
-    const P0 = dados.carteiraPlano, mesmoMes = P0 && /^Aporte \d{4}-\d{2}-\d{2}$/.test(P0.nome || '') && P0.nome.slice(7, 14) === hoje.slice(0, 7);
-    const nome = mesmoMes ? P0.nome : 'Aporte ' + hoje;
+    const P0 = dados.carteiraPlano, mesmoMes = P0 && RX_AP.test(P0.nome || '') && P0.nome.slice(7, 14) === hoje.slice(0, 7);
+    // v1.15 · segundo aporte no mesmo dia, depois de terminar o primeiro: nome próprio ("Aporte 2026-12-22 (2)"). Com o mesmo
+    // nome, a transferência do primeiro contava para o segundo (passo 3 com ✓ sem mandar nada) e a sobra do primeiro sumia.
+    const usado = (n) => ['carteiraCompras', 'carteiraTransferencias', 'carteiraRemessas'].some((k) => (dados[k] || []).some((x) => x && x.aporte === n)) || (dados.carteiraRendimentos || []).some((r) => r.aporte === n && !r.descartado && +r.aporteValor > 0);
+    let nome = mesmoMes ? P0.nome : 'Aporte ' + hoje;
+    if (!mesmoMes && usado(nome)) { let i = 2; while (usado('Aporte ' + hoje + ' (' + i + ')')) i++; nome = 'Aporte ' + hoje + ' (' + i + ')'; }
     if (P0 && P0.nome !== nome) (dados.carteiraRendimentos || []).forEach((r) => { if (r.aporte === P0.nome) r.descartado = true; });
     // GravarRendimentosPlano: rendimentos usados por este plano (substitui se já tinha)
     dados.carteiraRendimentos = (dados.carteiraRendimentos || []).filter((r) => r.aporte !== nome);
@@ -148,7 +155,7 @@
     if ((+p.rendBR || 0) || (+p.rendUS || 0) || (+p.aporte || 0)) dados.carteiraRendimentos.push({ aporte: nome, rendBR: +p.rendBR || 0, rendUS: +p.rendUS || 0, aporteValor: +p.aporte || 0 });
     // v1.04 · recalcular não perde o que já foi digitado (rascunho de ordem ainda não executada)
     const ras = {}; ((dados.carteiraPlano && dados.carteiraPlano.linhas) || []).forEach((l) => { if (!l.feito && l.rascunho) ras[String(l.ticker).toLowerCase()] = l; });
-    dados.carteiraPlano = { nome, criado: hoje, linhas: res.linhas.map((l) => { const o = ras[String(l.ticker).toLowerCase()]; return o ? { ...l, feito: false, rascunho: o.rascunho, rascunhoEm: o.rascunhoEm } : { ...l, feito: false }; }), rendBR: +p.rendBR || 0, rendUS: +p.rendUS || 0, extValor: res.extValor, extEnviar: res.extEnviar, sobra: res.sobra, semRemessa: res.semRemessa, folga: Math.max(0, +p.folga || 0), folgaBR: res.folgaBR || 0, folgaExt: res.folgaExt || 0 };
+    dados.carteiraPlano = { nome, criado: hoje, linhas: res.linhas.map((l) => { const o = ras[String(l.ticker).toLowerCase()]; const x = o ? { ...l, feito: false, rascunho: o.rascunho, rascunhoEm: o.rascunhoEm } : { ...l, feito: false }; x.aporte0 = l.aporte; if (l.qtd !== undefined) { x.qtd0 = l.qtd; x.comprar0 = l.comprar; } return x; }), rendBR: +p.rendBR || 0, rendUS: +p.rendUS || 0, extValor: res.extValor, extEnviar: res.extEnviar, sobra: res.sobra, semRemessa: res.semRemessa, folga: Math.max(0, +p.folga || 0), folgaBR: res.folgaBR || 0, folgaExt: res.folgaExt || 0 };
     return nome;
   }
   function pendentes(dados) { const P = dados.carteiraPlano; return P ? P.linhas.filter((l) => !l.feito).length : 0; }
@@ -164,7 +171,7 @@
     const a = C.ativos.find((x) => eqi(x.ticker, ticker)); if (!a) return 'Ticker não está na carteira.';
     a.qtd = q8((+a.qtd || 0) + (qtd || 0)); a.valor = (+a.valor || 0) + valor;
     C.valor = C.ativos.reduce((s, x) => s + (+x.valor || 0), 0); C.em = hoje;
-    (dados.carteiraCompras = dados.carteiraCompras || []).push({ data: hoje, classe: a.classe, ticker: a.ticker, qtd: q8(qtd), valor: r2(valor), aporte: P.nome });
+    (dados.carteiraCompras = dados.carteiraCompras || []).push({ data: hoje, classe: a.classe, ticker: a.ticker, qtd: q8(qtd), valor: r2(valor), aporte: P.nome, exterior: ehExterior(C, a) });
     l.feito = true; l.valorFeito = r2(valor); if (qtd > 0) l.qtdFeita = q8(qtd);
     return '';
   }
@@ -179,9 +186,17 @@
     return rend;
   }
   const porData = (a, b) => (a.data < b.data ? -1 : a.data > b.data ? 1 : 0);
+  // v1.15 · compra no exterior mesmo depois que o ativo saiu da carteira (vendido e tirado): a compra guarda exterior, e as
+  // antigas sem esse campo usam o ticker e a classe dela. Antes, sem o ativo, a compra contava como saída da conta no Brasil.
+  function compraExterior(C, c) {
+    const a = C.ativos.find((x) => eqi(x.ticker, c.ticker));
+    if (a) return ehExterior(C, a);
+    if (c.exterior !== undefined) return !!c.exterior;
+    return ehExterior(C, { ticker: String(c.ticker || ''), classe: String(c.classe || '') });
+  }
   function comprasBR(dados) {
     const C = dados.carteira; if (!C) return [];
-    return (dados.carteiraCompras || []).filter((c) => { const a = C.ativos.find((x) => eqi(x.ticker, c.ticker)); return !(a && ehExterior(C, a)); });
+    return (dados.carteiraCompras || []).filter((c) => !compraExterior(C, c));
   }
   // o que saiu da conta corrente para a carteira no Brasil: [{data, mes, v, rot}] (rot = ticker ou "Na corretora (ainda não comprado)")
   function saidasBR(dados) {
@@ -219,7 +234,7 @@
   function sobrasDeAporte(dados) {
     const P = dados.carteiraPlano, R = dados.carteiraRendimentos || [], cfg = (dados.carteira && dados.carteira.cfg) || {}, out = [];
     const comT = new Set((dados.carteiraTransferencias || []).map((t) => t.aporte));
-    const nomes = [...new Set((dados.carteiraCompras || []).map((c) => c.aporte).filter((n) => /^Aporte \d{4}-\d{2}-\d{2}$/.test(n || '')))].sort(), ultimo = nomes[nomes.length - 1];
+    const nomes = [...new Set((dados.carteiraCompras || []).map((c) => c.aporte).filter((n) => RX_AP.test(n || '')))].sort(ordemAp), ultimo = nomes[nomes.length - 1];
     nomes.forEach((k) => {
       if ((P && P.nome === k) || comT.has(k)) return;                       // em andamento, ou com transferência: já está nas contas
       const e = R.find((x) => x.aporte === k), CB = comprasBR(dados).filter((c) => c.aporte === k), rend = rendPorPlano(dados)[k] || 0;
@@ -272,7 +287,7 @@
     if (!(valor > 0)) return 'Valor inválido.';
     if (!/^\d{4}-\d{2}-\d{2}$/.test(data || '')) return 'Data inválida.';
     // v1.10 · sem aporte em andamento, vai para o último aporte com compras (ex.: o que faltou porque a cotação subiu)
-    const P = dados.carteiraPlano, nomes = [...new Set((dados.carteiraCompras || []).map((c) => c.aporte).filter((n) => /^Aporte \d{4}-\d{2}-\d{2}$/.test(n || '')))].sort();
+    const P = dados.carteiraPlano, nomes = [...new Set((dados.carteiraCompras || []).map((c) => c.aporte).filter((n) => RX_AP.test(n || '')))].sort(ordemAp);
     const k = P ? P.nome : nomes[nomes.length - 1]; if (!k) return 'Nenhum aporte para ligar a transferência.';
     const t = { data, valor: r2(valor), aporte: k }; if (corretora === 'cripto') t.corretora = 'cripto';
     (dados.carteiraTransferencias = dados.carteiraTransferencias || []).push(t);
@@ -305,7 +320,7 @@
     // v1.12 · sem plano aberto (todas as compras já feitas), a remessa do mesmo mês é do último aporte: sem isso ela contava
     // duas vezes (como remessa e como "sobra do aporte" na corretora)
     let liga = plano;
-    if (!liga && /^\d{4}-\d{2}/.test(data || '')) { const nomes = [...new Set((dados.carteiraCompras || []).map((c) => c.aporte).filter((n) => /^Aporte \d{4}-\d{2}-\d{2}$/.test(n || '')))].sort(), u = nomes[nomes.length - 1]; if (u && u.slice(7, 14) === data.slice(0, 7)) liga = u; }
+    if (!liga && /^\d{4}-\d{2}/.test(data || '')) { const nomes = [...new Set((dados.carteiraCompras || []).map((c) => c.aporte).filter((n) => RX_AP.test(n || '')))].sort(ordemAp), u = nomes[nomes.length - 1]; if (u && u.slice(7, 14) === data.slice(0, 7)) liga = u; }
     (dados.carteiraRemessas = dados.carteiraRemessas || []).push({ data, enviado: r2(enviado), recebidoUsd: r2(recebidoUsd), cambioEfetivo: Math.round(efetivo * 1e4) / 1e4, cambioComercial: comercial, custoR: r2(custoR), custoPct: Math.round(custoR / enviado * 1e4) / 1e4, aporte: liga });
     dados.carteiraRemessas.sort((a, b) => String(a.data || '').localeCompare(String(b.data || '')));
     if (plano) ajustarExteriorAoRecebido(dados, plano, comercial);
@@ -322,19 +337,34 @@
     R.sort((a, b) => String(a.data || '').localeCompare(String(b.data || '')));
     return '';
   }
-  function apagarRemessa(dados, i) { const R = dados.carteiraRemessas || []; if (!R[i]) return 'Remessa não encontrada.'; R.splice(i, 1); return ''; }
+  // v1.15 · apagar a remessa do aporte em andamento refaz as compras do exterior pelo que ainda chegou (antes ficavam no
+  // valor da remessa apagada: uma remessa repetida e apagada deixava o dobro para comprar lá fora)
+  function apagarRemessa(dados, i) {
+    const R = dados.carteiraRemessas || [], x = R[i]; if (!x) return 'Remessa não encontrada.';
+    R.splice(i, 1);
+    const P = dados.carteiraPlano; if (P && x.aporte === P.nome) ajustarExteriorAoRecebido(dados, P.nome, +x.cambioComercial || taxaUSD(dados.carteira || {}));
+    return '';
+  }
   // AjustarExteriorAoRecebido: compras pendentes no exterior do plano passam a somar o que chegou
   // ((US$ recebidos no plano + US$ parados) × dólar comercial − já comprado no exterior no plano). Devolve true se ajustou.
   function ajustarExteriorAoRecebido(dados, plano, comercial) {
     const P = dados.carteiraPlano, C = dados.carteira; if (!P || P.nome !== plano) return false;
     const ext = (tk) => { const a = C.ativos.find((x) => eqi(x.ticker, tk)); return !!a && ehExterior(C, a); };
     let chegou = (dados.carteiraRemessas || []).filter((r) => r.aporte === plano).reduce((t, r) => t + (+r.recebidoUsd || 0) * comercial, 0) + (dados.carteiraRendimentos || []).filter((r) => r.aporte === plano).reduce((t, r) => t + (+r.rendUS || 0), 0) * comercial;
-    const ja = (dados.carteiraCompras || []).filter((c) => c.aporte === plano && ext(c.ticker)).reduce((t, c) => t + (+c.valor || 0), 0);
-    const pend = P.linhas.filter((l) => !l.feito && l.aporte > 0 && ext(l.ticker));
-    const tot = pend.reduce((t, l) => t + l.aporte, 0), alvo = chegou - ja;
+    const ja = (dados.carteiraCompras || []).filter((c) => c.aporte === plano && compraExterior(C, c)).reduce((t, c) => t + (+c.valor || 0), 0);
+    // v1.15 · a conta parte do valor do plano (aporte0), não do já ajustado; sem remessa do plano, volta ao do plano
+    const orig = (l) => (l.aporte0 !== undefined ? +l.aporte0 : l.aporte);
+    const pend = P.linhas.filter((l) => !l.feito && orig(l) > 0 && ext(l.ticker));
+    const poe = (l, v) => { l.aporte = r2(v); if (l.preco > 0 && !l.inteiro) { l.qtd = q8(l.aporte / l.preco); l.comprar = fmtQtd(l.qtd); } else if (l.qtd0 !== undefined && Math.abs(l.aporte - orig(l)) < 0.005) { l.qtd = l.qtd0; l.comprar = l.comprar0; } };
+    if (!(dados.carteiraRemessas || []).some((r) => r.aporte === plano)) {
+      const volta = pend.filter((l) => l.aporte0 !== undefined && Math.abs(l.aporte - l.aporte0) > 0.004);
+      volta.forEach((l) => poe(l, l.aporte0)); if (volta.length) P.ajustadoExterior = false;
+      return volta.length > 0;
+    }
+    const tot = pend.reduce((t, l) => t + orig(l), 0), alvo = chegou - ja;
     if (!(tot > 0) || !(alvo > 0)) return false;
     const f = alvo / tot;
-    pend.forEach((l) => { l.aporte = r2(l.aporte * f); if (l.preco > 0 && !l.inteiro) { l.qtd = q8(l.aporte / l.preco); l.comprar = fmtQtd(l.qtd); } });
+    pend.forEach((l) => poe(l, orig(l) * f));
     P.ajustadoExterior = true; return true;
   }
 

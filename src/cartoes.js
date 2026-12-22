@@ -18,13 +18,20 @@
   const rs = (v) => (v < 0 ? '−R$ ' : 'R$ ') + Math.abs(v).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   const ddmm = (iso) => iso.slice(8, 10) + '/' + iso.slice(5, 7);
 
-  function cartaoDaForma(forma) {
+  // v1.15 · cartão das assinaturas: o escolhido em cartoesCfg.assinatura; senão o BTG, se ele estiver nos cartões (como na
+  // planilha); senão o primeiro cartão configurado. Antes era sempre "BTG", e quem não tem BTG ganhava uma aba BTG fantasma.
+  function cartaoAssinatura(dados) {
+    const c = (dados && dados.cartoesCfg) || {}, cs = config(dados).cartoes;
+    const esc = String(c.assinatura || '').trim(), achado = esc && cs.find((x) => eqi(x, esc)); if (achado) return achado;
+    return cs.find((x) => eqi(x, CARTAO_ASSINATURA)) || cs[0] || CARTAO_ASSINATURA;
+  }
+  function cartaoDaForma(forma, dados) {
     forma = String(forma || '').trim();
     if (forma.slice(0, 7).toLowerCase() === 'cartão ') return forma.slice(7).trim();
-    if (eqi(forma, 'Assinatura')) return CARTAO_ASSINATURA;
+    if (eqi(forma, 'Assinatura')) return cartaoAssinatura(dados);
     return '';
   }
-  const ehCompraCartao = (g) => ehData(g.data) && String(g.desc || '').trim() !== '' && (+g.valor || 0) !== 0 && cartaoDaForma(g.forma) !== '';
+  const ehCompraCartao = (g, dados) => ehData(g.data) && String(g.desc || '').trim() !== '' && (+g.valor || 0) !== 0 && cartaoDaForma(g.forma, dados) !== '';
   function garantir(dados) {
     if (!dados.cartoes) dados.cartoes = { pagamentos: [], alocacoes: [], conferencias: [] };
     const c = dados.cartoes;
@@ -38,7 +45,7 @@
     (dados.gastos || []).forEach((g) => { const m = String(g.idCartao || '').match(/^C(\d+)$/); if (m && +m[1] > maxN) maxN = +m[1]; });
     const vistos = new Set();
     (dados.gastos || []).forEach((g) => {
-      if (!ehCompraCartao(g)) return;
+      if (!ehCompraCartao(g, dados)) return;
       let s = String(g.idCartao || '').trim();
       if (!s || vistos.has(s)) { maxN++; s = 'C' + String(maxN).padStart(6, '0'); g.idCartao = s; mudou = true; }
       vistos.add(s);
@@ -50,15 +57,17 @@
   // cartões e contas de débito que o usuário escolheu usar (dados.cartoesCfg); padrão = o que a planilha sempre teve
   function config(dados) {
     const c = (dados && dados.cartoesCfg) || {};
-    return { cartoes: Array.isArray(c.cartoes) && c.cartoes.length ? c.cartoes.slice() : ['BTG', 'Nubank'], debito: Array.isArray(c.debito) ? c.debito.slice() : [] };
+    const o = { cartoes: Array.isArray(c.cartoes) && c.cartoes.length ? c.cartoes.slice() : ['BTG', 'Nubank'], debito: Array.isArray(c.debito) ? c.debito.slice() : [] };
+    if (String(c.assinatura || '').trim()) o.assinatura = String(c.assinatura).trim();   // v1.15 · cartão das assinaturas
+    return o;
   }
   const formas = (dados) => { const c = config(dados); return c.cartoes.map((x) => 'Cartão ' + x).concat(c.debito.map((x) => 'Débito ' + x), ['PIX', 'Dinheiro']); };
   function carregar(dados, hoje) {
     const c = garantir(dados);
     const compras = [], idx = {}, cartoes = config(dados).cartoes;
     (dados.gastos || []).forEach((g, lin) => {
-      if (!ehCompraCartao(g) || !String(g.idCartao || '').trim()) return;
-      const card = cartaoDaForma(g.forma);
+      if (!ehCompraCartao(g, dados) || !String(g.idCartao || '').trim()) return;
+      const card = cartaoDaForma(g.forma, dados);
       if (!cartoes.some((x) => eqi(x, card))) cartoes.push(card);
       const desc = String(g.desc).trim(), parcela = ehParcela(desc), obs = String(g.obs || '');
       const tags = [];
@@ -395,7 +404,7 @@
   }
 
   const api = { config, formas,
-    cartaoDaForma, atribuirIDs, carregar, aberto, quitada, temDiferenca, cobrada, credito, esperadoApp, resumo, pagoPorMes,
+    cartaoDaForma, cartaoAssinatura, atribuirIDs, carregar, aberto, quitada, temDiferenca, cobrada, credito, esperadoApp, resumo, pagoPorMes,
     pagar, desmarcar, atualizarValor, voltarValor, desfazerPagamento, comprasDoPagamento, listaCartao, abertosDoMes, marcarMes, totais, salvar,
     candidatosApp, candidatosConta, combinar, veredito, ultimaVezQueBateu, ultimaConferencia, gravarConferencia, parcelas, faltaParcelas, rs,
   };

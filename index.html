@@ -3023,7 +3023,7 @@ html, .folha-corpo { overflow-anchor: none; }
 <dialog id="dlg"></dialog>
 <script>
 window.addEventListener('DOMContentLoaded', function () {
-window.VERSAO_APP = 'v1.16-orcamento-rolagem · 22/12 06:10';
+window.VERSAO_APP = 'v1.16-orcamento-rolagem · 22/12 06:14';
 // Ferramentas comuns dos gráficos do app: curva suave, linha vertical que segue o mouse/dedo com os valores,
 // dica flutuante (data-tip) e animações de entrada. Sem dependência do resto do app.
 (function (root) {
@@ -3394,19 +3394,23 @@ window.VERSAO_APP = 'v1.16-orcamento-rolagem · 22/12 06:10';
   // outra aba) ou reordenada. orig = o objeto de quando abriu; foto = JSON dele naquela hora; iAntigo = o índice de então.
   // Ordem: o mesmo objeto; o mesmo ID de compra no cartão (idCartao, do atribuirIDs); o mesmo conteúdo (o mais perto do
   // índice antigo). -1 = sumiu ou mudou: não grava.
+  // v1.15 · compara pelo conteúdo, sem depender da ordem das chaves: a nuvem (jsonb) devolve as chaves em outra ordem
+  const canon = (x) => Array.isArray(x) ? '[' + x.map(canon).join(',') + ']' : x && typeof x === 'object' ? '{' + Object.keys(x).filter((k) => x[k] !== undefined && k !== 'uid').sort().map((k) => JSON.stringify(k) + ':' + canon(x[k])).join(',') + '}' : JSON.stringify(x);
   function acharRegistro(lista, orig, foto, iAntigo) {
     if (!Array.isArray(lista) || !orig) return -1;
+    let f0 = null; try { f0 = JSON.parse(foto); } catch (e) { /* */ }
+    const cf = f0 ? canon(f0) : null, mesmo = (g) => cf !== null && canon(g) === cf;
     if (lista[iAntigo] === orig) return iAntigo;
     const j = lista.indexOf(orig); if (j >= 0) return j;
     // v1.13 · com identificador fixo: o mesmo uid; se o conteúdo mudou desde que o diálogo abriu, não grava
-    if (orig.uid) { const u = lista.findIndex((g) => g && g.uid === orig.uid); if (u >= 0) { const sem = (o) => { const c = Object.assign({}, o); delete c.uid; return JSON.stringify(c); }; let f0 = null; try { f0 = JSON.parse(foto); } catch (e) { /* */ } return f0 && sem(lista[u]) === sem(f0) ? u : -1; } }
+    if (orig.uid) { const u = lista.findIndex((g) => g && g.uid === orig.uid); if (u >= 0) return mesmo(lista[u]) ? u : -1; }
     const id = String(orig.idCartao || '').trim();
     if (id) {
       const k = lista.reduce((a, g, i) => (g && String(g.idCartao || '').trim() === id ? a.concat(i) : a), []);
-      if (k.length === 1) return JSON.stringify(lista[k[0]]) === foto ? k[0] : -1;
+      if (k.length === 1) return mesmo(lista[k[0]]) ? k[0] : -1;
     }
     let melhor = -1;
-    lista.forEach((g, i) => { if (JSON.stringify(g) === foto && (melhor < 0 || Math.abs(i - iAntigo) < Math.abs(melhor - iAntigo))) melhor = i; });
+    lista.forEach((g, i) => { if (mesmo(g) && (melhor < 0 || Math.abs(i - iAntigo) < Math.abs(melhor - iAntigo))) melhor = i; });
     return melhor;
   }
   // virada de dia com o app aberto: novo E.mes (avança se estava no mês de hoje)
@@ -3458,6 +3462,13 @@ window.VERSAO_APP = 'v1.16-orcamento-rolagem · 22/12 06:10';
     return x === undefined ? 'undefined' : JSON.stringify(x);
   }
   const igual = (a, b) => a === b || chave(a) === chave(b);
+  // v1.15 · igual contando o uid: dois lançamentos com o mesmo conteúdo e uid diferente são dois (duas compras iguais)
+  function chaveU(x) {
+    if (Array.isArray(x)) return '[' + x.map(chaveU).join(',') + ']';
+    if (ehObj(x)) return '{' + Object.keys(x).filter((k) => x[k] !== undefined).sort().map((k) => JSON.stringify(k) + ':' + chaveU(x[k])).join(',') + '}';
+    return x === undefined ? 'undefined' : JSON.stringify(x);
+  }
+  const igualU = (a, b) => a === b || chaveU(a) === chaveU(b);
 
   // ---------- v1.13 · identificador fixo dos lançamentos (uid) ----------
   // Cada gasto, renda e entrada ganha um uid que nunca muda, nem quando o lançamento é editado. A junção acha o mesmo
@@ -3472,15 +3483,25 @@ window.VERSAO_APP = 'v1.16-orcamento-rolagem · 22/12 06:10';
     h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ Math.imul(h1 ^ (h1 >>> 13), 3266489909);
     return (4294967296 * (2097151 & h2) + (h1 >>> 0)).toString(36);
   }
-  // dá uid a quem não tem; devolve quantos ganharam
-  function garantirIds(dados) {
+  // v1.15 · uid sorteado: para o que a pessoa acabou de lançar. Duas compras iguais de verdade (mesmo dia, nome e valor),
+  // uma em cada aparelho, não podem ganhar o mesmo uid, senão a junção fica com uma só.
+  function sorteado() {
+    let t = '';
+    try { const c = (typeof crypto !== 'undefined' && crypto) || null; if (c && c.getRandomValues) { const a = new Uint32Array(2); c.getRandomValues(a); t = a[0].toString(36) + a[1].toString(36); } } catch (e) { /* */ }
+    if (!t) t = Math.random().toString(36).slice(2) + Math.random().toString(36).slice(2, 8);
+    return 'r' + t + Date.now().toString(36);
+  }
+  // dá uid a quem não tem; devolve quantos ganharam. aleatorio = o que está sem uid foi lançado agora neste aparelho
+  // (uid sorteado). Sem ele, o uid sai do conteúdo: o mesmo registro antigo, ou criado sozinho (assinatura do mês),
+  // ganha o mesmo uid nos dois aparelhos.
+  function garantirIds(dados, aleatorio) {
     let n = 0; if (!ehObj(dados)) return 0;
     LISTAS_UID.forEach((k) => {
       const L = dados[k]; if (!Array.isArray(L)) return;
       const usados = new Set(); L.forEach((x) => { if (ehObj(x) && typeof x.uid === 'string' && x.uid) { if (usados.has(x.uid)) delete x.uid; else usados.add(x.uid); } });
       L.forEach((x) => {
         if (!ehObj(x) || (typeof x.uid === 'string' && x.uid)) return;
-        const h = 'u' + hash(k + chave(x)); let u = h, i = 0; while (usados.has(u)) u = h + '-' + (++i);
+        const h = aleatorio ? sorteado() : 'u' + hash(k + chave(x)); let u = h, i = 0; while (usados.has(u)) u = h + '-' + (++i);
         x.uid = u; usados.add(u); n++;
       });
     });
@@ -3533,13 +3554,25 @@ window.VERSAO_APP = 'v1.16-orcamento-rolagem · 22/12 06:10';
 
   // junta uma lista (base, deste aparelho, da nuvem)
   // os três lados com uid em todos os registros: casa pelo uid (editar, apagar e lançar em qualquer ordem, sem misturar)
+  // v1.15 · o mesmo registro novo dos dois lados (criado sozinho nos dois aparelhos, como a assinatura do mês): o lado que
+  // ainda tem o conteúdo de quando nasceu (o uid sai dele) serve de base, então a edição do outro lado vale sem pergunta.
+  // Sem esse lado, a base é o que os dois têm igual, e o ID de compra no cartão fica o da nuvem (o repararIds renumera o
+  // daqui se repetir).
+  function baseDosDois(l, r, lista) {
+    const intacto = (x) => typeof x.uid === 'string' && x.uid.replace(/-\d+$/, '') === 'u' + hash(lista + chave(x));
+    if (intacto(r)) return r;
+    if (intacto(l)) return l;
+    const b = {}; Object.keys(l).forEach((k) => { if (igual(l[k], r[k])) b[k] = l[k]; });
+    if ('idCartao' in l) b.idCartao = l.idCartao;
+    return b;
+  }
   function juntarPorUid(base, loc, rem, caminho, conflitos) {
     const mapa = (L) => { const m = new Map(); L.forEach((x) => m.set(x.uid, x)); return m; };
     const B = mapa(base), L = mapa(loc), R = mapa(rem), val = new Map();
     new Set([...B.keys(), ...L.keys(), ...R.keys()]).forEach((u) => {
       const b = B.get(u), l = L.get(u), r = R.get(u), cam = caminho.concat(u);
       let v;
-      if (!b) v = l && r ? juntarValor(undefined, l, r, cam, conflitos) : l || r;
+      if (!b) v = l && r ? juntarValor(baseDosDois(l, r, caminho[caminho.length - 1]), l, r, cam, conflitos) : l || r;
       else if (!l && !r) v = null;                                            // apagado dos dois lados
       else if (!l) { if (igual(b, r)) v = null; else { conflitos.push(cam.join('.') + ' (apagado aqui, mudado na nuvem)'); v = r; } }
       else if (!r) { if (igual(b, l)) v = null; else { conflitos.push(cam.join('.') + ' (mudado aqui, apagado na nuvem)'); v = l; } }
@@ -3612,9 +3645,9 @@ window.VERSAO_APP = 'v1.16-orcamento-rolagem · 22/12 06:10';
   // junta um valor qualquer; conflito vai para a lista (e fica o da nuvem, para o app decidir)
   function juntarValor(b, l, r, caminho, conflitos) {
     if (!conflitos.auto && caminho.length && ehAuto(caminho)) { const lixo = []; lixo.auto = true; return juntarValor(b, l, r, caminho, lixo); }
-    if (igual(l, r)) return l;
-    if (igual(b, l)) return r;
-    if (igual(b, r)) return l;
+    if (igualU(l, r)) return l;
+    if (igualU(b, l)) return r;
+    if (igualU(b, r)) return l;
     if (ehObj(l) && ehObj(r) && (ehObj(b) || b === undefined || b === null)) {
       const bb = ehObj(b) ? b : {}, out = {};
       const ks = new Set(Object.keys(l).concat(Object.keys(r)));
@@ -3691,11 +3724,13 @@ window.VERSAO_APP = 'v1.16-orcamento-rolagem · 22/12 06:10';
       repetidos(lista, (x) => (+x[campo] ? String(+x[campo]) : ''), noRem(refs.rem)).forEach(([k, aqui]) => {
         aqui.forEach((x) => {
           const novo = ++mx; x[campo] = novo; feito.push(nome + ' ' + k + ' → ' + novo);
-          refs.obs.forEach(([re, f]) => { g.concat(d.ganhos || []).forEach((y) => { if (aquiG(y) && re(k).test(String(y.obs || ''))) y.obs = String(y.obs).replace(re(k), f(novo)); }); });
+          const aquiGn = (() => { const R = noRem(rem.ganhos); return (y) => !R(y); })();
+          refs.obs.forEach(([re, f]) => { [[g, aquiG], [d.ganhos || [], aquiGn]].forEach(([L, aqui]) => L.forEach((y) => { if (aqui(y) && re(k).test(String(y.obs || ''))) y.obs = String(y.obs).replace(re(k), f(novo)); })); });
+          (refs.listas || []).forEach(([L, Lr]) => { const R = noRem(Lr); (L || []).forEach((y) => { if (String(+y.id) === k && !R(y)) y.id = novo; }); });
         });
       });
     };
-    numero(d.planejados && d.planejados.itens, 'id', { rem: rem.planejados && rem.planejados.itens, obs: [[(k) => new RegExp('planejado: ' + k + '\\b', 'i'), (n) => 'planejado: ' + n], [(k) => new RegExp('planejado #' + k + '\\b', 'i'), (n) => 'planejado #' + n]] }, 'programado');
+    numero(d.planejados && d.planejados.itens, 'id', { rem: rem.planejados && rem.planejados.itens, listas: [[d.planejados && d.planejados.meses, rem.planejados && rem.planejados.meses]], obs: [[(k) => new RegExp('planejado: ' + k + '\\b', 'i'), (n) => 'planejado: ' + n], [(k) => new RegExp('planejado #' + k + '\\b', 'i'), (n) => 'planejado #' + n]] }, 'programado');
     numero(d.acertos, 'id', { rem: rem.acertos, obs: [[(k) => new RegExp('\\(acerto ' + k + '\\)'), (n) => '(acerto ' + n + ')']] }, 'acerto');
     return feito;
   }
@@ -4448,13 +4483,20 @@ window.VERSAO_APP = 'v1.16-orcamento-rolagem · 22/12 06:10';
   const rs = (v) => (v < 0 ? '−R$ ' : 'R$ ') + Math.abs(v).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   const ddmm = (iso) => iso.slice(8, 10) + '/' + iso.slice(5, 7);
 
-  function cartaoDaForma(forma) {
+  // v1.15 · cartão das assinaturas: o escolhido em cartoesCfg.assinatura; senão o BTG, se ele estiver nos cartões (como na
+  // planilha); senão o primeiro cartão configurado. Antes era sempre "BTG", e quem não tem BTG ganhava uma aba BTG fantasma.
+  function cartaoAssinatura(dados) {
+    const c = (dados && dados.cartoesCfg) || {}, cs = config(dados).cartoes;
+    const esc = String(c.assinatura || '').trim(), achado = esc && cs.find((x) => eqi(x, esc)); if (achado) return achado;
+    return cs.find((x) => eqi(x, CARTAO_ASSINATURA)) || cs[0] || CARTAO_ASSINATURA;
+  }
+  function cartaoDaForma(forma, dados) {
     forma = String(forma || '').trim();
     if (forma.slice(0, 7).toLowerCase() === 'cartão ') return forma.slice(7).trim();
-    if (eqi(forma, 'Assinatura')) return CARTAO_ASSINATURA;
+    if (eqi(forma, 'Assinatura')) return cartaoAssinatura(dados);
     return '';
   }
-  const ehCompraCartao = (g) => ehData(g.data) && String(g.desc || '').trim() !== '' && (+g.valor || 0) !== 0 && cartaoDaForma(g.forma) !== '';
+  const ehCompraCartao = (g, dados) => ehData(g.data) && String(g.desc || '').trim() !== '' && (+g.valor || 0) !== 0 && cartaoDaForma(g.forma, dados) !== '';
   function garantir(dados) {
     if (!dados.cartoes) dados.cartoes = { pagamentos: [], alocacoes: [], conferencias: [] };
     const c = dados.cartoes;
@@ -4468,7 +4510,7 @@ window.VERSAO_APP = 'v1.16-orcamento-rolagem · 22/12 06:10';
     (dados.gastos || []).forEach((g) => { const m = String(g.idCartao || '').match(/^C(\d+)$/); if (m && +m[1] > maxN) maxN = +m[1]; });
     const vistos = new Set();
     (dados.gastos || []).forEach((g) => {
-      if (!ehCompraCartao(g)) return;
+      if (!ehCompraCartao(g, dados)) return;
       let s = String(g.idCartao || '').trim();
       if (!s || vistos.has(s)) { maxN++; s = 'C' + String(maxN).padStart(6, '0'); g.idCartao = s; mudou = true; }
       vistos.add(s);
@@ -4480,15 +4522,17 @@ window.VERSAO_APP = 'v1.16-orcamento-rolagem · 22/12 06:10';
   // cartões e contas de débito que o usuário escolheu usar (dados.cartoesCfg); padrão = o que a planilha sempre teve
   function config(dados) {
     const c = (dados && dados.cartoesCfg) || {};
-    return { cartoes: Array.isArray(c.cartoes) && c.cartoes.length ? c.cartoes.slice() : ['BTG', 'Nubank'], debito: Array.isArray(c.debito) ? c.debito.slice() : [] };
+    const o = { cartoes: Array.isArray(c.cartoes) && c.cartoes.length ? c.cartoes.slice() : ['BTG', 'Nubank'], debito: Array.isArray(c.debito) ? c.debito.slice() : [] };
+    if (String(c.assinatura || '').trim()) o.assinatura = String(c.assinatura).trim();   // v1.15 · cartão das assinaturas
+    return o;
   }
   const formas = (dados) => { const c = config(dados); return c.cartoes.map((x) => 'Cartão ' + x).concat(c.debito.map((x) => 'Débito ' + x), ['PIX', 'Dinheiro']); };
   function carregar(dados, hoje) {
     const c = garantir(dados);
     const compras = [], idx = {}, cartoes = config(dados).cartoes;
     (dados.gastos || []).forEach((g, lin) => {
-      if (!ehCompraCartao(g) || !String(g.idCartao || '').trim()) return;
-      const card = cartaoDaForma(g.forma);
+      if (!ehCompraCartao(g, dados) || !String(g.idCartao || '').trim()) return;
+      const card = cartaoDaForma(g.forma, dados);
       if (!cartoes.some((x) => eqi(x, card))) cartoes.push(card);
       const desc = String(g.desc).trim(), parcela = ehParcela(desc), obs = String(g.obs || '');
       const tags = [];
@@ -4825,7 +4869,7 @@ window.VERSAO_APP = 'v1.16-orcamento-rolagem · 22/12 06:10';
   }
 
   const api = { config, formas,
-    cartaoDaForma, atribuirIDs, carregar, aberto, quitada, temDiferenca, cobrada, credito, esperadoApp, resumo, pagoPorMes,
+    cartaoDaForma, cartaoAssinatura, atribuirIDs, carregar, aberto, quitada, temDiferenca, cobrada, credito, esperadoApp, resumo, pagoPorMes,
     pagar, desmarcar, atualizarValor, voltarValor, desfazerPagamento, comprasDoPagamento, listaCartao, abertosDoMes, marcarMes, totais, salvar,
     candidatosApp, candidatosConta, combinar, veredito, ultimaVezQueBateu, ultimaConferencia, gravarConferencia, parcelas, faltaParcelas, rs,
   };
@@ -6725,9 +6769,13 @@ window.VERSAO_APP = 'v1.16-orcamento-rolagem · 22/12 06:10';
             out.criadas++;
           } else {
             const e = existentes[k], g = dados.gastos[e.i];
-            if (Math.abs(e.valor - valor) > 0.001) { g.valor = valor; out.atualizadas++; }
-            if (e.data !== data) { g.data = data; out.redatadas++; }
-            existentes[k] = { i: e.i, valor, data };
+            // v1.15 · cobrança que já saiu (hoje ou antes) fica como está: o valor e a data que a pessoa corrigiu no
+            // Extrato não voltam, e trocar o dia da assinatura não move a cobrança que já aconteceu
+            if (String(g.data || '') > hoje) {
+              if (Math.abs(e.valor - valor) > 0.001) { g.valor = valor; out.atualizadas++; }
+              if (e.data !== data) { g.data = data; out.redatadas++; }
+              existentes[k] = { i: e.i, valor, data };
+            }
           }
         }
         mes = somaMes(mes, iv);
@@ -6790,7 +6838,9 @@ window.VERSAO_APP = 'v1.16-orcamento-rolagem · 22/12 06:10';
   }
 
   // Nova assinatura (frm_GerenciarAssinaturas "+ Nova"): dia e mês de início vêm da 1ª cobrança
-  function novaAssinatura(dados, nome, freq, valor, primeira) {
+  // v1.15 · passadas = hoje ('aaaa-mm-dd'): com a 1ª cobrança num mês que já passou, lança também as cobranças dos meses
+  // passados (o gerar só cria do mês atual em diante). Mês que já tem um lançamento com esse nome fica como está.
+  function novaAssinatura(dados, nome, freq, valor, primeira, passadas) {
     nome = String(nome || '').trim();
     if (!nome) return { ok: false, erro: 'Informe o nome.' };
     if (!INTERVALO[freq]) return { ok: false, erro: 'Frequência inválida.' };
@@ -6801,7 +6851,17 @@ window.VERSAO_APP = 'v1.16-orcamento-rolagem · 22/12 06:10';
     dados.assinaturas = dados.assinaturas || []; dados.assinaturasConfig = dados.assinaturasConfig || [];
     dados.assinaturas.push({ nome, frequencia: freq, ativa: true, dia: +primeira.slice(8), inicio: '', essencial: '' });
     dados.assinaturasConfig.push({ nome, valor: r2(valor), vig: primeira.slice(0, 7) });
-    return { ok: true };
+    let criadas = 0;
+    if (/^\d{4}-\d{2}-\d{2}$/.test(passadas || '')) {
+      const mesAtual = passadas.slice(0, 7), dia = diaCobranca(+primeira.slice(8)), iv = INTERVALO[freq], tem = new Set();
+      (dados.gastos = dados.gastos || []).forEach((g) => { if (mesmaAss(g.desc, nome)) tem.add(String(g.data || '').slice(0, 7)); });
+      for (let mes = primeira.slice(0, 7), n = 0; mes < mesAtual && n < 600; mes = somaMes(mes, iv), n++) {
+        if (tem.has(mes)) continue;
+        dados.gastos.push({ data: dataNoMes(mes, dia), desc: nome, valor: r2(valor), precisava: '—', forma: 'Assinatura', obs: '', idCartao: '' }); criadas++;
+      }
+      if (criadas) dados.gastos.sort((a, b) => String(a.data || '').localeCompare(String(b.data || '')));
+    }
+    return { ok: true, passadas: criadas };
   }
 
   // Editar (nome, valor, dia). Valor novo vale a partir da próxima cobrança: o mês atual se a deste mês ainda não saiu, senão o
@@ -8707,14 +8767,40 @@ window.VERSAO_APP = 'v1.16-orcamento-rolagem · 22/12 06:10';
         return tot > 0.005 ? Math.max(0, Math.min(1, dl / tot)) : 0;
       };
       const parteDela = (saldo, t) => (saldo > 0 ? saldo * fracDela(t) : 0);
+      // v1.15 · nas outras caixinhas, a parte dela é a soma dos depósitos dela (com o rendimento) até o primeiro resgate; cada
+      // resgate (seu) sai das duas partes na proporção de cada uma naquele dia. Antes o resgate saía só da sua parte, e depois
+      // de pagar a viagem a parte dela passava do total.
+      const saldoQualquer = (t) => {
+        if (t >= saldoEmN) return saldoNaData(t);
+        let x = base0; fl.forEach((f) => { if (f.dn > t && f.dn <= saldoEmN) x -= f.v * fator(saldoEmN - f.dn); });
+        return x > 0 ? x / fator(saldoEmN - t) : x;
+      };
+      const parteOutras = (T) => {
+        const l = fl.filter((f) => f.dn <= T).sort((x, y) => x.dn - y.dn || y.v - x.v);
+        let H = 0, tA = null, resgatou = false;
+        l.forEach((f, i) => {
+          if (tA !== null) H *= fator(f.dn - tA); tA = f.dn;
+          if (f.dela) { H += f.v; return; }
+          if (f.v >= 0) return;
+          let resto = 0; for (let j = i; j < l.length && l[j].dn === f.dn; j++) resto += l[j].v;
+          const antes = saldoQualquer(f.dn) - resto, depois = antes + f.v;
+          H = antes > 0.005 ? H * Math.max(0, depois) / antes : 0; resgatou = true;
+        });
+        if (tA !== null) H *= fator(T - tA);
+        return { H, resgatou };
+      };
 
       // 2. hoje e a parte dela hoje
       let b = 0, h = 0;
       if (it.temSaldo) {
         b = saldoNaData(hojeN);
         if (consumo) h = parteDela(b, hojeN);
-        else fl.forEach((f) => { if (f.dela && f.dn <= hojeN) h += f.v * fator(hojeN - f.dn); });
+        else h = parteOutras(hojeN).H;
       }
+      // v1.15 · a parte dela nunca passa do saldo: depois de um resgate grande (pagar a viagem), a soma dos depósitos dela
+      // passava do total e a sua parte ficava negativa
+      const teto = (x, sal) => Math.max(0, Math.min(x, Math.max(0, sal)));
+      h = teto(h, b);
       it.hoje = b; it.hojeDela = h;
 
       // 3. histórico: fim de cada mês passado = hoje, desfazendo o que veio depois
@@ -8731,7 +8817,8 @@ window.VERSAO_APP = 'v1.16-orcamento-rolagem · 22/12 06:10';
           }
           it.hist[j] = s; it.histOk[j] = true;
           if (consumo) it.histDela[j] = parteDela(s, t);
-          else fl.forEach((f) => { if (f.dela && f.dn <= t) it.histDela[j] += f.v * fator(t - f.dn); });
+          else it.histDela[j] = parteOutras(t).H;
+          it.histDela[j] = teto(it.histDela[j], s);
         }
       }
 
@@ -8771,7 +8858,8 @@ window.VERSAO_APP = 'v1.16-orcamento-rolagem · 22/12 06:10';
           const v = it.delaMes[k];
           b += v * fator(fim[k] - d); h += v * fator(fim[k] - d); soma += v; somaDela += v;
         }
-        if (it.saidaPlan[k] > 0) { b -= it.saidaPlan[k] * fator(fim[k] - dIni); soma -= it.saidaPlan[k]; }
+        if (it.saidaPlan[k] > 0) { const b0 = b; b -= it.saidaPlan[k] * fator(fim[k] - dIni); soma -= it.saidaPlan[k]; h = b0 > 0.005 ? h * Math.max(0, b) / b0 : 0; }   // saída planejada: das duas partes, na proporção
+        h = teto(h, b);
         it.serie[k] = b; it.serieDela[k] = h; it.contrib[k] = soma; it.contribDela[k] = somaDela;
         tAnt = fim[k];
       }
@@ -8847,6 +8935,13 @@ window.VERSAO_APP = 'v1.16-orcamento-rolagem · 22/12 06:10';
       for (let k = HOR + 1; k <= LONGE; k++) { if (b > 0) b *= f; b += aP + dl; if (b >= valor) return k; }
       return -1;
     };
+    function serieEm(it, k) {
+      if (k <= HOR || it.tipo === T_CONS) return it.serie[Math.min(k, HOR)];
+      let b = it.serie[HOR];
+      const R = taxaDe(it), f = R > 0 ? Math.pow(1 + R, 1 / 12) : 1, aP = it.aporte[HOR], dl = it.delaMes[HOR];
+      for (let j = HOR + 1; j <= k; j++) { if (b > 0) b *= f; b += aP + dl; }
+      return b;
+    }
     function planoComExtra(it, kT, pp) {
       if (kT < 1) return '';
       let kIni = 1, pAtual = pctMes(it, meses[1]), t = '', n = 0;
@@ -8872,8 +8967,8 @@ window.VERSAO_APP = 'v1.16-orcamento-rolagem · 22/12 06:10';
       if (it.metaAte) {
         let kT = mesRel(it.metaAte); if (kT < 0) kT = -1;
         if (kT < 0) { R.estado = -1; R.linha1 = 'O prazo (' + rotuloMes(it.metaAte) + ') já passou.'; R.linha2 = 'Escolha outro mês para a meta.'; return R; }
-        if (kT > HOR) kT = HOR;
-        const p = it.serie[kT];
+        // v1.15 · prazo depois dos 60 meses da série: segue a conta além dela (como o "chega em"), em vez de usar o mês 60
+        const p = serieEm(it, kT);
         if (p >= it.meta - 0.5) { R.estado = 1; R.linha1 = '✓ No ritmo: chega a ' + rs(p) + ' em ' + rotuloMes(it.metaAte) + '.'; R.linha2 = 'Sobram ' + rs(p - it.meta) + ' acima da meta.'; }
         else {
           R.estado = -1;
@@ -8883,7 +8978,7 @@ window.VERSAO_APP = 'v1.16-orcamento-rolagem · 22/12 06:10';
           else {
             const extra = falta / kT, sal = salario(meses[1]);
             R.linha2 = 'Aporte necessário: +' + rs(extra) + '/mês além do plano, até ' + rotuloMes(it.metaAte) + '.';
-            if (sal > 0) R.linha2 += '\n= +' + pctTexto(extra / sal) + ' do salário em cada mês: ' + planoComExtra(it, kT, extra / sal);
+            if (sal > 0) R.linha2 += '\n= +' + pctTexto(extra / sal) + ' do salário em cada mês: ' + planoComExtra(it, Math.min(kT, HOR), extra / sal);
           }
         }
         return R;
@@ -9054,7 +9149,10 @@ window.VERSAO_APP = 'v1.16-orcamento-rolagem · 22/12 06:10';
     }
     const g = dados.gastos[linhas[0]];
     let obs = tirarMarcaTransf(g.obs);
-    if (!dataReal && mesK >= S.cur && obs.trim() === '') { dados.gastos.splice(linhas[0], 1); return ''; }   // desfazer no mês atual/futuro sem outra observação: volta a ser só previsão
+    // desfazer no mês atual/futuro sem outra observação: volta a ser só previsão. v1.15 · num mês que já passou, a linha que o
+    // próprio app criou ao marcar (dia 1º, só com "transferido em") também sai; antes ficava, e o depósito seguia no saldo.
+    if (!dataReal && obs.trim() === '' && (mesK >= S.cur || (dataTransferida(g.obs) && String(g.data || '') === mesK + '-01'))) { dados.gastos.splice(linhas[0], 1); return ''; }
+    if (!dataReal && mesK < S.cur) return 'esse depósito está lançado na aba Gastos; para desfazer, apague ou corrija pelo Extrato.';
     if (dataReal) { g.valor = r2(valor); if (obs) obs += ' · '; obs += marcaTransf(dataReal); }
     g.obs = obs;
     return '';
@@ -13653,6 +13751,7 @@ function mexe(el, n) { if (calmo() || !el || !el.animate) return; el.animate(MEX
     if (!/^\d{4}-\d{2}-\d{2}$/.test(c.data || '')) return 'Data inválida.';
     if (!(c.valor > 0)) return 'Valor inválido.';
     const qtd = isFinite(c.qtd) ? c.qtd : 0;
+    if (qtd < 0) return 'Quantidade inválida (para vender, use Registrar venda).';   // v1.15
     a.qtd = r2000((a.qtd !== undefined ? a.qtd : (+a.qtdInicial || 0)) + qtd);
     a.valor = (+a.valor || 0) + c.valor;
     somarTotal(C); C.em = hoje;
@@ -13679,7 +13778,10 @@ function mexe(el, n) { if (calmo() || !el || !el.animate) return; el.animate(MEX
     if (C.ativos.some((a) => eqi(a.ticker, tk))) return 'Esse ticker já está na carteira.';
     const qtd = isFinite(x.qtd) && x.qtd >= 0 ? x.qtd : 0, valor = isFinite(x.valor) && x.valor >= 0 ? r2(x.valor) : 0;
     garantirClasse(C, cl);
-    C.ativos.push({ classe: (C.classes.find((c) => eqi(c.classe, cl)) || {}).classe || cl, ticker: tk, qtdInicial: 0, valorManual: '', valor, qtd, nota: null, digitado: valor > 0 });
+    // v1.15 · classe sem questionário (renda fixa, cripto, exterior…): nota 1, como os outros ativos dela ganham na planilha.
+    // Com nota vazia o Calcular nunca incluía o ativo, e o app não tem onde digitar a nota dessas classes.
+    const cls = C.classes.find((c) => eqi(c.classe, cl)) || {}, comQuest = /^(ação|fii)$/i.test(String(cls.questionario || '').trim());
+    C.ativos.push({ classe: cls.classe || cl, ticker: tk, qtdInicial: 0, valorManual: '', valor, qtd, nota: comQuest ? null : 1, digitado: valor > 0 });
     somarTotal(C);
     return '';
   }
@@ -16122,7 +16224,11 @@ function mexe(el, n) { if (calmo() || !el || !el.animate) return; el.animate(MEX
     valor = r2(+valor);
     if (!(valor > 0)) return 'Valor precisa ser maior que zero.';
     if (!String(pessoa || '').trim()) return 'Falta o nome da pessoa.';
-    const id = lista(d).reduce((m, a) => Math.max(m, +a.id || 0), 0) + 1;
+    // v1.15 · o número novo passa também dos "(acerto N)" que ficaram nos lançamentos de um acerto apagado ("Apagar só o
+    // acerto"): senão o acerto novo herda os lançamentos do antigo, e apagá-lo com os lançamentos apaga os do outro
+    let id = lista(d).reduce((m, a) => Math.max(m, +a.id || 0), 0);
+    (d.gastos || []).concat(d.ganhos || []).forEach((x) => { const m = /\(acerto (\d+)\)\s*$/.exec(String((x && x.obs) || '')); if (m) id = Math.max(id, +m[1]); });
+    id++;
     const a = { id, tipo, data, desc: String(desc || '').trim(), pessoa: String(pessoa).trim(), valor, acertado: 0, situacao: ABERTO, quando: '', prec: precisava || precisavaDoGasto(d, data, desc), hist: 'registrado em ' + br(hoje) + ';' };
     d.acertos.push(a);
     if (tipo === RECEBER && pagoEm) return quitar(d, a, valor, pagoEm, hoje, true);
@@ -16616,6 +16722,9 @@ function mexe(el, n) { if (calmo() || !el || !el.animate) return; el.animate(MEX
   const fmtQtd = (x) => nfQ.format(q8(x));
   const eqi = (a, b) => String(a || '').trim().toLowerCase() === String(b || '').trim().toLowerCase();
 
+  // nome do aporte: "Aporte aaaa-mm-dd", e "Aporte aaaa-mm-dd (2)" para o segundo do mesmo dia (v1.15)
+  const RX_AP = /^Aporte \d{4}-\d{2}-\d{2}( \(\d+\))?$/;
+  const ordemAp = (a, b) => { const n = (x) => { const m = / \((\d+)\)$/.exec(x); return m ? +m[1] : 1; }; const da = a.slice(7, 17), db = b.slice(7, 17); return da < db ? -1 : da > db ? 1 : n(a) - n(b); };
   function ehExterior(C, a) { const m = C.exterior || {}; if (m[a.ticker] !== undefined) return !!m[a.ticker]; if (/btc|eth|cripto/i.test(a.ticker + ' ' + a.classe)) return false; if (a.moeda) return a.moeda !== 'BRL'; if (/internacion|reit/i.test(a.classe)) return true; return /^[A-Z]{2,5}(\.L)?$/.test(String(a.ticker).trim()) && (a.valorManual === '' || a.valorManual === undefined); }
   function custoRemessa(dados) {
     const R = dados.carteiraRemessas || [];
@@ -16745,8 +16854,12 @@ function mexe(el, n) { if (calmo() || !el || !el.animate) return; el.animate(MEX
     // v1.12 · recalcular um plano do mesmo mês continua o mesmo aporte (as transferências, remessas e compras já feitas ficam
     // ligadas a ele; antes, recalcular em outro dia criava "Aporte <hoje>" e o dinheiro já transferido contava duas vezes).
     // Plano de outro mês: o antigo vale como descartado (a sobra dele não conta como saída da conta).
-    const P0 = dados.carteiraPlano, mesmoMes = P0 && /^Aporte \d{4}-\d{2}-\d{2}$/.test(P0.nome || '') && P0.nome.slice(7, 14) === hoje.slice(0, 7);
-    const nome = mesmoMes ? P0.nome : 'Aporte ' + hoje;
+    const P0 = dados.carteiraPlano, mesmoMes = P0 && RX_AP.test(P0.nome || '') && P0.nome.slice(7, 14) === hoje.slice(0, 7);
+    // v1.15 · segundo aporte no mesmo dia, depois de terminar o primeiro: nome próprio ("Aporte 2026-12-22 (2)"). Com o mesmo
+    // nome, a transferência do primeiro contava para o segundo (passo 3 com ✓ sem mandar nada) e a sobra do primeiro sumia.
+    const usado = (n) => ['carteiraCompras', 'carteiraTransferencias', 'carteiraRemessas'].some((k) => (dados[k] || []).some((x) => x && x.aporte === n)) || (dados.carteiraRendimentos || []).some((r) => r.aporte === n && !r.descartado && +r.aporteValor > 0);
+    let nome = mesmoMes ? P0.nome : 'Aporte ' + hoje;
+    if (!mesmoMes && usado(nome)) { let i = 2; while (usado('Aporte ' + hoje + ' (' + i + ')')) i++; nome = 'Aporte ' + hoje + ' (' + i + ')'; }
     if (P0 && P0.nome !== nome) (dados.carteiraRendimentos || []).forEach((r) => { if (r.aporte === P0.nome) r.descartado = true; });
     // GravarRendimentosPlano: rendimentos usados por este plano (substitui se já tinha)
     dados.carteiraRendimentos = (dados.carteiraRendimentos || []).filter((r) => r.aporte !== nome);
@@ -16754,7 +16867,7 @@ function mexe(el, n) { if (calmo() || !el || !el.animate) return; el.animate(MEX
     if ((+p.rendBR || 0) || (+p.rendUS || 0) || (+p.aporte || 0)) dados.carteiraRendimentos.push({ aporte: nome, rendBR: +p.rendBR || 0, rendUS: +p.rendUS || 0, aporteValor: +p.aporte || 0 });
     // v1.04 · recalcular não perde o que já foi digitado (rascunho de ordem ainda não executada)
     const ras = {}; ((dados.carteiraPlano && dados.carteiraPlano.linhas) || []).forEach((l) => { if (!l.feito && l.rascunho) ras[String(l.ticker).toLowerCase()] = l; });
-    dados.carteiraPlano = { nome, criado: hoje, linhas: res.linhas.map((l) => { const o = ras[String(l.ticker).toLowerCase()]; return o ? { ...l, feito: false, rascunho: o.rascunho, rascunhoEm: o.rascunhoEm } : { ...l, feito: false }; }), rendBR: +p.rendBR || 0, rendUS: +p.rendUS || 0, extValor: res.extValor, extEnviar: res.extEnviar, sobra: res.sobra, semRemessa: res.semRemessa, folga: Math.max(0, +p.folga || 0), folgaBR: res.folgaBR || 0, folgaExt: res.folgaExt || 0 };
+    dados.carteiraPlano = { nome, criado: hoje, linhas: res.linhas.map((l) => { const o = ras[String(l.ticker).toLowerCase()]; const x = o ? { ...l, feito: false, rascunho: o.rascunho, rascunhoEm: o.rascunhoEm } : { ...l, feito: false }; x.aporte0 = l.aporte; if (l.qtd !== undefined) { x.qtd0 = l.qtd; x.comprar0 = l.comprar; } return x; }), rendBR: +p.rendBR || 0, rendUS: +p.rendUS || 0, extValor: res.extValor, extEnviar: res.extEnviar, sobra: res.sobra, semRemessa: res.semRemessa, folga: Math.max(0, +p.folga || 0), folgaBR: res.folgaBR || 0, folgaExt: res.folgaExt || 0 };
     return nome;
   }
   function pendentes(dados) { const P = dados.carteiraPlano; return P ? P.linhas.filter((l) => !l.feito).length : 0; }
@@ -16770,7 +16883,7 @@ function mexe(el, n) { if (calmo() || !el || !el.animate) return; el.animate(MEX
     const a = C.ativos.find((x) => eqi(x.ticker, ticker)); if (!a) return 'Ticker não está na carteira.';
     a.qtd = q8((+a.qtd || 0) + (qtd || 0)); a.valor = (+a.valor || 0) + valor;
     C.valor = C.ativos.reduce((s, x) => s + (+x.valor || 0), 0); C.em = hoje;
-    (dados.carteiraCompras = dados.carteiraCompras || []).push({ data: hoje, classe: a.classe, ticker: a.ticker, qtd: q8(qtd), valor: r2(valor), aporte: P.nome });
+    (dados.carteiraCompras = dados.carteiraCompras || []).push({ data: hoje, classe: a.classe, ticker: a.ticker, qtd: q8(qtd), valor: r2(valor), aporte: P.nome, exterior: ehExterior(C, a) });
     l.feito = true; l.valorFeito = r2(valor); if (qtd > 0) l.qtdFeita = q8(qtd);
     return '';
   }
@@ -16785,9 +16898,17 @@ function mexe(el, n) { if (calmo() || !el || !el.animate) return; el.animate(MEX
     return rend;
   }
   const porData = (a, b) => (a.data < b.data ? -1 : a.data > b.data ? 1 : 0);
+  // v1.15 · compra no exterior mesmo depois que o ativo saiu da carteira (vendido e tirado): a compra guarda exterior, e as
+  // antigas sem esse campo usam o ticker e a classe dela. Antes, sem o ativo, a compra contava como saída da conta no Brasil.
+  function compraExterior(C, c) {
+    const a = C.ativos.find((x) => eqi(x.ticker, c.ticker));
+    if (a) return ehExterior(C, a);
+    if (c.exterior !== undefined) return !!c.exterior;
+    return ehExterior(C, { ticker: String(c.ticker || ''), classe: String(c.classe || '') });
+  }
   function comprasBR(dados) {
     const C = dados.carteira; if (!C) return [];
-    return (dados.carteiraCompras || []).filter((c) => { const a = C.ativos.find((x) => eqi(x.ticker, c.ticker)); return !(a && ehExterior(C, a)); });
+    return (dados.carteiraCompras || []).filter((c) => !compraExterior(C, c));
   }
   // o que saiu da conta corrente para a carteira no Brasil: [{data, mes, v, rot}] (rot = ticker ou "Na corretora (ainda não comprado)")
   function saidasBR(dados) {
@@ -16825,7 +16946,7 @@ function mexe(el, n) { if (calmo() || !el || !el.animate) return; el.animate(MEX
   function sobrasDeAporte(dados) {
     const P = dados.carteiraPlano, R = dados.carteiraRendimentos || [], cfg = (dados.carteira && dados.carteira.cfg) || {}, out = [];
     const comT = new Set((dados.carteiraTransferencias || []).map((t) => t.aporte));
-    const nomes = [...new Set((dados.carteiraCompras || []).map((c) => c.aporte).filter((n) => /^Aporte \d{4}-\d{2}-\d{2}$/.test(n || '')))].sort(), ultimo = nomes[nomes.length - 1];
+    const nomes = [...new Set((dados.carteiraCompras || []).map((c) => c.aporte).filter((n) => RX_AP.test(n || '')))].sort(ordemAp), ultimo = nomes[nomes.length - 1];
     nomes.forEach((k) => {
       if ((P && P.nome === k) || comT.has(k)) return;                       // em andamento, ou com transferência: já está nas contas
       const e = R.find((x) => x.aporte === k), CB = comprasBR(dados).filter((c) => c.aporte === k), rend = rendPorPlano(dados)[k] || 0;
@@ -16878,7 +16999,7 @@ function mexe(el, n) { if (calmo() || !el || !el.animate) return; el.animate(MEX
     if (!(valor > 0)) return 'Valor inválido.';
     if (!/^\d{4}-\d{2}-\d{2}$/.test(data || '')) return 'Data inválida.';
     // v1.10 · sem aporte em andamento, vai para o último aporte com compras (ex.: o que faltou porque a cotação subiu)
-    const P = dados.carteiraPlano, nomes = [...new Set((dados.carteiraCompras || []).map((c) => c.aporte).filter((n) => /^Aporte \d{4}-\d{2}-\d{2}$/.test(n || '')))].sort();
+    const P = dados.carteiraPlano, nomes = [...new Set((dados.carteiraCompras || []).map((c) => c.aporte).filter((n) => RX_AP.test(n || '')))].sort(ordemAp);
     const k = P ? P.nome : nomes[nomes.length - 1]; if (!k) return 'Nenhum aporte para ligar a transferência.';
     const t = { data, valor: r2(valor), aporte: k }; if (corretora === 'cripto') t.corretora = 'cripto';
     (dados.carteiraTransferencias = dados.carteiraTransferencias || []).push(t);
@@ -16911,7 +17032,7 @@ function mexe(el, n) { if (calmo() || !el || !el.animate) return; el.animate(MEX
     // v1.12 · sem plano aberto (todas as compras já feitas), a remessa do mesmo mês é do último aporte: sem isso ela contava
     // duas vezes (como remessa e como "sobra do aporte" na corretora)
     let liga = plano;
-    if (!liga && /^\d{4}-\d{2}/.test(data || '')) { const nomes = [...new Set((dados.carteiraCompras || []).map((c) => c.aporte).filter((n) => /^Aporte \d{4}-\d{2}-\d{2}$/.test(n || '')))].sort(), u = nomes[nomes.length - 1]; if (u && u.slice(7, 14) === data.slice(0, 7)) liga = u; }
+    if (!liga && /^\d{4}-\d{2}/.test(data || '')) { const nomes = [...new Set((dados.carteiraCompras || []).map((c) => c.aporte).filter((n) => RX_AP.test(n || '')))].sort(ordemAp), u = nomes[nomes.length - 1]; if (u && u.slice(7, 14) === data.slice(0, 7)) liga = u; }
     (dados.carteiraRemessas = dados.carteiraRemessas || []).push({ data, enviado: r2(enviado), recebidoUsd: r2(recebidoUsd), cambioEfetivo: Math.round(efetivo * 1e4) / 1e4, cambioComercial: comercial, custoR: r2(custoR), custoPct: Math.round(custoR / enviado * 1e4) / 1e4, aporte: liga });
     dados.carteiraRemessas.sort((a, b) => String(a.data || '').localeCompare(String(b.data || '')));
     if (plano) ajustarExteriorAoRecebido(dados, plano, comercial);
@@ -16928,19 +17049,34 @@ function mexe(el, n) { if (calmo() || !el || !el.animate) return; el.animate(MEX
     R.sort((a, b) => String(a.data || '').localeCompare(String(b.data || '')));
     return '';
   }
-  function apagarRemessa(dados, i) { const R = dados.carteiraRemessas || []; if (!R[i]) return 'Remessa não encontrada.'; R.splice(i, 1); return ''; }
+  // v1.15 · apagar a remessa do aporte em andamento refaz as compras do exterior pelo que ainda chegou (antes ficavam no
+  // valor da remessa apagada: uma remessa repetida e apagada deixava o dobro para comprar lá fora)
+  function apagarRemessa(dados, i) {
+    const R = dados.carteiraRemessas || [], x = R[i]; if (!x) return 'Remessa não encontrada.';
+    R.splice(i, 1);
+    const P = dados.carteiraPlano; if (P && x.aporte === P.nome) ajustarExteriorAoRecebido(dados, P.nome, +x.cambioComercial || taxaUSD(dados.carteira || {}));
+    return '';
+  }
   // AjustarExteriorAoRecebido: compras pendentes no exterior do plano passam a somar o que chegou
   // ((US$ recebidos no plano + US$ parados) × dólar comercial − já comprado no exterior no plano). Devolve true se ajustou.
   function ajustarExteriorAoRecebido(dados, plano, comercial) {
     const P = dados.carteiraPlano, C = dados.carteira; if (!P || P.nome !== plano) return false;
     const ext = (tk) => { const a = C.ativos.find((x) => eqi(x.ticker, tk)); return !!a && ehExterior(C, a); };
     let chegou = (dados.carteiraRemessas || []).filter((r) => r.aporte === plano).reduce((t, r) => t + (+r.recebidoUsd || 0) * comercial, 0) + (dados.carteiraRendimentos || []).filter((r) => r.aporte === plano).reduce((t, r) => t + (+r.rendUS || 0), 0) * comercial;
-    const ja = (dados.carteiraCompras || []).filter((c) => c.aporte === plano && ext(c.ticker)).reduce((t, c) => t + (+c.valor || 0), 0);
-    const pend = P.linhas.filter((l) => !l.feito && l.aporte > 0 && ext(l.ticker));
-    const tot = pend.reduce((t, l) => t + l.aporte, 0), alvo = chegou - ja;
+    const ja = (dados.carteiraCompras || []).filter((c) => c.aporte === plano && compraExterior(C, c)).reduce((t, c) => t + (+c.valor || 0), 0);
+    // v1.15 · a conta parte do valor do plano (aporte0), não do já ajustado; sem remessa do plano, volta ao do plano
+    const orig = (l) => (l.aporte0 !== undefined ? +l.aporte0 : l.aporte);
+    const pend = P.linhas.filter((l) => !l.feito && orig(l) > 0 && ext(l.ticker));
+    const poe = (l, v) => { l.aporte = r2(v); if (l.preco > 0 && !l.inteiro) { l.qtd = q8(l.aporte / l.preco); l.comprar = fmtQtd(l.qtd); } else if (l.qtd0 !== undefined && Math.abs(l.aporte - orig(l)) < 0.005) { l.qtd = l.qtd0; l.comprar = l.comprar0; } };
+    if (!(dados.carteiraRemessas || []).some((r) => r.aporte === plano)) {
+      const volta = pend.filter((l) => l.aporte0 !== undefined && Math.abs(l.aporte - l.aporte0) > 0.004);
+      volta.forEach((l) => poe(l, l.aporte0)); if (volta.length) P.ajustadoExterior = false;
+      return volta.length > 0;
+    }
+    const tot = pend.reduce((t, l) => t + orig(l), 0), alvo = chegou - ja;
     if (!(tot > 0) || !(alvo > 0)) return false;
     const f = alvo / tot;
-    pend.forEach((l) => { l.aporte = r2(l.aporte * f); if (l.preco > 0 && !l.inteiro) { l.qtd = q8(l.aporte / l.preco); l.comprar = fmtQtd(l.qtd); } });
+    pend.forEach((l) => poe(l, orig(l) * f));
     P.ajustadoExterior = true; return true;
   }
 
@@ -18081,6 +18217,8 @@ function mexe(el, n) { if (calmo() || !el || !el.animate) return; el.animate(MEX
     const forma = inv ? 'Investimento' : tipo === T.DEVO ? 'PIX' : f.forma;
     const n = tipo === T.PARC ? Math.max(1, Math.min(48, +f.parcelas || 1)) : 1;
     const parcelado = n > 1;
+    // v1.15 · cada parcela precisa de pelo menos 1 centavo (R$ 0,10 em 12x deixava a última negativa)
+    if (parcelado && Math.round(Math.abs(cx ? valorCx : valor) * 100) < n) return erro('Valor pequeno demais para ' + n + ' parcelas: cada uma precisa de pelo menos R$ 0,01.', 'valor');
     let obs = obsUsuario;
     if (tipo === T.REEMB) obs = ('reembolso ' + obs).trim();
     if (parcelado) obs = Pa().obsComCodigo(obs, Pa().proximoCodigo(dados));
@@ -18694,18 +18832,21 @@ function mexe(el, n) { if (calmo() || !el || !el.animate) return; el.animate(MEX
         <div class="ng-cap">Essencial ou escolha</div><div class="seg-dir" role="group" aria-label="Essencial ou escolha">${[['', 'Tanto faz'], ['sim', 'Essencial'], ['nao', 'Escolha'], ['vazio', 'Sem resposta']].map(([k, t]) => `<button class="${(E.fPrec || '') === k ? 'ativo' : ''}" data-fprec="${k || 'todos'}">${t}</button>`).join('')}</div>
         <div class="ng-cap">Valor mínimo</div><input class="busca ex-min" inputmode="decimal" placeholder="R$ 0,00" data-fl="Min" value="${esc(E.fMin || '')}"></div>`;
     }
-    const b = E.busca.trim().toLowerCase(), fMin = Math.abs(M.lerValor(E.fMin)) || 0;
+    // v1.15 · busca sem acento: "combustivel" acha "Combustível" (no celular quase ninguém digita o acento)
+    const semAc = (t) => String(t || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+    const b = semAc(E.busca.trim()), fMin = Math.abs(M.lerValor(E.fMin)) || 0;
     // v0.62 · Notas do mês (saíram do seletor de gráficos do Hoje): fechadas, abrem com um toque; salva ao sair do campo
     if (!b && per === 'mes') {
       const nota = String((E.dados.notasMes || {})[E.mes] || ''), nomeM = C.MESES[+E.mes.slice(5) - 1];
       h += `<details class="ex-nota painel"${E.exNota === E.mes ? ' open' : ''} data-exnota="${E.mes}"><summary><b>Nota de ${nomeM}</b><span>${nota ? esc(nota.length > 60 ? nota.slice(0, 58) + '…' : nota) : 'nenhuma ainda'}</span></summary>
         <textarea class="campo" data-nota="${E.mes}" rows="5" placeholder="O que aconteceu ou o que planejou neste mês…">${esc(nota)}</textarea><p class="det">Salva ao sair do campo.</p></details>`;
     }
-    let itens = E.dados.gastos.map((g, idx) => ({ g, idx, base: E.res.base.g[idx] })).filter(({ g }) => (b ? (g.desc + ' ' + g.obs).toLowerCase().includes(b) : noPeriodo(E, per, g.data || '')));
+    let itens = E.dados.gastos.map((g, idx) => ({ g, idx, base: E.res.base.g[idx] })).filter(({ g }) => (b ? semAc(g.desc + ' ' + (g.obs || '')).includes(b) : noPeriodo(E, per, g.data || '')));
     itens = itens.filter(({ g }) => {
       if (E.fGrupo && GR.grupoDe(g.desc, g.obs) !== E.fGrupo) return false;
       if (E.fForma && g.forma !== E.fForma) return false;
-      if (E.fPrec) { const q = String(g.precisava || '').trim().toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, ''), k = q === '' ? 'vazio' : q.startsWith('s') ? 'sim' : 'nao'; if (k !== E.fPrec) return false; }
+      // v1.15 · '—' (assinatura, investimento, caixinha) não é Escolha nem "sem resposta"
+      if (E.fPrec) { const q = String(g.precisava || '').trim().toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, ''), k = q === '' ? 'vazio' : q.startsWith('s') ? 'sim' : q.startsWith('n') ? 'nao' : 'outro'; if (k !== E.fPrec) return false; }
       if (fMin && Math.abs(g.valor) < fMin) return false;
       return true;
     });
@@ -18729,7 +18870,8 @@ function mexe(el, n) { if (calmo() || !el || !el.animate) return; el.animate(MEX
 
   // Renda: por padrão do mês atual para frente (crescente); filtros Mês, Ano, Todo o tempo e "só salário"
   function renda(C) {
-    const E = C.E, esc = C.esc, b = E.busca.trim().toLowerCase(), mesH = E.hoje.slice(0, 7), ano = E.mes.slice(0, 4);
+    const semAc = (t) => String(t || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+    const E = C.E, esc = C.esc, b = semAc(E.busca.trim()), mesH = E.hoje.slice(0, 7), ano = E.mes.slice(0, 4);
     const per = ['prox', 'mes', 'ano', 'tudo'].includes(E.rPer) ? E.rPer : 'prox', soSal = !!E.rSal, soOut = !soSal && !!E.rOut, Rd = typeof module !== 'undefined' && module.exports ? require('./rendas.js') : root.Rendas, ehSal = (r) => Rd.tipoDaRenda(r) === 'Salário';
     let h = `<div class="ex-topo"><div class="filtros"><button data-lista="gastos">Gastos</button><button class="ativo" data-lista="renda">Renda</button></div><div class="ex-novos"><button class="btn" data-acao="novarenda">+ Lançar renda</button><button class="btn" data-ganho="">+ Outra entrada</button></div></div>`;
     h += `<input class="busca" id="busca" placeholder="Buscar em todos os meses" value="${esc(E.busca)}">`;
@@ -18737,7 +18879,7 @@ function mexe(el, n) { if (calmo() || !el || !el.animate) return; el.animate(MEX
     const noPer = (d) => (per === 'tudo' ? true : per === 'ano' ? d.slice(0, 4) === ano : per === 'mes' ? d.slice(0, 7) === E.mes : d.slice(0, 7) >= mesH);
     // v0.45: as outras entradas (dados.ganhos) aparecem junto da renda; tocar abre para editar ou apagar
     const ganhos = soSal ? [] : (E.dados.ganhos || []).map((g, gi) => ({ r: { data: g.data || '', desc: String(g.desc || ''), valor: +g.valor || 0, obs: g.obs || '', tipo: g.tipo }, gi }));
-    let itens = (soOut ? [] : E.dados.renda.map((r, i) => ({ r, i }))).concat(ganhos).filter(({ r }) => (b ? (r.desc + ' ' + (r.obs || '')).toLowerCase().includes(b) : noPer(r.data || '9999')) && (!soSal || ehSal(r)));
+    let itens = (soOut ? [] : E.dados.renda.map((r, i) => ({ r, i }))).concat(ganhos).filter(({ r }) => (b ? semAc(r.desc + ' ' + (r.obs || '')).includes(b) : noPer(r.data || '9999')) && (!soSal || ehSal(r)));
     const asc = per === 'prox' && !b; itens.sort((a, c) => (asc ? 1 : -1) * (a.r.data || '').localeCompare(c.r.data || ''));
     if (!itens.length) return h + '<div class="lista painel"><div class="vazio">Nada aqui.</div></div>';
     const meses = []; itens.forEach((it) => { const k = (it.r.data || '').slice(0, 7), u = meses[meses.length - 1]; if (u && u.k === k) u.l.push(it); else meses.push({ k, l: [it] }); });
@@ -19841,13 +19983,15 @@ function mexe(el, n) { if (calmo() || !el || !el.animate) return; el.animate(MEX
   // v1.13 · identificador fixo (uid) dos gastos, rendas e entradas: quem não tem ganha ao gravar. Na primeira vez neste
   // navegador fica uma cópia de segurança de como estava (Configurações › Cópias).
   const CHAVE_UIDS = 'financas.uids.v1';
-  function garantirUids() {
+  // novos = a gravação vem de uma ação da pessoa (mudou): o que está sem uid acabou de ser lançado e ganha uid sorteado,
+  // desde que a migração deste navegador já tenha acontecido (antes dela, os antigos precisam do uid pelo conteúdo).
+  function garantirUids(novos) {
     if (!E.dados) return;
     const falta = ['gastos', 'renda', 'ganhos'].some((k) => Array.isArray(E.dados[k]) && E.dados[k].some((x) => x && typeof x === 'object' && !x.uid));
     if (!falta) return;
     let ja = null; try { ja = localStorage.getItem(CHAVE_UIDS); } catch (e) { /* */ }
     if (!ja && Sincro.temDados(E.dados)) { guardarCopia(JSON.parse(JSON.stringify(E.dados)), 'antes do identificador fixo dos lançamentos'); try { localStorage.setItem(CHAVE_UIDS, new Date().toISOString()); } catch (e) { /* */ } }
-    Juntar.garantirIds(E.dados);
+    Juntar.garantirIds(E.dados, !!(novos && ja));
   }
   function salvarLocal(auto) {
     garantirUids();
@@ -19923,6 +20067,7 @@ function mexe(el, n) { if (calmo() || !el || !el.animate) return; el.animate(MEX
   function mudou() {
     nMudou++;
     E.dados.atualizadoEm = new Date().toISOString();
+    garantirUids(true);                                       // v1.15 · lançado agora: uid sorteado
     const ok = salvarLocal();
     if (ok) {
       marcarPendente();
@@ -21280,6 +21425,7 @@ function mexe(el, n) { if (calmo() || !el || !el.animate) return; el.animate(MEX
     return `<div class="ct-cfg"><div class="ct-cg"><b>Cartões de crédito</b><div class="ct-chips">${cf.cartoes.map((n) => chip('cartao', n)).join('')}</div><div class="ct-add"><input id="ctNovoCartao" placeholder="Novo cartão (ex.: Inter)"><button class="btn peq" data-ctcfg="add:cartao">Adicionar</button></div></div>
       <div class="ct-cg"><b>Conta / débito</b><div class="ct-chips">${cf.debito.map((n) => chip('debito', n)).join('') || '<small class="det">nenhum</small>'}</div><div class="ct-add"><input id="ctNovoDebito" placeholder="Nova conta (ex.: Nubank)"><button class="btn peq" data-ctcfg="add:debito">Adicionar</button></div></div>
       <small class="det">Aparecem como forma de pagamento na nova despesa, na edição e nas caixinhas, e cada cartão ganha a sua coluna no Painel mensal.</small>
+      <div class="ct-cg"><b>Assinaturas no cartão${info('As cobranças com forma Assinatura entram na fatura deste cartão.')}</b><div class="seg-dir" role="group" aria-label="Cartão das assinaturas">${cf.cartoes.map((n) => { const at = n.toLowerCase() === Cartoes.cartaoAssinatura(E.dados).toLowerCase(); return `<button class="${at ? 'ativo' : ''}" data-ctcfg="ass:${esc(n)}"${at ? ' aria-pressed="true"' : ''}>${esc(n)}</button>`; }).join('')}</div></div>
       <div class="ct-cg"><b>Fechamento e vencimento${info('Opcional. Com os dois dias preenchidos, o app mostra a fatura atual, a próxima e o melhor dia de compra. Compra feita no dia do fechamento já cai na fatura seguinte. Dia que não existe no mês (31 em abril) vira o último dia.')}</b>${cf.cartoes.map((n) => { const c = ((E.dados.cartoesCiclo || {})[Object.keys(E.dados.cartoesCiclo || {}).find((k) => k.toLowerCase() === n.toLowerCase()) || n]) || {};
         return `<div class="ct-ciclo"><span>${esc(n)}</span><label>fecha dia <input class="campo" data-ciclo="${esc(n)}|fecha" inputmode="numeric" maxlength="2" placeholder="—" value="${c.fecha || ''}"></label><label>vence dia <input class="campo" data-ciclo="${esc(n)}|vence" inputmode="numeric" maxlength="2" placeholder="—" value="${c.vence || ''}"></label></div>`; }).join('')}</div></div>`;
   }
@@ -21868,6 +22014,7 @@ function mexe(el, n) { if (calmo() || !el || !el.animate) return; el.animate(MEX
       if (!isFinite(valor)) return Pergunta.erro(ev.target, 'Valor inválido. Use reais, ex.: 12,50.');
       const item = { data: f.get('data'), desc: String(f.get('desc')).trim(), valor, precisava: f.get('precisava'), forma: f.get('forma'), obs: String(f.get('obs') || ''), idCartao: g.idCartao || '' };
       if (g.uid) item.uid = g.uid;   // v1.13 · editar não troca o identificador do lançamento
+      if (g.antOrig) item.antOrig = g.antOrig;   // v1.15 · parcela antecipada: o Desfazer da antecipação ainda sabe a data e o valor de antes
       const cxNome = String(f.get('cxNome') || ''), cxV = String(f.get('cxValor') || '').trim(), vCx = cxV === '' ? valor : lerNum(cxV);
       if (cxNome && !(vCx > 0 && vCx <= valor + 0.004)) return Pergunta.erro(ev.target, 'Quanto saiu da caixinha: entre 0,01 e ' + String(valor).replace('.', ',') + '.');
       dadosFrescos();
@@ -21908,7 +22055,7 @@ function mexe(el, n) { if (calmo() || !el || !el.animate) return; el.animate(MEX
     const lst = () => (ehG ? (E.dados.ganhos = E.dados.ganhos || []) : E.dados.renda);   // lida na hora de gravar: E.dados pode ter sido trocado
     let tipo = novo ? (Rendas.TIPOS.includes(tipo0) ? tipo0 : 'Salário') : ehG ? Rendas.tipoDaEntrada(r) : Rendas.tipoDaRenda(r);
     const dataPadrao = (t) => (t === 'Salário' ? E.mes + '-01' : E.hoje);
-    const v0 = r ? r.valor : '', pi = r && r.pctInvestir !== null && r.pctInvestir !== undefined ? String(r.pctInvestir > 1 ? r.pctInvestir : r.pctInvestir * 100).replace('.', ',') : '';
+    const v0 = r ? r.valor : '', pi = r && r.pctInvestir !== null && r.pctInvestir !== undefined ? String(Math.round((r.pctInvestir > 1 ? r.pctInvestir : r.pctInvestir * 100) * 1e6) / 1e6).replace('.', ',') : '';
     const d = $('#dlg');
     d.innerHTML = `<form class="form ng" id="fmRenda" autocomplete="off" novalidate>${novo ? `<div class="duplo ng-modo" role="group" aria-label="O que lançar"><button type="button" data-rdmodo="gasto">Gasto</button><button type="button" class="ativo" aria-pressed="true">Renda</button></div>` : ''}
       <h3>${novo ? 'Lançar renda' : ehG ? 'Editar entrada' : 'Editar renda'}</h3>
@@ -22036,7 +22183,7 @@ function mexe(el, n) { if (calmo() || !el || !el.animate) return; el.animate(MEX
       const d = JSON.parse(await arq.text());
       if (!d || !Array.isArray(d.gastos)) throw new Error('arquivo não é um backup do app');
       if (!(await Pergunta.confirmar('Substituir os dados atuais por este backup?', 'Os dados de agora são trocados pelos do arquivo.', 'Substituir', 'Voltar', true))) return;
-      E.dados = d; mudou();
+      E.dados = d; garantirUids(); mudou();          // v1.15 · registros antigos: uid pelo conteúdo, o mesmo dos outros aparelhos
     } catch (e) { aviso('Backup inválido: ' + e.message); }
   }
 
@@ -22098,7 +22245,7 @@ function mexe(el, n) { if (calmo() || !el || !el.animate) return; el.animate(MEX
       <div class="lado"><label>Valor (R$)<input name="valor" inputmode="decimal" ${novo ? 'required' : ''} value="${valor === '' ? '' : String(valor).replace('.', ',')}"></label>
       ${novo || reativar ? `<label>${reativar ? 'Próxima cobrança' : '1ª cobrança'}<input name="primeira" type="date" required value="${sug}"></label>` : `<label>Dia da cobrança<input name="dia" type="number" min="1" max="31" value="${c.dia || 1}"></label>`}</div>
       ${novo ? '' : (() => { const v = Icones.assinatura(c.nome, c); return `<div class="lado"><label>Ícone (categoria)<select name="categoria"><option value="">automático (${esc(v.categoria)})</option>${Icones.CATEGORIAS.map((k) => `<option${c.categoria === k ? ' selected' : ''}>${k}</option>`).join('')}</select></label><label>Cor<select name="cor"><option value="0">automática</option>${Icones.PALETA.map((p, i) => `<option value="${i + 1}"${c.cor === i + 1 ? ' selected' : ''}>${p[0]}</option>`).join('')}</select></label></div>`; })()}
-      ${novo ? '' : '<div class="det">Valor novo vale a partir da próxima cobrança (se a deste mês já saiu, do mês que vem); o dia muda os lançamentos do mês atual em diante.</div>'}
+      ${novo ? '' : '<div class="det">Valor novo vale a partir da próxima cobrança (se a deste mês já saiu, do mês que vem); o dia muda as próximas cobranças (a que já saiu fica como está).</div>'}
       ${reativar && prev >= E.hoje ? `<div class="det">Pelo ciclo antigo, a próxima cobrança seria em ${dataBR(prev)}.</div>` : ''}
       <div class="botoes">${novo || reativar ? '' : '<button type="button" class="btn perigo" id="btDesativar">Desativar</button>'}<button type="button" class="btn" id="btCancelar">Cancelar</button><button class="btn pri">${reativar ? 'Reativar' : 'Salvar'}</button></div></form>`;
     d.showModal(); $('#btCancelar', d).onclick = () => d.close();
@@ -22119,7 +22266,12 @@ function mexe(el, n) { if (calmo() || !el || !el.animate) return; el.animate(MEX
       const f = new FormData(ev.target), vt = String(f.get('valor') || '').trim(), v = vt === '' ? NaN : lerNum(vt);
       if (vt !== '' && !isFinite(v)) return Pergunta.erro(ev.target, 'Valor inválido. Use reais, ex.: 12,50.');
       let r;
-      if (novo) r = Auto.novaAssinatura(E.dados, f.get('nome'), f.get('freq'), v, f.get('primeira'));
+      if (novo) {
+        // v1.15 · 1ª cobrança num mês que já passou: pergunta se lança as cobranças desde lá
+        const pr = String(f.get('primeira') || ''), antes = /^\d{4}-\d{2}-\d{2}$/.test(pr) && pr.slice(0, 7) < E.hoje.slice(0, 7);
+        const passadas = antes && (await Pergunta.confirmar('Lançar as cobranças desde ' + mesBR(pr.slice(0, 7)) + '?', 'A 1ª cobrança foi num mês que já passou. Os meses que já têm um lançamento com esse nome ficam como estão.', 'Lançar desde ' + mesBR(pr.slice(0, 7)), 'Só daqui para frente'));
+        r = Auto.novaAssinatura(E.dados, f.get('nome'), f.get('freq'), v, pr, passadas ? E.hoje : '');
+      }
       else if (reativar) r = Auto.reativarAssinatura(E.dados, c.nome, f.get('primeira'), isFinite(v) ? v : undefined);
       else {
         const nome = String(f.get('nome')).trim();
@@ -22254,6 +22406,7 @@ function mexe(el, n) { if (calmo() || !el || !el.animate) return; el.animate(MEX
       const p = t.dataset.ctcfg.split(':'), cf = Cartoes.config(E.dados), lst = (tp) => (tp === 'cartao' ? cf.cartoes : cf.debito);
       if (p[0] === 'abre') E.ct.cfg = !E.ct.cfg;
       else if (p[0] === 'add') { const el = document.getElementById(p[1] === 'cartao' ? 'ctNovoCartao' : 'ctNovoDebito'), n = (el && el.value || '').trim(); if (n && !lst(p[1]).some((x) => x.toLowerCase() === n.toLowerCase())) { lst(p[1]).push(n); E.dados.cartoesCfg = cf; mudou(); } }
+      else if (p[0] === 'ass') { cf.assinatura = p.slice(1).join(':'); E.dados.cartoesCfg = cf; mudou(); }
       else if (p[0] === 'rm') { const n = p.slice(2).join(':'), l = lst(p[1]); if (p[1] === 'cartao' && l.length <= 1) return; l.splice(l.indexOf(n), 1); E.dados.cartoesCfg = cf; if (E.ct.aba === n) E.ct.aba = cf.cartoes[0]; mudou(); }
       render(); return;
     }
@@ -22330,7 +22483,7 @@ function mexe(el, n) { if (calmo() || !el || !el.animate) return; el.animate(MEX
       case 'btBackup': baixarBackup(); break;
       case 'btDiag': abrirDiagnostico(); break;
       case 'btRestaurar': $('#arqJson').click(); break;
-      case 'btVoltarBkp': { const b = backupsLista()[+$('#selBkp').value]; if (b) Pergunta.confirmar('Voltar para a cópia de ' + dataBR(b.dia) + '?', 'Os dados de agora ficam guardados como mais uma cópia automática. Se quiser guardar fora do aparelho, baixe um backup antes.', 'Voltar para a cópia', 'Cancelar', true).then((sim) => { if (!sim) return; guardarCopia(E.dados, 'antes de voltar para uma cópia'); E.dados = b.dados; Auto.log(E.dados, 'Voltou para a cópia automática de ' + b.dia); mudou(); aplicarTema(); }); break; }
+      case 'btVoltarBkp': { const b = backupsLista()[+$('#selBkp').value]; if (b) Pergunta.confirmar('Voltar para a cópia de ' + dataBR(b.dia) + '?', 'Os dados de agora ficam guardados como mais uma cópia automática. Se quiser guardar fora do aparelho, baixe um backup antes.', 'Voltar para a cópia', 'Cancelar', true).then((sim) => { if (!sim) return; guardarCopia(E.dados, 'antes de voltar para uma cópia'); E.dados = b.dados; Auto.log(E.dados, 'Voltou para a cópia automática de ' + b.dia); garantirUids(); mudou(); aplicarTema(); }); break; }
       case 'btSupaSalvar': {
         let url = $('#supaUrl').value.trim(), key = $('#supaKey').value.trim();
         try { url = new URL(url).origin; } catch (e) { url = ''; }
