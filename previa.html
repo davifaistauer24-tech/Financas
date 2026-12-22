@@ -3026,7 +3026,7 @@ html, .folha-corpo { overflow-anchor: none; }
 .apo-ac select { font: inherit; padding: 8px; border-radius: var(--r-s); border: 1px solid var(--borda-campo); background: var(--campo); color: var(--txt); }
 .apo-hist { margin-top: 12px; } .apo-hist .apo-tr { margin-top: 8px; } .apo-pvd { margin-top: 12px; }
 
-/* ===================== v1.19 · telas mais simples: gavetas, avisos num cartão só, "Análises" e "Mais" ===================== */
+/* ===================== v1.21 · telas mais simples: gavetas, avisos num cartão só, "Análises" e "Mais" ===================== */
 /* gaveta: uma linha fechada com o nome e, à direita, os números principais do que está guardado */
 .gv.gv { padding: 0; margin: 16px 0 0; display: block; }
 .gv > summary { display: flex; align-items: center; gap: 12px; min-height: 52px; padding: 8px 16px; margin: 0; list-style: none; cursor: pointer; color: var(--txt); font-size: 15px; font-weight: 700; border-radius: inherit; }
@@ -3041,7 +3041,7 @@ html, .folha-corpo { overflow-anchor: none; }
 /* dentro de um cartão: só um fio em cima, sem cartão próprio */
 .gv.gv-in { margin: 12px 0 0; border-top: 1px solid var(--fio); border-radius: 0; }
 .gv.gv-in > summary { padding: 8px 0; min-height: 48px; font-size: var(--fs-s); border-radius: 0; } .gv.gv-in > .gv-c { padding: 4px 0 8px; }
-.sl > .gv, .sl .lb-duo > .gv, .virada .gv { margin-top: 0; }
+.sl .lb-duo > .gv, .virada .gv { margin-top: 0; }
 @media (hover: hover) { .gv > summary:hover .gv-t { color: var(--acento); } }
 /* Hoje: virada, pendências e limite de grupo em linhas de um cartão só */
 .avs { margin: 0 0 16px; padding: 0 16px; border-radius: var(--r-l); background: var(--card-bg, var(--card)); box-shadow: var(--sombra); }
@@ -3058,7 +3058,7 @@ html, .folha-corpo { overflow-anchor: none; }
 @media (max-width: 640px) {
   .abas-int { gap: 6px; } .abas-int button { padding: 0 12px 0 8px; gap: 6px; }
   .g-dir .seg-dir.seg-graf { gap: 6px; } .g-dir .seg-dir.seg-graf button { padding: 8px 12px; }
-  .abas-int button:not(.ai-mais) svg:first-child, .g-dir .seg-dir.seg-graf button:not(.ai-mais) svg:first-child { display: none; } .abas-int button:not(.ai-mais) { padding: 0 12px; }
+  .abas-int button:not(.ai-mais) svg:first-child, .g-dir .seg-dir.seg-graf button:not(.ai-mais) .tt-ic { display: none; } .abas-int button:not(.ai-mais) { padding: 0 12px; }
 }
 /* Ritmo e Orçamento do Hoje */
 .rt-gv .rt-rastro { margin-top: 0; }
@@ -3179,7 +3179,7 @@ header.topo { margin-inline: -16px; padding-inline: 16px; }
 <dialog id="dlg"></dialog>
 <script>
 window.addEventListener('DOMContentLoaded', function () {
-window.VERSAO_APP = 'v1.19-telas · 22/12 20:06';
+window.VERSAO_APP = 'v1.21-telas · 22/12 20:10';
 // Ferramentas comuns dos gráficos do app: curva suave, linha vertical que segue o mouse/dedo com os valores,
 // dica flutuante (data-tip) e animações de entrada. Sem dependência do resto do app.
 (function (root) {
@@ -3468,7 +3468,7 @@ window.VERSAO_APP = 'v1.19-telas · 22/12 20:06';
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Pergunta = api;
 })(typeof window !== 'undefined' ? window : globalThis);
 
-// Gaveta (v1.19): o que se usa pouco ou quase não muda fica guardado numa linha fechada, no mesmo lugar da tela, com o nome do que tem dentro e os números principais à direita. Um toque abre; fica aberta até fechar ou até abrir o app de novo.
+// Gaveta (v1.21): o que se usa pouco ou quase não muda fica guardado numa linha fechada, no mesmo lugar da tela, com o nome do que tem dentro e os números principais à direita. Um toque abre; fica aberta até fechar ou até abrir o app de novo.
 // Uso: Gaveta.html('lib-pat', 'Patrimônio', 'R$ 57.445', corpoHtml, { aberta: false, dentro: true }). título e resumo entram como HTML (quem chama escapa).
 (function (root) {
   'use strict';
@@ -8216,9 +8216,9 @@ window.VERSAO_APP = 'v1.19-telas · 22/12 20:06';
         const rot = x.chave === 'ritmo' && x.estado === 2 ? 'Recalibrar de novo' : '';
         return `<a href="#" class="vr-t e${x.estado}" data-chave="${esc(x.chave)}" ${lk(x)} style="animation-delay:${(gi * 3 + k) * 45}ms"><span class="vr-ic">${IC[x.chave] || ''}<em>${x.estado === 2 ? '<svg viewBox="0 0 12 12" width="10" height="10" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M2 6.5 5 9.5 10 3"/></svg>' : x.estado === 1 ? '!' : ''}</em></span><span class="vr-tx"><b>${esc(x.titulo)}</b><small>${esc(x.detalhe)}</small></span><span class="vr-go" data-tip="${esc(rot || x.botao || '')}"><svg viewBox="0 0 14 14" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 2.5 9.5 7 5 11.5"/></svg></span></a>`;
       };
-      // v1.19 · o que falta fica à vista; o que já foi feito vai para uma linha só
+      // v1.21 · o que falta fica à vista; o que já foi feito vai para uma linha só
       const falta = its.filter((x) => x.estado !== 2), feitos = its.filter((x) => x.estado === 2);
-      h += falta.map(linha).join('') + '</div>' + (feitos.length ? Gv().html('vi-ok' + g, feitos.length === 1 ? '1 já feito' : feitos.length + ' já feitos', esc(feitos.map((x) => CURTO[x.chave] || x.titulo).join(', ')), `<div class="vr-tl">${feitos.map(linha).join('')}</div>`, { cls: 'vr-ok' }) : '') + '</section>';
+      h += falta.map(linha).join('') + '</div>' + (feitos.length ? Gv().html('vi_ok' + g, feitos.length === 1 ? '1 já feito' : feitos.length + ' já feitos', esc(feitos.map((x) => CURTO[x.chave] || x.titulo).join(', ')), `<div class="vr-tl">${feitos.map(linha).join('')}</div>`, { cls: 'vr-ok' }) : '') + '</section>';
     });
     if (E.viradaMsg) h += `<div class="msg">${esc(E.viradaMsg)}</div>`;
     return h;
@@ -8300,7 +8300,7 @@ window.VERSAO_APP = 'v1.19-telas · 22/12 20:06';
     let resumo = '';
     if (E.viradaResumo) { resumo = `<section class="vr-res"><b>Fechamento de ${C.esc(V().mesExtenso(E.viradaResumo.ultimaNova))}</b><div style="white-space:pre-line">${C.esc(E.viradaResumo.resumo)}</div></section>`; E.viradaResumoVisto = true; }
     const ABAS = [['plano', 'Orçamento do mês'], ['fech', 'Fechamentos'], ['ritmo', 'Ritmo']];
-    return `<div class="virada">${resumo}${secaoHero(C, chk)}${secaoLista(C, chk)}${secaoPendencias(C, chk)}<div id="viTabs">${Gv().html('vi-tabs', 'Orçamento e fechamentos', 'o mês em números', `<div class="ex-vis lb-abas">${ABAS.map(([k, t]) => `<button class="${st.aba === k ? 'ativo' : ''}" data-vir="aba:${k}">${t}</button>`).join('')}</div>${st.aba === 'fech' ? abaFech(C) : st.aba === 'ritmo' ? abaRitmo(C) : abaPlano(C)}`)}</div></div>`;
+    return `<div class="virada">${resumo}${secaoHero(C, chk)}${secaoLista(C, chk)}${secaoPendencias(C, chk)}<div id="viTabs">${Gv().html('vi_tabs', 'Orçamento e fechamentos', 'em números', `<div class="ex-vis lb-abas">${ABAS.map(([k, t]) => `<button class="${st.aba === k ? 'ativo' : ''}" data-vir="aba:${k}">${t}</button>`).join('')}</div>${st.aba === 'fech' ? abaFech(C) : st.aba === 'ritmo' ? abaRitmo(C) : abaPlano(C)}`)}</div></div>`;
   }
 
   // ---- pergunta Sim/Não das provisões vencidas ----
@@ -8329,7 +8329,7 @@ window.VERSAO_APP = 'v1.19-telas · 22/12 20:06';
     const E = C.E, Vi = V();
     if (a === 'provis') { perguntar(C); return true; }
     if (a.startsWith('aba:') || a.startsWith('fech:')) {
-      Gv().marcar('vi-tabs', true);
+      Gv().marcar('vi_tabs', true);
       if (a.startsWith('aba:')) st.aba = a.slice(4); else { st.aba = 'fech'; st.fech = a.slice(5); }
       C.render(); if (a === 'aba:fech') setTimeout(() => { const el = document.getElementById('viTabs'); if (el && el.scrollIntoView) el.scrollIntoView({ behavior: 'smooth', block: 'start' }); }, 60);
       return true;
@@ -13939,11 +13939,11 @@ function mexe(el, n) { if (calmo() || !el || !el.animate) return; el.animate(MEX
     // patrimônio e custo de vida
     const tg = (on, acao, tip) => `<button class="lb-tg ${on ? 'on' : ''}" data-lb="${acao}" data-tip="${tip}" aria-label="${tip}"><i></i></button>`;
     const PAL = Pal_().categorias(), cont = L.patLinhas.filter((x) => x.conta === 'Sim' && x.valor > 0), tp = cont.reduce((q, x) => q + x.valor, 0) || 1;
-    // v1.19 · o que entra na conta quase não muda: fica guardado, com o total à direita
-    h += '<div class="lb-duo">' + Gv().html('lb-pat', 'O que conta no patrimônio', r0(L.pat), `${cont.length ? `<div class="sh-comp">${cont.map((x, i) => `<i style="flex:${x.valor};background:${PAL[i % PAL.length]};animation-delay:${i * 80}ms" data-tip="${esc(x.item)} · ${brl(x.valor)}"></i>`).join('')}</div>` : ''}
+    // v1.21 · o que entra na conta quase não muda: fica guardado, com o total à direita
+    h += '<div class="lb-duo">' + Gv().html('lb_pat', 'O que conta no patrimônio', r0(L.pat), `${cont.length ? `<div class="sh-comp">${cont.map((x, i) => `<i style="flex:${x.valor};background:${PAL[i % PAL.length]};animation-delay:${i * 80}ms" data-tip="${esc(x.item)} · ${brl(x.valor)}"></i>`).join('')}</div>` : ''}
       <div class="lb-rows">${L.patLinhas.map((x, i) => `<div class="lb-r ${x.conta === 'Sim' ? '' : 'off'}"><span class="lb-n" data-tip="${esc(x.obs || '')}">${x.conta === 'Sim' && x.valor > 0 ? `<i style="background:${PAL[cont.indexOf(x) % PAL.length]}"></i>` : '<i class="vz"></i>'}<span class="lb-nt">${esc(x.item)}</span></span>${x.auto ? `<b>${r0(x.valor)}</b>` : campo('pat:' + i, ev(x.valor) ? txtNum(x.valor) : '', '0')}${tg(x.conta === 'Sim', 'tg:conta:' + i, x.conta === 'Sim' ? 'Conta para a meta' : 'Fora da conta')}</div>`).join('')}</div><small class="sh-ch">Interruptor = conta ou não para a meta. A carteira vem da Saúde${D.carteira && D.carteira.manual ? ' (valor digitado)' : ''}.</small>`);
     const mxg = Math.max(...L.medias.linhas.map((x) => x.valor), 1), totC = L.medias.linhas.reduce((q, x) => q + (x.conta === 'Sim' ? x.valor : 0), 0);
-    h += Gv().html('lb-custo', 'Custo de vida da meta', r0(totC) + '/mês', `<div class="lb-rows">${L.medias.linhas.map((x, i) => [x, i]).filter(([x, i]) => st.todos || i < 8 || x.conta !== 'Sim' && x.valor > mxg * 0.3).map(([x, i]) => `<div class="lb-r g ${x.conta === 'Sim' ? '' : 'off'}"><span class="lb-n"><span class="lb-nt">${esc(x.grupo)}</span></span><div class="lb2-bt"><i style="width:${(x.valor / mxg * 100).toFixed(1)}%;animation-delay:${i * 50}ms" data-tip="${esc(x.grupo)} · ${brl(x.valor)}/mês${x.conta === 'Sim' && L.custoMes > 0 ? ' · ' + (x.valor / L.custoMes * 100).toFixed(1).replace('.', ',') + '% do custo' : ''}"></i></div><b>${r0(x.valor)}</b>${tg(x.conta === 'Sim', 'tg:gconta:' + i, x.conta === 'Sim' ? 'Conta no custo' : 'Fora do custo')}</div>`).join('')}</div>${L.medias.linhas.length > 8 ? `<button class="btn peq" data-lb="todos">${st.todos ? 'Mostrar menos' : 'Ver todos (' + L.medias.linhas.length + ')'}</button>` : ''}<small class="sh-ch">Média dos últimos ${p.meses} meses${L.extra ? ' + ' + r0(L.extra) + ' fora da planilha' : ''}. O custo vem de Extrato &gt; Análises &gt; Custo de vida.</small>`) + '</div>';
+    h += Gv().html('lb_custo', 'Custo de vida da meta', r0(totC) + '/mês', `<div class="lb-rows">${L.medias.linhas.map((x, i) => [x, i]).filter(([x, i]) => st.todos || i < 8 || x.conta !== 'Sim' && x.valor > mxg * 0.3).map(([x, i]) => `<div class="lb-r g ${x.conta === 'Sim' ? '' : 'off'}"><span class="lb-n"><span class="lb-nt">${esc(x.grupo)}</span></span><div class="lb2-bt"><i style="width:${(x.valor / mxg * 100).toFixed(1)}%;animation-delay:${i * 50}ms" data-tip="${esc(x.grupo)} · ${brl(x.valor)}/mês${x.conta === 'Sim' && L.custoMes > 0 ? ' · ' + (x.valor / L.custoMes * 100).toFixed(1).replace('.', ',') + '% do custo' : ''}"></i></div><b>${r0(x.valor)}</b>${tg(x.conta === 'Sim', 'tg:gconta:' + i, x.conta === 'Sim' ? 'Conta no custo' : 'Fora do custo')}</div>`).join('')}</div>${L.medias.linhas.length > 8 ? `<button class="btn peq" data-lb="todos">${st.todos ? 'Mostrar menos' : 'Ver todos (' + L.medias.linhas.length + ')'}</button>` : ''}<small class="sh-ch">Média dos últimos ${p.meses} meses${L.extra ? ' + ' + r0(L.extra) + ' fora da planilha' : ''}. O custo vem de Extrato &gt; Análises &gt; Custo de vida.</small>`) + '</div>';
     return h + `<img class="pp-gancho" alt="" src="${GIF}" onload="TelaLiberdade.depois()"></div>`;
   }
   function depois() {
@@ -15070,10 +15070,10 @@ function mexe(el, n) { if (calmo() || !el || !el.animate) return; el.animate(MEX
       <div class="lb-ms"><div class="sh-m" data-tip="${esc(CA.det || '')}"><small>Retorno (TIR)</small><b class="${CA.alerta ? 'ruim' : ''}">${esc(CA.txt || '—')}</b></div><div class="sh-m"><small>Maior desvio</small><b class="${maior && Math.abs(maior.dif) > 0.03 ? 'ruim' : ''}">${maior ? (maior.dif >= 0 ? '+' : '−') + p1(Math.abs(maior.dif)) + ' ' + esc(maior.classe) : '—'}</b></div></div></div></section>`;
     // v0.97 · divisórias: arraste para desenhar a meta (encaixa de 0,5 em 0,5%) ou digite qualquer valor; a lista diz quanto comprar ou vender
     const dvc = cls.filter((c) => c.meta > 0 || c.atual > 0);
-    let metaH = '';   // v1.19 · a meta muda pouco: guardada embaixo do "Quanto falta", com os % à direita
+    let metaH = '';   // v1.21 · a meta muda pouco: guardada embaixo do "Quanto falta", com os % à direita
     if (dvc.length >= 2) {
       const dv = { tot: K.totalAtivos, cl: dvc.map((c) => ({ c: c.classe, m: c.meta, a: c.pct, cor: c.cor })) };
-      metaH = Gv().html('ca-meta', 'Mudar a meta de alocação', dvc.map((c) => Math.round(c.meta * 100)).join(' · ') + '%', `<div class="cr-dv" data-mi="dv" data-dv="${esc(JSON.stringify(dv))}"><span class="sh-chip">arraste ou digite</span><div class="dv-b"></div><div class="dv-l"></div></div>`);
+      metaH = Gv().html('ca_meta', 'Meta de alocação', dvc.map((c) => Math.round(c.meta * 100)).join(' · ') + '%', `<div class="cr-dv" data-mi="dv" data-dv="${esc(JSON.stringify(dv))}"><span class="sh-chip">arraste ou digite</span><div class="dv-b"></div><div class="dv-l"></div></div>`);
     }
     // rebalanceamento
     const ord = cls.slice().sort((x, y) => y.falta - x.falta), mx = Math.max(...cls.map((c) => Math.max(c.pct, c.meta)), 0.01) * 1.08;
@@ -15101,7 +15101,7 @@ function mexe(el, n) { if (calmo() || !el || !el.animate) return; el.animate(MEX
     const D = C.E.dados, esc = C.esc, M = Ca().movimentos(D), fq = root.Motor.fmtQtd;
     const L = M.filter((m) => !est.movTk || String(m.ticker).toLowerCase() === est.movTk.toLowerCase()), N = est.movTodos ? L.length : 12;
     let h = '';
-    const guarda = (x) => Gv().html('ca-hist', 'Histórico de compras e vendas', M.length ? M.length + (M.length === 1 ? ' registro' : ' registros') : 'vazio', x, { cls: 'ca-mov' });
+    const guarda = (x) => Gv().html('ca_hist', 'Histórico de compras e vendas', M.length ? String(M.length) : 'vazio', x, { cls: 'ca-mov' });
     if (!M.length) return guarda('<p class="sh-nota">Nenhuma compra ou venda no histórico.</p>');
     const tkm = [...new Set(M.map((m) => m.ticker))].sort();
     h += `<label class="sh-c ca-movf"><span>Ativo</span><select class="campo-am" data-anin="movtk"><option value="">Todos</option>${tkm.map((t) => `<option${t === est.movTk ? ' selected' : ''}>${esc(t)}</option>`).join('')}</select></label><div class="ca-hist">`;
@@ -17730,7 +17730,7 @@ function mexe(el, n) { if (calmo() || !el || !el.animate) return; el.animate(MEX
       <div class="pq-tot"><span>Total</span><span>${nf1.format(totPct)}%</span><b>${rs(totRs)}</b></div>
       <p class="pq-nota">Base ${rs(p.base)} (renda ${rs(p.renda)}). Essencial + Escolha + Sobra = ${nf1.format(p.pct[4] + p.pct[5] + p.pct[6])}%: o que Investir, Caixinhas e Fixos deixam.</p>
       ${ed ? `<div class="pq-acoes"><button class="btn pri" data-pl="salvar">${est === 'rascunho' ? 'Salvar rascunho' : 'Salvar no congelado'}</button>${est === 'rascunho' && ehHoje ? '<button class="btn" data-pl="congelar">Congelar agora</button>' : ''}</div>` : '<p class="pq-nota">Orçamento travado: não dá mais para ajustar este mês.</p>'}</section>
-      <div class="pq-lado">${Gv().html('pl-aj', 'Ajustes do orçamento', `congela dia ${esc(st.d1)} · ajusta até ${esc(st.d2)}`, `<section class="pq-card"><h3>Congelamento</h3><div class="pq-dias"><label>Congela no dia<input inputmode="numeric" data-moeda="nao" data-plin="d1" value="${esc(st.d1)}"></label><label>Ajusta até o dia<input inputmode="numeric" data-moeda="nao" data-plin="d2" value="${esc(st.d2)}"></label><button class="btn" data-pl="dias">Salvar</button></div></section>
+      <div class="pq-lado">${Gv().html('pl_aj', 'Ajustes do orçamento', `congela dia ${esc(st.d1)}`, `<section class="pq-card"><h3>Congelamento</h3><div class="pq-dias"><label>Congela no dia<input inputmode="numeric" data-moeda="nao" data-plin="d1" value="${esc(st.d1)}"></label><label>Ajusta até o dia<input inputmode="numeric" data-moeda="nao" data-plin="d2" value="${esc(st.d2)}"></label><button class="btn" data-pl="dias">Salvar</button></div></section>
       ${indicadores(C)}`)}</div></div>`;
     return h + '</div>';
   }
@@ -17907,8 +17907,9 @@ function mexe(el, n) { if (calmo() || !el || !el.animate) return; el.animate(MEX
         <div class="ex-vis" role="group" aria-label="Valores"><button class="${st.real ? '' : 'ativo'}" data-pa="ver:plan">Programado</button><button class="${st.real ? 'ativo' : ''}" data-pa="ver:real" data-tip="O que foi gasto de verdade em cada mês (aba Gastos, pela palavra do item)">Realizado</button></div></div></div>
       <div class="filtros pj-fil">${FILTROS.map(([k, t]) => `<button class="${st.filtro === k ? 'ativo' : ''}" data-pa="filtro:${k}">${t} <em>${cont(k)}</em></button>`).join('')}</div>`;
     if (st.msg) h += `<div class="pq-msg">${esc(st.msg)}</div>`;
-    // v1.19 · criar um item é o que mais se faz aqui: os botões ficam em cima da grade, e não no fim dela
-    h += `<div class="pj-acoes"><button class="btn pri" data-pa="novo">+ Novo item</button><button class="btn${st.modo === 'sug' ? ' sel' : ''}" data-pa="sug">Sugestões${nSug ? ` <em>${nSug}</em>` : ''}</button><button class="btn${st.modo === 'copia' ? ' sel' : ''}" data-pa="copia">Copiar ${st.ano}</button></div>`;
+    // v1.21 · criar um item é o que mais se faz aqui: os botões ficam em cima da grade, e não no fim dela
+    h += `<div class="pj-acoes"><button class="btn pri" data-pa="novo">+ Novo item</button><button class="btn${st.modo === 'sug' ? ' sel' : ''}" data-pa="sug">Sugestões${nSug ? ` <em>${nSug}</em>` : ''}</button></div>`;
+    if (st.modo === 'sug') h += painel(C, lin);
     const prox = meses.findIndex((x) => x >= mesHoje);
     h += `<div class="pj-res"><div><small>${st.real ? 'gasto no ano' : 'programado no ano'}</small><b>${C.brl(totAno)}</b></div><div><small>média por mês</small><b>${C.brl(totAno / 12)}</b></div>${prox >= 0 ? `<div><small>${C.mesCurto(meses[prox])}</small><b>${C.brl(totMes[prox])}</b></div>` : ''}<div><small>itens</small><b>${lin.length}</b></div></div>`;
     if (!lin.length) {
@@ -17942,7 +17943,8 @@ function mexe(el, n) { if (calmo() || !el || !el.animate) return; el.animate(MEX
       h += `<div class="pj-f"><span>Total</span>${totMes.map((v, k) => `<span class="${meses[k] === mesHoje ? 'hj' : ''}" data-v="${v.toFixed(2)}">${v >= 0.5 ? curto(v) : '·'}</span>`).join('')}<b>${C.brl(totAno)}</b></div></div></div>`;
       h += `<p class="pj-leg">${st.real ? '<i class="ok"></i>dentro do programado <i class="mais"></i>passou <i class="nao"></i>programado e não achado' : '<i class="k1"></i>menor <i class="k3"></i>maior <i class="mu"></i>mês mudado à mão'}</p>`;
     }
-    h += painel(C, lin);
+    h += `<div class="pj-acoes"><button class="btn${st.modo === 'copia' ? ' sel' : ''}" data-pa="copia">Copiar ${st.ano} para outro ano</button></div>`;
+    if (st.modo !== 'sug') h += painel(C, lin);
     return h + '</div>';
   }
 
@@ -18318,10 +18320,10 @@ function mexe(el, n) { if (calmo() || !el || !el.animate) return; el.animate(MEX
       ${pend ? `<div class="es-pend"><span class="vr-chip e1"><b>${pend}</b> sem classificar · toque abaixo</span></div>` : ''}</div></section>`;
     const ass = (D.assinaturas || []).map((a, i) => [a, i]).filter(([a]) => a.ativa);
     const cxs = (D.caixinhas || []).map((c, i) => [c, i]).filter(([c]) => c.ativa && String(c.nome || '').trim());
-    // v1.19 · classificar é raro: as duas listas ficam guardadas e só abrem sozinhas enquanto falta alguma resposta
+    // v1.21 · classificar é raro: as duas listas ficam guardadas e só abrem sozinhas enquanto falta alguma resposta
     const semA = ass.filter(([a]) => !a.essencial).length, semC = cxs.filter(([c]) => !c.custoVida).length;
-    h += Gv().html('cv-ass', 'Classificar assinaturas', semA ? semA + ' sem resposta' : ass.filter(([a]) => a.essencial === 'Sim').length + ' essenciais de ' + ass.length, `<div class="cv-l">${ass.map(([a, i], k) => `<div class="cv-r ${a.essencial ? '' : 'pen'}" style="animation-delay:${Math.min(k, 12) * 30}ms"><span class="cv-n">${esc(a.nome)}</span>${seg(a.essencial, [['Sim', 'Essencial', 'var(--acento)'], ['Não', 'Escolha', 'var(--aviso)', 'var(--sobre-aviso)']], 'ass:' + i)}</div>`).join('') || '<p class="sh-vazio">Nenhuma assinatura ativa.</p>'}</div>`, { aberta: semA > 0, cls: semA ? 'pede' : '' });
-    h += Gv().html('cv-cx', 'Classificar caixinhas', semC ? semC + ' sem resposta' : cxs.length + ' classificadas', `<div class="cv-l">${cxs.map(([c, i], k) => `<div class="cv-r ${c.custoVida ? '' : 'pen'}" style="animation-delay:${Math.min(k, 12) * 30}ms"><span class="cv-n">${esc(c.nome)}</span>${seg(c.custoVida, [['Gasto essencial', 'Essencial', 'var(--acento)'], ['Gasto escolha', 'Escolha', 'var(--aviso)', 'var(--sobre-aviso)'], ['Patrimônio', 'Patrimônio', 'var(--bom)', 'var(--sobre-bom)']], 'cx:' + i)}</div>`).join('') || '<p class="sh-vazio">Nenhuma caixinha ativa.</p>'}</div>`, { aberta: semC > 0, cls: semC ? 'pede' : '' });
+    h += Gv().html('cv_ass', 'Classificar assinaturas', semA ? semA + ' sem resposta' : ass.filter(([a]) => a.essencial === 'Sim').length + ' essenciais de ' + ass.length, `<div class="cv-l">${ass.map(([a, i], k) => `<div class="cv-r ${a.essencial ? '' : 'pen'}" style="animation-delay:${Math.min(k, 12) * 30}ms"><span class="cv-n">${esc(a.nome)}</span>${seg(a.essencial, [['Sim', 'Essencial', 'var(--acento)'], ['Não', 'Escolha', 'var(--aviso)', 'var(--sobre-aviso)']], 'ass:' + i)}</div>`).join('') || '<p class="sh-vazio">Nenhuma assinatura ativa.</p>'}</div>`, { aberta: semA > 0, cls: semA ? 'pede' : '' });
+    h += Gv().html('cv_cx', 'Classificar caixinhas', semC ? semC + ' sem resposta' : cxs.length + ' classificadas', `<div class="cv-l">${cxs.map(([c, i], k) => `<div class="cv-r ${c.custoVida ? '' : 'pen'}" style="animation-delay:${Math.min(k, 12) * 30}ms"><span class="cv-n">${esc(c.nome)}</span>${seg(c.custoVida, [['Gasto essencial', 'Essencial', 'var(--acento)'], ['Gasto escolha', 'Escolha', 'var(--aviso)', 'var(--sobre-aviso)'], ['Patrimônio', 'Patrimônio', 'var(--bom)', 'var(--sobre-bom)']], 'cx:' + i)}</div>`).join('') || '<p class="sh-vazio">Nenhuma caixinha ativa.</p>'}</div>`, { aberta: semC > 0, cls: semC ? 'pede' : '' });
     return h + '</div>';
   }
   function acao(C, v) {
@@ -19417,9 +19419,9 @@ function mexe(el, n) { if (calmo() || !el || !el.animate) return; el.animate(MEX
   // ---------- cartão da Configuração ----------
   function cartao(C) {
     const o = ler(), bio = bioDisp, esc = C.esc;
-    if (!o || !o.hash) return Gv().html('cf-pin', 'Bloqueio do app', 'desligado', `<p class="det">Peça um PIN para abrir o app neste aparelho${bio ? ' (e use digital ou rosto)' : ''}.</p>
+    if (!o || !o.hash) return Gv().html('cf_pin', 'Bloqueio do app', 'desligado', `<p class="det">Peça um PIN para abrir o app neste aparelho${bio ? ' (e use digital ou rosto)' : ''}.</p>
       <div class="bl-form"><label>PIN (4 a 6 números)<input id="blPin1" type="password" inputmode="numeric" maxlength="6" autocomplete="off"></label><label>Repita o PIN<input id="blPin2" type="password" inputmode="numeric" maxlength="6" autocomplete="off"></label><button class="btn pri" data-bl="criar">Ativar PIN</button></div><p class="det" id="blMsg"></p>`);
-    return Gv().html('cf-pin', 'Bloqueio do app', 'PIN ligado', `<div class="bl-lin"><span>PIN</span><b class="ok">ativo (${o.tamanho} números)</b></div>
+    return Gv().html('cf_pin', 'Bloqueio do app', 'PIN ligado', `<div class="bl-lin"><span>PIN</span><b class="ok">ativo (${o.tamanho} números)</b></div>
       <div class="bl-lin"><span>Digital ou rosto</span>${bio ? `<button class="btn peq${o.bio ? ' pri' : ''}" data-bl="${o.bio ? 'biooff' : 'bioon'}">${o.bio ? 'Ligado' : 'Ligar'}</button>` : '<small>não disponível neste aparelho</small>'}</div>
       <div class="bl-lin"><span>Pedir de novo</span><select class="campo" data-bl-apos>${[[0, 'sempre ao voltar'], [60, 'após 1 min'], [300, 'após 5 min'], [900, 'após 15 min'], [3600, 'após 1 hora']].map(([v, t]) => `<option value="${v}"${(o.apos === undefined ? 60 : o.apos) === v ? ' selected' : ''}>${t}</option>`).join('')}</select></div>
       <div class="seg"><button class="btn" data-bl="trancar">Bloquear agora</button><button class="btn perigo" data-bl="remover">Remover PIN</button></div><p class="det" id="blMsg"></p>`);
@@ -19596,9 +19598,9 @@ function mexe(el, n) { if (calmo() || !el || !el.animate) return; el.animate(MEX
     const LIN = L.map((g, i) => { ac += g.valor; return `<div class="gp-l" style="--c:${cor(i)};--i:${i}" data-gnome="${esc(g.nome)}" data-n="${g.n || 1}" data-nt="${(g.itens || []).length}" data-lim="${limDe(g.nome)}" data-top="${topJ(g)}" data-tip="${esc(dicaGrupo(C, g, tot, 8) + `<div class="gx-s">acumulado ${p1(ac / tot)}</div>`)}">
       <span class="tile">${icG(g.nome)}</span><div class="gp-m"><div class="gp-tl"><span class="gp-n">${esc(g.nome)}</span><b>${C.brl(g.valor)}</b></div><div class="fl-tr gp-tr"><i style="width:${(g.valor / mx * 100).toFixed(1)}%"></i></div></div><small>${p0(g.valor / tot)}</small></div>` +
       (i === ate80 - 1 && ate80 < L.length ? `<div class="gp-80" role="separator"><span>acima daqui: 80% do consumo</span></div>` : ''); });
-    // v1.19 · os 5 maiores à vista; os outros, pequenos, numa linha só (com 6, mostra os 6)
+    // v1.21 · os 5 maiores à vista; os outros, pequenos, numa linha só (com 6, mostra os 6)
     const TOPO = 5, resto = LIN.length > TOPO + 1 ? L.slice(TOPO) : [];
-    const lin = resto.length ? LIN.slice(0, TOPO).join('') + Gv().html('hj-grupos', 'Outros ' + resto.length + ' grupos', C.brl(resto.reduce((s, g) => s + g.valor, 0)), '<div class="gp-lista">' + LIN.slice(TOPO).join('') + '</div>', { dentro: true }) : LIN.join('');
+    const lin = resto.length ? LIN.slice(0, TOPO).join('') + Gv().html('hj_grupos', 'Outros ' + resto.length + ' grupos', C.brl(resto.reduce((s, g) => s + g.valor, 0)), '<div class="gp-lista">' + LIN.slice(TOPO).join('') + '</div>', { dentro: true }) : LIN.join('');
     return `<div class="ex-cab"><div><h2>Gasto por grupo ${info(C, 'Consumo do dia a dia do mês por grupo, sem parcelas, sem o que a caixinha pagou e sem o arrasto do mês anterior (os mesmos grupos do Fluxo). A linha tracejada marca onde o acumulado passa de 80%: os grupos acima dela explicam a maior parte do gasto. Passe o mouse (ou toque) para ver as maiores compras de cada grupo.')}</h2><div class="sub">${C.nomeMes(mes)}${renda > 0 ? ' · ' + p0(tot / renda) + ' da renda' : ''}${L.length > 1 ? ' · ' + ate80 + (ate80 === 1 ? ' grupo faz' : ' grupos fazem') + ' 80%' : ''}</div></div><div class="ex-num"><b>${C.brl(tot)}</b><small>consumo</small></div></div>
       <div class="cr-pilha">${pilha}</div><div class="gp-lista" data-mi="gs">${lin}</div>`;
   }
@@ -20302,7 +20304,7 @@ function mexe(el, n) { if (calmo() || !el || !el.animate) return; el.animate(MEX
   // v0.89 · 8 gráficos no Hoje: 12 meses abre tocando no cartão das caixinhas; 12 meses, Marcos e Monte Carlo continuam no Futuro
   const GRAF = [['grupos', 'Grupos'], ['fluxo', 'Fluxo'], ['calor', 'Calor'], ['parcelas', 'Parcelas'], ['plano', 'Previsto'], ['carteira', 'Carteira'], ['saude', 'Saúde'], ['risco', 'Risco']];
   const GRAF_K = GRAF.map((x) => x[0]);
-  // v1.19 · no Hoje ficam à vista os gráficos do mês; os que têm tela própria no Futuro abrem pelo botão "Mais" [ícone, o que é]
+  // v1.21 · no Hoje ficam à vista os gráficos do mês; os que têm tela própria no Futuro abrem pelo botão "Mais" [ícone, o que é]
   const GRAF_MAIS = { parcelas: ['cartao', 'o que falta pagar, mês a mês'], plano: ['cal', 'o que já está previsto nos próximos meses'], carteira: ['pizza', 'cada classe contra a meta'], saude: ['coracao', 'reserva, parcelas e poupança'], risco: ['rede', 'quanto cada classe balança'] };
   const MESES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
   // formas de pagamento vêm dos cartões e contas configurados (Cartoes.formas); item 36: sem BTG/Nubank fixos aqui
@@ -20830,7 +20832,7 @@ function mexe(el, n) { if (calmo() || !el || !el.animate) return; el.animate(MEX
     extrato: [['lancamentos', 'Lista', 'extrato'], ['mensal', 'Meses', 'tabela'], ['calor', 'Calor', 'calor'], ['estrat', 'Para onde vai', 'camadas'], ['fluxo', 'Fluxo', 'fluxo'], ['cv', 'Custo de vida', 'casa'], ['acertos', 'Pessoas', 'pessoas']],
     futuro: [['patrimonio', 'Resumo', 'patrimonio'], ['carteira', 'Carteira', 'pizza'], ['aporte', 'Aporte', 'moeda'], ['corr', 'Risco', 'rede'], ['saude', 'Saúde', 'coracao'], ['liberdade', 'Liberdade', 'voo'], ['proj', '12 meses', 'futuro']],
   };
-  // v1.19 · as abas de todo dia ficam à vista; as de análise (olhadas de vez em quando) ficam no botão "Análises", com o nome da que está aberta
+  // v1.21 · as abas de todo dia ficam à vista; as de análise (olhadas de vez em quando) ficam no botão "Análises", com o nome da que está aberta
   const ANALISES = {
     extrato: { calor: 'em que dias o dinheiro sai', estrat: 'grupos, itens, essencial e escolha', fluxo: 'de onde veio e para onde foi', cv: 'mínimo, básico e o de hoje' },
     futuro: { corr: 'risco e diversificação', saude: 'reserva, parcelas e carteira', liberdade: 'quanto falta para viver de renda', proj: 'a sobra mês a mês' },
@@ -21341,7 +21343,7 @@ function mexe(el, n) { if (calmo() || !el || !el.animate) return; el.animate(MEX
     const lnAv = (ir, sel, txt, ruim) => `<button class="av-l${ruim ? ' ruim' : ''}" data-ir="${ir}"><span class="av-n">${sel}</span><span class="av-t">${txt}</span>${ICN.seta}</button>`;
     const faixaLim = limA.length ? lnAv('estrat', '!', `${limA.slice(0, 2).map((x) => `${esc(x.grupo)} <b>${x.nivel === 2 ? 'passou do limite' : pct(x.pct) + ' do limite'}</b>`).join(' · ')}${limA.length > 2 ? ' e mais ' + (limA.length - 2) : ''}`, limA.some((x) => x.nivel === 2)) : '';
     const faixaPend = pAlerta.length ? lnAv('inicio', pAlerta.length, esc(pAlerta[0].txt) + (pAlerta.length > 1 ? ' e mais ' + (pAlerta.length - 1) : '')) : '';
-    // v1.19 · virada, pendências e limite de grupo eram três faixas de três jeitos: agora são linhas de um cartão só, embaixo do número do dia
+    // v1.21 · virada, pendências e limite de grupo eram três faixas de três jeitos: agora são linhas de um cartão só, embaixo do número do dia
     const vb = TelaVirada.resumoBanner(ctxVirada()), faixaVir = vb ? lnAv('virada', ICN.virada, vb.replace(/<small>[\s\S]*?<\/small>/g, '').replace(/<[^>]+>/g, '').trim()) : '';
     const avisosH = faixaVir + faixaPend + faixaLim ? `<div class="avs">${faixaVir + faixaPend + faixaLim}</div>` : '';
     const cel = ehCel(); E.celAnt = cel;
@@ -21388,7 +21390,7 @@ function mexe(el, n) { if (calmo() || !el || !el.animate) return; el.animate(MEX
         if (desv !== 0) pil = `<span class="pil ${desv > 0 ? 'ruim' : 'bom'}"><b>${desv > 0 ? '+' : '−'}${brl(Math.abs(desv)).replace('−', '')}</b>${desv > 0 ? 'acima' : 'abaixo'} ${rt.tipoLinhaVer === 'S' ? 'da Sustentável' : 'da linha da fase'}${rt.corrente ? ' no fim do mês' : ''}</span>`;
       }
       gr += `<div class="painel"><div class="cab"><div><h2>Ritmo ${info('Consumo do dia a dia somado ao longo do mês. A linha tracejada é a linha da fase: uma reta de 0 até Sustentável − Sobra e, passou dela, uma reta de 0 até a Sustentável, a mesma linha do Por dia. Ela não recomeça do teu gasto na troca de fase e não passa da Sustentável. Passou de Sustentável − Sobra, a reta até ela continua bem apagada, só como referência. A Meta, que inclui a sobra dos meses anteriores, só aparece (reta fina) quando o gasto passa da Sustentável, na fase 3; os pontinhos são a projeção até o fim do mês e o colchete, a faixa de 80%. ' + (rt.corrente ? 'Toque no ponto de hoje para ampliar os dias em volta.' : ''))}</h2><div class="sub">${rt.corrente ? 'dia ' + diaFim + ' de ' + rt.dias : 'mês fechado'}${rt.marcos.length > 1 ? ' · fase ' + (rt.faseFim + 1) + ' de ' + rt.marcos.length : ''}</div></div>${pil}${rt.corrente ? `<button class="rt-prev" data-ir="prev" title="Como a previsão do fim do mês foi mudando">${ICN.lupa}Previsão</button>` : ''}</div>
-        <div class="legenda" id="legRitmo"></div><div id="grafRitmo"></div>${rt.corrente ? Gaveta.html('hj-rastro', 'Como a previsão mudou', 'rodar o mês', '<div class="rt-rastro" id="rtRastro"></div>', { dentro: true, cls: 'rt-gv' }) : ''}
+        <div class="legenda" id="legRitmo"></div><div id="grafRitmo"></div>${rt.corrente ? Gaveta.html('hj_rastro', 'Como a previsão mudou', 'rodar o mês', '<div class="rt-rastro" id="rtRastro"></div>', { dentro: true, cls: 'rt-gv' }) : ''}
 </div>`;
     } else if (lp) gr += painelCascata(lp, nomeM);
     gr += '</div>';
@@ -21510,7 +21512,7 @@ function mexe(el, n) { if (calmo() || !el || !el.animate) return; el.animate(MEX
         <div class="orc-leg">${CORES.map(([k, t, c]) => `<span><i class="seg-${k}"${c ? ` style="background:${c}"` : ''}></i>${t}</span>`).join('')}<span><i class="leg-renda"></i>Renda</span></div></div>
         <div class="orc-lin">${linhas}${sel.prev > 0.5 ? `<div class="ol ol-prev"><div class="ol-t"><span>Consumo previsto ${info('O consumo do dia a dia que o modelo da Projeção ainda espera para o mês, além do que já está lançado. Fica fora do Gasto e das linhas acima até virar gasto de verdade.')}</span><span><b>+${brl(sel.prev)}</b></span></div></div>` : ''}${o.pendente ? `<div class="ol"><div class="ol-t"><span>Sem Precisava?</span><span><b>${brl(o.pendente)}</b></span></div></div>` : ''}
         <div class="ol-rod"><span>Gasto ${brl(o.total)}${o.totalPlano ? ' de ' + brl(o.totalPlano) : ''}</span><span>Renda ${brl(o.rendaPainel)}</span></div></div></div>
-      ${C ? Gaveta.html('hj-orc', 'Rigidez e dias à frente', [C.rig, C.dias].filter(Boolean).map((c) => esc(String(c.val).trim() + (/^\d+$/.test(String(c.val).trim()) ? ' ' + (c.un || '') : ''))).join(' · '), `<div class="orc-stats">${stat(C.gasto, T.dicas.gasto) + stat(C.rig, T.dicas.rig) + stat(C.dias, T.dicas.dias)}</div>`, { dentro: true }) : ''}</section>`;
+      ${C ? Gaveta.html('hj_orc', 'Rigidez e dias à frente', [C.rig, C.dias].filter(Boolean).map((c) => esc(String(c.val).trim() + (/^\d+$/.test(String(c.val).trim()) ? ' ' + (c.un || '') : ''))).join(' · '), `<div class="orc-stats">${stat(C.gasto, T.dicas.gasto) + stat(C.rig, T.dicas.rig) + stat(C.dias, T.dicas.dias)}</div>`, { dentro: true }) : ''}</section>`;
   }
 
   // ---------- balões: dica (i) e seletor de mês ----------
@@ -21944,7 +21946,7 @@ function mexe(el, n) { if (calmo() || !el || !el.animate) return; el.animate(MEX
     h += cicloCartao(S, card);
     h += `<div class="ct-conf" style="margin-top:8px"><label class="det">App do ${esc(card)}${info('Digite o valor que o app do ' + card + ' mostra (crédito vai com sinal de menos). A conferência sai enquanto você digita e fica gravada em Conferências.')} <input class="campo" id="ctApp" inputmode="decimal" placeholder="crédito com −" value="${esc(E.ct.app[card] || '')}"></label></div><div class="ct-res" id="ctAppRes"></div>`;
     const vendo = [op.tudo ? 'tudo' : 'por competência', op.ocultar ? 'sem as pagas' : '', op.futuras ? 'com próximos meses' : ''].filter(Boolean).join(' · ');
-    h += Gaveta.html('ct-vendo', 'O que aparece na lista', vendo, `<div class="ct-barra"><span class="duplo"><button class="${!op.tudo ? 'ativo' : ''}" data-ctop="comp">Competência</button><button class="${op.tudo ? 'ativo' : ''}" data-ctop="tudo">Tudo</button></span>
+    h += Gaveta.html('ct_vendo', 'O que aparece na lista', vendo, `<div class="ct-barra"><span class="duplo"><button class="${!op.tudo ? 'ativo' : ''}" data-ctop="comp">Competência</button><button class="${op.tudo ? 'ativo' : ''}" data-ctop="tudo">Tudo</button></span>
       <button class="pilula${op.ocultar ? ' ativo' : ''}" data-ctop="ocultar">Ocultar pagas</button>
       <button class="pilula${op.futuras ? ' ativo' : ''}" data-ctop="futuras">Próximos meses</button></div>@@AV@@`, { dentro: true });
     const avisos = [];
@@ -22352,8 +22354,8 @@ function mexe(el, n) { if (calmo() || !el || !el.animate) return; el.animate(MEX
     let h = '<div class="config">';
     // v0.62 · backup e nuvem primeiro; a planilha antiga (importar/exportar) num bloco fechado; diagnóstico continua à mão
     const temDados = !!(E.dados && E.dados.gastos.length), ab = (k, padrao) => ((E.cfgAberto || {})[k] ?? padrao) ? ' open' : '';
-    // v1.19 · cada assunto numa gaveta com o estado à direita; só abre sozinha a que está pedindo algo (sem dados, sem login)
-    h += Gaveta.html('cf-dados', 'Dados e backup', temDados ? E.dados.gastos.length + ' gastos' : 'nenhum dado', `${temDados ? `<p>${E.dados.gastos.length} gastos e ${E.dados.renda.length} rendas${E.dados.importadoEm ? ' · importado em ' + dataBR(E.dados.importadoEm.slice(0, 10)) : ''}.</p>` : '<p>Nenhum dado ainda. Traga os dados pela nuvem (abaixo) ou pela planilha antiga.</p>'}
+    // v1.21 · cada assunto numa gaveta com o estado à direita; só abre sozinha a que está pedindo algo (sem dados, sem login)
+    h += Gaveta.html('cf_dados', 'Dados e backup', temDados ? E.dados.gastos.length + ' gastos' : 'nenhum dado', `${temDados ? `<p>${E.dados.gastos.length} gastos e ${E.dados.renda.length} rendas${E.dados.importadoEm ? ' · importado em ' + dataBR(E.dados.importadoEm.slice(0, 10)) : ''}.</p>` : '<p>Nenhum dado ainda. Traga os dados pela nuvem (abaixo) ou pela planilha antiga.</p>'}
       <div class="seg"><button class="btn pri" id="btBackup">Baixar backup (.json)</button><button class="btn" id="btRestaurar">Restaurar backup</button><button class="btn" id="btDiag" data-tip="Arquivo com o que explica o saldo das caixinhas (sem números de cartão ou conta), para mandar ao Claude">Gerar diagnóstico</button></div>
       <p class="det" id="impStatus" style="font-weight:600">${esc(E.impStatus || '')}</p>
       ${(() => { const L = backupsLista(); return L.length ? `<p>Cópias automáticas neste aparelho (1 por dia, e uma antes de trocar uma versão dos dados por outra): <select class="campo" id="selBkp" aria-label="Cópia automática para voltar">${L.map((b, i) => `<option value="${i}">${dataBR(b.dia)}${b.hora ? ' ' + esc(b.hora) : ''} · ${b.n} gastos${b.motivo ? ' · ' + esc(b.motivo) : ''}</option>`).join('')}</select> <button class="btn" id="btVoltarBkp">Voltar para esta cópia</button></p>` : ''; })()}`, { aberta: !temDados || !!E.impStatus });
@@ -22370,10 +22372,10 @@ function mexe(el, n) { if (calmo() || !el || !el.animate) return; el.animate(MEX
       const kb = (() => { try { return Math.round(JSON.stringify(E.dados).length / 1024); } catch (e) { return 0; } })();
       h += `<p>Conectado como <b>${esc(E.usuario.email)}</b> · ${esc(E.statusSync)} · tamanho dos dados ${kb} KB${canalOk ? ' · tempo real ligado' : ''}</p><div class="seg"><button class="btn" id="btSincronizar">Sincronizar agora</button><button class="btn" id="btSair">Sair</button></div>`;
     }
-    h = antesNv + Gaveta.html('cf-nuvem', 'Nuvem', !c ? 'desligada' : !E.usuario ? 'falta entrar' : 'ligada', h, { aberta: c ? !E.usuario : !temDados });
+    h = antesNv + Gaveta.html('cf_nuvem', 'Nuvem', !c ? 'desligada' : !E.usuario ? 'falta entrar' : 'ligada', h, { aberta: c ? !E.usuario : !temDados });
     const tm = temaAtual(), nomesT = Object.keys((E.dados && E.dados.temas) || {});
     // v0.62 · o tema mostra só o atual; os outros abrem em "Trocar tema"
-    if (nomesT.length) h += Gaveta.html('cf-tema', 'Tema', esc(tm.nome) + ' · ' + Temas.estiloDe(tm.nome, tm.t || {}), `<div class="tm2-atual">${temaCartao(tm.nome, tm.nome)}</div>
+    if (nomesT.length) h += Gaveta.html('cf_tema', 'Tema', esc(tm.nome) + ' · ' + Temas.estiloDe(tm.nome, tm.t || {}), `<div class="tm2-atual">${temaCartao(tm.nome, tm.nome)}</div>
       <details class="cfg-blk" data-cfgab="temas"${ab('temas', false)}><summary>Trocar tema · ${nomesT.length} temas</summary>${Temas.porGrupo(E.dados.temas).map((gr) => `<div class="tm2-gr"><div class="tm2-gt"><b>${gr.tit}</b><span>${gr.nomes.length}</span><i></i></div><div class="tm2-grade">${gr.nomes.map((n) => temaCartao(n, tm.nome)).join('')}</div></div>`).join('')}</details>
       <details class="cfg-blk" data-cfgab="cores"${ab('cores', false)}><summary>Editar cores de "${esc(tm.nome)}"</summary><div class="lado" style="flex-wrap:wrap">${Object.keys(PAPEIS).map((p) => `<label style="min-width:130px">${p.replace('_', ' ')}<input type="color" data-tema="${p}" value="${/^#[0-9a-f]{6}$/i.test((tm.t || {})[p] || '') ? tm.t[p] : '#888888'}"></label>`).join('')}</div>
       <label>Modo <select data-tema="modo"><option value="claro"${(tm.t || {}).modo !== 'escuro' ? ' selected' : ''}>claro</option><option value="escuro"${(tm.t || {}).modo === 'escuro' ? ' selected' : ''}>escuro</option><option value="pastel"${(tm.t || {}).modo === 'pastel' ? ' selected' : ''}>pastel</option></select></label>
@@ -22381,12 +22383,12 @@ function mexe(el, n) { if (calmo() || !el || !el.animate) return; el.animate(MEX
       <div class="seg"><button class="btn" data-temaacao="copiar">Copiar como tema novo</button>${nomesT.length > 1 ? '<button class="btn" data-temaacao="apagar">Apagar este tema</button>' : ''}</div></details>`, { cls: 'tm2' });
     const mr = E.dados && E.dados.modeloRitmo;
     h += Bloqueio.cartao(ctxVirada());
-    h += Gaveta.html('cf-log', 'Log do app', 'o que o app fez sozinho', TelaInicio.logHtml(ctxVirada()));
-    h += Gaveta.html('cf-plan', 'Planilha antiga', 'importar e exportar', `
+    h += Gaveta.html('cf_log', 'Log do app', 'o que o app fez sozinho', TelaInicio.logHtml(ctxVirada()));
+    h += Gaveta.html('cf_plan', 'Planilha antiga', 'importar e exportar', `
       <div class="seg"><button class="btn" id="btImportar">Importar Gastos.xlsm</button><button class="btn" id="btExportarCsv" data-tip="CSV de cada aba, num .zip, para gravar de volta no Gastos.xlsm">Exportar para a planilha</button></div>
       <p>Importar substitui todos os dados do app pelos da planilha.</p>
       <p class="det">Leitor do Excel: ${window.XLSX ? 'carregado' : '<b class="ruim">não carregou</b>'}. A lógica do app foi conferida contra o Gastos.xlsm de 07/12/2026 (tools/validar.js), com 0 diferenças.</p>`, { aberta: !temDados });
-    h += Gaveta.html('cf-sobre', 'Sobre o app', esc(String(window.VERSAO_APP || '').split(' · ')[0]), `
+    h += Gaveta.html('cf_sobre', 'Sobre o app', esc(String(window.VERSAO_APP || '').split(' · ')[0]), `
       <p class="det">Versão do app: ${esc(window.VERSAO_APP || '?')} · <button class="btn" data-atualizarapp="1">Atualizar o app</button> ${E.versaoMsg ? esc(E.versaoMsg) : ''}</p>
       <p>Modelo do Ritmo: ${mr ? 'calibrado em ' + dataBR(mr.calibradoEm) + ' (base ' + esc(mr.baseDe ? mesCurto(String(mr.baseDe)) : '') + ' a ' + esc(mr.baseAte ? mesCurto(String(mr.baseAte)) : '') + '). Recalibra sozinho quando entra mês novo.' : 'sem calibração (importe o xlsm).'}</p>
       <p>Cotações automáticas: função "cotacoes" do Supabase (README, seção 3).</p>`, { aberta: !!E.versaoMsg });
@@ -22663,9 +22665,9 @@ function mexe(el, n) { if (calmo() || !el || !el.animate) return; el.animate(MEX
     const porDia = {}; linhas.forEach((x) => { if (x.dia <= 31) (porDia[x.dia] = porDia[x.dia] || []).push(x); });
     // composição do ano por assinatura (as 7 maiores + outras)
     const top = ativas.slice().sort((a, b) => b.ano - a.ano), maiores = top.slice(0, 7), resto = top.slice(7).reduce((a, x) => a + x.ano, 0);
-    // v1.19 · o ano muda pouco: o total, o peso e os dias de cobrança ficam guardados embaixo da lista
+    // v1.21 · o ano muda pouco: o total, o peso e os dias de cobrança ficam guardados embaixo da lista
     const chips = `<div class="as-chips"><span><b>${brl2(V.totalAno)}</b> por ano</span>${pctSal !== null ? `<span><b>${pctSal}%</b> da renda</span><span><b>${diasSal}</b> dias de salário</span>` : ''}<span><b>${V.nAtivas}</b> ativas</span></div>`;
-    const peso = Gaveta.html('as-ano', 'Peso no ano', brl(V.totalAno) + (pctSal !== null ? ' · ' + pctSal + '% da renda' : ''), chips + `<div class="as-comp">${maiores.map((x, i) => `<i style="flex:${x.ano};background:${x.vi.cor};animation-delay:${i * 60}ms" data-tip="${esc(x.nome)}: ${brl2(x.ano)}/ano · ${Math.round(x.ano / somaAno * 100)}%"></i>`).join('')}${resto > 0 ? `<i style="flex:${resto};background:var(--naousado, #999);animation-delay:420ms" data-tip="Outras: ${brl2(resto)}/ano"></i>` : ''}</div>
+    const peso = Gaveta.html('as_ano', 'Peso no ano', brl(V.totalAno) + (pctSal !== null ? ' · ' + pctSal + '% da renda' : ''), chips + `<div class="as-comp">${maiores.map((x, i) => `<i style="flex:${x.ano};background:${x.vi.cor};animation-delay:${i * 60}ms" data-tip="${esc(x.nome)}: ${brl2(x.ano)}/ano · ${Math.round(x.ano / somaAno * 100)}%"></i>`).join('')}${resto > 0 ? `<i style="flex:${resto};background:var(--naousado, #999);animation-delay:420ms" data-tip="Outras: ${brl2(resto)}/ano"></i>` : ''}</div>
       <div class="as-dias" aria-label="Dias de cobrança">${Array.from({ length: dias }, (_, i) => { const d = i + 1, L = porDia[d] || [], tot = L.reduce((a, x) => a + x.valor, 0); return `<span class="${L.length ? 'tem' : ''}${d <= diaHoje && L.length ? ' feito' : ''}${d === diaHoje ? ' hoje' : ''}"${L.length ? ` data-tip="Dia ${d}: ${esc(L.map((x) => x.nome).join(', '))} · ${brl2(tot)}"` : ''}><em>${d}</em>${L.length ? `<b style="height:${Math.min(100, 28 + L.length * 22)}%;background:${L[0].vi.cor}"></b>` : ''}</span>`; }).join('')}</div>`, { cls: 'as-gv' });
     let h = `<div class="as"><section class="as-hero"><div class="as-topo"><div><span class="rot">Assinaturas em ${esc(nomeMes(mes))}</span><b class="as-n">${brl2(V.total)}</b></div>
       <div class="as-mes"><button data-assmes="-1" aria-label="mês anterior">‹</button><button data-assmes="0" data-tip="voltar ao mês atual">${esc(mesCurto(mes))}</button><button data-assmes="1" aria-label="próximo mês">›</button></div></div>
@@ -22678,7 +22680,7 @@ function mexe(el, n) { if (calmo() || !el || !el.animate) return; el.animate(MEX
           <span class="as-bar"><i style="width:${x.ativa ? Math.max(3, x.ano / (top[0] ? top[0].ano : 1) * 100) : 0}%"></i></span><span class="as-st ${cobrada ? 'ok' : sem ? 'sem' : ''}">${x.ativa ? (cobrada ? '✓ cobrada' : sem ? 'sem cobrança' : 'a cobrar') : 'desativada'}</span>
           <span class="as-bk"><b>${esc(x.nome)}</b><span class="as-l"><span>Por ano</span><b>${brl2(x.ano)}</b></span><span class="as-l"><span>Parte das assinaturas</span><b>${Math.round(x.ano / somaAno * 100)}%</b></span><span class="as-l"><span>Em ${esc(mesCurto(mes))}</span><b>${esc(x.quando)}</b></span>${cic ? `<span class="as-cic"><span class="as-trk"><i style="width:${(cic.q * 100).toFixed(1)}%"></i><u style="left:${(cic.q * 100).toFixed(1)}%"></u></span><small class="${cic.falta <= 3 ? 'aviso' : ''}">${cic.falta === 0 ? 'cobra hoje' : 'cobra em ' + cic.falta + (cic.falta > 1 ? ' dias' : ' dia')} · ${cic.data}</small></span>` : ''}<span class="as-bt"><button class="btn peq" data-ass="${x.idx}">Editar</button><small>toque para voltar</small></span></span></div>`; }).join('')}</div>`;
     h += peso;
-    if (inat.length) h += Gaveta.html('as-inat', 'Desativadas', String(inat.length), `<div class="as-grade">${inat.map((x) => `<button class="as-c off" data-ass="${x.idx}"><span class="as-nm"><b>${esc(x.nome)}</b><small>${esc(x.frequencia)} · dia ${x.dia}</small></span><span class="as-v">${brl2(x.valor || 0)}</span></button>`).join('')}</div>`);
+    if (inat.length) h += Gaveta.html('as_inat', 'Desativadas', String(inat.length), `<div class="as-grade">${inat.map((x) => `<button class="as-c off" data-ass="${x.idx}"><span class="as-nm"><b>${esc(x.nome)}</b><small>${esc(x.frequencia)} · dia ${x.dia}</small></span><span class="as-v">${brl2(x.valor || 0)}</span></button>`).join('')}</div>`);
     if (E.assConf) {
       const c = E.assConf, bl = (t, l) => (l.length ? `<b>${t}</b><br>${l.map((x) => '• ' + esc(x)).join('<br>')}<br>` : '');
       h += `<div class="det">${c.dup.length + c.orf.length + c.conf.length + c.cad.length ? bl('Mesmo mês lançado mais de uma vez:', c.dup) + bl('Lançamentos sem assinatura no cadastro (nome diferente?):', c.orf) + bl('Preços de assinatura que não está no cadastro:', c.conf) + bl('Cadastro:', c.cad) + 'Nada foi alterado.' : 'Tudo certo: sem repetidas nem soltas.'}</div>`;
@@ -22809,7 +22811,7 @@ function mexe(el, n) { if (calmo() || !el || !el.animate) return; el.animate(MEX
     const mb = ev.target.closest('#btMenu');
     if (mb) { const ja = document.getElementById('pop'); if (ja && ja.classList.contains('pop-menu')) fecharPop(); else abrirMenu(mb); return; }
     const ma = ev.target.closest('[data-maisabas],[data-maisgraf]');
-    if (ma) {   // v1.19 · "Análises" (Extrato e Futuro) e "Mais" (gráficos do Hoje)
+    if (ma) {   // v1.21 · "Análises" (Extrato e Futuro) e "Mais" (gráficos do Hoje)
       if (document.querySelector('#pop.pop-mais')) { fecharPop(); return; }
       if (ma.dataset.maisabas) { const s = ma.dataset.maisabas, G = ANALISES[s]; abrirMais(ma, ABAS_INT[s].filter((x) => G[x[0]]).map(([t, nome, ic]) => ['data-ir', t, ic, nome, G[t]]), E.aba); }
       else abrirMais(ma, GRAF.filter((x) => GRAF_MAIS[x[0]]).map(([k, t]) => ['data-dir', k, GRAF_MAIS[k][0], t, GRAF_MAIS[k][1]]), E.dir);
@@ -23084,7 +23086,7 @@ function mexe(el, n) { if (calmo() || !el || !el.animate) return; el.animate(MEX
   E.dados = carregarLocal() || dadosVazios();
   lerSyncGuardado();
   // a régua do Ritmo muda a altura da coluna no computador: o gráfico se ajusta ao abrir e fechar
-  Gaveta.iniciar((k) => { if (k === 'hj-rastro' && !ehCel() && E.aba === 'painel') seguro(desenharRitmo, null); });
+  Gaveta.iniciar((k) => { if (k === 'hj_rastro' && !ehCel() && E.aba === 'painel') seguro(desenharRitmo, null); });
   Bloqueio.iniciar({ render, esc, nuvem: () => ({ login: !!E.usuario, pendente: !!E.pendente }), sair: async () => { if (E.supa) await E.supa.auth.signOut(); } });
   { const a = (location.hash.match(/^#\/(\w+)/) || [])[1]; if (a && (TITULOS[a] || a === 'painel' || ANTIGAS[a])) E.aba = ANTIGAS[a] || a; }
   aplicarTema();
