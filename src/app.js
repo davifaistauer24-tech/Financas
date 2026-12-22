@@ -132,6 +132,7 @@
   // tipo 'auto' = mudança automática do recalcular (assinaturas, virada…), que se refaz sozinha em qualquer aparelho.
   function salvarEEnviar(tipo) {
     E.dados.atualizadoEm = new Date().toISOString();
+    Uso.aoGravar(E.dados, tipo !== 'auto');                   // v1.19 · o uso do app vai de carona
     if (!salvarLocal(tipo === 'auto')) return false;
     marcarPendente(tipo);
     agendarEnvio();
@@ -142,6 +143,7 @@
     nMudou++;
     E.dados.atualizadoEm = new Date().toISOString();
     garantirUids(true);                                       // v1.15 · lançado agora: uid sorteado
+    Uso.aoGravar(E.dados, true);
     const ok = salvarLocal();
     if (ok) {
       marcarPendente();
@@ -988,6 +990,7 @@
     // v1.18 · a aba escolhida nunca fica escondida fora da fila (Histórico, Divisão da renda)
     root.querySelectorAll('.ex-vis, .ct-abas').forEach(mostrarAtiva);
     if (!trocou) devolverFoco(root, foco);
+    Uso.naTela(E.aba);   // v1.19 · anota só o nome da tela
     if (travar && !document.documentElement.classList.contains('com-folha')) {
       root.style.minHeight = '';
       if (Math.abs((window.scrollY || 0) - yAntes) >= 1) { const h = document.documentElement, b = h.style.scrollBehavior; h.style.scrollBehavior = 'auto'; window.scrollTo(0, yAntes); h.style.scrollBehavior = b; }
@@ -2080,6 +2083,7 @@
       <div class="seg"><button class="btn" id="btImportar">Importar Gastos.xlsm</button><button class="btn" id="btExportarCsv" data-tip="CSV de cada aba, num .zip, para gravar de volta no Gastos.xlsm">Exportar para a planilha</button></div>
       <p>Importar substitui todos os dados do app pelos da planilha.</p>
       <p class="det">Leitor do Excel: ${window.XLSX ? 'carregado' : '<b class="ruim">não carregou</b>'}. A lógica do app foi conferida contra o Gastos.xlsm de 07/12/2026 (tools/validar.js), com 0 diferenças.</p></details></section>`;
+    h += Uso.cartao(E, esc, TITULOS, ab('uso', false));
     h += `<section class="painel"><h2>Sobre o app</h2>
       <p class="det">Versão do app: ${esc(window.VERSAO_APP || '?')} · <button class="btn" data-atualizarapp="1">Atualizar o app</button> ${E.versaoMsg ? esc(E.versaoMsg) : ''}</p>
       <p>Modelo do Ritmo: ${mr ? 'calibrado em ' + dataBR(mr.calibradoEm) + ' (base ' + esc(mr.baseDe ? mesCurto(String(mr.baseDe)) : '') + ' a ' + esc(mr.baseAte ? mesCurto(String(mr.baseAte)) : '') + '). Recalibra sozinho quando entra mês novo.' : 'sem calibração (importe o xlsm).'}</p>
@@ -2820,6 +2824,7 @@
   lerSyncGuardado();
   Bloqueio.iniciar({ render, esc, nuvem: () => ({ login: !!E.usuario, pendente: !!E.pendente }), sair: async () => { if (E.supa) await E.supa.auth.signOut(); } });
   { const a = (location.hash.match(/^#\/(\w+)/) || [])[1]; if (a && (TITULOS[a] || a === 'painel' || ANTIGAS[a])) E.aba = ANTIGAS[a] || a; }
+  Uso.iniciar({ E, ehCel, mudou, dlg: document.getElementById('dlg') });   // v1.19 · telas e botões usados (src/uso.js)
   aplicarTema();
   recalcular();
   render();
