@@ -2153,8 +2153,9 @@ svg.brilha { animation: brilha 1.2s ease-out; }
 .ap-k { position: absolute; top: 50%; display: grid; place-items: center; width: 34px; height: 34px; margin: -16px 0 0 -16px; border-radius: 50%; background: var(--card); color: var(--acento); box-shadow: 0 2px 8px color-mix(in srgb, var(--txt) 30%, transparent), 0 0 0 3px var(--acento); } .ap-k svg { width: 18px; height: 18px; }
 .ap-l { display: grid; gap: 8px; } .ap-i .ap-tr { height: 9px; margin-top: 4px; }
 .ap-i .ap-a { background: var(--c); } .ap-i .ap-b { background: repeating-linear-gradient(-45deg, var(--c) 0 4px, color-mix(in srgb, var(--c) 45%, transparent) 4px 8px); border-radius: 99px; }
-.ap-m { position: absolute; top: 50%; width: 18px; height: 18px; margin-top: -8px; border-radius: 50%; background: var(--card); box-shadow: 0 0 0 2px var(--c); display: grid; place-items: center; color: var(--card); text-decoration: none; transform: translateX(-50%); } .ap-m svg { width: 12px; height: 12px; }
-.ap-i.ok .ap-m { background: var(--bom); box-shadow: 0 0 0 2px var(--bom); }
+/* v1.11 · a meta é um traço na barra (antes uma bolinha com ✓ que herdava o grid de .ap-m e ficava torta); o estado vai no texto */
+.ap-mk { position: absolute; top: -4px; bottom: -4px; width: 3px; border-radius: 2px; background: var(--txt); box-shadow: 0 0 0 1.5px var(--card); transform: translateX(-50%); text-decoration: none; }
+.ap-i.ok .ap-lt > span:first-child, .ap-i.ok .ap-n { color: var(--bom); font-weight: 700; }
 /* 5 · segurar para comprar */
 .ds-esp { display: flex; justify-content: space-between; gap: 8px; font-size: 12px; color: var(--sub); margin-top: 8px; } .ds-esp b { color: var(--txt); } .ds-esp b.ok { color: var(--bom); }
 .ds-esp-t { height: 5px; border-radius: 4px; background: var(--campo); overflow: hidden; } .ds-esp-t i { display: block; height: 100%; border-radius: 4px; background: var(--c, var(--acento)); }
@@ -2992,7 +2993,7 @@ html, .folha-corpo { overflow-anchor: none; }
 <dialog id="dlg"></dialog>
 <script>
 window.addEventListener('DOMContentLoaded', function () {
-window.VERSAO_APP = 'v1.11-design · 22/12 04:52';
+window.VERSAO_APP = 'v1.11-aporte · 22/12 04:54';
 // Ferramentas comuns dos gráficos do app: curva suave, linha vertical que segue o mouse/dedo com os valores,
 // dica flutuante (data-tip) e animações de entrada. Sem dependência do resto do app.
 (function (root) {
@@ -9834,9 +9835,9 @@ function mexe(el, n) { if (calmo() || !el || !el.animate) return; el.animate(MEX
     const MAXA = J.max, CL = J.cl, inp = document.querySelector('[data-apin="aporte"]');
     const sl = $('.ap-s', el), L = $('.ap-l', el), cap = $('.ap-cap', el), v = $('.ap-v', el);
     const maxPct = Math.max(...CL.map((c) => Math.max(c[1], c[2] / (J.tot || 1)))) * 1.25 || 0.5;
-    L.innerHTML = CL.map(([n, , , c]) => `<div class="ap-i" style="--c:${c}"><div class="ap-lt"><span>${n}</span><span class="ap-n"></span></div><div class="ap-tr"><i class="ap-a"></i><i class="ap-b"></i><u class="ap-m">${root.IconesSvg ? root.IconesSvg.svg('ok', 'ic', 2.2) : ''}</u></div></div>`).join('');
+    L.innerHTML = CL.map(([n, , , c]) => `<div class="ap-i" style="--c:${c}"><div class="ap-lt"><span>${n}</span><span class="ap-n"></span></div><div class="ap-tr"><i class="ap-a"></i><i class="ap-b"></i><u class="ap-mk" aria-hidden="true"></u></div></div>`).join('');
     const it = $$('.ap-i', L), ok = CL.map(() => false), odo = M().Odo(v);
-    const mk = it.map((e) => new (M().Mola)(1, { k: 300, c: 12, eps: 0.002, on: (s) => { $('.ap-m', e).style.transform = `translateX(-50%) scale(${s})`; } }));
+    const mk = it.map((e) => new (M().Mola)(1, { k: 300, c: 12, eps: 0.002, on: (s) => { $('.ap-mk', e).style.transform = `translateX(-50%) scaleY(${s})`; } }));
     // mesma conta do Aporte.calcular por classe: enche o que falta para a meta; se sobrar, divide pela meta
     // v1.03 · com a tela do Aporte carregada, a prévia usa o próprio Aporte.calcular (rendimento parado, custo e mínimo da remessa);
     // a conta simples abaixo fica só de reserva. 'ex' guarda o que vai para o exterior para a legenda.
@@ -9857,7 +9858,7 @@ function mexe(el, n) { if (calmo() || !el || !el.animate) return; el.animate(MEX
       const linhas = [];
       if (ex.extEnviar > 0.005) linhas.push(`Exterior: enviar <b>${brl2(ex.extEnviar)}</b> (chegam ${brl2(ex.extValor)}; ${(ex.custoRem * 100).toFixed(1).replace('.', ',')}% de custo da remessa)`);
       else if (ex.semRemessa) linhas.push(`Exterior: sem remessa, porque ficaria abaixo do mínimo de ${brl(ex.minRem)}. Tudo vai para o Brasil.`);
-      if (ex.rendBR > 0.005) linhas.push(`Conta também ${brl2(ex.rendBR)} de rendimento parado na corretora (Ajustes).`);
+      if (ex.rendBR > 0.005) linhas.push(`Conta também ${brl2(ex.rendBR)} parados na corretora (passo 1).`);
       return linhas.map((x) => '<br>' + x).join('');
     };
     const pc = (x) => (x * 100).toFixed(1).replace('.', ',') + '%';
@@ -9867,9 +9868,9 @@ function mexe(el, n) { if (calmo() || !el || !el.animate) return; el.animate(MEX
       calc(a).forEach((x, i) => {
         const e = it[i], base = Math.min(x.ant, x.novo);
         $('.ap-a', e).style.width = base / maxPct * 100 + '%'; $('.ap-b', e).style.left = base / maxPct * 100 + '%'; $('.ap-b', e).style.width = Math.max(0, x.novo - base) / maxPct * 100 + '%';
-        $('.ap-m', e).style.left = x.meta / maxPct * 100 + '%';
-        $('.ap-n', e).textContent = (x.add >= 1 ? '+' + brl(x.add) + ' · ' : '') + pc(x.novo) + ' (meta ' + pc(x.meta) + ')';
-        const chegou = x.novo >= x.meta - 0.002;
+        $('.ap-mk', e).style.left = x.meta / maxPct * 100 + '%';
+        const chegou = x.novo >= x.meta - 0.002;   // v1.11 · o estado vem escrito: ✓ na meta, ou quanto falta (o traço na barra é a meta)
+        $('.ap-n', e).textContent = (chegou ? '✓ ' : '') + (x.add >= 1 ? '+' + brl(x.add) + ' · ' : '') + pc(x.novo) + (chegou ? ' · na meta (' + pc(x.meta) + ')' : ' · meta ' + pc(x.meta));
         if (chegou && !ok[i] && gesto) { M().buzz(9); mk[i].por(0.4).para(1, 14); }
         e.classList.toggle('ok', chegou); ok[i] = chegou;
       });
