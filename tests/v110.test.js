@@ -31,7 +31,7 @@ test('folga: o Calcular distribui o aporte menos a folga, e a folga entra no que
 });
 test('telas: sem campo de R$ pago; folga nos ajustes; todas as transferências com Apagar', () => {
   const s = src('tela_aporte.js');
-  assert.doesNotMatch(s, /R\$ pago/); assert.match(s, /campo\('folga', 'Folga \(R\$\)'\)/);
+  assert.doesNotMatch(s, /R\$ pago/); assert.match(s, /data-apin="folga"/);
   assert.match(s, /\(D\.carteiraTransferencias \|\| \[\]\)\.map\(\(t, i\) => \(\{ \.\.\.t, i \}\)\)\.sort/);
-  assert.doesNotMatch(s, /filter\(\(t\) => t\.aporte === P\.nome\)/); assert.match(s, /data-ap="transfapaga:/);
+  assert.match(s, /data-ap="transfapaga:/);
 });

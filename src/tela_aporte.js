@@ -43,51 +43,73 @@
     const cor = {}; try { root.Carteira.calcular(D).classes.forEach((c, i) => { cor[c.classe] = Pal_().cor(i); }); } catch (e) { /* sem cores */ }
     if (st.msg) h += `<div class="apo-msg">${esc(st.msg)}</div>`;
     const campo = (k, t, ic) => `<label class="apo-f"><span>${t}</span><input inputmode="decimal" data-apin="${k}" value="${esc(f[k])}"></label>`;
-    h += `<section class="apo-hero"><div class="apo-q"><label class="apo-f grande"><span>Quanto vou aportar (R$)</span><input inputmode="decimal" data-apin="aporte" value="${esc(f.aporte)}" placeholder="0,00"></label>
-      <button class="btn pri" data-ap="calc">${P ? 'Recalcular' : 'Calcular'}</button>${P ? '<button class="btn" data-ap="limpar">Descartar</button>' : ''}</div>
-      ${pl ? `<small class="det">Planejado para ${esc(C.mesCurto(E.hoje.slice(0, 7)))}: ${rs(pl)} (aba Renda)</small>` : ''}</section>`;
-    // v0.79 · prévia por classe: arrastar a moeda escolhe o aporte e cada classe enche o que falta para a meta; o valor vai para o campo de cima
+    // v1.11 · o mês em 4 passos, de cima para baixo: atualizar a carteira, calcular, transferir e comprar
+    const ok = (b) => `<span class="apo-st${b ? ' ok' : ''}">${b ? '✓ feito' : 'a fazer'}</span>`;
+    const passo = (n, t, estado, corpo, off) => `<section class="apo-passo${off ? ' off' : ''}"><div class="apo-pn"><b class="apo-num">${n}</b><b class="apo-pt1">${t}</b>${estado || ''}</div>${corpo}</section>`;
+    const cq = D.carteira.cotEm, quando = cq ? new Date(cq).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : '';
+    // 1 · carteira: as cotações atualizam sozinhas e a qualquer hora; o que está parado nas corretoras você digita a cada aporte
+    h += passo(1, 'Atualizar a carteira', P ? ok(true) : '', `<div class="apo-ac"><span class="det apo-cq">${quando ? 'Cotações de ' + esc(quando) : 'Cotações ainda não buscadas'}</span><button class="btn" data-cot="1">Atualizar cotações</button></div>
+      <div class="apo-g">${campo('rendBR', 'Parado na corretora (R$)')}${campo('rendUS', 'Parado lá fora (US$)')}</div>
+      <small class="det">Confira nas corretoras a cada aporte o que ficou sem investir e digite aqui. O Calcular usa esse dinheiro antes do que sai da conta.</small>`);
+    // 2 · calcular
+    h += passo(2, 'Calcular', P ? ok(true) : '', `<div class="apo-q"><label class="apo-f grande"><span>Quanto vou investir (R$)</span><input inputmode="decimal" data-apin="aporte" value="${esc(f.aporte)}" placeholder="0,00"></label>
+      <label class="apo-f apo-fol"><span>Folga (R$)</span><input inputmode="decimal" data-apin="folga" value="${esc(f.folga)}"></label></div>
+      <div class="apo-ac"><button class="btn pri" data-ap="calc">${P ? 'Recalcular' : 'Calcular'}</button>${P ? '<button class="btn" data-ap="limpar">Descartar</button>' : ''}</div>
+      <small class="det">${pl ? `Planejado para ${esc(C.mesCurto(E.hoje.slice(0, 7)))}: ${rs(pl)} (aba Renda). ` : ''}A folga fica sem comprar no Brasil e lá fora, para a compra não passar do que você transferiu se a cotação subir. O BTC não leva folga.</small>`);
+    // v0.79 · prévia por classe (recolhida): arrastar a moeda escolhe o aporte e cada classe enche o que falta para a meta
     try {
       const K = root.Carteira.calcular(D), cl = K.classes.filter((c) => c.meta > 0), ap0 = ler(f.aporte) || pl || 0;
-      if (cl.length && K.totalAtivos > 0) {
+      if (!P && cl.length && K.totalAtivos > 0) {
         const mx = Math.max(2000, Math.ceil(Math.max(ap0 * 2, 3000) / 1000) * 1000);
         const j = { tot: K.totalAtivos, max: mx, ap: ap0, cl: cl.map((c) => [c.classe, c.meta, c.atual, cor[c.classe] || 'var(--acento)']) };
-        h += `<section class="apo-prev" data-mi="ap" data-j="${esc(JSON.stringify(j))}"><div class="ap-lt"><b>Como o aporte encaixa nas metas</b><b class="ap-v"></b></div>
+        h += `<details class="apo-sec apo-pvd"><summary>Como o aporte encaixa nas metas</summary><section class="apo-prev" data-mi="ap" data-j="${esc(JSON.stringify(j))}"><div class="ap-lt"><b>Por classe</b><b class="ap-v"></b></div>
           <div class="ap-s" tabindex="0" role="slider" aria-valuemin="0" aria-valuemax="${mx}" aria-label="Valor do aporte: arraste a moeda"><div class="ap-tr"><i class="ap-p"></i></div><b class="ap-k" aria-hidden="true">${root.IconesSvg ? root.IconesSvg.svg('invest', 'ic', 2) : ''}</b></div>
-          <div class="ap-l"></div><small class="ap-cap det"></small><small class="det">Mesma conta do Calcular, com os ajustes (rendimento parado, custo e mínimo da remessa). Quanto comprar de cada ativo sai no Calcular.</small></section>`;
+          <div class="ap-l"></div><small class="ap-cap det"></small><small class="det">Mesma conta do Calcular. Quanto comprar de cada ativo sai no Calcular.</small></section></details>`;
       }
     } catch (e) { /* sem prévia */ }
-    if (P) {
+    // 3 · transferir: o total do aporte repartido pelas corretoras
+    const T = P ? Ap().transferirPorCorretora(D) : null;
+    if (!T) h += passo(3, 'Transferir', '', '<small class="det">Depois do Calcular, aparece quanto mandar para cada corretora.</small>', true);
+    else {
+      const lin = (rot, x, extra) => x.precisa < 0.5 && x.feito < 0.5 ? '' : `<div class="apo-trl${x.falta < 0.5 ? ' ok' : ''}"><span>${rot}</span><b>${x.falta < 0.5 ? '✓ ' + rs(x.feito) : rs(x.falta)}</b>${extra || ''}</div>`;
+      const TRp = (D.carteiraTransferencias || []).map((t, i) => ({ ...t, i })).filter((t) => t.aporte === P.nome);
+      const falta = T.br.falta + T.cripto.falta + T.exterior.falta, cor0 = st.tr.cor || (T.br.falta < 0.5 && T.cripto.falta > 0.5 ? 'cripto' : 'br');
+      const sug = cor0 === 'cripto' ? T.cripto.falta : T.br.falta;
+      h += passo(3, 'Transferir', ok(falta < 0.5), `<div class="apo-pt"><b>Total do aporte</b><span>${rs(T.total)}</span></div>
+        ${lin('Brasil (ações e FIIs)', T.br)}${lin('Cripto (BTC)', T.cripto)}${lin('Exterior (remessa)', T.exterior, T.exterior.falta >= 0.5 ? '<button class="btn" data-acao="remessas">Registrar</button>' : '')}
+        ${T.br.falta + T.cripto.falta >= 0.5 ? `<div class="apo-ac"><select data-apin="tr.cor" aria-label="Corretora"><option value="br"${cor0 === 'br' ? ' selected' : ''}>Brasil</option><option value="cripto"${cor0 === 'cripto' ? ' selected' : ''}>Cripto</option></select><input inputmode="decimal" data-apin="tr.valor" placeholder="${sug > 0 ? nf.format(sug) : '0,00'}" value="${esc(st.tr.valor)}" aria-label="Valor transferido"><input type="date" data-apin="tr.data" value="${esc(st.tr.data || E.hoje)}" aria-label="Data"><button class="btn pri" data-ap="transf">Transferi</button></div>` : ''}
+        ${TRp.map((t) => `<div class="apo-tr"><span>${esc(dm(t.data))} · ${t.corretora === 'cripto' ? 'Cripto' : 'Brasil'} · ${rs(+t.valor || 0)}</span><button class="btn" data-ap="transfapaga:${t.i}">Apagar</button></div>`).join('')}
+        <small class="det">O que você transfere é o que sai do Na conta.${T.br.precisa > 0.5 && P.rendBR > 0.5 ? ` No Brasil já desconta os ${rs(P.rendBR)} parados lá.` : ''}</small>`);
+    }
+    // 4 · comprar: só a quantidade
+    if (!P) h += passo(4, 'Comprar', '', '<small class="det">Depois do Calcular, aparece o que comprar de cada ativo.</small>', true);
+    else {
       const feitos = P.linhas.filter((l) => l.feito).length, tot = P.linhas.length, pc = tot ? feitos / tot * 100 : 0;
-      h += `<section class="apo-prog"><div class="apo-pt"><b>${esc(P.nome)}</b><span class="${feitos === tot ? 'ok' : ''}">${feitos}/${tot} feitos</span></div><div class="apo-bar"><i style="width:${pc.toFixed(0)}%"></i></div>
-        <div class="apo-chips">${P.sobra > 0.5 ? `<span>sobra ${rs(P.sobra)}</span>` : ''}${P.extEnviar > 0.5 ? `<span class="ext">${root.IconesSvg ? root.IconesSvg.svg('globo', 'ic ic-in') : ''} enviar ${rs(P.extEnviar)}</span>` : ''}</div></section>`;
-      if (P.semRemessa) h += P.extValor > 0.5 && P.rendUS > 0
+      let corpo = `<div class="apo-pt"><b>${feitos === tot ? 'Aporte concluído' : 'Digite a quantidade comprada e confirme'}</b><span class="${feitos === tot ? 'ok' : ''}">${feitos}/${tot}</span></div><div class="apo-bar"><i style="width:${pc.toFixed(0)}%"></i></div>`;
+      if (P.semRemessa) corpo += P.extValor > 0.5 && P.rendUS > 0
         ? `<p class="apo-msg">Sem remessa este mês: o envio ficaria abaixo do mínimo. Lá fora você compra só com os US$ ${nf.format(P.rendUS)} parados (${rs(P.extValor)}); o resto foi para o Brasil.</p>`
         : '<p class="apo-msg">A remessa ficou abaixo do mínimo: o exterior ficou sem aporte e o valor foi para o Brasil.</p>';
-      h += '<div class="apo-lista">' + P.linhas.map((l) => {
+      corpo += '<div class="apo-lista">' + P.linhas.map((l) => {
         const c = cor[l.classe] || 'var(--acento)', ph = esc(l.inteiro || l.preco > 0 ? l.comprar.replace(/ unidades?/, '') : nf.format(l.aporte));
-        return `<div class="apo-c${l.feito ? ' feito' : ''}" style="--cor:${c}"><div class="apo-ct"><div><b>${esc(l.ticker)}${l.exterior ? ' ' + (root.IconesSvg ? root.IconesSvg.svg('globo', 'ic ic-in') : '') : ''}</b><small><i></i>${esc(l.classe)}</small></div><div class="apo-v"><b>${rs(l.aporte)}</b><small>${esc(l.comprar)}</small></div></div>` +
-          (l.feito ? `<div class="apo-ok">✓ aportado ${rs(l.valorFeito)} <button class="btn" data-ap="desfaz:${esc(l.ticker)}">Desfazer</button></div>`
+        return `<div class="apo-c${l.feito ? ' feito' : ''}" style="--cor:${c}"><div class="apo-ct"><div><b>${esc(l.ticker)}${l.exterior ? ' ' + (root.IconesSvg ? root.IconesSvg.svg('globo', 'ic ic-in') : '') : ''}</b><small><i></i>${esc(l.classe)}</small></div><div class="apo-v"><b>${esc(l.comprar)}</b><small>${rs(l.aporte)}</small></div></div>` +
+          (l.feito ? `<div class="apo-ok">✓ comprado ${l.qtdFeita !== undefined && l.preco > 0 ? esc(root.Motor.fmtQtd(l.qtdFeita)) : rs(l.valorFeito)} <button class="btn" data-ap="desfaz:${esc(l.ticker)}">Desfazer</button></div>`
             : `<div class="apo-ac"><input inputmode="decimal" placeholder="${ph}" data-apin="q.${esc(l.ticker)}" value="${esc(st.q[l.ticker] !== undefined ? st.q[l.ticker] : l.rascunho || '')}" aria-label="${l.preco > 0 ? 'Quantidade' : 'Valor'}">` +
-              `<button class="btn pri" data-ap="aportar:${esc(l.ticker)}">${l.rascunho ? 'Confirmar' : 'Aportar'}</button></div>` +
-              (l.rascunho ? `<small class="apo-ras">Aguardando a corretora: ${esc(l.rascunho)}${l.preco > 0 ? '' : ' (R$)'}, anotado em ${esc(dm(l.rascunhoEm))}. Confirme quando a ordem entrar, ou apague o campo.</small>` : '')) + '</div>';
+              `<button class="btn pri" data-ap="aportar:${esc(l.ticker)}">Confirmar</button></div>` +
+              (l.rascunho ? `<small class="apo-ras">Aguardando a corretora: ${esc(l.rascunho)}${l.preco > 0 ? '' : ' (R$)'}, anotado em ${esc(dm(l.rascunhoEm))}. Confirme quando a ordem entrar.</small>` : '')) + '</div>';
       }).join('') + '</div>';
+      h += passo(4, 'Comprar', ok(feitos === tot), corpo);
     }
-    // v1.10 · transferências da conta para a corretora: todas, sempre à vista, com Apagar. Saem do Na conta na hora.
-    { const TR = (D.carteiraTransferencias || []).map((t, i) => ({ ...t, i })).sort((a, b) => (b.data || '').localeCompare(a.data || '')), falta = P ? Ap().faltaTransferir(D) : 0;
-      const temAporte = P || (D.carteiraCompras || []).some((c) => /^Aporte /.test(c.aporte || ''));
-      if (temAporte || TR.length) h += `<section class="apo-cor"><div class="apo-pt"><b>Transferências para a corretora</b><span>${TR.length ? TR.length + (TR.length === 1 ? ' registrada' : ' registradas') : 'nenhuma'}</span></div>
-        <div class="apo-ac"><input inputmode="decimal" data-apin="tr.valor" placeholder="${falta > 0 ? nf.format(falta) : '0,00'}" value="${esc(st.tr.valor)}" aria-label="Valor transferido"><input type="date" data-apin="tr.data" value="${esc(st.tr.data || E.hoje)}" aria-label="Data"><button class="btn pri" data-ap="transf">Transferi</button></div>
-        <small class="det">Registre o dinheiro que você mandou da conta para a corretora: ele sai do Na conta na hora e fica ligado ${P ? 'a este aporte' : 'ao último aporte'}.</small>
-        ${TR.map((t) => `<div class="apo-tr"><span>${esc(dm(t.data))} · ${rs(+t.valor || 0)}<small class="det"> ${esc(String(t.aporte || '').replace(/^Aporte (\d{4})-(\d{2})-(\d{2})$/, 'aporte de $3/$2'))}</small></span><button class="btn" data-ap="transfapaga:${t.i}">Apagar</button></div>`).join('')}</section>`; }
-    // v0.95 · remessas saem da engrenagem: uma linha à vista que abre o painel Remessas ao exterior
-    { const R = D.carteiraRemessas || [], u = R[R.length - 1];
-      h += `<button class="apo-rem" data-acao="remessas"><span class="hi-ic">${root.IconesSvg ? root.IconesSvg.svg('globo', 'ic') : ''}</span><span class="ha-tx"><b class="ha-t">Remessas ao exterior</b><small class="ha-s">${R.length ? R.length + (R.length === 1 ? ' remessa' : ' remessas') + ' · última ' + esc(dm(u.data)) : 'nenhuma ainda'}</small></span><b>${pc(Ap().custoRemessa(D))}</b><small class="det">de custo</small></button>`; }
+    // histórico (recolhido): todas as transferências e as remessas, com Apagar
+    { const TR = (D.carteiraTransferencias || []).map((t, i) => ({ ...t, i })).sort((x, y) => (y.data || '').localeCompare(x.data || '')), R = D.carteiraRemessas || [];
+      if (TR.length || R.length) h += `<details class="apo-sec apo-hist"><summary>Histórico de transferências e remessas <small>${TR.length + R.length}</small></summary>
+        ${TR.map((t) => `<div class="apo-tr"><span>${esc(dm(t.data))} · ${t.corretora === 'cripto' ? 'Cripto' : 'Brasil'} · ${rs(+t.valor || 0)}<small class="det"> ${esc(String(t.aporte || '').replace(/^Aporte (\d{4})-(\d{2})-(\d{2})$/, 'aporte de $3/$2'))}</small></span><button class="btn" data-ap="transfapaga:${t.i}">Apagar</button></div>`).join('')}
+        <button class="apo-rem" data-acao="remessas"><span class="hi-ic">${root.IconesSvg ? root.IconesSvg.svg('globo', 'ic') : ''}</span><span class="ha-tx"><b class="ha-t">Remessas ao exterior</b><small class="ha-s">${R.length ? R.length + (R.length === 1 ? ' remessa' : ' remessas') + ' · última ' + esc(dm(R[R.length - 1].data)) : 'nenhuma ainda'}</small></span><b>${pc(Ap().custoRemessa(D))}</b><small class="det">de custo</small></button>
+        <small class="det">Compras e vendas ficam na Carteira, em Histórico.</small></details>`; }
     // ⚙ (v0.61): ajustes do cálculo, remessas, notas e ativos no exterior saem da tela principal
     if (!st.cfg) return h + '</div>';
     const R = D.carteiraRemessas || [];
     h += `<section class="sh-cfg"><div class="sh-ct"><b>Ajustes e notas</b><button class="sh-x" data-ap="cfg" aria-label="Fechar">×</button></div>
-      <details class="apo-sec"><summary>Ajustes do cálculo</summary><div class="apo-g">${campo('minimo', 'Mínimo por ativo')}${campo('rendBR', 'Rendimento R$')}${campo('rendUS', 'Rendimento US$')}${campo('minRem', 'Mín. remessa')}${campo('minBTC', 'Mín. BTC')}${campo('folga', 'Folga (R$)')}</div><small class="det">Folga: o Calcular distribui o aporte menos esses reais, para a compra não passar do que você transferiu se a cotação subir.</small></details>`;
+      <details class="apo-sec"><summary>Ajustes do cálculo</summary><div class="apo-g">${campo('minimo', 'Mínimo por ativo')}${campo('minRem', 'Mín. remessa')}${campo('minBTC', 'Mín. BTC')}</div></details>`;
     const AQ = Ap().ativosComQuestionario(D);
     h += `<details class="apo-sec"><summary>Notas dos ativos <small>${AQ.length}</small></summary><div class="apo-notas">${AQ.map((a) => `<button class="apo-nt${st.nota === a.ticker ? ' sel' : ''}" data-ap="nota:${esc(a.ticker)}" style="--cor:${cor[a.classe] || 'var(--acento)'}"><b>${esc(a.ticker)}</b><span>${a.nota === null || a.nota === undefined ? 'responder' : 'nota ' + a.nota}</span></button>`).join('')}</div>`;
     if (st.nota) {
@@ -107,7 +129,7 @@
     }
     else if (p[0] === 'n') st.resp[+p[1]] = el.value;
     else if (p[0] === 'rem') st.rem[p[1]] = el.value;
-    else if (p[0] === 'tr') st.tr[p[1]] = el.value;
+    else if (p[0] === 'tr') { st.tr[p[1]] = el.value; if (p[1] === 'cor') { st.tr.valor = ''; C.render(); } }
     else if (p[0] === 'ext') { const t = k.slice(4); (D.carteira.exterior = D.carteira.exterior || {})[t] = el.checked; C.mudou(); }
     else { st.f = cfg(D); st.f[k] = el.value; }
   }
@@ -135,7 +157,8 @@
     }
     if (a === 'limpar') { A.limparPlano(D); st.msg = 'Plano descartado.'; C.mudou(); return true; }
     if (a === 'transf') {
-      const v = st.tr.valor ? ler(st.tr.valor) : A.faltaTransferir(D), m = A.registrarTransferencia(D, v, st.tr.data || E.hoje);
+      const T = A.transferirPorCorretora(D), cor = st.tr.cor || (T && T.br.falta < 0.5 && T.cripto.falta > 0.5 ? 'cripto' : 'br');
+      const v = st.tr.valor ? ler(st.tr.valor) : (T ? T[cor].falta : 0), m = A.registrarTransferencia(D, v, st.tr.data || E.hoje, cor);
       if (!m) { A.sincronizarGastos(D); st.tr = { valor: '', data: '' }; }
       st.msg = m || 'Transferência de ' + rs(v) + ' registrada: saiu do Na conta.'; m ? C.render() : C.mudou(); return true;
     }
@@ -152,7 +175,7 @@
       const c = CC[ix];
       root.Pergunta.confirmar('Desfazer o aporte em ' + r + '?', c ? 'Tira ' + root.Motor.fmtQtd(c.qtd) + ' de ' + r + ' (' + rs(+c.valor || 0) + ') da carteira e apaga a compra do histórico. O item volta a pendente.' : 'O item volta a pendente.', 'Desfazer', 'Voltar', true).then((sim) => {
         if (!sim) return;
-        const m = ix >= 0 ? Ca().desfazerMovimento(D, 'compra', ix, E.hoje) : ''; if (ix < 0) { l.feito = false; delete l.valorFeito; }
+        const m = ix >= 0 ? Ca().desfazerMovimento(D, 'compra', ix, E.hoje) : ''; if (ix < 0) { l.feito = false; delete l.valorFeito; delete l.qtdFeita; }
         if (!m) A.sincronizarGastos(D); st.msg = m || 'Aporte em ' + r + ' desfeito.'; C.mudou();
       });
       return true;
