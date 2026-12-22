@@ -2954,6 +2954,15 @@ html, .folha-corpo { overflow-anchor: none; }
   .ct-rodape .btn { min-height: 40px; }
   .ct-rod-bts { flex: none; margin-left: 0; }
 }
-/* v1.10 · valor pago de verdade ao lado da quantidade, e o balanço do aporte */
-.apo-ac .apo-vp { flex: 1 1 80px; }
-.apo-bal { margin-top: 8px; }
+/* v1.11 · Investir no mês em 4 passos */
+.apo-passo { display: grid; gap: 8px; margin-top: 12px; padding: 16px; background: var(--card); border: 1px solid var(--borda-quadro); border-radius: var(--r-l); box-shadow: var(--sombra); }
+.apo-passo.off { opacity: .6; }
+.apo-pn { display: flex; align-items: center; gap: 8px; }
+.apo-num { width: 24px; height: 24px; flex: none; display: grid; place-items: center; border-radius: 50%; background: var(--tinta); color: var(--acento); font-size: var(--fs-xs); font-weight: 700; }
+.apo-pt1 { flex: 1; }
+.apo-st { font-size: var(--fs-xs); font-weight: 700; color: var(--sub); } .apo-st.ok { color: var(--bom); }
+.apo-cq { flex: 1; align-self: center; }
+.apo-q { display: flex; gap: 8px; align-items: flex-end; } .apo-q .apo-f.grande { flex: 1; } .apo-q .apo-fol { flex: 0 0 96px; }
+.apo-trl { display: flex; align-items: center; gap: 8px; font-size: var(--fs-s); } .apo-trl span { flex: 1; } .apo-trl.ok b { color: var(--bom); }
+.apo-ac select { font: inherit; padding: 8px; border-radius: var(--r-s); border: 1px solid var(--borda-campo); background: var(--campo); color: var(--txt); }
+.apo-hist { margin-top: 12px; } .apo-hist .apo-tr { margin-top: 8px; } .apo-pvd { margin-top: 12px; }
