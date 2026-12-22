@@ -277,6 +277,7 @@
       } else {
         const g = { data: b.data, valor: b.valor, prec: b.precisava, origem: b.idx, transbordo: false };
         if (forma === 'Dinheiro' || eq(forma, 'PIX') || forma === 'Cartão') { g.desc = b.desc; g.forma = eq(forma, 'PIX') ? 'PIX' : forma; }
+        else if (/^d[ée]bito\b/i.test(forma)) { g.desc = b.desc; g.forma = 'PIX'; }   // v1.12 · débito em conta sai da conta como o PIX
         else { g.desc = b.desc + ' (forma de pagamento não reconhecida: ' + forma + ')'; g.forma = 'Dinheiro'; }
         (fila[ch] = fila[ch] || []).push(g);
       }
@@ -978,7 +979,7 @@
     res.base.g.forEach((b) => {
       if (!b.ok || b.mes !== mes) return;
       if (b.tipo === 'Consumo' && !b.pagoCx) consumoLanc += b.valor;
-      if (b.data > hoje && !b.parcela && (b.forma === 'PIX' || b.forma === 'Dinheiro' || b.forma.slice(0, 6) === 'Cartão')) futuro += b.valor;
+      if (b.data > hoje && !b.parcela && (b.forma === 'PIX' || b.forma === 'Dinheiro' || b.forma.slice(0, 6) === 'Cartão' || /^d[ée]bito\b/i.test(b.forma))) futuro += b.valor;
       if (b.forma === 'Assinatura' && b.data > hoje) assin += b.valor;
     });
     res.base.r.forEach((x) => { if (x.ok && x.mes === mes && x.data > hoje && x.valor > 0) rendaF += x.valor; });

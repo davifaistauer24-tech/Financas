@@ -2993,7 +2993,7 @@ html, .folha-corpo { overflow-anchor: none; }
 <dialog id="dlg"></dialog>
 <script>
 window.addEventListener('DOMContentLoaded', function () {
-window.VERSAO_APP = 'v1.11-sobra · 22/12 04:55';
+window.VERSAO_APP = 'v1.12 · 22/12 05:06';
 // Ferramentas comuns dos gráficos do app: curva suave, linha vertical que segue o mouse/dedo com os valores,
 // dica flutuante (data-tip) e animações de entrada. Sem dependência do resto do app.
 (function (root) {
@@ -3414,7 +3414,10 @@ window.VERSAO_APP = 'v1.11-sobra · 22/12 04:55';
   const AUTO = new Set(['atualizadoEm', 'faseProj', 'log', 'modeloRitmo', 'mesesForaModelo', 'planoCongelado', 'planoDias', 'fechamentos',
     'fechamentosPlanilha', 'fotosLiberdade', 'ipca', 'cdi', 'provSemResposta', 'cxCampo']);
   // campos automáticos dentro de registros (cotação, preço, data da cotação)
-  const AUTO_CAMPO = new Set(['cotEm', 'preco', 'cot', 'em', 'cambio', 'correlacao', 'snap']);
+  const AUTO_CAMPO = new Set(['cotEm', 'preco', 'cot', 'em', 'cambio', 'correlacao', 'snap', 'risco']);
+  // v1.12 · dentro de um campo automático (carteira.correlacao.*, classes[i].risco…) nada é conflito, em qualquer nível:
+  // junta normalmente e descarta os "conflitos" (antes a correlação recalculada nos dois aparelhos travava a junção)
+  const ehAuto = (caminho) => AUTO.has(caminho[0]) || caminho.some((k) => typeof k === 'string' && AUTO_CAMPO.has(k));
   const ehObj = (x) => x !== null && typeof x === 'object' && !Array.isArray(x);
   // JSON com chaves em ordem: o mesmo conteúdo dá o mesmo texto, seja qual for a ordem em que os campos foram criados
   function chave(x) {
@@ -3523,6 +3526,7 @@ window.VERSAO_APP = 'v1.11-sobra · 22/12 04:55';
 
   // junta um valor qualquer; conflito vai para a lista (e fica o da nuvem, para o app decidir)
   function juntarValor(b, l, r, caminho, conflitos) {
+    if (!conflitos.auto && caminho.length && ehAuto(caminho)) { const lixo = []; lixo.auto = true; return juntarValor(b, l, r, caminho, lixo); }
     if (igual(l, r)) return l;
     if (igual(b, l)) return r;
     if (igual(b, r)) return l;
@@ -3542,11 +3546,23 @@ window.VERSAO_APP = 'v1.11-sobra · 22/12 04:55';
     return r;
   }
 
+  // v1.12 · os IDs de compra no cartão (C000123) e de pagamento (P00012) nascem como "maior + 1" em cada aparelho: se os dois
+  // criaram um entre uma sincronização e outra, saem iguais e o pagamento de um cobre a compra do outro. Junção assim não é
+  // automática: vira conflito e o app pergunta qual versão fica (a outra vai para as cópias de segurança).
+  function idsRepetidos(d) {
+    const out = [], rep = (lista, campo, nome) => { const visto = new Map(); (lista || []).forEach((x) => { const k = x && String(x[campo] || '').trim(); if (!k) return; const c = chave(x); if (visto.has(k) && visto.get(k) !== c) out.push(nome + ' ' + k + ' repetido'); else visto.set(k, c); }); };
+    if (!ehObj(d)) return out;
+    rep((d.gastos || []).filter((g) => g && /^C\d+$/.test(String(g.idCartao || '').trim())), 'idCartao', 'gastos.idCartao');
+    rep(d.cartoes && d.cartoes.pagamentos, 'cod', 'cartoes.pagamentos');
+    return [...new Set(out)];
+  }
   // base, local, remoto = dados inteiros. Devolve { ok, dados, conflitos }. ok = nada em conflito (pode usar sem perguntar).
   function juntar(base, local, remoto) {
     if (!ehObj(base) || !ehObj(local) || !ehObj(remoto)) return { ok: false, dados: null, conflitos: ['sem base'] };
     const conflitos = [];
     const dados = juntarValor(base, local, remoto, [], conflitos);
+    const jaTinha = new Set(idsRepetidos(local).concat(idsRepetidos(remoto)));   // repetido de antes (de um lado só) não trava
+    idsRepetidos(dados).filter((c) => !jaTinha.has(c)).forEach((c) => conflitos.push(c));
     return { ok: conflitos.length === 0, dados, conflitos };
   }
   const api = { juntar, juntarLista, juntarValor, chave, igual, trechos, AUTO };
@@ -4557,7 +4573,7 @@ window.VERSAO_APP = 'v1.11-sobra · 22/12 04:55';
         t.push({ data: g.data, pri: 1, val: -v, txt: ddmm(g.data) + ' Resgate: ' + String(g.cx).trim() + ' (' + desc + ') ' + rs(v) + ': ainda não entrou na conta' });
       }
       if (forma === 'Reserva' || forma === 'Investimento') { /* acima */
-      } else if ((forma === 'PIX' || forma === 'Dinheiro') && tagPlanejado(obs) === 0) {
+      } else if ((forma === 'PIX' || forma === 'Dinheiro' || /^d[ée]bito\b/i.test(forma)) && tagPlanejado(obs) === 0) {
         if (g.data > hoje) t.push({ data: g.data, pri: 2, val: -v, txt: ddmm(g.data) + ' ' + desc + ' ' + rs(v) + ': já saiu antes da data' });
         else if (g.data >= limPix) t.push({ data: g.data, pri: 3, val: v, txt: ddmm(g.data) + ' ' + desc + ' ' + rs(v) + ': ainda não saiu da conta' });
       }
@@ -4614,8 +4630,13 @@ window.VERSAO_APP = 'v1.11-sobra · 22/12 04:55';
     else if (!ok.length) s += '; ainda não bateu nenhuma vez';
     return s + '.';
   }
+  // v1.12 · hora local com o fuso (ex.: 2026-12-22T22:30:05-03:00): o dia (slice 0,10) é o daqui, não o de Greenwich, e new Date() lê igual
+  function agoraLocal() {
+    const d = new Date(), p = (n) => String(Math.abs(n)).padStart(2, '0'), o = -d.getTimezoneOffset();
+    return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()) + 'T' + p(d.getHours()) + ':' + p(d.getMinutes()) + ':' + p(d.getSeconds()) + (o >= 0 ? '+' : '-') + p(Math.trunc(o / 60)) + ':' + p(o % 60);
+  }
   function gravarConferencia(dados, onde, banco, plan, sit, exp) {
-    garantir(dados).conferencias.push({ em: new Date().toISOString(), onde, banco: r2(banco), plan: r2(plan), dif: r2(banco - plan), sit, exp: String(exp || '').slice(0, 250) });
+    garantir(dados).conferencias.push({ em: agoraLocal(), onde, banco: r2(banco), plan: r2(plan), dif: r2(banco - plan), sit, exp: String(exp || '').slice(0, 250) });
   }
 
   // ---------- parcelas (CtParcelas) ----------
@@ -4654,7 +4675,8 @@ window.VERSAO_APP = 'v1.11-sobra · 22/12 04:55';
   // v0.61 · falta pagar de todas as compras parceladas: as parcelas dos próximos meses + o que ainda não foi pago da deste mês
   function faltaParcelas(S) {
     const mh = mesDe(S.hoje), porId = {}; S.compras.forEach((x) => { porId[x.id] = x; });
-    return r2(parcelas(S).reduce((s, p) => s + p.restante + p.ids.reduce((a, id) => { const x = porId[id]; return x && mesDe(x.data) === mh ? a + Math.max(0, x.valor - (x.pago || 0)) : a; }, 0), 0));
+    // v1.12 · parcela futura já paga adiantada (pagamento do cartão que cobriu) não falta mais: conta valor − pago, como a do mês
+    return r2(parcelas(S).reduce((s, p) => s + p.ids.reduce((a, id) => { const x = porId[id]; return x && mesDe(x.data) >= mh ? a + Math.max(0, x.valor - (x.pago || 0)) : a; }, 0), 0));
   }
 
   const api = { config, formas,
@@ -5020,6 +5042,7 @@ window.VERSAO_APP = 'v1.11-sobra · 22/12 04:55';
       } else {
         const g = { data: b.data, valor: b.valor, prec: b.precisava, origem: b.idx, transbordo: false };
         if (forma === 'Dinheiro' || eq(forma, 'PIX') || forma === 'Cartão') { g.desc = b.desc; g.forma = eq(forma, 'PIX') ? 'PIX' : forma; }
+        else if (/^d[ée]bito\b/i.test(forma)) { g.desc = b.desc; g.forma = 'PIX'; }   // v1.12 · débito em conta sai da conta como o PIX
         else { g.desc = b.desc + ' (forma de pagamento não reconhecida: ' + forma + ')'; g.forma = 'Dinheiro'; }
         (fila[ch] = fila[ch] || []).push(g);
       }
@@ -5721,7 +5744,7 @@ window.VERSAO_APP = 'v1.11-sobra · 22/12 04:55';
     res.base.g.forEach((b) => {
       if (!b.ok || b.mes !== mes) return;
       if (b.tipo === 'Consumo' && !b.pagoCx) consumoLanc += b.valor;
-      if (b.data > hoje && !b.parcela && (b.forma === 'PIX' || b.forma === 'Dinheiro' || b.forma.slice(0, 6) === 'Cartão')) futuro += b.valor;
+      if (b.data > hoje && !b.parcela && (b.forma === 'PIX' || b.forma === 'Dinheiro' || b.forma.slice(0, 6) === 'Cartão' || /^d[ée]bito\b/i.test(b.forma))) futuro += b.valor;
       if (b.forma === 'Assinatura' && b.data > hoje) assin += b.valor;
     });
     res.base.r.forEach((x) => { if (x.ok && x.mes === mes && x.data > hoje && x.valor > 0) rendaF += x.valor; });
@@ -7594,7 +7617,7 @@ window.VERSAO_APP = 'v1.11-sobra · 22/12 04:55';
     }
     // 7. salário do mês que abre como Real
     const tSal = 'Salário de ' + mesExtenso(ini) + ' como Real';
-    const sal = (dados.renda || []).find((x) => (x.data || '').slice(0, 7) === ini && /^salário/i.test(String(x.desc).trim()));
+    const sal = (dados.renda || []).find((x) => (x.data || '').slice(0, 7) === ini && /^sal[aá]rio/i.test(String(x.desc).trim()));
     if (!sal) P('salario', 2, tSal, mesHoje >= ini ? 1 : 0, 'não há salário de ' + mesExtenso(ini) + ' na Renda', 'Renda');
     else if (String(sal.situacao).trim().toLowerCase() === 'real') P('salario', 2, tSal, 2, rsTxt(sal.valor) + ' recebido', 'Renda');
     else if (hoje >= sal.data) P('salario', 2, tSal, 1, 'chegou? está como Projetado (' + rsTxt(sal.valor) + ')', 'Renda');
@@ -15918,7 +15941,7 @@ function mexe(el, n) { if (calmo() || !el || !el.animate) return; el.animate(MEX
   const r2 = (x) => Math.round(x * 100) / 100;
   const lerValor = (s) => {
     if (typeof s === 'number') return s;
-    let t = String(s === undefined || s === null ? '' : s).trim().replace(/^R\$\s*/i, '').replace(/\s/g, '');
+    let t = String(s === undefined || s === null ? '' : s).trim().replace(/R\$\s*/gi, '').replace(/\s/g, '');   // v1.12 · "-R$ 100,00" (máscara do negativo) também
     if (!t) return NaN;
     if (t.includes(',')) t = t.replace(/\./g, '').replace(',', '.');
     return Number(t);
@@ -16449,7 +16472,12 @@ function mexe(el, n) { if (calmo() || !el || !el.animate) return; el.animate(MEX
 
   // grava o plano (para os botões "Aportar") e devolve o nome
   function guardarPlano(dados, res, p, hoje) {
-    const nome = 'Aporte ' + hoje;
+    // v1.12 · recalcular um plano do mesmo mês continua o mesmo aporte (as transferências, remessas e compras já feitas ficam
+    // ligadas a ele; antes, recalcular em outro dia criava "Aporte <hoje>" e o dinheiro já transferido contava duas vezes).
+    // Plano de outro mês: o antigo vale como descartado (a sobra dele não conta como saída da conta).
+    const P0 = dados.carteiraPlano, mesmoMes = P0 && /^Aporte \d{4}-\d{2}-\d{2}$/.test(P0.nome || '') && P0.nome.slice(7, 14) === hoje.slice(0, 7);
+    const nome = mesmoMes ? P0.nome : 'Aporte ' + hoje;
+    if (P0 && P0.nome !== nome) (dados.carteiraRendimentos || []).forEach((r) => { if (r.aporte === P0.nome) r.descartado = true; });
     // GravarRendimentosPlano: rendimentos usados por este plano (substitui se já tinha)
     dados.carteiraRendimentos = (dados.carteiraRendimentos || []).filter((r) => r.aporte !== nome);
     // v1.09 · guarda também quanto sai do bolso (aporteValor): quando o aporte termina, o que sobrar disso ficou na corretora
@@ -16610,7 +16638,11 @@ function mexe(el, n) { if (calmo() || !el || !el.animate) return; el.animate(MEX
     if (!(comercial > 0)) return 'Sem a cotação do dólar (Câmbio).';
     const efetivo = enviado / recebidoUsd, custoR = enviado - recebidoUsd * comercial;
     const P = dados.carteiraPlano, plano = P ? P.nome : '';
-    (dados.carteiraRemessas = dados.carteiraRemessas || []).push({ aporte: plano, data, enviado: r2(enviado), recebidoUsd: r2(recebidoUsd), cambioEfetivo: Math.round(efetivo * 1e4) / 1e4, cambioComercial: comercial, custoR: r2(custoR), custoPct: Math.round(custoR / enviado * 1e4) / 1e4, aporte: dados.carteiraPlano ? dados.carteiraPlano.nome : '' });
+    // v1.12 · sem plano aberto (todas as compras já feitas), a remessa do mesmo mês é do último aporte: sem isso ela contava
+    // duas vezes (como remessa e como "sobra do aporte" na corretora)
+    let liga = plano;
+    if (!liga && /^\d{4}-\d{2}/.test(data || '')) { const nomes = [...new Set((dados.carteiraCompras || []).map((c) => c.aporte).filter((n) => /^Aporte \d{4}-\d{2}-\d{2}$/.test(n || '')))].sort(), u = nomes[nomes.length - 1]; if (u && u.slice(7, 14) === data.slice(0, 7)) liga = u; }
+    (dados.carteiraRemessas = dados.carteiraRemessas || []).push({ data, enviado: r2(enviado), recebidoUsd: r2(recebidoUsd), cambioEfetivo: Math.round(efetivo * 1e4) / 1e4, cambioComercial: comercial, custoR: r2(custoR), custoPct: Math.round(custoR / enviado * 1e4) / 1e4, aporte: liga });
     dados.carteiraRemessas.sort((a, b) => String(a.data || '').localeCompare(String(b.data || '')));
     if (plano) ajustarExteriorAoRecebido(dados, plano, comercial);
     return '';
@@ -17588,7 +17620,7 @@ function mexe(el, n) { if (calmo() || !el || !el.animate) return; el.animate(MEX
     (dados.gastos || []).forEach((g) => {
       if (M().tagPlanejado(g.obs) > 0) return;
       const valor = +g.valor || 0, forma = String(g.forma || '').trim(), d = valor < 0 ? '' : base(g.desc);
-      if (d.length < 2 || !(forma === 'Dinheiro' || forma === 'PIX' || forma.startsWith('Cartão'))) return;
+      if (d.length < 2 || !(forma === 'Dinheiro' || forma === 'PIX' || forma.startsWith('Cartão') || /^d[ée]bito\b/i.test(forma))) return;
       const k = d.toLowerCase(), pv = String(g.precisava || '').trim(), ok = dataOk(g.data) && String(g.desc || '').trim() !== '';
       if (ok && (pv === 'Sim' || pv === 'Não')) {
         junta(resp, k, { data: g.data, r: pv });
@@ -19533,8 +19565,16 @@ function mexe(el, n) { if (calmo() || !el || !el.animate) return; el.animate(MEX
     const dec = Sincro.decidirGravarAba(antes, ultimoLS, E.dados);
     if (dec !== 'gravar') { usarDadosDeOutraAba(antes, dec === 'conflito' && !auto); return false; }
     backupDiario(antes);                                       // guarda como estava ANTES da 1ª mudança do dia
-    try { const s = JSON.stringify(E.dados); localStorage.setItem(CHAVE_LOCAL, s); ultimoLS = s; } catch (e) { aviso('Não deu para salvar neste navegador: ' + e.message); }
-    return true;
+    // v1.12 · os dados vêm antes das cópias: sem espaço, apaga as cópias mais antigas e tenta de novo. Se ainda não couber,
+    // devolve false (não envia nem marca a base), para a versão velha deste navegador não subir depois por cima da nuvem.
+    const s = JSON.stringify(E.dados);
+    for (;;) {
+      try { localStorage.setItem(CHAVE_LOCAL, s); ultimoLS = s; return true; } catch (e) {
+        const L = backupsLista();
+        if (L.length) { L.pop(); try { if (L.length) localStorage.setItem(CHAVE_BKP, JSON.stringify(L)); else localStorage.removeItem(CHAVE_BKP); continue; } catch (e2) { /* segue para o aviso */ } }
+        aviso('Não deu para salvar neste navegador (sem espaço): ' + e.message + '. A mudança está só na tela; exporte um backup em Configurações.'); return false;
+      }
+    }
   }
   // Backup automático (ModuloSeguranca): 1 cópia por dia neste navegador, guarda as 5 mais recentes.
   // Desde a v0.69 também guarda cópias de segurança (até 3) antes de trocar uma versão dos dados por outra (nuvem, outra aba).
@@ -20031,7 +20071,8 @@ function mexe(el, n) { if (calmo() || !el || !el.animate) return; el.animate(MEX
     const R = E.res, D = E.dados, mh = E.hoje.slice(0, 7);
     const plano = () => seguro(() => { const o = R.orcamento(mh); return o.congelado ? { v: pct(o.total / o.totalPlano), s: 'gasto ' + brl(o.total) + ' de ' + brl(o.totalPlano) } : { v: '', s: 'sem orçamento congelado neste mês' }; }, { v: '', s: '' });
     const cx = () => seguro(() => { const S = Caixinhas.carregar(D, R.renda, E.hoje); return { v: brl(S.hojeDe(null)), s: S.itens.length + ' caixinhas · saldo de hoje' }; }, { v: '', s: 'saldo, metas e depósitos' });
-    const ass = () => seguro(() => { const V = Auto.visaoMes(D, mh, E.hoje); return { v: brl(V.total), s: V.nAtivas + ' ativas · cobranças do mês' }; }, { v: '', s: '' });
+    // v1.12 · sem cadastro de assinaturas, o total do mês não vem com "0 ativas" ao lado: conta as cobranças
+    const ass = () => seguro(() => { const V = Auto.visaoMes(D, mh, E.hoje); return { v: brl(V.total), s: V.nAtivas ? V.nAtivas + (V.nAtivas === 1 ? ' ativa' : ' ativas') + ' · cobranças do mês' : V.qtd ? V.qtd + (V.qtd === 1 ? ' cobrança' : ' cobranças') + ' no mês' : 'cobranças do mês' }; }, { v: '', s: '' });
     // v0.95 · as linhas compactas do Hoje: o número que importa à direita e um status (✓ ou ponto) no lugar da frase
     const assHj = () => seguro(() => { const V = Auto.visaoMes(D, mh, E.hoje), p = Auto.proximaCobranca(D, E.hoje); return { v: brl(V.total), s: p ? 'próxima ' + dm(p.data) + ' · ' + p.nome : V.nAtivas ? V.nAtivas + (V.nAtivas === 1 ? ' ativa' : ' ativas') : 'cobranças do mês' }; }, { v: '', s: '' });
     const planoHj = () => seguro(() => { const o = R.orcamento(mh); return o.congelado ? { v: pct(o.total / o.totalPlano), s: brl(o.total) + ' de ' + brl(o.totalPlano), est: o.total > o.totalPlano + 0.5 ? 'aviso' : '' } : { v: '', s: 'sem orçamento congelado', est: 'aviso' }; }, { v: '', s: '' });
@@ -21602,6 +21643,7 @@ function mexe(el, n) { if (calmo() || !el || !el.animate) return; el.animate(MEX
       d.atualizadoEm = new Date().toISOString();
       if (E.dados && E.dados.quadro) d.quadro = E.dados.quadro;   // o quadro não existe na planilha: importar não apaga
       Auto.log(d, 'Importado do xlsm: ' + d.gastos.length + ' gastos, ' + d.renda.length + ' rendas');
+      if (E.dados && Sincro.temDados(E.dados)) guardarCopia(E.dados, 'antes de importar o xlsm');   // v1.12 · dá para voltar em Configurações › Cópias
       E.dados = d; salvarEEnviar(); aplicarTema(); recalcular();
       avisoTxt = 'Importado: ' + d.gastos.length + ' gastos, ' + d.renda.length + ' rendas.' + (d.avisos.length ? ' ' + d.avisos.join(' ') : '');
       E.aba = 'painel'; E.mes = E.hoje.slice(0, 7); render(); rolarTopo();

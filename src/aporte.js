@@ -136,7 +136,12 @@
 
   // grava o plano (para os botões "Aportar") e devolve o nome
   function guardarPlano(dados, res, p, hoje) {
-    const nome = 'Aporte ' + hoje;
+    // v1.12 · recalcular um plano do mesmo mês continua o mesmo aporte (as transferências, remessas e compras já feitas ficam
+    // ligadas a ele; antes, recalcular em outro dia criava "Aporte <hoje>" e o dinheiro já transferido contava duas vezes).
+    // Plano de outro mês: o antigo vale como descartado (a sobra dele não conta como saída da conta).
+    const P0 = dados.carteiraPlano, mesmoMes = P0 && /^Aporte \d{4}-\d{2}-\d{2}$/.test(P0.nome || '') && P0.nome.slice(7, 14) === hoje.slice(0, 7);
+    const nome = mesmoMes ? P0.nome : 'Aporte ' + hoje;
+    if (P0 && P0.nome !== nome) (dados.carteiraRendimentos || []).forEach((r) => { if (r.aporte === P0.nome) r.descartado = true; });
     // GravarRendimentosPlano: rendimentos usados por este plano (substitui se já tinha)
     dados.carteiraRendimentos = (dados.carteiraRendimentos || []).filter((r) => r.aporte !== nome);
     // v1.09 · guarda também quanto sai do bolso (aporteValor): quando o aporte termina, o que sobrar disso ficou na corretora
@@ -297,7 +302,11 @@
     if (!(comercial > 0)) return 'Sem a cotação do dólar (Câmbio).';
     const efetivo = enviado / recebidoUsd, custoR = enviado - recebidoUsd * comercial;
     const P = dados.carteiraPlano, plano = P ? P.nome : '';
-    (dados.carteiraRemessas = dados.carteiraRemessas || []).push({ aporte: plano, data, enviado: r2(enviado), recebidoUsd: r2(recebidoUsd), cambioEfetivo: Math.round(efetivo * 1e4) / 1e4, cambioComercial: comercial, custoR: r2(custoR), custoPct: Math.round(custoR / enviado * 1e4) / 1e4, aporte: dados.carteiraPlano ? dados.carteiraPlano.nome : '' });
+    // v1.12 · sem plano aberto (todas as compras já feitas), a remessa do mesmo mês é do último aporte: sem isso ela contava
+    // duas vezes (como remessa e como "sobra do aporte" na corretora)
+    let liga = plano;
+    if (!liga && /^\d{4}-\d{2}/.test(data || '')) { const nomes = [...new Set((dados.carteiraCompras || []).map((c) => c.aporte).filter((n) => /^Aporte \d{4}-\d{2}-\d{2}$/.test(n || '')))].sort(), u = nomes[nomes.length - 1]; if (u && u.slice(7, 14) === data.slice(0, 7)) liga = u; }
+    (dados.carteiraRemessas = dados.carteiraRemessas || []).push({ data, enviado: r2(enviado), recebidoUsd: r2(recebidoUsd), cambioEfetivo: Math.round(efetivo * 1e4) / 1e4, cambioComercial: comercial, custoR: r2(custoR), custoPct: Math.round(custoR / enviado * 1e4) / 1e4, aporte: liga });
     dados.carteiraRemessas.sort((a, b) => String(a.data || '').localeCompare(String(b.data || '')));
     if (plano) ajustarExteriorAoRecebido(dados, plano, comercial);
     return '';
