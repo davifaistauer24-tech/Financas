@@ -2961,7 +2961,7 @@ html, .folha-corpo { overflow-anchor: none; }
 <dialog id="dlg"></dialog>
 <script>
 window.addEventListener('DOMContentLoaded', function () {
-window.VERSAO_APP = 'v1.08 · 22/12 01:19';
+window.VERSAO_APP = 'v1.09 · 22/12 02:05';
 // Ferramentas comuns dos gráficos do app: curva suave, linha vertical que segue o mouse/dedo com os valores,
 // dica flutuante (data-tip) e animações de entrada. Sem dependência do resto do app.
 (function (root) {
@@ -4509,14 +4509,17 @@ window.VERSAO_APP = 'v1.08 · 22/12 01:19';
     });
     return guardarCandidatos(t);
   }
-  function candidatosConta(dados, hoje) {
-    const t = [], mh = mesDe(hoje), limPix = somaDias(hoje, -DIAS_PIX);
+  // v1.09 · só o recente pode "ainda não ter entrado/saído": renda e investimento de dias atrás já caíram no banco.
+  // A linha automática "Carteira: aportes" nunca é candidata: ela nasce das compras e transferências já feitas.
+  // extra: candidatos que o app calcula (ex.: investimento planejado ainda não registrado)
+  function candidatosConta(dados, hoje, extra) {
+    const t = (extra || []).filter((c) => Math.abs(+c.val || 0) >= 0.005).map((c) => ({ pri: 1, data: hoje, ...c })), mh = mesDe(hoje), limPix = somaDias(hoje, -DIAS_PIX);
     (dados.gastos || []).forEach((g) => {
       if (!ehData(g.data) || !String(g.desc || '').trim()) return;
       const forma = String(g.forma || '').trim() || 'Dinheiro', v = +g.valor || 0, obs = String(g.obs || '').toLowerCase(), desc = String(g.desc).trim();
       if (!v || mesDe(g.data) !== mh) return;
       if (forma === 'Reserva' || forma === 'Investimento') {
-        if (!obs.includes('transferido em')) t.push({ data: g.data, pri: 1, val: v, txt: ddmm(g.data) + ' ' + desc + ' ' + rs(Math.abs(v)) + (v > 0 ? ': ainda não saiu da conta' : ': ainda não entrou na conta') });
+        if (!obs.includes('transferido em') && !obs.startsWith('automático:') && g.data >= limPix) t.push({ data: g.data, pri: 1, val: v, txt: ddmm(g.data) + ' ' + desc + ' ' + rs(Math.abs(v)) + (v > 0 ? ': ainda não saiu da conta' : ': ainda não entrou na conta') });
       }
       if (String(g.cx || '').trim() && v > 0 && forma !== 'Reserva' && forma !== 'Investimento' && forma !== 'Assinatura') {   // pago com caixinha: o resgate dela
         t.push({ data: g.data, pri: 1, val: -v, txt: ddmm(g.data) + ' Resgate: ' + String(g.cx).trim() + ' (' + desc + ') ' + rs(v) + ': ainda não entrou na conta' });
@@ -4529,11 +4532,15 @@ window.VERSAO_APP = 'v1.08 · 22/12 01:19';
     });
     (dados.renda || []).forEach((r) => {
       const v = +r.valor || 0;
-      if (ehData(r.data) && mesDe(r.data) === mh && r.data <= hoje && v) t.push({ data: r.data, pri: 1, val: -v, txt: ddmm(r.data) + ' ' + r.desc + ' ' + rs(v) + ': ainda não entrou na conta' });
+      if (ehData(r.data) && mesDe(r.data) === mh && r.data <= hoje && r.data >= limPix && v) t.push({ data: r.data, pri: 1, val: -v, txt: ddmm(r.data) + ' ' + r.desc + ' ' + rs(v) + ': ainda não entrou na conta' });
     });
     return guardarCandidatos(t);
   }
-  function combinar(cand, alvo, tol) {
+  // v1.09 · uma explicação com itens de sinais opostos só vale se eles não forem muito maiores que a diferença
+  // (senão 3.111 que "não saiu" menos 3.116 que "não entrou" explicaria qualquer diferença de R$ 4,78)
+  const plausivel = (v, idx, alvo) => { const s = idx.map((i) => Math.sign(v[i])); if (s.every((x) => x === s[0])) return true; return idx.reduce((a, i) => a + Math.abs(v[i]), 0) <= 2 * Math.abs(alvo) + 100; };
+  function combinar(cand, alvo, tol) { const r = combinar0(cand, alvo, tol); return r.length && plausivel(cand.map((c) => c.cent), r, alvo) ? r : []; }
+  function combinar0(cand, alvo, tol) {
     const n = cand.length, v = cand.map((c) => c.cent);
     for (let a = 0; a < n; a++) if (Math.abs(v[a] - alvo) <= tol) return [a];
     for (let a = 0; a < n - 1; a++) for (let b = a + 1; b < n; b++) if (Math.abs(v[a] + v[b] - alvo) <= tol) return [a, b];
@@ -4543,18 +4550,18 @@ window.VERSAO_APP = 'v1.08 · 22/12 01:19';
   }
   // Veredito: { sit: Bate | Centavos | Explicada | Sem explicação, dif, txt, exp }
   function veredito(banco, esperado, cand, nome, ultimaVezBateu) {
-    const dif = r2(banco - esperado), base = nome + ' ' + rs(esperado);
-    if (Math.abs(dif) < 0.005) return { sit: 'Bate', dif, txt: '✓ Bate (' + base + ').', exp: '' };
-    if (Math.abs(dif) <= 1) return { sit: 'Centavos', dif, txt: '✓ Bate, diferença de centavos (' + rs(dif) + '; ' + base + ').', exp: '' };
+    const dif = r2(banco - esperado), base = nome ? nome + ' ' + rs(esperado) : '';
+    if (Math.abs(dif) < 0.005) return { sit: 'Bate', dif, txt: '✓ Bate' + (base ? ' (' + base + ')' : '') + '.', exp: '' };
+    if (Math.abs(dif) <= 1) return { sit: 'Centavos', dif, txt: '✓ Bate, diferença de centavos (' + rs(dif) + (base ? '; ' + base : '') + ').', exp: '' };
     const alvo = Math.round(dif * 100);
     let esc = combinar(cand, alvo, 0);
     if (!esc.length) esc = combinar(cand, alvo, 50);
     if (esc.length) {
       const resto = esc.reduce((s, k) => s - cand[k].cent, alvo);
       const exp = esc.map((k) => cand[k].txt).join('; ');
-      return { sit: 'Explicada', dif, exp, txt: 'Diferença ' + rs(dif) + ' (' + base + '), explicada por: ' + exp + (Math.abs(resto) >= 1 ? ' (+ ' + rs(Math.abs(resto) / 100) + ' de centavos digitados errado?)' : '') };
+      return { sit: 'Explicada', dif, exp, txt: 'Diferença ' + rs(dif) + (base ? ' (' + base + ')' : '') + ', explicada por: ' + exp + (Math.abs(resto) >= 1 ? ' (+ ' + rs(Math.abs(resto) / 100) + ' de centavos digitados errado?)' : '') };
     }
-    let txt = 'Diferença ' + rs(dif) + ' sem explicação (' + base + '): ' + (dif > 0 ? 'o banco tem mais. Falta lançar uma entrada ou um valor está maior na planilha.' : 'o banco tem menos. Falta lançar um gasto ou um valor está menor na planilha.');
+    let txt = 'Diferença ' + rs(dif) + ' sem explicação' + (base ? ' (' + base + ')' : '') + ': ' + (dif > 0 ? 'o banco tem mais. Falta lançar uma entrada ou um valor está maior no app.' : 'o banco tem menos. Falta lançar um gasto ou um valor está menor no app.');
     if (ultimaVezBateu) txt += ' Bateu pela última vez em ' + ddmm(ultimaVezBateu) + ': procure no que foi lançado ou pago depois disso.';
     return { sit: 'Sem explicação', dif, txt, exp: '' };
   }
@@ -13804,7 +13811,7 @@ function mexe(el, n) { if (calmo() || !el || !el.animate) return; el.animate(MEX
     // v1.06 · Investir previsto fica dentro do bloco Investimentos: comprados aparecem pelo ticker, o que falta como "Investir previsto · TICKER"
     if (prevInv > 0.005) {
       inv += prevInv; const I = itens.Investimentos = itens.Investimentos || {};
-      if (prevItens) Object.keys(prevItens).forEach((k) => { I[k] = (I[k] || 0) + prevItens[k]; }); else I['Investir previsto'] = (I['Investir previsto'] || 0) + prevInv;
+      if (prevItens) Object.keys(prevItens).forEach((k) => { I[k] = (I[k] || 0) + prevItens[k]; }); else I['Investir previsto · sem ativo definido'] = (I['Investir previsto · sem ativo definido'] || 0) + prevInv;   // v1.09: sempre como galho
       prevInv = 0;
     }
     // v1.07 · barras intermediárias de Investimentos: os ativos comprados se juntam pela classe (Ações Nacionais, Cripto...) e
@@ -16385,14 +16392,16 @@ function mexe(el, n) { if (calmo() || !el || !el.animate) return; el.animate(MEX
     const nome = 'Aporte ' + hoje;
     // GravarRendimentosPlano: rendimentos usados por este plano (substitui se já tinha)
     dados.carteiraRendimentos = (dados.carteiraRendimentos || []).filter((r) => r.aporte !== nome);
-    if ((+p.rendBR || 0) || (+p.rendUS || 0)) dados.carteiraRendimentos.push({ aporte: nome, rendBR: +p.rendBR || 0, rendUS: +p.rendUS || 0 });
+    // v1.09 · guarda também quanto sai do bolso (aporteValor): quando o aporte termina, o que sobrar disso ficou na corretora
+    if ((+p.rendBR || 0) || (+p.rendUS || 0) || (+p.aporte || 0)) dados.carteiraRendimentos.push({ aporte: nome, rendBR: +p.rendBR || 0, rendUS: +p.rendUS || 0, aporteValor: +p.aporte || 0 });
     // v1.04 · recalcular não perde o que já foi digitado (rascunho de ordem ainda não executada)
     const ras = {}; ((dados.carteiraPlano && dados.carteiraPlano.linhas) || []).forEach((l) => { if (!l.feito && l.rascunho) ras[String(l.ticker).toLowerCase()] = l; });
     dados.carteiraPlano = { nome, criado: hoje, linhas: res.linhas.map((l) => { const o = ras[String(l.ticker).toLowerCase()]; return o ? { ...l, feito: false, rascunho: o.rascunho, rascunhoEm: o.rascunhoEm } : { ...l, feito: false }; }), rendBR: +p.rendBR || 0, rendUS: +p.rendUS || 0, extValor: res.extValor, extEnviar: res.extEnviar, sobra: res.sobra, semRemessa: res.semRemessa };
     return nome;
   }
   function pendentes(dados) { const P = dados.carteiraPlano; return P ? P.linhas.filter((l) => !l.feito).length : 0; }
-  function limparPlano(dados) { dados.carteiraPlano = null; }
+  // v1.09 · descartado não conta sobra na corretora (o dinheiro que não virou compra pode nem ter saído da conta)
+  function limparPlano(dados) { const P = dados.carteiraPlano; if (P) (dados.carteiraRendimentos || []).forEach((r) => { if (r.aporte === P.nome) r.descartado = true; }); dados.carteiraPlano = null; }
 
   // compra de um ticker do plano: qtd (ou em R$) → Carteira_Compras + valor/qtd do ativo
   function aportar(dados, ticker, qtd, valor, hoje) {
@@ -16436,6 +16445,28 @@ function mexe(el, n) { if (calmo() || !el || !el.animate) return; el.animate(MEX
       push(c.data, v, c.ticker);
     });
     Object.keys(T).forEach((k) => T[k].forEach((t) => { if (t.rest > 0.004) push(t.data, t.rest, 'Na corretora (ainda não comprado)'); }));
+    // v1.09 · aporte terminado sem transferência registrada: o que ele pôs do bolso (aporteValor) e não virou compra nem remessa
+    // ficou parado na corretora (sobra do arredondamento das cotas), então também saiu da conta
+    sobrasDeAporte(dados).forEach((x) => push(x.data, x.v, 'Na corretora (sobra do aporte)'));
+    return out;
+  }
+  function sobrasDeAporte(dados) {
+    const P = dados.carteiraPlano, R = dados.carteiraRendimentos || [], cfg = (dados.carteira && dados.carteira.cfg) || {}, out = [];
+    const comT = new Set((dados.carteiraTransferencias || []).map((t) => t.aporte));
+    const nomes = [...new Set((dados.carteiraCompras || []).map((c) => c.aporte).filter((n) => /^Aporte \d{4}-\d{2}-\d{2}$/.test(n || '')))].sort(), ultimo = nomes[nomes.length - 1];
+    nomes.forEach((k) => {
+      if ((P && P.nome === k) || comT.has(k)) return;                       // em andamento, ou com transferência: já está nas contas
+      const e = R.find((x) => x.aporte === k), CB = comprasBR(dados).filter((c) => c.aporte === k), rend = rendPorPlano(dados)[k] || 0;
+      const comprasK = (dados.carteiraCompras || []).filter((c) => c.aporte === k); if (!comprasK.length) return;
+      // aporte antigo sem aporteValor guardado: só o mais recente, com o valor do Calcular (cfg), e só se a sobra for pequena
+      let valor = e && +e.aporteValor > 0 ? +e.aporteValor : 0, legado = false;
+      if (!valor && k === ultimo && +cfg.aporte > 0) { valor = +cfg.aporte; legado = true; }
+      if (!valor || (e && e.descartado)) return;
+      const br = Math.max(0, CB.reduce((a, c) => a + (+c.valor || 0), 0) - rend), rem = (dados.carteiraRemessas || []).filter((x) => x.aporte === k).reduce((a, x) => a + (+x.enviado || 0), 0);
+      const sobra = r2(valor - br - rem);
+      if (!(sobra > 0.004) || (legado && sobra > valor * 0.02)) return;
+      out.push({ aporte: k, data: comprasK.map((c) => c.data).sort().pop(), v: sobra });
+    });
     return out;
   }
   // saldo estimado na corretora (R$) do aporte mais recente: rendimento parado + transferido − comprado no Brasil
@@ -16448,7 +16479,8 @@ function mexe(el, n) { if (calmo() || !el || !el.animate) return; el.animate(MEX
     const rend = rendPorPlano(dados)[k] || 0;
     const transferido = (dados.carteiraTransferencias || []).filter((t) => t.aporte === k).reduce((s, t) => s + (+t.valor || 0), 0);
     const comprado = comprasBR(dados).filter((c) => c.aporte === k).reduce((s, c) => s + (+c.valor || 0), 0);
-    return { valor: r2(Math.max(0, rend + transferido - comprado)), plano: k, rend: r2(rend), transferido: r2(transferido), comprado: r2(comprado) };
+    const sobra = r2(sobrasDeAporte(dados).filter((x) => x.aporte === k).reduce((a, x) => a + x.v, 0));   // v1.09
+    return { valor: r2(Math.max(0, rend + transferido - comprado) + sobra), plano: k, rend: r2(rend), transferido: r2(transferido), comprado: r2(comprado), sobra };
   }
   // quanto ainda falta transferir para comprar o que está pendente no Brasil
   function faltaTransferir(dados) {
@@ -19457,6 +19489,8 @@ function mexe(el, n) { if (calmo() || !el || !el.animate) return; el.animate(MEX
     if (!E.dados || !E.dados.gastos.length) { E.res = null; return; }
     try {
       const au = Auto.atualizar(E.dados, E.hoje);              // assinaturas e planejados do Atualizar (começo da cascata)
+      // v1.09 · a linha automática "Carteira: aportes" acompanha a conta nova (sobra do aporte na corretora) sem esperar uma ação na Carteira
+      try { if (E.dados.carteira && typeof Aporte !== 'undefined') { const lin = () => JSON.stringify(E.dados.gastos.filter((g) => g.desc === Aporte.DESC_APORTES)); const a0 = lin(); Aporte.sincronizarGastos(E.dados); if (lin() !== a0) salvarEEnviar('auto'); } } catch (e) { /* carteira sem dados */ }
       if (au.mudou) { const x = au.assinaturas || {}; if (x.criadas) Auto.log(E.dados, x.criadas + ' assinatura(s) lançada(s) sozinha(s)'); if (au.planejados) Auto.log(E.dados, au.planejados + ' mudança(s) nas provisões dos planejados'); salvarEEnviar('auto'); }
       try {                                                   // v0.39: "pago com caixinha" vira campo do gasto (marca nas Observações e resgate "cobre:" saem)
         const mg = Caixinhas.migrarPagosCx(E.dados);
@@ -20993,6 +21027,11 @@ function mexe(el, n) { if (calmo() || !el || !el.animate) return; el.animate(MEX
       if (p && !matchMedia('(prefers-reduced-motion: reduce)').matches) { p.classList.remove('ct-pulso'); void p.offsetWidth; p.classList.add('ct-pulso'); setTimeout(() => p.classList.remove('ct-pulso'), 900); }
     }, 60);
   }
+  // v1.09 · o que o app conta como ainda na conta e pode já ter ido para a corretora: o investimento planejado não registrado
+  function extrasConta(nc) {
+    const p = (nc.partes || []).find((x) => x[0] === 'investir não aportado'), v = p ? +p[1] || 0 : 0;
+    return v >= 0.005 ? [{ val: -v, txt: 'investimento planejado ainda não registrado ' + brl2(v) + ': se já foi para a corretora, registre em Aporte > Transferi' }] : [];
+  }
   function conferirConta(gravar) {
     const el = $('#ctContaRes'), bt = $('#btAjustar'); if (!el) return;
     const nc = E.res && E.res.naConta(); if (!nc) return;
@@ -21000,7 +21039,7 @@ function mexe(el, n) { if (calmo() || !el || !el.animate) return; el.animate(MEX
     bt.style.display = 'none';
     if (!txt) { el.innerHTML = confCurta('Conta'); el.className = 'ct-res'; return; }
     const v = lerNum(txt); if (!isFinite(v)) return;
-    const vr = Cartoes.veredito(v, nc.conta, Cartoes.candidatosConta(E.dados, E.hoje), 'na conta', Cartoes.ultimaVezQueBateu(E.dados, 'Conta'));
+    const vr = Cartoes.veredito(v, nc.conta, Cartoes.candidatosConta(E.dados, E.hoje, extrasConta(nc)), 'na conta', Cartoes.ultimaVezQueBateu(E.dados, 'Conta'));
     el.textContent = vr.txt; el.className = 'ct-res ' + (vr.sit === 'Bate' || vr.sit === 'Centavos' ? 'ok' : vr.sit === 'Explicada' ? '' : 'ruim');
     E.ct.difConta = (vr.sit === 'Sem explicação' || vr.sit === 'Centavos') && Math.abs(vr.dif) >= 0.005 && Math.abs(vr.dif) <= 5 ? Motor.r2(vr.dif) : 0;   // v1.02: centavos também ganham o botão
     if (E.ct.difConta) { bt.textContent = 'Ajustar ' + brl2(E.ct.difConta); bt.style.display = ''; }
@@ -21013,7 +21052,7 @@ function mexe(el, n) { if (calmo() || !el || !el.animate) return; el.animate(MEX
     if (!txt) { el.innerHTML = confCurta(card); el.className = 'ct-res'; return; }
     const v = lerNum(txt); if (!isFinite(v)) return;
     const esp = Cartoes.esperadoApp(S, card);
-    const vr = Cartoes.veredito(v, esp, Cartoes.candidatosApp(S, card), 'planilha', Cartoes.ultimaVezQueBateu(E.dados, card));
+    const vr = Cartoes.veredito(v, esp, Cartoes.candidatosApp(S, card), '', Cartoes.ultimaVezQueBateu(E.dados, card));   // v1.09: sem "(planilha …)"
     el.textContent = vr.txt; el.className = 'ct-res ' + (vr.sit === 'Bate' || vr.sit === 'Centavos' ? 'ok' : vr.sit === 'Explicada' ? '' : 'ruim');
     if (gravar) { Cartoes.gravarConferencia(E.dados, card, v, esp, vr.sit, vr.exp); salvarEEnviar(); }
   }

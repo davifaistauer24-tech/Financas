@@ -59,7 +59,7 @@ test('sem carteira: o Fluxo continua como antes', () => {
   d.gastos.push(G('2026-12-06', 'Tesouro Selic', 500, 'Investimento'));
   const { F, inv } = fluxo(d);
   // v1.06: o Investir previsto (1.080 do plano − 500 já investidos) fica dentro de Investimentos
-  assert.equal(inv.v, 1080); assert.deepEqual(F.itens.Investimentos, { 'Tesouro Selic': 500, 'Investir previsto': 580 }); assert.equal(F.aporteAtivo, null);
+  assert.equal(inv.v, 1080); assert.deepEqual(F.itens.Investimentos, { 'Tesouro Selic': 500, 'Investir previsto · sem ativo definido': 580 }); assert.equal(F.aporteAtivo, null);
 });
 
 test('a dica de Investimentos explica as linhas e mostra o aporte em andamento', () => {
