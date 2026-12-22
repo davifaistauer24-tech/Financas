@@ -2516,6 +2516,11 @@ header.topo.com-voltar { -webkit-mask-image: none; mask-image: none; }
 @media (min-width: 1000px) { :root { --lateral: 264px; } .lat-it { white-space: nowrap; } }
 /* ano nos meses do Orçamento: "Jan/27" em vez de "Jan27" */
 .ob-m small::before { content: '/'; }
+/* v1.12d · Caixinhas: o resumo do topo (Guardado hoje + depósito do mês) não é mais um cartão dentro do cartão; vira o topo dele, com um fio embaixo */
+.cx .ct-corpo > .cx-hero { background: transparent; background-image: none; border: 0; border-radius: 0; box-shadow: none; padding: 0 0 16px; margin-bottom: 16px; border-bottom: 1px solid var(--fio);
+  -webkit-backdrop-filter: none; backdrop-filter: none; }
+/* Extrato no celular: a busca mostra o texto inteiro ("Buscar em todos os meses") ao lado de Filtros */
+@media (max-width: 640px) { .ex-busca .busca { padding-right: 12px; } .ex-fbt { padding: 8px 12px; } }
 /* painel lateral: as telas do mês (Orçamento, Cartões, Caixinhas, Virada, Assinaturas) e as Remessas são estreitas;
    no computador o véu é mais leve, para a tela de baixo continuar legível */
 @media (min-width: 1000px) {

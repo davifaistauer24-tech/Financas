@@ -31,7 +31,7 @@
   function deposito(dados, res, hoje) {
     const o = dados.cxOpcoes || {}; if (o.dia === undefined || String(o.dia).trim() === '') return [];
     const Cx = mod('Caixinhas', 'caixinhas.js'), S = Cx.carregar(dados, res.renda, hoje), dia = S.op.diaDela;
-    // v1.13 · a janela (véspera até 3 dias depois) passa da virada do mês: depósito no dia 1 avisa no último dia do mês
+    // v1.14 · a janela (véspera até 3 dias depois) passa da virada do mês: depósito no dia 1 avisa no último dia do mês
     // anterior, e o do dia 30 ainda cobra nos dias 1 e 2 do mês seguinte (antes os dois casos ficavam sem lembrete)
     const somaMes = (k, n) => { const t = +k.slice(0, 4) * 12 + (+k.slice(5, 7) - 1) + n; return Math.floor(t / 12) + '-' + String(t % 12 + 1).padStart(2, '0'); };
     const dn = (iso) => Date.UTC(+iso.slice(0, 4), +iso.slice(5, 7) - 1, +iso.slice(8, 10)) / 864e5;
