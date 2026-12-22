@@ -2512,6 +2512,25 @@ dialog.qd-ver { border: 0; }
   .kpi.kpi-dia:has(> .kd-st) > .mi-dia { grid-column: 1; }
 }
 @media (min-width: 1000px) { .kd-st b { font-size: 20px; line-height: 24px; } .kd-st { row-gap: 16px; } }
+/* v1.11 · revisão de design (22/12) */
+/* topo das abas (Hoje, Extrato, Futuro): o fundo é o mesmo da página, então o que rola por baixo não aparece mais atrás do título;
+   só os últimos 10px somem aos poucos, para não virar uma faixa dura */
+header.topo { background-color: var(--fundo); background-image: var(--bg-img, none); background-attachment: fixed; background-repeat: no-repeat;
+  -webkit-backdrop-filter: none; backdrop-filter: none;
+  -webkit-mask-image: linear-gradient(#000 calc(100% - 10px), transparent); mask-image: linear-gradient(#000 calc(100% - 10px), transparent); }
+header.topo.com-voltar { -webkit-mask-image: none; mask-image: none; }
+/* cartões do Hoje no celular: o rótulo não é mais cortado ("pode ga…", "cheg…"); quando não cabe na linha, o valor desce, à direita */
+@media (max-width: 640px) {
+  .kpi .kl > div { flex-wrap: wrap; row-gap: 0; }
+  .kpi .kl span { white-space: normal; overflow: visible; }
+  .kpi .kl b { margin-left: auto; }
+}
+/* Por dia no computador: os números da direita não passam por baixo da setinha do canto */
+@media (min-width: 641px) { .kpi.kpi-dia.clicavel:has(> .kd-st) > .kd-st { padding-right: 16px; } }
+/* menu lateral: "Grupos e regras" em uma linha só */
+@media (min-width: 1000px) { :root { --lateral: 264px; } .lat-it { white-space: nowrap; } }
+/* ano nos meses do Orçamento: "Jan/27" em vez de "Jan27" */
+.ob-m small::before { content: '/'; }
 /* painel lateral: as telas do mês (Orçamento, Cartões, Caixinhas, Virada, Assinaturas) e as Remessas são estreitas;
    no computador o véu é mais leve, para a tela de baixo continuar legível */
 @media (min-width: 1000px) {
@@ -2974,7 +2993,7 @@ html, .folha-corpo { overflow-anchor: none; }
 <dialog id="dlg"></dialog>
 <script>
 window.addEventListener('DOMContentLoaded', function () {
-window.VERSAO_APP = 'v1.11-aporte · 22/12 04:53';
+window.VERSAO_APP = 'v1.11-aporte · 22/12 04:54';
 // Ferramentas comuns dos gráficos do app: curva suave, linha vertical que segue o mouse/dedo com os valores,
 // dica flutuante (data-tip) e animações de entrada. Sem dependência do resto do app.
 (function (root) {
@@ -11315,6 +11334,15 @@ function mexe(el, n) { if (calmo() || !el || !el.animate) return; el.animate(MEX
     }
     achou.forEach((n) => { const m = n.nodeValue.match(RX_CT), s = document.createElement('span'); s.className = 'cts'; s.textContent = m[2]; const f = document.createDocumentFragment(); f.append(m[1], s); if (m[3]) f.append(m[3]); n.replaceWith(f); });
   }
+  // v1.11 · "R$" e o número ficam juntos na mesma linha (antes um valor podia quebrar em "−R$" numa linha e "1.086" na outra)
+  const RX_RS = /R\$ (?=[\d−-])/g;
+  const RX_MIL = /(\d) (?=(mil|mi)\b)/g;   // e "956 mil" também não quebra
+  function rsJunto(raiz) {
+    if (typeof document === 'undefined' || !document.createTreeWalker) return;
+    const w = document.createTreeWalker(raiz, 4), achou = [];
+    for (let n = w.nextNode(); n; n = w.nextNode()) if (n.nodeValue.indexOf('R$ ') >= 0 && n.parentElement && !n.parentElement.closest('textarea, [contenteditable]')) achou.push(n);
+    achou.forEach((n) => { n.nodeValue = n.nodeValue.replace(RX_RS, 'R$\u00a0').replace(RX_MIL, '$1\u00a0'); });
+  }
   // folhas: as janelas (dialog) fecham puxando a alça para baixo, com o dedo ou o mouse
   function folhasPuxam() {
     if (typeof document === 'undefined' || document._miFolhas) return; document._miFolhas = true;
@@ -11331,7 +11359,7 @@ function mexe(el, n) { if (calmo() || !el || !el.animate) return; el.animate(MEX
   }
   // v0.94 · números que não cabem: um valor (muitas vezes negativo, o "−" ocupa espaço) que passa da caixa diminui a letra até caber,
   // no máximo até 60% do tamanho; quem rola de lado (tabelas) fica como está. Vale para telas, folhas e janelas.
-  const RX_NUM = /^[−+-]?\s?(R\$\s?)?\d[\d.]*(,\d+)?(\s?(mil|mi|%|x))?$/;
+  const RX_NUM = /^[−+-]?\s?(R\$\s?)?\d[\d.]*(,\d+)?(\s?(mil|mi|%|x|\/dia))?$/;
   const MIN_CABE = 0.6;
   // fator para a letra de um valor de largura "w" que passa "sobra" px da caixa (0.6 a 1)
   function fatorCabe(w, sobra) {
@@ -11541,7 +11569,7 @@ function mexe(el, n) { if (calmo() || !el || !el.animate) return; el.animate(MEX
     $$('[data-mi="sp"]', raiz).forEach(sparkAbre);
     $$('[data-mi="mk"]', raiz).forEach(marcosCrescem);
     $$('[data-mi="dv"]', raiz).forEach((el) => divisorias(el, C));
-    bolhaChips(raiz); seloPaga(raiz); centavos(raiz); folhasPuxam(); vibraEscolhas(); numerosCabem();
+    bolhaChips(raiz); seloPaga(raiz); rsJunto(raiz); centavos(raiz); folhasPuxam(); vibraEscolhas(); numerosCabem();
     // v0.97 · ícones em todo lugar, ícone que mexe ao toque e a onda do toque
     try { enfeita(raiz); if (typeof document !== 'undefined') document.querySelectorAll('dialog[open], .folha').forEach(enfeita); } catch (e) { /* */ }
     iconesMexem(); ondaToque(); barrasCrescem(raiz);
@@ -14033,18 +14061,21 @@ function mexe(el, n) { if (calmo() || !el || !el.animate) return; el.animate(MEX
       out.faixas = base.faixas.slice();
       const xn = xc[2] + nW + (xc[3] - xc[2] - nW) * 0.5 - nW / 2;
       blocos.forEach((b) => {
-        let y = b.y, o = 0; const pais = {};
+        let y = b.y, o = 0; const pais = {}, ordem = [];
         b.rows.forEach((r) => {
           out.grupos.push({ ...r, y, cy: y + Math.max(r.h, ROW) / 2 });
-          if (r.pai) { const p = pais[r.pai] = pais[r.pai] || { nome: r.pai, v: r.paiV, ys: y, filhos: [] }; p.ye = y + r.slot; p.filhos.push({ r, y }); }
-          else { out.faixas.push({ de: b.dd.nome === d0.nome ? 'g' : 'd', nome: b.dd.nome === d0.nome ? r.nome : b.dd.nome, cor: r.cor, x1: xc[2] + nW, y1: b.dd.y + o, x2: xc[3], y2: y, h: r.v * sc, dn: b.dd.nome, gn: r.nome }); o += r.v * sc; }
+          if (r.pai) { if (!pais[r.pai]) { pais[r.pai] = { nome: r.pai, v: r.paiV, ys: y, filhos: [] }; ordem.push({ p: pais[r.pai] }); } const p = pais[r.pai]; p.ye = y + r.slot; p.filhos.push({ r, y }); }
+          else ordem.push({ r, y });
           y += r.slot + G4;
         });
-        // galhos: bloco do destino → galho → cada filho
-        let og = o; Object.values(pais).forEach((p) => {
-          const h = Math.max(2.5, p.v * sc), yg = (p.ys + p.ye) / 2 - h / 2;
+        // v1.11 · as faixas saem do bloco na mesma ordem em que chegam na coluna da direita (galhos e itens soltos juntos);
+        // antes os itens soltos saíam por cima e os galhos por baixo, e a faixa do Fundo cruzava a de Ações Nacionais
+        ordem.forEach((e) => {
+          if (e.r) { const r = e.r; out.faixas.push({ de: b.dd.nome === d0.nome ? 'g' : 'd', nome: b.dd.nome === d0.nome ? r.nome : b.dd.nome, cor: r.cor, x1: xc[2] + nW, y1: b.dd.y + o, x2: xc[3], y2: e.y, h: r.v * sc, dn: b.dd.nome, gn: r.nome }); o += r.v * sc; return; }
+          // galho: bloco do destino → galho → cada filho
+          const p = e.p, h = Math.max(2.5, p.v * sc), yg = (p.ys + p.ye) / 2 - h / 2;
           out.nos.push({ x: xn, y: yg, h, nome: p.nome, v: p.v, cor: b.dd.cor, de: b.dd.nome });
-          out.faixas.push({ de: 'd', nome: b.dd.nome, cor: b.dd.cor, x1: xc[2] + nW, y1: b.dd.y + og, x2: xn, y2: yg, h: p.v * sc, dn: b.dd.nome, gn: p.nome }); og += p.v * sc;
+          out.faixas.push({ de: 'd', nome: b.dd.nome, cor: b.dd.cor, x1: xc[2] + nW, y1: b.dd.y + o, x2: xn, y2: yg, h: p.v * sc, dn: b.dd.nome, gn: p.nome }); o += p.v * sc;
           let oc = 0; p.filhos.forEach(({ r, y: yr }) => { out.faixas.push({ de: 'd', nome: b.dd.nome, cor: r.cor, x1: xn + nW, y1: yg + oc, x2: xc[3], y2: yr, h: r.v * sc, dn: b.dd.nome, gn: p.nome + '|' + r.nome }); oc += r.v * sc; });
         });
       });
@@ -17394,7 +17425,8 @@ function mexe(el, n) { if (calmo() || !el || !el.animate) return; el.animate(MEX
   const mod = (nome, arq) => (typeof module !== 'undefined' && module.exports ? require('./' + arq) : root[nome]);
   const somaMes = (k, n) => { const t = +k.slice(0, 4) * 12 + (+k.slice(5, 7) - 1) + n; return Math.floor(t / 12) + '-' + String((t % 12) + 1).padStart(2, '0'); };
   const FORMAS_OK = (f) => ['', 'Dinheiro', 'PIX', 'Assinatura', 'Reserva', 'Investimento'].includes(f) || f.startsWith('Cartão');
-  const nomes = (l, max) => l.slice(0, max || 4).join(', ') + (l.length > (max || 4) ? '…' : '');
+  // v1.11 · cada nome uma vez só (era "Mercado, Mercado, Restaurante…")
+  const nomes = (l, max) => { const u = [...new Set(l)]; return u.slice(0, max || 4).join(', ') + (u.length > (max || 4) ? '…' : ''); };
   const br = (iso) => iso.slice(8, 10) + '/' + iso.slice(5, 7);
   function conferir(dados, res, hoje) {
     const B = res.base.g, G = mod('Virada', 'virada.js').criarGrupos(dados), mesA = hoje.slice(0, 7), mesP = somaMes(mesA, -1), itens = [];
@@ -20430,7 +20462,7 @@ function mexe(el, n) { if (calmo() || !el || !el.animate) return; el.animate(MEX
   function statsDia(c) {
     const rm = E.res.resumoMes(E.mes), fim = c.fim, porVir = rm.consumoAgendado + rm.consumoPrevisto, fo = c.folgaDia, L = [];
     L.push(Math.abs(fo) < 0.5 ? ['Na linha hoje', '✓', 'bom'] : fo < 0 ? ['Acima da linha', brl(-fo), 'ruim'] : ['Folga hoje', brl(fo), 'bom']);
-    if (c.ritmoMeta < 0) L.push(['Passou da Meta', brl2(c.estourou), 'ruim']); else if (c.temMetaAcima) L.push(['Até a Meta', brl2(c.ateMetaDia) + '/dia', '']);
+    if (c.ritmoMeta < 0) L.push(['Passou da Meta', brl2(c.estourou), 'ruim']); else if (c.temMetaAcima) L.push(['Até a Meta /dia', brl(c.ateMetaDia), '']);   // v1.11 · sem centavos e com o "/dia" no rótulo: "R$ 1.027,28/dia" passava da borda do cartão no computador
     L.push(['Consumo', brl(rm.consumoReal), '']);
     if (fim) L.push(['Fim do mês ≈', brl(fim.p50), '']);
     if (porVir >= 0.5) L.push(['Por vir', brl(porVir), '']);
