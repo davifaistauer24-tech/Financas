@@ -852,12 +852,14 @@
     const root = $('#app');
     const fAntes = root && root.querySelector('.folha'), fCorpo = fAntes && fAntes.querySelector('.folha-corpo'), yAntes = window.scrollY || 0, abaAntes = ultimaAba;
     const fScroll = fCorpo ? fCorpo.scrollTop : 0, cascaAntes = !fAntes && root ? root.querySelector('.casca') : null;
+    let travar = false;   // v1.16 · ver abaixo: segura a altura da página no redesenho da mesma tela
     // barras de abas roláveis (celular) guardam a posição: trocar de gráfico não leva a barra de volta ao início
     const roladas = [], cln = (c) => c.replace(/\s*\bro-[ed]\b/g, ''); if (root) root.querySelectorAll('*').forEach((el) => { if (el.scrollLeft > 0 && el.scrollWidth > el.clientWidth && typeof el.className === 'string' && el.className) { const c = cln(el.className), mesmos = [...root.getElementsByClassName(c)].filter((q) => cln(q.className) === c); roladas.push([c, mesmos.indexOf(el), el.scrollLeft]); } });
     if (!E.mes) E.mes = E.hoje.slice(0, 7);
     if (ANTIGAS[E.aba]) E.aba = ANTIGAS[E.aba];   // #/mais e #/analises de antes da v0.78
     lequeAberto = false; latAberto = false;
     const trocou = ultimaAba !== null && ultimaAba !== E.aba;
+    travar = !trocou && !fAntes && !!(root && root.firstElementChild);
     if (E.aba !== ultimaAba && !voltando) {
       const h = '#/' + E.aba;
       try { if (ultimaAba === null) history.replaceState({ aba: E.aba }, '', h); else if (location.hash !== h) { history.pushState({ aba: E.aba }, '', h); pushes++; } } catch (e) { /* */ }
@@ -925,6 +927,10 @@
     } else {
       const deVolta = fAntes && E.folhaDe === E.aba;   // fechou a folha: a tela de baixo volta como estava
       document.documentElement.classList.remove('com-folha');
+      // v1.16 · redesenhar a mesma tela (tocar num mês do Orçamento, por exemplo) não mexe na rolagem: enquanto o Ritmo e o
+      // Fluxo ainda estão vazios, a página fica mais curta, o navegador puxa a rolagem para cima (ela não pode passar do fim)
+      // e, quando os gráficos voltam, a tela estava no Fluxo. A altura de antes segura a página até tudo estar desenhado.
+      if (travar) root.style.minHeight = root.offsetHeight + 'px';
       root.innerHTML = `<div class="casca">${lateralApp(sec)}<div class="conteudo"><header class="topo${raiz || comAbas ? '' : ' com-voltar'}"><div class="topo-tit">${esq}</div>${dir}</header>
       <main class="principal${deVolta ? '' : anim}${fluir && !deVolta ? ' fluir' : ''}">${corpo}</main>${toast}<div class="sync rodape-sync" id="sync">${esc(E.statusSync)}${E.res ? ' · hoje ' + dataBR(E.hoje) : ''}</div></div></div>`;
       if (deVolta) { const h = document.documentElement, b = h.style.scrollBehavior; h.style.scrollBehavior = 'auto'; window.scrollTo(0, E.folhaY || 0); h.style.scrollBehavior = b; }
@@ -938,6 +944,10 @@
     prepararSeletor(root);
     if (E.aba === 'painel' && E.res) { desenharRitmo(); Explorar.depois(ctxVirada()); if (E.animarHero) { if (ehCel()) contarHero(); E.animarHero = false; } }
     if (typeof MicroApp !== 'undefined' && E.res) seguro(() => MicroApp.liga(root, ctxVirada()), null);   // v0.79 · microinterações das telas
+    if (travar && !document.documentElement.classList.contains('com-folha')) {
+      root.style.minHeight = '';
+      if (Math.abs((window.scrollY || 0) - yAntes) >= 1) { const h = document.documentElement, b = h.style.scrollBehavior; h.style.scrollBehavior = 'auto'; window.scrollTo(0, yAntes); h.style.scrollBehavior = b; }
+    }
   }
   function renderSync() { const s = $('#sync'); if (s) s.textContent = E.statusSync + (E.res ? ' · hoje ' + dataBR(E.hoje) : ''); const l = $('#syncLat'); if (l) l.textContent = E.statusSync; }
   function seletorMes() {
