@@ -2953,6 +2953,25 @@ html, .folha-corpo { overflow-anchor: none; }
 /* v1.10 · valor pago de verdade ao lado da quantidade, e o balanço do aporte */
 .apo-ac .apo-vp { flex: 1 1 80px; }
 .apo-bal { margin-top: 8px; }
+/* v1.11 · revisão de design (22/12) */
+/* topo das abas (Hoje, Extrato, Futuro): o fundo é o mesmo da página, então o que rola por baixo não aparece mais atrás do título;
+   só os últimos 10px somem aos poucos, para não virar uma faixa dura */
+header.topo { background-color: var(--fundo); background-image: var(--bg-img, none); background-attachment: fixed; background-repeat: no-repeat;
+  -webkit-backdrop-filter: none; backdrop-filter: none;
+  -webkit-mask-image: linear-gradient(#000 calc(100% - 10px), transparent); mask-image: linear-gradient(#000 calc(100% - 10px), transparent); }
+header.topo.com-voltar { -webkit-mask-image: none; mask-image: none; }
+/* cartões do Hoje no celular: o rótulo não é mais cortado ("pode ga…", "cheg…"); quando não cabe na linha, o valor desce, à direita */
+@media (max-width: 640px) {
+  .kpi .kl > div { flex-wrap: wrap; row-gap: 0; }
+  .kpi .kl span { white-space: normal; overflow: visible; }
+  .kpi .kl b { margin-left: auto; }
+}
+/* Por dia no computador: os números da direita não passam por baixo da setinha do canto */
+@media (min-width: 641px) { .kpi.kpi-dia.clicavel:has(> .kd-st) > .kd-st { padding-right: 16px; } }
+/* menu lateral: "Grupos e regras" em uma linha só */
+@media (min-width: 1000px) { :root { --lateral: 264px; } .lat-it { white-space: nowrap; } }
+/* ano nos meses do Orçamento: "Jan/27" em vez de "Jan27" */
+.ob-m small::before { content: '/'; }
 </style>
 <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js" defer></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js" defer></script>
@@ -2964,7 +2983,7 @@ html, .folha-corpo { overflow-anchor: none; }
 <dialog id="dlg"></dialog>
 <script>
 window.addEventListener('DOMContentLoaded', function () {
-window.VERSAO_APP = 'v1.10 · 22/12 02:20';
+window.VERSAO_APP = 'v1.11-design · 22/12 04:46';
 // Ferramentas comuns dos gráficos do app: curva suave, linha vertical que segue o mouse/dedo com os valores,
 // dica flutuante (data-tip) e animações de entrada. Sem dependência do resto do app.
 (function (root) {
@@ -11305,6 +11324,14 @@ function mexe(el, n) { if (calmo() || !el || !el.animate) return; el.animate(MEX
     }
     achou.forEach((n) => { const m = n.nodeValue.match(RX_CT), s = document.createElement('span'); s.className = 'cts'; s.textContent = m[2]; const f = document.createDocumentFragment(); f.append(m[1], s); if (m[3]) f.append(m[3]); n.replaceWith(f); });
   }
+  // v1.11 · "R$" e o número ficam juntos na mesma linha (antes um valor podia quebrar em "−R$" numa linha e "1.086" na outra)
+  const RX_RS = /R\$ (?=[\d−-])/g;
+  function rsJunto(raiz) {
+    if (typeof document === 'undefined' || !document.createTreeWalker) return;
+    const w = document.createTreeWalker(raiz, 4), achou = [];
+    for (let n = w.nextNode(); n; n = w.nextNode()) if (n.nodeValue.indexOf('R$ ') >= 0 && n.parentElement && !n.parentElement.closest('textarea, [contenteditable]')) achou.push(n);
+    achou.forEach((n) => { n.nodeValue = n.nodeValue.replace(RX_RS, 'R$\u00a0'); });
+  }
   // folhas: as janelas (dialog) fecham puxando a alça para baixo, com o dedo ou o mouse
   function folhasPuxam() {
     if (typeof document === 'undefined' || document._miFolhas) return; document._miFolhas = true;
@@ -11321,7 +11348,7 @@ function mexe(el, n) { if (calmo() || !el || !el.animate) return; el.animate(MEX
   }
   // v0.94 · números que não cabem: um valor (muitas vezes negativo, o "−" ocupa espaço) que passa da caixa diminui a letra até caber,
   // no máximo até 60% do tamanho; quem rola de lado (tabelas) fica como está. Vale para telas, folhas e janelas.
-  const RX_NUM = /^[−+-]?\s?(R\$\s?)?\d[\d.]*(,\d+)?(\s?(mil|mi|%|x))?$/;
+  const RX_NUM = /^[−+-]?\s?(R\$\s?)?\d[\d.]*(,\d+)?(\s?(mil|mi|%|x|\/dia))?$/;
   const MIN_CABE = 0.6;
   // fator para a letra de um valor de largura "w" que passa "sobra" px da caixa (0.6 a 1)
   function fatorCabe(w, sobra) {
@@ -11531,7 +11558,7 @@ function mexe(el, n) { if (calmo() || !el || !el.animate) return; el.animate(MEX
     $$('[data-mi="sp"]', raiz).forEach(sparkAbre);
     $$('[data-mi="mk"]', raiz).forEach(marcosCrescem);
     $$('[data-mi="dv"]', raiz).forEach((el) => divisorias(el, C));
-    bolhaChips(raiz); seloPaga(raiz); centavos(raiz); folhasPuxam(); vibraEscolhas(); numerosCabem();
+    bolhaChips(raiz); seloPaga(raiz); rsJunto(raiz); centavos(raiz); folhasPuxam(); vibraEscolhas(); numerosCabem();
     // v0.97 · ícones em todo lugar, ícone que mexe ao toque e a onda do toque
     try { enfeita(raiz); if (typeof document !== 'undefined') document.querySelectorAll('dialog[open], .folha').forEach(enfeita); } catch (e) { /* */ }
     iconesMexem(); ondaToque(); barrasCrescem(raiz);
@@ -17334,7 +17361,8 @@ function mexe(el, n) { if (calmo() || !el || !el.animate) return; el.animate(MEX
   const mod = (nome, arq) => (typeof module !== 'undefined' && module.exports ? require('./' + arq) : root[nome]);
   const somaMes = (k, n) => { const t = +k.slice(0, 4) * 12 + (+k.slice(5, 7) - 1) + n; return Math.floor(t / 12) + '-' + String((t % 12) + 1).padStart(2, '0'); };
   const FORMAS_OK = (f) => ['', 'Dinheiro', 'PIX', 'Assinatura', 'Reserva', 'Investimento'].includes(f) || f.startsWith('Cartão');
-  const nomes = (l, max) => l.slice(0, max || 4).join(', ') + (l.length > (max || 4) ? '…' : '');
+  // v1.11 · cada nome uma vez só (era "Mercado, Mercado, Restaurante…")
+  const nomes = (l, max) => { const u = [...new Set(l)]; return u.slice(0, max || 4).join(', ') + (u.length > (max || 4) ? '…' : ''); };
   const br = (iso) => iso.slice(8, 10) + '/' + iso.slice(5, 7);
   function conferir(dados, res, hoje) {
     const B = res.base.g, G = mod('Virada', 'virada.js').criarGrupos(dados), mesA = hoje.slice(0, 7), mesP = somaMes(mesA, -1), itens = [];

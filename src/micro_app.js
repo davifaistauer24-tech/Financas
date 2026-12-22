@@ -1639,6 +1639,14 @@
     }
     achou.forEach((n) => { const m = n.nodeValue.match(RX_CT), s = document.createElement('span'); s.className = 'cts'; s.textContent = m[2]; const f = document.createDocumentFragment(); f.append(m[1], s); if (m[3]) f.append(m[3]); n.replaceWith(f); });
   }
+  // v1.11 · "R$" e o número ficam juntos na mesma linha (antes um valor podia quebrar em "−R$" numa linha e "1.086" na outra)
+  const RX_RS = /R\$ (?=[\d−-])/g;
+  function rsJunto(raiz) {
+    if (typeof document === 'undefined' || !document.createTreeWalker) return;
+    const w = document.createTreeWalker(raiz, 4), achou = [];
+    for (let n = w.nextNode(); n; n = w.nextNode()) if (n.nodeValue.indexOf('R$ ') >= 0 && n.parentElement && !n.parentElement.closest('textarea, [contenteditable]')) achou.push(n);
+    achou.forEach((n) => { n.nodeValue = n.nodeValue.replace(RX_RS, 'R$\u00a0'); });
+  }
   // folhas: as janelas (dialog) fecham puxando a alça para baixo, com o dedo ou o mouse
   function folhasPuxam() {
     if (typeof document === 'undefined' || document._miFolhas) return; document._miFolhas = true;
@@ -1655,7 +1663,7 @@
   }
   // v0.94 · números que não cabem: um valor (muitas vezes negativo, o "−" ocupa espaço) que passa da caixa diminui a letra até caber,
   // no máximo até 60% do tamanho; quem rola de lado (tabelas) fica como está. Vale para telas, folhas e janelas.
-  const RX_NUM = /^[−+-]?\s?(R\$\s?)?\d[\d.]*(,\d+)?(\s?(mil|mi|%|x))?$/;
+  const RX_NUM = /^[−+-]?\s?(R\$\s?)?\d[\d.]*(,\d+)?(\s?(mil|mi|%|x|\/dia))?$/;
   const MIN_CABE = 0.6;
   // fator para a letra de um valor de largura "w" que passa "sobra" px da caixa (0.6 a 1)
   function fatorCabe(w, sobra) {
@@ -1865,7 +1873,7 @@
     $$('[data-mi="sp"]', raiz).forEach(sparkAbre);
     $$('[data-mi="mk"]', raiz).forEach(marcosCrescem);
     $$('[data-mi="dv"]', raiz).forEach((el) => divisorias(el, C));
-    bolhaChips(raiz); seloPaga(raiz); centavos(raiz); folhasPuxam(); vibraEscolhas(); numerosCabem();
+    bolhaChips(raiz); seloPaga(raiz); rsJunto(raiz); centavos(raiz); folhasPuxam(); vibraEscolhas(); numerosCabem();
     // v0.97 · ícones em todo lugar, ícone que mexe ao toque e a onda do toque
     try { enfeita(raiz); if (typeof document !== 'undefined') document.querySelectorAll('dialog[open], .folha').forEach(enfeita); } catch (e) { /* */ }
     iconesMexem(); ondaToque(); barrasCrescem(raiz);

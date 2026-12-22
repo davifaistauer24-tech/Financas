@@ -2938,3 +2938,22 @@ html, .folha-corpo { overflow-anchor: none; }
 /* v1.10 · valor pago de verdade ao lado da quantidade, e o balanço do aporte */
 .apo-ac .apo-vp { flex: 1 1 80px; }
 .apo-bal { margin-top: 8px; }
+/* v1.11 · revisão de design (22/12) */
+/* topo das abas (Hoje, Extrato, Futuro): o fundo é o mesmo da página, então o que rola por baixo não aparece mais atrás do título;
+   só os últimos 10px somem aos poucos, para não virar uma faixa dura */
+header.topo { background-color: var(--fundo); background-image: var(--bg-img, none); background-attachment: fixed; background-repeat: no-repeat;
+  -webkit-backdrop-filter: none; backdrop-filter: none;
+  -webkit-mask-image: linear-gradient(#000 calc(100% - 10px), transparent); mask-image: linear-gradient(#000 calc(100% - 10px), transparent); }
+header.topo.com-voltar { -webkit-mask-image: none; mask-image: none; }
+/* cartões do Hoje no celular: o rótulo não é mais cortado ("pode ga…", "cheg…"); quando não cabe na linha, o valor desce, à direita */
+@media (max-width: 640px) {
+  .kpi .kl > div { flex-wrap: wrap; row-gap: 0; }
+  .kpi .kl span { white-space: normal; overflow: visible; }
+  .kpi .kl b { margin-left: auto; }
+}
+/* Por dia no computador: os números da direita não passam por baixo da setinha do canto */
+@media (min-width: 641px) { .kpi.kpi-dia.clicavel:has(> .kd-st) > .kd-st { padding-right: 16px; } }
+/* menu lateral: "Grupos e regras" em uma linha só */
+@media (min-width: 1000px) { :root { --lateral: 264px; } .lat-it { white-space: nowrap; } }
+/* ano nos meses do Orçamento: "Jan/27" em vez de "Jan27" */
+.ob-m small::before { content: '/'; }
