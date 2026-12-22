@@ -51,6 +51,7 @@
     if (!/^\d{4}-\d{2}-\d{2}$/.test(c.data || '')) return 'Data inválida.';
     if (!(c.valor > 0)) return 'Valor inválido.';
     const qtd = isFinite(c.qtd) ? c.qtd : 0;
+    if (qtd < 0) return 'Quantidade inválida (para vender, use Registrar venda).';   // v1.15
     a.qtd = r2000((a.qtd !== undefined ? a.qtd : (+a.qtdInicial || 0)) + qtd);
     a.valor = (+a.valor || 0) + c.valor;
     somarTotal(C); C.em = hoje;
@@ -77,7 +78,10 @@
     if (C.ativos.some((a) => eqi(a.ticker, tk))) return 'Esse ticker já está na carteira.';
     const qtd = isFinite(x.qtd) && x.qtd >= 0 ? x.qtd : 0, valor = isFinite(x.valor) && x.valor >= 0 ? r2(x.valor) : 0;
     garantirClasse(C, cl);
-    C.ativos.push({ classe: (C.classes.find((c) => eqi(c.classe, cl)) || {}).classe || cl, ticker: tk, qtdInicial: 0, valorManual: '', valor, qtd, nota: null, digitado: valor > 0 });
+    // v1.15 · classe sem questionário (renda fixa, cripto, exterior…): nota 1, como os outros ativos dela ganham na planilha.
+    // Com nota vazia o Calcular nunca incluía o ativo, e o app não tem onde digitar a nota dessas classes.
+    const cls = C.classes.find((c) => eqi(c.classe, cl)) || {}, comQuest = /^(ação|fii)$/i.test(String(cls.questionario || '').trim());
+    C.ativos.push({ classe: cls.classe || cl, ticker: tk, qtdInicial: 0, valorManual: '', valor, qtd, nota: comQuest ? null : 1, digitado: valor > 0 });
     somarTotal(C);
     return '';
   }

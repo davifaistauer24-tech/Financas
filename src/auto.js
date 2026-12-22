@@ -66,9 +66,13 @@
             out.criadas++;
           } else {
             const e = existentes[k], g = dados.gastos[e.i];
-            if (Math.abs(e.valor - valor) > 0.001) { g.valor = valor; out.atualizadas++; }
-            if (e.data !== data) { g.data = data; out.redatadas++; }
-            existentes[k] = { i: e.i, valor, data };
+            // v1.15 · cobrança que já saiu (hoje ou antes) fica como está: o valor e a data que a pessoa corrigiu no
+            // Extrato não voltam, e trocar o dia da assinatura não move a cobrança que já aconteceu
+            if (String(g.data || '') > hoje) {
+              if (Math.abs(e.valor - valor) > 0.001) { g.valor = valor; out.atualizadas++; }
+              if (e.data !== data) { g.data = data; out.redatadas++; }
+              existentes[k] = { i: e.i, valor, data };
+            }
           }
         }
         mes = somaMes(mes, iv);
@@ -131,7 +135,9 @@
   }
 
   // Nova assinatura (frm_GerenciarAssinaturas "+ Nova"): dia e mês de início vêm da 1ª cobrança
-  function novaAssinatura(dados, nome, freq, valor, primeira) {
+  // v1.15 · passadas = hoje ('aaaa-mm-dd'): com a 1ª cobrança num mês que já passou, lança também as cobranças dos meses
+  // passados (o gerar só cria do mês atual em diante). Mês que já tem um lançamento com esse nome fica como está.
+  function novaAssinatura(dados, nome, freq, valor, primeira, passadas) {
     nome = String(nome || '').trim();
     if (!nome) return { ok: false, erro: 'Informe o nome.' };
     if (!INTERVALO[freq]) return { ok: false, erro: 'Frequência inválida.' };
@@ -142,7 +148,17 @@
     dados.assinaturas = dados.assinaturas || []; dados.assinaturasConfig = dados.assinaturasConfig || [];
     dados.assinaturas.push({ nome, frequencia: freq, ativa: true, dia: +primeira.slice(8), inicio: '', essencial: '' });
     dados.assinaturasConfig.push({ nome, valor: r2(valor), vig: primeira.slice(0, 7) });
-    return { ok: true };
+    let criadas = 0;
+    if (/^\d{4}-\d{2}-\d{2}$/.test(passadas || '')) {
+      const mesAtual = passadas.slice(0, 7), dia = diaCobranca(+primeira.slice(8)), iv = INTERVALO[freq], tem = new Set();
+      (dados.gastos = dados.gastos || []).forEach((g) => { if (mesmaAss(g.desc, nome)) tem.add(String(g.data || '').slice(0, 7)); });
+      for (let mes = primeira.slice(0, 7), n = 0; mes < mesAtual && n < 600; mes = somaMes(mes, iv), n++) {
+        if (tem.has(mes)) continue;
+        dados.gastos.push({ data: dataNoMes(mes, dia), desc: nome, valor: r2(valor), precisava: '—', forma: 'Assinatura', obs: '', idCartao: '' }); criadas++;
+      }
+      if (criadas) dados.gastos.sort((a, b) => String(a.data || '').localeCompare(String(b.data || '')));
+    }
+    return { ok: true, passadas: criadas };
   }
 
   // Editar (nome, valor, dia). Valor novo vale a partir da próxima cobrança: o mês atual se a deste mês ainda não saiu, senão o
