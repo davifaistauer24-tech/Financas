@@ -688,7 +688,7 @@ h2 .info { vertical-align: 2px; }
 .ob-v { font-size: var(--fs-xs); font-weight: 700; color: var(--sub); text-align: center; height: 18px; line-height: 18px; white-space: nowrap; }
 .ob.on .ob-v { color: var(--acento); }
 .ob-pilha { position: relative; flex: 1; display: flex; flex-direction: column-reverse; gap: 2px; margin: 0 auto; width: min(100%, 34px); }
-.ob-pilha i { display: block; border-radius: 4px; flex: none; transform-origin: bottom; animation: sobe 520ms var(--ease) both; }
+.ob-pilha i { display: block; border-radius: 4px; flex: none; transform-origin: bottom; }   /* v1.15 · a subida das colunas é do MicroApp (orcamento), quando o painel aparece na tela */
 .ob.fut .ob-pilha i { opacity: .45; }
 .seg-guard, .orc-leg i.seg-guard { background: repeating-linear-gradient(-45deg, color-mix(in srgb, var(--c-guard) 70%, var(--card)) 0 3px, color-mix(in srgb, var(--c-guard) 35%, var(--card)) 3px 6px); }
 .ob-renda { position: absolute; left: -3px; right: -3px; height: 2px; border-radius: 2px; background: var(--txt); opacity: .7; z-index: 1; }
@@ -733,6 +733,23 @@ h2 .info { vertical-align: 2px; }
   .orc-corpo { grid-template-columns: minmax(0, 1fr) 400px; }
 }
 @media (prefers-reduced-motion: reduce) { .ob-pilha i, .pop { animation: none; } }
+/* v1.15 · microinterações do Orçamento (micro_app.js › orcamento): a luz que corre até o mês tocado fica atrás das colunas,
+   a coluna afunda no dedo, as linhas vão para o lado com o dedo e as barras enchem com mola (sem a transição de largura, que atrasaria a mola) */
+.orc-cols { position: relative; }
+.orc-cols > .ob { position: relative; z-index: 1; }
+.orc-luz { position: absolute; left: 0; top: 0; z-index: 0; border-radius: var(--r-s); background: var(--tinta); pointer-events: none; will-change: transform, width; }
+.ob.on.ob-indo { background: transparent; }
+.ob-pilha { transform-origin: bottom center; }
+.ob-renda { transform-origin: center; }
+.orc-lin { touch-action: pan-y; }
+.orc .ol-tr > div { transition: none; }
+.fluir .orc .ol-tr > div { animation: none; }
+.orc .ol-tr.treme { animation: treme .38s 1; }
+@media (hover: hover) {
+  .orc-cols .ob-pilha { transition: opacity var(--rapido); }
+  .orc-cols:hover .ob:not(:hover):not(.on) .ob-pilha { opacity: .55; }
+}
+@media (prefers-reduced-motion: reduce) { .orc-luz { display: none; } .ob.on.ob-indo { background: var(--tinta); } .orc .ol-tr.treme { animation: none; } }
 
 
 /* ---------- v0.18: barras fluidas, linha vertical dos gráficos, dicas ---------- */

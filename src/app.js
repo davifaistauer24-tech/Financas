@@ -1106,13 +1106,13 @@
     const o = sel.o, nomeSel = MESES[+sel.m.slice(5) - 1];
     const linhas = o.linhas.map((l) => {
       const u = l.plano ? l.gastei / l.plano : null;
-      return `<div class="ol"><div class="ol-t"><span>${esc(l.linha)}</span><span><b>${brl(l.gastei)}</b>${l.plano !== null ? ' de ' + brl(l.plano) : ''}</span></div>
+      return `<div class="ol" data-ln="${esc(l.linha)}" data-g="${Math.round(l.gastei)}"><div class="ol-t"><span>${esc(l.linha)}</span><span><b>${brl(l.gastei)}</b>${l.plano !== null ? ' de ' + brl(l.plano) : ''}</span></div>
         <div class="ol-tr"><div class="${u !== null && u > 1.005 ? 'passou' : ''}" style="width:${u === null ? 0 : Math.min(100, u * 100).toFixed(1)}%"></div></div></div>`;
     }).join('');
     const T = seguro(() => Tendencia.calcular(E.dados, R, E.hoje, mesFim), null), C = T && T.cartoes;
     const stat = (c, d) => (c ? `<div class="ost"><span>${esc(c.rot)}${info(String(d || '').replace(/\n/g, '. ').replace(/\.\. /g, '. '))}</span><b>${esc(c.val)}<small> ${esc(c.un || '')}</small></b></div>` : '');
     const estado = o.congelado ? `orçamento congelado · ${pct(o.total / o.totalPlano)} usado` : 'sem orçamento congelado';
-    return `<section class="painel orc"><div class="orc-cab"><div><h2>Orçamento ${info('Cada coluna é um mês: o quanto da renda foi para fixos, essencial, escolha e o que a caixinha pagou; em cima, mais claro, o que foi guardado (caixinhas e investimento). O traço é a renda do mês. Toque num mês para ver as linhas do plano.')}</h2><div class="sub">${esc(nomeSel)} · ${esc(estado)}</div></div>
+    return `<section class="painel orc" data-mi="orc"><div class="orc-cab"><div><h2>Orçamento ${info('Cada coluna é um mês: o quanto da renda foi para fixos, essencial, escolha e o que a caixinha pagou; em cima, mais claro, o que foi guardado (caixinhas e investimento). O traço é a renda do mês. Toque num mês para ver as linhas do plano.')}</h2><div class="sub">${esc(nomeSel)} · ${esc(estado)}</div></div>
       <div class="orc-stats">${C ? stat(C.gasto, T.dicas.gasto) + stat(C.rig, T.dicas.rig) + stat(C.dias, T.dicas.dias) : ''}</div></div>
       <div class="orc-corpo"><div class="orc-graf"><div class="orc-cols" style="--n:${dados.length}">${dados.map((d, i) => col(d, i)).join('')}</div>
         <div class="orc-leg">${CORES.map(([k, t, c]) => `<span><i class="seg-${k}"${c ? ` style="background:${c}"` : ''}></i>${t}</span>`).join('')}<span><i class="leg-renda"></i>Renda</span></div></div>
