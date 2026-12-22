@@ -2157,8 +2157,9 @@ svg.brilha { animation: brilha 1.2s ease-out; }
 .ap-k { position: absolute; top: 50%; display: grid; place-items: center; width: 34px; height: 34px; margin: -16px 0 0 -16px; border-radius: 50%; background: var(--card); color: var(--acento); box-shadow: 0 2px 8px color-mix(in srgb, var(--txt) 30%, transparent), 0 0 0 3px var(--acento); } .ap-k svg { width: 18px; height: 18px; }
 .ap-l { display: grid; gap: 8px; } .ap-i .ap-tr { height: 9px; margin-top: 4px; }
 .ap-i .ap-a { background: var(--c); } .ap-i .ap-b { background: repeating-linear-gradient(-45deg, var(--c) 0 4px, color-mix(in srgb, var(--c) 45%, transparent) 4px 8px); border-radius: 99px; }
-.ap-m { position: absolute; top: 50%; width: 18px; height: 18px; margin-top: -8px; border-radius: 50%; background: var(--card); box-shadow: 0 0 0 2px var(--c); display: grid; place-items: center; color: var(--card); text-decoration: none; transform: translateX(-50%); } .ap-m svg { width: 12px; height: 12px; }
-.ap-i.ok .ap-m { background: var(--bom); box-shadow: 0 0 0 2px var(--bom); }
+/* v1.11 · a meta é um traço na barra (antes uma bolinha com ✓ que herdava o grid de .ap-m e ficava torta); o estado vai no texto */
+.ap-mk { position: absolute; top: -4px; bottom: -4px; width: 3px; border-radius: 2px; background: var(--txt); box-shadow: 0 0 0 1.5px var(--card); transform: translateX(-50%); text-decoration: none; }
+.ap-i.ok .ap-lt > span:first-child, .ap-i.ok .ap-n { color: var(--bom); font-weight: 700; }
 /* 5 · segurar para comprar */
 .ds-esp { display: flex; justify-content: space-between; gap: 8px; font-size: 12px; color: var(--sub); margin-top: 8px; } .ds-esp b { color: var(--txt); } .ds-esp b.ok { color: var(--bom); }
 .ds-esp-t { height: 5px; border-radius: 4px; background: var(--campo); overflow: hidden; } .ds-esp-t i { display: block; height: 100%; border-radius: 4px; background: var(--c, var(--acento)); }
@@ -2534,6 +2535,11 @@ header.topo.com-voltar { -webkit-mask-image: none; mask-image: none; }
 @media (min-width: 1000px) { :root { --lateral: 264px; } .lat-it { white-space: nowrap; } }
 /* ano nos meses do Orçamento: "Jan/27" em vez de "Jan27" */
 .ob-m small::before { content: '/'; }
+/* v1.12d · Caixinhas: o resumo do topo (Guardado hoje + depósito do mês) não é mais um cartão dentro do cartão; vira o topo dele, com um fio embaixo */
+.cx .ct-corpo > .cx-hero { background: transparent; background-image: none; border: 0; border-radius: 0; box-shadow: none; padding: 0 0 16px; margin-bottom: 16px; border-bottom: 1px solid var(--fio);
+  -webkit-backdrop-filter: none; backdrop-filter: none; }
+/* Extrato no celular: a busca mostra o texto inteiro ("Buscar em todos os meses") ao lado de Filtros */
+@media (max-width: 640px) { .ex-busca .busca { padding-right: 12px; } .ex-fbt { padding: 8px 12px; } }
 /* painel lateral: as telas do mês (Orçamento, Cartões, Caixinhas, Virada, Assinaturas) e as Remessas são estreitas;
    no computador o véu é mais leve, para a tela de baixo continuar legível */
 @media (min-width: 1000px) {
@@ -2973,9 +2979,18 @@ html, .folha-corpo { overflow-anchor: none; }
   .ct-rodape .btn { min-height: 40px; }
   .ct-rod-bts { flex: none; margin-left: 0; }
 }
-/* v1.10 · valor pago de verdade ao lado da quantidade, e o balanço do aporte */
-.apo-ac .apo-vp { flex: 1 1 80px; }
-.apo-bal { margin-top: 8px; }
+/* v1.11 · Investir no mês em 4 passos */
+.apo-passo { display: grid; gap: 8px; margin-top: 12px; padding: 16px; background: var(--card); border: 1px solid var(--borda-quadro); border-radius: var(--r-l); box-shadow: var(--sombra); }
+.apo-passo.off { opacity: .6; }
+.apo-pn { display: flex; align-items: center; gap: 8px; }
+.apo-num { width: 24px; height: 24px; flex: none; display: grid; place-items: center; border-radius: 50%; background: var(--tinta); color: var(--acento); font-size: var(--fs-xs); font-weight: 700; }
+.apo-pt1 { flex: 1; }
+.apo-st { font-size: var(--fs-xs); font-weight: 700; color: var(--sub); } .apo-st.ok { color: var(--bom); }
+.apo-cq { flex: 1; align-self: center; }
+.apo-q { display: flex; gap: 8px; align-items: flex-end; } .apo-q .apo-f.grande { flex: 1; } .apo-q .apo-fol { flex: 0 0 96px; }
+.apo-trl { display: flex; align-items: center; gap: 8px; font-size: var(--fs-s); } .apo-trl span { flex: 1; } .apo-trl.ok b { color: var(--bom); }
+.apo-ac select { font: inherit; padding: 8px; border-radius: var(--r-s); border: 1px solid var(--borda-campo); background: var(--campo); color: var(--txt); }
+.apo-hist { margin-top: 12px; } .apo-hist .apo-tr { margin-top: 8px; } .apo-pvd { margin-top: 12px; }
 </style>
 <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js" defer></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js" defer></script>
@@ -2987,7 +3002,7 @@ html, .folha-corpo { overflow-anchor: none; }
 <dialog id="dlg"></dialog>
 <script>
 window.addEventListener('DOMContentLoaded', function () {
-window.VERSAO_APP = 'v1.11-design · 22/12 04:49';
+window.VERSAO_APP = 'v1.12d · 22/12 05:13';
 // Ferramentas comuns dos gráficos do app: curva suave, linha vertical que segue o mouse/dedo com os valores,
 // dica flutuante (data-tip) e animações de entrada. Sem dependência do resto do app.
 (function (root) {
@@ -3408,7 +3423,10 @@ window.VERSAO_APP = 'v1.11-design · 22/12 04:49';
   const AUTO = new Set(['atualizadoEm', 'faseProj', 'log', 'modeloRitmo', 'mesesForaModelo', 'planoCongelado', 'planoDias', 'fechamentos',
     'fechamentosPlanilha', 'fotosLiberdade', 'ipca', 'cdi', 'provSemResposta', 'cxCampo']);
   // campos automáticos dentro de registros (cotação, preço, data da cotação)
-  const AUTO_CAMPO = new Set(['cotEm', 'preco', 'cot', 'em', 'cambio', 'correlacao', 'snap']);
+  const AUTO_CAMPO = new Set(['cotEm', 'preco', 'cot', 'em', 'cambio', 'correlacao', 'snap', 'risco']);
+  // v1.12 · dentro de um campo automático (carteira.correlacao.*, classes[i].risco…) nada é conflito, em qualquer nível:
+  // junta normalmente e descarta os "conflitos" (antes a correlação recalculada nos dois aparelhos travava a junção)
+  const ehAuto = (caminho) => AUTO.has(caminho[0]) || caminho.some((k) => typeof k === 'string' && AUTO_CAMPO.has(k));
   const ehObj = (x) => x !== null && typeof x === 'object' && !Array.isArray(x);
   // JSON com chaves em ordem: o mesmo conteúdo dá o mesmo texto, seja qual for a ordem em que os campos foram criados
   function chave(x) {
@@ -3517,6 +3535,7 @@ window.VERSAO_APP = 'v1.11-design · 22/12 04:49';
 
   // junta um valor qualquer; conflito vai para a lista (e fica o da nuvem, para o app decidir)
   function juntarValor(b, l, r, caminho, conflitos) {
+    if (!conflitos.auto && caminho.length && ehAuto(caminho)) { const lixo = []; lixo.auto = true; return juntarValor(b, l, r, caminho, lixo); }
     if (igual(l, r)) return l;
     if (igual(b, l)) return r;
     if (igual(b, r)) return l;
@@ -3536,11 +3555,23 @@ window.VERSAO_APP = 'v1.11-design · 22/12 04:49';
     return r;
   }
 
+  // v1.12 · os IDs de compra no cartão (C000123) e de pagamento (P00012) nascem como "maior + 1" em cada aparelho: se os dois
+  // criaram um entre uma sincronização e outra, saem iguais e o pagamento de um cobre a compra do outro. Junção assim não é
+  // automática: vira conflito e o app pergunta qual versão fica (a outra vai para as cópias de segurança).
+  function idsRepetidos(d) {
+    const out = [], rep = (lista, campo, nome) => { const visto = new Map(); (lista || []).forEach((x) => { const k = x && String(x[campo] || '').trim(); if (!k) return; const c = chave(x); if (visto.has(k) && visto.get(k) !== c) out.push(nome + ' ' + k + ' repetido'); else visto.set(k, c); }); };
+    if (!ehObj(d)) return out;
+    rep((d.gastos || []).filter((g) => g && /^C\d+$/.test(String(g.idCartao || '').trim())), 'idCartao', 'gastos.idCartao');
+    rep(d.cartoes && d.cartoes.pagamentos, 'cod', 'cartoes.pagamentos');
+    return [...new Set(out)];
+  }
   // base, local, remoto = dados inteiros. Devolve { ok, dados, conflitos }. ok = nada em conflito (pode usar sem perguntar).
   function juntar(base, local, remoto) {
     if (!ehObj(base) || !ehObj(local) || !ehObj(remoto)) return { ok: false, dados: null, conflitos: ['sem base'] };
     const conflitos = [];
     const dados = juntarValor(base, local, remoto, [], conflitos);
+    const jaTinha = new Set(idsRepetidos(local).concat(idsRepetidos(remoto)));   // repetido de antes (de um lado só) não trava
+    idsRepetidos(dados).filter((c) => !jaTinha.has(c)).forEach((c) => conflitos.push(c));
     return { ok: conflitos.length === 0, dados, conflitos };
   }
   const api = { juntar, juntarLista, juntarValor, chave, igual, trechos, AUTO };
@@ -4551,7 +4582,7 @@ window.VERSAO_APP = 'v1.11-design · 22/12 04:49';
         t.push({ data: g.data, pri: 1, val: -v, txt: ddmm(g.data) + ' Resgate: ' + String(g.cx).trim() + ' (' + desc + ') ' + rs(v) + ': ainda não entrou na conta' });
       }
       if (forma === 'Reserva' || forma === 'Investimento') { /* acima */
-      } else if ((forma === 'PIX' || forma === 'Dinheiro') && tagPlanejado(obs) === 0) {
+      } else if ((forma === 'PIX' || forma === 'Dinheiro' || /^d[ée]bito\b/i.test(forma)) && tagPlanejado(obs) === 0) {
         if (g.data > hoje) t.push({ data: g.data, pri: 2, val: -v, txt: ddmm(g.data) + ' ' + desc + ' ' + rs(v) + ': já saiu antes da data' });
         else if (g.data >= limPix) t.push({ data: g.data, pri: 3, val: v, txt: ddmm(g.data) + ' ' + desc + ' ' + rs(v) + ': ainda não saiu da conta' });
       }
@@ -4608,8 +4639,13 @@ window.VERSAO_APP = 'v1.11-design · 22/12 04:49';
     else if (!ok.length) s += '; ainda não bateu nenhuma vez';
     return s + '.';
   }
+  // v1.12 · hora local com o fuso (ex.: 2026-12-22T22:30:05-03:00): o dia (slice 0,10) é o daqui, não o de Greenwich, e new Date() lê igual
+  function agoraLocal() {
+    const d = new Date(), p = (n) => String(Math.abs(n)).padStart(2, '0'), o = -d.getTimezoneOffset();
+    return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()) + 'T' + p(d.getHours()) + ':' + p(d.getMinutes()) + ':' + p(d.getSeconds()) + (o >= 0 ? '+' : '-') + p(Math.trunc(o / 60)) + ':' + p(o % 60);
+  }
   function gravarConferencia(dados, onde, banco, plan, sit, exp) {
-    garantir(dados).conferencias.push({ em: new Date().toISOString(), onde, banco: r2(banco), plan: r2(plan), dif: r2(banco - plan), sit, exp: String(exp || '').slice(0, 250) });
+    garantir(dados).conferencias.push({ em: agoraLocal(), onde, banco: r2(banco), plan: r2(plan), dif: r2(banco - plan), sit, exp: String(exp || '').slice(0, 250) });
   }
 
   // ---------- parcelas (CtParcelas) ----------
@@ -4648,7 +4684,8 @@ window.VERSAO_APP = 'v1.11-design · 22/12 04:49';
   // v0.61 · falta pagar de todas as compras parceladas: as parcelas dos próximos meses + o que ainda não foi pago da deste mês
   function faltaParcelas(S) {
     const mh = mesDe(S.hoje), porId = {}; S.compras.forEach((x) => { porId[x.id] = x; });
-    return r2(parcelas(S).reduce((s, p) => s + p.restante + p.ids.reduce((a, id) => { const x = porId[id]; return x && mesDe(x.data) === mh ? a + Math.max(0, x.valor - (x.pago || 0)) : a; }, 0), 0));
+    // v1.12 · parcela futura já paga adiantada (pagamento do cartão que cobriu) não falta mais: conta valor − pago, como a do mês
+    return r2(parcelas(S).reduce((s, p) => s + p.ids.reduce((a, id) => { const x = porId[id]; return x && mesDe(x.data) >= mh ? a + Math.max(0, x.valor - (x.pago || 0)) : a; }, 0), 0));
   }
 
   const api = { config, formas,
@@ -5014,6 +5051,7 @@ window.VERSAO_APP = 'v1.11-design · 22/12 04:49';
       } else {
         const g = { data: b.data, valor: b.valor, prec: b.precisava, origem: b.idx, transbordo: false };
         if (forma === 'Dinheiro' || eq(forma, 'PIX') || forma === 'Cartão') { g.desc = b.desc; g.forma = eq(forma, 'PIX') ? 'PIX' : forma; }
+        else if (/^d[ée]bito\b/i.test(forma)) { g.desc = b.desc; g.forma = 'PIX'; }   // v1.12 · débito em conta sai da conta como o PIX
         else { g.desc = b.desc + ' (forma de pagamento não reconhecida: ' + forma + ')'; g.forma = 'Dinheiro'; }
         (fila[ch] = fila[ch] || []).push(g);
       }
@@ -5218,9 +5256,12 @@ window.VERSAO_APP = 'v1.11-design · 22/12 04:49';
   // A linhaFase (régua interna da previsão e do Modelo) continua como estava.
   function linhaVisivel(c, chave, diaFim, evs) {
     const iS = indiceSust(c.tipos), ult = c.marcos.length - 1;
-    if (iS >= ult) { c.linhaVer = c.linhaFase; c.tipoLinhaVer = c.tipos[c.faseFim]; c.metaFixa = 0; c.metaRef = 0; return; }
+    // v1.11 · a linha do gráfico é uma reta fixa de 0 até o marco da fase (no máximo a Sustentável): na troca de fase
+    // ela não recomeça mais do gasto da véspera (o salto que aparecia no dia da troca).
+    const reta = (alvo) => { c.linhaVer = [0]; for (let d = 1; d <= c.dias; d++) c.linhaVer[d] = r2(c.marcos[alvo] * d / c.dias); c.tipoLinhaVer = c.tipos[alvo]; };
+    if (iS >= ult) { reta(c.faseFim); c.metaFixa = 0; c.metaRef = 0; return; }
     const f = faseDoMes(chave, c.dias, diaFim, c.real, c.marcos.slice(0, iS + 1), evs);
-    c.linhaVer = f.linha; c.tipoLinhaVer = c.tipos[f.faseFim];
+    reta(f.faseFim);
     // v0.95 · a reta da Meta só aparece na fase 3, quando o gasto real já passou da Sustentável (antes disso ela só puxava a escala para cima)
     const dReal = Math.min(Math.max(diaFim, 1), c.dias);
     c.metaRef = c.marcos[ult]; c.metaFixa = c.real[dReal] > c.marcos[iS] + 0.005 ? c.marcos[ult] : 0;
@@ -5232,11 +5273,8 @@ window.VERSAO_APP = 'v1.11-design · 22/12 04:49';
     k.passouLinha = Math.max(0, k.gasto - k.linhaDia);
     k.ateMetaDia = Math.max(0, k.ritmoMeta);
     k.temMetaAcima = k.dispMeta > k.linhaDia + 0.5;
-    if (c.faseFim > iS) {
-      // a linha de hoje como seria sem passar da Sustentável (mesma regra do faseDoMes, com as fases até ela)
-      const f = faseDoMes(mesHoje, c.dias, dia, c.real, c.marcos.slice(0, iS + 1), evs);
-      k.folgaDia = f.linha[dia] - k.gasto;
-    } else k.folgaDia = k.folga;
+    // v1.11 · a folga é contra a mesma reta que o gráfico mostra
+    k.folgaDia = c.linhaVer[dia] - k.gasto;
   }
   function ritmo(dados, res) {
     const hoje = res.hoje, mesHoje = mesDe(hoje), diaHoje = +hoje.slice(8, 10);
@@ -5715,7 +5753,7 @@ window.VERSAO_APP = 'v1.11-design · 22/12 04:49';
     res.base.g.forEach((b) => {
       if (!b.ok || b.mes !== mes) return;
       if (b.tipo === 'Consumo' && !b.pagoCx) consumoLanc += b.valor;
-      if (b.data > hoje && !b.parcela && (b.forma === 'PIX' || b.forma === 'Dinheiro' || b.forma.slice(0, 6) === 'Cartão')) futuro += b.valor;
+      if (b.data > hoje && !b.parcela && (b.forma === 'PIX' || b.forma === 'Dinheiro' || b.forma.slice(0, 6) === 'Cartão' || /^d[ée]bito\b/i.test(b.forma))) futuro += b.valor;
       if (b.forma === 'Assinatura' && b.data > hoje) assin += b.valor;
     });
     res.base.r.forEach((x) => { if (x.ok && x.mes === mes && x.data > hoje && x.valor > 0) rendaF += x.valor; });
@@ -7588,7 +7626,7 @@ window.VERSAO_APP = 'v1.11-design · 22/12 04:49';
     }
     // 7. salário do mês que abre como Real
     const tSal = 'Salário de ' + mesExtenso(ini) + ' como Real';
-    const sal = (dados.renda || []).find((x) => (x.data || '').slice(0, 7) === ini && /^salário/i.test(String(x.desc).trim()));
+    const sal = (dados.renda || []).find((x) => (x.data || '').slice(0, 7) === ini && /^sal[aá]rio/i.test(String(x.desc).trim()));
     if (!sal) P('salario', 2, tSal, mesHoje >= ini ? 1 : 0, 'não há salário de ' + mesExtenso(ini) + ' na Renda', 'Renda');
     else if (String(sal.situacao).trim().toLowerCase() === 'real') P('salario', 2, tSal, 2, rsTxt(sal.valor) + ' recebido', 'Renda');
     else if (hoje >= sal.data) P('salario', 2, tSal, 1, 'chegou? está como Projetado (' + rsTxt(sal.valor) + ')', 'Renda');
@@ -9829,9 +9867,9 @@ function mexe(el, n) { if (calmo() || !el || !el.animate) return; el.animate(MEX
     const MAXA = J.max, CL = J.cl, inp = document.querySelector('[data-apin="aporte"]');
     const sl = $('.ap-s', el), L = $('.ap-l', el), cap = $('.ap-cap', el), v = $('.ap-v', el);
     const maxPct = Math.max(...CL.map((c) => Math.max(c[1], c[2] / (J.tot || 1)))) * 1.25 || 0.5;
-    L.innerHTML = CL.map(([n, , , c]) => `<div class="ap-i" style="--c:${c}"><div class="ap-lt"><span>${n}</span><span class="ap-n"></span></div><div class="ap-tr"><i class="ap-a"></i><i class="ap-b"></i><u class="ap-m">${root.IconesSvg ? root.IconesSvg.svg('ok', 'ic', 2.2) : ''}</u></div></div>`).join('');
+    L.innerHTML = CL.map(([n, , , c]) => `<div class="ap-i" style="--c:${c}"><div class="ap-lt"><span>${n}</span><span class="ap-n"></span></div><div class="ap-tr"><i class="ap-a"></i><i class="ap-b"></i><u class="ap-mk" aria-hidden="true"></u></div></div>`).join('');
     const it = $$('.ap-i', L), ok = CL.map(() => false), odo = M().Odo(v);
-    const mk = it.map((e) => new (M().Mola)(1, { k: 300, c: 12, eps: 0.002, on: (s) => { $('.ap-m', e).style.transform = `translateX(-50%) scale(${s})`; } }));
+    const mk = it.map((e) => new (M().Mola)(1, { k: 300, c: 12, eps: 0.002, on: (s) => { $('.ap-mk', e).style.transform = `translateX(-50%) scaleY(${s})`; } }));
     // mesma conta do Aporte.calcular por classe: enche o que falta para a meta; se sobrar, divide pela meta
     // v1.03 · com a tela do Aporte carregada, a prévia usa o próprio Aporte.calcular (rendimento parado, custo e mínimo da remessa);
     // a conta simples abaixo fica só de reserva. 'ex' guarda o que vai para o exterior para a legenda.
@@ -9852,7 +9890,7 @@ function mexe(el, n) { if (calmo() || !el || !el.animate) return; el.animate(MEX
       const linhas = [];
       if (ex.extEnviar > 0.005) linhas.push(`Exterior: enviar <b>${brl2(ex.extEnviar)}</b> (chegam ${brl2(ex.extValor)}; ${(ex.custoRem * 100).toFixed(1).replace('.', ',')}% de custo da remessa)`);
       else if (ex.semRemessa) linhas.push(`Exterior: sem remessa, porque ficaria abaixo do mínimo de ${brl(ex.minRem)}. Tudo vai para o Brasil.`);
-      if (ex.rendBR > 0.005) linhas.push(`Conta também ${brl2(ex.rendBR)} de rendimento parado na corretora (Ajustes).`);
+      if (ex.rendBR > 0.005) linhas.push(`Conta também ${brl2(ex.rendBR)} parados na corretora (passo 1).`);
       return linhas.map((x) => '<br>' + x).join('');
     };
     const pc = (x) => (x * 100).toFixed(1).replace('.', ',') + '%';
@@ -9862,9 +9900,9 @@ function mexe(el, n) { if (calmo() || !el || !el.animate) return; el.animate(MEX
       calc(a).forEach((x, i) => {
         const e = it[i], base = Math.min(x.ant, x.novo);
         $('.ap-a', e).style.width = base / maxPct * 100 + '%'; $('.ap-b', e).style.left = base / maxPct * 100 + '%'; $('.ap-b', e).style.width = Math.max(0, x.novo - base) / maxPct * 100 + '%';
-        $('.ap-m', e).style.left = x.meta / maxPct * 100 + '%';
-        $('.ap-n', e).textContent = (x.add >= 1 ? '+' + brl(x.add) + ' · ' : '') + pc(x.novo) + ' (meta ' + pc(x.meta) + ')';
-        const chegou = x.novo >= x.meta - 0.002;
+        $('.ap-mk', e).style.left = x.meta / maxPct * 100 + '%';
+        const chegou = x.novo >= x.meta - 0.002;   // v1.11 · o estado vem escrito: ✓ na meta, ou quanto falta (o traço na barra é a meta)
+        $('.ap-n', e).textContent = (chegou ? '✓ ' : '') + (x.add >= 1 ? '+' + brl(x.add) + ' · ' : '') + pc(x.novo) + (chegou ? ' · na meta (' + pc(x.meta) + ')' : ' · meta ' + pc(x.meta));
         if (chegou && !ok[i] && gesto) { M().buzz(9); mk[i].por(0.4).para(1, 14); }
         e.classList.toggle('ok', chegou); ok[i] = chegou;
       });
@@ -13466,7 +13504,7 @@ function mexe(el, n) { if (calmo() || !el || !el.animate) return; el.animate(MEX
     const L = listaDe(dados, tipo), c = L[i]; if (!c) return 'Registro não encontrado.';
     const C = dados.carteira, a = C && C.ativos.find((x) => eqi(x.ticker, c.ticker));
     if (a) { if (tipo === 'venda') mexer(C, a, +c.qtd || 0, +c.baixa || 0); else mexer(C, a, -(+c.qtd || 0), -(+c.valor || 0)); C.em = hoje; }
-    if (tipo === 'compra') { const l = linhaDoPlano(dados, c); if (l) { l.feito = false; delete l.valorFeito; } }
+    if (tipo === 'compra') { const l = linhaDoPlano(dados, c); if (l) { l.feito = false; delete l.valorFeito; delete l.qtdFeita; } }
     L.splice(i, 1);
     return '';
   }
@@ -13484,7 +13522,7 @@ function mexe(el, n) { if (calmo() || !el || !el.animate) return; el.animate(MEX
       const baixa = baixaDe(C, a, n.qtd); mexer(C, a, -n.qtd, -baixa); c.baixa = baixa;
     } else {
       mexer(C, a, n.qtd - (+c.qtd || 0), n.valor - (+c.valor || 0));
-      const l = linhaDoPlano(dados, c); if (l) l.valorFeito = r2(n.valor);
+      const l = linhaDoPlano(dados, c); if (l) { l.valorFeito = r2(n.valor); if (n.qtd > 0) l.qtdFeita = n.qtd; }
     }
     c.data = n.data; c.qtd = r2000(n.qtd); c.valor = r2(n.valor); C.em = hoje;
     return '';
@@ -14055,18 +14093,21 @@ function mexe(el, n) { if (calmo() || !el || !el.animate) return; el.animate(MEX
       out.faixas = base.faixas.slice();
       const xn = xc[2] + nW + (xc[3] - xc[2] - nW) * 0.5 - nW / 2;
       blocos.forEach((b) => {
-        let y = b.y, o = 0; const pais = {};
+        let y = b.y, o = 0; const pais = {}, ordem = [];
         b.rows.forEach((r) => {
           out.grupos.push({ ...r, y, cy: y + Math.max(r.h, ROW) / 2 });
-          if (r.pai) { const p = pais[r.pai] = pais[r.pai] || { nome: r.pai, v: r.paiV, ys: y, filhos: [] }; p.ye = y + r.slot; p.filhos.push({ r, y }); }
-          else { out.faixas.push({ de: b.dd.nome === d0.nome ? 'g' : 'd', nome: b.dd.nome === d0.nome ? r.nome : b.dd.nome, cor: r.cor, x1: xc[2] + nW, y1: b.dd.y + o, x2: xc[3], y2: y, h: r.v * sc, dn: b.dd.nome, gn: r.nome }); o += r.v * sc; }
+          if (r.pai) { if (!pais[r.pai]) { pais[r.pai] = { nome: r.pai, v: r.paiV, ys: y, filhos: [] }; ordem.push({ p: pais[r.pai] }); } const p = pais[r.pai]; p.ye = y + r.slot; p.filhos.push({ r, y }); }
+          else ordem.push({ r, y });
           y += r.slot + G4;
         });
-        // galhos: bloco do destino → galho → cada filho
-        let og = o; Object.values(pais).forEach((p) => {
-          const h = Math.max(2.5, p.v * sc), yg = (p.ys + p.ye) / 2 - h / 2;
+        // v1.11 · as faixas saem do bloco na mesma ordem em que chegam na coluna da direita (galhos e itens soltos juntos);
+        // antes os itens soltos saíam por cima e os galhos por baixo, e a faixa do Fundo cruzava a de Ações Nacionais
+        ordem.forEach((e) => {
+          if (e.r) { const r = e.r; out.faixas.push({ de: b.dd.nome === d0.nome ? 'g' : 'd', nome: b.dd.nome === d0.nome ? r.nome : b.dd.nome, cor: r.cor, x1: xc[2] + nW, y1: b.dd.y + o, x2: xc[3], y2: e.y, h: r.v * sc, dn: b.dd.nome, gn: r.nome }); o += r.v * sc; return; }
+          // galho: bloco do destino → galho → cada filho
+          const p = e.p, h = Math.max(2.5, p.v * sc), yg = (p.ys + p.ye) / 2 - h / 2;
           out.nos.push({ x: xn, y: yg, h, nome: p.nome, v: p.v, cor: b.dd.cor, de: b.dd.nome });
-          out.faixas.push({ de: 'd', nome: b.dd.nome, cor: b.dd.cor, x1: xc[2] + nW, y1: b.dd.y + og, x2: xn, y2: yg, h: p.v * sc, dn: b.dd.nome, gn: p.nome }); og += p.v * sc;
+          out.faixas.push({ de: 'd', nome: b.dd.nome, cor: b.dd.cor, x1: xc[2] + nW, y1: b.dd.y + o, x2: xn, y2: yg, h: p.v * sc, dn: b.dd.nome, gn: p.nome }); o += p.v * sc;
           let oc = 0; p.filhos.forEach(({ r, y: yr }) => { out.faixas.push({ de: 'd', nome: b.dd.nome, cor: r.cor, x1: xn + nW, y1: yg + oc, x2: xc[3], y2: yr, h: r.v * sc, dn: b.dd.nome, gn: p.nome + '|' + r.nome }); oc += r.v * sc; });
         });
       });
@@ -15909,7 +15950,7 @@ function mexe(el, n) { if (calmo() || !el || !el.animate) return; el.animate(MEX
   const r2 = (x) => Math.round(x * 100) / 100;
   const lerValor = (s) => {
     if (typeof s === 'number') return s;
-    let t = String(s === undefined || s === null ? '' : s).trim().replace(/^R\$\s*/i, '').replace(/\s/g, '');
+    let t = String(s === undefined || s === null ? '' : s).trim().replace(/R\$\s*/gi, '').replace(/\s/g, '');   // v1.12 · "-R$ 100,00" (máscara do negativo) também
     if (!t) return NaN;
     if (t.includes(',')) t = t.replace(/\./g, '').replace(',', '.');
     return Number(t);
@@ -16338,12 +16379,25 @@ function mexe(el, n) { if (calmo() || !el || !el.animate) return; el.animate(MEX
   }
 
   // p: {aporte, minimo, rendBR, rendUS, minRem, minBTC, folga}; devolve {erro} | {linhas, nAtivos, sobra, extValor, extEnviar, semRemessa, envio, semAtivo, semPreco}
+  // v1.11 · folga (R$): sai do aporte antes de distribuir, para a compra no Brasil e lá fora não passar do transferido se a
+  // cotação subir. O BTC compra valor quebrado bem perto do previsto, então fica fora: ele leva o que levaria sem folga.
   function calcular(dados, p) {
+    const folga = Math.max(0, +p.folga || 0);
+    if (!(folga > 0)) return calcular0(dados, p);
+    const rF = calcular0(dados, { ...p, folga: 0 }); if (rF.erro) return rF;
+    const rR = calcular0(dados, { ...p, aporte: Math.max(0, (+p.aporte || 0) - folga), folga: 0 }); if (rR.erro) return rF;
+    const btc = (l) => /btc/i.test(l.ticker) && !l.exterior, cheio = {}; rF.linhas.forEach((l) => { cheio[l.ticker] = l; });
+    const linhas = rR.linhas.map((l) => (btc(l) && cheio[l.ticker] ? cheio[l.ticker] : l));
+    rF.linhas.forEach((l) => { if (btc(l) && !linhas.some((x) => x.ticker === l.ticker)) linhas.push(l); });
+    const somaBR = (L) => L.filter((l) => !l.exterior).reduce((a, l) => a + l.aporte, 0);
+    const folgaBR = r2(Math.max(0, somaBR(rF.linhas) - somaBR(linhas)));
+    const folgaExt = r2(Math.max(0, (rF.extEnviar || 0) - (rR.extEnviar || 0)));
+    return { ...rR, linhas, nAtivos: linhas.length, folga, folgaBR, folgaExt };
+  }
+  function calcular0(dados, p) {
     const C = dados.carteira; if (!C || !(C.ativos || []).length) return { erro: 'Sem carteira importada.' };
     const mx = Math.max, mn = Math.min;
-    // v1.10 · folga (R$): sai do aporte antes de distribuir, para a compra não passar do transferido se a cotação subir
-    const folga = mx(0, +p.folga || 0);
-    let aporte = mx(0, (+p.aporte || 0) - folga); const minimo = +p.minimo || 0, rendBR = mx(0, +p.rendBR || 0), rendUS = mx(0, +p.rendUS || 0), minRem = +p.minRem || 0, minBTC = +p.minBTC || 0;
+    let aporte = mx(0, +p.aporte || 0); const minimo = +p.minimo || 0, rendBR = mx(0, +p.rendBR || 0), rendUS = mx(0, +p.rendUS || 0), minRem = +p.minRem || 0, minBTC = +p.minBTC || 0;
     let rendUSv = 0;
     if (rendUS > 0) { rendUSv = rendUS * taxaUSD(C); if (rendUSv <= 0) return { erro: 'Sem a cotação do dólar para converter os rendimentos em US$.' }; }
     if (aporte <= 0 && rendBR + rendUSv <= 0) return { erro: 'Digite o valor do aporte (ou os rendimentos parados).' };
@@ -16427,14 +16481,19 @@ function mexe(el, n) { if (calmo() || !el || !el.animate) return; el.animate(MEX
 
   // grava o plano (para os botões "Aportar") e devolve o nome
   function guardarPlano(dados, res, p, hoje) {
-    const nome = 'Aporte ' + hoje;
+    // v1.12 · recalcular um plano do mesmo mês continua o mesmo aporte (as transferências, remessas e compras já feitas ficam
+    // ligadas a ele; antes, recalcular em outro dia criava "Aporte <hoje>" e o dinheiro já transferido contava duas vezes).
+    // Plano de outro mês: o antigo vale como descartado (a sobra dele não conta como saída da conta).
+    const P0 = dados.carteiraPlano, mesmoMes = P0 && /^Aporte \d{4}-\d{2}-\d{2}$/.test(P0.nome || '') && P0.nome.slice(7, 14) === hoje.slice(0, 7);
+    const nome = mesmoMes ? P0.nome : 'Aporte ' + hoje;
+    if (P0 && P0.nome !== nome) (dados.carteiraRendimentos || []).forEach((r) => { if (r.aporte === P0.nome) r.descartado = true; });
     // GravarRendimentosPlano: rendimentos usados por este plano (substitui se já tinha)
     dados.carteiraRendimentos = (dados.carteiraRendimentos || []).filter((r) => r.aporte !== nome);
     // v1.09 · guarda também quanto sai do bolso (aporteValor): quando o aporte termina, o que sobrar disso ficou na corretora
     if ((+p.rendBR || 0) || (+p.rendUS || 0) || (+p.aporte || 0)) dados.carteiraRendimentos.push({ aporte: nome, rendBR: +p.rendBR || 0, rendUS: +p.rendUS || 0, aporteValor: +p.aporte || 0 });
     // v1.04 · recalcular não perde o que já foi digitado (rascunho de ordem ainda não executada)
     const ras = {}; ((dados.carteiraPlano && dados.carteiraPlano.linhas) || []).forEach((l) => { if (!l.feito && l.rascunho) ras[String(l.ticker).toLowerCase()] = l; });
-    dados.carteiraPlano = { nome, criado: hoje, linhas: res.linhas.map((l) => { const o = ras[String(l.ticker).toLowerCase()]; return o ? { ...l, feito: false, rascunho: o.rascunho, rascunhoEm: o.rascunhoEm } : { ...l, feito: false }; }), rendBR: +p.rendBR || 0, rendUS: +p.rendUS || 0, extValor: res.extValor, extEnviar: res.extEnviar, sobra: res.sobra, semRemessa: res.semRemessa, folga: Math.max(0, +p.folga || 0) };
+    dados.carteiraPlano = { nome, criado: hoje, linhas: res.linhas.map((l) => { const o = ras[String(l.ticker).toLowerCase()]; return o ? { ...l, feito: false, rascunho: o.rascunho, rascunhoEm: o.rascunhoEm } : { ...l, feito: false }; }), rendBR: +p.rendBR || 0, rendUS: +p.rendUS || 0, extValor: res.extValor, extEnviar: res.extEnviar, sobra: res.sobra, semRemessa: res.semRemessa, folga: Math.max(0, +p.folga || 0), folgaBR: res.folgaBR || 0, folgaExt: res.folgaExt || 0 };
     return nome;
   }
   function pendentes(dados) { const P = dados.carteiraPlano; return P ? P.linhas.filter((l) => !l.feito).length : 0; }
@@ -16451,7 +16510,7 @@ function mexe(el, n) { if (calmo() || !el || !el.animate) return; el.animate(MEX
     a.qtd = q8((+a.qtd || 0) + (qtd || 0)); a.valor = (+a.valor || 0) + valor;
     C.valor = C.ativos.reduce((s, x) => s + (+x.valor || 0), 0); C.em = hoje;
     (dados.carteiraCompras = dados.carteiraCompras || []).push({ data: hoje, classe: a.classe, ticker: a.ticker, qtd: q8(qtd), valor: r2(valor), aporte: P.nome });
-    l.feito = true; l.valorFeito = r2(valor);
+    l.feito = true; l.valorFeito = r2(valor); if (qtd > 0) l.qtdFeita = q8(qtd);
     return '';
   }
 
@@ -16480,13 +16539,26 @@ function mexe(el, n) { if (calmo() || !el || !el.animate) return; el.animate(MEX
       if (v > 0 && r[c.aporte] > 0) { const u = Math.min(v, r[c.aporte]); v -= u; r[c.aporte] -= u; }
       const tq = T[c.aporte];
       if (tq) for (const t of tq) { if (v <= 0.004) break; if (t.rest > 0.004) { const u = Math.min(v, t.rest); push(t.data, u, c.ticker); t.rest -= u; v -= u; } }
-      // v1.10 · aporte com transferência: da conta saiu o total transferido, não a estimativa das compras (quantidade × cotação)
-      if (!tq) push(c.data, v, c.ticker);
+      // v1.11 · da conta saiu o maior entre o transferido e as compras (menos o rendimento): com tudo lançado em Transferi vale o
+      // transferido; uma transferência parcial (ex.: só o que faltou) não apaga as compras já feitas
+      push(c.data, v, c.ticker);
     });
-    Object.keys(T).forEach((k) => T[k].forEach((t) => { if (t.rest > 0.004) push(t.data, t.rest, 'Na corretora (ainda não comprado)'); }));
+    // v1.11 · o que foi transferido e não bate com as compras registradas: num aporte em andamento é o que ainda vai ser comprado
+    // ("Na corretora", que o Fluxo abre em Investir previsto). Num aporte terminado não é sobra: as compras lançadas usam a cotação
+    // do Calcular e custaram mais de verdade, então a diferença se reparte pelos ativos comprados nesse aporte. Transferência de um
+    // aporte descartado, sem compras, vai para o aporte anterior com compras.
+    const P = dados.carteiraPlano, nomes = [...new Set(comprasBR(dados).map((c) => c.aporte).filter(Boolean))].sort();
+    const reparte = (k, data, v, rotSem) => {
+      let alvo = k; if (!comprasBR(dados).some((c) => c.aporte === alvo)) alvo = nomes.filter((n) => n <= k).pop() || '';
+      const CB = comprasBR(dados).filter((c) => c.aporte === alvo && +c.valor > 0), tot = CB.reduce((a, c) => a + (+c.valor || 0), 0);
+      if (!(tot > 0)) { push(data, v, rotSem); return; }
+      const por = {}; CB.forEach((c) => { por[c.ticker] = (por[c.ticker] || 0) + (+c.valor || 0); });
+      Object.keys(por).forEach((tk) => push(data, v * por[tk] / tot, tk));
+    };
+    Object.keys(T).forEach((k) => T[k].forEach((t) => { if (t.rest > 0.004) { if (P && P.nome === k) push(t.data, t.rest, 'Na corretora (ainda não comprado)'); else reparte(k, t.data, t.rest, 'Na corretora (ainda não comprado)'); } }));
     // v1.09 · aporte terminado sem transferência registrada: o que ele pôs do bolso (aporteValor) e não virou compra nem remessa
-    // ficou parado na corretora (sobra do arredondamento das cotas), então também saiu da conta
-    sobrasDeAporte(dados).forEach((x) => push(x.data, x.v, 'Na corretora (sobra do aporte)'));
+    // também saiu da conta; v1.11: reparte pelos ativos desse aporte, sem mostrar como sobra na corretora
+    sobrasDeAporte(dados).forEach((x) => reparte(x.aporte, x.data, x.v, 'Na corretora (sobra do aporte)'));
     return out;
   }
   function sobrasDeAporte(dados) {
@@ -16525,16 +16597,30 @@ function mexe(el, n) { if (calmo() || !el || !el.animate) return; el.animate(MEX
   function faltaTransferir(dados) {
     const P = dados.carteiraPlano, C = dados.carteira; if (!P || !C) return 0;
     // v1.10 · a folga vai junto na transferência: fica na corretora para cobrir a cotação que subir
-    const pend = P.linhas.filter((l) => !l.feito && !l.exterior).reduce((s, l) => s + (+l.aporte || 0), 0) + (+P.folga || 0);
-    return r2(Math.max(0, pend - saldoCorretora(dados).valor));
+    const T = transferirPorCorretora(dados); return T ? r2(T.br.falta + T.cripto.falta) : 0;
   }
-  function registrarTransferencia(dados, valor, data) {
+  // v1.11 · passo Transferir: quanto mandar para cada corretora neste aporte. Brasil = ações e FIIs do plano + folga − o que já
+  // estava parado lá; Cripto = BTC; Exterior = a remessa (com a parte da folga de lá). Conta o plano inteiro, comprado ou não,
+  // menos o que você já transferiu para este aporte.
+  function transferirPorCorretora(dados) {
+    const P = dados.carteiraPlano; if (!P) return null;
+    const btc = (l) => /btc/i.test(l.ticker) && !l.exterior, soma = (f) => P.linhas.filter(f).reduce((s, l) => s + (+l.aporte || 0), 0);
+    const tr = (cor) => (dados.carteiraTransferencias || []).filter((t) => t.aporte === P.nome && (t.corretora || 'br') === cor).reduce((s, t) => s + (+t.valor || 0), 0);
+    const rem = (dados.carteiraRemessas || []).filter((x) => x.aporte === P.nome).reduce((s, x) => s + (+x.enviado || 0), 0);
+    const folgaBR = P.folgaBR !== undefined ? +P.folgaBR || 0 : +P.folga || 0;
+    const nBR = r2(Math.max(0, soma((l) => !l.exterior && !btc(l)) + folgaBR - (+P.rendBR || 0))), nCr = r2(soma(btc)), nEx = r2((+P.extEnviar || 0) + (+P.folgaExt || 0));
+    const item = (precisa, feito) => ({ precisa, feito: r2(feito), falta: r2(Math.max(0, precisa - feito)) });
+    const o = { br: item(nBR, tr('br')), cripto: item(nCr, tr('cripto')), exterior: item(nEx, rem) };
+    o.total = r2(nBR + nCr + nEx); o.feito = r2(o.br.feito + o.cripto.feito + o.exterior.feito); return o;
+  }
+  function registrarTransferencia(dados, valor, data, corretora) {
     if (!(valor > 0)) return 'Valor inválido.';
     if (!/^\d{4}-\d{2}-\d{2}$/.test(data || '')) return 'Data inválida.';
     // v1.10 · sem aporte em andamento, vai para o último aporte com compras (ex.: o que faltou porque a cotação subiu)
     const P = dados.carteiraPlano, nomes = [...new Set((dados.carteiraCompras || []).map((c) => c.aporte).filter((n) => /^Aporte \d{4}-\d{2}-\d{2}$/.test(n || '')))].sort();
     const k = P ? P.nome : nomes[nomes.length - 1]; if (!k) return 'Nenhum aporte para ligar a transferência.';
-    (dados.carteiraTransferencias = dados.carteiraTransferencias || []).push({ data, valor: r2(valor), aporte: k });
+    const t = { data, valor: r2(valor), aporte: k }; if (corretora === 'cripto') t.corretora = 'cripto';
+    (dados.carteiraTransferencias = dados.carteiraTransferencias || []).push(t);
     return '';
   }
   function apagarTransferencia(dados, i) {
@@ -16561,7 +16647,11 @@ function mexe(el, n) { if (calmo() || !el || !el.animate) return; el.animate(MEX
     if (!(comercial > 0)) return 'Sem a cotação do dólar (Câmbio).';
     const efetivo = enviado / recebidoUsd, custoR = enviado - recebidoUsd * comercial;
     const P = dados.carteiraPlano, plano = P ? P.nome : '';
-    (dados.carteiraRemessas = dados.carteiraRemessas || []).push({ aporte: plano, data, enviado: r2(enviado), recebidoUsd: r2(recebidoUsd), cambioEfetivo: Math.round(efetivo * 1e4) / 1e4, cambioComercial: comercial, custoR: r2(custoR), custoPct: Math.round(custoR / enviado * 1e4) / 1e4, aporte: dados.carteiraPlano ? dados.carteiraPlano.nome : '' });
+    // v1.12 · sem plano aberto (todas as compras já feitas), a remessa do mesmo mês é do último aporte: sem isso ela contava
+    // duas vezes (como remessa e como "sobra do aporte" na corretora)
+    let liga = plano;
+    if (!liga && /^\d{4}-\d{2}/.test(data || '')) { const nomes = [...new Set((dados.carteiraCompras || []).map((c) => c.aporte).filter((n) => /^Aporte \d{4}-\d{2}-\d{2}$/.test(n || '')))].sort(), u = nomes[nomes.length - 1]; if (u && u.slice(7, 14) === data.slice(0, 7)) liga = u; }
+    (dados.carteiraRemessas = dados.carteiraRemessas || []).push({ data, enviado: r2(enviado), recebidoUsd: r2(recebidoUsd), cambioEfetivo: Math.round(efetivo * 1e4) / 1e4, cambioComercial: comercial, custoR: r2(custoR), custoPct: Math.round(custoR / enviado * 1e4) / 1e4, aporte: liga });
     dados.carteiraRemessas.sort((a, b) => String(a.data || '').localeCompare(String(b.data || '')));
     if (plano) ajustarExteriorAoRecebido(dados, plano, comercial);
     return '';
@@ -16607,7 +16697,7 @@ function mexe(el, n) { if (calmo() || !el || !el.animate) return; el.animate(MEX
     C.ativos.forEach((a) => { if (eqi(a.ticker, ticker)) a.nota = 2 * sim - n; });
     return '';
   }
-  const api = { saidasBR, saldoCorretora, faltaTransferir, registrarTransferencia, apagarTransferencia, DESC_APORTES, MES_INICIO, ativosComQuestionario, perguntasDe, salvarRespostas, calcular, guardarPlano, pendentes, limparPlano, aportar, sincronizarGastos, registrarRemessa, editarRemessa, apagarRemessa, ajustarExteriorAoRecebido, ehExterior, custoRemessa, encherClasse };
+  const api = { transferirPorCorretora, saidasBR, saldoCorretora, faltaTransferir, registrarTransferencia, apagarTransferencia, DESC_APORTES, MES_INICIO, ativosComQuestionario, perguntasDe, salvarRespostas, calcular, guardarPlano, pendentes, limparPlano, aportar, sincronizarGastos, registrarRemessa, editarRemessa, apagarRemessa, ajustarExteriorAoRecebido, ehExterior, custoRemessa, encherClasse };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Aporte = api;
 })(typeof window !== 'undefined' ? window : globalThis);
 
@@ -16656,51 +16746,73 @@ function mexe(el, n) { if (calmo() || !el || !el.animate) return; el.animate(MEX
     const cor = {}; try { root.Carteira.calcular(D).classes.forEach((c, i) => { cor[c.classe] = Pal_().cor(i); }); } catch (e) { /* sem cores */ }
     if (st.msg) h += `<div class="apo-msg">${esc(st.msg)}</div>`;
     const campo = (k, t, ic) => `<label class="apo-f"><span>${t}</span><input inputmode="decimal" data-apin="${k}" value="${esc(f[k])}"></label>`;
-    h += `<section class="apo-hero"><div class="apo-q"><label class="apo-f grande"><span>Quanto vou aportar (R$)</span><input inputmode="decimal" data-apin="aporte" value="${esc(f.aporte)}" placeholder="0,00"></label>
-      <button class="btn pri" data-ap="calc">${P ? 'Recalcular' : 'Calcular'}</button>${P ? '<button class="btn" data-ap="limpar">Descartar</button>' : ''}</div>
-      ${pl ? `<small class="det">Planejado para ${esc(C.mesCurto(E.hoje.slice(0, 7)))}: ${rs(pl)} (aba Renda)</small>` : ''}</section>`;
-    // v0.79 · prévia por classe: arrastar a moeda escolhe o aporte e cada classe enche o que falta para a meta; o valor vai para o campo de cima
+    // v1.11 · o mês em 4 passos, de cima para baixo: atualizar a carteira, calcular, transferir e comprar
+    const ok = (b) => `<span class="apo-st${b ? ' ok' : ''}">${b ? '✓ feito' : 'a fazer'}</span>`;
+    const passo = (n, t, estado, corpo, off) => `<section class="apo-passo${off ? ' off' : ''}"><div class="apo-pn"><b class="apo-num">${n}</b><b class="apo-pt1">${t}</b>${estado || ''}</div>${corpo}</section>`;
+    const cq = D.carteira.cotEm, quando = cq ? new Date(cq).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : '';
+    // 1 · carteira: as cotações atualizam sozinhas e a qualquer hora; o que está parado nas corretoras você digita a cada aporte
+    h += passo(1, 'Atualizar a carteira', P ? ok(true) : '', `<div class="apo-ac"><span class="det apo-cq">${quando ? 'Cotações de ' + esc(quando) : 'Cotações ainda não buscadas'}</span><button class="btn" data-cot="1">Atualizar cotações</button></div>
+      <div class="apo-g">${campo('rendBR', 'Parado na corretora (R$)')}${campo('rendUS', 'Parado lá fora (US$)')}</div>
+      <small class="det">Confira nas corretoras a cada aporte o que ficou sem investir e digite aqui. O Calcular usa esse dinheiro antes do que sai da conta.</small>`);
+    // 2 · calcular
+    h += passo(2, 'Calcular', P ? ok(true) : '', `<div class="apo-q"><label class="apo-f grande"><span>Quanto vou investir (R$)</span><input inputmode="decimal" data-apin="aporte" value="${esc(f.aporte)}" placeholder="0,00"></label>
+      <label class="apo-f apo-fol"><span>Folga (R$)</span><input inputmode="decimal" data-apin="folga" value="${esc(f.folga)}"></label></div>
+      <div class="apo-ac"><button class="btn pri" data-ap="calc">${P ? 'Recalcular' : 'Calcular'}</button>${P ? '<button class="btn" data-ap="limpar">Descartar</button>' : ''}</div>
+      <small class="det">${pl ? `Planejado para ${esc(C.mesCurto(E.hoje.slice(0, 7)))}: ${rs(pl)} (aba Renda). ` : ''}A folga fica sem comprar no Brasil e lá fora, para a compra não passar do que você transferiu se a cotação subir. O BTC não leva folga.</small>`);
+    // v0.79 · prévia por classe (recolhida): arrastar a moeda escolhe o aporte e cada classe enche o que falta para a meta
     try {
       const K = root.Carteira.calcular(D), cl = K.classes.filter((c) => c.meta > 0), ap0 = ler(f.aporte) || pl || 0;
-      if (cl.length && K.totalAtivos > 0) {
+      if (!P && cl.length && K.totalAtivos > 0) {
         const mx = Math.max(2000, Math.ceil(Math.max(ap0 * 2, 3000) / 1000) * 1000);
         const j = { tot: K.totalAtivos, max: mx, ap: ap0, cl: cl.map((c) => [c.classe, c.meta, c.atual, cor[c.classe] || 'var(--acento)']) };
-        h += `<section class="apo-prev" data-mi="ap" data-j="${esc(JSON.stringify(j))}"><div class="ap-lt"><b>Como o aporte encaixa nas metas</b><b class="ap-v"></b></div>
+        h += `<details class="apo-sec apo-pvd"><summary>Como o aporte encaixa nas metas</summary><section class="apo-prev" data-mi="ap" data-j="${esc(JSON.stringify(j))}"><div class="ap-lt"><b>Por classe</b><b class="ap-v"></b></div>
           <div class="ap-s" tabindex="0" role="slider" aria-valuemin="0" aria-valuemax="${mx}" aria-label="Valor do aporte: arraste a moeda"><div class="ap-tr"><i class="ap-p"></i></div><b class="ap-k" aria-hidden="true">${root.IconesSvg ? root.IconesSvg.svg('invest', 'ic', 2) : ''}</b></div>
-          <div class="ap-l"></div><small class="ap-cap det"></small><small class="det">Mesma conta do Calcular, com os ajustes (rendimento parado, custo e mínimo da remessa). Quanto comprar de cada ativo sai no Calcular.</small></section>`;
+          <div class="ap-l"></div><small class="ap-cap det"></small><small class="det">Mesma conta do Calcular. Quanto comprar de cada ativo sai no Calcular.</small></section></details>`;
       }
     } catch (e) { /* sem prévia */ }
-    if (P) {
+    // 3 · transferir: o total do aporte repartido pelas corretoras
+    const T = P ? Ap().transferirPorCorretora(D) : null;
+    if (!T) h += passo(3, 'Transferir', '', '<small class="det">Depois do Calcular, aparece quanto mandar para cada corretora.</small>', true);
+    else {
+      const lin = (rot, x, extra) => x.precisa < 0.5 && x.feito < 0.5 ? '' : `<div class="apo-trl${x.falta < 0.5 ? ' ok' : ''}"><span>${rot}</span><b>${x.falta < 0.5 ? '✓ ' + rs(x.feito) : rs(x.falta)}</b>${extra || ''}</div>`;
+      const TRp = (D.carteiraTransferencias || []).map((t, i) => ({ ...t, i })).filter((t) => t.aporte === P.nome);
+      const falta = T.br.falta + T.cripto.falta + T.exterior.falta, cor0 = st.tr.cor || (T.br.falta < 0.5 && T.cripto.falta > 0.5 ? 'cripto' : 'br');
+      const sug = cor0 === 'cripto' ? T.cripto.falta : T.br.falta;
+      h += passo(3, 'Transferir', ok(falta < 0.5), `<div class="apo-pt"><b>Total do aporte</b><span>${rs(T.total)}</span></div>
+        ${lin('Brasil (ações e FIIs)', T.br)}${lin('Cripto (BTC)', T.cripto)}${lin('Exterior (remessa)', T.exterior, T.exterior.falta >= 0.5 ? '<button class="btn" data-acao="remessas">Registrar</button>' : '')}
+        ${T.br.falta + T.cripto.falta >= 0.5 ? `<div class="apo-ac"><select data-apin="tr.cor" aria-label="Corretora"><option value="br"${cor0 === 'br' ? ' selected' : ''}>Brasil</option><option value="cripto"${cor0 === 'cripto' ? ' selected' : ''}>Cripto</option></select><input inputmode="decimal" data-apin="tr.valor" placeholder="${sug > 0 ? nf.format(sug) : '0,00'}" value="${esc(st.tr.valor)}" aria-label="Valor transferido"><input type="date" data-apin="tr.data" value="${esc(st.tr.data || E.hoje)}" aria-label="Data"><button class="btn pri" data-ap="transf">Transferi</button></div>` : ''}
+        ${TRp.map((t) => `<div class="apo-tr"><span>${esc(dm(t.data))} · ${t.corretora === 'cripto' ? 'Cripto' : 'Brasil'} · ${rs(+t.valor || 0)}</span><button class="btn" data-ap="transfapaga:${t.i}">Apagar</button></div>`).join('')}
+        <small class="det">O que você transfere é o que sai do Na conta.${T.br.precisa > 0.5 && P.rendBR > 0.5 ? ` No Brasil já desconta os ${rs(P.rendBR)} parados lá.` : ''}</small>`);
+    }
+    // 4 · comprar: só a quantidade
+    if (!P) h += passo(4, 'Comprar', '', '<small class="det">Depois do Calcular, aparece o que comprar de cada ativo.</small>', true);
+    else {
       const feitos = P.linhas.filter((l) => l.feito).length, tot = P.linhas.length, pc = tot ? feitos / tot * 100 : 0;
-      h += `<section class="apo-prog"><div class="apo-pt"><b>${esc(P.nome)}</b><span class="${feitos === tot ? 'ok' : ''}">${feitos}/${tot} feitos</span></div><div class="apo-bar"><i style="width:${pc.toFixed(0)}%"></i></div>
-        <div class="apo-chips">${P.sobra > 0.5 ? `<span>sobra ${rs(P.sobra)}</span>` : ''}${P.extEnviar > 0.5 ? `<span class="ext">${root.IconesSvg ? root.IconesSvg.svg('globo', 'ic ic-in') : ''} enviar ${rs(P.extEnviar)}</span>` : ''}</div></section>`;
-      if (P.semRemessa) h += P.extValor > 0.5 && P.rendUS > 0
+      let corpo = `<div class="apo-pt"><b>${feitos === tot ? 'Aporte concluído' : 'Digite a quantidade comprada e confirme'}</b><span class="${feitos === tot ? 'ok' : ''}">${feitos}/${tot}</span></div><div class="apo-bar"><i style="width:${pc.toFixed(0)}%"></i></div>`;
+      if (P.semRemessa) corpo += P.extValor > 0.5 && P.rendUS > 0
         ? `<p class="apo-msg">Sem remessa este mês: o envio ficaria abaixo do mínimo. Lá fora você compra só com os US$ ${nf.format(P.rendUS)} parados (${rs(P.extValor)}); o resto foi para o Brasil.</p>`
         : '<p class="apo-msg">A remessa ficou abaixo do mínimo: o exterior ficou sem aporte e o valor foi para o Brasil.</p>';
-      h += '<div class="apo-lista">' + P.linhas.map((l) => {
+      corpo += '<div class="apo-lista">' + P.linhas.map((l) => {
         const c = cor[l.classe] || 'var(--acento)', ph = esc(l.inteiro || l.preco > 0 ? l.comprar.replace(/ unidades?/, '') : nf.format(l.aporte));
-        return `<div class="apo-c${l.feito ? ' feito' : ''}" style="--cor:${c}"><div class="apo-ct"><div><b>${esc(l.ticker)}${l.exterior ? ' ' + (root.IconesSvg ? root.IconesSvg.svg('globo', 'ic ic-in') : '') : ''}</b><small><i></i>${esc(l.classe)}</small></div><div class="apo-v"><b>${rs(l.aporte)}</b><small>${esc(l.comprar)}</small></div></div>` +
-          (l.feito ? `<div class="apo-ok">✓ aportado ${rs(l.valorFeito)} <button class="btn" data-ap="desfaz:${esc(l.ticker)}">Desfazer</button></div>`
+        return `<div class="apo-c${l.feito ? ' feito' : ''}" style="--cor:${c}"><div class="apo-ct"><div><b>${esc(l.ticker)}${l.exterior ? ' ' + (root.IconesSvg ? root.IconesSvg.svg('globo', 'ic ic-in') : '') : ''}</b><small><i></i>${esc(l.classe)}</small></div><div class="apo-v"><b>${esc(l.comprar)}</b><small>${rs(l.aporte)}</small></div></div>` +
+          (l.feito ? `<div class="apo-ok">✓ comprado ${l.qtdFeita !== undefined && l.preco > 0 ? esc(root.Motor.fmtQtd(l.qtdFeita)) : rs(l.valorFeito)} <button class="btn" data-ap="desfaz:${esc(l.ticker)}">Desfazer</button></div>`
             : `<div class="apo-ac"><input inputmode="decimal" placeholder="${ph}" data-apin="q.${esc(l.ticker)}" value="${esc(st.q[l.ticker] !== undefined ? st.q[l.ticker] : l.rascunho || '')}" aria-label="${l.preco > 0 ? 'Quantidade' : 'Valor'}">` +
-              `<button class="btn pri" data-ap="aportar:${esc(l.ticker)}">${l.rascunho ? 'Confirmar' : 'Aportar'}</button></div>` +
-              (l.rascunho ? `<small class="apo-ras">Aguardando a corretora: ${esc(l.rascunho)}${l.preco > 0 ? '' : ' (R$)'}, anotado em ${esc(dm(l.rascunhoEm))}. Confirme quando a ordem entrar, ou apague o campo.</small>` : '')) + '</div>';
+              `<button class="btn pri" data-ap="aportar:${esc(l.ticker)}">Confirmar</button></div>` +
+              (l.rascunho ? `<small class="apo-ras">Aguardando a corretora: ${esc(l.rascunho)}${l.preco > 0 ? '' : ' (R$)'}, anotado em ${esc(dm(l.rascunhoEm))}. Confirme quando a ordem entrar.</small>` : '')) + '</div>';
       }).join('') + '</div>';
+      h += passo(4, 'Comprar', ok(feitos === tot), corpo);
     }
-    // v1.10 · transferências da conta para a corretora: todas, sempre à vista, com Apagar. Saem do Na conta na hora.
-    { const TR = (D.carteiraTransferencias || []).map((t, i) => ({ ...t, i })).sort((a, b) => (b.data || '').localeCompare(a.data || '')), falta = P ? Ap().faltaTransferir(D) : 0;
-      const temAporte = P || (D.carteiraCompras || []).some((c) => /^Aporte /.test(c.aporte || ''));
-      if (temAporte || TR.length) h += `<section class="apo-cor"><div class="apo-pt"><b>Transferências para a corretora</b><span>${TR.length ? TR.length + (TR.length === 1 ? ' registrada' : ' registradas') : 'nenhuma'}</span></div>
-        <div class="apo-ac"><input inputmode="decimal" data-apin="tr.valor" placeholder="${falta > 0 ? nf.format(falta) : '0,00'}" value="${esc(st.tr.valor)}" aria-label="Valor transferido"><input type="date" data-apin="tr.data" value="${esc(st.tr.data || E.hoje)}" aria-label="Data"><button class="btn pri" data-ap="transf">Transferi</button></div>
-        <small class="det">Registre o dinheiro que você mandou da conta para a corretora: ele sai do Na conta na hora e fica ligado ${P ? 'a este aporte' : 'ao último aporte'}.</small>
-        ${TR.map((t) => `<div class="apo-tr"><span>${esc(dm(t.data))} · ${rs(+t.valor || 0)}<small class="det"> ${esc(String(t.aporte || '').replace(/^Aporte (\d{4})-(\d{2})-(\d{2})$/, 'aporte de $3/$2'))}</small></span><button class="btn" data-ap="transfapaga:${t.i}">Apagar</button></div>`).join('')}</section>`; }
-    // v0.95 · remessas saem da engrenagem: uma linha à vista que abre o painel Remessas ao exterior
-    { const R = D.carteiraRemessas || [], u = R[R.length - 1];
-      h += `<button class="apo-rem" data-acao="remessas"><span class="hi-ic">${root.IconesSvg ? root.IconesSvg.svg('globo', 'ic') : ''}</span><span class="ha-tx"><b class="ha-t">Remessas ao exterior</b><small class="ha-s">${R.length ? R.length + (R.length === 1 ? ' remessa' : ' remessas') + ' · última ' + esc(dm(u.data)) : 'nenhuma ainda'}</small></span><b>${pc(Ap().custoRemessa(D))}</b><small class="det">de custo</small></button>`; }
+    // histórico (recolhido): todas as transferências e as remessas, com Apagar
+    { const TR = (D.carteiraTransferencias || []).map((t, i) => ({ ...t, i })).sort((x, y) => (y.data || '').localeCompare(x.data || '')), R = D.carteiraRemessas || [];
+      if (TR.length || R.length) h += `<details class="apo-sec apo-hist"><summary>Histórico de transferências e remessas <small>${TR.length + R.length}</small></summary>
+        ${TR.map((t) => `<div class="apo-tr"><span>${esc(dm(t.data))} · ${t.corretora === 'cripto' ? 'Cripto' : 'Brasil'} · ${rs(+t.valor || 0)}<small class="det"> ${esc(String(t.aporte || '').replace(/^Aporte (\d{4})-(\d{2})-(\d{2})$/, 'aporte de $3/$2'))}</small></span><button class="btn" data-ap="transfapaga:${t.i}">Apagar</button></div>`).join('')}
+        <button class="apo-rem" data-acao="remessas"><span class="hi-ic">${root.IconesSvg ? root.IconesSvg.svg('globo', 'ic') : ''}</span><span class="ha-tx"><b class="ha-t">Remessas ao exterior</b><small class="ha-s">${R.length ? R.length + (R.length === 1 ? ' remessa' : ' remessas') + ' · última ' + esc(dm(R[R.length - 1].data)) : 'nenhuma ainda'}</small></span><b>${pc(Ap().custoRemessa(D))}</b><small class="det">de custo</small></button>
+        <small class="det">Compras e vendas ficam na Carteira, em Histórico.</small></details>`; }
     // ⚙ (v0.61): ajustes do cálculo, remessas, notas e ativos no exterior saem da tela principal
     if (!st.cfg) return h + '</div>';
     const R = D.carteiraRemessas || [];
     h += `<section class="sh-cfg"><div class="sh-ct"><b>Ajustes e notas</b><button class="sh-x" data-ap="cfg" aria-label="Fechar">×</button></div>
-      <details class="apo-sec"><summary>Ajustes do cálculo</summary><div class="apo-g">${campo('minimo', 'Mínimo por ativo')}${campo('rendBR', 'Rendimento R$')}${campo('rendUS', 'Rendimento US$')}${campo('minRem', 'Mín. remessa')}${campo('minBTC', 'Mín. BTC')}${campo('folga', 'Folga (R$)')}</div><small class="det">Folga: o Calcular distribui o aporte menos esses reais, para a compra não passar do que você transferiu se a cotação subir.</small></details>`;
+      <details class="apo-sec"><summary>Ajustes do cálculo</summary><div class="apo-g">${campo('minimo', 'Mínimo por ativo')}${campo('minRem', 'Mín. remessa')}${campo('minBTC', 'Mín. BTC')}</div></details>`;
     const AQ = Ap().ativosComQuestionario(D);
     h += `<details class="apo-sec"><summary>Notas dos ativos <small>${AQ.length}</small></summary><div class="apo-notas">${AQ.map((a) => `<button class="apo-nt${st.nota === a.ticker ? ' sel' : ''}" data-ap="nota:${esc(a.ticker)}" style="--cor:${cor[a.classe] || 'var(--acento)'}"><b>${esc(a.ticker)}</b><span>${a.nota === null || a.nota === undefined ? 'responder' : 'nota ' + a.nota}</span></button>`).join('')}</div>`;
     if (st.nota) {
@@ -16720,7 +16832,7 @@ function mexe(el, n) { if (calmo() || !el || !el.animate) return; el.animate(MEX
     }
     else if (p[0] === 'n') st.resp[+p[1]] = el.value;
     else if (p[0] === 'rem') st.rem[p[1]] = el.value;
-    else if (p[0] === 'tr') st.tr[p[1]] = el.value;
+    else if (p[0] === 'tr') { st.tr[p[1]] = el.value; if (p[1] === 'cor') { st.tr.valor = ''; C.render(); } }
     else if (p[0] === 'ext') { const t = k.slice(4); (D.carteira.exterior = D.carteira.exterior || {})[t] = el.checked; C.mudou(); }
     else { st.f = cfg(D); st.f[k] = el.value; }
   }
@@ -16748,7 +16860,8 @@ function mexe(el, n) { if (calmo() || !el || !el.animate) return; el.animate(MEX
     }
     if (a === 'limpar') { A.limparPlano(D); st.msg = 'Plano descartado.'; C.mudou(); return true; }
     if (a === 'transf') {
-      const v = st.tr.valor ? ler(st.tr.valor) : A.faltaTransferir(D), m = A.registrarTransferencia(D, v, st.tr.data || E.hoje);
+      const T = A.transferirPorCorretora(D), cor = st.tr.cor || (T && T.br.falta < 0.5 && T.cripto.falta > 0.5 ? 'cripto' : 'br');
+      const v = st.tr.valor ? ler(st.tr.valor) : (T ? T[cor].falta : 0), m = A.registrarTransferencia(D, v, st.tr.data || E.hoje, cor);
       if (!m) { A.sincronizarGastos(D); st.tr = { valor: '', data: '' }; }
       st.msg = m || 'Transferência de ' + rs(v) + ' registrada: saiu do Na conta.'; m ? C.render() : C.mudou(); return true;
     }
@@ -16765,7 +16878,7 @@ function mexe(el, n) { if (calmo() || !el || !el.animate) return; el.animate(MEX
       const c = CC[ix];
       root.Pergunta.confirmar('Desfazer o aporte em ' + r + '?', c ? 'Tira ' + root.Motor.fmtQtd(c.qtd) + ' de ' + r + ' (' + rs(+c.valor || 0) + ') da carteira e apaga a compra do histórico. O item volta a pendente.' : 'O item volta a pendente.', 'Desfazer', 'Voltar', true).then((sim) => {
         if (!sim) return;
-        const m = ix >= 0 ? Ca().desfazerMovimento(D, 'compra', ix, E.hoje) : ''; if (ix < 0) { l.feito = false; delete l.valorFeito; }
+        const m = ix >= 0 ? Ca().desfazerMovimento(D, 'compra', ix, E.hoje) : ''; if (ix < 0) { l.feito = false; delete l.valorFeito; delete l.qtdFeita; }
         if (!m) A.sincronizarGastos(D); st.msg = m || 'Aporte em ' + r + ' desfeito.'; C.mudou();
       });
       return true;
@@ -17516,7 +17629,7 @@ function mexe(el, n) { if (calmo() || !el || !el.animate) return; el.animate(MEX
     (dados.gastos || []).forEach((g) => {
       if (M().tagPlanejado(g.obs) > 0) return;
       const valor = +g.valor || 0, forma = String(g.forma || '').trim(), d = valor < 0 ? '' : base(g.desc);
-      if (d.length < 2 || !(forma === 'Dinheiro' || forma === 'PIX' || forma.startsWith('Cartão'))) return;
+      if (d.length < 2 || !(forma === 'Dinheiro' || forma === 'PIX' || forma.startsWith('Cartão') || /^d[ée]bito\b/i.test(forma))) return;
       const k = d.toLowerCase(), pv = String(g.precisava || '').trim(), ok = dataOk(g.data) && String(g.desc || '').trim() !== '';
       if (ok && (pv === 'Sim' || pv === 'Não')) {
         junta(resp, k, { data: g.data, r: pv });
@@ -18306,7 +18419,7 @@ function mexe(el, n) { if (calmo() || !el || !el.animate) return; el.animate(MEX
     const perT = { ano: 'Ano ' + ano, tudo: 'Todo o tempo', custom: (E.exDe || ano + '-01-01').split('-').reverse().join('/') + ' a ' + (E.exAte || E.hoje).split('-').reverse().join('/') };
     const ativos = [per !== 'mes' ? ['per', perT[per]] : null, E.fGrupo ? ['Grupo', E.fGrupo] : null, E.fForma ? ['Forma', E.fForma] : null,
       PREC[E.fPrec] ? ['Prec', PREC[E.fPrec]] : null, (E.fMin || '').trim() ? ['Min', 'valor ≥ ' + E.fMin.trim()] : null].filter(Boolean);
-    h += `<div class="ex-busca"><input class="busca" id="busca" placeholder="Buscar em todos os meses…" value="${esc(E.busca)}"><button class="ex-fbt${E.exFil ? ' aberto' : ''}${ativos.length ? ' ativo' : ''}" data-exfil="1" aria-expanded="${!!E.exFil}">Filtros${ativos.length ? ' · ' + ativos.length : ''}</button></div>`;
+    h += `<div class="ex-busca"><input class="busca" id="busca" placeholder="Buscar em todos os meses" value="${esc(E.busca)}"><button class="ex-fbt${E.exFil ? ' aberto' : ''}${ativos.length ? ' ativo' : ''}" data-exfil="1" aria-expanded="${!!E.exFil}">Filtros${ativos.length ? ' · ' + ativos.length : ''}</button></div>`;
     if (ativos.length) h += `<div class="ex-ativos">${ativos.map(([k, t]) => `<button class="ex-ch ativo" style="--tp:var(--acento)" data-exlimpa="${k}" aria-label="Tirar filtro ${esc(t)}"><span class="ex-chn">${esc(t)}</span><em>×</em></button>`).join('')}</div>`;
     if (E.exFil) {
       h += `<div class="ex-fpainel"><div class="ng-cap">Período</div><div class="seg-dir" role="group" aria-label="Período">${[['mes', 'Mês do topo'], ['ano', 'Ano ' + ano], ['tudo', 'Todo o tempo'], ['custom', 'De… até…']].map(([k, t]) => `<button class="${per === k ? 'ativo' : ''}" data-perx="${k}">${t}</button>`).join('')}</div>${per === 'custom' ? `<div class="ex-datas"><label>de<input type="date" data-exd="De" value="${esc(E.exDe || ano + '-01-01')}"></label><label>até<input type="date" data-exd="Ate" value="${esc(E.exAte || E.hoje)}"></label></div>` : ''}
@@ -18352,7 +18465,7 @@ function mexe(el, n) { if (calmo() || !el || !el.animate) return; el.animate(MEX
     const E = C.E, esc = C.esc, b = E.busca.trim().toLowerCase(), mesH = E.hoje.slice(0, 7), ano = E.mes.slice(0, 4);
     const per = ['prox', 'mes', 'ano', 'tudo'].includes(E.rPer) ? E.rPer : 'prox', soSal = !!E.rSal, soOut = !soSal && !!E.rOut, Rd = typeof module !== 'undefined' && module.exports ? require('./rendas.js') : root.Rendas, ehSal = (r) => Rd.tipoDaRenda(r) === 'Salário';
     let h = `<div class="ex-topo"><div class="filtros"><button data-lista="gastos">Gastos</button><button class="ativo" data-lista="renda">Renda</button></div><div class="ex-novos"><button class="btn" data-acao="novarenda">+ Lançar renda</button><button class="btn" data-ganho="">+ Outra entrada</button></div></div>`;
-    h += `<input class="busca" id="busca" placeholder="Buscar em todos os meses…" value="${esc(E.busca)}">`;
+    h += `<input class="busca" id="busca" placeholder="Buscar em todos os meses" value="${esc(E.busca)}">`;
     h += `<div class="ex-per"><div class="seg-dir" role="group" aria-label="Período">${[['prox', 'A partir de hoje'], ['mes', 'Mês'], ['ano', 'Ano ' + ano], ['tudo', 'Tudo']].map(([k, t]) => `<button class="${per === k ? 'ativo' : ''}" data-rper="${k}">${t}</button>`).join('')}</div><button class="ex-ch ex-sal${soSal ? ' ativo' : ''}" style="--tp:var(--acento)" data-rsal="1" aria-pressed="${soSal}"><span class="ex-chn">Só salário</span></button><button class="ex-ch ex-sal${soOut ? ' ativo' : ''}" style="--tp:var(--bom)" data-rout="1" aria-pressed="${soOut}"><span class="ex-chn">Outras entradas</span></button></div>`;
     const noPer = (d) => (per === 'tudo' ? true : per === 'ano' ? d.slice(0, 4) === ano : per === 'mes' ? d.slice(0, 7) === E.mes : d.slice(0, 7) >= mesH);
     // v0.45: as outras entradas (dados.ganhos) aparecem junto da renda; tocar abre para editar ou apagar
@@ -19461,8 +19574,16 @@ function mexe(el, n) { if (calmo() || !el || !el.animate) return; el.animate(MEX
     const dec = Sincro.decidirGravarAba(antes, ultimoLS, E.dados);
     if (dec !== 'gravar') { usarDadosDeOutraAba(antes, dec === 'conflito' && !auto); return false; }
     backupDiario(antes);                                       // guarda como estava ANTES da 1ª mudança do dia
-    try { const s = JSON.stringify(E.dados); localStorage.setItem(CHAVE_LOCAL, s); ultimoLS = s; } catch (e) { aviso('Não deu para salvar neste navegador: ' + e.message); }
-    return true;
+    // v1.12 · os dados vêm antes das cópias: sem espaço, apaga as cópias mais antigas e tenta de novo. Se ainda não couber,
+    // devolve false (não envia nem marca a base), para a versão velha deste navegador não subir depois por cima da nuvem.
+    const s = JSON.stringify(E.dados);
+    for (;;) {
+      try { localStorage.setItem(CHAVE_LOCAL, s); ultimoLS = s; return true; } catch (e) {
+        const L = backupsLista();
+        if (L.length) { L.pop(); try { if (L.length) localStorage.setItem(CHAVE_BKP, JSON.stringify(L)); else localStorage.removeItem(CHAVE_BKP); continue; } catch (e2) { /* segue para o aviso */ } }
+        aviso('Não deu para salvar neste navegador (sem espaço): ' + e.message + '. A mudança está só na tela; exporte um backup em Configurações.'); return false;
+      }
+    }
   }
   // Backup automático (ModuloSeguranca): 1 cópia por dia neste navegador, guarda as 5 mais recentes.
   // Desde a v0.69 também guarda cópias de segurança (até 3) antes de trocar uma versão dos dados por outra (nuvem, outra aba).
@@ -19959,7 +20080,8 @@ function mexe(el, n) { if (calmo() || !el || !el.animate) return; el.animate(MEX
     const R = E.res, D = E.dados, mh = E.hoje.slice(0, 7);
     const plano = () => seguro(() => { const o = R.orcamento(mh); return o.congelado ? { v: pct(o.total / o.totalPlano), s: 'gasto ' + brl(o.total) + ' de ' + brl(o.totalPlano) } : { v: '', s: 'sem orçamento congelado neste mês' }; }, { v: '', s: '' });
     const cx = () => seguro(() => { const S = Caixinhas.carregar(D, R.renda, E.hoje); return { v: brl(S.hojeDe(null)), s: S.itens.length + ' caixinhas · saldo de hoje' }; }, { v: '', s: 'saldo, metas e depósitos' });
-    const ass = () => seguro(() => { const V = Auto.visaoMes(D, mh, E.hoje); return { v: brl(V.total), s: V.nAtivas + ' ativas · cobranças do mês' }; }, { v: '', s: '' });
+    // v1.12 · sem cadastro de assinaturas, o total do mês não vem com "0 ativas" ao lado: conta as cobranças
+    const ass = () => seguro(() => { const V = Auto.visaoMes(D, mh, E.hoje); return { v: brl(V.total), s: V.nAtivas ? V.nAtivas + (V.nAtivas === 1 ? ' ativa' : ' ativas') + ' · cobranças do mês' : V.qtd ? V.qtd + (V.qtd === 1 ? ' cobrança' : ' cobranças') + ' no mês' : 'cobranças do mês' }; }, { v: '', s: '' });
     // v0.95 · as linhas compactas do Hoje: o número que importa à direita e um status (✓ ou ponto) no lugar da frase
     const assHj = () => seguro(() => { const V = Auto.visaoMes(D, mh, E.hoje), p = Auto.proximaCobranca(D, E.hoje); return { v: brl(V.total), s: p ? 'próxima ' + dm(p.data) + ' · ' + p.nome : V.nAtivas ? V.nAtivas + (V.nAtivas === 1 ? ' ativa' : ' ativas') : 'cobranças do mês' }; }, { v: '', s: '' });
     const planoHj = () => seguro(() => { const o = R.orcamento(mh); return o.congelado ? { v: pct(o.total / o.totalPlano), s: brl(o.total) + ' de ' + brl(o.totalPlano), est: o.total > o.totalPlano + 0.5 ? 'aviso' : '' } : { v: '', s: 'sem orçamento congelado', est: 'aviso' }; }, { v: '', s: '' });
@@ -20358,7 +20480,7 @@ function mexe(el, n) { if (calmo() || !el || !el.animate) return; el.animate(MEX
         const desv = Math.round(fimP - marco);
         if (desv !== 0) pil = `<span class="pil ${desv > 0 ? 'ruim' : 'bom'}"><b>${desv > 0 ? '+' : '−'}${brl(Math.abs(desv)).replace('−', '')}</b>${desv > 0 ? 'acima' : 'abaixo'} ${rt.tipoLinhaVer === 'S' ? 'da Sustentável' : 'da linha da fase'}${rt.corrente ? ' no fim do mês' : ''}</span>`;
       }
-      gr += `<div class="painel"><div class="cab"><div><h2>Ritmo ${info('Consumo do dia a dia somado ao longo do mês. A linha tracejada é a linha da fase: ela sobe por Sustentável − Sobra e depois Sustentável, e para na Sustentável, a mesma linha do Por dia (passou dela, ela não recomeça do teu gasto). A Meta, que inclui a sobra dos meses anteriores, só aparece (reta fina) quando o gasto passa da Sustentável, na fase 3; os pontinhos são a projeção até o fim do mês e o colchete, a faixa de 80%. ' + (rt.corrente ? 'Toque no ponto de hoje para ampliar os dias em volta.' : ''))}</h2><div class="sub">${rt.corrente ? 'dia ' + diaFim + ' de ' + rt.dias : 'mês fechado'}${rt.marcos.length > 1 ? ' · fase ' + (rt.faseFim + 1) + ' de ' + rt.marcos.length : ''}</div></div>${pil}${rt.corrente ? `<button class="rt-prev" data-ir="prev" title="Como a previsão do fim do mês foi mudando">${ICN.lupa}Previsão</button>` : ''}</div>
+      gr += `<div class="painel"><div class="cab"><div><h2>Ritmo ${info('Consumo do dia a dia somado ao longo do mês. A linha tracejada é a linha da fase: uma reta de 0 até Sustentável − Sobra e, passou dela, uma reta de 0 até a Sustentável, a mesma linha do Por dia. Ela não recomeça do teu gasto na troca de fase e não passa da Sustentável. A Meta, que inclui a sobra dos meses anteriores, só aparece (reta fina) quando o gasto passa da Sustentável, na fase 3; os pontinhos são a projeção até o fim do mês e o colchete, a faixa de 80%. ' + (rt.corrente ? 'Toque no ponto de hoje para ampliar os dias em volta.' : ''))}</h2><div class="sub">${rt.corrente ? 'dia ' + diaFim + ' de ' + rt.dias : 'mês fechado'}${rt.marcos.length > 1 ? ' · fase ' + (rt.faseFim + 1) + ' de ' + rt.marcos.length : ''}</div></div>${pil}${rt.corrente ? `<button class="rt-prev" data-ir="prev" title="Como a previsão do fim do mês foi mudando">${ICN.lupa}Previsão</button>` : ''}</div>
         <div class="legenda" id="legRitmo"></div><div id="grafRitmo"></div>${rt.corrente ? '<div class="rt-rastro" id="rtRastro"></div>' : ''}
 </div>`;
     } else if (lp) gr += painelCascata(lp, nomeM);
@@ -20907,7 +21029,7 @@ function mexe(el, n) { if (calmo() || !el || !el.animate) return; el.animate(MEX
         const doMes = L.itens.slice(k).filter((y) => y.data.slice(0, 7) === m);
         const abertos = doMes.filter((y) => !Cartoes.quitada(y)), tot = abertos.reduce((s, y) => s + Cartoes.aberto(y), 0);
         let t = nomeMes(m);
-        if (m > mh) t += op.futuras ? '' : ' · adiantado'; else if (abertos.length) t += ' · falta pagar ' + brl2(tot) + ' (' + abertos.length + ')';
+        if (m > mh) t += op.futuras ? '' : ' · adiantado'; else if (abertos.length) t += ' · falta pagar ' + brl2(tot) + '\u00a0(' + abertos.length + ')';   // v1.12d · o "(13)" não fica sozinho na linha
         // item 32 · a fatura do mês inteira num toque (marca todas as em aberto; tocar de novo desmarca)
         const am = m <= mh ? Cartoes.abertosDoMes(L.itens, m, E.ct.sel) : null;
         const bt = am && am.n ? `<button class="btn peq ct-todas${am.todas ? ' on' : ''}" data-ctmes="${m}">${am.todas ? (am.n === 1 ? 'Desmarcar 1' : 'Desmarcar as ' + am.n) : (am.n === 1 ? 'Marcar 1' : 'Marcar as ' + am.n) + ' (' + brl2(am.total) + ')'}</button>` : '';
@@ -21530,6 +21652,7 @@ function mexe(el, n) { if (calmo() || !el || !el.animate) return; el.animate(MEX
       d.atualizadoEm = new Date().toISOString();
       if (E.dados && E.dados.quadro) d.quadro = E.dados.quadro;   // o quadro não existe na planilha: importar não apaga
       Auto.log(d, 'Importado do xlsm: ' + d.gastos.length + ' gastos, ' + d.renda.length + ' rendas');
+      if (E.dados && Sincro.temDados(E.dados)) guardarCopia(E.dados, 'antes de importar o xlsm');   // v1.12 · dá para voltar em Configurações › Cópias
       E.dados = d; salvarEEnviar(); aplicarTema(); recalcular();
       avisoTxt = 'Importado: ' + d.gastos.length + ' gastos, ' + d.renda.length + ' rendas.' + (d.avisos.length ? ' ' + d.avisos.join(' ') : '');
       E.aba = 'painel'; E.mes = E.hoje.slice(0, 7); render(); rolarTopo();
