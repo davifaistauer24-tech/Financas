@@ -34,5 +34,5 @@ function auditar(W,D){var o=[],topo=D.querySelector('dialog[open]')||D.querySele
  });
  var t=(topo.innerText||''),mm=t.match(/.{0,25}(NaN|undefined|null|Infinity|\[object|R\$ -|−−|-0,00|−R\$ 0\b).{0,20}/g);if(mm)o.push('  TEXTO ESTRANHO: '+mm.slice(0,6).join(' | '));
  return o.join('\n')||'  (nada)'}
-(async function(){var R=(P.get('r')||'painel').split(',');for(var i=0;i<R.length;i++){try{await um(R[i])}catch(e){a.textContent+='== '+R[i]+' FALHOU '+e.message+'\n'}}document.title='pronto'})();
+(async function(){var R=(P.get('r')||'painel').split(',');for(var i=0;i<R.length;i++){try{await um(R[i])}catch(e){a.textContent+='== '+R[i]+' FALHOU '+e.message+'\n'}}document.title='pronto';var z=document.createElement('div');z.textContent='pronto-fim';a.appendChild(z)})();
 </script></body></html>
