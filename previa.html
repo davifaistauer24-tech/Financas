@@ -3081,7 +3081,8 @@ html, .folha-corpo { overflow-anchor: none; }
 .fx-tela > .painel > h2 { display: none; } .sl-t > .info { vertical-align: middle; }
 .vr-ok > summary { min-height: 44px; font-size: var(--fs-s); color: var(--sub); }
 @media (max-width: 640px) { .vr-hero .vr-chips { display: none; } }   /* no celular a lista do que falta vem logo embaixo, com os mesmos atalhos */
-.config > .gv { margin: 0 0 8px; } .config .gv-c > .tm2-atual { justify-self: start; }
+.pj-fil + .pj-acoes { margin-bottom: 12px; } .pq-msg + .pj-acoes { margin-bottom: 12px; }
+.config > .gv { margin: 0 0 8px; } .config .gv-c select + .btn { margin-top: 8px; } .config .gv-c > .tm2-atual { justify-self: start; }
 
 /* v1.18 · sexta busca (22/12): desalinhos, textos cortados e cores que sumiam.
    Causa que mais se repetia: classe curta demais (.vazio, .ruim, "X span") pegando peça de outra tela. */
@@ -3179,7 +3180,7 @@ header.topo { margin-inline: -16px; padding-inline: 16px; }
 <dialog id="dlg"></dialog>
 <script>
 window.addEventListener('DOMContentLoaded', function () {
-window.VERSAO_APP = 'v1.21-telas · 22/12 20:10';
+window.VERSAO_APP = 'v1.21-telas · 22/12 20:13';
 // Ferramentas comuns dos gráficos do app: curva suave, linha vertical que segue o mouse/dedo com os valores,
 // dica flutuante (data-tip) e animações de entrada. Sem dependência do resto do app.
 (function (root) {
