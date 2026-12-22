@@ -724,7 +724,7 @@
       const lp = lpVisto(R.painel.find((x) => x.mes === mes)); if (!lp) return '';
       const pv = consumoPrevistoMes(mes), p = partes(lp.sobra - (pv ? pv.v : 0)); alvo = p.n;   // v1.15 · com o consumo previsto, como a Cascata
       rot = 'Livre previsto em ' + nomeM; val = p.i; cent = ',' + p.c;
-      det = 'Mês futuro: renda ' + brl(lp.renda) + ', com o que já está lançado e previsto' + (lp.temPrevisto ? ' (e o resto previsto de ' + nomeMes(lp.mesAnterior) + ')' : '') + (pv ? ', e ' + brl(pv.v) + ' de consumo previsto pelo modelo' : '') + '.';
+      det = 'Mês futuro: renda ' + brl(lp.renda) + ', com o que já está lançado e previsto' + (lp.temPrevisto ? ' (e o resto previsto de ' + nomeMes(lp.mesAnterior).toLowerCase() + ')' : '') + (pv ? ', e ' + brl(pv.v) + ' de consumo previsto pelo modelo' : '') + '.';
     }
     // v1.02 · no celular o Por dia também abre a conferência com o banco (antes só o cartão do computador era tocável)
     const toca = mes === mh && R.ritmo.cartao && rt;
@@ -1095,8 +1095,11 @@
     } else {
       const lp = lpVisto(R.painel.find((x) => x.mes === mes)); if (!lp) return '';
       const pv = consumoPrevistoMes(mes), sob = lp.sobra - (pv ? pv.v : 0);   // v1.15 · com o consumo previsto, como a Cascata
-      rot = 'Livre previsto'; val = vv(sob); sub = [['renda', brl(lp.renda)], ['gasto previsto', brl(lp.renda - sob)]];
-      dica = 'Mês futuro: o que deve sobrar livre com o que já está lançado e previsto' + (lp.temPrevisto ? ', depois do resto previsto de ' + nomeMes(lp.mesAnterior) + ' (' + brl(lp.restante) + ')' : '') + (pv ? ', contando ' + brl(pv.v) + ' de consumo que o modelo ainda espera (só com o lançado: ' + brl(lp.sobra) + ')' : '') + '.';
+      // v1.16 · gasto previsto = tudo o que sai no mês (separado + consumo + consumo previsto). Antes era renda − sobra, e a sobra
+      // traz o saldo do mês anterior: com saldo, o gasto saía menor do que é ou até negativo (−R$ 5.015 com R$ 9.897 de saldo)
+      const entra = lp.disponivel + lp.separado, antes = entra - lp.renda;   // renda + saldo anterior (+ ajuste e outras entradas)
+      rot = 'Livre previsto'; val = vv(sob); sub = [['renda', brl(lp.renda)]].concat(Math.abs(antes) >= 0.5 ? [['saldo anterior', brl(antes)]] : [], [['gasto previsto', brl(entra - sob)]]);
+      dica = 'Mês futuro: o que deve sobrar livre com o que já está lançado e previsto' + (lp.temPrevisto ? ', depois do resto previsto de ' + nomeMes(lp.mesAnterior).toLowerCase() + ' (' + brl(lp.restante) + ')' : '') + (pv ? ', contando ' + brl(pv.v) + ' de consumo que o modelo ainda espera (só com o lançado: ' + brl(lp.sobra) + ')' : '') + '.';
     }
     return `<div class="kpi kpi-dia clicavel" data-acao="ritmo"><div class="rot">${esc(rot)}${info(dica)}</div><div class="val">${val}</div>${typeof sub === 'string' ? sub : `<div class="kl">${sub.map(([a, b]) => `<div><span>${esc(a)}</span><b>${esc(b)}</b></div>`).join('')}</div>`}${dias}</div>`;
   }
@@ -1126,7 +1129,7 @@
       const consumo = d.fixos + d.ess + d.esc + d.cx;
       const seg = CORES.map(([k, , c]) => d[k] > 0.5 ? `<i class="seg-${k}" style="height:${(d[k] / topo * 100).toFixed(2)}%${c ? ';background:' + c : ''}"></i>` : '').join('');
       const nm = MESES[+d.m.slice(5) - 1].slice(0, 3);
-      return `<button class="ob${d.m === sel.m ? ' on' : ''}${d.m > E.hoje.slice(0, 7) ? ' fut' : ''}" style="--i:${ci}" data-orcmes="${d.m}" data-tip="${nm}/${d.m.slice(2, 4)}: gasto ${brl(consumo)}${d.prev > 0.5 ? ' + previsto ' + brl(d.prev) : ''}, guardado ${brl(d.guard)}, renda ${brl(d.renda)}">
+      return `<button class="ob${d.m === sel.m ? ' on' : ''}${d.m > E.hoje.slice(0, 7) ? ' fut' : ''}" style="--i:${ci}" data-orcmes="${d.m}" aria-pressed="${d.m === sel.m}" data-tip="${nm}/${d.m.slice(2, 4)}: gasto ${brl(consumo)}${d.prev > 0.5 ? ' + previsto ' + brl(d.prev) : ''}, guardado ${brl(d.guard)}, renda ${brl(d.renda)}">
         <span class="ob-v">${d.renda > 0 && d.m <= E.hoje.slice(0, 7) ? pct(consumo / d.renda) : ''}</span><span class="ob-pilha">${d.renda > 0 ? `<b class="ob-renda" style="bottom:${(d.renda / topo * 100).toFixed(2)}%"></b>` : ''}${seg}</span><span class="ob-m">${nm}${d.m.slice(5) === '01' ? '<small>' + d.m.slice(2, 4) + '</small>' : ''}</span></button>`;
     };
     const o = sel.o, nomeSel = MESES[+sel.m.slice(5) - 1];
@@ -1981,7 +1984,7 @@
     h += `<section class="painel"><h2>Seus dados</h2>${temDados ? `<p>${E.dados.gastos.length} gastos e ${E.dados.renda.length} rendas${E.dados.importadoEm ? ' · importado em ' + dataBR(E.dados.importadoEm.slice(0, 10)) : ''}.</p>` : '<p>Nenhum dado ainda. Traga os dados pela nuvem (abaixo) ou pela planilha antiga.</p>'}
       <div class="seg"><button class="btn pri" id="btBackup">Baixar backup (.json)</button><button class="btn" id="btRestaurar">Restaurar backup</button><button class="btn" id="btDiag" data-tip="Arquivo com o que explica o saldo das caixinhas (sem números de cartão ou conta), para mandar ao Claude">Gerar diagnóstico</button></div>
       <p class="det" id="impStatus" style="font-weight:600">${esc(E.impStatus || '')}</p>
-      ${(() => { const L = backupsLista(); return L.length ? `<p>Cópias automáticas neste aparelho (1 por dia, e uma antes de trocar uma versão dos dados por outra): <select class="campo" id="selBkp">${L.map((b, i) => `<option value="${i}">${dataBR(b.dia)}${b.hora ? ' ' + esc(b.hora) : ''} · ${b.n} gastos${b.motivo ? ' · ' + esc(b.motivo) : ''}</option>`).join('')}</select> <button class="btn" id="btVoltarBkp">Voltar para esta cópia</button></p>` : ''; })()}
+      ${(() => { const L = backupsLista(); return L.length ? `<p>Cópias automáticas neste aparelho (1 por dia, e uma antes de trocar uma versão dos dados por outra): <select class="campo" id="selBkp" aria-label="Cópia automática para voltar">${L.map((b, i) => `<option value="${i}">${dataBR(b.dia)}${b.hora ? ' ' + esc(b.hora) : ''} · ${b.n} gastos${b.motivo ? ' · ' + esc(b.motivo) : ''}</option>`).join('')}</select> <button class="btn" id="btVoltarBkp">Voltar para esta cópia</button></p>` : ''; })()}
       </section>`;
     h += '<section class="painel"><h2>Nuvem (Supabase)</h2>';
     if (!c) {

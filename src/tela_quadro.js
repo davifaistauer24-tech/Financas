@@ -75,7 +75,7 @@
     h += `<div class="qd-novo"><div class="qd-linha"><input id="qdTexto" class="qd-in" placeholder="Anotar um bug, melhoria ou ideia…" value="${esc(f.t)}" autocomplete="off" enterkeyhint="done"><button class="qd-add" data-q="add" aria-label="Adicionar"${f.t.trim() || f.fotos.length ? '' : ' disabled'}>${IC.mais}</button></div>${f.fotos.length ? `<div class="qd-prev">${f.fotos.map((x, k) => miniatura(x, `tirar:${k}`, true)).join('')}</div>` : ''}
       <div class="qd-opts"><div class="qd-seg">${TIPOS.map(([k, n]) => `<button class="${k}${f.tipo === k ? ' ativo' : ''}" data-q="tipo:${k}">${IC[k]}<span>${n}</span></button>`).join('')}</div>
       <select class="qd-sel" data-qsel="onde" aria-label="Onde">${opcoesOnde(C, f.onde)}</select>
-      <button class="qd-flag${f.pri ? ' ativo' : ''}" data-q="pri" aria-pressed="${f.pri}" data-tip="Urgente: vai para o topo">${IC.flag}</button>
+      <button class="qd-flag${f.pri ? ' ativo' : ''}" data-q="pri" aria-pressed="${f.pri}" aria-label="Urgente" data-tip="Urgente: vai para o topo">${IC.flag}</button>
       <button class="qd-flag" data-q="foto" aria-label="Anexar foto" data-tip="Foto ou print (no computador dá para colar com Ctrl+V)">${IC.camera}</button></div></div>`;
     // filtros + abas (abas só no celular)
     h += `<div class="qd-barra"><div class="seg-dir qd-abas">${cols.map(([k, n]) => `<button class="${st.col === k ? 'ativo' : ''}" data-q="col:${k}">${n} <i>${I.filter((x) => x.st === k && vis(x)).length}</i></button>`).join('')}</div>

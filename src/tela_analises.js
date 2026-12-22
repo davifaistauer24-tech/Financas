@@ -408,9 +408,11 @@
     agenda(passo);
     return plano;
   }
+  // v1.16 · o Fluxo dos meses futuros desconta o consumo previsto pelo modelo, como a Cascata e o Livre previsto do Hoje
+  const fxOpc = (E) => ({ consumoPrevisto: Fx().previstoDaProjecao ? Fx().previstoDaProjecao(E.proj, E.hoje) : {} });
   function fluxoF(C) {
     const E = C.E, ano = E.mes.slice(0, 4), per = est.fluxoPer || 'mes', ini = per === 's1' ? ano + '-01' : per === 's2' ? ano + '-07' : E.mes, fim = per === 's1' ? ano + '-06' : per === 's2' ? ano + '-12' : E.mes;
-    let F; try { F = Fx().calcular(E.dados, E.res, E.hoje, ini, fim); } catch (e) { return null; }
+    let F; try { F = Fx().calcular(E.dados, E.res, E.hoje, ini, fim, fxOpc(E)); } catch (e) { return null; }
     return F && F.total > 0.005 && F.fontes.length ? F : null;
   }
   function atualizarFluxo(C) {
@@ -448,7 +450,7 @@
     const ano = E.mes.slice(0, 4), per = est.fluxoPer || 'mes', ini = per === 's1' ? ano + '-01' : per === 's2' ? ano + '-07' : E.mes, fim = per === 's1' ? ano + '-06' : per === 's2' ? ano + '-12' : E.mes;
     const nomeP = per === 'mes' ? C.nomeMes(E.mes) : (per === 's1' ? '1º' : '2º') + ' semestre de ' + ano;
     const segP = `<div class="filtros">${[['mes', 'Mês'], ['s1', '1º semestre'], ['s2', '2º semestre']].map(([k, t]) => `<button class="${per === k ? 'ativo' : ''}" data-an="fluxo:per:${k}">${t}</button>`).join('')}</div>`;
-    let F; try { F = Fx().calcular(E.dados, E.res, E.hoje, ini, fim); } catch (e) { return '<p class="det">Não foi possível montar o fluxo deste mês.</p>'; }
+    let F; try { F = Fx().calcular(E.dados, E.res, E.hoje, ini, fim, fxOpc(E)); } catch (e) { return '<p class="det">Não foi possível montar o fluxo deste mês.</p>'; }
     if (!(F.total > 0.005) || !F.fontes.length) return `<h2>Fluxo do dinheiro</h2>${segP}<p class="det">Sem entradas em ${nomeP}.</p>`;
     let h = `<h2>Fluxo do dinheiro</h2>${segP}<div class="sub">${nomeP} · de onde veio e para onde foi${F.mFaltou > 0.005 ? ` · <b class="ruim">gastou ${brl(F.mFaltou)} a mais do que tinha</b>` : ''}${F.aviso ? ` · <b class="ruim">${esc(F.aviso)}</b>` : ''}</div>
       <div style="margin:4px 0"><b style="font-size:22px">${rs2(F.entrou)}</b> <small>entrou no período</small></div>${W ? fluxoSvg(C, F, W) : '<div class="ex-graf ex-fluxo" data-ex="fluxo"></div>'}`;
@@ -461,7 +463,8 @@
     const d = cat ? Fx().dicaDe(F, nome, cat) : '';
     const exp = { 'd:Livre para o mês': 'o que sobra depois de parcelas, arrasto, assinaturas, caixinhas e investimentos = consumo do dia a dia + não usado', 'd:Investir previsto': 'plano da aba Renda (% investir) que ainda não saiu da conta: os ativos do aporte em andamento que faltam comprar',
       'd:Caixinhas previstas': '% das caixinhas ainda não lançado neste mês', 'd:Arrasto': 'cartão de antes do período que passou para ele', 'd:Arrasto previsto': 'a previsão do Ritmo passa da meta: o cartão deve transbordar', 'd:Ajuste manual': 'a coluna Ajuste do Painel mensal', 'f:Ajuste manual': 'a coluna Ajuste do Painel mensal',
-      'g:Ainda livre': 'o que ainda pode gastar no mês (= Sobra do Painel, que já desconta o investimento e as caixinhas previstos)', 'g:Não usado': 'o que sobrou do livre (= Sobra do Painel mensal)', 'f:Outras entradas': 'presentes, PIX de alguém (Config > Outras entradas)',
+      'g:Ainda livre': 'o que ainda pode gastar no mês (= Sobra do Painel, que já desconta o investimento e as caixinhas previstos; nos meses que vêm, também o consumo previsto)',
+      'g:Consumo previsto': 'o consumo do dia a dia que o modelo da Projeção ainda espera para o mês, além do que já está lançado (o mesmo da Cascata e do Livre previsto)', 'g:Não usado': 'o que sobrou do livre (= Sobra do Painel mensal)', 'f:Outras entradas': 'presentes, PIX de alguém (Config > Outras entradas)',
       'f:Resgate de investimento': 'resgatou mais do que aportou no período', 'f:Gastou além do disponível': 'PIX/dinheiro que passou do disponível', 'f:Falta no planejado': 'o planejado e o lançado passam do que vai entrar' };
     const alvo = [].concat(F.fontes.map((x) => ['f', x]), F.destinos.map((x) => ['d', x]), F.grupos.map((x) => ['g', x]), [['m', { nome, v: F.total }]]).find((x) => x[0] === tipo && x[1].nome === nome);
     let h = `<div class="decomp" style="margin-top:8px"><div class="total"><span>${esc(nomeVis(nome))}</span><span>${alvo ? brl(alvo[1].v) : ''}</span></div>`;

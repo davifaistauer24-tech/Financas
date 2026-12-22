@@ -76,8 +76,17 @@
     return { itens: out, soma, pend };
   }
 
+  // v1.16 · o consumo do dia a dia que o modelo da Projeção ainda espera em cada mês futuro (além do já lançado): a mesma conta
+  // que a Cascata, o Orçamento e o Livre previsto do Hoje usam. Devolve { 'aaaa-mm': valor } só dos meses depois do atual.
+  function previstoDaProjecao(proj, hoje) {
+    const o = {}, mh = String(hoje || '').slice(0, 7);
+    ((proj && proj.tabela) || []).forEach((l) => { if (l && l.chave > mh && l.consumoPrevisto >= 0.5) o[l.chave] = l.consumoPrevisto; });
+    return o;
+  }
+
   // mesFim: período de vários meses (semestre), como o PeriodoDoPainel da planilha; vazio = só o mês
-  function calcular(dados, res, hoje, mes, mesFim) {
+  // opc.consumoPrevisto (v1.16): { mês: valor } de previstoDaProjecao; nos meses futuros vira o grupo "Consumo previsto"
+  function calcular(dados, res, hoje, mes, mesFim, opc) {
     const Mo = M_(), mesHoje = hoje.slice(0, 7), mesSeg = Mo.somaMes(mesHoje, 1);
     mesFim = mesFim && mesFim > mes ? mesFim : mes; const noPer = (k) => k >= mes && k <= mesFim, meses = []; for (let k = mes; k <= mesFim; k = Mo.somaMes(k, 1)) meses.push(k);
     const iniPer = mes + '-01', fimPer = mesFim + '-' + String(Mo.diasNoMes(mesFim)).padStart(2, '0');
@@ -222,6 +231,11 @@
     const gList = maiores(grupos, MAX_GRUPOS, 'Outros', consNet);
     let mostrado = 0; gList.forEach((x) => { mostrado += x.v; });
     if (mostrado - consNet > 0.005) reemb = mostrado - consNet;
+    // v1.16 · mês futuro: o consumo que o modelo ainda espera sai do Livre (antes o "Ainda livre" mostrava só o lançado e
+    // ficava maior do que o Livre previsto do Hoje e a Sobra prevista da Cascata do mesmo mês)
+    let consPrev = 0; const CP = (opc && opc.consumoPrevisto) || {};
+    meses.forEach((k) => { if (k > mesHoje && +CP[k] > 0.005) consPrev += +CP[k]; });
+    if (consPrev > 0.005) { gList.push({ nome: 'Consumo previsto', v: consPrev, previsto: true }); mostrado += consPrev; }
     if (parc < 0) { reemb -= parc; parc = 0; }
     if (ass < 0) { reemb -= ass; ass = 0; }
 
@@ -265,7 +279,7 @@
     const total = s + alem;
     return {
       ok: true, mes, mesFim, total, entrou: total - mFaltou, mFaltou, fontes: fList, destinos: dest, grupos: gl, rendaFluxo, nu, alem, aviso, esperado, itens,
-      projetado, nomeLivre, nomeAlem, atual, soma: { s, d }, grupoLista: grupos, aporteAtivo, galhos,
+      projetado, nomeLivre, nomeAlem, atual, soma: { s, d }, grupoLista: grupos, aporteAtivo, galhos, consumoPrevisto: consPrev,
     };
   }
 
@@ -654,7 +668,7 @@
     return out;
   }
 
-  const api = { calcular, detalharAportes, layout, layoutLargo, layoutCel, dicaDe, maiores, abertura };
+  const api = { calcular, previstoDaProjecao, detalharAportes, layout, layoutLargo, layoutCel, dicaDe, maiores, abertura };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.Fluxo = api;
 })(typeof window !== 'undefined' ? window : globalThis);
