@@ -3080,7 +3080,7 @@ html body .ex-fpainel input.busca.ex-min { background-image: none; padding: 10px
 .form .lado { align-items: end; }
 .ng-mais[open] > * + * { margin-top: 16px; }
 .bl-form input { min-height: 46px; padding: 8px 16px; border-radius: var(--r-m); }
-.form .botoes { background: transparent; } dialog .form .botoes { background: var(--card-solido, var(--card)); }
+.form .botoes { background: transparent; box-shadow: none; } dialog .form .botoes { background: var(--card); box-shadow: 0 -16px 16px -8px var(--card); }
 /* Assinaturas */
 .as-grade { align-items: start; } .as-dias span:has(+ .hoje) em, .as-dias .hoje + span em { display: none; }
 /* Hoje › Previsto: nome do mês em altura igual, para as barras saírem da mesma linha */
@@ -3111,6 +3111,8 @@ header.topo { margin-inline: -16px; padding-inline: 16px; }
 /* textos que terminavam em "…" sem precisar: quebram a linha */
 .sh-tx :is(b, em), .rem-v small { white-space: normal; overflow: visible; }
 .ex-pn { flex: none; }
+.ng-info#rdDica { margin-top: 8px; }
+.form .lado input:is([type=month], [type=date]) { padding-inline: 10px; font-size: 14px; }
 </style>
 </head>
 <body>
@@ -3119,7 +3121,7 @@ header.topo { margin-inline: -16px; padding-inline: 16px; }
 <dialog id="dlg"></dialog>
 <script>
 window.addEventListener('DOMContentLoaded', function () {
-window.VERSAO_APP = 'v1.18 · 22/12 09:11';
+window.VERSAO_APP = 'v1.18 · 22/12 09:12';
 // Ferramentas comuns dos gráficos do app: curva suave, linha vertical que segue o mouse/dedo com os valores,
 // dica flutuante (data-tip) e animações de entrada. Sem dependência do resto do app.
 (function (root) {
@@ -21158,7 +21160,7 @@ function mexe(el, n) { if (calmo() || !el || !el.animate) return; el.animate(MEX
     }
     if (!trocou) roladas.forEach(([cl, ix, sl]) => { const q = [...root.getElementsByClassName(cl)].filter((e) => e.className === cl)[ix]; if (q) q.scrollLeft = sl; });
     // v1.18 · a aba escolhida nunca fica escondida fora da fila (Histórico, Divisão da renda)
-    root.querySelectorAll('.ex-vis').forEach(mostrarAtiva);
+    root.querySelectorAll('.ex-vis, .ct-abas').forEach(mostrarAtiva);
     $('#abas').innerHTML = barraBaixo(sec);
     moverGota(); moverGotaLat();
     if (E.mexerAba && typeof IconesSvg !== 'undefined') { const i = document.querySelector('#abas button.ativo .ic svg') || ((document.querySelector('.lateral-app') || {}).offsetWidth ? document.querySelector('.lateral-app .lat-it.ativo svg') : null); IconesSvg.mexe(i, E.mexerAba === 'futuro' ? 'futuro' : E.mexerAba); if (typeof Micro !== 'undefined') Micro.buzz(4); }
