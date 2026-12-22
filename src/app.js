@@ -853,6 +853,7 @@
     const fAntes = root && root.querySelector('.folha'), fCorpo = fAntes && fAntes.querySelector('.folha-corpo'), yAntes = window.scrollY || 0, abaAntes = ultimaAba;
     const fScroll = fCorpo ? fCorpo.scrollTop : 0, cascaAntes = !fAntes && root ? root.querySelector('.casca') : null;
     let travar = false;   // v1.16 · ver abaixo: segura a altura da página no redesenho da mesma tela
+    if (root) root.style.removeProperty('min-height');   // v1.17 · um redesenho que deu erro no meio não deixa a altura presa nas outras telas
     // barras de abas roláveis (celular) guardam a posição: trocar de gráfico não leva a barra de volta ao início
     const roladas = [], cln = (c) => c.replace(/\s*\bro-[ed]\b/g, ''); if (root) root.querySelectorAll('*').forEach((el) => { if (el.scrollLeft > 0 && el.scrollWidth > el.clientWidth && typeof el.className === 'string' && el.className) { const c = cln(el.className), mesmos = [...root.getElementsByClassName(c)].filter((q) => cln(q.className) === c); roladas.push([c, mesmos.indexOf(el), el.scrollLeft]); } });
     if (!E.mes) E.mes = E.hoje.slice(0, 7);
@@ -942,7 +943,7 @@
     if (E.mexerAba && typeof IconesSvg !== 'undefined') { const i = document.querySelector('#abas button.ativo .ic svg') || ((document.querySelector('.lateral-app') || {}).offsetWidth ? document.querySelector('.lateral-app .lat-it.ativo svg') : null); IconesSvg.mexe(i, E.mexerAba === 'futuro' ? 'futuro' : E.mexerAba); if (typeof Micro !== 'undefined') Micro.buzz(4); }
     E.mexerAba = '';
     prepararSeletor(root);
-    if (E.aba === 'painel' && E.res) { desenharRitmo(); Explorar.depois(ctxVirada()); if (E.animarHero) { if (ehCel()) contarHero(); E.animarHero = false; } }
+    if (E.aba === 'painel' && E.res) { seguro(() => { desenharRitmo(); Explorar.depois(ctxVirada()); }, null); if (E.animarHero) { if (ehCel()) contarHero(); E.animarHero = false; } }
     if (typeof MicroApp !== 'undefined' && E.res) seguro(() => MicroApp.liga(root, ctxVirada()), null);   // v0.79 · microinterações das telas
     if (travar && !document.documentElement.classList.contains('com-folha')) {
       root.style.minHeight = '';
@@ -1192,7 +1193,11 @@
   function painelCascata(lp, nomeM) {
     const o = seguro(() => E.res.orcamento(lp.mes), null), lin = (n) => { const l = o && o.linhas.find((q) => q.linha === n); return l ? (l.gastei > 0.5 ? l.gastei : (l.plano || 0)) : 0; };
     const entra = [{ n: 'Renda', c: 'Renda', v: lp.renda, k: 'in' }], sai = [];
-    const sep = [['Fixos', lin('Fixos')], ['Investir', lin('Investir')], ['Caixinhas', lin('Caixinhas')]].filter((x) => x[1] > 0.5), soma = sep.reduce((q, x) => q + x[1], 0);
+    // v1.17 · as parcelas ficam na linha Fixos do Orçamento, mas aqui têm coluna própria (Parcelas): tira de Fixos para não
+    // aparecer duas vezes (e Investir e Caixinhas encolherem num "Plano e outros" menor do que é)
+    const parc = Math.max(0, lp.disponivel - (lp.arrasto || 0) - lp.paraConsumo), lFix = o && o.linhas.find((q) => q.linha === 'Fixos');
+    const fixos = lFix && lFix.gastei > 0.5 ? Math.max(0, lFix.gastei - parc) : lin('Fixos');
+    const sep = [['Fixos', fixos], ['Investir', lin('Investir')], ['Caixinhas', lin('Caixinhas')]].filter((x) => x[1] > 0.5), soma = sep.reduce((q, x) => q + x[1], 0);
     if (lp.separado > 0.5) {
       if (sep.length && soma <= lp.separado + 1) { sep.forEach(([n, v]) => sai.push({ n, c: n, v: -v, k: 'out' })); if (lp.separado - soma >= 1) sai.push({ n: 'Plano e outros', c: 'Plano', v: -(lp.separado - soma), k: 'out' }); }
       else sai.push({ n: 'Separado', c: 'Separado', v: -lp.separado, k: 'out' });
@@ -1201,7 +1206,9 @@
     pon('Saldo anterior', 'Saldo ant.', lp.saldoAnterior); pon('Ajuste', 'Ajuste', lp.ajuste || 0);
     const dif = lp.disponivel - (lp.renda - lp.separado + lp.saldoAnterior + (lp.ajuste || 0));
     pon('Outras entradas', 'Outras', dif);
-    const parc = Math.max(0, lp.disponivel - (lp.arrasto || 0) - lp.paraConsumo), cons = lp.consumo - parc;
+    // v1.17 · o consumo do Motor já inclui o arrasto (a compra de antes que transbordou para o mês): sem tirar, ele saía duas
+    // vezes (no Consumo e na coluna Arrasto) e os degraus não chegavam na Sobra
+    const cons = lp.consumo - parc - (lp.arrasto || 0);
     // v1.15 · o consumo que o modelo ainda espera entra na mesma coluna, listrado embaixo do que já está lançado
     const pv = consumoPrevistoMes(lp.mes), extra = pv ? pv.v : 0, sobraP = lp.sobra - extra;
     if (cons + extra >= 0.5) sai.push({ n: 'Consumo', c: 'Consumo', v: -(cons + extra), k: 'out', lanc: cons, prev: extra });
@@ -1224,7 +1231,7 @@
     const leg = extra ? `<div class="cs-leg"><span><i class="cs-lg-l"></i>lançado</span><span><i class="cs-lg-p"></i>previsto pelo modelo</span>${info('Consumo previsto = o consumo típico do dia a dia' + (pv.meses ? ' (' + pv.meses + ')' : '') + ' e os planejados do mês, o mesmo da Projeção de 12 meses, menos o que já está lançado (' + brl(pv.lancado) + '). Com ele, a sobra prevista é ' + brl(sobraP) + '; só com o lançado, ' + brl(lp.sobra) + '.')}</div>` : '';
     return `<div class="painel cs"><div class="cab"><div><h2>Cascata de ${nomeM}</h2><div class="sub">${extra ? 'o que entra, depois o que sai, com o consumo previsto' : 'o que entra, depois o que sai'}</div></div><span class="pil ${sobraP < 0 ? 'ruim' : 'bom'}"><b>${brl(sobraP)}</b>${sobraP < 0 ? 'faltando' : 'sobrando'}</span></div>
       <div class="cs-cols mi-cs" data-mi="cs">${cols}</div>${leg}
-      <div class="cs-ms"><div><small>Para consumo</small><b>${brl(Math.max(0, lp.paraConsumo))}</b></div><div><small>Por dia</small><b>${brl(pd)}</b></div><div><small>Sobra da renda</small><b>${lp.renda > 0 ? pct(sobraP / lp.renda) : '—'}</b></div></div></div>`;
+      <div class="cs-ms"><div><small>Para consumo</small><b>${brl(Math.max(0, lp.paraConsumo))}</b></div><div><small>Por dia</small><b>${brl(pd)}</b></div><div><small>Sobra da renda</small><b>${lp.renda > 0 ? pct((sobraP - (lp.disponivel + lp.separado - lp.renda)) / lp.renda) : '—'}</b></div></div></div>`;
   }
   // Consumo do mês por grupo, com a mesma regra dos grupos do Fluxo: sem parcelas e sem pago por caixinha; o arrasto
   // (compra de antes do mês que transbordou para ele) fica fora, e a compra do mês que transbordou para a fatura seguinte entra.
@@ -2304,7 +2311,9 @@
   // ciclo da assinatura mensal no mês atual: quanto do mês já passou desde a última cobrança e quantos dias faltam para a próxima
   function cicloAss(x, mes, dias, diaHoje) {
     if (!x.ativa || x.dia > 31 || x.frequencia !== 'Mensal' || mes !== E.hoje.slice(0, 7)) return null;
-    const dia = Math.min(x.dia, dias), prox = dia >= diaHoje ? dia : x.dia, falta = dia >= diaHoje ? dia - diaHoje : dias - diaHoje + Math.min(x.dia, Motor.diasNoMes ? Motor.diasNoMes(Motor.somaMes(mes, 1)) : 28);
+    // v1.17 · a data também respeita o tamanho do mês seguinte (dia 30 visto em 31/01 cobra em 28/02, não em 30/02)
+    const dia = Math.min(x.dia, dias), dProx = Math.min(x.dia, Motor.diasNoMes ? Motor.diasNoMes(Motor.somaMes(mes, 1)) : 28);
+    const prox = dia >= diaHoje ? dia : dProx, falta = dia >= diaHoje ? dia - diaHoje : dias - diaHoje + dProx;
     const mp = dia >= diaHoje ? mes : Motor.somaMes(mes, 1);
     return { falta, q: Math.max(0, Math.min(1, 1 - falta / dias)), data: String(prox).padStart(2, '0') + '/' + mp.slice(5, 7) };
   }

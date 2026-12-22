@@ -83,12 +83,14 @@
   }
 
   // Preço vigente no mês (ObterValorAtualAssinatura): a vigência mais recente <= mês; senão a 1ª
+  // v1.17 · valor gravado em texto ("39,90") vira número: antes punha NaN na tela das Assinaturas e dos Programados
+  const numero = (v) => (typeof v === 'number' ? (isFinite(v) ? v : 0) : (Number(String(v === undefined || v === null ? '' : v).trim().replace(',', '.')) || 0));
   function valorAssinatura(dados, nome, mes) {
     const l = (dados.assinaturasConfig || []).filter((x) => mesmaAss(x.nome, nome));
     let melhor = null;
     l.forEach((x) => { if (x.vig <= mes && (!melhor || x.vig >= melhor.vig)) melhor = x; });
     if (!melhor) l.forEach((x) => { if (!melhor || x.vig < melhor.vig) melhor = x; });
-    return melhor ? melhor.valor : 0;
+    return melhor ? numero(melhor.valor) : 0;
   }
   const primeiraVigencia = (dados, nome) => (dados.assinaturasConfig || []).filter((x) => mesmaAss(x.nome, nome)).reduce((m, x) => (m === '' || x.vig < m ? x.vig : m), '');
 
@@ -299,7 +301,7 @@
     const n = difMeses(it.ini, mes);
     if (it.tipo === 'Provisão') { if (n !== 0) return r(0); } else { if (it.cada < 1 || n % it.cada !== 0) return r(0); }
     const anos = +mes.slice(0, 4) - +it.ini.slice(0, 4);
-    return r(it.valor * Math.pow(1 + it.reajuste, anos > 0 ? anos : 0));
+    return r(numero(it.valor) * Math.pow(1 + (+it.reajuste || 0), anos > 0 ? anos : 0));
   }
   const dataNoMesItem = (it, mes) => dataNoMes(mes, it.dia > 0 ? it.dia : 31);   // 0 = último dia do mês
 

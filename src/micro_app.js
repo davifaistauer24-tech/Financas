@@ -962,6 +962,7 @@
   }
   // Gastos programados: passar o mouse num item (ou segurar o nome no toque, ou focar com o teclado) acende os meses dele
   // em onda e mostra, no Total de cada mês, quanto é desse item.
+  let foraPj = [];   // [grade, ouvinte] dos programados ainda no documento
   function programadosOnda(gr) {
     if (!uma(gr, 'pj')) return;
     const rows = $$('.pj-r', gr), foot = $$('.pj-f > span', gr).slice(1);
@@ -988,7 +989,10 @@
       n.addEventListener('pointerup', solta); n.addEventListener('pointercancel', () => { solta(); apaga(); });
       n.addEventListener('focus', () => acende(row)); n.addEventListener('blur', apaga);
     });
-    document.addEventListener('pointerdown', (e) => { if (at && !mouse(e) && !e.target.closest('.pj-r')) apaga(); }, { passive: true });
+    // v1.17 · um só por grade: sai quando a grade some (antes cada redesenho deixava mais um no documento)
+    const fora = (e) => { if (at && !mouse(e) && !e.target.closest('.pj-r')) apaga(); };
+    foraPj = foraPj.filter(([g, f]) => { if (g.isConnected) return true; document.removeEventListener('pointerdown', f); return false; });
+    foraPj.push([gr, fora]); document.addEventListener('pointerdown', fora, { passive: true });
   }
 
   // ---------- 16. bolinhas que caem nas faixas (Para onde vai › Natureza › Tamanho dos gastos) ----------
@@ -1055,7 +1059,7 @@
       }
       t += dt;
     };
-    const quadro = (dt) => { passo(dt); desenha(); const fim = t > 7; if (fim) rodando = false; return fim; };
+    const quadro = (dt) => { if (!cv.isConnected) { rodando = false; return true; } passo(dt); desenha(); const fim = t > 7; if (fim) rodando = false; return fim; };   // v1.17 · para quando a tela redesenha
     const roda = () => {
       tam(); solta();
       if (M().calmo()) { for (let k = 0; k < 360; k++) passo(1 / 60); desenha(); return; }
@@ -1083,7 +1087,7 @@
       L.forEach((q) => { q.vy = -700 - Math.random() * 300; }); t = 0;
       if (!rodando) { rodando = true; M().anima(quadro); }
     });
-    if (typeof ResizeObserver !== 'undefined') { const ro = new ResizeObserver(() => { const w = cv.getBoundingClientRect().width; if (w && Math.abs(w - W) > 2) roda(); }); ro.observe(cv); }
+    if (typeof ResizeObserver !== 'undefined') { const ro = new ResizeObserver(() => { if (!cv.isConnected) { ro.disconnect(); return; } const w = cv.getBoundingClientRect().width; if (w && Math.abs(w - W) > 2) roda(); }); ro.observe(cv); }
     quandoVisivel(cv, roda);
   }
 
@@ -1204,7 +1208,7 @@
     const fundo = document.createElement('div'); fundo.className = 'mi-folha-fundo';
     // a folha vai para o fim do body (um pai com transform prenderia o position: fixed) e some quando a tela redesenha
     const lugar = document.createComment('folha do dia'); el.before(lugar);
-    const tira = () => { clearInterval(vigia); fundo.remove(); el.remove(); lugar.remove(); };
+    const tira = () => { clearInterval(vigia); document.removeEventListener('keydown', esc); fundo.remove(); el.remove(); lugar.remove(); };   // v1.17 · tira o Esc junto
     const vigia = setInterval(() => { if (!selEl.isConnected) tira(); }, 400);
     const fecha = () => { const ok = selEl.isConnected; tira(); if (ok) selEl.click(); };
     document.body.append(fundo, el); el.classList.add('mi-folha'); el.setAttribute('role', 'dialog'); el.setAttribute('aria-label', 'Compras do dia');
@@ -1951,6 +1955,10 @@
   function relativo(el) { if (!el || getComputedStyle(el).position !== 'static') return; el.style.position = 'relative'; el.style.inset = '0'; }
   function liga(raiz, C) {
     if (!root.Micro || !raiz) return;
+    // v1.17 · com uma folha aberta, a tela de baixo é uma cópia parada (inert): não liga nada nela, senão cada toque dentro
+    // da folha fazia as barras do fundo sumirem e crescerem de novo
+    const fo = raiz.querySelector && raiz.querySelector(':scope > .folha');
+    if (fo && raiz.querySelector(':scope > .folha-base')) raiz = fo;
     const E = C && C.E;
     $$('[data-mi="ob"]', raiz).forEach(barraOb);
     $$('[data-mi="as"]', raiz).forEach((el) => assinatura(el, C));

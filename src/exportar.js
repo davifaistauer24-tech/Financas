@@ -9,7 +9,13 @@
   const num = (v) => (vazio(v) || !isFinite(+v) ? '' : String(Math.round(+v * 1e6) / 1e6));   // ponto decimal, sem milhar
   const txt = (v) => (vazio(v) ? '' : String(v));
   const simNao = (b) => (b ? 'Sim' : 'Não');
-  const dataHora = (v) => { const s = txt(v); return /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(s) ? s.slice(0, 16) : s.slice(0, 16); };
+  // v1.17 · hora gravada em Greenwich (termina em Z, de antes da v1.17) sai na hora local: depois das 21h ia com o dia seguinte
+  const p2 = (n) => String(n).padStart(2, '0');
+  const dataHora = (v) => {
+    const s = txt(v);
+    if (/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d+)?)?Z$/.test(s)) { const d = new Date(s); if (!isNaN(d)) return d.getFullYear() + '-' + p2(d.getMonth() + 1) + '-' + p2(d.getDate()) + 'T' + p2(d.getHours()) + ':' + p2(d.getMinutes()); }
+    return s.slice(0, 16);
+  };
 
   // [arquivo, aba, onde na aba, cabeçalho, linhas]
   function tabelas(d) {

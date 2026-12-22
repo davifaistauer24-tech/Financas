@@ -38,10 +38,13 @@
     return D.quadro;
   }
   const hojeISO = () => { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
-  const dBR = (iso) => (iso ? iso.slice(8, 10) + '/' + iso.slice(5, 7) : '');
+  // v1.17 · as horas são gravadas em Greenwich (toISOString): o dia é o daqui, senão o que foi criado depois das 21h
+  // aparecia como de amanhã ("hoje" no dia seguinte, "ontem" dois dias depois)
+  const diaLocal = (iso) => { const s = String(iso || ''); if (s.length <= 10) return s; const d = new Date(s); return isNaN(d) ? s.slice(0, 10) : d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
+  const dBR = (iso) => { const d = diaLocal(iso); return d ? d.slice(8, 10) + '/' + d.slice(5, 7) : ''; };
   function idade(iso) {
     if (!iso) return '';
-    const dias = Math.round((new Date(hojeISO() + 'T12:00') - new Date(iso.slice(0, 10) + 'T12:00')) / 864e5);
+    const dias = Math.round((new Date(hojeISO() + 'T12:00') - new Date(diaLocal(iso) + 'T12:00')) / 864e5);
     return dias <= 0 ? 'hoje' : dias === 1 ? 'ontem' : dias < 30 ? 'há ' + dias + ' d' : dBR(iso);
   }
   function nomeOnde(C, k) {
