@@ -2153,8 +2153,9 @@ svg.brilha { animation: brilha 1.2s ease-out; }
 .ap-k { position: absolute; top: 50%; display: grid; place-items: center; width: 34px; height: 34px; margin: -16px 0 0 -16px; border-radius: 50%; background: var(--card); color: var(--acento); box-shadow: 0 2px 8px color-mix(in srgb, var(--txt) 30%, transparent), 0 0 0 3px var(--acento); } .ap-k svg { width: 18px; height: 18px; }
 .ap-l { display: grid; gap: 8px; } .ap-i .ap-tr { height: 9px; margin-top: 4px; }
 .ap-i .ap-a { background: var(--c); } .ap-i .ap-b { background: repeating-linear-gradient(-45deg, var(--c) 0 4px, color-mix(in srgb, var(--c) 45%, transparent) 4px 8px); border-radius: 99px; }
-.ap-m { position: absolute; top: 50%; width: 18px; height: 18px; margin-top: -8px; border-radius: 50%; background: var(--card); box-shadow: 0 0 0 2px var(--c); display: grid; place-items: center; color: var(--card); text-decoration: none; transform: translateX(-50%); } .ap-m svg { width: 12px; height: 12px; }
-.ap-i.ok .ap-m { background: var(--bom); box-shadow: 0 0 0 2px var(--bom); }
+/* v1.11 · a meta é um traço na barra (antes uma bolinha com ✓ que herdava o grid de .ap-m e ficava torta); o estado vai no texto */
+.ap-mk { position: absolute; top: -4px; bottom: -4px; width: 3px; border-radius: 2px; background: var(--txt); box-shadow: 0 0 0 1.5px var(--card); transform: translateX(-50%); text-decoration: none; }
+.ap-i.ok .ap-lt > span:first-child, .ap-i.ok .ap-n { color: var(--bom); font-weight: 700; }
 /* 5 · segurar para comprar */
 .ds-esp { display: flex; justify-content: space-between; gap: 8px; font-size: 12px; color: var(--sub); margin-top: 8px; } .ds-esp b { color: var(--txt); } .ds-esp b.ok { color: var(--bom); }
 .ds-esp-t { height: 5px; border-radius: 4px; background: var(--campo); overflow: hidden; } .ds-esp-t i { display: block; height: 100%; border-radius: 4px; background: var(--c, var(--acento)); }
@@ -2992,7 +2993,7 @@ html, .folha-corpo { overflow-anchor: none; }
 <dialog id="dlg"></dialog>
 <script>
 window.addEventListener('DOMContentLoaded', function () {
-window.VERSAO_APP = 'v1.12 · 22/12 04:59';
+window.VERSAO_APP = 'v1.12 · 22/12 05:06';
 // Ferramentas comuns dos gráficos do app: curva suave, linha vertical que segue o mouse/dedo com os valores,
 // dica flutuante (data-tip) e animações de entrada. Sem dependência do resto do app.
 (function (root) {
@@ -5246,9 +5247,12 @@ window.VERSAO_APP = 'v1.12 · 22/12 04:59';
   // A linhaFase (régua interna da previsão e do Modelo) continua como estava.
   function linhaVisivel(c, chave, diaFim, evs) {
     const iS = indiceSust(c.tipos), ult = c.marcos.length - 1;
-    if (iS >= ult) { c.linhaVer = c.linhaFase; c.tipoLinhaVer = c.tipos[c.faseFim]; c.metaFixa = 0; c.metaRef = 0; return; }
+    // v1.11 · a linha do gráfico é uma reta fixa de 0 até o marco da fase (no máximo a Sustentável): na troca de fase
+    // ela não recomeça mais do gasto da véspera (o salto que aparecia no dia da troca).
+    const reta = (alvo) => { c.linhaVer = [0]; for (let d = 1; d <= c.dias; d++) c.linhaVer[d] = r2(c.marcos[alvo] * d / c.dias); c.tipoLinhaVer = c.tipos[alvo]; };
+    if (iS >= ult) { reta(c.faseFim); c.metaFixa = 0; c.metaRef = 0; return; }
     const f = faseDoMes(chave, c.dias, diaFim, c.real, c.marcos.slice(0, iS + 1), evs);
-    c.linhaVer = f.linha; c.tipoLinhaVer = c.tipos[f.faseFim];
+    reta(f.faseFim);
     // v0.95 · a reta da Meta só aparece na fase 3, quando o gasto real já passou da Sustentável (antes disso ela só puxava a escala para cima)
     const dReal = Math.min(Math.max(diaFim, 1), c.dias);
     c.metaRef = c.marcos[ult]; c.metaFixa = c.real[dReal] > c.marcos[iS] + 0.005 ? c.marcos[ult] : 0;
@@ -5260,11 +5264,8 @@ window.VERSAO_APP = 'v1.12 · 22/12 04:59';
     k.passouLinha = Math.max(0, k.gasto - k.linhaDia);
     k.ateMetaDia = Math.max(0, k.ritmoMeta);
     k.temMetaAcima = k.dispMeta > k.linhaDia + 0.5;
-    if (c.faseFim > iS) {
-      // a linha de hoje como seria sem passar da Sustentável (mesma regra do faseDoMes, com as fases até ela)
-      const f = faseDoMes(mesHoje, c.dias, dia, c.real, c.marcos.slice(0, iS + 1), evs);
-      k.folgaDia = f.linha[dia] - k.gasto;
-    } else k.folgaDia = k.folga;
+    // v1.11 · a folga é contra a mesma reta que o gráfico mostra
+    k.folgaDia = c.linhaVer[dia] - k.gasto;
   }
   function ritmo(dados, res) {
     const hoje = res.hoje, mesHoje = mesDe(hoje), diaHoje = +hoje.slice(8, 10);
@@ -9857,9 +9858,9 @@ function mexe(el, n) { if (calmo() || !el || !el.animate) return; el.animate(MEX
     const MAXA = J.max, CL = J.cl, inp = document.querySelector('[data-apin="aporte"]');
     const sl = $('.ap-s', el), L = $('.ap-l', el), cap = $('.ap-cap', el), v = $('.ap-v', el);
     const maxPct = Math.max(...CL.map((c) => Math.max(c[1], c[2] / (J.tot || 1)))) * 1.25 || 0.5;
-    L.innerHTML = CL.map(([n, , , c]) => `<div class="ap-i" style="--c:${c}"><div class="ap-lt"><span>${n}</span><span class="ap-n"></span></div><div class="ap-tr"><i class="ap-a"></i><i class="ap-b"></i><u class="ap-m">${root.IconesSvg ? root.IconesSvg.svg('ok', 'ic', 2.2) : ''}</u></div></div>`).join('');
+    L.innerHTML = CL.map(([n, , , c]) => `<div class="ap-i" style="--c:${c}"><div class="ap-lt"><span>${n}</span><span class="ap-n"></span></div><div class="ap-tr"><i class="ap-a"></i><i class="ap-b"></i><u class="ap-mk" aria-hidden="true"></u></div></div>`).join('');
     const it = $$('.ap-i', L), ok = CL.map(() => false), odo = M().Odo(v);
-    const mk = it.map((e) => new (M().Mola)(1, { k: 300, c: 12, eps: 0.002, on: (s) => { $('.ap-m', e).style.transform = `translateX(-50%) scale(${s})`; } }));
+    const mk = it.map((e) => new (M().Mola)(1, { k: 300, c: 12, eps: 0.002, on: (s) => { $('.ap-mk', e).style.transform = `translateX(-50%) scaleY(${s})`; } }));
     // mesma conta do Aporte.calcular por classe: enche o que falta para a meta; se sobrar, divide pela meta
     // v1.03 · com a tela do Aporte carregada, a prévia usa o próprio Aporte.calcular (rendimento parado, custo e mínimo da remessa);
     // a conta simples abaixo fica só de reserva. 'ex' guarda o que vai para o exterior para a legenda.
@@ -9880,7 +9881,7 @@ function mexe(el, n) { if (calmo() || !el || !el.animate) return; el.animate(MEX
       const linhas = [];
       if (ex.extEnviar > 0.005) linhas.push(`Exterior: enviar <b>${brl2(ex.extEnviar)}</b> (chegam ${brl2(ex.extValor)}; ${(ex.custoRem * 100).toFixed(1).replace('.', ',')}% de custo da remessa)`);
       else if (ex.semRemessa) linhas.push(`Exterior: sem remessa, porque ficaria abaixo do mínimo de ${brl(ex.minRem)}. Tudo vai para o Brasil.`);
-      if (ex.rendBR > 0.005) linhas.push(`Conta também ${brl2(ex.rendBR)} de rendimento parado na corretora (Ajustes).`);
+      if (ex.rendBR > 0.005) linhas.push(`Conta também ${brl2(ex.rendBR)} parados na corretora (passo 1).`);
       return linhas.map((x) => '<br>' + x).join('');
     };
     const pc = (x) => (x * 100).toFixed(1).replace('.', ',') + '%';
@@ -9890,9 +9891,9 @@ function mexe(el, n) { if (calmo() || !el || !el.animate) return; el.animate(MEX
       calc(a).forEach((x, i) => {
         const e = it[i], base = Math.min(x.ant, x.novo);
         $('.ap-a', e).style.width = base / maxPct * 100 + '%'; $('.ap-b', e).style.left = base / maxPct * 100 + '%'; $('.ap-b', e).style.width = Math.max(0, x.novo - base) / maxPct * 100 + '%';
-        $('.ap-m', e).style.left = x.meta / maxPct * 100 + '%';
-        $('.ap-n', e).textContent = (x.add >= 1 ? '+' + brl(x.add) + ' · ' : '') + pc(x.novo) + ' (meta ' + pc(x.meta) + ')';
-        const chegou = x.novo >= x.meta - 0.002;
+        $('.ap-mk', e).style.left = x.meta / maxPct * 100 + '%';
+        const chegou = x.novo >= x.meta - 0.002;   // v1.11 · o estado vem escrito: ✓ na meta, ou quanto falta (o traço na barra é a meta)
+        $('.ap-n', e).textContent = (chegou ? '✓ ' : '') + (x.add >= 1 ? '+' + brl(x.add) + ' · ' : '') + pc(x.novo) + (chegou ? ' · na meta (' + pc(x.meta) + ')' : ' · meta ' + pc(x.meta));
         if (chegou && !ok[i] && gesto) { M().buzz(9); mk[i].por(0.4).para(1, 14); }
         e.classList.toggle('ok', chegou); ok[i] = chegou;
       });
@@ -16529,13 +16530,26 @@ function mexe(el, n) { if (calmo() || !el || !el.animate) return; el.animate(MEX
       if (v > 0 && r[c.aporte] > 0) { const u = Math.min(v, r[c.aporte]); v -= u; r[c.aporte] -= u; }
       const tq = T[c.aporte];
       if (tq) for (const t of tq) { if (v <= 0.004) break; if (t.rest > 0.004) { const u = Math.min(v, t.rest); push(t.data, u, c.ticker); t.rest -= u; v -= u; } }
-      // v1.10 · aporte com transferência: da conta saiu o total transferido, não a estimativa das compras (quantidade × cotação)
-      if (!tq) push(c.data, v, c.ticker);
+      // v1.11 · da conta saiu o maior entre o transferido e as compras (menos o rendimento): com tudo lançado em Transferi vale o
+      // transferido; uma transferência parcial (ex.: só o que faltou) não apaga as compras já feitas
+      push(c.data, v, c.ticker);
     });
-    Object.keys(T).forEach((k) => T[k].forEach((t) => { if (t.rest > 0.004) push(t.data, t.rest, 'Na corretora (ainda não comprado)'); }));
+    // v1.11 · o que foi transferido e não bate com as compras registradas: num aporte em andamento é o que ainda vai ser comprado
+    // ("Na corretora", que o Fluxo abre em Investir previsto). Num aporte terminado não é sobra: as compras lançadas usam a cotação
+    // do Calcular e custaram mais de verdade, então a diferença se reparte pelos ativos comprados nesse aporte. Transferência de um
+    // aporte descartado, sem compras, vai para o aporte anterior com compras.
+    const P = dados.carteiraPlano, nomes = [...new Set(comprasBR(dados).map((c) => c.aporte).filter(Boolean))].sort();
+    const reparte = (k, data, v, rotSem) => {
+      let alvo = k; if (!comprasBR(dados).some((c) => c.aporte === alvo)) alvo = nomes.filter((n) => n <= k).pop() || '';
+      const CB = comprasBR(dados).filter((c) => c.aporte === alvo && +c.valor > 0), tot = CB.reduce((a, c) => a + (+c.valor || 0), 0);
+      if (!(tot > 0)) { push(data, v, rotSem); return; }
+      const por = {}; CB.forEach((c) => { por[c.ticker] = (por[c.ticker] || 0) + (+c.valor || 0); });
+      Object.keys(por).forEach((tk) => push(data, v * por[tk] / tot, tk));
+    };
+    Object.keys(T).forEach((k) => T[k].forEach((t) => { if (t.rest > 0.004) { if (P && P.nome === k) push(t.data, t.rest, 'Na corretora (ainda não comprado)'); else reparte(k, t.data, t.rest, 'Na corretora (ainda não comprado)'); } }));
     // v1.09 · aporte terminado sem transferência registrada: o que ele pôs do bolso (aporteValor) e não virou compra nem remessa
-    // ficou parado na corretora (sobra do arredondamento das cotas), então também saiu da conta
-    sobrasDeAporte(dados).forEach((x) => push(x.data, x.v, 'Na corretora (sobra do aporte)'));
+    // também saiu da conta; v1.11: reparte pelos ativos desse aporte, sem mostrar como sobra na corretora
+    sobrasDeAporte(dados).forEach((x) => reparte(x.aporte, x.data, x.v, 'Na corretora (sobra do aporte)'));
     return out;
   }
   function sobrasDeAporte(dados) {
@@ -20457,7 +20471,7 @@ function mexe(el, n) { if (calmo() || !el || !el.animate) return; el.animate(MEX
         const desv = Math.round(fimP - marco);
         if (desv !== 0) pil = `<span class="pil ${desv > 0 ? 'ruim' : 'bom'}"><b>${desv > 0 ? '+' : '−'}${brl(Math.abs(desv)).replace('−', '')}</b>${desv > 0 ? 'acima' : 'abaixo'} ${rt.tipoLinhaVer === 'S' ? 'da Sustentável' : 'da linha da fase'}${rt.corrente ? ' no fim do mês' : ''}</span>`;
       }
-      gr += `<div class="painel"><div class="cab"><div><h2>Ritmo ${info('Consumo do dia a dia somado ao longo do mês. A linha tracejada é a linha da fase: ela sobe por Sustentável − Sobra e depois Sustentável, e para na Sustentável, a mesma linha do Por dia (passou dela, ela não recomeça do teu gasto). A Meta, que inclui a sobra dos meses anteriores, só aparece (reta fina) quando o gasto passa da Sustentável, na fase 3; os pontinhos são a projeção até o fim do mês e o colchete, a faixa de 80%. ' + (rt.corrente ? 'Toque no ponto de hoje para ampliar os dias em volta.' : ''))}</h2><div class="sub">${rt.corrente ? 'dia ' + diaFim + ' de ' + rt.dias : 'mês fechado'}${rt.marcos.length > 1 ? ' · fase ' + (rt.faseFim + 1) + ' de ' + rt.marcos.length : ''}</div></div>${pil}${rt.corrente ? `<button class="rt-prev" data-ir="prev" title="Como a previsão do fim do mês foi mudando">${ICN.lupa}Previsão</button>` : ''}</div>
+      gr += `<div class="painel"><div class="cab"><div><h2>Ritmo ${info('Consumo do dia a dia somado ao longo do mês. A linha tracejada é a linha da fase: uma reta de 0 até Sustentável − Sobra e, passou dela, uma reta de 0 até a Sustentável, a mesma linha do Por dia. Ela não recomeça do teu gasto na troca de fase e não passa da Sustentável. A Meta, que inclui a sobra dos meses anteriores, só aparece (reta fina) quando o gasto passa da Sustentável, na fase 3; os pontinhos são a projeção até o fim do mês e o colchete, a faixa de 80%. ' + (rt.corrente ? 'Toque no ponto de hoje para ampliar os dias em volta.' : ''))}</h2><div class="sub">${rt.corrente ? 'dia ' + diaFim + ' de ' + rt.dias : 'mês fechado'}${rt.marcos.length > 1 ? ' · fase ' + (rt.faseFim + 1) + ' de ' + rt.marcos.length : ''}</div></div>${pil}${rt.corrente ? `<button class="rt-prev" data-ir="prev" title="Como a previsão do fim do mês foi mudando">${ICN.lupa}Previsão</button>` : ''}</div>
         <div class="legenda" id="legRitmo"></div><div id="grafRitmo"></div>${rt.corrente ? '<div class="rt-rastro" id="rtRastro"></div>' : ''}
 </div>`;
     } else if (lp) gr += painelCascata(lp, nomeM);

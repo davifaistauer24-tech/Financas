@@ -140,9 +140,9 @@
     const MAXA = J.max, CL = J.cl, inp = document.querySelector('[data-apin="aporte"]');
     const sl = $('.ap-s', el), L = $('.ap-l', el), cap = $('.ap-cap', el), v = $('.ap-v', el);
     const maxPct = Math.max(...CL.map((c) => Math.max(c[1], c[2] / (J.tot || 1)))) * 1.25 || 0.5;
-    L.innerHTML = CL.map(([n, , , c]) => `<div class="ap-i" style="--c:${c}"><div class="ap-lt"><span>${n}</span><span class="ap-n"></span></div><div class="ap-tr"><i class="ap-a"></i><i class="ap-b"></i><u class="ap-m">${root.IconesSvg ? root.IconesSvg.svg('ok', 'ic', 2.2) : ''}</u></div></div>`).join('');
+    L.innerHTML = CL.map(([n, , , c]) => `<div class="ap-i" style="--c:${c}"><div class="ap-lt"><span>${n}</span><span class="ap-n"></span></div><div class="ap-tr"><i class="ap-a"></i><i class="ap-b"></i><u class="ap-mk" aria-hidden="true"></u></div></div>`).join('');
     const it = $$('.ap-i', L), ok = CL.map(() => false), odo = M().Odo(v);
-    const mk = it.map((e) => new (M().Mola)(1, { k: 300, c: 12, eps: 0.002, on: (s) => { $('.ap-m', e).style.transform = `translateX(-50%) scale(${s})`; } }));
+    const mk = it.map((e) => new (M().Mola)(1, { k: 300, c: 12, eps: 0.002, on: (s) => { $('.ap-mk', e).style.transform = `translateX(-50%) scaleY(${s})`; } }));
     // mesma conta do Aporte.calcular por classe: enche o que falta para a meta; se sobrar, divide pela meta
     // v1.03 · com a tela do Aporte carregada, a prévia usa o próprio Aporte.calcular (rendimento parado, custo e mínimo da remessa);
     // a conta simples abaixo fica só de reserva. 'ex' guarda o que vai para o exterior para a legenda.
@@ -163,7 +163,7 @@
       const linhas = [];
       if (ex.extEnviar > 0.005) linhas.push(`Exterior: enviar <b>${brl2(ex.extEnviar)}</b> (chegam ${brl2(ex.extValor)}; ${(ex.custoRem * 100).toFixed(1).replace('.', ',')}% de custo da remessa)`);
       else if (ex.semRemessa) linhas.push(`Exterior: sem remessa, porque ficaria abaixo do mínimo de ${brl(ex.minRem)}. Tudo vai para o Brasil.`);
-      if (ex.rendBR > 0.005) linhas.push(`Conta também ${brl2(ex.rendBR)} de rendimento parado na corretora (Ajustes).`);
+      if (ex.rendBR > 0.005) linhas.push(`Conta também ${brl2(ex.rendBR)} parados na corretora (passo 1).`);
       return linhas.map((x) => '<br>' + x).join('');
     };
     const pc = (x) => (x * 100).toFixed(1).replace('.', ',') + '%';
@@ -173,9 +173,9 @@
       calc(a).forEach((x, i) => {
         const e = it[i], base = Math.min(x.ant, x.novo);
         $('.ap-a', e).style.width = base / maxPct * 100 + '%'; $('.ap-b', e).style.left = base / maxPct * 100 + '%'; $('.ap-b', e).style.width = Math.max(0, x.novo - base) / maxPct * 100 + '%';
-        $('.ap-m', e).style.left = x.meta / maxPct * 100 + '%';
-        $('.ap-n', e).textContent = (x.add >= 1 ? '+' + brl(x.add) + ' · ' : '') + pc(x.novo) + ' (meta ' + pc(x.meta) + ')';
-        const chegou = x.novo >= x.meta - 0.002;
+        $('.ap-mk', e).style.left = x.meta / maxPct * 100 + '%';
+        const chegou = x.novo >= x.meta - 0.002;   // v1.11 · o estado vem escrito: ✓ na meta, ou quanto falta (o traço na barra é a meta)
+        $('.ap-n', e).textContent = (chegou ? '✓ ' : '') + (x.add >= 1 ? '+' + brl(x.add) + ' · ' : '') + pc(x.novo) + (chegou ? ' · na meta (' + pc(x.meta) + ')' : ' · meta ' + pc(x.meta));
         if (chegou && !ok[i] && gesto) { M().buzz(9); mk[i].por(0.4).para(1, 14); }
         e.classList.toggle('ok', chegou); ok[i] = chegou;
       });

@@ -482,9 +482,12 @@
   // A linhaFase (régua interna da previsão e do Modelo) continua como estava.
   function linhaVisivel(c, chave, diaFim, evs) {
     const iS = indiceSust(c.tipos), ult = c.marcos.length - 1;
-    if (iS >= ult) { c.linhaVer = c.linhaFase; c.tipoLinhaVer = c.tipos[c.faseFim]; c.metaFixa = 0; c.metaRef = 0; return; }
+    // v1.11 · a linha do gráfico é uma reta fixa de 0 até o marco da fase (no máximo a Sustentável): na troca de fase
+    // ela não recomeça mais do gasto da véspera (o salto que aparecia no dia da troca).
+    const reta = (alvo) => { c.linhaVer = [0]; for (let d = 1; d <= c.dias; d++) c.linhaVer[d] = r2(c.marcos[alvo] * d / c.dias); c.tipoLinhaVer = c.tipos[alvo]; };
+    if (iS >= ult) { reta(c.faseFim); c.metaFixa = 0; c.metaRef = 0; return; }
     const f = faseDoMes(chave, c.dias, diaFim, c.real, c.marcos.slice(0, iS + 1), evs);
-    c.linhaVer = f.linha; c.tipoLinhaVer = c.tipos[f.faseFim];
+    reta(f.faseFim);
     // v0.95 · a reta da Meta só aparece na fase 3, quando o gasto real já passou da Sustentável (antes disso ela só puxava a escala para cima)
     const dReal = Math.min(Math.max(diaFim, 1), c.dias);
     c.metaRef = c.marcos[ult]; c.metaFixa = c.real[dReal] > c.marcos[iS] + 0.005 ? c.marcos[ult] : 0;
@@ -496,11 +499,8 @@
     k.passouLinha = Math.max(0, k.gasto - k.linhaDia);
     k.ateMetaDia = Math.max(0, k.ritmoMeta);
     k.temMetaAcima = k.dispMeta > k.linhaDia + 0.5;
-    if (c.faseFim > iS) {
-      // a linha de hoje como seria sem passar da Sustentável (mesma regra do faseDoMes, com as fases até ela)
-      const f = faseDoMes(mesHoje, c.dias, dia, c.real, c.marcos.slice(0, iS + 1), evs);
-      k.folgaDia = f.linha[dia] - k.gasto;
-    } else k.folgaDia = k.folga;
+    // v1.11 · a folga é contra a mesma reta que o gráfico mostra
+    k.folgaDia = c.linhaVer[dia] - k.gasto;
   }
   function ritmo(dados, res) {
     const hoje = res.hoje, mesHoje = mesDe(hoje), diaHoje = +hoje.slice(8, 10);
