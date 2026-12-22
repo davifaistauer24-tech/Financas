@@ -164,7 +164,7 @@
     const tipo = t0.startsWith(PREF_CX) ? T.VISTA : t0;
     const acerto = tipo === T.DIVIDIDO || tipo === T.DEVO, inv = f.prec === 'Inv', desc = String(f.desc || '').trim();
     const r2 = M().r2;
-    if (!dataOk(f.data)) return erro('Data inválida.', 'data');
+    if (!M().dataValida(f.data)) return erro('Confira a data: o ano tem quatro números, como 2026.', 'data');
     if (!desc) return erro('Preencha a descrição.', 'desc');
     if (!f.prec && tipo !== T.GANHO) return erro('Escolha Essencial ou Escolha (ou Investimento, em Mais opções).');
     if (cx && tipo !== T.VISTA) return erro('Pago com caixinha: só para compra à vista.');
@@ -204,11 +204,12 @@
     if (comAcerto) {
       quem = String(f.quem || '').trim();
       if (!quem) return erro('Diga o nome da pessoa.', 'quem');
+      if (tipo === T.DIVIDIDO && lerValor(f.parte) > valor + 0.004) return erro('A parte não pode passar do valor da compra.', 'parte');   // v1.18
       const sugerida = cx ? resto : tipo === T.DIVIDIDO ? r2(valor / 2) : valor;
       parte = String(f.parte || '').trim() === '' ? sugerida : r2(lerValor(f.parte));
       if (!(parte > 0)) return erro('Digite o valor da parte, ex.: 42,50', 'parte');
       if (tipo !== T.DEVO && f.pagouEm) {
-        if (!dataOk(f.pagouEm) || f.pagouEm > hoje) return erro('O pagamento não pode ser depois de hoje.', 'pagouEm');
+        if (!M().dataValida(f.pagouEm) || f.pagouEm > hoje) return erro('O pagamento não pode ser depois de hoje.', 'pagouEm');
         pagouEm = f.pagouEm;
       }
     }
@@ -236,7 +237,8 @@
     const grava = (data, d, v, prec, fm, o, c) => { const g = { data, desc: String(d).trim(), valor: r2(v), precisava: ['Assinatura', 'Reserva', 'Investimento'].includes(fm) ? '—' : prec === 'Sim' || prec === 'Não' ? prec : '', forma: fm, obs: o, idCartao: '' }; if (c) g.cx = c; dados.gastos.push(g); };
     const nomeCx = cx ? ((dados.caixinhas || []).find((c) => String(c.nome || '').trim().toLowerCase() === cx.toLowerCase()) || { nome: cx }).nome.trim() : '';
     const principal = cx ? valorCx : valor;
-    const cada = r2(principal / n);
+    let cada = r2(principal / n);
+    if (n > 1 && r2(principal - cada * (n - 1)) < 0.01) cada = Math.floor(principal * 100 / n + 1e-6) / 100;   // v1.18 · valor pequeno em muitas vezes: a última saía zero ou negativa
     for (let i = 1; i <= n; i++) {
       const mes = M().somaMes(f.data.slice(0, 7), i - 1), dia = Math.min(+f.data.slice(8), M().diasNoMes(mes));
       grava(mes + '-' + String(dia).padStart(2, '0'), parcelado ? desc + ' (' + i + '/' + n + ')' : desc,

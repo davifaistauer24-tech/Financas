@@ -2,7 +2,7 @@
 (function (root) {
   'use strict';
   const nf = new Intl.NumberFormat('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-  const IDS = ['ctConta', 'ctApp'];
+  const IDS = ['ctConta', 'ctApp', 'ctSaiu'];
   // v0.47 · campos de dinheiro que aceitam vazio (vazio quer dizer algo, como "tudo"): mesma máscara, mas o vazio continua vazio
   const NOMES_VAZIO = ['saiuCx', 'parte', 'cxValor', 'vc'];
   const ACIN_VAZIO = /(^|\.)valor$|^q\./;                          // valores de Acertos (data-acin)
@@ -28,7 +28,7 @@
   };
   function aplicar(el, texto) {
     nativo.set.call(el, texto);
-    if (el.required || el.dataset.moedaReq) { const n = ler(texto); el.setCustomValidity(n === null || Math.abs(n) < 0.005 ? 'Informe o valor' : ''); }
+    if (el.required || el.dataset.moedaReq) { const n = ler(texto); el.setCustomValidity(n === null || (Math.abs(n) < 0.005 && el.dataset.moedaZero !== 'sim') ? 'Informe o valor' : ''); }
   }
   function ligarUm(el) {
     if (el._moeda || !ehMoeda(el)) return;

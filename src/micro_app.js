@@ -5,6 +5,7 @@
 (function (root) {
   'use strict';
   const M = () => root.Micro;
+  const mouseSo = () => typeof matchMedia !== 'undefined' && matchMedia('(hover: hover) and (pointer: fine)').matches;   // v1.18 · a dica fala de mouse só para quem tem mouse
   const $ = (s, r) => (r || document).querySelector(s), $$ = (s, r) => [...(r || document).querySelectorAll(s)];
   const nf0 = new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 0 }), nf2 = new Intl.NumberFormat('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   const brl = (v) => (v < -0.5 ? '−' : '') + 'R$ ' + nf0.format(Math.abs(Math.round(v)));
@@ -23,6 +24,7 @@
 
   // ---------- 1. barra de orçamento que transborda (limites por grupo e linhas do orçamento) ----------
   // HTML: <div class="ob-t" data-mi="ob" data-g="gasto" data-l="limite" data-d="dias que faltam"><i class="ob-f"></i><i class="ob-g"></i><u class="ob-80"></u><u class="ob-lim"></u><i class="ob-x"></i></div>
+  const txtHtml = (s) => String(s === undefined || s === null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));   // v1.18
   const ESC = 1.25;
   function barraOb(el) {
     if (!uma(el, 'ob')) return;
@@ -140,7 +142,7 @@
     const MAXA = J.max, CL = J.cl, inp = document.querySelector('[data-apin="aporte"]');
     const sl = $('.ap-s', el), L = $('.ap-l', el), cap = $('.ap-cap', el), v = $('.ap-v', el);
     const maxPct = Math.max(...CL.map((c) => Math.max(c[1], c[2] / (J.tot || 1)))) * 1.25 || 0.5;
-    L.innerHTML = CL.map(([n, , , c]) => `<div class="ap-i" style="--c:${c}"><div class="ap-lt"><span>${n}</span><span class="ap-n"></span></div><div class="ap-tr"><i class="ap-a"></i><i class="ap-b"></i><u class="ap-mk" aria-hidden="true"></u></div></div>`).join('');
+    L.innerHTML = CL.map(([n, , , c]) => `<div class="ap-i" style="--c:${c}"><div class="ap-lt"><span>${txtHtml(n)}</span><span class="ap-n"></span></div><div class="ap-tr"><i class="ap-a"></i><i class="ap-b"></i><u class="ap-mk" aria-hidden="true"></u></div></div>`).join('');
     const it = $$('.ap-i', L), ok = CL.map(() => false), odo = M().Odo(v);
     const mk = it.map((e) => new (M().Mola)(1, { k: 300, c: 12, eps: 0.002, on: (s) => { $('.ap-mk', e).style.transform = `translateX(-50%) scaleY(${s})`; } }));
     // mesma conta do Aporte.calcular por classe: enche o que falta para a meta; se sobrar, divide pela meta
@@ -341,7 +343,7 @@
     const mK = els.map((e, i) => new (M().Mola)(0, { k: 200, c: 11, eps: 0.003, on: (x) => { st[i].k = x; pinta(i); } }));
     let cap = box.nextElementSibling && box.nextElementSibling.classList.contains('mi-bi-cap') ? box.nextElementSibling : null;
     if (!cap) { cap = document.createElement('div'); cap.className = 'mi-bi-cap'; cap.setAttribute('aria-live', 'polite'); box.after(cap); }
-    const DICA = 'Passe o dedo nas barras; segure numa para comparar.';
+    const DICA = mouseSo() ? 'Passe o mouse nas barras; segure o botão numa para comparar.' : 'Passe o dedo nas barras; segure numa para comparar.';
     cap.textContent = DICA;
     let at = -1, pin = -1, segura = null, segurou = false, x0 = 0;
     const dif = (v) => (v > 0.5 ? '+' : '') + brl(v);
@@ -668,7 +670,7 @@
       }).join('');
       $$('input', lst).forEach((inp) => {
         const aplica = () => {
-          const i = +inp.dataset.dvi, v = parseFloat(String(inp.value).replace(/\./g, '').replace(',', '.'));
+          const i = +inp.dataset.dvi, v = root.Motor ? root.Motor.lerValor(inp.value) : parseFloat(String(inp.value).replace(',', '.'));   // v1.18 · "12.5" virava 125%
           if (!isFinite(v)) { lista(); return; }
           digita(i, clamp(v / 100, 0, 1));
         };
@@ -736,7 +738,7 @@
     const tot = cols[cols.length - 1], sobra0 = tot.v;
     const cur = (v) => { const a = Math.abs(v); return (v < 0 ? '−' : '') + (a >= 10000 ? (a / 1000).toFixed(a >= 100000 ? 0 : 1).replace('.', ',') + 'k' : nf0.format(Math.round(a))); };
     const cap = capDepois(box, 'mi-cs-cap');
-    const DICA = 'Clique num gasto (no celular, segure) para ver o mês sem ele.';
+    const DICA = mouseSo() ? 'Clique num gasto para ver o mês sem ele.' : 'Segure num gasto para ver o mês sem ele.';
     // geometria de cada coluna, em % da altura: [zero, linha do saldo, base do bloco, altura do bloco, topo do rótulo]
     const geo = () => {
       const tira = cols.reduce((q, c) => q + (c.fora ? -c.v : 0), 0);
@@ -855,7 +857,7 @@
     };
     const legenda = () => {
       if (sel < 0) { cap.textContent = DICA; return; }
-      const nm = nomes[sel].dataset.nome || '', cs = celulas(sel), fut = cs.filter((c) => +c.dataset.j > 0), soma = fut.reduce((q, c) => q + (+c.dataset.v || 0), 0);
+      const nm = txtHtml(nomes[sel].dataset.nome || ''), cs = celulas(sel), fut = cs.filter((c) => +c.dataset.j > 0), soma = fut.reduce((q, c) => q + (+c.dataset.v || 0), 0);
       const real = ehTela ? ' <button type="button" class="lk mi-pa-real">Antecipar de verdade</button>' : '';
       if (!fut.length) { cap.innerHTML = `<b>${nm}</b>: só a parcela deste mês ficou.${real}`; return; }
       if (!voou) cap.innerHTML = `<b>${nm}</b>: ${fut.length} ${fut.length > 1 ? 'parcelas' : 'parcela'} depois deste mês, ${brl(soma)}. <button type="button" class="chip mi-pa-voa">Ver antecipada</button>${real}`;
@@ -1036,10 +1038,10 @@
       if (sel) { g.globalAlpha = 1; g.strokeStyle = txt; g.lineWidth = 2; g.beginPath(); g.arc(sel.x, sel.y, sel.r + 2, 0, 6.2832); g.stroke(); }
       g.globalAlpha = 1; g.textAlign = 'center';
       for (let c = 0; c < n; c++) {
-        const it = L.filter((b) => col(b) === c), s = it.reduce((a, b) => a + b.v, 0), cx = c * cw + cw / 2;
+        const it = L.filter((b) => col(b) === c), s = ((modo ? J.vg : J.vf) || [])[c] === undefined ? it.reduce((a, b) => a + b.v, 0) : (modo ? J.vg : J.vf)[c], cx = c * cw + cw / 2;
         g.font = '600 11px system-ui, sans-serif'; g.fillStyle = sub; g.fillText(String(nomes[c]).slice(0, cw < 70 ? 9 : 18), cx, H - BASE + 15);
         g.font = '700 12px system-ui, sans-serif'; g.fillStyle = txt; g.fillText(fmt(s), cx, H - BASE + 30);
-        g.font = '600 11px system-ui, sans-serif'; g.fillStyle = sub; g.fillText(it.length + '×', cx, H - 1);
+        g.font = '600 11px system-ui, sans-serif'; g.fillStyle = sub; g.fillText(((modo ? J.ng : J.nf) || [])[c] === undefined ? it.length + '×' : (modo ? J.ng : J.nf)[c] + '×', cx, H - 1);   // v1.18 · a contagem é a de verdade, não a da amostra
       }
     };
     const solta = () => { const n = nCol(), cw = W / n; L.forEach((b, i) => { const c = col(b); b.x = c * cw + cw / 2 + (rn() - 0.5) * Math.max(0, cw - 2 * b.r); b.y = -20 - i * 6 - rn() * 30; b.vx = 0; b.vy = 0; }); t = 0; };
@@ -1475,7 +1477,7 @@
     const mostra = (row) => {
       $$('.co-p', el).forEach((r) => r.classList.toggle('pp-on', r === row));
       if (!row) { cap.textContent = orig; return; }
-      const p = +row.dataset.pp, r = +row.dataset.pr, nome = row.dataset.pn || '';
+      const p = +row.dataset.pp, r = +row.dataset.pr, nome = txtHtml(row.dataset.pn || '');
       cap.innerHTML = `<b>${nome}</b>: ${(p * 100).toFixed(1).replace('.', ',')}% do dinheiro e ${(r * 100).toFixed(1).replace('.', ',')}% do risco` + (p > 0.001 ? ` (${(r / p).toFixed(1).replace('.', ',')} vez${r / p >= 1.95 ? 'es' : ''} o tamanho)` : '');
       if (!M().calmo()) $$('.co-pb b', row).forEach((b, i) => b.animate([{ transform: 'scaleY(1)' }, { transform: 'scaleY(1.6)' }, { transform: 'none' }], { duration: 380, delay: i * 70, easing: 'cubic-bezier(.3,1.4,.5,1)' }));
       M().buzz(4);
@@ -1787,7 +1789,7 @@
     base.querySelectorAll('.ct-item .ds').forEach((d) => { let k = ISv().porNome(textoProprio(d), '-'); if (k === '-') k = ISv().porNome((d.querySelector('small') || {}).textContent || '', '-'); if (k !== '-') poeIc(d, k, 'cat'); });
     // botões de ação pelo verbo; o "+ " do texto sai (o ícone já diz)
     base.querySelectorAll('button.btn, button.lk, .pilula, button.peq, .ex-fbt').forEach((b) => {
-      if (b._ttIc || temIc(b)) return; const t = semAc(b.textContent); const a = ACAO_IC.find(([re]) => re.test(t)); if (!a) return;
+      if (b._ttIc || temIc(b) || b.dataset.dia !== undefined) return; const t = semAc(b.textContent); const a = ACAO_IC.find(([re]) => re.test(t)); if (!a) return;
       const s = poeIc(b, a[1], 'acao'); if (!s) return;
       const tn = Array.from(b.childNodes).find((n) => n.nodeType === 3 && /^\s*\+\s*/.test(n.nodeValue)); if (tn) tn.nodeValue = tn.nodeValue.replace(/^\s*\+\s*/, '');
     });

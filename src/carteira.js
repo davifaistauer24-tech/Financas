@@ -48,8 +48,9 @@
   function registrarCompra(dados, c, hoje) {
     const C = dados.carteira; if (!C) return 'Sem carteira importada.';
     const a = C.ativos.find((x) => eqi(x.ticker, c.ticker)); if (!a) return 'Ticker não está na carteira.';
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(c.data || '')) return 'Data inválida.';
+    if (!ehData(c.data)) return 'Confira a data da compra.'; if (hoje && c.data > hoje) return 'A compra não pode ser depois de hoje.';
     if (!(c.valor > 0)) return 'Valor inválido.';
+    if (+a.preco > 0 && !(c.qtd > 0) && !(c.qtd < 0)) return 'Digite a quantidade comprada.';   // v1.18 · sem ela o valor sumia do ativo na cotação seguinte
     const qtd = isFinite(c.qtd) ? c.qtd : 0;
     if (qtd < 0) return 'Quantidade inválida (para vender, use Registrar venda).';   // v1.15
     a.qtd = r2000((a.qtd !== undefined ? a.qtd : (+a.qtdInicial || 0)) + qtd);
@@ -119,7 +120,7 @@
   // ---------- v1.04 · histórico de compras e vendas: vender, desfazer e editar ----------
   // Vendas ficam em dados.carteiraVendas ({data, classe, ticker, qtd, valor recebido, baixa = valor que saiu do ativo}).
   // O que já usa carteiraCompras (aportes nos Lançamentos, Fluxo, TIR) continua lendo só compras.
-  const ehData = (s) => /^\d{4}-\d{2}-\d{2}$/.test(s || '');
+  const ehData = (s) => (typeof module !== 'undefined' && module.exports ? require('./engine.js') : root.Motor).dataValida(s);
   // muda a quantidade do ativo; com cotação o valor vem do preço, sem cotação soma dv (nunca abaixo de 0)
   function mexer(C, a, dq, dv) {
     const q = Math.max(0, r2000(qtdDe(a) + dq)), f = a.preco > 0 ? Cot().fatorMoeda(C.cambio || {}, a.moeda || 'BRL') : 0;
@@ -135,7 +136,7 @@
   function registrarVenda(dados, v, hoje) {
     const C = dados.carteira; if (!C) return 'Sem carteira importada.';
     const a = C.ativos.find((x) => eqi(x.ticker, v.ticker)); if (!a) return 'Ticker não está na carteira.';
-    if (!ehData(v.data)) return 'Data inválida.';
+    if (!ehData(v.data)) return 'Confira a data da venda.'; if (hoje && v.data > hoje) return 'A venda não pode ser depois de hoje.';
     if (!(v.qtd > 0)) return 'Quantidade inválida.';
     if (v.qtd > qtdDe(a) + 1e-9) return 'Você tem ' + qtdDe(a) + ' de ' + a.ticker + '; não dá para vender ' + v.qtd + '.';
     if (!(v.valor > 0)) return 'Valor inválido.';
@@ -166,7 +167,7 @@
   // edita data, quantidade e valor: desfaz o efeito antigo no ativo e aplica o novo
   function editarMovimento(dados, tipo, i, n, hoje) {
     const L = listaDe(dados, tipo), c = L[i]; if (!c) return 'Registro não encontrado.';
-    if (!ehData(n.data)) return 'Data inválida.';
+    if (!ehData(n.data)) return 'Confira a data.'; if (hoje && n.data > hoje) return 'A data não pode ser depois de hoje.';
     if (!(n.valor > 0)) return 'Valor inválido.';
     if (!(n.qtd >= 0) || (tipo === 'venda' && !(n.qtd > 0))) return 'Quantidade inválida.';
     const C = dados.carteira, a = C && C.ativos.find((x) => eqi(x.ticker, c.ticker));

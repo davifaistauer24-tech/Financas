@@ -188,7 +188,7 @@ test('renda: validações viram mensagem com o campo, sem gravar', () => {
 test('renda: editar mantém os outros campos e a lista; entradas antigas sem tipo continuam com rótulo', () => {
   const d = { renda: [{ data: '2026-12-05', desc: 'Salário', valor: 3000, situacao: 'Projetado', pctInvestir: 0.25, id: 7 }], ganhos: [{ data: '2026-12-02', desc: 'A mais no acerto: pizza', valor: 5, obs: '' }, { data: '2026-12-03', desc: 'Rendimento: Casa', valor: 2, obs: '' }, { data: '2026-12-04', desc: 'Venda', valor: 9, obs: '' }] };
   Rendas.gravar(d, { tipo: 'Salário', desc: 'Salário', valor: '3200', data: '2026-12-05', pct: '25' }, '2026-12-14', 0);
-  assert.deepEqual(d.renda[0], { data: '2026-12-05', desc: 'Salário', valor: 3200, situacao: 'Projetado', pctInvestir: 0.25, id: 7, tipo: 'Salário' });
+  assert.deepEqual(d.renda[0], { data: '2026-12-05', desc: 'Salário', valor: 3200, situacao: 'Real', pctInvestir: 0.25, id: 7, tipo: 'Salário' });   // v1.18 · o dia já chegou: salvar confirma que entrou
   assert.deepEqual(d.ganhos.map((g) => Rendas.rotulo(g, true)), ['reembolso', 'rendimento', 'entrada']);
   assert.equal(Rendas.rotulo({ desc: 'Salário' }, false), '');
   assert.equal(Rendas.rotulo({ desc: '13º' }, false), 'extra');

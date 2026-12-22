@@ -235,7 +235,8 @@
     const ultimaNova = novas.length ? novas[novas.length - 1] : '';
     return { novas, ultimaNova, mudou, linha: ultimaNova ? atual[ultimaNova] : null, resumo: ultimaNova === somaMes(mesAtual, -1) ? textoResumo(atual[ultimaNova]) : '' };
   }
-  const pctTxt = (v) => Math.round(v * 100) + '%';
+  const mesTxt = (k) => (/^\d{4}-\d{2}$/.test(k || '') ? ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'][+k.slice(5) - 1] + '/' + k.slice(2, 4) : String(k || ''));
+  const pctTxt = (v) => (Math.round(v * 100) + '%').replace('-', '−');
   function textoResumo(L) {
     let s = 'Renda ' + rsTxt(L.renda) + '   ·   gasto ' + rsTxt(L.gasto);
     if (L.xMedia !== null) s += ' (' + (L.xMedia >= 0 ? '+' : '') + pctTxt(L.xMedia) + ' x média)';
@@ -246,7 +247,7 @@
     if (L.essPlano !== null || L.escPlano !== null) s += '\nDo orçamento: Essencial ' + (L.essPlano === null ? '-' : pctTxt(L.essPlano)) + '   ·   Escolha ' + (L.escPlano === null ? '-' : pctTxt(L.escPlano));
     if (L.acima) s += '\n\nAcima do típico: ' + L.acima;
     if (L.pend !== '✓') s += '\nPendências: ' + L.pend;
-    if (L.patrimonio !== null) s += '\nPatrimônio líquido: ' + rsTxt(L.patrimonio);
+    if (L.patrimonio !== null) s += '\nPatrimônio da Liberdade: ' + rsTxt(L.patrimonio);
     if (L.liberdade !== null) s += '\nLiberdade: ' + pctTxt(L.liberdade) + ' do caminho';
     if (/^aberto/.test(L.situacao)) s += '\n\nLançamento atrasado ainda entra: o mês fica ' + L.situacao + '.';
     return s;
@@ -360,7 +361,7 @@
     const mr = dados.modeloRitmo, ultFechado = somaMes(mesHoje, -1);
     if (!mr) P('ritmo', 3, 'Recalibrar o Ritmo', 1, 'o modelo da previsão ainda não foi calibrado', 'Recalibrar');
     else if (mr.baseAte < ultFechado && String(mr.calibradoEm).slice(0, 7) < mesHoje) P('ritmo', 3, 'Recalibrar o Ritmo', 1, mesExtenso(ultFechado) + ' fechou e ainda não entrou no modelo', 'Recalibrar');
-    else P('ritmo', 3, 'Ritmo recalibrado em ' + ddmm(String(mr.calibradoEm)), 2, 'base ' + mr.baseDe + ' a ' + mr.baseAte + ' (' + mr.meses + ' meses)', 'Resumo');
+    else P('ritmo', 3, 'Ritmo recalibrado em ' + ddmm(String(mr.calibradoEm)), 2, 'base ' + mesTxt(mr.baseDe) + ' a ' + mesTxt(mr.baseAte) + ' (' + mr.meses + (mr.meses === 1 ? ' mês)' : ' meses)'), 'Resumo');
     return { fim, ini, itens: it, feitos: it.filter((x) => x.estado === 2).length, janela: naJanela(hoje) };
   }
   function faltaTexto(chk) {

@@ -224,10 +224,10 @@
       + `<pattern id="cxdHach" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="6" height="6" fill="var(--ela)"/><rect width="2.4" height="6" fill="var(--cor)" opacity=".35"/></pattern>`
       + `<pattern id="cxdFut" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="7" height="7" fill="transparent"/><rect width="2" height="7" fill="var(--txt)" opacity=".05"/></pattern></defs>`;
     // fundo do futuro
-    sv += `<rect x="${f(X(hk))}" y="${t0}" width="${f(W - r0 - X(hk))}" height="${f(H - t0 - b0)}" fill="url(#cxdFut)"/><text x="${f(X(hk) + 6)}" y="${f(H - b0 - 6)}" font-size="11" fill="var(--sub)">previsto →</text>`;
-    for (let v = Math.ceil(mnv / nice) * nice; v <= mxv; v += nice) sv += `<line x1="${l0}" x2="${W - r0}" y1="${f(Y(v))}" y2="${f(Y(v))}" stroke="var(--fio)"/><text x="${l0 - 6}" y="${f(Y(v) + 3.5)}" text-anchor="end" font-size="11" fill="var(--sub)">${v === 0 ? '0' : Math.abs(v) >= 1000 ? (v / 1000).toString().replace('.', ',') + ' mil' : v}</text>`;
+    sv += `<rect x="${f(X(hk))}" y="${t0}" width="${f(W - r0 - X(hk))}" height="${f(H - t0 - b0)}" fill="url(#cxdFut)"/>`;
+    for (let v = Math.ceil(mnv / nice) * nice; v <= mxv; v += nice) sv += `<line x1="${l0}" x2="${W - r0}" y1="${f(Y(v))}" y2="${f(Y(v))}" stroke="var(--fio)"/><text x="${l0 - 6}" y="${f(Y(v) + 3.5)}" text-anchor="end" font-size="11" fill="var(--sub)">${v === 0 ? '0' : Math.abs(v) >= 1000 ? (v / 1000).toString().replace('.', ',').replace('-', '−') + ' mil' : v}</text>`;
     const passo = Math.max(1, Math.ceil(n / (cel ? 5 : 9)));
-    pts.forEach((p, k) => { if (k === 0 || k === n - 1 || p.hoje || (k % passo === 0 && Math.abs(k - hk) > 1 && k < n - 2)) sv += `<text x="${f(X(k))}" y="${H - 6}" text-anchor="middle" font-size="11" ${p.hoje ? 'font-weight="800" fill="var(--txt)"' : 'fill="var(--sub)"'}>${p.l}</text>`; });
+    pts.forEach((p, k) => { if (k === 0 || k === n - 1 || p.hoje || (k % passo === 0 && X(n - 1) - X(k) > 44 && Math.abs(X(k) - X(hk)) > 38)) sv += `<text x="${f(X(k))}" y="${H - 6}" text-anchor="middle" font-size="11" ${p.hoje ? 'font-weight="800" fill="var(--txt)"' : 'fill="var(--sub)"'}>${p.l}</text>`; });
     const xy = (fn) => pts.map((p, k) => [X(k), Y(fn(p))]);
     const topo = xy((p) => p.v), meio = xy((p) => p.eu), base = pts.map((p, k) => [X(k), y0]);
     // áreas: sua parte (de 0 até a sua) e a da Alice (da sua até o total)
@@ -240,6 +240,8 @@
     }
     sv += `<path class="pv-area cx-aeu" d="${G.faixa(meio, base)}" fill="url(#cxdEu)"/>`;
     if (i.meta > 0) sv += `<line x1="${l0}" x2="${W - r0}" y1="${f(Y(i.meta))}" y2="${f(Y(i.meta))}" stroke="var(--aviso)" stroke-width="1.6" stroke-dasharray="5 4"/><text x="${l0 + 6}" y="${f(Y(i.meta) - 5)}" font-size="11" font-weight="700" fill="var(--aviso)">meta ${C.brl(i.meta)}</text>`;
+    // v1.18 · "previsto" vai por cima das áreas (antes a cor da caixinha cobria a palavra)
+    sv += `<text x="${f(X(hk) + 6)}" y="${f(t0 - 4)}" font-size="11" fill="var(--sub)">previsto →</text>`;
     // hoje: linha vertical fina
     sv += `<line x1="${f(X(hk))}" x2="${f(X(hk))}" y1="${t0}" y2="${f(H - b0)}" stroke="var(--txt)" stroke-opacity=".25" stroke-dasharray="2 3"/>`;
     // total: cheio no passado, tracejado no futuro
@@ -286,7 +288,7 @@
     const t = T(C); if (!t.ap) return;
     t.ap.forEach((r, n) => {
       const v = document.querySelector(`[data-cxin="apv:${n}"]`), d = document.querySelector(`[data-cxin="apd:${n}"]`);
-      if (v) { const x = ler(v.value); if (isFinite(x)) r.valor = x; }
+      if (v) { const x = ler(v.value); r.txt = v.value; if (isFinite(x)) r.valor = x; }
       if (d) r.data = d.value;
     });
   }
@@ -308,7 +310,7 @@
   }
   function abaAportes(C, S) {
     const { esc, brl } = C, t = T(C), Cx = X(); ppBrl = brl;
-    if (!t.ap) t.ap = linhasAportes(C, S);
+    if (!t.ap || t.apRes !== C.E.res) { t.ap = linhasAportes(C, S); t.apRes = C.E.res; }   // v1.18 · refaz quando os dados mudaram em outra tela
     const vis = t.apVis || 'atual', cur = S.cur;
     const doMes = t.ap.filter((r) => r.mes === cur), feitos = doMes.filter((r) => r.feito).length, atras = t.ap.filter((r) => r.mes < cur && !r.feito).length, prox = t.ap.filter((r) => r.mes > cur).length;
     const totP = doMes.reduce((a, r) => a + (r.prev || r.valor), 0), totF = doMes.filter((r) => r.feito).reduce((a, r) => a + r.valor, 0);
@@ -318,7 +320,7 @@
       <div class="ap-cont ${doMes.length && feitos === doMes.length ? 'ok' : ''}">${feitos}/${doMes.length}<small>${feitos === doMes.length && doMes.length ? 'tudo feito' : 'feitos'}</small></div>
       <div class="ap-prog"><i ${'style="width:' + ppAnt('apb') + '%" data-ppid="apb" data-ppv="width:' + Math.round(pctF * 10) / 10 + '"'}></i></div></div>
       <div class="ap-pills">${pill('atual', 'Mês atual')}${pill('prox', 'Próximos', prox ? ` <em>${prox}</em>` : '')}${pill('hist', 'Histórico', atras ? ` <em class="ruim">${atras}</em>` : '')}</div>`;
-    if (t.desf) h += `<div class="msg ap-desf"><span>${esc(t.desf.txt)}</span><button class="btn peq" data-cx="ap:desf">Desfazer</button></div>`;
+    if (t.desf && podeDesf(C, t.desf)) h += `<div class="msg ap-desf"><span>${esc(t.desf.txt)}</span><button class="btn peq" data-cx="ap:desf">Desfazer</button></div>`;
     const sel = t.ap.map((r, n) => ({ r, n })).filter(({ r }) => (vis === 'atual' ? r.mes === cur : vis === 'prox' ? r.mes > cur : r.mes < cur));
     if (!sel.length) h += `<p class="ap-vazio">${vis === 'atual' ? 'Nenhum depósito previsto neste mês.' : vis === 'prox' ? 'Nada previsto adiante.' : 'Sem depósitos anteriores.'}</p>`;
     else {
@@ -332,24 +334,31 @@
     return h + `<img class="pp-gancho" alt="" src="${PP_GIF}" onload="TelaCaixinhas.ppFim()"></div>`;
   }
   // v0.61: cada toque grava na hora (sem o "Gravar" em lote); guarda o antes para o Desfazer
+  // v1.18 · o Desfazer devolve a lista de gastos de antes: só vale enquanto nada mais mudou (senão apagava o que foi lançado depois)
+  const d0 = (r, C) => r.data || C.E.hoje;
+  const numMud = (C) => (C.nMudou ? C.nMudou() : 0);
+  const podeDesf = (C, d) => d.dados === C.E.dados && d.n === numMud(C);
   function gravarLinha(C, r) {
     const t = T(C), Cx = X(), D = C.E.dados, S = carregar(C), it = S.itens.find((x) => x.nome === r.nome);
     if (!it) { msg(C, r.nome + ': caixinha não encontrada.'); C.render(); return; }
     const antes = { g: JSON.stringify(D.gastos || []), d: JSON.stringify(D.caixinhasDela || []) };
     let valor = r.valor; if (!(valor > 0)) valor = r.prev;
+    if (r.feito && r.txt !== undefined && String(r.txt).trim() !== '' && !(ler(r.txt) > 0)) { r.feito = r.feito0; msg(C, r.nome + ': digite um valor maior que zero.'); C.render(); return; }
+    if (r.feito && !(root.Motor || require('./engine.js')).dataValida(d0(r, C))) { r.feito = r.feito0; msg(C, r.nome + ': confira a data.'); C.render(); return; }
     const d = r.data || C.E.hoje, eu = r.tipo === 'eu';
     let m = '';
     if (eu) m = r.feito ? Cx.adiantarMeu(S, it, r.mes, valor, d) : Cx.adiantarMeu(S, it, r.mes, r.valor0, '');
     else if (r.feito) Cx.salvarDelaMes(S, it, r.mes, valor, d, true); else Cx.apagarDelaMes(S, it, r.mes);
     t.ap = null;
     if (m) { t.desf = null; msg(C, r.nome + ' ' + Cx.rotuloMes(r.mes) + ': ' + m); C.render(); return; }
-    t.desf = { antes, txt: r.nome + (eu ? '' : ' (Alice)') + ' · ' + C.mesCurto(r.mes) + ': ' + (r.feito ? brl2(C, valor) + ' feito' : 'voltou a previsto') + '.' };
+    t.desf = { antes, dados: D, n: numMud(C) + (C.nMudou ? 1 : 0), txt: r.nome + (eu ? '' : ' (Alice)') + ' · ' + C.mesCurto(r.mes) + ': ' + (r.feito ? brl2(C, valor) + ' feito' : 'voltou a previsto') + '.' };
     // v0.87: ao marcar como feito, a moeda cai na caixinha e o selo FEITO carimba o cartão (micro_app.js · moedaAporte)
     C.E.microAp = r.feito ? { k: r.nome + '|' + r.mes + '|' + r.tipo, t: Date.now() } : null;
     C.mudou();
   }
   function desfazerLinha(C) {
     const t = T(C), D = C.E.dados; if (!t.desf) return;
+    if (!podeDesf(C, t.desf)) { t.desf = null; msg(C, 'Não deu para desfazer: os dados mudaram depois. Corrija pelo cartão do depósito.'); C.render(); return; }
     D.gastos = JSON.parse(t.desf.antes.g); D.caixinhasDela = JSON.parse(t.desf.antes.d);
     t.desf = null; t.ap = null; msg(C, 'Desfeito.'); C.mudou();
   }
@@ -479,7 +488,7 @@
   function dlgSaldo(C, S, i) {
     const Cx = X(), { esc } = C, rec = S.aportesRecentes(i);
     dialogo(C, `<form class="form" method="dialog"><h3>${esc(i.nome)} · saldo do app</h3><p class="det">${i.temSaldo ? 'Último: ' + brl2(C, i.saldo) + ' em ' + C.dataBR(i.saldoEm) + '. Pelas contas, hoje ≈ ' + brl2(C, i.hoje) + '.' : 'Digite o saldo que aparece no app do banco para esta caixinha.'}</p>
-      <label>Saldo hoje (R$)<input name="v" inputmode="decimal" required value="${i.temSaldo ? txtNum(i.saldo) : ''}"></label>
+      <label>Saldo hoje (R$)<input name="v" inputmode="decimal" data-moeda-zero="sim" required value="${i.temSaldo ? txtNum(i.saldo) : ''}"></label>
       ${rec.tem ? `<label>O depósito de ${rec.quando} (${brl2(C, rec.total)}) já aparece nesse saldo do app?<select name="ja"><option value="s">Sim, já está no saldo</option><option value="n">Não, ainda vai entrar (eu somo ao saldo)</option></select></label>` : ''}${botoes()}</form>`, (f) => {
       let v = ler(f.get('v'));
       if (!isFinite(v) || v < 0) return erroForm('Digite o saldo em reais, ex.: 1.234,56');
@@ -492,12 +501,13 @@
       msg(C, m); C.mudou();
     });
   }
-  function dlgValor(C, S, i, titulo, nota, ok, fn) {
-    dialogo(C, `<form class="form" method="dialog"><h3>${C.esc(i.nome)}</h3><p class="det">Saldo hoje ${brl2(C, i.hoje)}${i.aporte[0] > 0.5 ? ' · depósito do mês ' + brl2(C, i.aporte[0]) + ' (continua previsto)' : ''}.<br>${C.esc(nota)}</p><label>${C.esc(titulo)}<input name="v" inputmode="decimal" required></label>${botoes(ok)}</form>`, (f) => {
+  function dlgValor(C, S, i, titulo, nota, ok, fn, segundo) {
+    dialogo(C, `<form class="form" method="dialog"><h3>${C.esc(i.nome)}</h3><p class="det">Saldo hoje ${brl2(C, i.hoje)}${i.aporte[0] > 0.5 ? ' · depósito do mês ' + brl2(C, i.aporte[0]) + ' (continua previsto)' : ''}.<br>${C.esc(nota)}</p><label>${C.esc(titulo)}<input name="v" inputmode="decimal" required></label>${segundo ? '<input type="hidden" name="qual">' + botoes(ok).replace('<button class="btn pri"', `<button type="button" class="btn" data-segundo>${segundo}</button><button class="btn pri"`) : botoes(ok)}</form>`, (f) => {
       const v = Math.round(ler(f.get('v')) * 100) / 100;
       if (!isFinite(v) || v === 0) return erroForm('Valor inválido.');
-      return fn(v);
+      return fn(v, f.get('qual') === '2');
     });
+    const s2 = C.$('#dlg').querySelector('[data-segundo]'); if (s2) s2.onclick = () => { const fm = s2.closest('form'); fm.elements.namedItem('qual').value = '2'; if (fm.requestSubmit) fm.requestSubmit(); fm.elements.namedItem('qual').value = ''; };
   }
   // v0.99 · dinheiro de outra pessoa direto na caixinha (novo, ou trocando um Guardar mais = conv)
   function dlgTerceiros(C, S, i, conv) {
@@ -658,17 +668,18 @@
       Cx.criar(C.E.dados, n, C.E.hoje); T(C).sel = n; msg(C, sit === 2 ? n + ' reativada a partir de ' + Cx.rotuloMes(C.E.hoje.slice(0, 7)) + '.' : n + ' criada. Digite o saldo do app e defina o % do salário.'); C.mudou();
     });
   }
+  const semAcento = (s) => String(s || '').trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');   // v1.18 · corrigir só o acento é a mesma caixinha
   function dlgRenomear(C, S, i) {
     const Cx = X();
     dialogo(C, `<form class="form" method="dialog"><h3>Renomear ${C.esc(i.nome)}</h3><label>Novo nome<input name="n" required value="${C.esc(i.nome)}"></label><p class="det">Muda no cadastro, no histórico de %, nos ${S.contarLancamentos(i)} lançamentos da caixinha e nas abas da Alice, saídas e saldo.</p>${botoes()}</form>`, (f) => {
       const n = f.get('n').trim(); if (!n || n === i.nome) return;
-      if (Cx.situacaoNome(C.E.dados, n) && n.toLowerCase() !== i.nome.toLowerCase()) return erroForm('Já existe uma caixinha com esse nome.');
+      if (Cx.situacaoNome(C.E.dados, n) && semAcento(n) !== semAcento(i.nome)) return erroForm('Já existe uma caixinha com esse nome.');
       Cx.renomear(S, i, n); T(C).sel = n; msg(C, i.nome + ' → ' + n + '.'); C.mudou();
     });
   }
   function dlgDesativar(C, S, i) {
     const Cx = X(), mes = S.cur, rs = S.resumoDesativar(i, mes), jaFeitos = S.aportesJaFeitos(i, mes);
-    dialogo(C, `<form class="form" method="dialog"><h3>Desativar ${C.esc(i.nome)}</h3><p class="det">A partir de ${C.mesCurto(mes)}: tira os % e apaga ${rs.n} depósito(s) lançado(s) (${brl2(C, rs.soma)}). Meses anteriores ficam intactos. O saldo do app não some: reative quando quiser.</p>
+    dialogo(C, `<form class="form" method="dialog"><h3>Desativar ${C.esc(i.nome)}</h3><p class="det">A partir de ${C.mesCurto(mes)}: tira os % e apaga ${rs.n} ${rs.n === 1 ? 'depósito lançado' : 'depósitos lançados'} (${brl2(C, rs.soma)}). Meses anteriores ficam intactos. O saldo do app não some: reative quando quiser.</p>
       ${jaFeitos.length ? '<p class="det">Estes depósitos têm data até hoje e podem já ter sido feitos. Marque os que já foram (ficam lançados):</p>' + jaFeitos.map((x, n) => `<label style="display:flex;gap:8px;align-items:center"><input type="checkbox" name="m${n}" style="width:auto"> ${C.mesCurto(x.mes)} · ${brl2(C, x.valor)} em ${C.dataBR(x.d).slice(0, 5)}</label>`).join('') : ''}${botoes('Desativar')}</form>`, (f) => {
       const manter = {}; jaFeitos.forEach((x, n) => { if (f.get('m' + n) === 'on') manter[x.mes] = true; });
       const m = Cx.desativar(S, i, mes, manter); T(C).sel = ''; msg(C, m); C.mudou();
@@ -708,7 +719,7 @@
       const pl = d.querySelector('.pg-lista'); if (pl) pl.scrollTop = y;
       const sc = d.querySelector('[data-srcx]'); if (sc) sc.onchange = () => { cx = sc.value; marcar.clear(); pinta(); };
       d.querySelectorAll('[data-sr]').forEach((b) => { b.onchange = () => { const k = +b.dataset.sr; if (b.checked) marcar.add(k); else marcar.delete(k); pinta(); }; });
-      const ok = d.querySelector('[data-srok]'); if (ok) ok.onclick = () => { const n = Cx.marcarPagos(E.dados, [...marcar], cx); marcar.clear(); E.dados.atualizadoEm = new Date().toISOString(); msg(C, n + ' gasto(s) marcados como pagos pela ' + cx + '.'); pinta(); };
+      const ok = d.querySelector('[data-srok]'); if (ok) ok.onclick = () => { const n = Cx.marcarPagos(E.dados, [...marcar], cx); marcar.clear(); E.dados.atualizadoEm = new Date().toISOString(); msg(C, (n === 1 ? '1 gasto marcado como pago pela ' : n + ' gastos marcados como pagos pela ') + cx + '.'); pinta(); };
       d.querySelectorAll('[data-marca]').forEach((b) => { b.onclick = () => { Cx.trocarResgatePorGasto(E.dados, +b.dataset.rg, +b.dataset.marca, b.dataset.nm); marcar.clear(); E.dados.atualizadoEm = new Date().toISOString(); msg(C, 'Gasto marcado como pago por ' + b.dataset.nm + '.'); pinta(); }; }); };
     pinta(); d.showModal(); d.addEventListener('close', () => { C.mudou(); }, { once: true });
   }
@@ -718,7 +729,7 @@
     const t = T(C), Cx = X(); let S;
     if (a === 'msgfechar') { t.msg = ''; C.render(); return true; }
     if (a.startsWith('sub:')) { lerAportesDoDom(C); t.sub = a.slice(4); t.msg = ''; t.sel = ''; t.desf = null; if (t.sub === 'aportes') t.ap = null; if (t.sub === 'planejar') t.pp = null; C.render(); if (C.rolarTopo) C.rolarTopo(); else if (window.scrollTo) window.scrollTo(0, 0); return true; }
-    if (a.startsWith('sel:')) { const n = a.slice(4); t.sel = t.sel === n ? '' : n; t.msg = ''; C.render(); if (C.rolarTopo) C.rolarTopo(); else if (window.scrollTo) window.scrollTo(0, 0); return true; }
+    if (a.startsWith('sel:')) { const n = a.slice(4), abre = n && t.sel !== n; if (C.passoCx && C.passoCx(abre ? n : '')) return true; t.sel = abre ? n : ''; t.msg = ''; C.render(); if (C.rolarTopo) C.rolarTopo(); else if (window.scrollTo) window.scrollTo(0, 0); return true; }
     if (a.startsWith('pp:')) { ppAcao(C, a.slice(3)); return true; }
     if (a.startsWith('marca:')) { lerAportesDoDom(C); const r = t.ap && t.ap[+a.slice(6)]; if (!r) return true; r.feito = !r.feito; if (r.feito && !r.data) r.data = C.E.hoje; gravarLinha(C, r); return true; }
     if (a.startsWith('ap:salva:')) { lerAportesDoDom(C); const r = t.ap && t.ap[+a.slice(9)]; if (!r) return true; r.feito = true; if (!r.data) r.data = C.E.hoje; gravarLinha(C, r); return true; }
@@ -738,7 +749,7 @@
     const i = itemSel(C, S); if (!i) return false;
     if (a === 'saldo') dlgSaldo(C, S, i);
     else if (a === 'avulso') dlgValor(C, S, i, 'Quanto você guardou a mais hoje? (R$)', 'Sai do livre e entra no saldo. Não conta como o depósito do mês. Dinheiro de outra pessoa: Mais › Dinheiro de outra pessoa.', 'Guardar', (v) => { if (v <= 0) return erroForm('Digite um valor positivo.'); C.E.microCx = { antes: S.parte(i, i.hoje, i.hojeDela) }; Cx.guardarAvulso(S, i, v); msg(C, i.nome + ': guardou ' + brl2(C, v) + ' a mais (avulso).'); C.mudou(); });
-    else if (a === 'moversaldo') dlgValor(C, S, i, 'Quanto você guardou? (tirou = negativo)', 'Continua no livre: só muda o “na conta”.', 'Salvar', (v) => { if (v > 0) C.E.microCx = { antes: S.parte(i, i.hoje, i.hojeDela) }; Cx.moverSaldo(S, i, v); msg(C, i.nome + ': ' + (v > 0 ? 'guardou ' : 'tirou ') + brl2(C, Math.abs(v)) + '.'); C.mudou(); });
+    else if (a === 'moversaldo') dlgValor(C, S, i, 'Quanto? (R$)', 'Continua no livre: só muda o “na conta”.', 'Guardar', (v0, tirar) => { if (v0 < 0) return erroForm('Digite um valor positivo e escolha Guardar ou Tirar.'); const v = tirar ? -v0 : v0; if (v > 0) C.E.microCx = { antes: S.parte(i, i.hoje, i.hojeDela) }; Cx.moverSaldo(S, i, v); msg(C, i.nome + ': ' + (v > 0 ? 'guardou ' : 'tirou ') + brl2(C, Math.abs(v)) + '.'); C.mudou(); }, 'Tirar');
     else if (a === 'terceiros') dlgTerceiros(C, S, i, null);
     else if (a.startsWith('av:')) { const p = a.split(':'), it = (T(C).av || [])[+p[2]]; if (it) { if (p[1] === 'x') desfazerAv(C, i, it); else dlgTerceiros(C, S, i, it); } }
     else if (a === 'meta') dlgMeta(C, S, i);

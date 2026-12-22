@@ -2,7 +2,8 @@
 // É uma trava de tela: o PIN não vai para a nuvem e não substitui o e-mail e a senha do Supabase (a sessão continua salva no aparelho).
 (function (root) {
   'use strict';
-  const K = 'financas.bloqueio', CHAVE_LOCAL = 'financas.local';
+  // v1.18 · as chaves de verdade dos dados neste aparelho (a que estava aqui não existia: o "Esqueci o PIN" só tirava o PIN)
+  const K = 'financas.bloqueio', CHAVES = ['financas.dados.v1', 'financas.backups', 'financas.uids.v1', 'financas.sync', 'financas.sync.dados'];
   const enc = new TextEncoder();
   const b64 = (u) => btoa(String.fromCharCode(...new Uint8Array(u))), deb64 = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
   const rnd = (n) => crypto.getRandomValues(new Uint8Array(n));
@@ -53,9 +54,15 @@
     pintar(); const p = document.getElementById('blPts'); if (p) { p.classList.add('treme'); }
   }
   async function esqueci() {
+    // sem login ou com mudança que ainda não subiu, apagar perderia dados: aí só com o PIN
+    const nv = ctx.nuvem ? ctx.nuvem() : { login: false, pendente: true };
+    if (!nv.login || nv.pendente) {
+      await root.Pergunta.aviso('Esqueci o PIN', nv.login ? 'Há mudanças neste aparelho que ainda não foram para a nuvem. Conecte à internet, espere sincronizar e tente de novo: apagar agora perderia essas mudanças.' : 'Este aparelho não está ligado à sua conta na nuvem, então os dados só existem aqui. Só o PIN abre o app sem perder tudo.');
+      return;
+    }
     if (!(await root.Pergunta.confirmar('Esqueci o PIN', 'Isto apaga os dados deste aparelho (eles continuam na nuvem) e pede e-mail e senha de novo.', 'Apagar e entrar de novo', 'Voltar', true))) return;
     try { await ctx.sair(); } catch (e) { /* */ }
-    try { localStorage.removeItem(CHAVE_LOCAL); } catch (e) { /* */ } gravar(null); location.reload();
+    try { CHAVES.forEach((k) => localStorage.removeItem(k)); } catch (e) { /* */ } gravar(null); location.reload();
   }
   // ---------- cartão da Configuração ----------
   function cartao(C) {

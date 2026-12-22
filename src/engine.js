@@ -96,6 +96,9 @@
   const consumoReal = (b, hoje) => consumoRitmo(b, hoje) && b.status === 0;
 
   // ---------- Renda e plano de investimento (ModuloPlanoInvestimento) ----------
+  // v1.18 · data que o app aceita gravar: o formato e um ano possível. No computador, digitar "16/12/26" no campo de data grava o
+  // ano 0026, e um gasto assim tirava o Por dia, o Livre e o Ritmo do Hoje
+  const dataValida = (s) => /^\d{4}-\d{2}-\d{2}$/.test(s || '') && s >= '2000-01-01' && s <= '2100-12-31';
   const ehSalario = (d) => norm(d).startsWith('salario');
   const temPct = (p) => p !== null && p !== undefined && p !== '' && isFinite(+p);
   const normPct = (p) => { const n = +p; return n > 1 ? n / 100 : n; };
@@ -366,7 +369,7 @@
     if (seg > 240) avisos.push('Simulação parada na trava de 240 meses.');
     if (Math.abs(somaSaida - somaEntrada) > 0.01) avisos.push('Total não bateu: entrou ' + somaEntrada.toFixed(2) + ', saiu ' + somaSaida.toFixed(2));
     const vistos = new Set(resultados.map((x) => x.origem));
-    if (vistos.size !== nEntrada) avisos.push((nEntrada - vistos.size) + ' lançamento(s) sem resultado na distribuição.');
+    if (vistos.size !== nEntrada) avisos.push((nEntrada - vistos.size) + (nEntrada - vistos.size === 1 ? ' lançamento' : ' lançamentos') + ' sem resultado na distribuição.');
 
     // Distribuição (natureza e tipo)
     const distribuicao = resultados.map((x) => {
@@ -1097,7 +1100,7 @@
   const nfQtd = new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 8, useGrouping: false });
   function fmtQtd(x) { return nfQtd.format(Math.round((+x || 0) * 1e8) / 1e8); }
 
-  const api = { lerValor, lerQtd, fmtQtd, projetarFimDoMes, modeloRitmoPrever, taxaRitmo, roundXL, chancePassarDe, calcular, cascata, tipoMovimento, ehParcela, natureza, caixinhaQuePagou, tagPlanejado, somaMes, diasNoMes, r2, mesDe };
+  const api = { dataValida, lerValor, lerQtd, fmtQtd, projetarFimDoMes, modeloRitmoPrever, taxaRitmo, roundXL, chancePassarDe, calcular, cascata, tipoMovimento, ehParcela, natureza, caixinhaQuePagou, tagPlanejado, somaMes, diasNoMes, r2, mesDe };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.Motor = api;
 })(typeof window !== 'undefined' ? window : globalThis);

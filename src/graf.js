@@ -137,6 +137,8 @@
 
   // ---------- dica flutuante: qualquer elemento (HTML ou SVG) com data-tip ----------
   let tipEl = null;
+  // v1.18 · só passam as marcas simples que as telas usam na dica; o resto (um nome digitado com < ou >) sai como texto
+  const soTexto = (t) => String(t || '').replace(/<(?!\/?(?:b|br|small|strong|em|i|span|div)(?:\s+class="[\w -]*")?(?:\s+style="[^"<>()]*")?\s*\/?>)/gi, '&lt;');
   function dicaGlobal() {
     if (typeof document === 'undefined' || tipEl) return;
     tipEl = document.createElement('div'); tipEl.className = 'gx-tip gx-tip-fixo'; tipEl.hidden = true; document.body.appendChild(tipEl);
@@ -146,7 +148,7 @@
       if (x + w > vw - 6) x = ev.clientX - w - 14; if (y < 6) y = ev.clientY + 20;
       tipEl.style.left = Math.max(4, x) + 'px'; tipEl.style.top = Math.max(4, y) + 'px';
     };
-    const mostra = (t, ev) => { if (tipEl.dataset.de !== t.getAttribute('data-tip')) { tipEl.dataset.de = t.getAttribute('data-tip'); tipEl.innerHTML = t.getAttribute('data-tip'); } tipEl.hidden = false; pos(ev); };
+    const mostra = (t, ev) => { if (tipEl.dataset.de !== t.getAttribute('data-tip')) { tipEl.dataset.de = t.getAttribute('data-tip'); tipEl.innerHTML = soTexto(t.getAttribute('data-tip')); } tipEl.hidden = false; pos(ev); };
     const alvoDe = (ev) => (ev.target && ev.target.closest ? ev.target.closest('[data-tip]') : null);
     document.addEventListener('pointermove', (ev) => {
       if (ev.pointerType && ev.pointerType !== 'mouse') return;

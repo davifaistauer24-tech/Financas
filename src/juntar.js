@@ -7,12 +7,13 @@
 (function (root) {
   'use strict';
   const AUTO = new Set(['atualizadoEm', 'faseProj', 'log', 'modeloRitmo', 'mesesForaModelo', 'planoCongelado', 'planoDias', 'fechamentos',
-    'fechamentosPlanilha', 'fotosLiberdade', 'ipca', 'cdi', 'provSemResposta', 'cxCampo']);
+    'fechamentosPlanilha', 'fotosLiberdade', 'ipca', 'cdi', 'provSemResposta', 'cxCampo',
+    'ultimoLanc', 'funcCotacoes']);   // v1.18 · o rodapé "último lançamento" travava a junção de um gasto novo em cada aparelho
   // campos automáticos dentro de registros (cotação, preço, data da cotação)
   const AUTO_CAMPO = new Set(['cotEm', 'preco', 'cot', 'em', 'cambio', 'correlacao', 'snap', 'risco', 'uid']);
   // v1.12 · dentro de um campo automático (carteira.correlacao.*, classes[i].risco…) nada é conflito, em qualquer nível:
   // junta normalmente e descarta os "conflitos" (antes a correlação recalculada nos dois aparelhos travava a junção)
-  const ehAuto = (caminho) => AUTO.has(caminho[0]) || caminho.some((k) => typeof k === 'string' && AUTO_CAMPO.has(k));
+  const ehAuto = (caminho) => AUTO.has(caminho[0]) || caminho.some((k) => typeof k === 'string' && AUTO_CAMPO.has(k)) || (caminho[0] === 'quadro' && caminho[1] === 'seq');
   const ehObj = (x) => x !== null && typeof x === 'object' && !Array.isArray(x);
   // JSON com chaves em ordem: o mesmo conteúdo dá o mesmo texto, seja qual for a ordem em que os campos foram criados
   function chave(x) {
@@ -218,7 +219,7 @@
     }
     if (Array.isArray(l) && Array.isArray(r)) return juntarLista(Array.isArray(b) ? b : [], l, r, caminho, conflitos);
     const ultimo = caminho[caminho.length - 1];
-    if (AUTO.has(caminho[0]) || AUTO_CAMPO.has(ultimo)) return r;   // refeito pelo recalcular
+    if (ehAuto(caminho) || AUTO_CAMPO.has(ultimo)) return r;   // refeito pelo recalcular
     conflitos.push(caminho.join('.'));
     return r;
   }
@@ -291,7 +292,49 @@
     };
     numero(d.planejados && d.planejados.itens, 'id', { rem: rem.planejados && rem.planejados.itens, listas: [[d.planejados && d.planejados.meses, rem.planejados && rem.planejados.meses]], obs: [[(k) => new RegExp('planejado: ' + k + '\\b', 'i'), (n) => 'planejado: ' + n], [(k) => new RegExp('planejado #' + k + '\\b', 'i'), (n) => 'planejado #' + n]] }, 'programado');
     numero(d.acertos, 'id', { rem: rem.acertos, obs: [[(k) => new RegExp('\\(acerto ' + k + '\\)'), (n) => '(acerto ' + n + ')']] }, 'acerto');
+    // 6. v1.18 · item do Quadro (#N), que também nasce como "maior + 1"
+    if (ehObj(d.quadro)) { numero(d.quadro.itens, 'id', { rem: rem.quadro && rem.quadro.itens, obs: [] }, 'quadro'); if (Array.isArray(d.quadro.itens)) d.quadro.seq = Math.max(+d.quadro.seq || 0, ...d.quadro.itens.map((x) => +x.id || 0)); }
     return feito;
+  }
+  // v1.18 · cotações atualizadas nos dois aparelhos (cada um busca sozinho a cada 4 h): o valor de um ativo com preço é
+  // quantidade × preço, então não é escolha da pessoa. Fica o da nuvem, na quantidade que resultou da junção.
+  function acertarCotacoes(d, base, rem, conflitos) {
+    const C = d.carteira, B = base.carteira, Rm = rem.carteira; if (!ehObj(C) || !Array.isArray(C.ativos)) return;
+    let mexeu = false;
+    for (let i = conflitos.length - 1; i >= 0; i--) {
+      if (conflitos[i] === 'carteira.valor' || conflitos[i] === 'carteira.manual') { conflitos.splice(i, 1); mexeu = true; continue; }
+      const m = /^carteira\.ativos\.(\d+)\.(valor|digitado)$/.exec(conflitos[i]); if (!m) continue;
+      const tk = B && Array.isArray(B.ativos) && B.ativos[+m[1]] && B.ativos[+m[1]].ticker, a = C.ativos.find((x) => x.ticker === tk);
+      if (!a || !(+a.preco > 0)) continue;
+      const r = Rm && Array.isArray(Rm.ativos) ? Rm.ativos.find((x) => x.ticker === tk) : null;
+      if (m[2] === 'valor' && r && +r.qtd > 0 && isFinite(+a.qtd)) a.valor = Math.round((+r.valor || 0) * (+a.qtd) / +r.qtd * 100) / 100;
+      conflitos.splice(i, 1); mexeu = true;
+    }
+    if (mexeu && C.ativos.length) C.valor = Math.round(C.ativos.reduce((t, a) => t + (+a.valor || 0), 0) * 100) / 100;
+  }
+  // v1.18 · a mesma coisa criada nos dois aparelhos (o depósito do mês de uma caixinha, o % do mês, a própria caixinha):
+  // cada lado tinha no máximo uma e a junção ficou com duas. Iguais no que importa, fica a da nuvem; diferentes, pergunta.
+  function tirarRepetidos(d, loc, rem, conflitos) {
+    const n = (s) => String(s || '').trim().toLowerCase();
+    const mes = (x) => String(x.mes || x.data || '').slice(0, 7);
+    const REGRAS = [
+      ['caixinhas', (x) => n(x.nome), () => 0],
+      ['caixinhasPct', (x) => n(x.nome) + '|' + mes(x), (x) => +x.pct || 0],
+      ['caixinhasDela', (x) => n(x.caixinha) + '|' + mes(x), (x) => +x.valor || 0],
+      ['gastos', (x) => (n(x.forma) === 'reserva' && +x.valor > 0 && /^caixinha\s*:/i.test(String(x.desc || '').trim()) && !/avulso/i.test(String(x.obs || '')) ? n(x.desc) + '|' + mes(x) : ''), (x) => +x.valor || 0],
+    ];
+    REGRAS.forEach(([lista, ch, val]) => {
+      const L = d[lista]; if (!Array.isArray(L)) return;
+      const conta = (D) => { const m = new Map(); (Array.isArray(D[lista]) ? D[lista] : []).forEach((x) => { if (!ehObj(x)) return; const k = ch(x); if (k) m.set(k, (m.get(k) || 0) + 1); }); return m; };
+      const cl = conta(loc), cr = conta(rem), cd = conta(d), fora = new Set();
+      cd.forEach((q, k) => {
+        if (q !== 2 || cl.get(k) !== 1 || cr.get(k) !== 1) return;
+        const xs = L.filter((x) => ehObj(x) && ch(x) === k), daNuvem = xs.find((x) => rem[lista].some((y) => (x.uid && y.uid ? x.uid === y.uid : chave(x) === chave(y)))) || xs[0];
+        if (Math.abs(val(xs[0]) - val(xs[1])) > 0.004) { conflitos.push(lista + ' ' + k.replace('|', ' ') + ' (valor diferente nos dois aparelhos)'); return; }
+        xs.forEach((x) => { if (x !== daNuvem) fora.add(x); });
+      });
+      if (fora.size) d[lista] = L.filter((x) => !fora.has(x));
+    });
   }
   let baseAtual = null; const base0 = () => (baseAtual && baseAtual.gastos) || [];
   // base, local, remoto = dados inteiros. Devolve { ok, dados, conflitos }. ok = nada em conflito (pode usar sem perguntar).
@@ -300,6 +343,7 @@
     const conflitos = [];
     const dados = juntarValor(base, local, remoto, [], conflitos);
     baseAtual = base; let renomeados = []; try { renomeados = repararIds(dados, local, remoto); } finally { baseAtual = null; }
+    acertarCotacoes(dados, base, remoto, conflitos); tirarRepetidos(dados, local, remoto, conflitos);
     const jaTinha = new Set(idsRepetidos(local).concat(idsRepetidos(remoto)));   // repetido de antes (de um lado só) não trava
     idsRepetidos(dados).filter((c) => !jaTinha.has(c)).forEach((c) => conflitos.push(c));
     return { ok: conflitos.length === 0, dados, conflitos, renomeados };

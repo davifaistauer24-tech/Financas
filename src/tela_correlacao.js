@@ -21,7 +21,7 @@
     const E = C.E, esc = C.esc, c = E.dados && E.dados.carteira && E.dados.carteira.correlacao, cot = E.cot || {};
     CT = C;
     const topo = (extra) => `<div class="sh-top"><h1 class="sl-t">Correlação</h1><div class="ca-bt">${extra || ''}<button class="sh-gear ${st.cfg ? 'on' : ''}" data-co="cfg" aria-label="Configurar">${GEAR}</button></div></div>`;
-    const refresh = `<button class="sh-gear" data-cot="hist" ${cot.rodando ? 'disabled' : ''} aria-label="Recalcular" data-tip="${cot.rodando ? 'Buscando…' : 'Recalcular agora'}"><span class="${cot.rodando ? 'ca-gira' : ''}" style="display:grid">${REF}</span></button>`;
+    const refresh = `<button class="sh-gear" data-cot="hist" ${cot.rodando ? 'disabled' : ''} aria-label="Recalcular" data-tip="${cot.rodando ? 'Buscando…' : 'Recalcular agora'}">${cot.rodando ? REF.replace('<svg ', '<svg class="ca-gira" ') : REF}</button>`;
     if (!c) return `<div class="sl">${topo(refresh)}<section class="sh-det"><p class="sh-vazio">Sem correlação ainda. Toque em recalcular (precisa de login e da função “cotacoes”) ou reimporte o Gastos.xlsm.</p></section>${cot.msg ? `<div class="msg">${esc(cot.msg)}</div>` : ''}</div>`;
     const D = E.dados.carteira, anos = D.correlacaoAnos || 5, usar = D.correlacaoUsar || {};
     if (st.sel >= c.classes.length) st.sel = 0;

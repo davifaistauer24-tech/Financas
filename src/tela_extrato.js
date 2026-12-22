@@ -73,7 +73,7 @@
     const rot = tp === 'invest' ? (saida ? 'resgate' : 'aporte') : tp === 'caixa' ? (saida ? 'resgate' : 'aporte') : '';
     const st = prev ? `<span class="ex-st prev" data-tip="previsto" aria-label="previsto">${IS ? IS.svg('pendente', 'ic') : 'previsto'}</span>` : '';
     const titulo = p ? p.base : g.desc;
-    const prog = p ? `<span class="ex-pg" data-tip="${p.n} de ${p.t}"><i style="width:${Math.min(100, p.n / p.t * 100).toFixed(1)}%"></i></span><span class="ex-pn"><b>${p.n}</b>/${p.t}${p.t > p.n ? ' · faltam ' + (p.t - p.n) : ' · última'}</span>` : '';
+    const prog = p ? `<span class="ex-pg" data-tip="${p.n} de ${p.t}"><i style="width:${Math.min(100, p.n / p.t * 100).toFixed(1)}%"></i></span><span class="ex-pn"><b>${p.n}</b>/${p.t}${p.t > p.n ? (p.t - p.n === 1 ? ' · falta 1' : ' · faltam ' + (p.t - p.n)) : ' · última'}</span>` : '';
     return `<div class="ex-l tp-${tp}${prev ? ' prev' : ''}${fut ? ' fut' : ''}" style="--tp:${T.cor};--i:${i}" data-gasto="${idx}"${grupo ? ` data-grp="${esc(it.grupo)}"` : ''}>
       <span class="ex-ic">${rowIc}</span>
       <div class="ex-m"><div class="ex-t"><span class="ex-nome">${esc(titulo)}</span>${rot ? `<span class="ex-pl rot">${rot}</span>` : ''}${st}</div>
@@ -142,12 +142,13 @@
       return true;
     });
     itens.forEach((it) => { it.tp = tipoDe(it.base); it.grupo = GR.grupoDe(it.g.desc, it.g.obs); });
-    const filtro = POR_K[E.filtro] ? E.filtro : 'tudo';
+    const filtro = !b && POR_K[E.filtro] ? E.filtro : 'tudo';   // v1.18 · a busca procura em todos os tipos, como em todos os meses
     h += faixa(C, itens, filtro);
     if (filtro !== 'tudo') itens = itens.filter((it) => it.tp === filtro);
     itens.sort((a, c) => (c.g.data || '').localeCompare(a.g.data || '') || c.idx - a.idx);
-    if (itens.length > 1200) itens = itens.slice(0, 1200);
-    if (!itens.length) return h + '<div class="lista painel"><div class="vazio">Nada aqui.</div></div>';
+    const MAX = E.exMax || 1200, sobram = Math.max(0, itens.length - MAX);
+    if (sobram) itens = itens.slice(0, MAX);
+    if (!itens.length) return h + `<div class="lista painel"><div class="vazio">${b ? 'Nada encontrado para “' + esc(E.busca.trim()) + '”.' : filtro !== 'tudo' ? `Nada em ${esc(POR_K[filtro].nome || POR_K[filtro].t || filtro)} com estes filtros.<br><button class="btn peq" data-filtro="tudo">Ver todos os tipos</button>` : ativos.length ? 'Nada com estes filtros.' : 'Nenhum gasto neste período.'}</div></div>`;
     h += `<div class="ex-lista">`;
     let n = 0;
     const dias = []; itens.forEach((it) => { const u = dias[dias.length - 1]; if (u && u.d === it.g.data) u.l.push(it); else dias.push({ d: it.g.data, l: [it] }); });
@@ -156,7 +157,7 @@
       const rot = d.d === E.hoje ? '<span class="ex-hoje">hoje</span>' : d.d > E.hoje ? '<span class="ex-hoje fut">agendado</span>' : '';
       h += `<section class="ex-dia"><header><b>${dm(d.d)}</b><span>${diaSem(d.d)}${b || per !== 'mes' ? ' · ' + d.d.slice(0, 4) : ''}</span>${rot}<em>${gasto > 0.5 ? rs2(gasto) + ' <small>gasto</small>' : ''}</em></header><div class="ex-card">${d.l.map((x) => linha(C, x, n++)).join('')}</div></section>`;
     });
-    return h + '</div>';
+    return h + '</div>' + (sobram ? `<button class="btn" style="margin:16px auto;display:block" data-exmais="${MAX + 1200}">Mostrar mais (faltam ${sobram.toLocaleString('pt-BR')})</button>` : '');
   }
 
   // Renda: por padrão do mês atual para frente (crescente); filtros Mês, Ano, Todo o tempo e "só salário"
@@ -166,7 +167,7 @@
     const per = ['prox', 'mes', 'ano', 'tudo'].includes(E.rPer) ? E.rPer : 'prox', soSal = !!E.rSal, soOut = !soSal && !!E.rOut, Rd = typeof module !== 'undefined' && module.exports ? require('./rendas.js') : root.Rendas, ehSal = (r) => Rd.tipoDaRenda(r) === 'Salário';
     let h = `<div class="ex-topo"><div class="filtros"><button data-lista="gastos">Gastos</button><button class="ativo" data-lista="renda">Renda</button></div><div class="ex-novos"><button class="btn" data-acao="novarenda">+ Lançar renda</button><button class="btn" data-ganho="">+ Outra entrada</button></div></div>`;
     h += `<input class="busca" id="busca" placeholder="Buscar em todos os meses" value="${esc(E.busca)}">`;
-    h += `<div class="ex-per"><div class="seg-dir" role="group" aria-label="Período">${[['prox', 'A partir de hoje'], ['mes', 'Mês'], ['ano', 'Ano ' + ano], ['tudo', 'Tudo']].map(([k, t]) => `<button class="${per === k ? 'ativo' : ''}" data-rper="${k}">${t}</button>`).join('')}</div><button class="ex-ch ex-sal${soSal ? ' ativo' : ''}" style="--tp:var(--acento)" data-rsal="1" aria-pressed="${soSal}"><span class="ex-chn">Só salário</span></button><button class="ex-ch ex-sal${soOut ? ' ativo' : ''}" style="--tp:var(--bom)" data-rout="1" aria-pressed="${soOut}"><span class="ex-chn">Outras entradas</span></button></div>`;
+    h += `<div class="ex-per"><div class="seg-dir" role="group" aria-label="Período">${[['prox', 'Deste mês em diante'], ['mes', 'Mês'], ['ano', 'Ano ' + ano], ['tudo', 'Tudo']].map(([k, t]) => `<button class="${per === k ? 'ativo' : ''}" data-rper="${k}">${t}</button>`).join('')}</div><button class="ex-ch ex-sal${soSal ? ' ativo' : ''}" style="--tp:var(--acento)" data-rsal="1" aria-pressed="${soSal}"><span class="ex-chn">Só salário</span></button><button class="ex-ch ex-sal${soOut ? ' ativo' : ''}" style="--tp:var(--bom)" data-rout="1" aria-pressed="${soOut}"><span class="ex-chn">Outras entradas</span></button></div>`;
     const noPer = (d) => (per === 'tudo' ? true : per === 'ano' ? d.slice(0, 4) === ano : per === 'mes' ? d.slice(0, 7) === E.mes : d.slice(0, 7) >= mesH);
     // v0.45: as outras entradas (dados.ganhos) aparecem junto da renda; tocar abre para editar ou apagar
     const ganhos = soSal ? [] : (E.dados.ganhos || []).map((g, gi) => ({ r: { data: g.data || '', desc: String(g.desc || ''), valor: +g.valor || 0, obs: g.obs || '', tipo: g.tipo }, gi }));
