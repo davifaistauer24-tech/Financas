@@ -1,4 +1,4 @@
-// Gaveta (v1.21): o que se usa pouco ou quase não muda fica guardado numa linha fechada, no mesmo lugar da tela, com o nome do que tem dentro e os números principais à direita. Um toque abre; fica aberta até fechar ou até abrir o app de novo.
+// Gaveta (v1.22): o que se usa pouco ou quase não muda fica guardado numa linha fechada, no mesmo lugar da tela, com o nome do que tem dentro e os números principais à direita. Um toque abre; fica aberta até fechar ou até abrir o app de novo.
 // Uso: Gaveta.html('lib-pat', 'Patrimônio', 'R$ 57.445', corpoHtml, { aberta: false, dentro: true }). título e resumo entram como HTML (quem chama escapa).
 (function (root) {
   'use strict';
@@ -9,7 +9,7 @@
   // opc: aberta = começa aberta (enquanto pede algo) · dentro = linha dentro de um cartão (sem cartão próprio) · cls = classe extra
   function html(k, titulo, resumo, corpo, opc) {
     const o = opc || {};
-    return `<details class="gv${o.dentro ? ' gv-in' : ' painel'}${o.cls ? ' ' + o.cls : ''}" data-gv="${k}"${aberta(k, o.aberta) ? ' open' : ''}><summary><span class="gv-t">${titulo}</span>${resumo ? `<span class="gv-r">${resumo}</span>` : ''}${SETA}</summary><div class="gv-c">${corpo}</div></details>`;
+    return `<details class="gv${o.dentro ? ' gv-in' : ' painel'}${o.cls ? ' ' + o.cls : ''}" data-gv="${k}"${aberta(k, o.aberta) ? ' open' : ''}><summary data-abre="${k}"><span class="gv-t">${titulo}</span>${resumo ? `<span class="gv-r">${resumo}</span>` : ''}${SETA}</summary><div class="gv-c">${corpo}</div></details>`;
   }
   // guarda aberta/fechada no toque (e não no evento toggle, que também dispara quando a tela é redesenhada com a gaveta aberta).
   // Mexer em algo lá dentro também segura a gaveta aberta: classificar o último item, por exemplo, não a fecha na cara.

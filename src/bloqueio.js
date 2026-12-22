@@ -4,7 +4,7 @@
   'use strict';
   const Gv = () => (typeof module !== 'undefined' && module.exports ? require('./gaveta.js') : root.Gaveta);
   // v1.18 · as chaves de verdade dos dados neste aparelho (a que estava aqui não existia: o "Esqueci o PIN" só tirava o PIN)
-  const K = 'financas.bloqueio', CHAVES = ['financas.dados.v1', 'financas.backups', 'financas.uids.v1', 'financas.sync', 'financas.sync.dados'];
+  const K = 'financas.bloqueio', CHAVES = ['financas.dados.v1', 'financas.backups', 'financas.uids.v1', 'financas.sync', 'financas.sync.dados', 'financas.uso'];
   const enc = new TextEncoder();
   const b64 = (u) => btoa(String.fromCharCode(...new Uint8Array(u))), deb64 = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
   const rnd = (n) => crypto.getRandomValues(new Uint8Array(n));

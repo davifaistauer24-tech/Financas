@@ -23,7 +23,8 @@ test('renda negativa com a máscara "-R$ 100,00" grava', () => {
 });
 
 test('Virada acha o salário escrito sem acento', () => {
-  assert.match(src('virada.js'), /\/\^sal\[aá\]rio\/i\.test\(String\(x\.desc\)/);
+  assert.match(src('virada.js'), /tipoDaRenda\(x\) === 'Salário'/);   // v1.20 · a mesma regra das contas
+  assert.strictEqual(require('../src/engine.js').tipoDaRenda({ desc: ' salario de dezembro' }), 'Salário');
 });
 
 test('conferência guarda a hora local com o fuso (o dia não pula depois das 21h)', () => {

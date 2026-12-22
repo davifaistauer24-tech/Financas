@@ -12,7 +12,7 @@
   // v0.89 · 8 gráficos no Hoje: 12 meses abre tocando no cartão das caixinhas; 12 meses, Marcos e Monte Carlo continuam no Futuro
   const GRAF = [['grupos', 'Grupos'], ['fluxo', 'Fluxo'], ['calor', 'Calor'], ['parcelas', 'Parcelas'], ['plano', 'Previsto'], ['carteira', 'Carteira'], ['saude', 'Saúde'], ['risco', 'Risco']];
   const GRAF_K = GRAF.map((x) => x[0]);
-  // v1.21 · no Hoje ficam à vista os gráficos do mês; os que têm tela própria no Futuro abrem pelo botão "Mais" [ícone, o que é]
+  // v1.22 · no Hoje ficam à vista os gráficos do mês; os que têm tela própria no Futuro abrem pelo botão "Mais" [ícone, o que é]
   const GRAF_MAIS = { parcelas: ['cartao', 'o que falta pagar, mês a mês'], plano: ['cal', 'o que já está previsto nos próximos meses'], carteira: ['pizza', 'cada classe contra a meta'], saude: ['coracao', 'reserva, parcelas e poupança'], risco: ['rede', 'quanto cada classe balança'] };
   const MESES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
   // formas de pagamento vêm dos cartões e contas configurados (Cartoes.formas); item 36: sem BTG/Nubank fixos aqui
@@ -134,6 +134,7 @@
   // tipo 'auto' = mudança automática do recalcular (assinaturas, virada…), que se refaz sozinha em qualquer aparelho.
   function salvarEEnviar(tipo) {
     E.dados.atualizadoEm = new Date().toISOString();
+    Uso.aoGravar(E.dados, tipo !== 'auto');                   // v1.19 · o uso do app vai de carona
     if (!salvarLocal(tipo === 'auto')) return false;
     marcarPendente(tipo);
     agendarEnvio();
@@ -144,6 +145,7 @@
     nMudou++;
     E.dados.atualizadoEm = new Date().toISOString();
     garantirUids(true);                                       // v1.15 · lançado agora: uid sorteado
+    Uso.aoGravar(E.dados, true);
     const ok = salvarLocal();
     if (ok) {
       marcarPendente();
@@ -434,7 +436,8 @@
   // v0.69 · desfazer depois de apagar um gasto: por 6 s o aviso "Apagado · Desfazer" volta os dados como estavam (o mesmo registro, com o mesmo ID)
   let desfGasto = null, tDesf = null;
   function apagarGasto(i) {
-    const reg = Desfazer.apagar(E.dados, i); if (!reg) return;
+    const g = E.dados.gastos[i], reg = Desfazer.apagar(E.dados, i); if (!reg) return;
+    Auto.aoApagar(E.dados, g, E.hoje);   // v1.20 · a cobrança de assinatura ou o programado deste mês não volta sozinho
     const antes = E.dados, salvou = mudou();
     // v1.13 · se outra aba gravou primeiro (os dados daqui foram trocados pelos dela), não oferece Desfazer: ele voltaria a
     // versão antiga desta aba por cima do que a outra gravou
@@ -540,7 +543,7 @@
     extrato: [['lancamentos', 'Lista', 'extrato'], ['mensal', 'Meses', 'tabela'], ['calor', 'Calor', 'calor'], ['estrat', 'Para onde vai', 'camadas'], ['fluxo', 'Fluxo', 'fluxo'], ['cv', 'Custo de vida', 'casa'], ['acertos', 'Pessoas', 'pessoas']],
     futuro: [['patrimonio', 'Resumo', 'patrimonio'], ['carteira', 'Carteira', 'pizza'], ['aporte', 'Aporte', 'moeda'], ['corr', 'Risco', 'rede'], ['saude', 'Saúde', 'coracao'], ['liberdade', 'Liberdade', 'voo'], ['proj', '12 meses', 'futuro']],
   };
-  // v1.21 · as abas de todo dia ficam à vista; as de análise (olhadas de vez em quando) ficam no botão "Análises", com o nome da que está aberta
+  // v1.22 · as abas de todo dia ficam à vista; as de análise (olhadas de vez em quando) ficam no botão "Análises", com o nome da que está aberta
   const ANALISES = {
     extrato: { calor: 'em que dias o dinheiro sai', estrat: 'grupos, itens, essencial e escolha', fluxo: 'de onde veio e para onde foi', cv: 'mínimo, básico e o de hoje' },
     futuro: { corr: 'risco e diversificação', saude: 'reserva, parcelas e carteira', liberdade: 'quanto falta para viver de renda', proj: 'a sobra mês a mês' },
@@ -1000,6 +1003,7 @@
     // v1.18 · a aba escolhida nunca fica escondida fora da fila (Histórico, Divisão da renda)
     root.querySelectorAll('.ex-vis, .ct-abas, .ex-chs').forEach(mostrarAtiva);
     if (!trocou) devolverFoco(root, foco);
+    Uso.naTela(E.aba);   // v1.19 · anota só o nome da tela
     if (travar && !document.documentElement.classList.contains('com-folha')) {
       root.style.minHeight = '';
       if (Math.abs((window.scrollY || 0) - yAntes) >= 1) { const h = document.documentElement, b = h.style.scrollBehavior; h.style.scrollBehavior = 'auto'; window.scrollTo(0, yAntes); h.style.scrollBehavior = b; }
@@ -1051,7 +1055,7 @@
     const lnAv = (ir, sel, txt, ruim) => `<button class="av-l${ruim ? ' ruim' : ''}" data-ir="${ir}"><span class="av-n">${sel}</span><span class="av-t">${txt}</span>${ICN.seta}</button>`;
     const faixaLim = limA.length ? lnAv('estrat', '!', `${limA.slice(0, 2).map((x) => `${esc(x.grupo)} <b>${x.nivel === 2 ? 'passou do limite' : pct(x.pct) + ' do limite'}</b>`).join(' · ')}${limA.length > 2 ? ' e mais ' + (limA.length - 2) : ''}`, limA.some((x) => x.nivel === 2)) : '';
     const faixaPend = pAlerta.length ? lnAv('inicio', pAlerta.length, esc(pAlerta[0].txt) + (pAlerta.length > 1 ? ' e mais ' + (pAlerta.length - 1) : '')) : '';
-    // v1.21 · virada, pendências e limite de grupo eram três faixas de três jeitos: agora são linhas de um cartão só, embaixo do número do dia
+    // v1.22 · virada, pendências e limite de grupo eram três faixas de três jeitos: agora são linhas de um cartão só, embaixo do número do dia
     const vb = TelaVirada.resumoBanner(ctxVirada()), faixaVir = vb ? lnAv('virada', ICN.virada, vb.replace(/<small>[\s\S]*?<\/small>/g, '').replace(/<[^>]+>/g, '').trim()) : '';
     const avisosH = faixaVir + faixaPend + faixaLim ? `<div class="avs">${faixaVir + faixaPend + faixaLim}</div>` : '';
     const cel = ehCel(); E.celAnt = cel;
@@ -2062,7 +2066,7 @@
     let h = '<div class="config">';
     // v0.62 · backup e nuvem primeiro; a planilha antiga (importar/exportar) num bloco fechado; diagnóstico continua à mão
     const temDados = !!(E.dados && E.dados.gastos.length), ab = (k, padrao) => ((E.cfgAberto || {})[k] ?? padrao) ? ' open' : '';
-    // v1.21 · cada assunto numa gaveta com o estado à direita; só abre sozinha a que está pedindo algo (sem dados, sem login)
+    // v1.22 · cada assunto numa gaveta com o estado à direita; só abre sozinha a que está pedindo algo (sem dados, sem login)
     h += Gaveta.html('cf_dados', 'Dados e backup', temDados ? E.dados.gastos.length + ' gastos' : 'nenhum dado', `${temDados ? `<p>${E.dados.gastos.length} gastos e ${E.dados.renda.length} rendas${E.dados.importadoEm ? ' · importado em ' + dataBR(E.dados.importadoEm.slice(0, 10)) : ''}.</p>` : '<p>Nenhum dado ainda. Traga os dados pela nuvem (abaixo) ou pela planilha antiga.</p>'}
       <div class="seg"><button class="btn pri" id="btBackup">Baixar backup (.json)</button><button class="btn" id="btRestaurar">Restaurar backup</button><button class="btn" id="btDiag" data-tip="Arquivo com o que explica o saldo das caixinhas (sem números de cartão ou conta), para mandar ao Claude">Gerar diagnóstico</button></div>
       <p class="det" id="impStatus" style="font-weight:600">${esc(E.impStatus || '')}</p>
@@ -2096,6 +2100,7 @@
       <div class="seg"><button class="btn" id="btImportar">Importar Gastos.xlsm</button><button class="btn" id="btExportarCsv" data-tip="CSV de cada aba, num .zip, para gravar de volta no Gastos.xlsm">Exportar para a planilha</button></div>
       <p>Importar substitui todos os dados do app pelos da planilha.</p>
       <p class="det">Leitor do Excel: ${window.XLSX ? 'carregado' : '<b class="ruim">não carregou</b>'}. A lógica do app foi conferida contra o Gastos.xlsm de 07/12/2026 (tools/validar.js), com 0 diferenças.</p>`, { aberta: !temDados });
+    h += Uso.cartao(E, esc, TITULOS);
     h += Gaveta.html('cf_sobre', 'Sobre o app', esc(String(window.VERSAO_APP || '').split(' · ')[0]), `
       <p class="det">Versão do app: ${esc(window.VERSAO_APP || '?')} · <button class="btn" data-atualizarapp="1">Atualizar o app</button> ${E.versaoMsg ? esc(E.versaoMsg) : ''}</p>
       <p>Modelo do Ritmo: ${mr ? 'calibrado em ' + dataBR(mr.calibradoEm) + ' (base ' + esc(mr.baseDe ? mesCurto(String(mr.baseDe)) : '') + ' a ' + esc(mr.baseAte ? mesCurto(String(mr.baseAte)) : '') + '). Recalibra sozinho quando entra mês novo.' : 'sem calibração (importe o xlsm).'}</p>
@@ -2163,7 +2168,7 @@
       if (!n) l.querySelector('input').value = '';
     });
     $('#btCancelar', d).onclick = () => d.close();
-    $('#btApagar', d).onclick = async () => { if (await Pergunta.confirmar('Apagar "' + g.desc + '"?', brl2(+g.valor || 0) + ' em ' + dataBR(g.data) + '.', 'Apagar', 'Voltar', true)) { dadosFrescos(); const j = Sincro.acharRegistro(E.dados.gastos, g, foto, i); d.close(); if (j < 0) { aviso(MSG_MUDOU); return; } apagarGasto(j); } };
+    $('#btApagar', d).onclick = async () => { const au = Auto.automatica(E.dados, g, E.hoje); if (await Pergunta.confirmar('Apagar "' + g.desc + '"?', brl2(+g.valor || 0) + ' em ' + dataBR(g.data) + '.' + (au ? ' Sai só ' + (au.tipo === 'ass' ? 'a cobrança' : 'o gasto programado') + ' de ' + mesFrase(au.mes) + '.' : ''), 'Apagar', 'Voltar', true)) { dadosFrescos(); const j = Sincro.acharRegistro(E.dados.gastos, g, foto, i); d.close(); if (j < 0) { aviso(MSG_MUDOU); return; } apagarGasto(j); } };
     $('#fmGasto', d).onsubmit = (ev) => {
       ev.preventDefault();
       const f = new FormData(ev.target);
@@ -2181,6 +2186,7 @@
       if (j < 0) { d.close(); aviso(MSG_MUDOU); return; }
       E.dados.gastos[j] = item;
       if (cxNome && !Caixinhas.podeCx(item)) { E.dados.gastos[j] = g; return Pergunta.erro(ev.target, 'Pago com caixinha: só gasto de consumo com valor positivo.'); }
+      Auto.aoEditar(E.dados, g, item, E.hoje);   // v1.20 · mudar uma cobrança de assinatura ou um programado: o recálculo não desfaz
       E.dados.gastos.sort((a, c) => (a.data || '').localeCompare(c.data || ''));
       if (cxNome) Caixinhas.pagarComCaixinha(E.dados, E.dados.gastos.indexOf(item), cxNome, vCx);
       d.close(); mudou();
@@ -2200,8 +2206,9 @@
   // itens 35 e 41 · renda e entradas num formulário só, com o tipo: Salário e Extra vão para dados.renda (contam como renda),
   // Reembolso e Outra entrada para dados.ganhos (somam só no dinheiro livre). Editar não troca de lista: renda fica renda, entrada fica entrada.
   const DICA_RENDA = {
-    'Salário': 'Conta como renda do mês. % investir vazio repete o do último salário.',
-    'Extra': 'Renda fora do salário (13º, bônus, freela). Conta como renda; % investir vazio = 100%.',
+    'Salário': 'Seu pagamento de todo mês, com qualquer nome.',
+    '13º': 'Conta como renda do mês, sem entrar no salário dos meses seguintes.',
+    'Extra': 'Renda fora do salário (férias, bônus, freela). Conta como renda do mês.',
     'Reembolso': 'Dinheiro que voltou para você (alguém devolveu, reembolso da empresa). Não conta como renda: soma só no dinheiro livre do mês. Para abater uma compra no cartão, use Novo gasto › Reembolso recebido.',
     'Outra entrada': 'Presente, venda, rendimento. Não conta como renda: soma só no dinheiro livre do mês.',
   };
@@ -2209,7 +2216,7 @@
     const ehG = lista === 'ganhos', novo = i === undefined || i === null;
     const L = ehG ? (E.dados.ganhos = E.dados.ganhos || []) : E.dados.renda, r = novo ? null : L[i];
     if (!novo && !r) return;
-    const tipos = novo ? Rendas.TIPOS : ehG ? ['Reembolso', 'Outra entrada'] : ['Salário', 'Extra'];
+    const tipos = novo ? Rendas.TIPOS : ehG ? ['Reembolso', 'Outra entrada'] : Rendas.NA_RENDA;
     const foto = r ? JSON.stringify(r) : '';   // para achar o mesmo registro ao gravar, mesmo que a lista mude com o diálogo aberto
     const lst = () => (ehG ? (E.dados.ganhos = E.dados.ganhos || []) : E.dados.renda);   // lida na hora de gravar: E.dados pode ter sido trocado
     let tipo = novo ? (Rendas.TIPOS.includes(tipo0) ? tipo0 : 'Salário') : ehG ? Rendas.tipoDaEntrada(r) : Rendas.tipoDaRenda(r);
@@ -2220,9 +2227,9 @@
       <h3>${novo ? 'Lançar renda' : ehG ? 'Editar entrada' : 'Editar renda'}</h3>
       <div><div class="ng-cap">Tipo</div><div class="seg">${tipos.map((t) => `<button type="button" class="btn" data-rdtipo="${esc(t)}">${esc(t)}</button>`).join('')}</div><div class="ng-info" id="rdDica"></div></div>
       <label class="ng-valor">Valor (R$)<input name="valor" inputmode="decimal" placeholder="0,00" value="${v0 === '' ? '' : String(v0).replace('.', ',')}"></label>
-      <label>Descrição<input name="desc" value="${esc(r ? r.desc : tipo === 'Salário' ? 'Salário' : '')}"></label>
+      <label>Descrição<input name="desc" value="${esc(r ? r.desc : Rendas.DESC_TIPO[tipo] || '')}"></label>
       <label>Data<input name="data" type="date" value="${esc((r && r.data) || dataPadrao(tipo))}"></label>
-      <label id="rdPct">% investir<input name="pct" inputmode="decimal" value="${esc(pi)}"></label>
+      <div id="rdPct" class="rd-pct"><label>% para investir<input name="pct" inputmode="decimal" value="${esc(pi)}"></label><div class="rd-pp"><span id="rdPad"></span><button type="button" class="lk" data-rdpadrao="1">Mudar</button></div></div>
       <label id="rdObs">Obs.<input name="obs" value="${esc((r && r.obs) || '')}"></label>
       <div class="ng-status" id="rdStatus" role="status"></div>
       <div class="botoes">${novo ? '' : '<button type="button" class="btn perigo" id="btApagar">Apagar</button>'}<button type="button" class="btn" id="btCancelar">${novo ? 'Fechar' : 'Cancelar'}</button><button class="btn pri">Salvar</button></div></form>`;
@@ -2231,6 +2238,10 @@
     const pintar = () => {
       fm.querySelectorAll('[data-rdtipo]').forEach((b) => b.classList.toggle('pri', b.dataset.rdtipo === tipo));
       $('#rdDica', d).textContent = DICA_RENDA[tipo] || '';
+      if (Rendas.vaiParaRenda(tipo)) {   // v1.20 · vazio = o padrão do tipo, que se muda ali mesmo
+        const m = /^\d{4}-\d{2}/.test(el('data').value) ? el('data').value.slice(0, 7) : E.hoje.slice(0, 7), p = pctTxt(Rendas.padroes(E.res, m)[tipo]);
+        el('pct').placeholder = p; $('#rdPad', d).textContent = 'Vazio usa o padrão do ' + (tipo === 'Extra' ? 'extra' : tipo === '13º' ? '13º' : 'salário') + ': ' + p + '.';
+      }
       $('#rdPct', d).hidden = !Rendas.vaiParaRenda(tipo); $('#rdObs', d).hidden = Rendas.vaiParaRenda(tipo);
     };
     fm.addEventListener('click', (ev) => {
@@ -2238,13 +2249,14 @@
       if (b.dataset.rdtipo) {
         const ant = tipo; tipo = b.dataset.rdtipo;
         if (novo) {
-          if (tipo !== 'Salário' && el('desc').value.trim() === 'Salário') el('desc').value = '';
-          if (tipo === 'Salário' && !el('desc').value.trim()) el('desc').value = 'Salário';
+          if (el('desc').value.trim() === (Rendas.DESC_TIPO[ant] || '')) el('desc').value = Rendas.DESC_TIPO[tipo] || '';
           if (el('data').value === dataPadrao(ant)) el('data').value = dataPadrao(tipo);
         }
         status(''); pintar();
       } else if (b.dataset.rdmodo === 'gasto') abrirGasto();
+      else if (b.dataset.rdpadrao) abrirPctRenda(tipo, () => pintar());
     });
+    el('data').addEventListener('change', () => pintar());
     pintar();
     $('#btCancelar', d).onclick = () => d.close();
     if (!novo) $('#btApagar', d).onclick = async () => { if (await Pergunta.confirmar(ehG ? 'Apagar esta entrada?' : 'Apagar esta renda?', r.desc + ' · ' + brl2(+r.valor || 0) + ' em ' + dataBR(r.data) + '.', 'Apagar', 'Voltar', true)) { dadosFrescos(); const j = Sincro.acharRegistro(lst(), r, foto, i); d.close(); if (j < 0) { aviso(MSG_MUDOU); return; } lst().splice(j, 1); mudou(); } };
@@ -2268,6 +2280,45 @@
       d.close(); mudou();
     };
     if (novo) el('valor').focus();
+  }
+  // v1.20 · quanto investir de cada tipo de renda (o padrão de quem não tem % próprio), a partir de um mês
+  const mesFrase = (m) => nomeMes(m).toLowerCase().replace(' ', ' de ');   // no meio da frase: "dezembro de 2026"
+  const pctTxt = (p) => String(Math.round(p * 10000) / 100).replace('.', ',') + '%';
+  function abrirPctRenda(foco, depois) {
+    let d = document.getElementById('dlgPct');   // janela própria: pode abrir por cima do formulário da renda, sem perder o que foi digitado
+    if (!d) { d = document.createElement('dialog'); d.id = 'dlgPct'; document.body.appendChild(d); }
+    const m0 = E.hoje.slice(0, 7), meses = Array.from({ length: 13 }, (_, k) => Motor.somaMes(m0, k)), P0 = Rendas.padroes(E.res, m0);
+    const NOME = { 'Salário': 'Salário', '13º': '13º', 'Extra': 'Extra (férias, bônus, freela)' };
+    d.innerHTML = `<form class="form" id="fmPct" autocomplete="off" novalidate><h3>Quanto investir de cada renda</h3>
+      ${Rendas.NA_RENDA.map((t) => `<label class="pr-l"><span>${esc(NOME[t])}</span><span class="pr-c"><input name="${esc(t)}" inputmode="decimal" value="${esc(pctTxt(P0[t]).replace('%', ''))}" aria-label="% do ${esc(t)} para investir"><i>%</i></span></label>`).join('')}
+      <label>Vale a partir de<select name="desde">${meses.map((m) => `<option value="${m}">${esc(nomeMes(m))}</option>`).join('')}</select></label>
+      <div class="det">Vale para toda renda sem % próprio. Uma renda específica pode ter outro %: é só escrever nela.</div>
+      <div class="ng-status" id="prStatus" role="status"></div>
+      <div class="botoes"><button type="button" class="btn" data-x>Cancelar</button><button class="btn pri">Salvar</button></div></form>`;
+    const f = d.querySelector('form'), el = (n) => f.elements.namedItem(n), st = d.querySelector('#prStatus');
+    // trocar o mês mostra o % que já vale nele, sem mexer no que foi digitado
+    const base = (m) => Rendas.padroes(E.res, m); let ref = P0;
+    el('desde').onchange = () => { const n = base(el('desde').value); Rendas.NA_RENDA.forEach((t) => { if (el(t).value === pctTxt(ref[t]).replace('%', '')) el(t).value = pctTxt(n[t]).replace('%', ''); }); ref = n; };
+    d.querySelector('[data-x]').onclick = () => d.close();
+    f.onsubmit = async (ev) => {
+      ev.preventDefault();
+      const desde = el('desde').value, novos = [];
+      for (const t of Rendas.NA_RENDA) {
+        const v = lerNum(String(el(t).value).replace('%', '')) / 100;
+        if (!(v >= 0 && v <= 1)) { st.textContent = 'Use um número de 0 a 100.'; st.className = 'ng-status ruim'; el(t).focus(); return; }
+        if (Math.abs(v - ref[t]) > 1e-6) novos.push([t, v]);
+      }
+      dadosFrescos();
+      const proprias = novos.reduce((s, [t, v]) => s + Rendas.comPctProprio(E.dados, t, desde, v).length, 0); let junto = false;
+      if (proprias) {
+        const q = await Pergunta.escolher({ titulo: proprias === 1 ? 'Uma renda já tem % próprio' : proprias + ' rendas já têm % próprio', texto: (proprias === 1 ? 'Ela é' : 'Elas são') + ' de ' + mesFrase(desde) + ' em diante. ' + (proprias === 1 ? 'Usa' : 'Usam') + ' o % novo também?', fechar: '',
+          botoes: [{ v: 'nao', t: proprias === 1 ? 'Deixar como está' : 'Deixar como estão' }, { v: 'sim', t: 'Usar o % novo', tipo: 'pri' }] });
+        if (!q) return; junto = q === 'sim'; dadosFrescos();
+      }
+      novos.forEach(([t, v]) => Rendas.definirPct(E.dados, t, desde, v, junto));
+      d.close(); if (novos.length) mudou(); if (depois) depois();
+    };
+    d.showModal(); if (foco && el(foco)) { el(foco).focus(); el(foco).select(); }
   }
   // v0.45 · outras entradas (dados.ganhos): editar a partir do Extrato › Renda; nova = o formulário de renda já em "Outra entrada"
   function abrirGanho(i) { if (i === undefined || i === null) abrirRenda(null, 'Outra entrada'); else abrirRenda(i, '', 'ganhos'); }
@@ -2305,6 +2356,7 @@
       const d = Importador.importarArrayBuffer(new Uint8Array(buf), XLSX);
       d.atualizadoEm = new Date().toISOString();
       if (E.dados && E.dados.quadro) d.quadro = E.dados.quadro;   // o quadro não existe na planilha: importar não apaga
+      if (E.dados && E.dados.rendaPct) d.rendaPct = E.dados.rendaPct;   // v1.20 · nem o % para investir de cada tipo de renda
       Auto.log(d, 'Importado do xlsm: ' + d.gastos.length + ' gastos, ' + d.renda.length + ' rendas');
       if (E.dados && Sincro.temDados(E.dados)) guardarCopia(E.dados, 'antes de importar o xlsm');   // v1.12 · dá para voltar em Configurações › Cópias
       E.dados = d; salvarEEnviar(); aplicarTema(); recalcular();
@@ -2363,6 +2415,7 @@
     if (!Array.isArray(E.dados.assinaturasConfig)) return '<section class="painel"><h2>Assinaturas</h2><p>Nenhuma assinatura cadastrada ainda.</p><div class="botoes"><button class="btn pri" id="btAssNova">+ Nova assinatura</button></div></section>';
     const mes = E.assMes || E.hoje.slice(0, 7), V = Auto.visaoMes(E.dados, mes, E.hoje), sal = E.res ? E.res.renda.ultimoSalarioAte(E.hoje.slice(0, 7)) : 0;
     const inat = Auto.listarAssinaturas(E.dados, E.hoje).filter((x) => !x.ativa && !V.linhas.some((l) => l.idx === x.idx));
+    const tirada = (x) => x.ativa && mes >= E.hoje.slice(0, 7) && Auto.marcaAss(E.dados, x.nome, mes) === 'tirada' && /sem cobrança/.test(x.quando);   // v1.20 · apagada no Extrato: dá para voltar daqui
     const ord = E.assOrd || 'valor', diaDe = (x) => { const m = /dia (\d+)/.exec(x.quando); return m ? +m[1] : 99; };
     const linhas = V.linhas.filter((x) => x.ativa || /dia \d/.test(x.quando)).map((x) => Object.assign({ dia: diaDe(x), vi: Icones.assinatura(x.nome, E.dados.assinaturas[x.idx]) }, x));
     const lista = linhas.slice().sort(ord === 'dia' ? (a, b) => a.dia - b.dia : ord === 'nome' ? (a, b) => a.nome.localeCompare(b.nome) : (a, b) => b.ano - a.ano);
@@ -2373,7 +2426,7 @@
     const porDia = {}; linhas.forEach((x) => { if (x.dia <= 31) (porDia[x.dia] = porDia[x.dia] || []).push(x); });
     // composição do ano por assinatura (as 7 maiores + outras)
     const top = ativas.slice().sort((a, b) => b.ano - a.ano), maiores = top.slice(0, 7), resto = top.slice(7).reduce((a, x) => a + x.ano, 0);
-    // v1.21 · o ano muda pouco: o total, o peso e os dias de cobrança ficam guardados embaixo da lista
+    // v1.22 · o ano muda pouco: o total, o peso e os dias de cobrança ficam guardados embaixo da lista
     const chips = `<div class="as-chips"><span><b>${brl2(V.totalAno)}</b> por ano</span>${pctSal !== null ? `<span><b>${pctSal}%</b> da renda</span><span><b>${diasSal}</b> dias de salário</span>` : ''}<span><b>${V.nAtivas}</b> ativas</span></div>`;
     const peso = Gaveta.html('as_ano', 'Peso no ano', brl(V.totalAno) + (pctSal !== null ? ' · ' + pctSal + '% da renda' : ''), chips + `<div class="as-comp">${maiores.map((x, i) => `<i style="flex:${x.ano};background:${x.vi.cor};animation-delay:${i * 60}ms" data-tip="${esc(x.nome)}: ${brl2(x.ano)}/ano · ${Math.round(x.ano / somaAno * 100)}%"></i>`).join('')}${resto > 0 ? `<i style="flex:${resto};background:var(--naousado, #999);animation-delay:420ms" data-tip="Outras: ${brl2(resto)}/ano"></i>` : ''}</div>
       <div class="as-dias" aria-label="Dias de cobrança">${Array.from({ length: dias }, (_, i) => { const d = i + 1, L = porDia[d] || [], tot = L.reduce((a, x) => a + x.valor, 0); return `<span class="${L.length ? 'tem' : ''}${d <= diaHoje && L.length ? ' feito' : ''}${d === diaHoje ? ' hoje' : ''}"${L.length ? ` data-tip="Dia ${d}: ${esc(L.map((x) => x.nome).join(', '))} · ${brl2(tot)}"` : ''}><em>${d}</em>${L.length ? `<b style="height:${Math.min(100, 28 + L.length * 22)}%;background:${L[0].vi.cor}"></b>` : ''}</span>`; }).join('')}</div>`, { cls: 'as-gv' });
@@ -2385,8 +2438,8 @@
         // v0.79 · o cartão vira: na frente o de sempre; atrás o ano, o peso, o ciclo até a próxima cobrança e o Editar
         const cic = cicloAss(x, mes, dias, diaHoje), perto = cic && cic.falta <= 3;
         return `<div class="as-c${x.ativa ? '' : ' off'}" data-mi="as" role="button" tabindex="0" aria-pressed="false" aria-label="${esc(x.nome)}: toque para virar e ver o ano e a próxima cobrança" style="--cor:${x.vi.cor};animation-delay:${Math.min(i, 12) * 40}ms"><span class="as-ic${perto ? ' pulsa' : ''}"${perto ? ` style="--pulso:${(0.45 + cic.falta * 0.25).toFixed(2)}s"` : ''}>${x.vi.svg}</span><span class="as-nm"><b>${esc(x.nome)}</b><small>${esc(x.frequencia)}${x.dia < 99 ? ' · dia ' + x.dia : ''}</small></span><span class="as-v">${brl2(x.valor)}</span>
-          <span class="as-bar"><i style="width:${x.ativa ? Math.max(3, x.ano / (top[0] ? top[0].ano : 1) * 100) : 0}%"></i></span><span class="as-st ${cobrada ? 'ok' : sem ? 'sem' : ''}">${x.ativa ? (cobrada ? '✓ cobrada' : sem ? 'sem cobrança' : 'a cobrar') : 'desativada'}</span>
-          <span class="as-bk"><b>${esc(x.nome)}</b><span class="as-l"><span>Por ano</span><b>${brl2(x.ano)}</b></span><span class="as-l"><span>Parte das assinaturas</span><b>${Math.round(x.ano / somaAno * 100)}%</b></span><span class="as-l"><span>Em ${esc(mesCurto(mes))}</span><b>${esc(x.quando)}</b></span>${cic ? `<span class="as-cic"><span class="as-trk"><i style="width:${(cic.q * 100).toFixed(1)}%"></i><u style="left:${(cic.q * 100).toFixed(1)}%"></u></span><small class="${cic.falta <= 3 ? 'aviso' : ''}">${cic.falta === 0 ? 'cobra hoje' : 'cobra em ' + cic.falta + (cic.falta > 1 ? ' dias' : ' dia')} · ${cic.data}</small></span>` : ''}<span class="as-bt"><button class="btn peq" data-ass="${x.idx}">Editar</button><small>toque para voltar</small></span></span></div>`; }).join('')}</div>`;
+          <span class="as-bar"><i style="width:${x.ativa ? Math.max(3, x.ano / (top[0] ? top[0].ano : 1) * 100) : 0}%"></i></span><span class="as-st ${cobrada ? 'ok' : sem ? 'sem' : ''}">${x.ativa ? (cobrada ? '✓ cobrada' : sem ? (tirada(x) ? 'você tirou' : 'sem cobrança') : 'a cobrar') : 'desativada'}</span>
+          <span class="as-bk"><b>${esc(x.nome)}</b><span class="as-l"><span>Por ano</span><b>${brl2(x.ano)}</b></span><span class="as-l"><span>Parte das assinaturas</span><b>${Math.round(x.ano / somaAno * 100)}%</b></span><span class="as-l"><span>Em ${esc(mesCurto(mes))}</span><b>${esc(x.quando)}</b></span>${cic ? `<span class="as-cic"><span class="as-trk"><i style="width:${(cic.q * 100).toFixed(1)}%"></i><u style="left:${(cic.q * 100).toFixed(1)}%"></u></span><small class="${cic.falta <= 3 ? 'aviso' : ''}">${cic.falta === 0 ? 'cobra hoje' : 'cobra em ' + cic.falta + (cic.falta > 1 ? ' dias' : ' dia')} · ${cic.data}</small></span>` : ''}<span class="as-bt"><button class="btn peq" data-ass="${x.idx}">Editar</button>${tirada(x) ? `<button class="btn peq" data-assvolta="${x.idx}">Cobrar neste mês</button>` : '<small>toque para voltar</small>'}</span></span></div>`; }).join('')}</div>`;
     h += peso;
     if (inat.length) h += Gaveta.html('as_inat', 'Desativadas', String(inat.length), `<div class="as-grade">${inat.map((x) => `<button class="as-c off" data-ass="${x.idx}"><span class="as-nm"><b>${esc(x.nome)}</b><small>${esc(x.frequencia)} · dia ${x.dia}</small></span><span class="as-v">${brl2(x.valor || 0)}</span></button>`).join('')}</div>`);
     if (E.assConf) {
@@ -2519,7 +2572,7 @@
     const mb = ev.target.closest('#btMenu');
     if (mb) { const ja = document.getElementById('pop'); if (ja && ja.classList.contains('pop-menu')) fecharPop(); else abrirMenu(mb); return; }
     const ma = ev.target.closest('[data-maisabas],[data-maisgraf]');
-    if (ma) {   // v1.21 · "Análises" (Extrato e Futuro) e "Mais" (gráficos do Hoje)
+    if (ma) {   // v1.22 · "Análises" (Extrato e Futuro) e "Mais" (gráficos do Hoje)
       if (document.querySelector('#pop.pop-mais')) { fecharPop(); return; }
       if (ma.dataset.maisabas) { const s = ma.dataset.maisabas, G = ANALISES[s]; abrirMais(ma, ABAS_INT[s].filter((x) => G[x[0]]).map(([t, nome, ic]) => ['data-ir', t, ic, nome, G[t]]), E.aba); }
       else abrirMais(ma, GRAF.filter((x) => GRAF_MAIS[x[0]]).map(([k, t]) => ['data-dir', k, GRAF_MAIS[k][0], t, GRAF_MAIS[k][1]]), E.dir);
@@ -2541,7 +2594,7 @@
     fecharPop();
     const tt = ev.target.closest('[data-tmes],[data-tcard]');
     if (tt) { E.tendSel = tt.dataset.tmes || tt.dataset.tcard; render(); return; }
-    const t = ev.target.closest('[data-voltar],[data-exmais],[data-pj],[data-cx],[data-assmes],[data-assord],[data-ass],[data-plan],[data-ctdif],[data-selp],[data-pcel],[data-pacao],[data-ct],[data-ctmes],[data-ctcfg],[data-ctaba],[data-ctop],[data-pg],[data-dir],[data-an],[data-es],[data-pa],[data-atualizarapp],[data-pmf],[data-temaacao],[data-co],[data-cot],[data-pv],[data-ini],[data-ac],[data-sa],[data-lb],[data-ds],[data-ap],[data-pl],[data-cv],[data-irmes],[data-ano],[data-ir],[data-vir],[data-mes],[data-lista],[data-perx],[data-rper],[data-rsal],[data-rout],[data-filtro],[data-exfil],[data-exlimpa],[data-fprec],[data-gasto],[data-renda],[data-ganho],[data-ajuste],[data-pago],[data-acao],#fecharAviso,#ctMsg,button');
+    const t = ev.target.closest('[data-voltar],[data-assvolta],[data-pctrenda],[data-exmais],[data-pj],[data-cx],[data-assmes],[data-assord],[data-ass],[data-plan],[data-ctdif],[data-selp],[data-pcel],[data-pacao],[data-ct],[data-ctmes],[data-ctcfg],[data-ctaba],[data-ctop],[data-pg],[data-dir],[data-an],[data-es],[data-pa],[data-atualizarapp],[data-pmf],[data-temaacao],[data-co],[data-cot],[data-pv],[data-ini],[data-ac],[data-sa],[data-lb],[data-ds],[data-ap],[data-pl],[data-cv],[data-irmes],[data-ano],[data-ir],[data-vir],[data-mes],[data-lista],[data-perx],[data-rper],[data-rsal],[data-rout],[data-filtro],[data-exfil],[data-exlimpa],[data-fprec],[data-gasto],[data-renda],[data-ganho],[data-ajuste],[data-pago],[data-acao],#fecharAviso,#ctMsg,button');
     if (!t) return;
     if (t.id === 'fecharAviso') { avisoTxt = ''; render(); return; }
     if (t.id === 'ctMsg') { E.ct.msg = ''; render(); return; }
@@ -2553,6 +2606,8 @@
     if (t.dataset.cx) { if (TelaCaixinhas.acao(ctxVirada(), t.dataset.cx, t)) return; }
     if (t.dataset.vir) { ev.preventDefault(); TelaVirada.acao(ctxVirada(), t.dataset.vir); return; }
     if (t.dataset.assord) { E.assOrd = t.dataset.assord; render(); return; }
+    if (t.dataset.assvolta !== undefined) { const a = E.dados.assinaturas[+t.dataset.assvolta]; if (a) { Auto.marcarAss(E.dados, a.nome, E.assMes || E.hoje.slice(0, 7), ''); mudou(); } return; }
+    if (t.dataset.pctrenda !== undefined) { abrirPctRenda(); return; }
     if (t.dataset.assmes !== undefined) { const n = +t.dataset.assmes; E.assMes = n === 0 ? '' : Motor.somaMes(E.assMes || E.hoje.slice(0, 7), n); render(); return; }
     if (t.dataset.ass !== undefined) { abrirAssinatura(+t.dataset.ass); return; }
     if (t.dataset.atualizarapp) { ev.preventDefault(); atualizarApp(); return; }
@@ -2797,6 +2852,7 @@
   Gaveta.iniciar((k) => { if (k === 'hj_rastro' && !ehCel() && E.aba === 'painel') seguro(desenharRitmo, null); });
   Bloqueio.iniciar({ render, esc, nuvem: () => ({ login: !!E.usuario, pendente: !!E.pendente }), sair: async () => { if (E.supa) await E.supa.auth.signOut(); } });
   { const a = (location.hash.match(/^#\/(\w+)/) || [])[1]; if (a && (TITULOS[a] || a === 'painel' || ANTIGAS[a])) E.aba = ANTIGAS[a] || a; }
+  Uso.iniciar({ E, ehCel, mudou, dlg: document.getElementById('dlg') });   // v1.19 · telas e botões usados (src/uso.js)
   aplicarTema();
   recalcular();
   render();

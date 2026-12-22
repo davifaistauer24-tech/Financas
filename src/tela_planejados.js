@@ -47,7 +47,7 @@
         <div class="ex-vis" role="group" aria-label="Valores"><button class="${st.real ? '' : 'ativo'}" data-pa="ver:plan">Programado</button><button class="${st.real ? 'ativo' : ''}" data-pa="ver:real" data-tip="O que foi gasto de verdade em cada mês (aba Gastos, pela palavra do item)">Realizado</button></div></div></div>
       <div class="filtros pj-fil">${FILTROS.map(([k, t]) => `<button class="${st.filtro === k ? 'ativo' : ''}" data-pa="filtro:${k}">${t} <em>${cont(k)}</em></button>`).join('')}</div>`;
     if (st.msg) h += `<div class="pq-msg">${esc(st.msg)}</div>`;
-    // v1.21 · criar um item é o que mais se faz aqui: os botões ficam em cima da grade, e não no fim dela
+    // v1.22 · criar um item é o que mais se faz aqui: os botões ficam em cima da grade, e não no fim dela
     h += `<div class="pj-acoes"><button class="btn pri" data-pa="novo">+ Novo item</button><button class="btn${st.modo === 'sug' ? ' sel' : ''}" data-pa="sug">Sugestões${nSug ? ` <em>${nSug}</em>` : ''}</button></div>`;
     if (st.modo === 'sug') h += painel(C, lin);
     const prox = meses.findIndex((x) => x >= mesHoje);

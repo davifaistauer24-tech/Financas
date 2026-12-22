@@ -122,8 +122,8 @@
       ${c('Meta da reserva (meses)', campo('mesesMeta', String(P.mesesMeta).replace('.', ','), '6'))}
       ${c('Outras reservas (R$)', campo('extra', R.extra ? num2(R.extra) : '', '0'))}
       ${c('Caixinha rende (% do CDI)', campo('pctCdi', num2(CD.pct), '100'))}
-      ${S.temCarteira ? c('Valor da carteira hoje (R$)', campo('carteiraHoje', num2(CA.atual), '0')) + c('Data-base da carteira', campo('baseData', CA.baseData || '', '', 'date')) + c('Valor na data-base (R$)', campo('baseValor', CA.baseValor ? num2(CA.baseValor) : '', '0')) : ''}
-    </div><small class="sh-ch">Meta: CLT 6 meses, autônomo 12. Data-base só se havia carteira antes do histórico.</small></section>`;
+      ${S.temCarteira ? c('Valor da carteira hoje (R$)', S_().carteiraSomada(D) ? `<b class="sh-soma">${C.brl(CA.atual)}</b>` : campo('carteiraHoje', num2(CA.atual), '0')) + c('Data-base da carteira', campo('baseData', CA.baseData || '', '', 'date')) + c('Valor na data-base (R$)', campo('baseValor', CA.baseValor ? num2(CA.baseValor) : '', '0')) : ''}
+    </div><small class="sh-ch">Meta: CLT 6 meses, autônomo 12. Data-base só se havia carteira antes do histórico.${S.temCarteira && S_().carteiraSomada(D) ? ' O valor da carteira é a soma dos ativos e muda na Carteira.' : ''}</small></section>`;
   }
 
   function tela(C) {

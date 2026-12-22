@@ -58,7 +58,7 @@
     for (let m = 0; m < N; m++) {
       const p = renda.planoInvestimentoMes(ch[m]);
       if (p) invPlano[m] = p.plano + invRes[m];
-      else { let pc = renda.pctSalarioVigente(ch[m]).pct; if (pc < 0.25) pc = 0.25; invPlano[m] = pc * sal[m] + invRes[m]; }
+      else invPlano[m] = renda.pctPlano(ch[m]) * sal[m] + invRes[m];
       if (invAp[m] > 0) { invLanc[m] = true; invLancV[m] = invAp[m] + invRes[m]; }
       inv[m] = invPlano[m];
       if (invLanc[m] && invLancV[m] > inv[m]) inv[m] = invLancV[m];

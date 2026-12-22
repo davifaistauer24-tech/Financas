@@ -32,6 +32,12 @@
     return { ok: true, classes, total: totClasses, totalAtivos, nAtivos: ativos.length, metaTotal, temTabela, compras, em: C.em || '', manual: !!C.manual };
   }
 
+  // v1.20 · o valor da carteira em todas as telas é a soma dos ativos. O campo solto (carteira.valor) só vale sem ativo nenhum com
+  // valor: um número digitado na Saúde ficava diferente da Carteira e do Patrimônio
+  function valorTotal(dados) {
+    const C = (dados && dados.carteira) || {}, s = (C.ativos || []).reduce((t, a) => t + (+a.valor || 0), 0);
+    return s > 0 ? r2(s) : (+C.valor || 0);
+  }
   function somarTotal(C) { C.valor = C.ativos.reduce((s, a) => s + (+a.valor || 0), 0); }
 
   // Valor de um ativo digitado pelo Davi (o app não tem cotação)
@@ -184,7 +190,7 @@
     return '';
   }
 
-  const api = { registrarVenda, movimentos, desfazerMovimento, editarMovimento, calcular, definirValor, registrarCompra, novoAtivo, definirQtd, removerAtivo, trocarClasse, definirMeta, removerClasse };
+  const api = { valorTotal, registrarVenda, movimentos, desfazerMovimento, editarMovimento, calcular, definirValor, registrarCompra, novoAtivo, definirQtd, removerAtivo, trocarClasse, definirMeta, removerClasse };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.Carteira = api;
 })(typeof window !== 'undefined' ? window : globalThis);

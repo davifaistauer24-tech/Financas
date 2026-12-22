@@ -287,7 +287,7 @@
       const p = renda.planoInvestimentoMes(chaves[m]);
       let planoInv;
       if (p) planoInv = p.plano + invRes[m];
-      else { let pc = renda.pctSalarioVigente(chaves[m]).pct; if (pc < 0.25) pc = 0.25; planoInv = pc * rendaM[m] + invRes[m]; }
+      else planoInv = renda.pctPlano(chaves[m]) * rendaM[m] + invRes[m];
       if (invAp[m] > 0 && invAp[m] + invRes[m] >= planoInv) inv[m] = invAp[m] + invRes[m]; else { inv[m] = planoInv; invProj[m] = true; }
     }
     // caixinhas: lançadas + previstas pelo plano futuro

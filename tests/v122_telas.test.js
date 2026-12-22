@@ -1,4 +1,4 @@
-// v1.21 · telas mais simples: o que foi guardado continua no app e a poucos toques (dados inventados)
+// v1.22 · telas mais simples: o que foi guardado continua no app e a poucos toques (dados inventados)
 const test = require('node:test'), assert = require('node:assert');
 const fs = require('fs'), path = require('path');
 const raiz = path.join(__dirname, '..'), src = (f) => fs.readFileSync(path.join(raiz, 'src', f), 'utf8');
@@ -8,7 +8,7 @@ const literal = (nome, fim) => { const i = app.indexOf('const ' + nome + ' = ');
 
 test('gaveta: fechada por padrão, com nome, resumo e o conteúdo dentro', () => {
   const h = Gaveta.html('t_a', 'Ajustes', 'dia 7', '<p>corpo</p>');
-  assert.match(h, /^<details class="gv painel" data-gv="t_a"><summary>/);
+  assert.match(h, /^<details class="gv painel" data-gv="t_a"><summary data-abre="t_a">/);
   assert.match(h, /gv-t">Ajustes</); assert.match(h, /gv-r">dia 7</); assert.match(h, /<div class="gv-c"><p>corpo<\/p><\/div><\/details>$/);
   assert.match(Gaveta.html('t_b', 'X', '', ''), /^(?!.*gv-r)/);
   assert.match(Gaveta.html('t_c', 'X', '', '', { dentro: true, cls: 'z' }), /class="gv gv-in z"/);
@@ -57,4 +57,11 @@ test('Hoje: o que decide o mês fica fora de gaveta', () => {
   // do Hoje, só o histórico da previsão, a rigidez/dias à frente e os grupos pequenos são guardados
   const hoje = [...(app + src('explorar.js')).matchAll(/\.html\('(hj_[a-z]+)'/g)].map((m) => m[1]).sort();
   assert.deepEqual(hoje, ['hj_grupos', 'hj_orc', 'hj_rastro']);
+});
+
+test('uso do app: abrir uma gaveta fica anotado com o nome dela, sem dado nenhum', () => {
+  const Uso = require('../src/uso.js');
+  assert.equal(Uso.nomeAcao([['abre', 'cf_dados']], '', ''), 'abre:cf_dados');
+  assert.match(Gaveta.html('ct_vendo', 'X', '', ''), /<summary data-abre="ct_vendo">/);
+  assert.equal(Uso.nomeAcao([['gv', 'ct_vendo']], '', ''), '');
 });

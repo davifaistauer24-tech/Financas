@@ -50,7 +50,7 @@
       <div class="lb-ms"><div class="sh-m" data-tip="${esc(CA.det || '')}"><small>Retorno (TIR)</small><b class="${CA.alerta ? 'ruim' : ''}">${esc(CA.txt || '—')}</b></div><div class="sh-m"><small>Maior desvio</small><b class="${maior && Math.abs(maior.dif) > 0.03 ? 'ruim' : ''}">${maior ? (maior.dif >= 0 ? '+' : '−') + p1(Math.abs(maior.dif)) + ' ' + esc(maior.classe) : '—'}</b></div></div></div></section>`;
     // v0.97 · divisórias: arraste para desenhar a meta (encaixa de 0,5 em 0,5%) ou digite qualquer valor; a lista diz quanto comprar ou vender
     const dvc = cls.filter((c) => c.meta > 0 || c.atual > 0);
-    let metaH = '';   // v1.21 · a meta muda pouco: guardada embaixo do "Quanto falta", com os % à direita
+    let metaH = '';   // v1.22 · a meta muda pouco: guardada embaixo do "Quanto falta", com os % à direita
     if (dvc.length >= 2) {
       const dv = { tot: K.totalAtivos, cl: dvc.map((c) => ({ c: c.classe, m: c.meta, a: c.pct, cor: c.cor })) };
       metaH = Gv().html('ca_meta', 'Meta de alocação', dvc.map((c) => Math.round(c.meta * 100)).join(' · ') + '%', `<div class="cr-dv" data-mi="dv" data-dv="${esc(JSON.stringify(dv))}"><span class="sh-chip">arraste ou digite</span><div class="dv-b"></div><div class="dv-l"></div></div>`);
