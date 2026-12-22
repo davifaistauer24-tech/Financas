@@ -1512,7 +1512,7 @@
         const doMes = L.itens.slice(k).filter((y) => y.data.slice(0, 7) === m);
         const abertos = doMes.filter((y) => !Cartoes.quitada(y)), tot = abertos.reduce((s, y) => s + Cartoes.aberto(y), 0);
         let t = nomeMes(m);
-        if (m > mh) t += op.futuras ? '' : ' · adiantado'; else if (abertos.length) t += ' · falta pagar ' + brl2(tot) + ' (' + abertos.length + ')';
+        if (m > mh) t += op.futuras ? '' : ' · adiantado'; else if (abertos.length) t += ' · falta pagar ' + brl2(tot) + '\u00a0(' + abertos.length + ')';   // v1.12d · o "(13)" não fica sozinho na linha
         // item 32 · a fatura do mês inteira num toque (marca todas as em aberto; tocar de novo desmarca)
         const am = m <= mh ? Cartoes.abertosDoMes(L.itens, m, E.ct.sel) : null;
         const bt = am && am.n ? `<button class="btn peq ct-todas${am.todas ? ' on' : ''}" data-ctmes="${m}">${am.todas ? (am.n === 1 ? 'Desmarcar 1' : 'Desmarcar as ' + am.n) : (am.n === 1 ? 'Marcar 1' : 'Marcar as ' + am.n) + ' (' + brl2(am.total) + ')'}</button>` : '';
