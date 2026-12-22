@@ -3121,6 +3121,7 @@ header.topo { margin-inline: -16px; padding-inline: 16px; }
 .rd-pct { display: grid; gap: 4px; } .rd-pp { font-size: 13px; color: var(--sub); } .rd-pp .lk { font: inherit; font-weight: 700; color: var(--acento); background: none; border: 0; padding: 8px 4px; margin: -8px 0; cursor: pointer; }
 .form label.pr-l { grid-template-columns: minmax(0, 1fr) 112px; align-items: center; gap: 12px; font-size: 15px; color: var(--txt); }
 .pr-c { position: relative; display: block; } .pr-c input { width: 100%; text-align: right; padding-right: 32px; font-variant-numeric: tabular-nums; } .pr-c i { position: absolute; right: 12px; top: 50%; transform: translateY(-50%); font-style: normal; color: var(--sub); pointer-events: none; }
+.sh-soma { display: flex; align-items: center; justify-content: flex-end; min-height: 40px; padding: 0 10px; font-size: 15px; color: var(--txt); font-variant-numeric: tabular-nums; }
 </style>
 </head>
 <body>
@@ -3129,7 +3130,7 @@ header.topo { margin-inline: -16px; padding-inline: 16px; }
 <dialog id="dlg"></dialog>
 <script>
 window.addEventListener('DOMContentLoaded', function () {
-window.VERSAO_APP = 'v1.19 · 22/12 20:03';
+window.VERSAO_APP = 'v1.19 · 22/12 20:04';
 // Ferramentas comuns dos gráficos do app: curva suave, linha vertical que segue o mouse/dedo com os valores,
 // dica flutuante (data-tip) e animações de entrada. Sem dependência do resto do app.
 (function (root) {
@@ -13736,8 +13737,8 @@ function mexe(el, n) { if (calmo() || !el || !el.animate) return; el.animate(MEX
       ${c('Meta da reserva (meses)', campo('mesesMeta', String(P.mesesMeta).replace('.', ','), '6'))}
       ${c('Outras reservas (R$)', campo('extra', R.extra ? num2(R.extra) : '', '0'))}
       ${c('Caixinha rende (% do CDI)', campo('pctCdi', num2(CD.pct), '100'))}
-      ${S.temCarteira ? c('Valor da carteira hoje (R$)', S_().carteiraSomada(D) ? `<input value="${num2(CA.atual)}" readonly aria-describedby="shCart"><small class="sh-ch" id="shCart">Soma dos ativos. Muda na Carteira.</small>` : campo('carteiraHoje', num2(CA.atual), '0')) + c('Data-base da carteira', campo('baseData', CA.baseData || '', '', 'date')) + c('Valor na data-base (R$)', campo('baseValor', CA.baseValor ? num2(CA.baseValor) : '', '0')) : ''}
-    </div><small class="sh-ch">Meta: CLT 6 meses, autônomo 12. Data-base só se havia carteira antes do histórico.</small></section>`;
+      ${S.temCarteira ? c('Valor da carteira hoje (R$)', S_().carteiraSomada(D) ? `<b class="sh-soma">${C.brl(CA.atual)}</b>` : campo('carteiraHoje', num2(CA.atual), '0')) + c('Data-base da carteira', campo('baseData', CA.baseData || '', '', 'date')) + c('Valor na data-base (R$)', campo('baseValor', CA.baseValor ? num2(CA.baseValor) : '', '0')) : ''}
+    </div><small class="sh-ch">Meta: CLT 6 meses, autônomo 12. Data-base só se havia carteira antes do histórico.${S.temCarteira && S_().carteiraSomada(D) ? ' O valor da carteira é a soma dos ativos e muda na Carteira.' : ''}</small></section>`;
   }
 
   function tela(C) {
@@ -22438,7 +22439,7 @@ function mexe(el, n) { if (calmo() || !el || !el.animate) return; el.animate(MEX
       if (!n) l.querySelector('input').value = '';
     });
     $('#btCancelar', d).onclick = () => d.close();
-    $('#btApagar', d).onclick = async () => { const au = Auto.automatica(E.dados, g, E.hoje); if (await Pergunta.confirmar('Apagar "' + g.desc + '"?', brl2(+g.valor || 0) + ' em ' + dataBR(g.data) + '.' + (au ? ' Sai só ' + (au.tipo === 'ass' ? 'a cobrança' : 'o gasto programado') + ' de ' + nomeMes(au.mes) + '.' : ''), 'Apagar', 'Voltar', true)) { dadosFrescos(); const j = Sincro.acharRegistro(E.dados.gastos, g, foto, i); d.close(); if (j < 0) { aviso(MSG_MUDOU); return; } apagarGasto(j); } };
+    $('#btApagar', d).onclick = async () => { const au = Auto.automatica(E.dados, g, E.hoje); if (await Pergunta.confirmar('Apagar "' + g.desc + '"?', brl2(+g.valor || 0) + ' em ' + dataBR(g.data) + '.' + (au ? ' Sai só ' + (au.tipo === 'ass' ? 'a cobrança' : 'o gasto programado') + ' de ' + mesFrase(au.mes) + '.' : ''), 'Apagar', 'Voltar', true)) { dadosFrescos(); const j = Sincro.acharRegistro(E.dados.gastos, g, foto, i); d.close(); if (j < 0) { aviso(MSG_MUDOU); return; } apagarGasto(j); } };
     $('#fmGasto', d).onsubmit = (ev) => {
       ev.preventDefault();
       const f = new FormData(ev.target);
@@ -22552,6 +22553,7 @@ function mexe(el, n) { if (calmo() || !el || !el.animate) return; el.animate(MEX
     if (novo) el('valor').focus();
   }
   // v1.19 · quanto investir de cada tipo de renda (o padrão de quem não tem % próprio), a partir de um mês
+  const mesFrase = (m) => nomeMes(m).toLowerCase().replace(' ', ' de ');   // no meio da frase: "dezembro de 2026"
   const pctTxt = (p) => String(Math.round(p * 10000) / 100).replace('.', ',') + '%';
   function abrirPctRenda(foco, depois) {
     let d = document.getElementById('dlgPct');   // janela própria: pode abrir por cima do formulário da renda, sem perder o que foi digitado
@@ -22580,7 +22582,7 @@ function mexe(el, n) { if (calmo() || !el || !el.animate) return; el.animate(MEX
       dadosFrescos();
       const proprias = novos.reduce((s, [t, v]) => s + Rendas.comPctProprio(E.dados, t, desde, v).length, 0); let junto = false;
       if (proprias) {
-        const q = await Pergunta.escolher({ titulo: proprias === 1 ? 'Uma renda já tem % próprio' : proprias + ' rendas já têm % próprio', texto: (proprias === 1 ? 'Ela é' : 'Elas são') + ' de ' + nomeMes(desde) + ' em diante. ' + (proprias === 1 ? 'Usa' : 'Usam') + ' o % novo também?', fechar: '',
+        const q = await Pergunta.escolher({ titulo: proprias === 1 ? 'Uma renda já tem % próprio' : proprias + ' rendas já têm % próprio', texto: (proprias === 1 ? 'Ela é' : 'Elas são') + ' de ' + mesFrase(desde) + ' em diante. ' + (proprias === 1 ? 'Usa' : 'Usam') + ' o % novo também?', fechar: '',
           botoes: [{ v: 'nao', t: proprias === 1 ? 'Deixar como está' : 'Deixar como estão' }, { v: 'sim', t: 'Usar o % novo', tipo: 'pri' }] });
         if (!q) return; junto = q === 'sim'; dadosFrescos();
       }
@@ -22707,7 +22709,7 @@ function mexe(el, n) { if (calmo() || !el || !el.animate) return; el.animate(MEX
         const cic = cicloAss(x, mes, dias, diaHoje), perto = cic && cic.falta <= 3;
         return `<div class="as-c${x.ativa ? '' : ' off'}" data-mi="as" role="button" tabindex="0" aria-pressed="false" aria-label="${esc(x.nome)}: toque para virar e ver o ano e a próxima cobrança" style="--cor:${x.vi.cor};animation-delay:${Math.min(i, 12) * 40}ms"><span class="as-ic${perto ? ' pulsa' : ''}"${perto ? ` style="--pulso:${(0.45 + cic.falta * 0.25).toFixed(2)}s"` : ''}>${x.vi.svg}</span><span class="as-nm"><b>${esc(x.nome)}</b><small>${esc(x.frequencia)}${x.dia < 99 ? ' · dia ' + x.dia : ''}</small></span><span class="as-v">${brl2(x.valor)}</span>
           <span class="as-bar"><i style="width:${x.ativa ? Math.max(3, x.ano / (top[0] ? top[0].ano : 1) * 100) : 0}%"></i></span><span class="as-st ${cobrada ? 'ok' : sem ? 'sem' : ''}">${x.ativa ? (cobrada ? '✓ cobrada' : sem ? (tirada(x) ? 'você tirou' : 'sem cobrança') : 'a cobrar') : 'desativada'}</span>
-          <span class="as-bk"><b>${esc(x.nome)}</b><span class="as-l"><span>Por ano</span><b>${brl2(x.ano)}</b></span><span class="as-l"><span>Parte das assinaturas</span><b>${Math.round(x.ano / somaAno * 100)}%</b></span><span class="as-l"><span>Em ${esc(mesCurto(mes))}</span><b>${esc(x.quando)}</b></span>${cic ? `<span class="as-cic"><span class="as-trk"><i style="width:${(cic.q * 100).toFixed(1)}%"></i><u style="left:${(cic.q * 100).toFixed(1)}%"></u></span><small class="${cic.falta <= 3 ? 'aviso' : ''}">${cic.falta === 0 ? 'cobra hoje' : 'cobra em ' + cic.falta + (cic.falta > 1 ? ' dias' : ' dia')} · ${cic.data}</small></span>` : ''}<span class="as-bt"><button class="btn peq" data-ass="${x.idx}">Editar</button>${tirada(x) ? `<button class="btn peq" data-assvolta="${x.idx}">Cobrar neste mês</button>` : ''}<small>toque para voltar</small></span></span></div>`; }).join('')}</div>`;
+          <span class="as-bk"><b>${esc(x.nome)}</b><span class="as-l"><span>Por ano</span><b>${brl2(x.ano)}</b></span><span class="as-l"><span>Parte das assinaturas</span><b>${Math.round(x.ano / somaAno * 100)}%</b></span><span class="as-l"><span>Em ${esc(mesCurto(mes))}</span><b>${esc(x.quando)}</b></span>${cic ? `<span class="as-cic"><span class="as-trk"><i style="width:${(cic.q * 100).toFixed(1)}%"></i><u style="left:${(cic.q * 100).toFixed(1)}%"></u></span><small class="${cic.falta <= 3 ? 'aviso' : ''}">${cic.falta === 0 ? 'cobra hoje' : 'cobra em ' + cic.falta + (cic.falta > 1 ? ' dias' : ' dia')} · ${cic.data}</small></span>` : ''}<span class="as-bt"><button class="btn peq" data-ass="${x.idx}">Editar</button>${tirada(x) ? `<button class="btn peq" data-assvolta="${x.idx}">Cobrar neste mês</button>` : '<small>toque para voltar</small>'}</span></span></div>`; }).join('')}</div>`;
     if (inat.length) h += `<details class="as-inat"><summary>${inat.length} desativada${inat.length > 1 ? 's' : ''}</summary><div class="as-grade">${inat.map((x) => `<button class="as-c off" data-ass="${x.idx}"><span class="as-nm"><b>${esc(x.nome)}</b><small>${esc(x.frequencia)} · dia ${x.dia}</small></span><span class="as-v">${brl2(x.valor || 0)}</span></button>`).join('')}</div></details>`;
     if (E.assConf) {
       const c = E.assConf, bl = (t, l) => (l.length ? `<b>${t}</b><br>${l.map((x) => '• ' + esc(x)).join('<br>')}<br>` : '');
