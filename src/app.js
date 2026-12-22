@@ -57,8 +57,16 @@
     const dec = Sincro.decidirGravarAba(antes, ultimoLS, E.dados);
     if (dec !== 'gravar') { usarDadosDeOutraAba(antes, dec === 'conflito' && !auto); return false; }
     backupDiario(antes);                                       // guarda como estava ANTES da 1ª mudança do dia
-    try { const s = JSON.stringify(E.dados); localStorage.setItem(CHAVE_LOCAL, s); ultimoLS = s; } catch (e) { aviso('Não deu para salvar neste navegador: ' + e.message); }
-    return true;
+    // v1.12 · os dados vêm antes das cópias: sem espaço, apaga as cópias mais antigas e tenta de novo. Se ainda não couber,
+    // devolve false (não envia nem marca a base), para a versão velha deste navegador não subir depois por cima da nuvem.
+    const s = JSON.stringify(E.dados);
+    for (;;) {
+      try { localStorage.setItem(CHAVE_LOCAL, s); ultimoLS = s; return true; } catch (e) {
+        const L = backupsLista();
+        if (L.length) { L.pop(); try { if (L.length) localStorage.setItem(CHAVE_BKP, JSON.stringify(L)); else localStorage.removeItem(CHAVE_BKP); continue; } catch (e2) { /* segue para o aviso */ } }
+        aviso('Não deu para salvar neste navegador (sem espaço): ' + e.message + '. A mudança está só na tela; exporte um backup em Configurações.'); return false;
+      }
+    }
   }
   // Backup automático (ModuloSeguranca): 1 cópia por dia neste navegador, guarda as 5 mais recentes.
   // Desde a v0.69 também guarda cópias de segurança (até 3) antes de trocar uma versão dos dados por outra (nuvem, outra aba).
@@ -555,7 +563,8 @@
     const R = E.res, D = E.dados, mh = E.hoje.slice(0, 7);
     const plano = () => seguro(() => { const o = R.orcamento(mh); return o.congelado ? { v: pct(o.total / o.totalPlano), s: 'gasto ' + brl(o.total) + ' de ' + brl(o.totalPlano) } : { v: '', s: 'sem orçamento congelado neste mês' }; }, { v: '', s: '' });
     const cx = () => seguro(() => { const S = Caixinhas.carregar(D, R.renda, E.hoje); return { v: brl(S.hojeDe(null)), s: S.itens.length + ' caixinhas · saldo de hoje' }; }, { v: '', s: 'saldo, metas e depósitos' });
-    const ass = () => seguro(() => { const V = Auto.visaoMes(D, mh, E.hoje); return { v: brl(V.total), s: V.nAtivas + ' ativas · cobranças do mês' }; }, { v: '', s: '' });
+    // v1.12 · sem cadastro de assinaturas, o total do mês não vem com "0 ativas" ao lado: conta as cobranças
+    const ass = () => seguro(() => { const V = Auto.visaoMes(D, mh, E.hoje); return { v: brl(V.total), s: V.nAtivas ? V.nAtivas + (V.nAtivas === 1 ? ' ativa' : ' ativas') + ' · cobranças do mês' : V.qtd ? V.qtd + (V.qtd === 1 ? ' cobrança' : ' cobranças') + ' no mês' : 'cobranças do mês' }; }, { v: '', s: '' });
     // v0.95 · as linhas compactas do Hoje: o número que importa à direita e um status (✓ ou ponto) no lugar da frase
     const assHj = () => seguro(() => { const V = Auto.visaoMes(D, mh, E.hoje), p = Auto.proximaCobranca(D, E.hoje); return { v: brl(V.total), s: p ? 'próxima ' + dm(p.data) + ' · ' + p.nome : V.nAtivas ? V.nAtivas + (V.nAtivas === 1 ? ' ativa' : ' ativas') : 'cobranças do mês' }; }, { v: '', s: '' });
     const planoHj = () => seguro(() => { const o = R.orcamento(mh); return o.congelado ? { v: pct(o.total / o.totalPlano), s: brl(o.total) + ' de ' + brl(o.totalPlano), est: o.total > o.totalPlano + 0.5 ? 'aviso' : '' } : { v: '', s: 'sem orçamento congelado', est: 'aviso' }; }, { v: '', s: '' });
@@ -2126,6 +2135,7 @@
       d.atualizadoEm = new Date().toISOString();
       if (E.dados && E.dados.quadro) d.quadro = E.dados.quadro;   // o quadro não existe na planilha: importar não apaga
       Auto.log(d, 'Importado do xlsm: ' + d.gastos.length + ' gastos, ' + d.renda.length + ' rendas');
+      if (E.dados && Sincro.temDados(E.dados)) guardarCopia(E.dados, 'antes de importar o xlsm');   // v1.12 · dá para voltar em Configurações › Cópias
       E.dados = d; salvarEEnviar(); aplicarTema(); recalcular();
       avisoTxt = 'Importado: ' + d.gastos.length + ' gastos, ' + d.renda.length + ' rendas.' + (d.avisos.length ? ' ' + d.avisos.join(' ') : '');
       E.aba = 'painel'; E.mes = E.hoje.slice(0, 7); render(); rolarTopo();

@@ -9,7 +9,10 @@
   const AUTO = new Set(['atualizadoEm', 'faseProj', 'log', 'modeloRitmo', 'mesesForaModelo', 'planoCongelado', 'planoDias', 'fechamentos',
     'fechamentosPlanilha', 'fotosLiberdade', 'ipca', 'cdi', 'provSemResposta', 'cxCampo']);
   // campos automáticos dentro de registros (cotação, preço, data da cotação)
-  const AUTO_CAMPO = new Set(['cotEm', 'preco', 'cot', 'em', 'cambio', 'correlacao', 'snap']);
+  const AUTO_CAMPO = new Set(['cotEm', 'preco', 'cot', 'em', 'cambio', 'correlacao', 'snap', 'risco']);
+  // v1.12 · dentro de um campo automático (carteira.correlacao.*, classes[i].risco…) nada é conflito, em qualquer nível:
+  // junta normalmente e descarta os "conflitos" (antes a correlação recalculada nos dois aparelhos travava a junção)
+  const ehAuto = (caminho) => AUTO.has(caminho[0]) || caminho.some((k) => typeof k === 'string' && AUTO_CAMPO.has(k));
   const ehObj = (x) => x !== null && typeof x === 'object' && !Array.isArray(x);
   // JSON com chaves em ordem: o mesmo conteúdo dá o mesmo texto, seja qual for a ordem em que os campos foram criados
   function chave(x) {
@@ -118,6 +121,7 @@
 
   // junta um valor qualquer; conflito vai para a lista (e fica o da nuvem, para o app decidir)
   function juntarValor(b, l, r, caminho, conflitos) {
+    if (!conflitos.auto && caminho.length && ehAuto(caminho)) { const lixo = []; lixo.auto = true; return juntarValor(b, l, r, caminho, lixo); }
     if (igual(l, r)) return l;
     if (igual(b, l)) return r;
     if (igual(b, r)) return l;
@@ -137,11 +141,23 @@
     return r;
   }
 
+  // v1.12 · os IDs de compra no cartão (C000123) e de pagamento (P00012) nascem como "maior + 1" em cada aparelho: se os dois
+  // criaram um entre uma sincronização e outra, saem iguais e o pagamento de um cobre a compra do outro. Junção assim não é
+  // automática: vira conflito e o app pergunta qual versão fica (a outra vai para as cópias de segurança).
+  function idsRepetidos(d) {
+    const out = [], rep = (lista, campo, nome) => { const visto = new Map(); (lista || []).forEach((x) => { const k = x && String(x[campo] || '').trim(); if (!k) return; const c = chave(x); if (visto.has(k) && visto.get(k) !== c) out.push(nome + ' ' + k + ' repetido'); else visto.set(k, c); }); };
+    if (!ehObj(d)) return out;
+    rep((d.gastos || []).filter((g) => g && /^C\d+$/.test(String(g.idCartao || '').trim())), 'idCartao', 'gastos.idCartao');
+    rep(d.cartoes && d.cartoes.pagamentos, 'cod', 'cartoes.pagamentos');
+    return [...new Set(out)];
+  }
   // base, local, remoto = dados inteiros. Devolve { ok, dados, conflitos }. ok = nada em conflito (pode usar sem perguntar).
   function juntar(base, local, remoto) {
     if (!ehObj(base) || !ehObj(local) || !ehObj(remoto)) return { ok: false, dados: null, conflitos: ['sem base'] };
     const conflitos = [];
     const dados = juntarValor(base, local, remoto, [], conflitos);
+    const jaTinha = new Set(idsRepetidos(local).concat(idsRepetidos(remoto)));   // repetido de antes (de um lado só) não trava
+    idsRepetidos(dados).filter((c) => !jaTinha.has(c)).forEach((c) => conflitos.push(c));
     return { ok: conflitos.length === 0, dados, conflitos };
   }
   const api = { juntar, juntarLista, juntarValor, chave, igual, trechos, AUTO };

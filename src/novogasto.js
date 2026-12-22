@@ -31,7 +31,7 @@
     (dados.gastos || []).forEach((g) => {
       if (M().tagPlanejado(g.obs) > 0) return;
       const valor = +g.valor || 0, forma = String(g.forma || '').trim(), d = valor < 0 ? '' : base(g.desc);
-      if (d.length < 2 || !(forma === 'Dinheiro' || forma === 'PIX' || forma.startsWith('Cartão'))) return;
+      if (d.length < 2 || !(forma === 'Dinheiro' || forma === 'PIX' || forma.startsWith('Cartão') || /^d[ée]bito\b/i.test(forma))) return;
       const k = d.toLowerCase(), pv = String(g.precisava || '').trim(), ok = dataOk(g.data) && String(g.desc || '').trim() !== '';
       if (ok && (pv === 'Sim' || pv === 'Não')) {
         junta(resp, k, { data: g.data, r: pv });

@@ -9,7 +9,7 @@
   const r2 = (x) => Math.round(x * 100) / 100;
   const lerValor = (s) => {
     if (typeof s === 'number') return s;
-    let t = String(s === undefined || s === null ? '' : s).trim().replace(/^R\$\s*/i, '').replace(/\s/g, '');
+    let t = String(s === undefined || s === null ? '' : s).trim().replace(/R\$\s*/gi, '').replace(/\s/g, '');   // v1.12 · "-R$ 100,00" (máscara do negativo) também
     if (!t) return NaN;
     if (t.includes(',')) t = t.replace(/\./g, '').replace(',', '.');
     return Number(t);

@@ -288,7 +288,7 @@
         t.push({ data: g.data, pri: 1, val: -v, txt: ddmm(g.data) + ' Resgate: ' + String(g.cx).trim() + ' (' + desc + ') ' + rs(v) + ': ainda não entrou na conta' });
       }
       if (forma === 'Reserva' || forma === 'Investimento') { /* acima */
-      } else if ((forma === 'PIX' || forma === 'Dinheiro') && tagPlanejado(obs) === 0) {
+      } else if ((forma === 'PIX' || forma === 'Dinheiro' || /^d[ée]bito\b/i.test(forma)) && tagPlanejado(obs) === 0) {
         if (g.data > hoje) t.push({ data: g.data, pri: 2, val: -v, txt: ddmm(g.data) + ' ' + desc + ' ' + rs(v) + ': já saiu antes da data' });
         else if (g.data >= limPix) t.push({ data: g.data, pri: 3, val: v, txt: ddmm(g.data) + ' ' + desc + ' ' + rs(v) + ': ainda não saiu da conta' });
       }
@@ -345,8 +345,13 @@
     else if (!ok.length) s += '; ainda não bateu nenhuma vez';
     return s + '.';
   }
+  // v1.12 · hora local com o fuso (ex.: 2026-12-22T22:30:05-03:00): o dia (slice 0,10) é o daqui, não o de Greenwich, e new Date() lê igual
+  function agoraLocal() {
+    const d = new Date(), p = (n) => String(Math.abs(n)).padStart(2, '0'), o = -d.getTimezoneOffset();
+    return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()) + 'T' + p(d.getHours()) + ':' + p(d.getMinutes()) + ':' + p(d.getSeconds()) + (o >= 0 ? '+' : '-') + p(Math.trunc(o / 60)) + ':' + p(o % 60);
+  }
   function gravarConferencia(dados, onde, banco, plan, sit, exp) {
-    garantir(dados).conferencias.push({ em: new Date().toISOString(), onde, banco: r2(banco), plan: r2(plan), dif: r2(banco - plan), sit, exp: String(exp || '').slice(0, 250) });
+    garantir(dados).conferencias.push({ em: agoraLocal(), onde, banco: r2(banco), plan: r2(plan), dif: r2(banco - plan), sit, exp: String(exp || '').slice(0, 250) });
   }
 
   // ---------- parcelas (CtParcelas) ----------
@@ -385,7 +390,8 @@
   // v0.61 · falta pagar de todas as compras parceladas: as parcelas dos próximos meses + o que ainda não foi pago da deste mês
   function faltaParcelas(S) {
     const mh = mesDe(S.hoje), porId = {}; S.compras.forEach((x) => { porId[x.id] = x; });
-    return r2(parcelas(S).reduce((s, p) => s + p.restante + p.ids.reduce((a, id) => { const x = porId[id]; return x && mesDe(x.data) === mh ? a + Math.max(0, x.valor - (x.pago || 0)) : a; }, 0), 0));
+    // v1.12 · parcela futura já paga adiantada (pagamento do cartão que cobriu) não falta mais: conta valor − pago, como a do mês
+    return r2(parcelas(S).reduce((s, p) => s + p.ids.reduce((a, id) => { const x = porId[id]; return x && mesDe(x.data) >= mh ? a + Math.max(0, x.valor - (x.pago || 0)) : a; }, 0), 0));
   }
 
   const api = { config, formas,
