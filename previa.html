@@ -3091,8 +3091,12 @@ html body .ex-fpainel input.busca.ex-min { background-image: none; padding: 10px
 .ds-vl { align-content: start; }
 nav.abas .leque button { width: 72px; font-size: 12px; letter-spacing: -.02em; }
 .apo-ac input[type=date] { flex: 1 1 148px; } .apo-ac .btn + .btn { margin-left: 0; }
-/* a página não pula de largura ao trocar de tela com e sem rolagem */
-@media (min-width: 1000px) { html { scrollbar-gutter: stable; } }
+/* título preso ao rolar: o fundo vai além da coluna, para a borda e a sombra dos cartões não passarem ao lado do título */
+header.topo { margin-inline: -16px; padding-inline: 16px; }
+@media (min-width: 1000px) { header.topo { margin-inline: -28px; padding-inline: 28px; } }
+/* título e engrenagem na mesma linha */
+.sh-top { align-items: center; } .sh-top > .sl-t { margin: 0; } .sl:not(.sh) > .sh-top { margin-bottom: 12px; }
+.cv-r { padding-left: 14px; }
 @media (max-width: 640px) {
   .ap-pills { display: flex; justify-self: stretch; } .ap-pills button { flex: 1 1 auto; padding: 8px; }
   .dv-r { grid-template-columns: auto minmax(0, 1fr); } .dv-n { grid-column: 1 / -1; }
@@ -3112,7 +3116,7 @@ nav.abas .leque button { width: 72px; font-size: 12px; letter-spacing: -.02em; }
 <dialog id="dlg"></dialog>
 <script>
 window.addEventListener('DOMContentLoaded', function () {
-window.VERSAO_APP = 'v1.18 · 22/12 09:06';
+window.VERSAO_APP = 'v1.18 · 22/12 09:07';
 // Ferramentas comuns dos gráficos do app: curva suave, linha vertical que segue o mouse/dedo com os valores,
 // dica flutuante (data-tip) e animações de entrada. Sem dependência do resto do app.
 (function (root) {
@@ -20834,6 +20838,11 @@ function mexe(el, n) { if (calmo() || !el || !el.animate) return; el.animate(MEX
     } else h += '<div class="pt-det">A evolução aparece quando houver fotos de dois meses (a Liberdade grava uma por mês).</div>';
     return h + '</section>';
   }
+  function mostrarAtiva(v) {
+    const a = v.querySelector('button.ativo'); if (!a || v.scrollWidth <= v.clientWidth + 2) return;
+    const r = a.getBoundingClientRect(), q = v.getBoundingClientRect();
+    if (r.right > q.right - 4) v.scrollLeft += r.right - q.right + 12; else if (r.left < q.left + 4) v.scrollLeft -= q.left - r.left + 12;
+  }
   // v1.18 · o gráfico usa a largura que tem (antes era um desenho de 320 esticado até 560, com letra grande e metade do cartão vazia)
   function desenharPatrimonio() {
     const a = document.querySelector('.pt-svg'); if (!a || !a.clientWidth || !E.dados) return;
@@ -21150,7 +21159,7 @@ function mexe(el, n) { if (calmo() || !el || !el.animate) return; el.animate(MEX
     }
     if (!trocou) roladas.forEach(([cl, ix, sl]) => { const q = [...root.getElementsByClassName(cl)].filter((e) => e.className === cl)[ix]; if (q) q.scrollLeft = sl; });
     // v1.18 · a aba escolhida nunca fica escondida fora da fila (Histórico, Divisão da renda)
-    root.querySelectorAll('.ex-vis').forEach((v) => { const a = v.querySelector('button.ativo'); if (!a || v.scrollWidth <= v.clientWidth + 2) return; const r = a.getBoundingClientRect(), q = v.getBoundingClientRect(); if (r.right > q.right - 4) v.scrollLeft += r.right - q.right + 12; else if (r.left < q.left + 4) v.scrollLeft -= q.left - r.left + 12; });
+    root.querySelectorAll('.ex-vis').forEach(mostrarAtiva);
     $('#abas').innerHTML = barraBaixo(sec);
     moverGota(); moverGotaLat();
     if (E.mexerAba && typeof IconesSvg !== 'undefined') { const i = document.querySelector('#abas button.ativo .ic svg') || ((document.querySelector('.lateral-app') || {}).offsetWidth ? document.querySelector('.lateral-app .lat-it.ativo svg') : null); IconesSvg.mexe(i, E.mexerAba === 'futuro' ? 'futuro' : E.mexerAba); if (typeof Micro !== 'undefined') Micro.buzz(4); }
