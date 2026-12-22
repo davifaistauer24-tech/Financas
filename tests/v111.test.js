@@ -43,3 +43,12 @@ test('tela renderiza sem plano, com plano e com o aporte concluído', () => {
   d.carteiraPlano.linhas.forEach((l) => { A.aportar(d, l.ticker, l.qtd || 0, l.aporte, '2026-12-22'); });
   h = TA.tela(C); assert.match(h, /Aporte concluído/); assert.match(h, /✓ comprado/);
 });
+test('transferência de aporte descartado, sem compras, vai para o aporte anterior e não aparece como sobra', () => {
+  const d = dados();
+  d.carteiraRendimentos.push({ aporte: 'Aporte 2026-12-19', rendBR: 400, rendUS: 0 }, { aporte: 'Aporte 2026-12-22', rendBR: 0, rendUS: 0, descartado: true, aporteValor: 4.78 });
+  d.carteiraCompras.push({ ticker: 'TOTS3', classe: 'Ações Nacionais', qtd: 100, valor: 3000, data: '2026-12-21', aporte: 'Aporte 2026-12-19' }, { ticker: 'BTC', classe: 'Criptomoedas', qtd: 0.005, valor: 1000, data: '2026-12-19', aporte: 'Aporte 2026-12-19' });
+  d.carteiraTransferencias.push({ data: '2026-12-22', valor: 4.78, aporte: 'Aporte 2026-12-22' });
+  const det = A.saidasBR(d);
+  assert.ok(!det.some((e) => /Na corretora/.test(e.rot)), JSON.stringify(det));
+  assert.ok(Math.abs(det.reduce((a, x) => a + x.v, 0) - (3600 + 4.78)) < 0.01);
+});
