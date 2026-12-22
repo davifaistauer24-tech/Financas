@@ -189,13 +189,26 @@
       if (v > 0 && r[c.aporte] > 0) { const u = Math.min(v, r[c.aporte]); v -= u; r[c.aporte] -= u; }
       const tq = T[c.aporte];
       if (tq) for (const t of tq) { if (v <= 0.004) break; if (t.rest > 0.004) { const u = Math.min(v, t.rest); push(t.data, u, c.ticker); t.rest -= u; v -= u; } }
-      // v1.10 · aporte com transferência: da conta saiu o total transferido, não a estimativa das compras (quantidade × cotação)
-      if (!tq) push(c.data, v, c.ticker);
+      // v1.11 · da conta saiu o maior entre o transferido e as compras (menos o rendimento): com tudo lançado em Transferi vale o
+      // transferido; uma transferência parcial (ex.: só o que faltou) não apaga as compras já feitas
+      push(c.data, v, c.ticker);
     });
-    Object.keys(T).forEach((k) => T[k].forEach((t) => { if (t.rest > 0.004) push(t.data, t.rest, 'Na corretora (ainda não comprado)'); }));
+    // v1.11 · o que foi transferido e não bate com as compras registradas: num aporte em andamento é o que ainda vai ser comprado
+    // ("Na corretora", que o Fluxo abre em Investir previsto). Num aporte terminado não é sobra: as compras lançadas usam a cotação
+    // do Calcular e custaram mais de verdade, então a diferença se reparte pelos ativos comprados nesse aporte. Transferência de um
+    // aporte descartado, sem compras, vai para o aporte anterior com compras.
+    const P = dados.carteiraPlano, nomes = [...new Set(comprasBR(dados).map((c) => c.aporte).filter(Boolean))].sort();
+    const reparte = (k, data, v, rotSem) => {
+      let alvo = k; if (!comprasBR(dados).some((c) => c.aporte === alvo)) alvo = nomes.filter((n) => n <= k).pop() || '';
+      const CB = comprasBR(dados).filter((c) => c.aporte === alvo && +c.valor > 0), tot = CB.reduce((a, c) => a + (+c.valor || 0), 0);
+      if (!(tot > 0)) { push(data, v, rotSem); return; }
+      const por = {}; CB.forEach((c) => { por[c.ticker] = (por[c.ticker] || 0) + (+c.valor || 0); });
+      Object.keys(por).forEach((tk) => push(data, v * por[tk] / tot, tk));
+    };
+    Object.keys(T).forEach((k) => T[k].forEach((t) => { if (t.rest > 0.004) { if (P && P.nome === k) push(t.data, t.rest, 'Na corretora (ainda não comprado)'); else reparte(k, t.data, t.rest, 'Na corretora (ainda não comprado)'); } }));
     // v1.09 · aporte terminado sem transferência registrada: o que ele pôs do bolso (aporteValor) e não virou compra nem remessa
-    // ficou parado na corretora (sobra do arredondamento das cotas), então também saiu da conta
-    sobrasDeAporte(dados).forEach((x) => push(x.data, x.v, 'Na corretora (sobra do aporte)'));
+    // também saiu da conta; v1.11: reparte pelos ativos desse aporte, sem mostrar como sobra na corretora
+    sobrasDeAporte(dados).forEach((x) => reparte(x.aporte, x.data, x.v, 'Na corretora (sobra do aporte)'));
     return out;
   }
   function sobrasDeAporte(dados) {

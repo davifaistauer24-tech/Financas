@@ -17,8 +17,8 @@ test('aporte com transferência: sai da conta o total transferido, não quantida
   assert.strictEqual(A.registrarTransferencia(d, 3036, '2026-12-22'), '');
   assert.strictEqual(d.carteiraTransferencias[0].aporte, 'Aporte 2026-12-19', 'sem aporte em andamento vai para o último');
   assert.ok(Math.abs(tot(d) - 3036) < 0.01, String(tot(d)));
-  d.carteiraTransferencias[0].valor = 2500;   // transferiu menos que a estimativa das compras: vale o transferido
-  assert.ok(Math.abs(tot(d) - 2500) < 0.01, String(tot(d)));
+  d.carteiraTransferencias[0].valor = 36;   // v1.11 · transferência parcial (só o que faltou): as compras continuam contando
+  assert.ok(Math.abs(tot(d) - 2995) < 0.01, 'vale o maior: compras − rendimento ' + tot(d));
 });
 test('folga: o Calcular distribui o aporte menos a folga, e a folga entra no que falta transferir', () => {
   const d = base();

@@ -58,13 +58,14 @@ function dez() {
   };
 }
 
-test('aporte terminado: o troco que não fecha com as compras fica na corretora, não em Investir previsto', () => {
+test('aporte terminado: a diferença para as compras se reparte pelos ativos (v1.11: sem "Na corretora"), não vai para Investir previsto', () => {
   const d = dez(); Ap.sincronizarGastos(d);
   assert.equal(d.gastos.find((g) => g.desc === 'Carteira: aportes').valor, 3116.14, 'saiu da conta o aporte todo');
   assert.equal(Ap.saldoCorretora(d).valor, 4.78, 'R$ 4,78 de troco na corretora');
   assert.equal(Motor.calcular(d, HOJE).plano['2026-12'].inv, 0, 'nada de Investir previsto');
   const F = Fx.calcular(d, Motor.calcular(d, HOJE), HOJE, '2026-12');
-  assert.ok(F.itens.Investimentos['Na corretora (sobra do aporte)'] > 4.7);
+  assert.ok(!Object.keys(F.itens.Investimentos).some((k) => /Na corretora/.test(k)), 'sem sobra na corretora');
+  const det = Ap.saidasBR(d); assert.ok(Math.abs(det.reduce((a, x) => a + x.v, 0) - 3116.14) < 0.01, 'o total não muda');
   assert.ok(!Object.keys(F.itens.Investimentos).some((k) => /^Investir previsto/.test(k)));
 });
 
