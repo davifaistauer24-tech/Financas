@@ -2983,7 +2983,7 @@ header.topo.com-voltar { -webkit-mask-image: none; mask-image: none; }
 <dialog id="dlg"></dialog>
 <script>
 window.addEventListener('DOMContentLoaded', function () {
-window.VERSAO_APP = 'v1.11-design · 22/12 04:46';
+window.VERSAO_APP = 'v1.11-design · 22/12 04:48';
 // Ferramentas comuns dos gráficos do app: curva suave, linha vertical que segue o mouse/dedo com os valores,
 // dica flutuante (data-tip) e animações de entrada. Sem dependência do resto do app.
 (function (root) {
@@ -11326,11 +11326,12 @@ function mexe(el, n) { if (calmo() || !el || !el.animate) return; el.animate(MEX
   }
   // v1.11 · "R$" e o número ficam juntos na mesma linha (antes um valor podia quebrar em "−R$" numa linha e "1.086" na outra)
   const RX_RS = /R\$ (?=[\d−-])/g;
+  const RX_MIL = /(\d) (?=(mil|mi)\b)/g;   // e "956 mil" também não quebra
   function rsJunto(raiz) {
     if (typeof document === 'undefined' || !document.createTreeWalker) return;
     const w = document.createTreeWalker(raiz, 4), achou = [];
     for (let n = w.nextNode(); n; n = w.nextNode()) if (n.nodeValue.indexOf('R$ ') >= 0 && n.parentElement && !n.parentElement.closest('textarea, [contenteditable]')) achou.push(n);
-    achou.forEach((n) => { n.nodeValue = n.nodeValue.replace(RX_RS, 'R$\u00a0'); });
+    achou.forEach((n) => { n.nodeValue = n.nodeValue.replace(RX_RS, 'R$\u00a0').replace(RX_MIL, '$1\u00a0'); });
   }
   // folhas: as janelas (dialog) fecham puxando a alça para baixo, com o dedo ou o mouse
   function folhasPuxam() {
@@ -20398,7 +20399,7 @@ function mexe(el, n) { if (calmo() || !el || !el.animate) return; el.animate(MEX
   function statsDia(c) {
     const rm = E.res.resumoMes(E.mes), fim = c.fim, porVir = rm.consumoAgendado + rm.consumoPrevisto, fo = c.folgaDia, L = [];
     L.push(Math.abs(fo) < 0.5 ? ['Na linha hoje', '✓', 'bom'] : fo < 0 ? ['Acima da linha', brl(-fo), 'ruim'] : ['Folga hoje', brl(fo), 'bom']);
-    if (c.ritmoMeta < 0) L.push(['Passou da Meta', brl2(c.estourou), 'ruim']); else if (c.temMetaAcima) L.push(['Até a Meta', brl2(c.ateMetaDia) + '/dia', '']);
+    if (c.ritmoMeta < 0) L.push(['Passou da Meta', brl2(c.estourou), 'ruim']); else if (c.temMetaAcima) L.push(['Até a Meta /dia', brl(c.ateMetaDia), '']);   // v1.11 · sem centavos e com o "/dia" no rótulo: "R$ 1.027,28/dia" passava da borda do cartão no computador
     L.push(['Consumo', brl(rm.consumoReal), '']);
     if (fim) L.push(['Fim do mês ≈', brl(fim.p50), '']);
     if (porVir >= 0.5) L.push(['Por vir', brl(porVir), '']);

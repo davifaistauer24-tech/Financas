@@ -1641,11 +1641,12 @@
   }
   // v1.11 · "R$" e o número ficam juntos na mesma linha (antes um valor podia quebrar em "−R$" numa linha e "1.086" na outra)
   const RX_RS = /R\$ (?=[\d−-])/g;
+  const RX_MIL = /(\d) (?=(mil|mi)\b)/g;   // e "956 mil" também não quebra
   function rsJunto(raiz) {
     if (typeof document === 'undefined' || !document.createTreeWalker) return;
     const w = document.createTreeWalker(raiz, 4), achou = [];
     for (let n = w.nextNode(); n; n = w.nextNode()) if (n.nodeValue.indexOf('R$ ') >= 0 && n.parentElement && !n.parentElement.closest('textarea, [contenteditable]')) achou.push(n);
-    achou.forEach((n) => { n.nodeValue = n.nodeValue.replace(RX_RS, 'R$\u00a0'); });
+    achou.forEach((n) => { n.nodeValue = n.nodeValue.replace(RX_RS, 'R$\u00a0').replace(RX_MIL, '$1\u00a0'); });
   }
   // folhas: as janelas (dialog) fecham puxando a alça para baixo, com o dedo ou o mouse
   function folhasPuxam() {

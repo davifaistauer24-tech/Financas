@@ -1,5 +1,5 @@
 // v1.11 · revisão de design: topo com o fundo da página, "R$" grudado no número, rótulos dos cartões sem corte no celular,
-// "/dia" do Por dia cabendo, menu lateral em uma linha e nomes repetidos na pendência.
+// "Até a Meta" do Por dia cabendo (sem centavos, "/dia" no rótulo), menu lateral em uma linha e nomes repetidos na pendência.
 // Rodar: node --test tests/*.test.js
 'use strict';
 const test = require('node:test');
@@ -34,6 +34,8 @@ test('rsJunto: troca o espaço depois de "R$" por espaço fixo e roda antes dos 
   assert.equal('gasto R$ 3.788 de R$ 6.000 · −R$ 12'.replace(rx, 'R$\u00a0'), 'gasto R$\u00a03.788 de R$\u00a06.000 · −R$\u00a012');
   assert.equal('R$ ou R$ mil'.replace(rx, 'R$\u00a0'), 'R$ ou R$ mil');
   assert.match(s, /rsJunto\(raiz\); centavos\(raiz\);/);
+  assert.equal('R$ 48 mil de R$ 956 mil'.replace(/(\d) (?=(mil|mi)\b)/g, '$1\u00a0'), 'R$ 48\u00a0mil de R$ 956\u00a0mil');
+  assert.ok(s.includes('const RX_MIL = /(\\d) (?=(mil|mi)\\b)/g;'));
 });
 
 test('pendência "sem grupo": cada nome uma vez só', () => {
@@ -47,4 +49,8 @@ test('pendência "sem grupo": cada nome uma vez só', () => {
 test('menu lateral mais largo e ano no mês do Orçamento', () => {
   assert.match(bloco, /:root \{ --lateral: 264px; \} \.lat-it \{ white-space: nowrap; \}/);
   assert.match(bloco, /\.ob-m small::before \{ content: '\/'; \}/);
+});
+
+test('Por dia no computador: "Até a Meta /dia" sem centavos', () => {
+  assert.ok(ler('app.js').includes("L.push(['Até a Meta /dia', brl(c.ateMetaDia), ''])"));
 });

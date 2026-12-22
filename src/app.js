@@ -999,7 +999,7 @@
   function statsDia(c) {
     const rm = E.res.resumoMes(E.mes), fim = c.fim, porVir = rm.consumoAgendado + rm.consumoPrevisto, fo = c.folgaDia, L = [];
     L.push(Math.abs(fo) < 0.5 ? ['Na linha hoje', '✓', 'bom'] : fo < 0 ? ['Acima da linha', brl(-fo), 'ruim'] : ['Folga hoje', brl(fo), 'bom']);
-    if (c.ritmoMeta < 0) L.push(['Passou da Meta', brl2(c.estourou), 'ruim']); else if (c.temMetaAcima) L.push(['Até a Meta', brl2(c.ateMetaDia) + '/dia', '']);
+    if (c.ritmoMeta < 0) L.push(['Passou da Meta', brl2(c.estourou), 'ruim']); else if (c.temMetaAcima) L.push(['Até a Meta /dia', brl(c.ateMetaDia), '']);   // v1.11 · sem centavos e com o "/dia" no rótulo: "R$ 1.027,28/dia" passava da borda do cartão no computador
     L.push(['Consumo', brl(rm.consumoReal), '']);
     if (fim) L.push(['Fim do mês ≈', brl(fim.p50), '']);
     if (porVir >= 0.5) L.push(['Por vir', brl(porVir), '']);
