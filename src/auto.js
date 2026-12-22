@@ -27,6 +27,19 @@
   const diaCobranca = (v) => { const n = Math.trunc(Number(v)); return isFinite(n) && n >= 1 && n <= 31 ? n : 1; };
   const ehAss = (g) => String(g.forma || '').trim() === 'Assinatura';
 
+  // v1.20 · cobranças que a pessoa tirou ou mudou no Extrato: dados.assMexidas = { 'nome|aaaa-mm': 'tirada' | 'mudada' }.
+  // Tirada não volta; mudada fica com o valor e a data que a pessoa pôs. Antes o recálculo refazia as duas.
+  const marcaAss = (dados, nome, mes) => ((dados.assMexidas || {})[chaveAss(nome) + '|' + mes] || '');
+  function marcarAss(dados, nome, mes, marca) {
+    const k = chaveAss(nome) + '|' + mes;
+    if (marca) (dados.assMexidas = dados.assMexidas || {})[k] = marca; else if (dados.assMexidas) delete dados.assMexidas[k];
+  }
+  // tira as marcas de uma assinatura do mês em diante (só as do tipo dado, se vier)
+  function limparMarcasAss(dados, nome, desde, so) {
+    const p = chaveAss(nome) + '|';
+    Object.keys(dados.assMexidas || {}).forEach((k) => { if (k.startsWith(p) && k.slice(p.length) >= desde && (!so || dados.assMexidas[k] === so)) delete dados.assMexidas[k]; });
+  }
+
   // GerarLancamentosAssinaturas: do mês atual a +12 meses, cria o que falta, reajusta o preço e a data.
   // Sem assinaturasConfig nos dados (importados por versão antiga): não faz nada.
   function gerarAssinaturas(dados, hoje) {
@@ -60,7 +73,9 @@
         preços.forEach((x) => { if (x.vig <= mes && (melhor === '' || x.vig > melhor)) { melhor = x.vig; valor = x.valor; } });
         if (valor >= 0) {
           const k = chave + '|' + mes, data = dataNoMes(mes, dia);
+          const marca = marcaAss(dados, nome, mes);
           if (!(k in existentes)) {
+            if (marca === 'tirada') { mes = somaMes(mes, iv); continue; }
             dados.gastos.push({ data, desc: nome, valor: r2(valor), precisava: '—', forma: 'Assinatura', obs: '', idCartao: '' });
             existentes[k] = { i: dados.gastos.length - 1, valor, data };
             out.criadas++;
@@ -68,7 +83,7 @@
             const e = existentes[k], g = dados.gastos[e.i];
             // v1.15 · cobrança que já saiu (hoje ou antes) fica como está: o valor e a data que a pessoa corrigiu no
             // Extrato não voltam, e trocar o dia da assinatura não move a cobrança que já aconteceu
-            if (String(g.data || '') > hoje) {
+            if (String(g.data || '') > hoje && marca !== 'mudada') {
               if (Math.abs(e.valor - valor) > 0.001) { g.valor = valor; out.atualizadas++; }
               if (e.data !== data) { g.data = data; out.redatadas++; }
               existentes[k] = { i: e.i, valor, data };
@@ -134,6 +149,7 @@
     (dados.assinaturasConfig || []).forEach((c) => { if (chaveAss(c.nome) === k) c.nome = novo; });
     let n = 0;
     dados.gastos.forEach((g) => { if (ehAss(g) && chaveAss(g.desc) === k && g.desc !== novo) { g.desc = novo; n++; } });
+    if (chaveAss(novo) !== k) Object.keys(dados.assMexidas || {}).forEach((x) => { if (x.startsWith(k + '|')) { dados.assMexidas[chaveAss(novo) + x.slice(k.length)] = dados.assMexidas[x]; delete dados.assMexidas[x]; } });
     return n;
   }
 
@@ -149,6 +165,7 @@
     const ja = (dados.assinaturas || []).find((c) => mesmaAss(c.nome, nome));
     if (ja) return { ok: false, erro: ja.ativa ? 'Já existe uma assinatura ativa com esse nome.' : 'Essa assinatura existiu antes e foi desativada: use Reativar.' };
     dados.assinaturas = dados.assinaturas || []; dados.assinaturasConfig = dados.assinaturasConfig || [];
+    limparMarcasAss(dados, nome, '');
     dados.assinaturas.push({ nome, frequencia: freq, ativa: true, dia: +primeira.slice(8), inicio: '', essencial: '' });
     dados.assinaturasConfig.push({ nome, valor: r2(valor), vig: primeira.slice(0, 7) });
     let criadas = 0;
@@ -180,6 +197,7 @@
       if (!mesmaAss(nome, nomeAtual) && (dados.assinaturas || []).some((c) => mesmaAss(c.nome, nome))) return { ok: false, erro: 'Já existe uma assinatura com esse nome.' };
       renomeados = renomearAssinatura(dados, nomeAtual, nome); nomeValor = nome;
     }
+    if (dia !== undefined && dia !== null && dia !== '' && (dados.assinaturas || []).some((c) => mesmaAss(c.nome, nomeValor) && diaCobranca(c.dia) !== diaCobranca(dia))) limparMarcasAss(dados, nomeValor, hoje.slice(0, 7), 'mudada');
     if (dia !== undefined && dia !== null && dia !== '') (dados.assinaturas || []).forEach((c) => { if (mesmaAss(c.nome, nomeValor)) c.dia = diaCobranca(dia); });
     if (valor !== undefined && valor !== null && isFinite(valor)) {
       // v1.13 · a cobrança deste mês já saiu (dia de hoje ou antes): ela foi no preço antigo, então o novo vale do mês que vem.
@@ -190,6 +208,7 @@
       if (Math.abs(valor - valorAssinatura(dados, nomeValor, mes)) > 0.001) {
         const l = (dados.assinaturasConfig || []).find((x) => mesmaAss(x.nome, nomeValor) && x.vig === mes);
         if (l) l.valor = valor; else dados.assinaturasConfig.push({ nome: nomeValor, valor, vig: mes });
+        limparMarcasAss(dados, nomeValor, mes, 'mudada');   // o preço novo vale também para a cobrança mudada à mão
       }
     }
     return { ok: true, renomeados };
@@ -267,6 +286,7 @@
   // Reativa: dia e início do ciclo vêm da data da próxima cobrança; valor novo vale desde esse mês
   function reativarAssinatura(dados, nome, primeira, valor) {
     if (!dataValida(primeira)) return { ok: false, erro: primeira ? ANO4 : 'Informe a data da próxima cobrança.' };
+    limparMarcasAss(dados, nome, primeira.slice(0, 7));
     const mesIni = primeira.slice(0, 7), ant = valorAssinatura(dados, nome, mesIni);
     (dados.assinaturas || []).forEach((c) => { if (mesmaAss(c.nome, nome)) { c.ativa = true; c.dia = +primeira.slice(8); c.inicio = mesIni; } });
     if (valor !== undefined && valor !== null && isFinite(valor) && Math.abs(valor - ant) > 0.001) {
@@ -504,6 +524,37 @@
     return true;
   }
 
+  // ---------- v1.20 · apagar ou editar no Extrato uma cobrança de assinatura ou um gasto programado ----------
+  const mesDaLinha = (g) => (/^\d{4}-\d{2}-\d{2}/.test((g && g.data) || '') ? g.data.slice(0, 7) : '');
+  const cadastrada = (dados, nome) => (dados.assinaturas || []).some((c) => mesmaAss(c.nome, nome) && (c.ativa === true || c.ativa === 'Sim'));
+  // o que esta linha é: { tipo: 'ass' | 'prog', nome, id, mes } ou null (gasto comum, ou de um mês que o app não refaz)
+  function automatica(dados, g, hoje) {
+    const mes = mesDaLinha(g); if (!mes || mes < hoje.slice(0, 7)) return null;
+    const id = tagPlanejado(g.obs);
+    if (id > 0) { const it = lista(dados).find((x) => x.id === id); return it ? { tipo: 'prog', nome: it.nome, id, mes } : null; }
+    return ehAss(g) && cadastrada(dados, g.desc) ? { tipo: 'ass', nome: g.desc, id: 0, mes } : null;
+  }
+  const outraIgual = (dados, a, fora) => dados.gastos.find((g) => g !== fora && mesDaLinha(g) === a.mes && (a.tipo === 'ass' ? ehAss(g) && mesmaAss(g.desc, a.nome) : tagPlanejado(g.obs) === a.id));
+  // chamar depois de tirar a linha g de dados.gastos: a daquele mês não volta sozinha
+  function aoApagar(dados, g, hoje) {
+    const a = automatica(dados, g, hoje); if (!a || outraIgual(dados, a)) return null;
+    if (a.tipo === 'ass') marcarAss(dados, a.nome, a.mes, 'tirada'); else definirMes(dados, a.id, a.mes, 0);
+    return a;
+  }
+  // chamar depois de trocar a linha "antes" por "depois" em dados.gastos: a mudança fica, e o mês de onde ela saiu não ganha outra
+  function aoEditar(dados, antes, depois, hoje) {
+    const a = automatica(dados, antes, hoje), b = automatica(dados, depois, hoje);
+    const mesmo = a && b && a.tipo === b.tipo && a.id === b.id && a.mes === b.mes && (a.tipo === 'prog' || mesmaAss(a.nome, b.nome));
+    if (a && !mesmo) aoApagar(dados, antes, hoje);
+    if (!b) return;
+    if (b.tipo === 'ass') { if (!mesmo || antes.data !== depois.data || Math.abs(numero(antes.valor) - numero(depois.valor)) > 0.004) marcarAss(dados, b.nome, b.mes, 'mudada'); return; }
+    if (mesmo) { if (Math.abs(numero(antes.valor) - numero(depois.valor)) > 0.004) definirMes(dados, b.id, b.mes, numero(depois.valor)); return; }
+    // programado que mudou de mês: o mês novo passa a ter esse valor; se já tinha o dele, os dois viram uma linha só
+    const o = outraIgual(dados, b, depois); let v = numero(depois.valor);
+    if (o) { v = r2(v + numero(o.valor)); depois.valor = v; dados.gastos = dados.gastos.filter((g) => g !== o); }
+    definirMes(dados, b.id, b.mes, v);
+  }
+
   // Atualizar (começo da cascata): assinaturas, depois planejados. Nunca derruba quem chamou.
   function atualizar(dados, hoje) {
     const r = { assinaturas: null, planejados: 0, mudou: false };
@@ -514,7 +565,7 @@
   }
 
   const api = {
-    atualizar, log, TIPOS, INTERVALO,
+    atualizar, log, TIPOS, automatica, aoApagar, aoEditar, marcaAss, marcarAss, INTERVALO,
     chaveAss, mesmaAss, gerarAssinaturas, valorAssinatura, mesDoPreco, listarAssinaturas, inativasPendentes, apagarIndices, renomearAssinatura,
     novaAssinatura, editarAssinatura, desativarAssinatura, reativarAssinatura, proximaCobrancaPrevista, proximaCobranca,
     lista, conferirAssinaturas, visaoMes, valorMes, dataNoMesItem, realizadoMeses, compromissoMes, sincronizarPlanejados, provisoesVencidas, provisaoResolver, provisaoPrazo,

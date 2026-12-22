@@ -77,7 +77,7 @@
   function calcular(dados, res, hoje, opt) {
     opt = opt || {};
     const p = premissas(dados), cV = res.custoVida(), M = medias(dados, res, hoje, p);
-    const carteira = opt.carteira !== undefined ? opt.carteira : num(((dados.carteira || {}).valor));
+    const carteira = opt.carteira !== undefined ? opt.carteira : (typeof module !== 'undefined' && module.exports ? require('./carteira.js') : root.Carteira).valorTotal(dados);
     const taxa = p.taxa, ret = p.ret, extra = p.extra;
     const C = { p, medias: M, carteira };
     // Patrimônio

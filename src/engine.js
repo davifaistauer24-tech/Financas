@@ -84,9 +84,9 @@
     });
     const r = (dados.renda || []).map((x) => ({
       ok: /^\d{4}-\d{2}-\d{2}$/.test(x.data || ''), data: x.data, mes: (x.data || '').slice(0, 7),
-      desc: String(x.desc || ''), valor: +x.valor || 0, pct: x.pctInvestir,
+      desc: String(x.desc || ''), valor: +x.valor || 0, pct: x.pctInvestir, tipo: tipoDaRenda(x),
     }));
-    return { g, r, hoje };
+    return { g, r, hoje, rendaPct: dados.rendaPct };
   }
   function consumoRitmo(b, hoje) {
     if (!b.ok || b.tipo !== 'Consumo' || b.parcela || b.pagoCx) return false;
@@ -99,14 +99,31 @@
   // v1.18 · data que o app aceita gravar: o formato e um ano possível. No computador, digitar "16/12/26" no campo de data grava o
   // ano 0026, e um gasto assim tirava o Por dia, o Livre e o Ritmo do Hoje
   const dataValida = (s) => /^\d{4}-\d{2}-\d{2}$/.test(s || '') && s >= '2000-01-01' && s <= '2100-12-31';
-  const ehSalario = (d) => norm(d).startsWith('salario');
+  // v1.20 · o tipo de cada renda: vale o tipo escolhido no formulário e, sem ele, a descrição. Antes só a descrição contava: um
+  // Salário com outro nome virava extra e ia 100% para investir. O 13º nunca entra no salário do mês (dobraria a base dos meses seguintes).
+  const EH_13 = /(^|[^\d])13\s*([ºo°]|sal)|d[eé]cimo[\s-]*terceiro/i;
+  function tipoDaRenda(r) {
+    const d = String((r && r.desc) || ''), t = r && r.tipo;
+    if (t === '13º' || EH_13.test(d)) return '13º';
+    if (t === 'Salário' || t === 'Extra') return t;
+    return norm(d).startsWith('salario') ? 'Salário' : 'Extra';
+  }
+  // v1.20 · % para investir de cada tipo de renda, escolhido no app: dados.rendaPct = { 'Salário': { 'aaaa-mm': 0.25 }, ... }. Vale do
+  // mês gravado em diante, para a renda sem % próprio. Sem nada gravado: salário repete o % do último salário (ou 25%), o resto 100%.
+  const PCT_PADRAO = { 'Salário': 0.25, '13º': 1, 'Extra': 1 };
+  function pctGravado(rendaPct, tipo, mes) {
+    const L = (rendaPct && rendaPct[tipo]) || {}; let m = '';
+    Object.keys(L).forEach((k) => { if (k <= mes && k > m && temPct(L[k])) m = k; });
+    return m ? Math.min(1, Math.max(0, +L[m])) : null;
+  }
   const temPct = (p) => p !== null && p !== undefined && p !== '' && isFinite(+p);
   const normPct = (p) => { const n = +p; return n > 1 ? n / 100 : n; };
 
   function criarRenda(base) {
     const linhas = base.r.filter((x) => x.ok && x.desc.trim() !== '');
     const salPorMes = {};
-    linhas.forEach((x) => { if (ehSalario(x.desc)) add(salPorMes, x.mes, x.valor); });
+    const ehSal = (x) => x.tipo === 'Salário';
+    linhas.forEach((x) => { if (ehSal(x)) add(salPorMes, x.mes, x.valor); });
     const mesesSal = Object.keys(salPorMes).sort();
     function ultimoSalarioAte(k) {
       let melhor = '';
@@ -114,30 +131,38 @@
       return melhor ? salPorMes[melhor] : 0;
     }
     function pctSalarioVigente(k) {
-      let melhor = '', pct = 0, ok = false;
+      let melhor = '', pct = PCT_PADRAO['Salário'];   // sem % em lugar nenhum: 25%
       linhas.forEach((x) => {
-        if (x.mes <= k && x.mes >= melhor && ehSalario(x.desc) && temPct(x.pct)) { melhor = x.mes; pct = normPct(x.pct); ok = true; }
+        if (x.mes <= k && x.mes >= melhor && ehSal(x) && temPct(x.pct)) { melhor = x.mes; pct = normPct(x.pct); }
       });
-      return { ok, pct };
+      const g = pctGravado(base.rendaPct, 'Salário', k);
+      if (g !== null && melhor !== k) return { ok: true, pct: g, gravado: true };
+      return { ok: true, pct, padrao: !melhor };
     }
+    // % de uma linha: o dela; vazio = o do tipo
+    function pctDoTipo(tipo, k) {
+      const g = pctGravado(base.rendaPct, tipo, k); if (g !== null) return g;
+      return tipo === 'Salário' ? pctSalarioVigente(k).pct : PCT_PADRAO[tipo];
+    }
+    const pctDaLinha = (x) => (temPct(x.pct) ? normPct(x.pct) : pctDoTipo(x.tipo, x.mes));
+    // mês sem renda lançada: 25% no mínimo, como na planilha, a não ser que a pessoa tenha escolhido o % do salário no app
+    function pctPlano(k) { const v = pctSalarioVigente(k); return v.gravado ? v.pct : Math.max(0.25, v.pct); }
     function planoInvestimentoMes(k) {
-      const v = pctSalarioVigente(k);
-      if (!v.ok) return null;
-      let plano = 0, receita = 0;
+      let plano = 0, receita = 0, padrao = true;
       linhas.forEach((x) => {
         if (x.mes !== k) return;
         receita += x.valor;
-        const pct = temPct(x.pct) ? normPct(x.pct) : (ehSalario(x.desc) ? v.pct : 1);
-        plano += x.valor * pct;
+        plano += x.valor * pctDaLinha(x);
+        if (temPct(x.pct) || pctGravado(base.rendaPct, x.tipo, k) !== null || (ehSal(x) && !pctSalarioVigente(k).padrao)) padrao = false;
       });
       if (receita <= 0) return null;
-      return { plano, receita };
+      return { plano, receita, padrao };   // padrao = nenhuma renda do mês tem % escolhido
     }
     function baseCaixinhasMes(k) {
       let extra = 0;
       linhas.forEach((x) => {
-        if (x.mes !== k || ehSalario(x.desc)) return;
-        const pct = temPct(x.pct) ? normPct(x.pct) : 1;
+        if (x.mes !== k || ehSal(x)) return;
+        const pct = pctDaLinha(x);
         if (x.valor > 0 && pct < 1) extra += x.valor * (1 - pct);
       });
       return { base: ultimoSalarioAte(k) + extra, extra };
@@ -145,7 +170,7 @@
     // Renda por mês da cascata (gBsROk e descrição preenchida)
     const porMes = {};
     linhas.forEach((x) => add(porMes, x.mes, x.valor));
-    return { ultimoSalarioAte, pctSalarioVigente, planoInvestimentoMes, baseCaixinhasMes, porMes, linhas };
+    return { ultimoSalarioAte, pctSalarioVigente, pctDoTipo, pctPlano, planoInvestimentoMes, baseCaixinhasMes, porMes, linhas };
   }
 
   // ---------- Caixinhas: aporte previsto (parte do ModuloCaixinhas) ----------
@@ -226,9 +251,7 @@
       let plano;
       if (p) plano = p.plano;
       else {
-        let pct = renda.pctSalarioVigente(ch).pct;
-        if (pct < 0.25) pct = 0.25;
-        plano = pct * renda.ultimoSalarioAte(ch);
+        plano = renda.pctPlano(ch) * renda.ultimoSalarioAte(ch);
       }
       let v = plano - val(investido, ch);
       if (v < 0.005) v = 0;
@@ -1046,7 +1069,7 @@
     const meta = pl && pl.receita > 0 ? pl.plano / pl.receita : META_INVESTIR;
     const r = val(ren, mes);
     return { mes: r > 0 ? val(inv, mes) / r : null, media: sr > 0 ? si / sr : null, meses: n, investido: val(inv, mes), renda: r,
-      meta, metaPadrao: !(pl && pl.receita > 0), planoPct: r > 0 && pl ? Math.max(val(inv, mes), pl.plano) / r : null };
+      meta, metaPadrao: !(pl && pl.receita > 0) || pl.padrao, planoPct: r > 0 && pl ? Math.max(val(inv, mes), pl.plano) / r : null };
   }
 
   const CT = typeof root.Cartoes !== 'undefined' ? root.Cartoes : (typeof require === 'function' ? require('./cartoes.js') : null);
@@ -1117,7 +1140,7 @@
   const nfQtd = new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 8, useGrouping: false });
   function fmtQtd(x) { return nfQtd.format(Math.round((+x || 0) * 1e8) / 1e8); }
 
-  const api = { dataValida, lerValor, lerQtd, fmtQtd, projetarFimDoMes, modeloRitmoPrever, taxaRitmo, roundXL, chancePassarDe, calcular, cascata, tipoMovimento, ehParcela, natureza, caixinhaQuePagou, tagPlanejado, somaMes, diasNoMes, r2, mesDe };
+  const api = { tipoDaRenda, PCT_PADRAO, dataValida, lerValor, lerQtd, fmtQtd, projetarFimDoMes, modeloRitmoPrever, taxaRitmo, roundXL, chancePassarDe, calcular, cascata, tipoMovimento, ehParcela, natureza, caixinhaQuePagou, tagPlanejado, somaMes, diasNoMes, r2, mesDe };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.Motor = api;
 })(typeof window !== 'undefined' ? window : globalThis);

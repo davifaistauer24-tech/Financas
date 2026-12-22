@@ -459,7 +459,7 @@
     else if (p[0] === 'salvar') {
       const r = PP.salvar(P, e, C.E.dados);
       if (r.erro) { msg(C, r.msg); C.render(); return; }
-      t.pp = null; msg(C, r.n ? r.msg + ' Os meses seguintes que repetiam o % antigo mudam junto. Investir não é gravado aqui (aba Renda).' : 'Nada mudou para salvar (o consumo escolhido já fica guardado).'); C.mudou(); return;
+      t.pp = null; msg(C, r.n ? r.msg + ' Os meses seguintes que repetiam o % antigo mudam junto. Investir não é gravado aqui: o % muda em Extrato › Renda.' : 'Nada mudou para salvar (o consumo escolhido já fica guardado).'); C.mudou(); return;
     }
     C.render();
   }

@@ -8,7 +8,7 @@
   'use strict';
   const AUTO = new Set(['atualizadoEm', 'faseProj', 'log', 'modeloRitmo', 'mesesForaModelo', 'planoCongelado', 'planoDias', 'fechamentos',
     'fechamentosPlanilha', 'fotosLiberdade', 'ipca', 'cdi', 'provSemResposta', 'cxCampo',
-    'ultimoLanc', 'funcCotacoes']);   // v1.18 · o rodapé "último lançamento" travava a junção de um gasto novo em cada aparelho
+    'ultimoLanc', 'funcCotacoes', 'uso']);   // v1.18 · o rodapé "último lançamento" travava a junção de um gasto novo em cada aparelho
   // campos automáticos dentro de registros (cotação, preço, data da cotação)
   const AUTO_CAMPO = new Set(['cotEm', 'preco', 'cot', 'em', 'cambio', 'correlacao', 'snap', 'risco', 'uid']);
   // v1.12 · dentro de um campo automático (carteira.correlacao.*, classes[i].risco…) nada é conflito, em qualquer nível:

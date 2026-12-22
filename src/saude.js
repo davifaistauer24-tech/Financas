@@ -169,7 +169,7 @@
     S.temCarteira = !!cart;
     if (!cart) { CA.txt = SEM; CA.det = 'sem carteira'; CA.sem = 'A aba Carteira ainda não existe (importe o Gastos.xlsm de novo).'; CA.alerta = false; }
     else {
-      CA.atual = opt.atual !== undefined ? opt.atual : num(cart.valor);
+      CA.atual = opt.atual !== undefined ? opt.atual : valorCarteira(dados);
       const precisaBase = (cart.ativos || []).some((a) => String(a.ticker || '').trim() !== '' && (num(a.qtdInicial) !== 0 || String(a.valorManual === null || a.valorManual === undefined ? '' : a.valorManual).trim() !== ''));
       const bd = /^\d{4}-\d{2}-\d{2}$/.test(P.baseData || '') ? P.baseData : '';
       const bv = num(P.baseValor);
@@ -284,10 +284,13 @@
   }
 
   // valor de hoje da carteira: o app não tem cotações; vale o importado da planilha ou o que o Davi digitar
-  function definirCarteira(dados, valor, hoje) { dados.carteira = Object.assign({ ativos: [] }, dados.carteira || {}); dados.carteira.valor = valor; dados.carteira.em = hoje; dados.carteira.manual = true; }
+  const valorCarteira = (dados) => (typeof module !== 'undefined' && module.exports ? require('./carteira.js') : root.Carteira).valorTotal(dados);
+  // v1.20 · com ativos na Carteira o valor vem da soma deles: não se digita
+  const carteiraSomada = (dados) => ((dados.carteira || {}).ativos || []).some((a) => +a.valor > 0);
+  function definirCarteira(dados, valor, hoje) { if (carteiraSomada(dados)) return; dados.carteira = Object.assign({ ativos: [] }, dados.carteira || {}); dados.carteira.valor = valor; dados.carteira.em = hoje; dados.carteira.manual = true; }
   function definir(dados, campo, valor) { dados.saude = Object.assign({}, PADRAO, dados.saude || {}); dados.saude[campo] = valor; }
 
-  const api = { calcular, premissas, definir, definirCarteira, poupanca12m, taxaLiquidaCaixinha, indices, xirr, PADRAO, LIMITE_PARCELAS, SEM };
+  const api = { calcular, premissas, definir, definirCarteira, carteiraSomada, poupanca12m, taxaLiquidaCaixinha, indices, xirr, PADRAO, LIMITE_PARCELAS, SEM };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.Saude = api;
 })(typeof window !== 'undefined' ? window : globalThis);
