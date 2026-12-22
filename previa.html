@@ -3115,9 +3115,10 @@ header.topo { margin-inline: -16px; padding-inline: 16px; }
 .form .lado input:is([type=month], [type=date]) { padding-inline: 8px; font-size: 13px; }
 @media (max-width: 640px) { .pq-leg span { gap: 4px; } .pq-leg em { overflow-wrap: normal; } }
 /* v1.19 · % para investir de cada tipo de renda: a linha do Extrato › Renda e a janela que muda */
-.ex-pp { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; width: 100%; min-height: 44px; padding: 8px 14px; margin: 0 0 12px; text-align: left; font: inherit; font-size: 13px; color: var(--sub); background: var(--card); border: 1px solid var(--borda); border-radius: var(--r-m); cursor: pointer; }
-.ex-pp b { color: var(--txt); font-variant-numeric: tabular-nums; } .ex-pp .ex-ppt { font-weight: 700; color: var(--txt); } .ex-pp u { margin-left: auto; color: var(--acento); font-weight: 700; text-decoration: none; }
-.rd-pct { display: grid; gap: 4px; } .rd-pp { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0 12px; font-size: 13px; color: var(--sub); } .rd-pp .lk { min-height: 32px; }
+.ex-pp { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 2px 12px; width: 100%; padding: 10px 14px; margin: 0 0 12px; text-align: left; font: inherit; font-size: 13px; color: var(--sub); background: var(--card); border: 1px solid var(--borda); border-radius: var(--r-m); cursor: pointer; }
+.ex-pp .ex-ppt { font-weight: 700; color: var(--txt); } .ex-pp u { grid-column: 2; grid-row: 1 / span 2; color: var(--acento); font-weight: 700; text-decoration: none; }
+.ex-ppv { grid-column: 1; display: flex; flex-wrap: wrap; gap: 2px 14px; } .ex-ppv b { color: var(--txt); font-variant-numeric: tabular-nums; }
+.rd-pct { display: grid; gap: 4px; } .rd-pp { font-size: 13px; color: var(--sub); } .rd-pp .lk { font: inherit; font-weight: 700; color: var(--acento); background: none; border: 0; padding: 8px 4px; margin: -8px 0; cursor: pointer; }
 .form label.pr-l { grid-template-columns: minmax(0, 1fr) 112px; align-items: center; gap: 12px; font-size: 15px; color: var(--txt); }
 .pr-c { position: relative; display: block; } .pr-c input { width: 100%; text-align: right; padding-right: 32px; font-variant-numeric: tabular-nums; } .pr-c i { position: absolute; right: 12px; top: 50%; transform: translateY(-50%); font-style: normal; color: var(--sub); pointer-events: none; }
 </style>
@@ -3128,7 +3129,7 @@ header.topo { margin-inline: -16px; padding-inline: 16px; }
 <dialog id="dlg"></dialog>
 <script>
 window.addEventListener('DOMContentLoaded', function () {
-window.VERSAO_APP = 'v1.19 · 22/12 20:02';
+window.VERSAO_APP = 'v1.19 · 22/12 20:03';
 // Ferramentas comuns dos gráficos do app: curva suave, linha vertical que segue o mouse/dedo com os valores,
 // dica flutuante (data-tip) e animações de entrada. Sem dependência do resto do app.
 (function (root) {
@@ -19229,7 +19230,7 @@ function mexe(el, n) { if (calmo() || !el || !el.animate) return; el.animate(MEX
     h += `<div class="ex-per"><div class="seg-dir" role="group" aria-label="Período">${[['prox', 'Deste mês em diante'], ['mes', 'Mês'], ['ano', 'Ano ' + ano], ['tudo', 'Tudo']].map(([k, t]) => `<button class="${per === k ? 'ativo' : ''}" data-rper="${k}">${t}</button>`).join('')}</div><button class="ex-ch ex-sal${soSal ? ' ativo' : ''}" style="--tp:var(--acento)" data-rsal="1" aria-pressed="${soSal}"><span class="ex-chn">Só salário</span></button><button class="ex-ch ex-sal${soOut ? ' ativo' : ''}" style="--tp:var(--bom)" data-rout="1" aria-pressed="${soOut}"><span class="ex-chn">Outras entradas</span></button></div>`;
     // v1.19 · quanto vai para investir de cada tipo de renda, à vista e a um toque de mudar
     const pp = Rd.padroes(E.res, mesH);
-    h += `<button type="button" class="ex-pp" data-pctrenda="1"><span class="ex-ppt">Para investir</span>${Rd.NA_RENDA.map((t) => `<span>${esc(t)} <b>${String(Math.round(pp[t] * 1000) / 10).replace('.', ',')}%</b></span>`).join('')}<u>Mudar</u></button>`;
+    h += `<button type="button" class="ex-pp" data-pctrenda="1"><span class="ex-ppt">Quanto vai para investir</span><span class="ex-ppv">${Rd.NA_RENDA.map((t) => `<span>${esc(t)} <b>${String(Math.round(pp[t] * 1000) / 10).replace('.', ',')}%</b></span>`).join('')}</span><u>Mudar</u></button>`;
     const noPer = (d) => (per === 'tudo' ? true : per === 'ano' ? d.slice(0, 4) === ano : per === 'mes' ? d.slice(0, 7) === E.mes : d.slice(0, 7) >= mesH);
     // v0.45: as outras entradas (dados.ganhos) aparecem junto da renda; tocar abre para editar ou apagar
     const ganhos = soSal ? [] : (E.dados.ganhos || []).map((g, gi) => ({ r: { data: g.data || '', desc: String(g.desc || ''), valor: +g.valor || 0, obs: g.obs || '', tipo: g.tipo }, gi }));
@@ -22498,7 +22499,7 @@ function mexe(el, n) { if (calmo() || !el || !el.animate) return; el.animate(MEX
       <label class="ng-valor">Valor (R$)<input name="valor" inputmode="decimal" placeholder="0,00" value="${v0 === '' ? '' : String(v0).replace('.', ',')}"></label>
       <label>Descrição<input name="desc" value="${esc(r ? r.desc : Rendas.DESC_TIPO[tipo] || '')}"></label>
       <label>Data<input name="data" type="date" value="${esc((r && r.data) || dataPadrao(tipo))}"></label>
-      <div id="rdPct" class="rd-pct"><label>% para investir<input name="pct" inputmode="decimal" value="${esc(pi)}"></label><div class="rd-pp"><span id="rdPad"></span><button type="button" class="lk" data-rdpadrao="1">Mudar o padrão</button></div></div>
+      <div id="rdPct" class="rd-pct"><label>% para investir<input name="pct" inputmode="decimal" value="${esc(pi)}"></label><div class="rd-pp"><span id="rdPad"></span><button type="button" class="lk" data-rdpadrao="1">Mudar</button></div></div>
       <label id="rdObs">Obs.<input name="obs" value="${esc((r && r.obs) || '')}"></label>
       <div class="ng-status" id="rdStatus" role="status"></div>
       <div class="botoes">${novo ? '' : '<button type="button" class="btn perigo" id="btApagar">Apagar</button>'}<button type="button" class="btn" id="btCancelar">${novo ? 'Fechar' : 'Cancelar'}</button><button class="btn pri">Salvar</button></div></form>`;
