@@ -139,7 +139,7 @@
   function limitesMes(C) {
     const E = C.E, mes = E.hoje.slice(0, 7), L = Li().doMes(E.dados, E.res, mes);
     if (!L.length) return '';
-    return `<section class="sh-det lim"><div class="sh-dt"><h2>Limites de ${mesNome(mes)}</h2><a href="#" class="sh-chip" data-es="aba:limites">editar</a></div>${L.map((x) => barraLimite(C, x)).join('')}<p class="sh-nota">O traço fino marca 80% do limite e o forte, o limite; o que passa escorre depois dele. Arraste na barra para ver quanto sobra por dia. Consumo e assinaturas do mês, pela data da compra.</p></section>`;
+    return `<section class="sh-det lim"><div class="sh-dt"><h2>Limites de ${mesNome(mes)} <button class="info" type="button" data-dica="O traço fino marca 80% do limite e o forte, o limite; o que passa escorre depois dele. Arraste na barra para ver quanto sobra por dia. Consumo e assinaturas do mês, pela data da compra." aria-label="O que é isto?">i</button></h2><a href="#" class="sh-chip" data-es="aba:limites">editar</a></div>${L.map((x) => barraLimite(C, x)).join('')}</section>`;
   }
   // em Grupos e regras: um campo por grupo
   function limitesCfg(C) {

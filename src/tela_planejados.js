@@ -47,6 +47,9 @@
         <div class="ex-vis" role="group" aria-label="Valores"><button class="${st.real ? '' : 'ativo'}" data-pa="ver:plan">Programado</button><button class="${st.real ? 'ativo' : ''}" data-pa="ver:real" data-tip="O que foi gasto de verdade em cada mês (aba Gastos, pela palavra do item)">Realizado</button></div></div></div>
       <div class="filtros pj-fil">${FILTROS.map(([k, t]) => `<button class="${st.filtro === k ? 'ativo' : ''}" data-pa="filtro:${k}">${t} <em>${cont(k)}</em></button>`).join('')}</div>`;
     if (st.msg) h += `<div class="pq-msg">${esc(st.msg)}</div>`;
+    // v1.22 · criar um item é o que mais se faz aqui: os botões ficam em cima da grade, e não no fim dela
+    h += `<div class="pj-acoes"><button class="btn pri" data-pa="novo">+ Novo item</button><button class="btn${st.modo === 'sug' ? ' sel' : ''}" data-pa="sug">Sugestões${nSug ? ` <em>${nSug}</em>` : ''}</button></div>`;
+    if (st.modo === 'sug') h += painel(C, lin);
     const prox = meses.findIndex((x) => x >= mesHoje);
     h += `<div class="pj-res"><div><small>${st.real ? 'gasto no ano' : 'programado no ano'}</small><b>${C.brl(totAno)}</b></div><div><small>média por mês</small><b>${C.brl(totAno / 12)}</b></div>${prox >= 0 ? `<div><small>${C.mesCurto(meses[prox])}</small><b>${C.brl(totMes[prox])}</b></div>` : ''}<div><small>itens</small><b>${lin.length}</b></div></div>`;
     if (!lin.length) {
@@ -80,8 +83,8 @@
       h += `<div class="pj-f"><span>Total</span>${totMes.map((v, k) => `<span class="${meses[k] === mesHoje ? 'hj' : ''}" data-v="${v.toFixed(2)}">${v >= 0.5 ? curto(v) : '·'}</span>`).join('')}<b>${C.brl(totAno)}</b></div></div></div>`;
       h += `<p class="pj-leg">${st.real ? '<i class="ok"></i>dentro do programado <i class="mais"></i>passou <i class="nao"></i>programado e não achado' : '<i class="k1"></i>menor <i class="k3"></i>maior <i class="mu"></i>mês mudado à mão'}</p>`;
     }
-    h += `<div class="pj-acoes"><button class="btn pri" data-pa="novo">+ Novo item</button><button class="btn${st.modo === 'sug' ? ' sel' : ''}" data-pa="sug">Sugestões${nSug ? ` <em>${nSug}</em>` : ''}</button><button class="btn${st.modo === 'copia' ? ' sel' : ''}" data-pa="copia">Copiar ${st.ano}</button></div>`;
-    h += painel(C, lin);
+    h += `<div class="pj-acoes"><button class="btn${st.modo === 'copia' ? ' sel' : ''}" data-pa="copia">Copiar ${st.ano} para outro ano</button></div>`;
+    if (st.modo !== 'sug') h += painel(C, lin);
     return h + '</div>';
   }
 

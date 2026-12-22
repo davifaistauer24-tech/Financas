@@ -2,6 +2,7 @@
 // Contexto C do app.js: { E, $, esc, brl, pct, MESES, nomeMes, mesCurto, dataBR, mudou, render }.
 (function (root) {
   'use strict';
+  const Gv = () => (typeof module !== 'undefined' && module.exports ? require('./gaveta.js') : root.Gaveta);
   const mod = (nome, arq) => (typeof module !== 'undefined' && module.exports ? require('./' + arq) : root[nome]);
   const Ca = () => mod('Carteira', 'carteira.js'), Mc = () => mod('MapaCalor', 'mapacalor.js'), Fx = () => mod('Fluxo', 'fluxo.js'), Sa = () => mod('Saude', 'saude.js');
   const est = { calorSel: '', calorEsc: 'hist', fluxoSel: '', cartAberta: {}, semZerados: false, cartMsg: '', cartSel: '', cartCfg: false, cartCompra: false, calorAba: 'cal', calorMes: '', calorCfg: false, movSel: '', movTk: '', movTodos: false };
@@ -49,9 +50,10 @@
       <div class="lb-ms"><div class="sh-m" data-tip="${esc(CA.det || '')}"><small>Retorno (TIR)</small><b class="${CA.alerta ? 'ruim' : ''}">${esc(CA.txt || '—')}</b></div><div class="sh-m"><small>Maior desvio</small><b class="${maior && Math.abs(maior.dif) > 0.03 ? 'ruim' : ''}">${maior ? (maior.dif >= 0 ? '+' : '−') + p1(Math.abs(maior.dif)) + ' ' + esc(maior.classe) : '—'}</b></div></div></div></section>`;
     // v0.97 · divisórias: arraste para desenhar a meta (encaixa de 0,5 em 0,5%) ou digite qualquer valor; a lista diz quanto comprar ou vender
     const dvc = cls.filter((c) => c.meta > 0 || c.atual > 0);
+    let metaH = '';   // v1.22 · a meta muda pouco: guardada embaixo do "Quanto falta", com os % à direita
     if (dvc.length >= 2) {
       const dv = { tot: K.totalAtivos, cl: dvc.map((c) => ({ c: c.classe, m: c.meta, a: c.pct, cor: c.cor })) };
-      h += `<section class="sh-det cr-dv" data-mi="dv" data-dv="${esc(JSON.stringify(dv))}"><div class="sh-dt"><h2>Meta de alocação</h2><span class="sh-chip">arraste ou digite</span></div><div class="dv-b"></div><div class="dv-l"></div></section>`;
+      metaH = Gv().html('ca_meta', 'Meta de alocação', dvc.map((c) => Math.round(c.meta * 100)).join(' · ') + '%', `<div class="cr-dv" data-mi="dv" data-dv="${esc(JSON.stringify(dv))}"><span class="sh-chip">arraste ou digite</span><div class="dv-b"></div><div class="dv-l"></div></div>`);
     }
     // rebalanceamento
     const ord = cls.slice().sort((x, y) => y.falta - x.falta), mx = Math.max(...cls.map((c) => Math.max(c.pct, c.meta)), 0.01) * 1.08;
@@ -59,6 +61,7 @@
       const ok = Math.abs(c.dif) <= 0.01, comprar = c.falta > 0 && !ok;
       return `<button class="ca-r ${c.classe === est.cartSel ? 'sel' : ''}" data-an="cart:sel:${esc(c.classe)}" style="animation-delay:${i * 45}ms"><span class="ca-n"><i style="background:${c.cor}"></i>${esc(c.classe)}</span><div class="ca-t" data-tip="${esc(c.classe)} · atual ${p1(c.pct)} · meta ${p1(c.meta)}${c.risco !== null ? ' · risco ' + p1(c.risco) : ''}"><b style="width:${(c.pct / mx * 100).toFixed(1)}%;background:${c.cor};animation-delay:${i * 60}ms"></b><u style="left:${(c.meta / mx * 100).toFixed(1)}%"></u></div><span class="ca-v">${p1(c.pct)}</span><span class="ca-d ${comprar ? 'ruim' : ok ? 'ok' : ''}">${ok ? '✓ na meta' : (comprar ? 'falta ' : 'passou ') + p1(Math.abs(c.dif))}</span></button>`; }).join('')}</div>
       <button class="btn pri ca-calc" data-ir="aporte">Calcular o aporte de ${esc(C.mesCurto(E.hoje.slice(0, 7)))}</button></section>`;
+    h += metaH;
     // detalhe da classe
     let c = cls.find((x) => x.classe === est.cartSel);
     if (est.cartSel === '__todos') { const todos = [].concat(...cls.map((q) => q.ativos.map((a) => Object.assign({}, a, { cor: q.cor, cl: q.classe })))).sort((x, y) => y.valor - x.valor);
@@ -77,8 +80,9 @@
   function historico(C, tks) {
     const D = C.E.dados, esc = C.esc, M = Ca().movimentos(D), fq = root.Motor.fmtQtd;
     const L = M.filter((m) => !est.movTk || String(m.ticker).toLowerCase() === est.movTk.toLowerCase()), N = est.movTodos ? L.length : 12;
-    let h = `<section class="sh-det ca-mov"><div class="sh-dt"><h2>Histórico de compras e vendas</h2><b>${M.length}</b></div>`;
-    if (!M.length) return h + '<p class="sh-nota">Nenhuma compra ou venda no histórico.</p></section>';
+    let h = '';
+    const guarda = (x) => Gv().html('ca_hist', 'Histórico de compras e vendas', M.length ? String(M.length) : 'vazio', x, { cls: 'ca-mov' });
+    if (!M.length) return guarda('<p class="sh-nota">Nenhuma compra ou venda no histórico.</p>');
     const tkm = [...new Set(M.map((m) => m.ticker))].sort();
     h += `<label class="sh-c ca-movf"><span>Ativo</span><select class="campo-am" data-anin="movtk"><option value="">Todos</option>${tkm.map((t) => `<option${t === est.movTk ? ' selected' : ''}>${esc(t)}</option>`).join('')}</select></label><div class="ca-hist">`;
     L.slice(0, N).forEach((m) => {
@@ -89,7 +93,7 @@
     });
     h += '</div>';
     if (L.length > N) h += `<button class="btn" data-an="cart:movtodos" style="margin-top:8px">Mostrar mais ${L.length - N}</button>`;
-    return h + '<small class="sh-ch">Toque numa linha para editar ou desfazer. Desfazer tira (ou devolve) a quantidade do ativo e, se for do aporte em andamento, o item volta a pendente.</small></section>';
+    return guarda(h + '<small class="sh-ch">Toque numa linha para editar ou desfazer. Desfazer tira (ou devolve) a quantidade do ativo e, se for do aporte em andamento, o item volta a pendente.</small>');
   }
   function resumoCarteira(C) {
     const K = Ca().calcular(C.E.dados), brl = C.brl;
@@ -480,7 +484,7 @@
   const larguraFluxo = (cheia) => { const w = typeof window !== 'undefined' ? window.innerWidth : 700; return w <= 900 ? Math.max(330, w - 40) : cheia ? Math.min(1400, w - 330) : 470; };
   function fluxo(C) {
     if (!C.E.res) return '';
-    return `<div class="sl"><h1 class="sl-t">Fluxo do dinheiro</h1><div class="det">Mês escolhido em cima. Mesmas regras da cascata: pago por caixinha fica fora, "(transbordo)" de compra de antes do mês = Arrasto, "(n/m)" = Parcelas.</div><section class="painel">${fluxoCorpo(C, larguraFluxo(true))}</section></div>`;
+    return `<div class="sl fx-tela"><h1 class="sl-t">Fluxo do dinheiro <button class="info" type="button" data-dica="Mês escolhido em cima. Mesmas regras da cascata: pago por caixinha fica fora, &quot;(transbordo)&quot; de compra de antes do mês = Arrasto, &quot;(n/m)&quot; = Parcelas." aria-label="O que é isto?">i</button></h1><section class="painel">${fluxoCorpo(C, larguraFluxo(true))}</section></div>`;
   }
   // desenho do fluxo na largura real do painel (o Consolidado chama depois de montar a página)
   function fluxoDesenho(C, W) {

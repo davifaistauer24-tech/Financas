@@ -23,7 +23,7 @@
 | `telas.<tela>.seg` | segundos nela (parado mais de 1 min conta 1 min) |
 | `telas.<tela>.voltas` | abriu, não tocou em nada e voltou em menos de 8 s |
 | `telas.<tela>.fundo` ÷ `fundoN` | até onde rolou, em média (% da altura) |
-| `acoes."tela\|ação"` | toques. `ir:x` abre a tela x; `campo:x` mudou um campo; `janela y\|ação` foi dentro da janela y. As 60 mais usadas da semana |
+| `acoes."tela\|ação"` | toques. `ir:x` abre a tela x; `abre:x` tocou na linha que guarda x (v1.22); `campo:x` mudou um campo; `janela y\|ação` foi dentro da janela y. As 60 mais usadas da semana |
 | `caminhos."a>b"` | foi da tela a para a b. Os 40 mais usados |
 | `janelas.<janela>` | `n` vezes que fechou, `salvou` gravações, `segSalvar` segundos somados das que gravaram, `desistiu` fechou sem gravar, `desistiuDepoisDeMexer` dessas, as em que já havia digitado |
 | `vazio.<tela>` | toques em lugar que não faz nada |

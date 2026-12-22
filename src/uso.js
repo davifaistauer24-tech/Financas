@@ -7,11 +7,11 @@
   'use strict';
   const CHAVE = 'financas.uso', SEMANAS = 8, MAX_ACOES = 60, MAX_CAMINHOS = 40, VOLTA_S = 8, PAUSA_S = 60, NOVA_ABERTURA_MS = 5 * 60e3;
   // botões cujo valor é um nome fixo do código: valor = quais primeiras partes podem levar a segunda ("aba:mc")
-  const VALOR = { ir: [], acao: [], novo: [], dir: [], lista: [], perx: [], rper: [], filtro: [], fprec: [], pmf: [], ctop: [], pacao: [], assord: [], rz: [], pvg: [], cog: [], ngd: [],
+  const VALOR = { ir: [], abre: [], acao: [], novo: [], dir: [], lista: [], perx: [], rper: [], filtro: [], fprec: [], pmf: [], ctop: [], pacao: [], assord: [], rz: [], pvg: [], cog: [], ngd: [],
     exlimpa: [], temaacao: [], cot: [], ini: [], cv: [], ds: [], q: [], qe: [], sa: [], ap: [], pl: [], pv: [], pj: [], ctcfg: [],
     cx: ['sub', 'pp'], ac: ['aba'], an: ['calor', 'cart'], co: ['aba', 'modo'], lb: ['aba'], es: ['aba', 'vis'], vir: ['aba'], pa: ['ver'] };
   // atributos que são desenho ou dado, não ação
-  const FORA = new Set(['tip', 'dica', 'mi', 'j', 'v', 'n', 'i', 'k', 'g', 'm', 'w', 'l', 'd', 'r', 'br', 'bv', 'bi-g', 'bi-o', 'bi-sel', 'moeda', 'moeda-zero', 'nm', 'nome', 'foto', 'id', 'aba', 'tela', 'nt', 'grp', 'lim', 'top', 'apk', 'falta', 'esp', 'cap', 'de', 'd0', 'm0', 'ch']);
+  const FORA = new Set(['tip', 'dica', 'mi', 'j', 'v', 'n', 'i', 'k', 'g', 'm', 'w', 'l', 'd', 'r', 'br', 'bv', 'bi-g', 'bi-o', 'bi-sel', 'moeda', 'moeda-zero', 'nm', 'nome', 'foto', 'id', 'aba', 'tela', 'nt', 'grp', 'lim', 'top', 'apk', 'falta', 'esp', 'cap', 'de', 'd0', 'm0', 'ch', 'gv']);
   const PALAVRA = /^[a-z][a-zA-Z_]{0,15}$/, ID_BOTAO = /^(bt|ng|qe|qo|qf|qc|ct|diag|lat)[A-Z][A-Za-z]{0,18}$|^fab$/;
   const CLICAVEL = 'button,a,summary,label,input,select,textarea,[role=button],[role=slider],.clicavel';
 
@@ -173,19 +173,19 @@
   }
   // ---------- Configurações ----------
   const JANELAS = { fmNovo: 'Novo gasto', fmGasto: 'Editar gasto', fmRenda: 'Renda', fmAss: 'Assinatura', fmPlan: 'Gasto programado', fmPar: 'Parcelas' };
-  function cartao(E, esc, titulos, aberto) {
+  function cartao(E, esc, titulos) {
     if (!E.dados) return '';
-    const cab = (s) => `<section class="painel"><details class="cfg-blk" data-cfgab="uso"${aberto}><summary><h2>Uso do app</h2><span class="det">${s}</span></summary><p>O app anota as telas e os botões usados em cada aparelho, para o Claude sugerir melhorias. Valores, nomes e o que é digitado nunca são anotados.</p>`;
-    if (E.dados.usoDesligado) return cab('desligado') + '<div class="seg"><button class="btn" data-uso="ligar">Ligar</button></div></details></section>';
+    const cab = (s, corpo) => root.Gaveta.html('cf_uso', 'Uso do app', s, `<p>O app anota as telas e os botões usados em cada aparelho, para o Claude sugerir melhorias. Valores, nomes e o que é digitado nunca são anotados.</p>` + corpo);
+    if (E.dados.usoDesligado) return cab('desligado', '<div class="seg"><button class="btn" data-uso="ligar">Ligar</button></div>');
     const X = { uso: E.dados.uso }; gravar(); porNosDados(X, ler(), E.hoje);   // com o que este aparelho anotou e ainda não foi junto
     const R = resumo(X.uso, E.hoje, Object.keys(titulos)), nm = (k) => esc(titulos[k] || k), vezes = (n) => n + (n === 1 ? ' vez' : ' vezes');
     const lin = (t, v) => (v ? `<p><b>${t}:</b> ${v}</p>` : '');
     const des = R.desistencias.filter((x) => JANELAS[x.k]).slice(0, 3);
-    return cab(R.dias ? R.dias + (R.dias === 1 ? ' dia de uso anotado' : ' dias de uso anotados') : 'começando a anotar')
-      + lin('Mais abertas', R.usadas.slice(0, 5).map((x) => nm(x.k) + ' (' + x.n + ')').join(', '))
+    return cab(R.dias ? R.dias + (R.dias === 1 ? ' dia de uso anotado' : ' dias de uso anotados') : 'começando a anotar',
+      lin('Mais abertas', R.usadas.slice(0, 5).map((x) => nm(x.k) + ' (' + x.n + ')').join(', '))
       + (R.bastaPouco ? lin('Ainda não abertas', R.nunca.map(nm).join(', ')) : '')
       + lin('Fechadas sem salvar', des.map((x) => JANELAS[x.k] + ' (' + x.desistiu + ' de ' + vezes(x.n) + ')').join(', '))
-      + '<div class="seg"><button class="btn" data-uso="desligar">Desligar e apagar</button></div></details></section>';
+      + '<div class="seg"><button class="btn" data-uso="desligar">Desligar e apagar</button></div>');
   }
   const api = { CHAVE, nomeAcao, somar, podar, porNosDados, resumo, semanaDe, iniciar, naTela, aoGravar, cartao };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Uso = api;

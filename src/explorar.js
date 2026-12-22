@@ -4,6 +4,7 @@
 // Contexto C do app.js: { E, $, esc, brl, pct, MESES, nomeMes, mesCurto, dataBR, mudou, render }.
 (function (root) {
   'use strict';
+  const Gv = () => (typeof module !== 'undefined' && module.exports ? require('./gaveta.js') : root.Gaveta);
   const mod = (nome, arq) => (typeof module !== 'undefined' && module.exports ? require('./' + arq) : root[nome]);
   const Gf = () => mod('Graf', 'graf.js'), Lb = () => mod('Liberdade', 'liberdade.js'), Ca = () => mod('Carteira', 'carteira.js'), Ct = () => mod('Cartoes', 'cartoes.js'), Sd = () => mod('Saude', 'saude.js');
   const Mo = () => root.Motor;
@@ -134,9 +135,12 @@
     const Lm = mod('Limites', 'limites.js'), lims = (Lm && Lm.lista(C.E.dados)) || {}, limDe = (n) => { const k = Object.keys(lims).find((x) => x.toLowerCase() === String(n).toLowerCase()); return k ? lims[k] : 0; };
     const topJ = (g) => esc(JSON.stringify((g.itens || []).slice().sort((a, b) => b.valor - a.valor).slice(0, 5).map((x) => [String(x.desc).slice(0, 40), dd(x.data), Math.round(x.valor * 100) / 100])));
     const icG = (n) => (root.IconesSvg ? root.IconesSvg.svg(root.IconesSvg.porNome(n), 'ic') : '');
-    const lin = L.map((g, i) => { ac += g.valor; return `<div class="gp-l" style="--c:${cor(i)};--i:${i}" data-gnome="${esc(g.nome)}" data-n="${g.n || 1}" data-nt="${(g.itens || []).length}" data-lim="${limDe(g.nome)}" data-top="${topJ(g)}" data-tip="${esc(dicaGrupo(C, g, tot, 8) + `<div class="gx-s">acumulado ${p1(ac / tot)}</div>`)}">
+    const LIN = L.map((g, i) => { ac += g.valor; return `<div class="gp-l" style="--c:${cor(i)};--i:${i}" data-gnome="${esc(g.nome)}" data-n="${g.n || 1}" data-nt="${(g.itens || []).length}" data-lim="${limDe(g.nome)}" data-top="${topJ(g)}" data-tip="${esc(dicaGrupo(C, g, tot, 8) + `<div class="gx-s">acumulado ${p1(ac / tot)}</div>`)}">
       <span class="tile">${icG(g.nome)}</span><div class="gp-m"><div class="gp-tl"><span class="gp-n">${esc(g.nome)}</span><b>${C.brl(g.valor)}</b></div><div class="fl-tr gp-tr"><i style="width:${(g.valor / mx * 100).toFixed(1)}%"></i></div></div><small>${p0(g.valor / tot)}</small></div>` +
-      (i === ate80 - 1 && ate80 < L.length ? `<div class="gp-80" role="separator"><span>acima daqui: 80% do consumo</span></div>` : ''); }).join('');
+      (i === ate80 - 1 && ate80 < L.length ? `<div class="gp-80" role="separator"><span>acima daqui: 80% do consumo</span></div>` : ''); });
+    // v1.22 · os 5 maiores à vista; os outros, pequenos, numa linha só (com 6, mostra os 6)
+    const TOPO = 5, resto = LIN.length > TOPO + 1 ? L.slice(TOPO) : [];
+    const lin = resto.length ? LIN.slice(0, TOPO).join('') + Gv().html('hj_grupos', 'Outros ' + resto.length + ' grupos', C.brl(resto.reduce((s, g) => s + g.valor, 0)), '<div class="gp-lista">' + LIN.slice(TOPO).join('') + '</div>', { dentro: true }) : LIN.join('');
     return `<div class="ex-cab"><div><h2>Gasto por grupo ${info(C, 'Consumo do dia a dia do mês por grupo, sem parcelas, sem o que a caixinha pagou e sem o arrasto do mês anterior (os mesmos grupos do Fluxo). A linha tracejada marca onde o acumulado passa de 80%: os grupos acima dela explicam a maior parte do gasto. Passe o mouse (ou toque) para ver as maiores compras de cada grupo.')}</h2><div class="sub">${C.nomeMes(mes)}${renda > 0 ? ' · ' + p0(tot / renda) + ' da renda' : ''}${L.length > 1 ? ' · ' + ate80 + (ate80 === 1 ? ' grupo faz' : ' grupos fazem') + ' 80%' : ''}</div></div><div class="ex-num"><b>${C.brl(tot)}</b><small>consumo</small></div></div>
       <div class="cr-pilha">${pilha}</div><div class="gp-lista" data-mi="gs">${lin}</div>`;
   }
