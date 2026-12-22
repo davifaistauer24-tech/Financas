@@ -2935,3 +2935,6 @@ html, .folha-corpo { overflow-anchor: none; }
   .ct-rodape .btn { min-height: 40px; }
   .ct-rod-bts { flex: none; margin-left: 0; }
 }
+/* v1.10 · valor pago de verdade ao lado da quantidade, e o balanço do aporte */
+.apo-ac .apo-vp { flex: 1 1 80px; }
+.apo-bal { margin-top: 8px; }

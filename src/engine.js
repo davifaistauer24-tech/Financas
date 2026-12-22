@@ -999,8 +999,9 @@
       ['outras entradas', -ganhosF], ['foi p/ o próximo mês', -transb],
     ];
     const conta = lp.sobra + partes.reduce((s, p) => s + p[1], 0);
-    // v1.05 · dinheiro parado na corretora (rendimento + transferido e ainda não comprado): fora da conta corrente, mostrado à parte
-    let corretora = 0; try { const A = APM(); if (A && A.saldoCorretora) corretora = A.saldoCorretora(dados).valor; } catch (e) { /* sem carteira */ }
+    // v1.10 · o dinheiro de investimento fica à parte: o app não mostra um saldo "na corretora" (oscila com as cotações);
+    // da conta sai o que você transferiu ou comprou, e o rendimento parado você atualiza no Calcular antes do aporte
+    const corretora = 0;
     return { livre: lp.sobra, guardado: g.total, nomesSaldo: g.nomes, conta, aSair: conta - (lp.sobra - (g.semRend !== undefined ? g.semRend : g.total)), partes, corretora };
   }
 
