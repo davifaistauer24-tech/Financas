@@ -3039,7 +3039,7 @@ html, .folha-corpo { overflow-anchor: none; }
 .ac-mp input[type=date] { width: 148px; } .ac-novo > summary { list-style: none; } .ac-novo > summary::-webkit-details-marker { display: none; }
 /* barra Salvar: sempre fundo cheio; dentro da folha cola embaixo (não há barra de abas ali) */
 .pp-rod.pp-rod.pp-rod { background-color: var(--card-solido, var(--card)); background-image: none; }
-.folha .pp-rod.pp-rod.pp-rod { bottom: 8px; }
+.folha .pp-rod.pp-rod.pp-rod { bottom: calc(8px - var(--folha-pb, 0px) + env(safe-area-inset-bottom, 0px)); }
 /* cores que perdiam para uma regra geral */
 .ex-dia header > .ex-hoje:not(.fut) { color: var(--card); font-size: var(--fs-xs); font-weight: 800; }
 .pop-menu .mt-n.ruim { color: var(--sobre-aviso, #fff) !important; }
@@ -3116,7 +3116,7 @@ header.topo { margin-inline: -16px; padding-inline: 16px; }
 <dialog id="dlg"></dialog>
 <script>
 window.addEventListener('DOMContentLoaded', function () {
-window.VERSAO_APP = 'v1.18 · 22/12 09:07';
+window.VERSAO_APP = 'v1.18 · 22/12 09:08';
 // Ferramentas comuns dos gráficos do app: curva suave, linha vertical que segue o mouse/dedo com os valores,
 // dica flutuante (data-tip) e animações de entrada. Sem dependência do resto do app.
 (function (root) {
@@ -7900,6 +7900,7 @@ window.VERSAO_APP = 'v1.18 · 22/12 09:07';
     const ultimaNova = novas.length ? novas[novas.length - 1] : '';
     return { novas, ultimaNova, mudou, linha: ultimaNova ? atual[ultimaNova] : null, resumo: ultimaNova === somaMes(mesAtual, -1) ? textoResumo(atual[ultimaNova]) : '' };
   }
+  const mesTxt = (k) => (/^\d{4}-\d{2}$/.test(k || '') ? ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'][+k.slice(5) - 1] + '/' + k.slice(2, 4) : String(k || ''));
   const pctTxt = (v) => (Math.round(v * 100) + '%').replace('-', '−');
   function textoResumo(L) {
     let s = 'Renda ' + rsTxt(L.renda) + '   ·   gasto ' + rsTxt(L.gasto);
@@ -8025,7 +8026,7 @@ window.VERSAO_APP = 'v1.18 · 22/12 09:07';
     const mr = dados.modeloRitmo, ultFechado = somaMes(mesHoje, -1);
     if (!mr) P('ritmo', 3, 'Recalibrar o Ritmo', 1, 'o modelo da previsão ainda não foi calibrado', 'Recalibrar');
     else if (mr.baseAte < ultFechado && String(mr.calibradoEm).slice(0, 7) < mesHoje) P('ritmo', 3, 'Recalibrar o Ritmo', 1, mesExtenso(ultFechado) + ' fechou e ainda não entrou no modelo', 'Recalibrar');
-    else P('ritmo', 3, 'Ritmo recalibrado em ' + ddmm(String(mr.calibradoEm)), 2, 'base ' + mr.baseDe + ' a ' + mr.baseAte + ' (' + mr.meses + ' meses)', 'Resumo');
+    else P('ritmo', 3, 'Ritmo recalibrado em ' + ddmm(String(mr.calibradoEm)), 2, 'base ' + mesTxt(mr.baseDe) + ' a ' + mesTxt(mr.baseAte) + ' (' + mr.meses + (mr.meses === 1 ? ' mês)' : ' meses)'), 'Resumo');
     return { fim, ini, itens: it, feitos: it.filter((x) => x.estado === 2).length, janela: naJanela(hoje) };
   }
   function faltaTexto(chk) {
@@ -22263,7 +22264,7 @@ function mexe(el, n) { if (calmo() || !el || !el.animate) return; el.animate(MEX
       <p class="det">Leitor do Excel: ${window.XLSX ? 'carregado' : '<b class="ruim">não carregou</b>'}. A lógica do app foi conferida contra o Gastos.xlsm de 07/12/2026 (tools/validar.js), com 0 diferenças.</p></details></section>`;
     h += `<section class="painel"><h2>Sobre o app</h2>
       <p class="det">Versão do app: ${esc(window.VERSAO_APP || '?')} · <button class="btn" data-atualizarapp="1">Atualizar o app</button> ${E.versaoMsg ? esc(E.versaoMsg) : ''}</p>
-      <p>Modelo do Ritmo: ${mr ? 'calibrado em ' + dataBR(mr.calibradoEm) + ' (base ' + esc(mr.baseDe) + ' a ' + esc(mr.baseAte) + '). Recalibra sozinho quando entra mês novo.' : 'sem calibração (importe o xlsm).'}</p>
+      <p>Modelo do Ritmo: ${mr ? 'calibrado em ' + dataBR(mr.calibradoEm) + ' (base ' + esc(mr.baseDe ? mesCurto(String(mr.baseDe)) : '') + ' a ' + esc(mr.baseAte ? mesCurto(String(mr.baseAte)) : '') + '). Recalibra sozinho quando entra mês novo.' : 'sem calibração (importe o xlsm).'}</p>
       <p>Cotações automáticas: função "cotacoes" do Supabase (README, seção 3).</p></section>`;
     return h + '</div>';
   }
