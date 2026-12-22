@@ -2511,6 +2511,25 @@ dialog.qd-ver { border: 0; }
   .kpi.kpi-dia:has(> .kd-st) > .mi-dia { grid-column: 1; }
 }
 @media (min-width: 1000px) { .kd-st b { font-size: 20px; line-height: 24px; } .kd-st { row-gap: 16px; } }
+/* v1.11 · revisão de design (22/12) */
+/* topo das abas (Hoje, Extrato, Futuro): o fundo é o mesmo da página, então o que rola por baixo não aparece mais atrás do título;
+   só os últimos 10px somem aos poucos, para não virar uma faixa dura */
+header.topo { background-color: var(--fundo); background-image: var(--bg-img, none); background-attachment: fixed; background-repeat: no-repeat;
+  -webkit-backdrop-filter: none; backdrop-filter: none;
+  -webkit-mask-image: linear-gradient(#000 calc(100% - 10px), transparent); mask-image: linear-gradient(#000 calc(100% - 10px), transparent); }
+header.topo.com-voltar { -webkit-mask-image: none; mask-image: none; }
+/* cartões do Hoje no celular: o rótulo não é mais cortado ("pode ga…", "cheg…"); quando não cabe na linha, o valor desce, à direita */
+@media (max-width: 640px) {
+  .kpi .kl > div { flex-wrap: wrap; row-gap: 0; }
+  .kpi .kl span { white-space: normal; overflow: visible; }
+  .kpi .kl b { margin-left: auto; }
+}
+/* Por dia no computador: os números da direita não passam por baixo da setinha do canto */
+@media (min-width: 641px) { .kpi.kpi-dia.clicavel:has(> .kd-st) > .kd-st { padding-right: 16px; } }
+/* menu lateral: "Grupos e regras" em uma linha só */
+@media (min-width: 1000px) { :root { --lateral: 264px; } .lat-it { white-space: nowrap; } }
+/* ano nos meses do Orçamento: "Jan/27" em vez de "Jan27" */
+.ob-m small::before { content: '/'; }
 /* painel lateral: as telas do mês (Orçamento, Cartões, Caixinhas, Virada, Assinaturas) e as Remessas são estreitas;
    no computador o véu é mais leve, para a tela de baixo continuar legível */
 @media (min-width: 1000px) {
@@ -2953,25 +2972,6 @@ html, .folha-corpo { overflow-anchor: none; }
 /* v1.10 · valor pago de verdade ao lado da quantidade, e o balanço do aporte */
 .apo-ac .apo-vp { flex: 1 1 80px; }
 .apo-bal { margin-top: 8px; }
-/* v1.11 · revisão de design (22/12) */
-/* topo das abas (Hoje, Extrato, Futuro): o fundo é o mesmo da página, então o que rola por baixo não aparece mais atrás do título;
-   só os últimos 10px somem aos poucos, para não virar uma faixa dura */
-header.topo { background-color: var(--fundo); background-image: var(--bg-img, none); background-attachment: fixed; background-repeat: no-repeat;
-  -webkit-backdrop-filter: none; backdrop-filter: none;
-  -webkit-mask-image: linear-gradient(#000 calc(100% - 10px), transparent); mask-image: linear-gradient(#000 calc(100% - 10px), transparent); }
-header.topo.com-voltar { -webkit-mask-image: none; mask-image: none; }
-/* cartões do Hoje no celular: o rótulo não é mais cortado ("pode ga…", "cheg…"); quando não cabe na linha, o valor desce, à direita */
-@media (max-width: 640px) {
-  .kpi .kl > div { flex-wrap: wrap; row-gap: 0; }
-  .kpi .kl span { white-space: normal; overflow: visible; }
-  .kpi .kl b { margin-left: auto; }
-}
-/* Por dia no computador: os números da direita não passam por baixo da setinha do canto */
-@media (min-width: 641px) { .kpi.kpi-dia.clicavel:has(> .kd-st) > .kd-st { padding-right: 16px; } }
-/* menu lateral: "Grupos e regras" em uma linha só */
-@media (min-width: 1000px) { :root { --lateral: 264px; } .lat-it { white-space: nowrap; } }
-/* ano nos meses do Orçamento: "Jan/27" em vez de "Jan27" */
-.ob-m small::before { content: '/'; }
 </style>
 <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js" defer></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js" defer></script>
@@ -2983,7 +2983,7 @@ header.topo.com-voltar { -webkit-mask-image: none; mask-image: none; }
 <dialog id="dlg"></dialog>
 <script>
 window.addEventListener('DOMContentLoaded', function () {
-window.VERSAO_APP = 'v1.11-design · 22/12 04:48';
+window.VERSAO_APP = 'v1.11-design · 22/12 04:49';
 // Ferramentas comuns dos gráficos do app: curva suave, linha vertical que segue o mouse/dedo com os valores,
 // dica flutuante (data-tip) e animações de entrada. Sem dependência do resto do app.
 (function (root) {
