@@ -396,18 +396,21 @@
       out.faixas = base.faixas.slice();
       const xn = xc[2] + nW + (xc[3] - xc[2] - nW) * 0.5 - nW / 2;
       blocos.forEach((b) => {
-        let y = b.y, o = 0; const pais = {};
+        let y = b.y, o = 0; const pais = {}, ordem = [];
         b.rows.forEach((r) => {
           out.grupos.push({ ...r, y, cy: y + Math.max(r.h, ROW) / 2 });
-          if (r.pai) { const p = pais[r.pai] = pais[r.pai] || { nome: r.pai, v: r.paiV, ys: y, filhos: [] }; p.ye = y + r.slot; p.filhos.push({ r, y }); }
-          else { out.faixas.push({ de: b.dd.nome === d0.nome ? 'g' : 'd', nome: b.dd.nome === d0.nome ? r.nome : b.dd.nome, cor: r.cor, x1: xc[2] + nW, y1: b.dd.y + o, x2: xc[3], y2: y, h: r.v * sc, dn: b.dd.nome, gn: r.nome }); o += r.v * sc; }
+          if (r.pai) { if (!pais[r.pai]) { pais[r.pai] = { nome: r.pai, v: r.paiV, ys: y, filhos: [] }; ordem.push({ p: pais[r.pai] }); } const p = pais[r.pai]; p.ye = y + r.slot; p.filhos.push({ r, y }); }
+          else ordem.push({ r, y });
           y += r.slot + G4;
         });
-        // galhos: bloco do destino → galho → cada filho
-        let og = o; Object.values(pais).forEach((p) => {
-          const h = Math.max(2.5, p.v * sc), yg = (p.ys + p.ye) / 2 - h / 2;
+        // v1.11 · as faixas saem do bloco na mesma ordem em que chegam na coluna da direita (galhos e itens soltos juntos);
+        // antes os itens soltos saíam por cima e os galhos por baixo, e a faixa do Fundo cruzava a de Ações Nacionais
+        ordem.forEach((e) => {
+          if (e.r) { const r = e.r; out.faixas.push({ de: b.dd.nome === d0.nome ? 'g' : 'd', nome: b.dd.nome === d0.nome ? r.nome : b.dd.nome, cor: r.cor, x1: xc[2] + nW, y1: b.dd.y + o, x2: xc[3], y2: e.y, h: r.v * sc, dn: b.dd.nome, gn: r.nome }); o += r.v * sc; return; }
+          // galho: bloco do destino → galho → cada filho
+          const p = e.p, h = Math.max(2.5, p.v * sc), yg = (p.ys + p.ye) / 2 - h / 2;
           out.nos.push({ x: xn, y: yg, h, nome: p.nome, v: p.v, cor: b.dd.cor, de: b.dd.nome });
-          out.faixas.push({ de: 'd', nome: b.dd.nome, cor: b.dd.cor, x1: xc[2] + nW, y1: b.dd.y + og, x2: xn, y2: yg, h: p.v * sc, dn: b.dd.nome, gn: p.nome }); og += p.v * sc;
+          out.faixas.push({ de: 'd', nome: b.dd.nome, cor: b.dd.cor, x1: xc[2] + nW, y1: b.dd.y + o, x2: xn, y2: yg, h: p.v * sc, dn: b.dd.nome, gn: p.nome }); o += p.v * sc;
           let oc = 0; p.filhos.forEach(({ r, y: yr }) => { out.faixas.push({ de: 'd', nome: b.dd.nome, cor: r.cor, x1: xn + nW, y1: yg + oc, x2: xc[3], y2: yr, h: r.v * sc, dn: b.dd.nome, gn: p.nome + '|' + r.nome }); oc += r.v * sc; });
         });
       });

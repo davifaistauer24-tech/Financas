@@ -5,7 +5,8 @@
   const mod = (nome, arq) => (typeof module !== 'undefined' && module.exports ? require('./' + arq) : root[nome]);
   const somaMes = (k, n) => { const t = +k.slice(0, 4) * 12 + (+k.slice(5, 7) - 1) + n; return Math.floor(t / 12) + '-' + String((t % 12) + 1).padStart(2, '0'); };
   const FORMAS_OK = (f) => ['', 'Dinheiro', 'PIX', 'Assinatura', 'Reserva', 'Investimento'].includes(f) || f.startsWith('Cartão');
-  const nomes = (l, max) => l.slice(0, max || 4).join(', ') + (l.length > (max || 4) ? '…' : '');
+  // v1.11 · cada nome uma vez só (era "Mercado, Mercado, Restaurante…")
+  const nomes = (l, max) => { const u = [...new Set(l)]; return u.slice(0, max || 4).join(', ') + (u.length > (max || 4) ? '…' : ''); };
   const br = (iso) => iso.slice(8, 10) + '/' + iso.slice(5, 7);
   function conferir(dados, res, hoje) {
     const B = res.base.g, G = mod('Virada', 'virada.js').criarGrupos(dados), mesA = hoje.slice(0, 7), mesP = somaMes(mesA, -1), itens = [];
