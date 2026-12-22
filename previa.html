@@ -3112,7 +3112,7 @@ nav.abas .leque button { width: 80px; }
 <dialog id="dlg"></dialog>
 <script>
 window.addEventListener('DOMContentLoaded', function () {
-window.VERSAO_APP = 'v1.18 · 22/12 09:03';
+window.VERSAO_APP = 'v1.18 · 22/12 09:04';
 // Ferramentas comuns dos gráficos do app: curva suave, linha vertical que segue o mouse/dedo com os valores,
 // dica flutuante (data-tip) e animações de entrada. Sem dependência do resto do app.
 (function (root) {
@@ -12450,7 +12450,7 @@ function mexe(el, n) { if (calmo() || !el || !el.animate) return; el.animate(MEX
     sv += `<path class="pv-area cx-aeu" d="${G.faixa(meio, base)}" fill="url(#cxdEu)"/>`;
     if (i.meta > 0) sv += `<line x1="${l0}" x2="${W - r0}" y1="${f(Y(i.meta))}" y2="${f(Y(i.meta))}" stroke="var(--aviso)" stroke-width="1.6" stroke-dasharray="5 4"/><text x="${l0 + 6}" y="${f(Y(i.meta) - 5)}" font-size="11" font-weight="700" fill="var(--aviso)">meta ${C.brl(i.meta)}</text>`;
     // v1.18 · "previsto" vai por cima das áreas (antes a cor da caixinha cobria a palavra)
-    sv += `<text x="${f(X(hk) + 6)}" y="${f(t0 + 10)}" font-size="11" font-weight="700" fill="var(--sub)">previsto →</text>`;
+    sv += `<text x="${f(X(hk) + 6)}" y="${f(t0 - 4)}" font-size="11" fill="var(--sub)">previsto →</text>`;
     // hoje: linha vertical fina
     sv += `<line x1="${f(X(hk))}" x2="${f(X(hk))}" y1="${t0}" y2="${f(H - b0)}" stroke="var(--txt)" stroke-opacity=".25" stroke-dasharray="2 3"/>`;
     // total: cheio no passado, tracejado no futuro
