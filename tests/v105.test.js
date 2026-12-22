@@ -80,7 +80,7 @@ test('Rendimento R$ de um aporte novo começa vazio (v1.10: você confere na cor
 
 test('telas: histórico de transferências no Aporte; nada de "Na corretora" no Na conta (v1.10)', () => {
   const t = ler('tela_aporte.js'), a = ler('app.js');
-  assert.match(t, /Transferências para a corretora/); assert.match(t, /data-ap="transf"/); assert.match(t, /data-ap="transfapaga:/);
+  assert.match(t, /Histórico de transferências e remessas/); assert.match(t, /data-ap="transf"/); assert.match(t, /data-ap="transfapaga:/);
   assert.doesNotMatch(t, /Na corretora \(Brasil\)/); assert.doesNotMatch(a, /\['Na corretora'/);
 });
 

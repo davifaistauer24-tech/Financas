@@ -155,7 +155,7 @@
     const L = listaDe(dados, tipo), c = L[i]; if (!c) return 'Registro não encontrado.';
     const C = dados.carteira, a = C && C.ativos.find((x) => eqi(x.ticker, c.ticker));
     if (a) { if (tipo === 'venda') mexer(C, a, +c.qtd || 0, +c.baixa || 0); else mexer(C, a, -(+c.qtd || 0), -(+c.valor || 0)); C.em = hoje; }
-    if (tipo === 'compra') { const l = linhaDoPlano(dados, c); if (l) { l.feito = false; delete l.valorFeito; } }
+    if (tipo === 'compra') { const l = linhaDoPlano(dados, c); if (l) { l.feito = false; delete l.valorFeito; delete l.qtdFeita; } }
     L.splice(i, 1);
     return '';
   }
@@ -173,7 +173,7 @@
       const baixa = baixaDe(C, a, n.qtd); mexer(C, a, -n.qtd, -baixa); c.baixa = baixa;
     } else {
       mexer(C, a, n.qtd - (+c.qtd || 0), n.valor - (+c.valor || 0));
-      const l = linhaDoPlano(dados, c); if (l) l.valorFeito = r2(n.valor);
+      const l = linhaDoPlano(dados, c); if (l) { l.valorFeito = r2(n.valor); if (n.qtd > 0) l.qtdFeita = n.qtd; }
     }
     c.data = n.data; c.qtd = r2000(n.qtd); c.valor = r2(n.valor); C.em = hoje;
     return '';
