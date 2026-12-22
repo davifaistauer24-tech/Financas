@@ -122,3 +122,19 @@ test('Acessibilidade: botão Urgente do Quadro tem nome, o mês escolhido do Or�
   assert.match(funcao(a, 'orcamentoPainel'), /data-orcmes="\$\{d\.m\}" aria-pressed="\$\{d\.m === sel\.m\}"/);
   assert.match(a, /id="selBkp" aria-label="Cópia automática para voltar"/);
 });
+
+test('Extrato: valor gravado em texto ("12,50") não vira R$ NaN e conta como o motor conta', () => {
+  global.Rendas = require('../src/rendas.js');
+  const fresco = () => { delete require.cache[require.resolve('../src/tela_extrato.js')]; return require('../src/tela_extrato.js'); };
+  const TE = fresco(), C = (E) => ({ E, esc: (s) => String(s), nomeMes: (m) => m, dataBR: (x) => x, brl: (v) => 'R$ ' + Math.round(v) });
+  // Renda: uma entrada com valor em texto
+  const Er = { hoje: HOJE, mes: '2026-12', busca: '', rPer: 'mes', lista: 'renda',
+    dados: { renda: [{ data: '2026-12-05', desc: 'Salário', valor: 5400 }, { data: '2026-12-10', desc: 'Bônus', valor: '12,50' }], ganhos: [] } };
+  const hr = TE.html(C(Er));
+  assert.doesNotMatch(hr, /NaN/);
+  assert.match(hr, /R\$ 5\.400,00<\/em>/, 'o total do mês soma o que o motor soma');
+  // Gastos (a lista precisa do app inteiro): o total e cada linha usam +valor || 0
+  const s = src('tela_extrato.js');
+  assert.match(s, /const rs2 = \(v\) => \{ v = Math\.round\(\(\+v \|\| 0\) \* 100\) \/ 100;/);
+  assert.match(s, /soma\[it\.tp\] \+= \+it\.g\.valor \|\| 0;/);
+});

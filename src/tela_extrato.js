@@ -2,8 +2,9 @@
 (function (root) {
   'use strict';
   const nf2 = new Intl.NumberFormat('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-  const rs2 = (v) => { v = Math.round((v || 0) * 100) / 100; return (v < 0 ? '−R$ ' : 'R$ ') + nf2.format(Math.abs(v)); };
-  const rs0 = (v) => { v = Math.round(v || 0); return (v < 0 ? '−R$ ' : 'R$ ') + new Intl.NumberFormat('pt-BR').format(Math.abs(v)); };
+  // v1.16 · valor gravado em texto ("12,50") conta como o motor conta (+valor || 0), sem virar R$ NaN
+  const rs2 = (v) => { v = Math.round((+v || 0) * 100) / 100; return (v < 0 ? '−R$ ' : 'R$ ') + nf2.format(Math.abs(v)); };
+  const rs0 = (v) => { v = Math.round(+v || 0); return (v < 0 ? '−R$ ' : 'R$ ') + new Intl.NumberFormat('pt-BR').format(Math.abs(v)); };
   const sv = (d) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
 
   // Tipos na ordem em que aparecem na faixa.
@@ -48,7 +49,7 @@
 
   function linha(C, it, i) {
     const esc = C.esc, { g, idx, base, tp } = it, T = POR_K[tp], p = tp === 'parcela' ? parcelaDe(g.desc) : null;
-    const prev = base.status === 2, fut = base.status === 1 && !prev, saida = g.valor < 0;
+    const prev = base.status === 2, fut = base.status === 1 && !prev, saida = +g.valor < 0;
     const nat = base.natureza;
     const prec = tp === 'consumo' || tp === 'pagocx' || tp === 'parcela' ? (nat === 'Essencial' ? '<span class="ex-pl ess" data-tip="Precisava: sim">essencial</span>' : nat === 'Escolha' ? '<span class="ex-pl esc" data-tip="Precisava: não">escolha</span>' : nat === 'Pendente' ? '<span class="ex-pl pend" data-tip="Sem resposta em Precisava?">precisava?</span>' : '') : '';
     const grupo = it.grupo && (tp === 'consumo' || tp === 'pagocx' || tp === 'parcela') ? `<span class="ex-pl gr">${esc(it.grupo)}</span>` : '';
@@ -85,7 +86,7 @@
   function faixa(C, itens, filtro) {
     const esc = C.esc, soma = {}, cont = {};
     TIPOS.forEach((x) => { soma[x.k] = 0; cont[x.k] = 0; });
-    itens.forEach((it) => { soma[it.tp] += it.g.valor; cont[it.tp]++; });
+    itens.forEach((it) => { soma[it.tp] += +it.g.valor || 0; cont[it.tp]++; });   // v1.16 · o mesmo número que o motor usa (+valor || 0)
     // v0.69: o que a caixinha pagou fica fora da barra (o dinheiro já saiu como aporte na caixinha; somar os dois contava duas vezes)
     const FORA = { pagocx: true };
     const pos = TIPOS.map((x) => (FORA[x.k] ? 0 : Math.max(0, soma[x.k]))), tot = pos.reduce((a, b) => a + b, 0) || 1;
@@ -137,7 +138,7 @@
       if (E.fForma && g.forma !== E.fForma) return false;
       // v1.15 · '—' (assinatura, investimento, caixinha) não é Escolha nem "sem resposta"
       if (E.fPrec) { const q = String(g.precisava || '').trim().toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, ''), k = q === '' ? 'vazio' : q.startsWith('s') ? 'sim' : q.startsWith('n') ? 'nao' : 'outro'; if (k !== E.fPrec) return false; }
-      if (fMin && Math.abs(g.valor) < fMin) return false;
+      if (fMin && Math.abs(+g.valor || 0) < fMin) return false;
       return true;
     });
     itens.forEach((it) => { it.tp = tipoDe(it.base); it.grupo = GR.grupoDe(it.g.desc, it.g.obs); });
@@ -151,7 +152,7 @@
     let n = 0;
     const dias = []; itens.forEach((it) => { const u = dias[dias.length - 1]; if (u && u.d === it.g.data) u.l.push(it); else dias.push({ d: it.g.data, l: [it] }); });
     dias.forEach((d) => {
-      const gasto = d.l.filter((x) => (x.tp === 'consumo' || x.tp === 'assin' || x.tp === 'parcela') && x.base.status !== 2 && x.g.valor > 0).reduce((s, x) => s + x.g.valor, 0);
+      const gasto = d.l.filter((x) => (x.tp === 'consumo' || x.tp === 'assin' || x.tp === 'parcela') && x.base.status !== 2 && +x.g.valor > 0).reduce((s, x) => s + (+x.g.valor || 0), 0);
       const rot = d.d === E.hoje ? '<span class="ex-hoje">hoje</span>' : d.d > E.hoje ? '<span class="ex-hoje fut">agendado</span>' : '';
       h += `<section class="ex-dia"><header><b>${dm(d.d)}</b><span>${diaSem(d.d)}${b || per !== 'mes' ? ' · ' + d.d.slice(0, 4) : ''}</span>${rot}<em>${gasto > 0.5 ? rs2(gasto) + ' <small>gasto</small>' : ''}</em></header><div class="ex-card">${d.l.map((x) => linha(C, x, n++)).join('')}</div></section>`;
     });
@@ -175,7 +176,7 @@
     const meses = []; itens.forEach((it) => { const k = (it.r.data || '').slice(0, 7), u = meses[meses.length - 1]; if (u && u.k === k) u.l.push(it); else meses.push({ k, l: [it] }); });
     h += '<div class="ex-lista">'; let n = 0;
     meses.forEach((m) => {
-      const tm = m.l.reduce((s, x) => s + x.r.valor, 0);
+      const tm = m.l.reduce((s, x) => s + (+x.r.valor || 0), 0);
       h += `<section class="ex-dia"><header><b>${m.k ? C.nomeMes(m.k) : 'Sem data'}</b><span>${m.l.length} entrada${m.l.length === 1 ? '' : 's'}${m.k === mesH ? ' · mês atual' : ''}</span><em>${rs2(tm)}</em></header><div class="ex-card">`;
       m.l.forEach(({ r, i, gi }) => {
         if (gi !== undefined) {
