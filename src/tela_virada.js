@@ -185,7 +185,7 @@
     // item 35: o passo do salário abre direto o formulário de renda (por trás fica o Extrato › Renda do mês que abre)
     if (a === 'renda') { E.aba = 'lancamentos'; E.lista = 'renda'; E.mes = Vi.mesesDaVirada(E.hoje).ini; E.veioDe = { de: 'virada', para: 'lancamentos' }; C.render();
       // v1.18 · se o salário do mês já está previsto, abre ele (salvar confirma que entrou) em vez de uma renda nova, que dobrava o mês
-      const jS = ((E.dados && E.dados.renda) || []).findIndex((x) => (x.data || '').slice(0, 7) === E.mes && /^sal[aá]rio/i.test(String(x.desc).trim()) && String(x.situacao || '').trim().toLowerCase() !== 'real');
+      const jS = ((E.dados && E.dados.renda) || []).findIndex((x) => (x.data || '').slice(0, 7) === E.mes && Motor.tipoDaRenda(x) === 'Salário' && String(x.situacao || '').trim().toLowerCase() !== 'real');
       if (C.abrirRenda) C.abrirRenda(jS >= 0 && E.dados.renda[jS].data <= E.hoje ? jS : undefined); return true; }
     if (a.startsWith('cx:')) { E.cxTela = Object.assign(E.cxTela || {}, { sub: a.slice(3), sel: '', msg: '', ap: null, pp: null, desf: null }); E.aba = 'caixinhas'; E.veioDe = { de: 'virada', para: 'caixinhas' }; C.render(); return true; }
     if (a === 'congelar') {

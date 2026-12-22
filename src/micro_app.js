@@ -130,7 +130,7 @@
       el.style.transform = a > 0.5 && a < 179.5 ? `perspective(900px) rotateY(${costas ? a - 180 : a}deg)` : '';
     } });
     const virar = () => { lado = 1 - lado; vira.para(lado * 180, vira.v + (lado ? 400 : -400)); M().buzz(4); };
-    el.addEventListener('click', (e) => { if (e.target.closest('[data-ass]')) return; virar(); });
+    el.addEventListener('click', (e) => { if (e.target.closest('[data-ass],[data-assvolta]')) return; virar(); });
     el.addEventListener('keydown', (e) => { if (e.target !== el) return; if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); virar(); } });
   }
 
