@@ -3089,8 +3089,8 @@ html body .ex-fpainel input.busca.ex-min { background-image: none; padding: 10px
 .pt-graf svg { max-width: none; }
 .lb-n { overflow: hidden; } .lb-nt { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .ds-vl { align-content: start; }
-nav.abas .leque button { width: 80px; }
-.apo-ac input[type=date] { flex: 1 1 148px; }
+nav.abas .leque button { width: 72px; font-size: 12px; letter-spacing: -.02em; }
+.apo-ac input[type=date] { flex: 1 1 148px; } .apo-ac .btn + .btn { margin-left: 0; }
 /* a página não pula de largura ao trocar de tela com e sem rolagem */
 @media (min-width: 1000px) { html { scrollbar-gutter: stable; } }
 @media (max-width: 640px) {
@@ -3112,7 +3112,7 @@ nav.abas .leque button { width: 80px; }
 <dialog id="dlg"></dialog>
 <script>
 window.addEventListener('DOMContentLoaded', function () {
-window.VERSAO_APP = 'v1.18 · 22/12 09:04';
+window.VERSAO_APP = 'v1.18 · 22/12 09:06';
 // Ferramentas comuns dos gráficos do app: curva suave, linha vertical que segue o mouse/dedo com os valores,
 // dica flutuante (data-tip) e animações de entrada. Sem dependência do resto do app.
 (function (root) {
@@ -7896,7 +7896,7 @@ window.VERSAO_APP = 'v1.18 · 22/12 09:04';
     const ultimaNova = novas.length ? novas[novas.length - 1] : '';
     return { novas, ultimaNova, mudou, linha: ultimaNova ? atual[ultimaNova] : null, resumo: ultimaNova === somaMes(mesAtual, -1) ? textoResumo(atual[ultimaNova]) : '' };
   }
-  const pctTxt = (v) => Math.round(v * 100) + '%';
+  const pctTxt = (v) => (Math.round(v * 100) + '%').replace('-', '−');
   function textoResumo(L) {
     let s = 'Renda ' + rsTxt(L.renda) + '   ·   gasto ' + rsTxt(L.gasto);
     if (L.xMedia !== null) s += ' (' + (L.xMedia >= 0 ? '+' : '') + pctTxt(L.xMedia) + ' x média)';
@@ -8159,7 +8159,7 @@ window.VERSAO_APP = 'v1.18 · 22/12 09:04';
   const fmtCel = (c, v) => {
     if (v === null || v === undefined || v === '') return '·';
     if (['renda', 'gasto', 'investido', 'caixinhas', 'sobra', 'patrimonio'].indexOf(c) >= 0) return Math.round(v).toLocaleString('pt-BR');
-    if (typeof v === 'number') return (c === 'xMedia' && v > 0 ? '+' : '') + Math.round(v * 100) + '%';
+    if (typeof v === 'number') return (c === 'xMedia' && v > 0 ? '+' : '') + (Math.round(v * 100) + '%').replace('-', '−');
     return String(v);
   };
   function abaFech(C) {
@@ -12434,7 +12434,7 @@ function mexe(el, n) { if (calmo() || !el || !el.animate) return; el.animate(MEX
       + `<pattern id="cxdFut" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="7" height="7" fill="transparent"/><rect width="2" height="7" fill="var(--txt)" opacity=".05"/></pattern></defs>`;
     // fundo do futuro
     sv += `<rect x="${f(X(hk))}" y="${t0}" width="${f(W - r0 - X(hk))}" height="${f(H - t0 - b0)}" fill="url(#cxdFut)"/>`;
-    for (let v = Math.ceil(mnv / nice) * nice; v <= mxv; v += nice) sv += `<line x1="${l0}" x2="${W - r0}" y1="${f(Y(v))}" y2="${f(Y(v))}" stroke="var(--fio)"/><text x="${l0 - 6}" y="${f(Y(v) + 3.5)}" text-anchor="end" font-size="11" fill="var(--sub)">${v === 0 ? '0' : Math.abs(v) >= 1000 ? (v / 1000).toString().replace('.', ',') + ' mil' : v}</text>`;
+    for (let v = Math.ceil(mnv / nice) * nice; v <= mxv; v += nice) sv += `<line x1="${l0}" x2="${W - r0}" y1="${f(Y(v))}" y2="${f(Y(v))}" stroke="var(--fio)"/><text x="${l0 - 6}" y="${f(Y(v) + 3.5)}" text-anchor="end" font-size="11" fill="var(--sub)">${v === 0 ? '0' : Math.abs(v) >= 1000 ? (v / 1000).toString().replace('.', ',').replace('-', '−') + ' mil' : v}</text>`;
     const passo = Math.max(1, Math.ceil(n / (cel ? 5 : 9)));
     pts.forEach((p, k) => { if (k === 0 || k === n - 1 || p.hoje || (k % passo === 0 && X(n - 1) - X(k) > 44 && Math.abs(X(k) - X(hk)) > 38)) sv += `<text x="${f(X(k))}" y="${H - 6}" text-anchor="middle" font-size="11" ${p.hoje ? 'font-weight="800" fill="var(--txt)"' : 'fill="var(--sub)"'}>${p.l}</text>`; });
     const xy = (fn) => pts.map((p, k) => [X(k), Y(fn(p))]);
@@ -16371,7 +16371,7 @@ function mexe(el, n) { if (calmo() || !el || !el.animate) return; el.animate(MEX
     let mx = Math.max(...vals), mn = Math.min(...vals); const pad = (mx - mn) * 0.06 || 1; mx += pad; if (mn < 0) mn -= pad;
     const X = (i) => l0 + (i + 0.5) / n * (W - l0 - r0), Y = (v) => t0 + (mx - v) / (mx - mn) * (H - t0 - b0), bw = (W - l0 - r0) / n;
     const nice = (mx - mn) > 40000 ? 10000 : (mx - mn) > 16000 ? 5000 : (mx - mn) > 6000 ? 2000 : (mx - mn) > 2500 ? 1000 : 500;
-    let sv = ''; for (let v = Math.ceil(mn / nice) * nice; v <= mx; v += nice) sv += `<line x1="${l0}" x2="${W - r0}" y1="${Y(v).toFixed(1)}" y2="${Y(v).toFixed(1)}" stroke="${v === 0 ? 'var(--fio-forte)' : 'var(--fio)'}"/><text x="${l0 - 6}" y="${(Y(v) + 3.5).toFixed(1)}" text-anchor="end" font-size="11" fill="var(--sub)">${v === 0 ? '0' : (Math.abs(v) >= 1000 ? (v / 1000).toString().replace('.', ',') + ' mil' : v)}</text>`;
+    let sv = ''; for (let v = Math.ceil(mn / nice) * nice; v <= mx; v += nice) sv += `<line x1="${l0}" x2="${W - r0}" y1="${Y(v).toFixed(1)}" y2="${Y(v).toFixed(1)}" stroke="${v === 0 ? 'var(--fio-forte)' : 'var(--fio)'}"/><text x="${l0 - 6}" y="${(Y(v) + 3.5).toFixed(1)}" text-anchor="end" font-size="11" fill="var(--sub)">${v === 0 ? '0' : (Math.abs(v) >= 1000 ? (v / 1000).toString().replace('.', ',').replace('-', '−') + ' mil' : v)}</text>`;
     T.forEach((l, i) => { if (W > 520 || i % 2 === 0) sv += `<text x="${X(i).toFixed(1)}" y="${H - 7}" text-anchor="middle" font-size="11" fill="var(--sub)">${m3(l.mes)}</text>`; });
     let info;
     if (st.vis === 'compr') {
@@ -20830,7 +20830,7 @@ function mexe(el, n) { if (calmo() || !el || !el.animate) return; el.animate(MEX
     h += `<div class="pt-det">${P.vazio ? 'Cadastre a carteira e o saldo das caixinhas para ver o total.' : esc(partes)}</div>`;
     if (s.length >= 2) {
       const sinal = (v) => (v >= 0.5 ? '▲ ' : v <= -0.5 ? '▼ ' : '') + brl(Math.abs(v));
-      h += `<div class="pt-graf"><div class="pt-gt"><span>Itens da Liberdade · foto de cada mês</span>${va ? `<b class="${va.mes < -0.5 ? 'ruim' : ''}">${sinal(va.mes)} no último mês</b>` : ''}</div><div class="pt-svg">${Patrimonio.svg(s, brl, mesCurto)}</div></div>`;
+      h += `<div class="pt-graf"><div class="pt-gt"><span>Só os itens da Liberdade</span>${va ? `<b class="${va.mes < -0.5 ? 'ruim' : ''}">${sinal(va.mes)} no mês</b>` : ''}</div><div class="pt-svg">${Patrimonio.svg(s, brl, mesCurto)}</div></div>`;
     } else h += '<div class="pt-det">A evolução aparece quando houver fotos de dois meses (a Liberdade grava uma por mês).</div>';
     return h + '</section>';
   }
@@ -21149,6 +21149,8 @@ function mexe(el, n) { if (calmo() || !el || !el.animate) return; el.animate(MEX
       if (fAntes) { E.folhaBase = ''; if (!deVolta) rolarTopo(); }
     }
     if (!trocou) roladas.forEach(([cl, ix, sl]) => { const q = [...root.getElementsByClassName(cl)].filter((e) => e.className === cl)[ix]; if (q) q.scrollLeft = sl; });
+    // v1.18 · a aba escolhida nunca fica escondida fora da fila (Histórico, Divisão da renda)
+    root.querySelectorAll('.ex-vis').forEach((v) => { const a = v.querySelector('button.ativo'); if (!a || v.scrollWidth <= v.clientWidth + 2) return; const r = a.getBoundingClientRect(), q = v.getBoundingClientRect(); if (r.right > q.right - 4) v.scrollLeft += r.right - q.right + 12; else if (r.left < q.left + 4) v.scrollLeft -= q.left - r.left + 12; });
     $('#abas').innerHTML = barraBaixo(sec);
     moverGota(); moverGotaLat();
     if (E.mexerAba && typeof IconesSvg !== 'undefined') { const i = document.querySelector('#abas button.ativo .ic svg') || ((document.querySelector('.lateral-app') || {}).offsetWidth ? document.querySelector('.lateral-app .lat-it.ativo svg') : null); IconesSvg.mexe(i, E.mexerAba === 'futuro' ? 'futuro' : E.mexerAba); if (typeof Micro !== 'undefined') Micro.buzz(4); }
