@@ -158,7 +158,7 @@
     if (k === 'extra') { const x = v.trim() === '' ? 0 : ler(v); if (!isFinite(x) || x < 0) { C.render(); return true; } Sa.definir(D, 'extra', x); }
     else if (k === 'mesesMeta') { const x = ler(v); if (!(x >= 1 && x <= 60)) { C.render(); return true; } Sa.definir(D, 'mesesMeta', x); }
     else if (k === 'pctCdi') { const x = ler(v); if (!(x > 0 && x <= 300)) { C.render(); return true; } Sa.definir(D, 'pctCdi', x); }
-    else if (k === 'baseData') { if (v && !/^\d{4}-\d{2}-\d{2}$/.test(v)) { C.render(); return true; } Sa.definir(D, 'baseData', v || ''); }
+    else if (k === 'baseData') { if (v && !root.Motor.dataValida(v)) { C.render(); return true; } Sa.definir(D, 'baseData', v || ''); }
     else if (k === 'baseValor') { const x = v.trim() === '' ? 0 : ler(v); if (!isFinite(x) || x < 0) { C.render(); return true; } Sa.definir(D, 'baseValor', x); }
     else if (k === 'carteiraHoje') { const x = ler(v); if (!isFinite(x) || x < 0) { C.render(); return true; } Sa.definirCarteira(D, x, C.E.hoje); }
     else return false;

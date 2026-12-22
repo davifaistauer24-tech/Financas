@@ -100,6 +100,7 @@
       const val = !tudo && st.q[ac.id] ? ler(st.q[ac.id]) : A.falta(ac),   // v1.18 · "tudo" não usa o valor parcial que ficou digitado
          quando = dataOk(st.qd[ac.id]) ? st.qd[ac.id] : E.hoje;
       if (!(val > 0)) { st.msg = 'Digite quanto ' + (ac.tipo === 'Me devem' ? 'você recebeu' : 'você pagou') + '.'; C.render(); return true; }
+      if (!root.Motor.dataValida(quando)) { st.msg = 'Confira a data: o ano tem quatro números, como 2026.'; C.render(); return true; }   // v1.21
       if (quando > E.hoje) { st.msg = 'A data não pode ser depois de hoje.'; C.render(); return true; }
       const fim = (m) => { delete st.q[ac.id]; delete st.qd[ac.id]; st.msg = m || (ac.tipo === 'Me devem' ? ac.pessoa + ' te pagou R$ ' + nf.format(val) + ': reembolso lançado.' : 'Você pagou R$ ' + nf.format(val) + ' para ' + ac.pessoa + '.'); C.mudou(); };
       const m = A.quitar(D, ac, val, quando, E.hoje, false);

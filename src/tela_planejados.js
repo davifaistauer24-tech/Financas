@@ -126,7 +126,8 @@
     if (a === 'celfechar') { st.edit = ''; C.render(); return true; }
     if (a === 'celsalvar' || a === 'celpular' || a === 'celregra') {
       const [id, mes] = st.edit.split('|'), x = a === 'celpular' ? 0 : a === 'celregra' ? null : ler(st.val);
-      Au().definirMes(D, +id, mes, x !== null && isNaN(x) ? null : x); Au().sincronizarPlanejados(D, E.hoje, { soId: +id, refazer: true });
+      if (x !== null && !(x >= 0)) { st.msg = 'Digite um valor de zero para cima, como 120,50. Para tirar a mudança, use Voltar à regra.'; C.render(); return true; }   // v1.21 · antes um texto voltava à regra e dizia "Mês atualizado."
+      Au().definirMes(D, +id, mes, x); Au().sincronizarPlanejados(D, E.hoje, { soId: +id, refazer: true });
       st.edit = ''; st.msg = a === 'celpular' ? 'Mês pulado.' : a === 'celregra' ? 'Voltou à regra.' : 'Mês atualizado.'; C.mudou(); return true;
     }
     if (a === 'copiar') {
