@@ -70,20 +70,21 @@
       el('parte').placeholder = isFinite(sug) && sug > 0 ? sug.toFixed(2).replace('.', ',') : '';
     }
     // v0.45 · Reembolso: escolher a compra numa lista, em vez de redigitar a descrição igual
-    let reembSel = null;
+    let reembSel = null, reembLista = [];   // v1.23 · guarda a própria compra, não a posição: a lista muda de lugar se o outro aparelho sincronizar com a janela aberta
     function compras() {
       if (tipo() !== T.REEMB) { q('#ngReemb').hidden = true; return; }
       const de = new Date(Date.parse(E.hoje) - 120 * 86400000).toISOString().slice(0, 10), t = el('desc').value.trim().toLowerCase();
       const l = (E.dados.gastos || []).map((g, i) => ({ g, i })).filter(({ g }) => +g.valor > 0 && g.data >= de && g.data <= E.hoje && !/reembolso/i.test(g.obs || '') && (!t || String(g.desc || '').toLowerCase().includes(t)))
         .sort((a, b) => (b.g.data || '').localeCompare(a.g.data || '') || b.i - a.i).slice(0, 6);
       const rs = (x) => 'R$ ' + (+x).toFixed(2).replace('.', ',');
-      q('#ngRList').innerHTML = l.length ? l.map(({ g, i }) => `<button type="button" class="${reembSel === i ? 'on' : ''}" data-reemb="${i}"><span>${esc(g.desc)}</span><small>${rs(g.valor)} · ${g.data.slice(8, 10)}/${g.data.slice(5, 7)}</small></button>`).join('')
+      reembLista = l.map(({ g }) => g);
+      q('#ngRList').innerHTML = l.length ? l.map(({ g }, i) => `<button type="button" class="${reembSel && (reembSel === g || (reembSel.uid && reembSel.uid === g.uid)) ? 'on' : ''}" data-reemb="${i}"><span>${esc(g.desc)}</span><small>${rs(g.valor)} · ${g.data.slice(8, 10)}/${g.data.slice(5, 7)}</small></button>`).join('')
         : '<div class="ng-info">Nenhuma compra parecida nos últimos 4 meses. Digite a descrição igual à da compra.</div>';
       q('#ngReemb').hidden = false;
     }
     function escolherCompra(i) {
-      const g = E.dados.gastos[i]; if (!g) return;
-      reembSel = i; el('desc').value = g.desc; fecharSugestoes();
+      const g = reembLista[i]; if (!g) return;
+      reembSel = g; el('desc').value = g.desc; fecharSugestoes();
       const pv = String(g.precisava || '').trim().toLowerCase();
       if (pv.startsWith('s')) { st.prec = 'Sim'; st.auto = false; } else if (pv.startsWith('n')) { st.prec = 'Não'; st.auto = false; }
       grupo(); pintar(); compras();

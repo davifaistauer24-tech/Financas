@@ -276,7 +276,12 @@
   }
   // r = { dados, atualizado_em } da nuvem. Nenhuma versão é trocada por outra sem ficar uma cópia (exceto quando
   // a nuvem é a continuação do que está aqui).
+  // v1.23 · janela aberta (saldo da caixinha, Quadro, "Foi gasto?"…): ela guarda o registro e a posição na lista de quando abriu.
+  // Trocar os dados por baixo dela fazia o que se salvava sumir, ou cair em outro lançamento. A nuvem espera a janela fechar
+  // (depoisDeOcupado). O Novo gasto não espera: ele lê os dados só na hora de gravar.
+  const janelaPresa = () => [...document.querySelectorAll('dialog')].some((d) => d.open && !d.querySelector('#fmNovo'));
   async function aplicarDecisao(dec, r, nivel) {
+    if ((dec === 'baixar' || dec === 'baixarComCopia' || dec === 'perguntar') && janelaPresa()) { sinalEspera = true; E.statusSync = 'esperando a janela fechar'; return; }
     if (dec === 'nada') { E.statusSync = 'salvo na nuvem'; return; }
     if (dec === 'base') { E.baseRemota = r.atualizado_em; E.pendente = false; gravarSync(); gravarBaseDados(r.atualizado_em, JSON.stringify(r.dados)); E.statusSync = 'salvo na nuvem'; return; }
     if (dec === 'enviar') { await enviarAgora(true, nivel, r ? r.atualizado_em : null); return; }
@@ -328,8 +333,15 @@
   // base = a versão da nuvem que este aparelho conhece (instante baseRemota). Sem espaço no navegador, fica sem base
   // (aí, num conflito, o app pergunta como antes).
   function gravarBaseDados(em, txt) {
-    try { localStorage.setItem(Sincro.CHAVE_BASE, '{"em":' + JSON.stringify(em || '') + ',"dados":' + txt + '}'); }
-    catch (e) { try { localStorage.removeItem(Sincro.CHAVE_BASE); } catch (e2) { /* */ } }
+    // v1.23 · sem espaço, saem antes as cópias automáticas mais antigas (fica pelo menos uma): sem esta base, todo lançamento feito
+    // nos dois aparelhos virava a pergunta "qual versão fica"
+    for (;;) {
+      try { localStorage.setItem(Sincro.CHAVE_BASE, '{"em":' + JSON.stringify(em || '') + ',"dados":' + txt + '}'); return; } catch (e) {
+        const L = backupsLista();
+        if (L.length > 1) { L.pop(); try { localStorage.setItem(CHAVE_BKP, JSON.stringify(L)); continue; } catch (e2) { /* */ } }
+        try { localStorage.removeItem(Sincro.CHAVE_BASE); } catch (e2) { /* */ } return;
+      }
+    }
   }
   function lerBaseDados() { let s = null; try { s = localStorage.getItem(Sincro.CHAVE_BASE); } catch (e) { /* */ } return Sincro.lerBase(s, E.baseRemota); }
   // Canal do Supabase Realtime (broadcast): quem sobe avisa "mudou em X" (só o instante, sem dados); quem está com o app
@@ -393,6 +405,7 @@
   // insere (se o outro aparelho inserir antes, também confere de novo). esperado null com forcar = sobrescreve (legado).
   async function enviarAgora(forcar, nivel, esperado) {
     if (!E.supa || !E.usuario) return;
+    if (!forcar && !nivel && !E.pendente) { E.statusSync = 'salvo na nuvem'; renderSync(); return; }   // v1.23 · dois pedidos na fila: o segundo subia tudo de novo
     try {
       let semLinha = false;
       if (esperado === undefined) esperado = forcar ? E.baseRemota || null : null;
@@ -881,6 +894,12 @@
   ['pointerup', 'pointercancel'].forEach((e) => document.addEventListener(e, () => { clearTimeout(tSolta); tSolta = setTimeout(soltarToque, 400); }, true));
   window.addEventListener('click', () => { if (apertou) { clearTimeout(tSolta); tSolta = setTimeout(soltarToque, 0); } });
   // o campo que está com o cursor (pelo id ou pelo data-…): depois do redesenho o foco volta para o mesmo campo
+  // v1.23 · o que só abria com o toque ou o mouse entra na ordem do Tab (o Enter e o espaço estão nos eventos)
+  const TECLA = [['[data-mespick]', 'data-mespick'], ['.kpi[data-acao]', 'data-acao'], ['.ct-item[data-ct]', 'data-ct'], ['.cx-card[data-cx]', 'data-cx'], ['tr[data-selp]', 'data-selp'], ['tr[data-pg]', 'data-pg'], ['td[data-ajuste]', 'data-ajuste'], ['td[data-pago]', 'data-pago']];
+  function comTeclado(root) {
+    TECLA.forEach(([s, at]) => root.querySelectorAll(s).forEach((el) => { if (el.hasAttribute('tabindex') || el.closest('[inert]')) return; el.tabIndex = 0; el.dataset.tec = at; }));
+    root.querySelectorAll('.ct-item[data-ct]').forEach((el) => { el.setAttribute('role', 'checkbox'); el.setAttribute('aria-checked', el.classList.contains('sel') ? 'true' : 'false'); });
+  }
   function campoComFoco(root) {
     const el = document.activeElement; if (!el || !root || !root.contains(el) || !/^(INPUT|SELECT|TEXTAREA)$/.test(el.tagName)) return null;
     let s = ''; if (el.id) s = '#' + CSS.escape(el.id);
@@ -1002,6 +1021,7 @@
     if (typeof MicroApp !== 'undefined' && E.res) seguro(() => MicroApp.liga(root, ctxVirada()), null);   // v0.79 · microinterações das telas
     // v1.18 · a aba escolhida nunca fica escondida fora da fila (Histórico, Divisão da renda)
     root.querySelectorAll('.ex-vis, .ct-abas, .ex-chs').forEach(mostrarAtiva);
+    seguro(() => comTeclado(root), null);
     if (!trocou) devolverFoco(root, foco);
     Uso.naTela(E.aba);   // v1.19 · anota só o nome da tela
     if (travar && !document.documentElement.classList.contains('com-folha')) {
@@ -2357,6 +2377,8 @@
       d.atualizadoEm = new Date().toISOString();
       if (E.dados && E.dados.quadro) d.quadro = E.dados.quadro;   // o quadro não existe na planilha: importar não apaga
       if (E.dados && E.dados.rendaPct) d.rendaPct = E.dados.rendaPct;   // v1.20 · nem o % para investir de cada tipo de renda
+      // v1.23 · nem o resto que só existe no app: limites por grupo, dia do cartão, notas do mês, assinaturas mexidas à mão e o registro de uso
+      if (E.dados) ['limitesGrupo', 'cartoesCfg', 'cartoesCiclo', 'notasMes', 'assMexidas', 'usoDesligado', 'uso'].forEach((k) => { if (E.dados[k] !== undefined && d[k] === undefined) d[k] = E.dados[k]; });
       Auto.log(d, 'Importado do xlsm: ' + d.gastos.length + ' gastos, ' + d.renda.length + ' rendas');
       if (E.dados && Sincro.temDados(E.dados)) guardarCopia(E.dados, 'antes de importar o xlsm');   // v1.12 · dá para voltar em Configurações › Cópias
       E.dados = d; salvarEEnviar(); aplicarTema(); recalcular();
@@ -2554,7 +2576,12 @@
 
   // ---------- eventos ----------
   // v1.02 · o Por dia do celular é um botão: Enter e espaço também abrem
-  document.addEventListener('keydown', (ev) => { if ((ev.key === 'Enter' || ev.key === ' ') && ev.target && ev.target.matches && ev.target.matches('section.hero[role=button]')) { ev.preventDefault(); ev.target.click(); } });
+  // v1.23 · e tudo o que se toca com o dedo: o mês, os cartões do Hoje, as compras do cartão, as caixinhas e as linhas das tabelas
+  document.addEventListener('keydown', (ev) => {
+    const t = ev.target; if ((ev.key !== 'Enter' && ev.key !== ' ') || ev.defaultPrevented || ev.repeat || !t || !t.matches || t.matches('button,a,input,select,textarea,summary') || !t.matches('[role=button],[data-tec]')) return;
+    ev.preventDefault(); const at = t.dataset.tec; t.click();
+    if (at && !document.activeElement.closest('#app,dialog,#pop')) { const v = t.getAttribute(at), n = [...document.querySelectorAll('#app [data-tec]')].find((x) => x.getAttribute(at) === v); if (n) n.focus({ preventScroll: true }); }   // redesenhou: o foco continua na mesma linha
+  });
   document.addEventListener('keydown', (ev) => { if (ev.key === 'Escape' && lequeAberto) { leque(false); const f = document.getElementById('fab'); if (f) f.focus(); } });
   // v0.91 · Esc fecha a folha (quando não há diálogo nem menu aberto por cima)
   document.addEventListener('keydown', (ev) => { if (ev.key !== 'Escape' || lequeAberto || latAberto || ev.defaultPrevented) return; const d = document.getElementById('dlg'); if (d && d.open) return; if (document.querySelector('#app > .folha') && !document.getElementById('pop')) { ev.preventDefault(); voltar(); } });

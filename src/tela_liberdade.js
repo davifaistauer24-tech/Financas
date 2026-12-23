@@ -51,7 +51,7 @@
     alvo.innerHTML = svgBase(W, H, sv, 'Projeção do patrimônio');
     // v0.80 · 10. puxar a ponta da curva: dados para a bolinha da ponta (MicroApp)
     const sv0 = alvo.firstElementChild;
-    if (sv0) { sv0.setAttribute('data-mi', 'pc'); sv0.setAttribute('data-j', JSON.stringify({ x: S.map((x, i) => +X(i).toFixed(1)), b: S.map((x) => Math.round(x.base)), a: S.map((x) => x.ano), r: L.p.ret, ap: Math.round(L.aporte || 0), meta: Math.round(L.meta), t: g.t, h: g.h, mx: Math.round(mx), W, H })); }
+    if (sv0) { sv0.setAttribute('data-mi', 'pc'); sv0.setAttribute('data-j', JSON.stringify({ x: S.map((x, i) => +X(i).toFixed(1)), b: S.map((x) => Math.round(x.base)), o: S.map((x) => Math.round(x.otim)), p: S.map((x) => Math.round(x.pess)), a: S.map((x) => x.ano), r: L.p.ret, ap: Math.round(L.aporte || 0), meta: Math.round(L.meta), t: g.t, h: g.h, mx: Math.round(mx), W, H })); }
     G.cursor({ alvo, W, H, x0: g.l, x1: W - g.r, T: g.t, B: g.b, idx: (xs) => Math.max(0, Math.min(xmax, Math.round((xs - g.l) / g.w * xmax))),
       info: (i) => { const x = S[i]; return { x: X(i), pts: [{ y: Y(x.base), cor: 'var(--acento)' }], html: `<strong>${x.ano}</strong><div>base ${Math.round(L.p.ret * 100)}%<b>${r0(x.base)}</b></div><div>faixa ±2 p.p.<b>${r0(x.pess)} a ${r0(x.otim)}</b></div><div>${x.base >= L.meta ? 'meta atingida' : 'falta'}<b>${x.base >= L.meta ? '✓' : r0(L.meta - x.base)}</b></div>`, }; } });
   }

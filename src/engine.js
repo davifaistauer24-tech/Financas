@@ -344,7 +344,7 @@
       return melhor ? renda.porMes[melhor] : 0;
     };
 
-    const gastoMes = {}, rendaFinal = {}, saldoCarregado = {}, transbordo = {}, dispInicialMes = {};
+    const gastoMes = {}, rendaFinal = {}, saldoCarregado = {}, transbordo = {}, dispInicialMes = {}, adiante = {};   // adiante = o que saiu do mês para o seguinte
     let saldoExtra = 0, seg = 0;
     while (mes <= ultimo || (fila[mes] && fila[mes].length > 0)) {
       if (++seg > 240) break;
@@ -368,8 +368,10 @@
           linha(mes, g.desc + ' (parte)', parte, g.prec, g.forma, g.data, g.origem);
           disp = 0;
           if (g.transbordo) add(transbordo, mes, parte);
+          add(adiante, mes, resto);
           inserirNoTopo(somaMes(mes, 1), { ...g, desc: g.desc + ' (transbordo)', valor: resto, transbordo: true });
         } else if (g.forma === 'Cartão') {
+          add(adiante, mes, g.valor);
           inserirNoTopo(somaMes(mes, 1), { ...g, desc: g.desc + ' (transbordo)', transbordo: true });
         } else {
           linha(mes, g.desc, g.valor, g.prec, g.forma, g.data, g.origem); disp -= g.valor;
@@ -412,7 +414,7 @@
       // renda − separado + saldo anterior + ajuste + outras entradas = disponível
       const linhaP = {
         mes: k, renda: r2(rd), separado: r2(ob + val(neutro, k)), saldoAnterior: r2(st - aj - gn), ajuste: k in ajuste ? aj : null, outrasEntradas: r2(gn),
-        disponivel: r2(disp), consumo: r2(gs), arrasto: r2(val(transbordo, k)), sobra: r2(disp - gs),
+        disponivel: r2(disp), consumo: r2(gs), arrasto: r2(val(transbordo, k)), adiante: r2(val(adiante, k)), sobra: r2(disp - gs),
         assinaturas: r2(val(assinatura, k)), cartaoBTG: r2(val(cartaoBTG, k)), cartaoNubank: r2(val(cartaoNu, k)),
         pago: k in pago ? pago[k] : null, ganhos: gn,
         porCartao: Object.keys(cartaoPor).reduce((o, c) => { if (k in cartaoPor[c]) o[c] = r2(cartaoPor[c][k]); return o; }, {}),
@@ -1024,7 +1026,9 @@
     });
     res.base.r.forEach((x) => { if (x.ok && x.mes === mes && x.data > hoje && x.valor > 0) rendaF += x.valor; });
     (dados.ganhos || []).forEach((x) => { if ((x.data || '').slice(0, 7) === mes && x.data > hoje) ganhosF += +x.valor || 0; });
-    let transb = consumoLanc + lp.arrasto - lp.consumo;
+    // v1.23 · tudo o que passou para o mês seguinte. Antes saía de lançado + arrasto − consumo, que perdia a fatura que atravessa
+    // o mês inteiro sem caber nele (estouro de dois meses ou mais): o Na conta ficava maior que o do banco por esse valor
+    let transb = lp.adiante !== undefined ? lp.adiante : consumoLanc + lp.arrasto - lp.consumo;
     if (transb < 0.5) transb = 0;
     let devo = 0;
     (dados.acertos || []).forEach((a) => {

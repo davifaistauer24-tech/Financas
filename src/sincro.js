@@ -16,9 +16,12 @@
   // sincronização baixava a nuvem por cima dela sem cópia
   const temDados = (d) => !!(d && Array.isArray(d.gastos) && ['gastos', 'renda', 'ganhos', 'assinaturas', 'caixinhas'].some((k) => Array.isArray(d[k]) && d[k].length));
   // os dois lados têm o mesmo conteúdo (sem contar o carimbo atualizadoEm)
+  // v1.23 · sem depender da ordem das chaves: a nuvem (jsonb) devolve as chaves em outra ordem, então o que veio dela nunca era
+  // "igual" ao daqui, e cada abertura do app subia tudo de novo e fazia o outro aparelho baixar tudo sem nada ter mudado
+  const emOrdem = (x) => (Array.isArray(x) ? '[' + x.map(emOrdem).join(',') + ']' : x && typeof x === 'object' ? '{' + Object.keys(x).filter((k) => x[k] !== undefined).sort().map((k) => JSON.stringify(k) + ':' + emOrdem(x[k])).join(',') + '}' : x === undefined ? 'null' : JSON.stringify(x));
   function iguais(a, b) {
     if (!a || !b) return false;
-    const s = (d) => JSON.stringify(Object.assign({}, d, { atualizadoEm: '' }));
+    const s = (d) => emOrdem(Object.assign({}, d, { atualizadoEm: '' }));
     return s(a) === s(b);
   }
   // pendente: false (nada a subir) | 'auto' (só mudanças automáticas do recalcular, que se refazem sozinhas) | true (mudança sua)

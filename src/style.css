@@ -2728,19 +2728,21 @@ svg[data-mi="mc"].mi-mc-dim .mc-c.no { opacity: .2; }
 
 
 /* v0.97 · puxar a ponta da curva como no mockup: a própria curva é a corda, bolinha grande, bandeira que cai com quique */
-svg[data-mi="pc"] .mi-pc-k { fill: var(--card); stroke: var(--acento); stroke-width: 3.5; cursor: ns-resize; touch-action: none; outline: none; filter: drop-shadow(0 2px 5px color-mix(in srgb, var(--txt) 35%, transparent)); transition: r var(--rapido) var(--ease); }
+svg[data-mi="pc"] .mi-pc-k { fill: var(--card); stroke: var(--acento); stroke-width: 3.5; cursor: move; outline: none; filter: drop-shadow(0 2px 5px color-mix(in srgb, var(--txt) 35%, transparent)); transition: r var(--rapido) var(--ease); }
 svg[data-mi="pc"] .mi-pc-k:focus-visible { stroke-dasharray: 4 3; }
 svg[data-mi="pc"].mi-pc-arr .mi-pc-k { r: 13; }
-svg[data-mi="pc"] .mi-pc-zona { fill: transparent; cursor: ns-resize; touch-action: none; }
+svg[data-mi="pc"] .mi-pc-zona { fill: transparent; cursor: move; }
+svg[data-mi="pc"] .mi-pc-zona, svg[data-mi="pc"] .mi-pc-k { display: block; touch-action: none; }   /* v1.23 · em linha (o padrão no SVG) o Chrome ignora o touch-action */
 svg[data-mi="pc"].mi-pc-arr .gx-cur { display: none !important; }
-svg[data-mi="pc"] .pc-banda { transition: opacity var(--rapido); }
-svg[data-mi="pc"].mi-pc-on .pc-banda { opacity: .05; }
 svg[data-mi="pc"] .pc-ano { display: none; }
 svg[data-mi="pc"] .mi-pc-flag { opacity: 0; transition: opacity var(--rapido); pointer-events: none; }
 svg[data-mi="pc"] .mi-pc-mastro { stroke: var(--txt); stroke-width: 1.2; opacity: .45; }
 svg[data-mi="pc"] .mi-pc-pano { fill: var(--bom); }
 svg text.mi-pc-ano { font-size: 12px; font-weight: 800; fill: var(--txt); }
-.mi-pc-cap .lk { display: inline-flex; align-items: center; gap: 4px; }
+.mi-pc-cap { display: flex; align-items: flex-start; gap: 8px; min-height: 44px; }   /* v1.23 · texto e botão com lugar fixo */
+.mi-pc-tx { flex: 1; min-width: 0; line-height: 1.45; }
+.mi-pc-cap .lk { display: inline-flex; flex: none; align-items: center; gap: 4px; }
+@media (max-width: 640px) { .mi-pc-cap { min-height: 58px; } }
 .mi-pc-cap .lk svg.ic { width: 14px; height: 14px; }
 .mi-pc-dica { color: var(--sub); opacity: .8; }
 @media (prefers-reduced-motion: reduce) { svg[data-mi="pc"] .mi-pc-k { transition: none; } }
