@@ -306,10 +306,10 @@
     const tot = {}, ult = {}, C = dados.carteira; if (!C) return;
     saidasBR(dados).forEach((e) => { if (e.mes < MES_INICIO) return; tot[e.mes] = (tot[e.mes] || 0) + e.v; if ((ult[e.mes] || '') < e.data) ult[e.mes] = e.data; });
     (dados.carteiraRemessas || []).forEach((r) => { const mes = (r.data || '').slice(0, 7); const v = +r.enviado || 0; if (mes < MES_INICIO || !v) return; tot[mes] = (tot[mes] || 0) + v; if ((ult[mes] || '') < r.data) ult[mes] = r.data; });
-    const G = dados.gastos, linhas = {};
-    G.forEach((g, i) => { if (eqi(g.desc, DESC_APORTES) && eqi(g.forma, 'Investimento')) { const m = (g.data || '').slice(0, 7); if (m >= MES_INICIO && !(m in linhas)) linhas[m] = i; } });
+    const G = dados.gastos, linhas = {}, extras = [];   // v1.23 · extras: a mesma linha criada em cada aparelho antes de juntar; contava em dobro
+    G.forEach((g, i) => { if (eqi(g.desc, DESC_APORTES) && eqi(g.forma, 'Investimento')) { const m = (g.data || '').slice(0, 7); if (m >= MES_INICIO) { if (m in linhas) extras.push(i); else linhas[m] = i; } } });
     Object.keys(tot).forEach((m) => { const v = r2(tot[m]); if (m in linhas) { if (v > 0.004 && Math.abs(+G[linhas[m]].valor - v) > 0.004) G[linhas[m]].valor = v; } else if (v > 0.004) G.push({ data: ult[m], desc: DESC_APORTES, valor: v, precisava: '', forma: 'Investimento', obs: 'automático: compras no Brasil + remessas da Carteira', idCartao: '' }); });
-    const apagar = Object.keys(linhas).filter((m) => !(m in tot) || r2(tot[m]) <= 0.004).map((m) => linhas[m]).sort((a, b) => b - a);
+    const apagar = Object.keys(linhas).filter((m) => !(m in tot) || r2(tot[m]) <= 0.004).map((m) => linhas[m]).concat(extras).sort((a, b) => b - a);
     apagar.forEach((i) => G.splice(i, 1));
   }
 

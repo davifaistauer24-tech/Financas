@@ -312,6 +312,15 @@
     }
     if (mexeu && C.ativos.length) C.valor = Math.round(C.ativos.reduce((t, a) => t + (+a.valor || 0), 0) * 100) / 100;
   }
+  // v1.23 · a linha automática "Carteira: aportes" é a soma das compras do mês: com uma compra em cada aparelho, o valor dela
+  // mudava dos dois lados e a junção parava para perguntar. Fica o da nuvem e o recalcular soma as duas compras.
+  function acertarAportes(d, conflitos) {
+    for (let i = conflitos.length - 1; i >= 0; i--) {
+      const m = /^gastos\.([^.]+)\.(valor|data)$/.exec(conflitos[i]); if (!m) continue;
+      const g = (d.gastos || []).find((x) => ehObj(x) && x.uid === m[1]);
+      if (g && String(g.desc || '').trim().toLowerCase() === 'carteira: aportes' && g.forma === 'Investimento') conflitos.splice(i, 1);
+    }
+  }
   // v1.18 · a mesma coisa criada nos dois aparelhos (o depósito do mês de uma caixinha, o % do mês, a própria caixinha):
   // cada lado tinha no máximo uma e a junção ficou com duas. Iguais no que importa, fica a da nuvem; diferentes, pergunta.
   function tirarRepetidos(d, loc, rem, conflitos) {
@@ -343,7 +352,7 @@
     const conflitos = [];
     const dados = juntarValor(base, local, remoto, [], conflitos);
     baseAtual = base; let renomeados = []; try { renomeados = repararIds(dados, local, remoto); } finally { baseAtual = null; }
-    acertarCotacoes(dados, base, remoto, conflitos); tirarRepetidos(dados, local, remoto, conflitos);
+    acertarCotacoes(dados, base, remoto, conflitos); acertarAportes(dados, conflitos); tirarRepetidos(dados, local, remoto, conflitos);
     const jaTinha = new Set(idsRepetidos(local).concat(idsRepetidos(remoto)));   // repetido de antes (de um lado só) não trava
     idsRepetidos(dados).filter((c) => !jaTinha.has(c)).forEach((c) => conflitos.push(c));
     return { ok: conflitos.length === 0, dados, conflitos, renomeados };

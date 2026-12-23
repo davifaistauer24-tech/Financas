@@ -45,6 +45,7 @@
       const mais = Math.max(0, alvo - g), s = L - g - mais;
       gh.style.left = (Math.min(g / L, ESC) / ESC * 100).toFixed(2) + '%'; gh.style.width = (Math.min(mais / L, ESC) / ESC * 100).toFixed(2) + '%'; gh.style.opacity = 1;
       cap.innerHTML = mais < 0.5 ? capOrig : `Gastando mais <b>${brl(mais)}</b>: ${s >= 0 ? 'sobram ' + brl2(s / dias) + ' por dia' : '<b class="ruim">passa ' + brl(-s) + ' do limite</b>'}`;
+      firme(cap);
       el.setAttribute('aria-valuenow', Math.round(alvo));
     };
     const volta = () => { gh.style.opacity = 0; cap.innerHTML = capOrig; el._k = g; };
@@ -286,6 +287,7 @@
       ext = e; ar.para(e); const a = ano(meses(J.ap + e)), p10 = fv(120, J.ap + e) / J.meta;
       w.setAttribute('aria-valuenow', e); w.setAttribute('aria-valuetext', brl(e) + ' a mais por mês');
       if (cap) cap.innerHTML = e === 0 ? `Gire a bolinha para ver quanto um aporte extra adianta a liberdade${ano0 ? ' (hoje: ' + ano0 + ')' : ''}.` : `Com <b>${brl(e)}</b> a mais por mês, a liberdade chega em <b>${a || 'mais de 80 anos'}</b>${a && ano0 && a < ano0 ? ', ' + (ano0 - a) + (ano0 - a > 1 ? ' anos antes' : ' ano antes') : ''}. Em 10 anos: ${Math.round(Math.min(1, p10) * 100)}% do caminho.`;
+      firme(cap);
       if (centro && gesto) centro.innerHTML = e === 0 ? centroOrig : `<b>${a || '—'}</b><small>com +${brl(e).replace('R$ ', 'R$')}</small>`;
       if (p10 >= 1 && !cheio && gesto) { cheio = true; M().buzz([20, 30, 40]); svg.classList.remove('brilha'); void svg.getBoundingClientRect(); svg.classList.add('brilha'); } if (p10 < 1) cheio = false;
     };
@@ -387,73 +389,126 @@
   // ---------- 10. puxar a ponta da curva (Liberdade › Projeção do patrimônio) ----------
   // A bolinha da ponta sobe ou desce; a curva nova segue como uma corda (a ponta primeiro) e mostra quanto guardar a mais
   // por mês para terminar ali. Quando passa da meta, uma bandeira cai no ano em que chega. Teclado: setas ±R$ 100/mês.
+  // v1.23 · chegando no topo do gráfico, a bolinha continua pela borda de cima, para a esquerda: chegar naquele valor num ano
+  // mais cedo pede um aporte maior. O caminho é um só (sobe pela direita, anda pelo topo), então voltar desfaz sem salto.
+  const EXTRA_MAX = 50000;
+  const juros = (r) => { const rm = Math.pow(1 + (r || 0), 1 / 12) - 1; return (i) => (Math.abs(rm) < 1e-9 ? 12 * i : (Math.pow(1 + rm, 12 * i) - 1) / rm); };
+  // contas do caminho da bolinha. J: x (posição de cada ano), b (patrimônio de cada ano), r, t, h, mx
+  function trilho(J) {
+    const n = J.x.length - 1, Fa = juros(J.r), Y = (v) => J.t + (1 - clamp(v, 0, J.mx) / J.mx) * J.h;
+    const naPonta = (y) => ((1 - (clamp(y, J.t, J.t + J.h) - J.t) / J.h) * J.mx - J.b[n]) / Fa(n);
+    const noTopo = (x) => {
+      if (x >= J.x[n]) return naPonta(J.t);
+      let i = 1; while (i < n && J.x[i] < x) i++;
+      const f = clamp((x - J.x[i - 1]) / (J.x[i] - J.x[i - 1]), 0, 1), bb = J.b[i - 1] + (J.b[i] - J.b[i - 1]) * f, ff = Fa(i - 1) + (Fa(i) - Fa(i - 1)) * f;
+      return ff > 0 ? Math.min(EXTRA_MAX, (J.mx - bb) / ff) : EXTRA_MAX;
+    };
+    // onde a curva termina: v(i) = patrimônio no ano i. Passou do topo antes do fim? Ela para ali
+    const corta = (v) => { for (let i = 1; i <= n; i++) if (v(i) > J.mx) { const a = v(i - 1); return a >= J.mx ? { i, x: J.x[i - 1], y: J.t } : { i, x: J.x[i - 1] + (J.x[i] - J.x[i - 1]) * (J.mx - a) / (v(i) - a), y: J.t }; } return { i: n, x: J.x[n], y: Y(v(n)) }; };
+    const fim = (extra) => corta((i) => J.b[i] + extra * Fa(i));
+    // o gesto: guarda a distância do dedo até a bolinha e por qual trecho ela está andando
+    const gesto = (p, extra) => {
+      const k = fim(extra); let topo = k.x < J.x[n] - 0.01, naBorda = topo, ox = k.x - p.x, oy = k.y - p.y;
+      return (q) => {
+        const y = q.y + oy;
+        if (!topo) {
+          if (y > J.t) { naBorda = false; return naPonta(y); }
+          if (!naBorda) { naBorda = true; ox = J.x[n] - q.x; }   // chegou na quina agora: para a esquerda conta daqui
+          if (q.x + ox >= J.x[n]) { ox = J.x[n] - q.x; return naPonta(J.t); }
+          topo = true;
+        }
+        const x = q.x + ox; if (x < J.x[n]) return noTopo(x);
+        topo = false; naBorda = true; ox = J.x[n] - q.x; if (y > J.t) oy = J.t - q.y;   // voltou à quina: desce a partir daqui
+        return naPonta(J.t);
+      };
+    };
+    return { n, Fa, Y, naPonta, noTopo, corta, fim, gesto };
+  }
+  // legenda que muda com o dedo na tela: a altura só cresce (se ela encolhesse e esticasse, a página andava por baixo do
+  // dedo e o gráfico tremia) e a mudança do texto não faz o app religar a tela inteira (soEnfeite)
+  function firme(cap) {
+    if (!cap) return; cap.classList.add('mi-viva');
+    const w = cap.offsetWidth; if (cap._fw !== w) { cap._fw = w; cap._fh = 0; cap.style.minHeight = ''; }
+    const h = cap.offsetHeight; if (h > (cap._fh || 0)) { cap._fh = h; cap.style.minHeight = h + 'px'; }
+  }
   function puxaCurva(sv) {
     if (!uma(sv, 'pc')) return;
     const J = json(sv, 'j'); if (!J || !J.x || J.x.length < 3 || !root.Graf) return;
-    const linha = $('.pc-linha', sv); if (!linha) return;
-    const n = J.x.length - 1, rm = Math.pow(1 + (J.r || 0), 1 / 12) - 1;
-    const Fa = (i) => (Math.abs(rm) < 1e-9 ? 12 * i : (Math.pow(1 + rm, 12 * i) - 1) / rm);
-    const Y = (v) => J.t + (1 - clamp(v, 0, J.mx) / J.mx) * J.h, V = (y) => (1 - (y - J.t) / J.h) * J.mx;
+    const linha = $('.pc-linha', sv), banda = $('.pc-banda', sv); if (!linha) return;
+    const T = trilho(J), { n, Fa, Y } = T, Fo = juros((J.r || 0) + 0.02), Fp = juros((J.r || 0) - 0.02);
     const chegaEm = (f) => { for (let i = 0; i <= n; i++) if (f(i) >= J.meta) return i; return -1; };
     const iBase = chegaEm((i) => J.b[i]);
     // a própria curva é a corda: cada ponto tem sua mola, mais dura perto da ponta (a ponta chega primeiro)
-    const flag = nsEl('g', { class: 'mi-pc-flag' });
+    const flag = nsEl('g', { class: 'mi-pc-flag mi-viva' });
     flag.innerHTML = '<line x1="0" y1="0" x2="0" y2="-34" class="mi-pc-mastro"/><path d="M0-34h22l-5 6 5 6H0z" class="mi-pc-pano"/><text x="4" y="-40" class="mi-pc-ano"></text>';
-    const zona = nsEl('rect', { class: 'mi-pc-zona', y: J.t - 12, height: J.h + 24, width: Math.max(44, J.W * 0.16) });
+    const zona = nsEl('circle', { class: 'mi-pc-zona', r: 30 });
     const knob = nsEl('circle', { class: 'mi-pc-k', r: 11, tabindex: 0, role: 'slider', 'aria-label': 'Ponta da curva: quanto guardar por mês' });
     sv.append(flag, zona, knob);
     const cap = capDepois(sv, 'mi-pc-cap');
-    let extra = 0, iF = -2, fy = 0, fv = 0, caindo = false;
+    // o texto e o botão têm cada um o seu lugar fixo: o botão só aparece e some, sem empurrar nada
+    cap.innerHTML = '<span class="mi-pc-tx"></span><button type="button" class="lk mi-pc-volta" hidden>' + icone('voltar') + 'voltar</button>';
+    const tx = $('.mi-pc-tx', cap), bv = $('.mi-pc-volta', cap); bv.hidden = false; bv.style.visibility = 'hidden';
+    let extra = 0, iF = -2, fy = 0, fv = 0, caindo = false, dedo = false, dito = '';
     const e = J.x.map(() => 0), ve = J.x.map(() => 0);
     const alvoE = () => extra;
     const desenha = () => {
-      const pts = J.x.map((x, i) => [x, Y(J.b[i] + e[i] * Fa(i))]);
+      const v = (i) => J.b[i] + e[i] * Fa(i), k = T.corta(v), pts = [];
+      for (let i = 0; i < k.i; i++) if (J.x[i] < k.x - 0.5 || !i) pts.push([J.x[i], Y(v(i))]);
+      pts.push([k.x, k.y]);
       linha.setAttribute('d', root.Graf.suave(pts));
-      const yP = pts[n][1];
-      knob.setAttribute('cx', J.x[n]); knob.setAttribute('cy', yP);
-      zona.setAttribute('x', J.x[n] - zona.getAttribute('width') / 2);
+      // a faixa do retorno ±2 p.p. é do mesmo aporte da linha: anda junto
+      if (banda && J.o && J.p) banda.setAttribute('d', root.Graf.faixa(J.x.map((x, i) => [x, Y(J.o[i] + e[i] * Fo(i))]), J.x.map((x, i) => [x, Y(J.p[i] + e[i] * Fp(i))])));
+      [knob, zona].forEach((c) => { c.setAttribute('cx', k.x.toFixed(1)); c.setAttribute('cy', k.y.toFixed(1)); });
       if (iF >= 0) flag.setAttribute('transform', `translate(${J.x[iF]},${(Y(J.meta) + fy).toFixed(1)})`);
       sv.classList.toggle('mi-pc-on', Math.abs(e[n]) > 0.5 || Math.abs(extra) > 0.5);
     };
-    // mesma física do mockup: k = 30 + u²·2,2 (u vai de 0 a 14 ao longo da curva), atrito 9
+    // mesma física do mockup: k = 30 + u²·2,2 (u vai de 0 a 14 até onde a curva termina), atrito 9
     const tick = (dt) => {
-      dt = Math.min(dt, 1 / 30); let mov = 0;
-      for (let i = 0; i <= n; i++) { const u = i / n * 14, k = 30 + u * u * 2.2, f = -k * (e[i] - alvoE()) - 9 * ve[i]; ve[i] += f * dt; e[i] += ve[i] * dt; mov += Math.abs(ve[i]) * Fa(i) / J.mx * J.h + Math.abs(e[i] - alvoE()) * Fa(i) / J.mx * J.h; }
+      dt = Math.min(dt, 1 / 30); let mov = 0; const nf = T.fim(extra).i;
+      for (let i = 0; i <= n; i++) { const u = Math.min(1, i / nf) * 14, k = 30 + u * u * 2.2, f = -k * (e[i] - alvoE()) - 9 * ve[i]; ve[i] += f * dt; e[i] += ve[i] * dt; mov += Math.abs(ve[i]) * Fa(i) / J.mx * J.h + Math.abs(e[i] - alvoE()) * Fa(i) / J.mx * J.h; }
       if (caindo) { fv += 2600 * dt; fy += fv * dt; if (fy > 0) { fy = 0; fv = -fv * 0.35; if (Math.abs(fv) < 40) { fv = 0; caindo = false; } } mov += Math.abs(fv); }
       desenha(); return mov < 0.4 && !caindo;
     };
     let rodando = false;
-    const mexe = () => { if (M().calmo()) { e.forEach((x, i) => { e[i] = extra; ve[i] = 0; }); fy = 0; caindo = false; desenha(); return; } if (rodando) return; rodando = true; M().anima((dt) => { const fim = tick(dt); if (fim) rodando = false; return fim; }); };
+    const mexe = () => { if (M().calmo()) { e.forEach((x, i) => { e[i] = extra; ve[i] = 0; }); fy = 0; caindo = false; desenha(); return; } if (rodando) return; rodando = true; M().anima((dt) => { if (!sv.isConnected) return true; const fim = tick(dt); if (fim) rodando = false; return fim; }); };
     const bandeira = (i) => {
-      if (i === iF) return; iF = i;
+      if (i === iF) return; const tinha = iF >= 0; iF = i;
       if (i < 0) { flag.style.opacity = '0'; return; }
       $('text', flag).textContent = J.a[i];
       flag.style.opacity = '1';
+      if (dedo && tinha) { M().buzz(6); return; }   // já estava de pé: com o dedo na tela ela só muda de ano, não cai de novo a cada passo
       if (!M().calmo()) { fy = -90; fv = 0; caindo = true; M().buzz(10); }
     };
     const texto = () => {
-      const total = (J.ap || 0) + extra, i = chegaEm((k) => J.b[k] + extra * Fa(k));
+      const total = (J.ap || 0) + extra, i = chegaEm((k) => J.b[k] + extra * Fa(k)), mexido = Math.abs(extra) > 0.5;
       bandeira(i);
       let fim = i < 0 ? `não chega na meta até <b>${J.a[n]}</b>.` : `chega na meta em <b>${J.a[i]}</b>`;
-      if (i >= 0 && Math.abs(extra) > 0.5 && iBase >= 0) { const dif = iBase - i; fim += dif > 0 ? `, ${dif} ${dif > 1 ? 'anos' : 'ano'} antes.` : dif < 0 ? `, ${-dif} ${dif < -1 ? 'anos' : 'ano'} depois.` : ', no mesmo ano.'; }
+      if (i >= 0 && mexido && iBase >= 0) { const dif = iBase - i; fim += dif > 0 ? `, ${dif} ${dif > 1 ? 'anos' : 'ano'} antes.` : dif < 0 ? `, ${-dif} ${dif < -1 ? 'anos' : 'ano'} depois.` : ', no mesmo ano.'; }
       else if (i >= 0) fim += '.';
-      cap.innerHTML = `Guardando <b>${brl(total)}</b> por mês: ${fim}` + (Math.abs(extra) > 0.5 ? ' <button type="button" class="lk mi-pc-volta">' + icone('voltar') + 'voltar</button>' : ' <span class="mi-pc-dica">Arraste a ponta.</span>');
-      knob.setAttribute('aria-valuetext', cap.textContent.replace(/ ?(voltar|Arraste a ponta\.)$/, ''));
+      const h = `Guardando <b>${brl(total)}</b> por mês: ${fim}` + (mexido ? '' : ' <span class="mi-pc-dica">Arraste a ponta.</span>');
+      if (h === dito) return; dito = h;
+      tx.innerHTML = h; bv.style.visibility = mexido ? 'visible' : 'hidden'; firme(cap);
+      knob.setAttribute('aria-valuetext', tx.textContent.replace(/ ?Arraste a ponta\.$/, ''));
     };
-    const poe = (x) => { extra = clamp(Math.round(x / 50) * 50, -(J.ap || 0), 50000); texto(); mexe(); };
-    const arr = (el) => el.addEventListener('pointerdown', (ev) => {
-      if (ev.button > 0) return; ev.stopPropagation(); ev.preventDefault();
-      try { el.setPointerCapture(ev.pointerId); } catch (er) { /* */ }
-      sv.classList.add('mi-pc-arr'); M().buzz(4);
-      const mv = (e2) => { const p = noSvg(sv, e2); poe((V(clamp(p.y, J.t, J.t + J.h)) - J.b[n]) / Fa(n)); };
-      mv(ev);
-      const up = () => { sv.classList.remove('mi-pc-arr'); el.removeEventListener('pointermove', mv); el.removeEventListener('pointerup', up); el.removeEventListener('pointercancel', up); };
-      el.addEventListener('pointermove', mv); el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up);
-    });
+    const poe = (x) => { extra = clamp(Math.round(x / 50) * 50, -(J.ap || 0), EXTRA_MAX); texto(); mexe(); };
+    const arr = (el) => {
+      // No Chrome do Android o touch-action não vale para um círculo dentro do SVG: sem isto a página rolava junto com a bolinha
+      el.addEventListener('touchstart', (ev) => { if (ev.cancelable) ev.preventDefault(); }, { passive: false });
+      el.addEventListener('touchmove', (ev) => { if (ev.cancelable) ev.preventDefault(); }, { passive: false });
+      el.addEventListener('pointerdown', (ev) => {
+        if (ev.button > 0 || dedo) return; ev.stopPropagation(); ev.preventDefault();
+        try { el.setPointerCapture(ev.pointerId); } catch (er) { /* */ }
+        dedo = true; linha.classList.remove('pv-draw'); sv.classList.add('mi-pc-arr'); M().buzz(4);
+        const passo = T.gesto(noSvg(sv, ev), extra), x0 = ev.clientX, y0 = ev.clientY; let andou = false;
+        const mv = (e2) => { if (e2.pointerId !== ev.pointerId) return; e2.stopPropagation(); if (!andou && Math.hypot(e2.clientX - x0, e2.clientY - y0) < 3) return; andou = true; poe(passo(noSvg(sv, e2))); };
+        const up = (e2) => { if (e2.pointerId !== ev.pointerId) return; dedo = false; sv.classList.remove('mi-pc-arr'); el.removeEventListener('pointermove', mv); el.removeEventListener('pointerup', up); el.removeEventListener('pointercancel', up); };
+        el.addEventListener('pointermove', mv); el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up);
+      });
+    };
     arr(zona); arr(knob);
     knob.addEventListener('dblclick', (ev) => { ev.stopPropagation(); poe(0); });
     knob.addEventListener('keydown', (ev) => { const d = { ArrowUp: 50, ArrowRight: 50, ArrowDown: -50, ArrowLeft: -50, PageUp: 500, PageDown: -500 }[ev.key]; if (d) { ev.preventDefault(); poe(extra + d); } else if (ev.key === 'Escape' || ev.key === 'Home') { ev.preventDefault(); poe(0); } });
-    cap.addEventListener('click', (ev) => { if (ev.target.closest('.mi-pc-volta')) { ev.preventDefault(); ev.stopPropagation(); poe(0); knob.focus && knob.focus(); } });
+    bv.addEventListener('click', (ev) => { ev.preventDefault(); ev.stopPropagation(); poe(0); if (knob.focus) knob.focus({ preventScroll: true }); });
     iF = -2; texto(); desenha();
     if (iF >= 0 && caindo) quandoVisivel(sv, mexe); else desenha();
   }
@@ -485,6 +540,7 @@
       if (i !== iAt) { if (iAt >= 0 && !M().calmo()) M().buzz(2); iAt = i; }
       const dv = J.v[i] - J.v[0], pass = J.meta > 0 && J.v[i] > J.meta + 0.5;
       cap.innerHTML = `No dia ${J.d[i]}, a previsão do fim do mês era <b>${brl(J.v[i])}</b>` + (i > 0 ? ` (${dv >= 0 ? '+' : '−'}${brl(Math.abs(dv))} desde o dia ${J.d[0]})` : '') + (J.meta > 0 ? (pass ? ', acima da meta.' : ', dentro da meta.') : '.');
+      firme(cap);
       sl.setAttribute('aria-valuenow', J.d[i]); sl.setAttribute('aria-valuetext', cap.textContent);
     };
     const m = new (M().Mola)(ult, { k: 110, c: 16, eps: 0.004, on: poe });
@@ -612,6 +668,7 @@
         if (iAt >= 0) M().buzz(3); iAt = d;
         const q = qDe(d), e1 = D[0].fim, dv = q.fim - e1;
         cap.innerHTML = `No dia ${d}, o fim do mês previsto era <b>${brl(q.fim)}</b>` + (d > d1 ? ` (${dv >= 0 ? '+' : '−'}${brl(Math.abs(dv))} desde o dia ${d1}).` : '.');
+        firme(cap);
         sl.setAttribute('aria-valuenow', d); sl.setAttribute('aria-valuetext', cap.textContent);
       }
     };
@@ -1729,7 +1786,7 @@
       setTimeout(() => { rodando = false; }, 0);
     }
     let pend = 0;
-    const pede = () => { if (pend || rodando) return; pend = setTimeout(() => { pend = 0; requestAnimationFrame(passa); }, 90); };
+    const pede = (ms) => { if (pend || rodando || (Array.isArray(ms) && ms.every(naViva))) return; pend = setTimeout(() => { pend = 0; requestAnimationFrame(passa); }, 90); };
     new MutationObserver(pede).observe(document.body, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ['open', 'hidden'] });
     addEventListener('resize', pede); document.addEventListener('input', pede, true);
     pede();
@@ -1951,7 +2008,8 @@
   }
 
   // o que os enfeites acrescentam (ícone, onda) não pede outro liga
-  const soEnfeite = (m) => [...m.addedNodes, ...m.removedNodes].every((n) => n.nodeType === 1 && (n.classList.contains('onda-toque') || n.classList.contains('tt-ic')));
+  const naViva = (m) => { const t = m.target && (m.target.nodeType === 1 ? m.target : m.target.parentElement); return !!(t && t.closest && t.closest('.mi-viva')); };
+  const soEnfeite = (m) => naViva(m) || [...m.addedNodes, ...m.removedNodes].every((n) => n.nodeType === 1 && (n.classList.contains('onda-toque') || n.classList.contains('tt-ic')));
   // v0.98 · vira 'relative' só para posicionar algo dentro, sem andar: um 'top' que sobrou de outra regra (o seletor de
   // gráficos tinha top: 52px de quando grudava no topo) empurrava o elemento para baixo, por cima do título do cartão.
   function relativo(el) { if (!el || getComputedStyle(el).position !== 'static') return; el.style.position = 'relative'; el.style.inset = '0'; }
@@ -2010,6 +2068,6 @@
     try { gr.closest('.painel').scrollIntoView({ block: 'nearest', behavior: 'auto' }); } catch (e) { /* */ }
     return gr._paVoa(ch, qtd) || 0;
   }
-  const api = { liga, ESC, fatorCabe, RX_NUM, voarAntecipacao, etiqueta, rastroRitmo };
+  const api = { liga, trilho, firme, ESC, fatorCabe, RX_NUM, voarAntecipacao, etiqueta, rastroRitmo };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.MicroApp = api;
 })(typeof window !== 'undefined' ? window : globalThis);

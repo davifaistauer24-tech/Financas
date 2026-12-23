@@ -2743,19 +2743,21 @@ svg[data-mi="mc"].mi-mc-dim .mc-c.no { opacity: .2; }
 
 
 /* v0.97 · puxar a ponta da curva como no mockup: a própria curva é a corda, bolinha grande, bandeira que cai com quique */
-svg[data-mi="pc"] .mi-pc-k { fill: var(--card); stroke: var(--acento); stroke-width: 3.5; cursor: ns-resize; touch-action: none; outline: none; filter: drop-shadow(0 2px 5px color-mix(in srgb, var(--txt) 35%, transparent)); transition: r var(--rapido) var(--ease); }
+svg[data-mi="pc"] .mi-pc-k { fill: var(--card); stroke: var(--acento); stroke-width: 3.5; cursor: move; outline: none; filter: drop-shadow(0 2px 5px color-mix(in srgb, var(--txt) 35%, transparent)); transition: r var(--rapido) var(--ease); }
 svg[data-mi="pc"] .mi-pc-k:focus-visible { stroke-dasharray: 4 3; }
 svg[data-mi="pc"].mi-pc-arr .mi-pc-k { r: 13; }
-svg[data-mi="pc"] .mi-pc-zona { fill: transparent; cursor: ns-resize; touch-action: none; }
+svg[data-mi="pc"] .mi-pc-zona { fill: transparent; cursor: move; }
+svg[data-mi="pc"] .mi-pc-zona, svg[data-mi="pc"] .mi-pc-k { display: block; touch-action: none; }   /* v1.23 · em linha (o padrão no SVG) o Chrome ignora o touch-action */
 svg[data-mi="pc"].mi-pc-arr .gx-cur { display: none !important; }
-svg[data-mi="pc"] .pc-banda { transition: opacity var(--rapido); }
-svg[data-mi="pc"].mi-pc-on .pc-banda { opacity: .05; }
 svg[data-mi="pc"] .pc-ano { display: none; }
 svg[data-mi="pc"] .mi-pc-flag { opacity: 0; transition: opacity var(--rapido); pointer-events: none; }
 svg[data-mi="pc"] .mi-pc-mastro { stroke: var(--txt); stroke-width: 1.2; opacity: .45; }
 svg[data-mi="pc"] .mi-pc-pano { fill: var(--bom); }
 svg text.mi-pc-ano { font-size: 12px; font-weight: 800; fill: var(--txt); }
-.mi-pc-cap .lk { display: inline-flex; align-items: center; gap: 4px; }
+.mi-pc-cap { display: flex; align-items: flex-start; gap: 8px; min-height: 44px; }   /* v1.23 · texto e botão com lugar fixo */
+.mi-pc-tx { flex: 1; min-width: 0; line-height: 1.45; }
+.mi-pc-cap .lk { display: inline-flex; flex: none; align-items: center; gap: 4px; }
+@media (max-width: 640px) { .mi-pc-cap { min-height: 58px; } }
 .mi-pc-cap .lk svg.ic { width: 14px; height: 14px; }
 .mi-pc-dica { color: var(--sub); opacity: .8; }
 @media (prefers-reduced-motion: reduce) { svg[data-mi="pc"] .mi-pc-k { transition: none; } }
@@ -3178,7 +3180,7 @@ header.topo { margin-inline: -16px; padding-inline: 16px; }
 <dialog id="dlg"></dialog>
 <script>
 window.addEventListener('DOMContentLoaded', function () {
-window.VERSAO_APP = 'v1.22-telas · 22/12 20:23';
+window.VERSAO_APP = 'v1.23 · 22/12 21:00';
 // Ferramentas comuns dos gráficos do app: curva suave, linha vertical que segue o mouse/dedo com os valores,
 // dica flutuante (data-tip) e animações de entrada. Sem dependência do resto do app.
 (function (root) {
@@ -3514,9 +3516,12 @@ window.VERSAO_APP = 'v1.22-telas · 22/12 20:23';
   // sincronização baixava a nuvem por cima dela sem cópia
   const temDados = (d) => !!(d && Array.isArray(d.gastos) && ['gastos', 'renda', 'ganhos', 'assinaturas', 'caixinhas'].some((k) => Array.isArray(d[k]) && d[k].length));
   // os dois lados têm o mesmo conteúdo (sem contar o carimbo atualizadoEm)
+  // v1.23 · sem depender da ordem das chaves: a nuvem (jsonb) devolve as chaves em outra ordem, então o que veio dela nunca era
+  // "igual" ao daqui, e cada abertura do app subia tudo de novo e fazia o outro aparelho baixar tudo sem nada ter mudado
+  const emOrdem = (x) => (Array.isArray(x) ? '[' + x.map(emOrdem).join(',') + ']' : x && typeof x === 'object' ? '{' + Object.keys(x).filter((k) => x[k] !== undefined).sort().map((k) => JSON.stringify(k) + ':' + emOrdem(x[k])).join(',') + '}' : x === undefined ? 'null' : JSON.stringify(x));
   function iguais(a, b) {
     if (!a || !b) return false;
-    const s = (d) => JSON.stringify(Object.assign({}, d, { atualizadoEm: '' }));
+    const s = (d) => emOrdem(Object.assign({}, d, { atualizadoEm: '' }));
     return s(a) === s(b);
   }
   // pendente: false (nada a subir) | 'auto' (só mudanças automáticas do recalcular, que se refazem sozinhas) | true (mudança sua)
@@ -3941,6 +3946,15 @@ window.VERSAO_APP = 'v1.22-telas · 22/12 20:23';
     }
     if (mexeu && C.ativos.length) C.valor = Math.round(C.ativos.reduce((t, a) => t + (+a.valor || 0), 0) * 100) / 100;
   }
+  // v1.23 · a linha automática "Carteira: aportes" é a soma das compras do mês: com uma compra em cada aparelho, o valor dela
+  // mudava dos dois lados e a junção parava para perguntar. Fica o da nuvem e o recalcular soma as duas compras.
+  function acertarAportes(d, conflitos) {
+    for (let i = conflitos.length - 1; i >= 0; i--) {
+      const m = /^gastos\.([^.]+)\.(valor|data)$/.exec(conflitos[i]); if (!m) continue;
+      const g = (d.gastos || []).find((x) => ehObj(x) && x.uid === m[1]);
+      if (g && String(g.desc || '').trim().toLowerCase() === 'carteira: aportes' && g.forma === 'Investimento') conflitos.splice(i, 1);
+    }
+  }
   // v1.18 · a mesma coisa criada nos dois aparelhos (o depósito do mês de uma caixinha, o % do mês, a própria caixinha):
   // cada lado tinha no máximo uma e a junção ficou com duas. Iguais no que importa, fica a da nuvem; diferentes, pergunta.
   function tirarRepetidos(d, loc, rem, conflitos) {
@@ -3972,7 +3986,7 @@ window.VERSAO_APP = 'v1.22-telas · 22/12 20:23';
     const conflitos = [];
     const dados = juntarValor(base, local, remoto, [], conflitos);
     baseAtual = base; let renomeados = []; try { renomeados = repararIds(dados, local, remoto); } finally { baseAtual = null; }
-    acertarCotacoes(dados, base, remoto, conflitos); tirarRepetidos(dados, local, remoto, conflitos);
+    acertarCotacoes(dados, base, remoto, conflitos); acertarAportes(dados, conflitos); tirarRepetidos(dados, local, remoto, conflitos);
     const jaTinha = new Set(idsRepetidos(local).concat(idsRepetidos(remoto)));   // repetido de antes (de um lado só) não trava
     idsRepetidos(dados).filter((c) => !jaTinha.has(c)).forEach((c) => conflitos.push(c));
     return { ok: conflitos.length === 0, dados, conflitos, renomeados };
@@ -5535,7 +5549,7 @@ window.VERSAO_APP = 'v1.22-telas · 22/12 20:23';
       return melhor ? renda.porMes[melhor] : 0;
     };
 
-    const gastoMes = {}, rendaFinal = {}, saldoCarregado = {}, transbordo = {}, dispInicialMes = {};
+    const gastoMes = {}, rendaFinal = {}, saldoCarregado = {}, transbordo = {}, dispInicialMes = {}, adiante = {};   // adiante = o que saiu do mês para o seguinte
     let saldoExtra = 0, seg = 0;
     while (mes <= ultimo || (fila[mes] && fila[mes].length > 0)) {
       if (++seg > 240) break;
@@ -5559,8 +5573,10 @@ window.VERSAO_APP = 'v1.22-telas · 22/12 20:23';
           linha(mes, g.desc + ' (parte)', parte, g.prec, g.forma, g.data, g.origem);
           disp = 0;
           if (g.transbordo) add(transbordo, mes, parte);
+          add(adiante, mes, resto);
           inserirNoTopo(somaMes(mes, 1), { ...g, desc: g.desc + ' (transbordo)', valor: resto, transbordo: true });
         } else if (g.forma === 'Cartão') {
+          add(adiante, mes, g.valor);
           inserirNoTopo(somaMes(mes, 1), { ...g, desc: g.desc + ' (transbordo)', transbordo: true });
         } else {
           linha(mes, g.desc, g.valor, g.prec, g.forma, g.data, g.origem); disp -= g.valor;
@@ -5603,7 +5619,7 @@ window.VERSAO_APP = 'v1.22-telas · 22/12 20:23';
       // renda − separado + saldo anterior + ajuste + outras entradas = disponível
       const linhaP = {
         mes: k, renda: r2(rd), separado: r2(ob + val(neutro, k)), saldoAnterior: r2(st - aj - gn), ajuste: k in ajuste ? aj : null, outrasEntradas: r2(gn),
-        disponivel: r2(disp), consumo: r2(gs), arrasto: r2(val(transbordo, k)), sobra: r2(disp - gs),
+        disponivel: r2(disp), consumo: r2(gs), arrasto: r2(val(transbordo, k)), adiante: r2(val(adiante, k)), sobra: r2(disp - gs),
         assinaturas: r2(val(assinatura, k)), cartaoBTG: r2(val(cartaoBTG, k)), cartaoNubank: r2(val(cartaoNu, k)),
         pago: k in pago ? pago[k] : null, ganhos: gn,
         porCartao: Object.keys(cartaoPor).reduce((o, c) => { if (k in cartaoPor[c]) o[c] = r2(cartaoPor[c][k]); return o; }, {}),
@@ -6215,7 +6231,9 @@ window.VERSAO_APP = 'v1.22-telas · 22/12 20:23';
     });
     res.base.r.forEach((x) => { if (x.ok && x.mes === mes && x.data > hoje && x.valor > 0) rendaF += x.valor; });
     (dados.ganhos || []).forEach((x) => { if ((x.data || '').slice(0, 7) === mes && x.data > hoje) ganhosF += +x.valor || 0; });
-    let transb = consumoLanc + lp.arrasto - lp.consumo;
+    // v1.23 · tudo o que passou para o mês seguinte. Antes saía de lançado + arrasto − consumo, que perdia a fatura que atravessa
+    // o mês inteiro sem caber nele (estouro de dois meses ou mais): o Na conta ficava maior que o do banco por esse valor
+    let transb = lp.adiante !== undefined ? lp.adiante : consumoLanc + lp.arrasto - lp.consumo;
     if (transb < 0.5) transb = 0;
     let devo = 0;
     (dados.acertos || []).forEach((a) => {
@@ -10379,6 +10397,7 @@ function mexe(el, n) { if (calmo() || !el || !el.animate) return; el.animate(MEX
       const mais = Math.max(0, alvo - g), s = L - g - mais;
       gh.style.left = (Math.min(g / L, ESC) / ESC * 100).toFixed(2) + '%'; gh.style.width = (Math.min(mais / L, ESC) / ESC * 100).toFixed(2) + '%'; gh.style.opacity = 1;
       cap.innerHTML = mais < 0.5 ? capOrig : `Gastando mais <b>${brl(mais)}</b>: ${s >= 0 ? 'sobram ' + brl2(s / dias) + ' por dia' : '<b class="ruim">passa ' + brl(-s) + ' do limite</b>'}`;
+      firme(cap);
       el.setAttribute('aria-valuenow', Math.round(alvo));
     };
     const volta = () => { gh.style.opacity = 0; cap.innerHTML = capOrig; el._k = g; };
@@ -10620,6 +10639,7 @@ function mexe(el, n) { if (calmo() || !el || !el.animate) return; el.animate(MEX
       ext = e; ar.para(e); const a = ano(meses(J.ap + e)), p10 = fv(120, J.ap + e) / J.meta;
       w.setAttribute('aria-valuenow', e); w.setAttribute('aria-valuetext', brl(e) + ' a mais por mês');
       if (cap) cap.innerHTML = e === 0 ? `Gire a bolinha para ver quanto um aporte extra adianta a liberdade${ano0 ? ' (hoje: ' + ano0 + ')' : ''}.` : `Com <b>${brl(e)}</b> a mais por mês, a liberdade chega em <b>${a || 'mais de 80 anos'}</b>${a && ano0 && a < ano0 ? ', ' + (ano0 - a) + (ano0 - a > 1 ? ' anos antes' : ' ano antes') : ''}. Em 10 anos: ${Math.round(Math.min(1, p10) * 100)}% do caminho.`;
+      firme(cap);
       if (centro && gesto) centro.innerHTML = e === 0 ? centroOrig : `<b>${a || '—'}</b><small>com +${brl(e).replace('R$ ', 'R$')}</small>`;
       if (p10 >= 1 && !cheio && gesto) { cheio = true; M().buzz([20, 30, 40]); svg.classList.remove('brilha'); void svg.getBoundingClientRect(); svg.classList.add('brilha'); } if (p10 < 1) cheio = false;
     };
@@ -10721,73 +10741,126 @@ function mexe(el, n) { if (calmo() || !el || !el.animate) return; el.animate(MEX
   // ---------- 10. puxar a ponta da curva (Liberdade › Projeção do patrimônio) ----------
   // A bolinha da ponta sobe ou desce; a curva nova segue como uma corda (a ponta primeiro) e mostra quanto guardar a mais
   // por mês para terminar ali. Quando passa da meta, uma bandeira cai no ano em que chega. Teclado: setas ±R$ 100/mês.
+  // v1.23 · chegando no topo do gráfico, a bolinha continua pela borda de cima, para a esquerda: chegar naquele valor num ano
+  // mais cedo pede um aporte maior. O caminho é um só (sobe pela direita, anda pelo topo), então voltar desfaz sem salto.
+  const EXTRA_MAX = 50000;
+  const juros = (r) => { const rm = Math.pow(1 + (r || 0), 1 / 12) - 1; return (i) => (Math.abs(rm) < 1e-9 ? 12 * i : (Math.pow(1 + rm, 12 * i) - 1) / rm); };
+  // contas do caminho da bolinha. J: x (posição de cada ano), b (patrimônio de cada ano), r, t, h, mx
+  function trilho(J) {
+    const n = J.x.length - 1, Fa = juros(J.r), Y = (v) => J.t + (1 - clamp(v, 0, J.mx) / J.mx) * J.h;
+    const naPonta = (y) => ((1 - (clamp(y, J.t, J.t + J.h) - J.t) / J.h) * J.mx - J.b[n]) / Fa(n);
+    const noTopo = (x) => {
+      if (x >= J.x[n]) return naPonta(J.t);
+      let i = 1; while (i < n && J.x[i] < x) i++;
+      const f = clamp((x - J.x[i - 1]) / (J.x[i] - J.x[i - 1]), 0, 1), bb = J.b[i - 1] + (J.b[i] - J.b[i - 1]) * f, ff = Fa(i - 1) + (Fa(i) - Fa(i - 1)) * f;
+      return ff > 0 ? Math.min(EXTRA_MAX, (J.mx - bb) / ff) : EXTRA_MAX;
+    };
+    // onde a curva termina: v(i) = patrimônio no ano i. Passou do topo antes do fim? Ela para ali
+    const corta = (v) => { for (let i = 1; i <= n; i++) if (v(i) > J.mx) { const a = v(i - 1); return a >= J.mx ? { i, x: J.x[i - 1], y: J.t } : { i, x: J.x[i - 1] + (J.x[i] - J.x[i - 1]) * (J.mx - a) / (v(i) - a), y: J.t }; } return { i: n, x: J.x[n], y: Y(v(n)) }; };
+    const fim = (extra) => corta((i) => J.b[i] + extra * Fa(i));
+    // o gesto: guarda a distância do dedo até a bolinha e por qual trecho ela está andando
+    const gesto = (p, extra) => {
+      const k = fim(extra); let topo = k.x < J.x[n] - 0.01, naBorda = topo, ox = k.x - p.x, oy = k.y - p.y;
+      return (q) => {
+        const y = q.y + oy;
+        if (!topo) {
+          if (y > J.t) { naBorda = false; return naPonta(y); }
+          if (!naBorda) { naBorda = true; ox = J.x[n] - q.x; }   // chegou na quina agora: para a esquerda conta daqui
+          if (q.x + ox >= J.x[n]) { ox = J.x[n] - q.x; return naPonta(J.t); }
+          topo = true;
+        }
+        const x = q.x + ox; if (x < J.x[n]) return noTopo(x);
+        topo = false; naBorda = true; ox = J.x[n] - q.x; if (y > J.t) oy = J.t - q.y;   // voltou à quina: desce a partir daqui
+        return naPonta(J.t);
+      };
+    };
+    return { n, Fa, Y, naPonta, noTopo, corta, fim, gesto };
+  }
+  // legenda que muda com o dedo na tela: a altura só cresce (se ela encolhesse e esticasse, a página andava por baixo do
+  // dedo e o gráfico tremia) e a mudança do texto não faz o app religar a tela inteira (soEnfeite)
+  function firme(cap) {
+    if (!cap) return; cap.classList.add('mi-viva');
+    const w = cap.offsetWidth; if (cap._fw !== w) { cap._fw = w; cap._fh = 0; cap.style.minHeight = ''; }
+    const h = cap.offsetHeight; if (h > (cap._fh || 0)) { cap._fh = h; cap.style.minHeight = h + 'px'; }
+  }
   function puxaCurva(sv) {
     if (!uma(sv, 'pc')) return;
     const J = json(sv, 'j'); if (!J || !J.x || J.x.length < 3 || !root.Graf) return;
-    const linha = $('.pc-linha', sv); if (!linha) return;
-    const n = J.x.length - 1, rm = Math.pow(1 + (J.r || 0), 1 / 12) - 1;
-    const Fa = (i) => (Math.abs(rm) < 1e-9 ? 12 * i : (Math.pow(1 + rm, 12 * i) - 1) / rm);
-    const Y = (v) => J.t + (1 - clamp(v, 0, J.mx) / J.mx) * J.h, V = (y) => (1 - (y - J.t) / J.h) * J.mx;
+    const linha = $('.pc-linha', sv), banda = $('.pc-banda', sv); if (!linha) return;
+    const T = trilho(J), { n, Fa, Y } = T, Fo = juros((J.r || 0) + 0.02), Fp = juros((J.r || 0) - 0.02);
     const chegaEm = (f) => { for (let i = 0; i <= n; i++) if (f(i) >= J.meta) return i; return -1; };
     const iBase = chegaEm((i) => J.b[i]);
     // a própria curva é a corda: cada ponto tem sua mola, mais dura perto da ponta (a ponta chega primeiro)
-    const flag = nsEl('g', { class: 'mi-pc-flag' });
+    const flag = nsEl('g', { class: 'mi-pc-flag mi-viva' });
     flag.innerHTML = '<line x1="0" y1="0" x2="0" y2="-34" class="mi-pc-mastro"/><path d="M0-34h22l-5 6 5 6H0z" class="mi-pc-pano"/><text x="4" y="-40" class="mi-pc-ano"></text>';
-    const zona = nsEl('rect', { class: 'mi-pc-zona', y: J.t - 12, height: J.h + 24, width: Math.max(44, J.W * 0.16) });
+    const zona = nsEl('circle', { class: 'mi-pc-zona', r: 30 });
     const knob = nsEl('circle', { class: 'mi-pc-k', r: 11, tabindex: 0, role: 'slider', 'aria-label': 'Ponta da curva: quanto guardar por mês' });
     sv.append(flag, zona, knob);
     const cap = capDepois(sv, 'mi-pc-cap');
-    let extra = 0, iF = -2, fy = 0, fv = 0, caindo = false;
+    // o texto e o botão têm cada um o seu lugar fixo: o botão só aparece e some, sem empurrar nada
+    cap.innerHTML = '<span class="mi-pc-tx"></span><button type="button" class="lk mi-pc-volta" hidden>' + icone('voltar') + 'voltar</button>';
+    const tx = $('.mi-pc-tx', cap), bv = $('.mi-pc-volta', cap); bv.hidden = false; bv.style.visibility = 'hidden';
+    let extra = 0, iF = -2, fy = 0, fv = 0, caindo = false, dedo = false, dito = '';
     const e = J.x.map(() => 0), ve = J.x.map(() => 0);
     const alvoE = () => extra;
     const desenha = () => {
-      const pts = J.x.map((x, i) => [x, Y(J.b[i] + e[i] * Fa(i))]);
+      const v = (i) => J.b[i] + e[i] * Fa(i), k = T.corta(v), pts = [];
+      for (let i = 0; i < k.i; i++) if (J.x[i] < k.x - 0.5 || !i) pts.push([J.x[i], Y(v(i))]);
+      pts.push([k.x, k.y]);
       linha.setAttribute('d', root.Graf.suave(pts));
-      const yP = pts[n][1];
-      knob.setAttribute('cx', J.x[n]); knob.setAttribute('cy', yP);
-      zona.setAttribute('x', J.x[n] - zona.getAttribute('width') / 2);
+      // a faixa do retorno ±2 p.p. é do mesmo aporte da linha: anda junto
+      if (banda && J.o && J.p) banda.setAttribute('d', root.Graf.faixa(J.x.map((x, i) => [x, Y(J.o[i] + e[i] * Fo(i))]), J.x.map((x, i) => [x, Y(J.p[i] + e[i] * Fp(i))])));
+      [knob, zona].forEach((c) => { c.setAttribute('cx', k.x.toFixed(1)); c.setAttribute('cy', k.y.toFixed(1)); });
       if (iF >= 0) flag.setAttribute('transform', `translate(${J.x[iF]},${(Y(J.meta) + fy).toFixed(1)})`);
       sv.classList.toggle('mi-pc-on', Math.abs(e[n]) > 0.5 || Math.abs(extra) > 0.5);
     };
-    // mesma física do mockup: k = 30 + u²·2,2 (u vai de 0 a 14 ao longo da curva), atrito 9
+    // mesma física do mockup: k = 30 + u²·2,2 (u vai de 0 a 14 até onde a curva termina), atrito 9
     const tick = (dt) => {
-      dt = Math.min(dt, 1 / 30); let mov = 0;
-      for (let i = 0; i <= n; i++) { const u = i / n * 14, k = 30 + u * u * 2.2, f = -k * (e[i] - alvoE()) - 9 * ve[i]; ve[i] += f * dt; e[i] += ve[i] * dt; mov += Math.abs(ve[i]) * Fa(i) / J.mx * J.h + Math.abs(e[i] - alvoE()) * Fa(i) / J.mx * J.h; }
+      dt = Math.min(dt, 1 / 30); let mov = 0; const nf = T.fim(extra).i;
+      for (let i = 0; i <= n; i++) { const u = Math.min(1, i / nf) * 14, k = 30 + u * u * 2.2, f = -k * (e[i] - alvoE()) - 9 * ve[i]; ve[i] += f * dt; e[i] += ve[i] * dt; mov += Math.abs(ve[i]) * Fa(i) / J.mx * J.h + Math.abs(e[i] - alvoE()) * Fa(i) / J.mx * J.h; }
       if (caindo) { fv += 2600 * dt; fy += fv * dt; if (fy > 0) { fy = 0; fv = -fv * 0.35; if (Math.abs(fv) < 40) { fv = 0; caindo = false; } } mov += Math.abs(fv); }
       desenha(); return mov < 0.4 && !caindo;
     };
     let rodando = false;
-    const mexe = () => { if (M().calmo()) { e.forEach((x, i) => { e[i] = extra; ve[i] = 0; }); fy = 0; caindo = false; desenha(); return; } if (rodando) return; rodando = true; M().anima((dt) => { const fim = tick(dt); if (fim) rodando = false; return fim; }); };
+    const mexe = () => { if (M().calmo()) { e.forEach((x, i) => { e[i] = extra; ve[i] = 0; }); fy = 0; caindo = false; desenha(); return; } if (rodando) return; rodando = true; M().anima((dt) => { if (!sv.isConnected) return true; const fim = tick(dt); if (fim) rodando = false; return fim; }); };
     const bandeira = (i) => {
-      if (i === iF) return; iF = i;
+      if (i === iF) return; const tinha = iF >= 0; iF = i;
       if (i < 0) { flag.style.opacity = '0'; return; }
       $('text', flag).textContent = J.a[i];
       flag.style.opacity = '1';
+      if (dedo && tinha) { M().buzz(6); return; }   // já estava de pé: com o dedo na tela ela só muda de ano, não cai de novo a cada passo
       if (!M().calmo()) { fy = -90; fv = 0; caindo = true; M().buzz(10); }
     };
     const texto = () => {
-      const total = (J.ap || 0) + extra, i = chegaEm((k) => J.b[k] + extra * Fa(k));
+      const total = (J.ap || 0) + extra, i = chegaEm((k) => J.b[k] + extra * Fa(k)), mexido = Math.abs(extra) > 0.5;
       bandeira(i);
       let fim = i < 0 ? `não chega na meta até <b>${J.a[n]}</b>.` : `chega na meta em <b>${J.a[i]}</b>`;
-      if (i >= 0 && Math.abs(extra) > 0.5 && iBase >= 0) { const dif = iBase - i; fim += dif > 0 ? `, ${dif} ${dif > 1 ? 'anos' : 'ano'} antes.` : dif < 0 ? `, ${-dif} ${dif < -1 ? 'anos' : 'ano'} depois.` : ', no mesmo ano.'; }
+      if (i >= 0 && mexido && iBase >= 0) { const dif = iBase - i; fim += dif > 0 ? `, ${dif} ${dif > 1 ? 'anos' : 'ano'} antes.` : dif < 0 ? `, ${-dif} ${dif < -1 ? 'anos' : 'ano'} depois.` : ', no mesmo ano.'; }
       else if (i >= 0) fim += '.';
-      cap.innerHTML = `Guardando <b>${brl(total)}</b> por mês: ${fim}` + (Math.abs(extra) > 0.5 ? ' <button type="button" class="lk mi-pc-volta">' + icone('voltar') + 'voltar</button>' : ' <span class="mi-pc-dica">Arraste a ponta.</span>');
-      knob.setAttribute('aria-valuetext', cap.textContent.replace(/ ?(voltar|Arraste a ponta\.)$/, ''));
+      const h = `Guardando <b>${brl(total)}</b> por mês: ${fim}` + (mexido ? '' : ' <span class="mi-pc-dica">Arraste a ponta.</span>');
+      if (h === dito) return; dito = h;
+      tx.innerHTML = h; bv.style.visibility = mexido ? 'visible' : 'hidden'; firme(cap);
+      knob.setAttribute('aria-valuetext', tx.textContent.replace(/ ?Arraste a ponta\.$/, ''));
     };
-    const poe = (x) => { extra = clamp(Math.round(x / 50) * 50, -(J.ap || 0), 50000); texto(); mexe(); };
-    const arr = (el) => el.addEventListener('pointerdown', (ev) => {
-      if (ev.button > 0) return; ev.stopPropagation(); ev.preventDefault();
-      try { el.setPointerCapture(ev.pointerId); } catch (er) { /* */ }
-      sv.classList.add('mi-pc-arr'); M().buzz(4);
-      const mv = (e2) => { const p = noSvg(sv, e2); poe((V(clamp(p.y, J.t, J.t + J.h)) - J.b[n]) / Fa(n)); };
-      mv(ev);
-      const up = () => { sv.classList.remove('mi-pc-arr'); el.removeEventListener('pointermove', mv); el.removeEventListener('pointerup', up); el.removeEventListener('pointercancel', up); };
-      el.addEventListener('pointermove', mv); el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up);
-    });
+    const poe = (x) => { extra = clamp(Math.round(x / 50) * 50, -(J.ap || 0), EXTRA_MAX); texto(); mexe(); };
+    const arr = (el) => {
+      // No Chrome do Android o touch-action não vale para um círculo dentro do SVG: sem isto a página rolava junto com a bolinha
+      el.addEventListener('touchstart', (ev) => { if (ev.cancelable) ev.preventDefault(); }, { passive: false });
+      el.addEventListener('touchmove', (ev) => { if (ev.cancelable) ev.preventDefault(); }, { passive: false });
+      el.addEventListener('pointerdown', (ev) => {
+        if (ev.button > 0 || dedo) return; ev.stopPropagation(); ev.preventDefault();
+        try { el.setPointerCapture(ev.pointerId); } catch (er) { /* */ }
+        dedo = true; linha.classList.remove('pv-draw'); sv.classList.add('mi-pc-arr'); M().buzz(4);
+        const passo = T.gesto(noSvg(sv, ev), extra), x0 = ev.clientX, y0 = ev.clientY; let andou = false;
+        const mv = (e2) => { if (e2.pointerId !== ev.pointerId) return; e2.stopPropagation(); if (!andou && Math.hypot(e2.clientX - x0, e2.clientY - y0) < 3) return; andou = true; poe(passo(noSvg(sv, e2))); };
+        const up = (e2) => { if (e2.pointerId !== ev.pointerId) return; dedo = false; sv.classList.remove('mi-pc-arr'); el.removeEventListener('pointermove', mv); el.removeEventListener('pointerup', up); el.removeEventListener('pointercancel', up); };
+        el.addEventListener('pointermove', mv); el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up);
+      });
+    };
     arr(zona); arr(knob);
     knob.addEventListener('dblclick', (ev) => { ev.stopPropagation(); poe(0); });
     knob.addEventListener('keydown', (ev) => { const d = { ArrowUp: 50, ArrowRight: 50, ArrowDown: -50, ArrowLeft: -50, PageUp: 500, PageDown: -500 }[ev.key]; if (d) { ev.preventDefault(); poe(extra + d); } else if (ev.key === 'Escape' || ev.key === 'Home') { ev.preventDefault(); poe(0); } });
-    cap.addEventListener('click', (ev) => { if (ev.target.closest('.mi-pc-volta')) { ev.preventDefault(); ev.stopPropagation(); poe(0); knob.focus && knob.focus(); } });
+    bv.addEventListener('click', (ev) => { ev.preventDefault(); ev.stopPropagation(); poe(0); if (knob.focus) knob.focus({ preventScroll: true }); });
     iF = -2; texto(); desenha();
     if (iF >= 0 && caindo) quandoVisivel(sv, mexe); else desenha();
   }
@@ -10819,6 +10892,7 @@ function mexe(el, n) { if (calmo() || !el || !el.animate) return; el.animate(MEX
       if (i !== iAt) { if (iAt >= 0 && !M().calmo()) M().buzz(2); iAt = i; }
       const dv = J.v[i] - J.v[0], pass = J.meta > 0 && J.v[i] > J.meta + 0.5;
       cap.innerHTML = `No dia ${J.d[i]}, a previsão do fim do mês era <b>${brl(J.v[i])}</b>` + (i > 0 ? ` (${dv >= 0 ? '+' : '−'}${brl(Math.abs(dv))} desde o dia ${J.d[0]})` : '') + (J.meta > 0 ? (pass ? ', acima da meta.' : ', dentro da meta.') : '.');
+      firme(cap);
       sl.setAttribute('aria-valuenow', J.d[i]); sl.setAttribute('aria-valuetext', cap.textContent);
     };
     const m = new (M().Mola)(ult, { k: 110, c: 16, eps: 0.004, on: poe });
@@ -10946,6 +11020,7 @@ function mexe(el, n) { if (calmo() || !el || !el.animate) return; el.animate(MEX
         if (iAt >= 0) M().buzz(3); iAt = d;
         const q = qDe(d), e1 = D[0].fim, dv = q.fim - e1;
         cap.innerHTML = `No dia ${d}, o fim do mês previsto era <b>${brl(q.fim)}</b>` + (d > d1 ? ` (${dv >= 0 ? '+' : '−'}${brl(Math.abs(dv))} desde o dia ${d1}).` : '.');
+        firme(cap);
         sl.setAttribute('aria-valuenow', d); sl.setAttribute('aria-valuetext', cap.textContent);
       }
     };
@@ -12063,7 +12138,7 @@ function mexe(el, n) { if (calmo() || !el || !el.animate) return; el.animate(MEX
       setTimeout(() => { rodando = false; }, 0);
     }
     let pend = 0;
-    const pede = () => { if (pend || rodando) return; pend = setTimeout(() => { pend = 0; requestAnimationFrame(passa); }, 90); };
+    const pede = (ms) => { if (pend || rodando || (Array.isArray(ms) && ms.every(naViva))) return; pend = setTimeout(() => { pend = 0; requestAnimationFrame(passa); }, 90); };
     new MutationObserver(pede).observe(document.body, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ['open', 'hidden'] });
     addEventListener('resize', pede); document.addEventListener('input', pede, true);
     pede();
@@ -12285,7 +12360,8 @@ function mexe(el, n) { if (calmo() || !el || !el.animate) return; el.animate(MEX
   }
 
   // o que os enfeites acrescentam (ícone, onda) não pede outro liga
-  const soEnfeite = (m) => [...m.addedNodes, ...m.removedNodes].every((n) => n.nodeType === 1 && (n.classList.contains('onda-toque') || n.classList.contains('tt-ic')));
+  const naViva = (m) => { const t = m.target && (m.target.nodeType === 1 ? m.target : m.target.parentElement); return !!(t && t.closest && t.closest('.mi-viva')); };
+  const soEnfeite = (m) => naViva(m) || [...m.addedNodes, ...m.removedNodes].every((n) => n.nodeType === 1 && (n.classList.contains('onda-toque') || n.classList.contains('tt-ic')));
   // v0.98 · vira 'relative' só para posicionar algo dentro, sem andar: um 'top' que sobrou de outra regra (o seletor de
   // gráficos tinha top: 52px de quando grudava no topo) empurrava o elemento para baixo, por cima do título do cartão.
   function relativo(el) { if (!el || getComputedStyle(el).position !== 'static') return; el.style.position = 'relative'; el.style.inset = '0'; }
@@ -12344,7 +12420,7 @@ function mexe(el, n) { if (calmo() || !el || !el.animate) return; el.animate(MEX
     try { gr.closest('.painel').scrollIntoView({ block: 'nearest', behavior: 'auto' }); } catch (e) { /* */ }
     return gr._paVoa(ch, qtd) || 0;
   }
-  const api = { liga, ESC, fatorCabe, RX_NUM, voarAntecipacao, etiqueta, rastroRitmo };
+  const api = { liga, trilho, firme, ESC, fatorCabe, RX_NUM, voarAntecipacao, etiqueta, rastroRitmo };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.MicroApp = api;
 })(typeof window !== 'undefined' ? window : globalThis);
 
@@ -13945,7 +14021,7 @@ function mexe(el, n) { if (calmo() || !el || !el.animate) return; el.animate(MEX
     alvo.innerHTML = svgBase(W, H, sv, 'Projeção do patrimônio');
     // v0.80 · 10. puxar a ponta da curva: dados para a bolinha da ponta (MicroApp)
     const sv0 = alvo.firstElementChild;
-    if (sv0) { sv0.setAttribute('data-mi', 'pc'); sv0.setAttribute('data-j', JSON.stringify({ x: S.map((x, i) => +X(i).toFixed(1)), b: S.map((x) => Math.round(x.base)), a: S.map((x) => x.ano), r: L.p.ret, ap: Math.round(L.aporte || 0), meta: Math.round(L.meta), t: g.t, h: g.h, mx: Math.round(mx), W, H })); }
+    if (sv0) { sv0.setAttribute('data-mi', 'pc'); sv0.setAttribute('data-j', JSON.stringify({ x: S.map((x, i) => +X(i).toFixed(1)), b: S.map((x) => Math.round(x.base)), o: S.map((x) => Math.round(x.otim)), p: S.map((x) => Math.round(x.pess)), a: S.map((x) => x.ano), r: L.p.ret, ap: Math.round(L.aporte || 0), meta: Math.round(L.meta), t: g.t, h: g.h, mx: Math.round(mx), W, H })); }
     G.cursor({ alvo, W, H, x0: g.l, x1: W - g.r, T: g.t, B: g.b, idx: (xs) => Math.max(0, Math.min(xmax, Math.round((xs - g.l) / g.w * xmax))),
       info: (i) => { const x = S[i]; return { x: X(i), pts: [{ y: Y(x.base), cor: 'var(--acento)' }], html: `<strong>${x.ano}</strong><div>base ${Math.round(L.p.ret * 100)}%<b>${r0(x.base)}</b></div><div>faixa ±2 p.p.<b>${r0(x.pess)} a ${r0(x.otim)}</b></div><div>${x.base >= L.meta ? 'meta atingida' : 'falta'}<b>${x.base >= L.meta ? '✓' : r0(L.meta - x.base)}</b></div>`, }; } });
   }
@@ -17466,10 +17542,10 @@ function mexe(el, n) { if (calmo() || !el || !el.animate) return; el.animate(MEX
     const tot = {}, ult = {}, C = dados.carteira; if (!C) return;
     saidasBR(dados).forEach((e) => { if (e.mes < MES_INICIO) return; tot[e.mes] = (tot[e.mes] || 0) + e.v; if ((ult[e.mes] || '') < e.data) ult[e.mes] = e.data; });
     (dados.carteiraRemessas || []).forEach((r) => { const mes = (r.data || '').slice(0, 7); const v = +r.enviado || 0; if (mes < MES_INICIO || !v) return; tot[mes] = (tot[mes] || 0) + v; if ((ult[mes] || '') < r.data) ult[mes] = r.data; });
-    const G = dados.gastos, linhas = {};
-    G.forEach((g, i) => { if (eqi(g.desc, DESC_APORTES) && eqi(g.forma, 'Investimento')) { const m = (g.data || '').slice(0, 7); if (m >= MES_INICIO && !(m in linhas)) linhas[m] = i; } });
+    const G = dados.gastos, linhas = {}, extras = [];   // v1.23 · extras: a mesma linha criada em cada aparelho antes de juntar; contava em dobro
+    G.forEach((g, i) => { if (eqi(g.desc, DESC_APORTES) && eqi(g.forma, 'Investimento')) { const m = (g.data || '').slice(0, 7); if (m >= MES_INICIO) { if (m in linhas) extras.push(i); else linhas[m] = i; } } });
     Object.keys(tot).forEach((m) => { const v = r2(tot[m]); if (m in linhas) { if (v > 0.004 && Math.abs(+G[linhas[m]].valor - v) > 0.004) G[linhas[m]].valor = v; } else if (v > 0.004) G.push({ data: ult[m], desc: DESC_APORTES, valor: v, precisava: '', forma: 'Investimento', obs: 'automático: compras no Brasil + remessas da Carteira', idCartao: '' }); });
-    const apagar = Object.keys(linhas).filter((m) => !(m in tot) || r2(tot[m]) <= 0.004).map((m) => linhas[m]).sort((a, b) => b - a);
+    const apagar = Object.keys(linhas).filter((m) => !(m in tot) || r2(tot[m]) <= 0.004).map((m) => linhas[m]).concat(extras).sort((a, b) => b - a);
     apagar.forEach((i) => G.splice(i, 1));
   }
 
@@ -18841,20 +18917,21 @@ function mexe(el, n) { if (calmo() || !el || !el.animate) return; el.animate(MEX
       el('parte').placeholder = isFinite(sug) && sug > 0 ? sug.toFixed(2).replace('.', ',') : '';
     }
     // v0.45 · Reembolso: escolher a compra numa lista, em vez de redigitar a descrição igual
-    let reembSel = null;
+    let reembSel = null, reembLista = [];   // v1.23 · guarda a própria compra, não a posição: a lista muda de lugar se o outro aparelho sincronizar com a janela aberta
     function compras() {
       if (tipo() !== T.REEMB) { q('#ngReemb').hidden = true; return; }
       const de = new Date(Date.parse(E.hoje) - 120 * 86400000).toISOString().slice(0, 10), t = el('desc').value.trim().toLowerCase();
       const l = (E.dados.gastos || []).map((g, i) => ({ g, i })).filter(({ g }) => +g.valor > 0 && g.data >= de && g.data <= E.hoje && !/reembolso/i.test(g.obs || '') && (!t || String(g.desc || '').toLowerCase().includes(t)))
         .sort((a, b) => (b.g.data || '').localeCompare(a.g.data || '') || b.i - a.i).slice(0, 6);
       const rs = (x) => 'R$ ' + (+x).toFixed(2).replace('.', ',');
-      q('#ngRList').innerHTML = l.length ? l.map(({ g, i }) => `<button type="button" class="${reembSel === i ? 'on' : ''}" data-reemb="${i}"><span>${esc(g.desc)}</span><small>${rs(g.valor)} · ${g.data.slice(8, 10)}/${g.data.slice(5, 7)}</small></button>`).join('')
+      reembLista = l.map(({ g }) => g);
+      q('#ngRList').innerHTML = l.length ? l.map(({ g }, i) => `<button type="button" class="${reembSel && (reembSel === g || (reembSel.uid && reembSel.uid === g.uid)) ? 'on' : ''}" data-reemb="${i}"><span>${esc(g.desc)}</span><small>${rs(g.valor)} · ${g.data.slice(8, 10)}/${g.data.slice(5, 7)}</small></button>`).join('')
         : '<div class="ng-info">Nenhuma compra parecida nos últimos 4 meses. Digite a descrição igual à da compra.</div>';
       q('#ngReemb').hidden = false;
     }
     function escolherCompra(i) {
-      const g = E.dados.gastos[i]; if (!g) return;
-      reembSel = i; el('desc').value = g.desc; fecharSugestoes();
+      const g = reembLista[i]; if (!g) return;
+      reembSel = g; el('desc').value = g.desc; fecharSugestoes();
       const pv = String(g.precisava || '').trim().toLowerCase();
       if (pv.startsWith('s')) { st.prec = 'Sim'; st.auto = false; } else if (pv.startsWith('n')) { st.prec = 'Não'; st.auto = false; }
       grupo(); pintar(); compras();
@@ -19675,7 +19752,8 @@ function mexe(el, n) { if (calmo() || !el || !el.animate) return; el.animate(MEX
     Object.values(uso || {}).forEach((a) => { if (!a || !a.semanas) return; if (!desde || a.desde < desde) desde = a.desde; ap[a.tipo] = (ap[a.tipo] || 0) + Object.values(a.semanas).reduce((q, s) => q + (s.aberturas || 0), 0); Object.values(a.semanas).forEach((s) => somar(t, s)); });
     const T = t.telas || {}, J = t.janelas || {}, nAc = Object.values(t.acoes || {}).reduce((q, n) => q + n, 0), dias = (t.dias || []).length, corridos = desde ? diasEntre(desde, hoje) + 1 : 0;
     return { desde, dias, corridos, aberturas: t.aberturas || 0, acoes: nAc, aparelhos: ap,
-      usadas: Object.entries(T).sort((a, b) => b[1].n - a[1].n).map(([k, x]) => ({ k, n: x.n, seg: x.seg || 0, voltas: x.voltas || 0 })),
+      // v1.23 · a tela que já estava aberta quando o registro ligou só tem o tempo, sem nenhuma abertura: não é "undefined"
+      usadas: Object.entries(T).filter(([, x]) => x.n).sort((a, b) => b[1].n - a[1].n).map(([k, x]) => ({ k, n: x.n, seg: x.seg || 0, voltas: x.voltas || 0 })),
       nunca: (telas || []).filter((k) => !T[k]),
       desistencias: Object.entries(J).filter(([, x]) => x.desistiu).map(([k, x]) => ({ k, n: x.n, desistiu: x.desistiu })).sort((a, b) => b.desistiu - a.desistiu),
       // o que é muito usado aparece em 2 semanas; "quase nunca" só depois de um mês inteiro (há telas que são de uma vez por mês)
@@ -20914,7 +20992,12 @@ function mexe(el, n) { if (calmo() || !el || !el.animate) return; el.animate(MEX
   }
   // r = { dados, atualizado_em } da nuvem. Nenhuma versão é trocada por outra sem ficar uma cópia (exceto quando
   // a nuvem é a continuação do que está aqui).
+  // v1.23 · janela aberta (saldo da caixinha, Quadro, "Foi gasto?"…): ela guarda o registro e a posição na lista de quando abriu.
+  // Trocar os dados por baixo dela fazia o que se salvava sumir, ou cair em outro lançamento. A nuvem espera a janela fechar
+  // (depoisDeOcupado). O Novo gasto não espera: ele lê os dados só na hora de gravar.
+  const janelaPresa = () => [...document.querySelectorAll('dialog')].some((d) => d.open && !d.querySelector('#fmNovo'));
   async function aplicarDecisao(dec, r, nivel) {
+    if ((dec === 'baixar' || dec === 'baixarComCopia' || dec === 'perguntar') && janelaPresa()) { sinalEspera = true; E.statusSync = 'esperando a janela fechar'; return; }
     if (dec === 'nada') { E.statusSync = 'salvo na nuvem'; return; }
     if (dec === 'base') { E.baseRemota = r.atualizado_em; E.pendente = false; gravarSync(); gravarBaseDados(r.atualizado_em, JSON.stringify(r.dados)); E.statusSync = 'salvo na nuvem'; return; }
     if (dec === 'enviar') { await enviarAgora(true, nivel, r ? r.atualizado_em : null); return; }
@@ -20966,8 +21049,15 @@ function mexe(el, n) { if (calmo() || !el || !el.animate) return; el.animate(MEX
   // base = a versão da nuvem que este aparelho conhece (instante baseRemota). Sem espaço no navegador, fica sem base
   // (aí, num conflito, o app pergunta como antes).
   function gravarBaseDados(em, txt) {
-    try { localStorage.setItem(Sincro.CHAVE_BASE, '{"em":' + JSON.stringify(em || '') + ',"dados":' + txt + '}'); }
-    catch (e) { try { localStorage.removeItem(Sincro.CHAVE_BASE); } catch (e2) { /* */ } }
+    // v1.23 · sem espaço, saem antes as cópias automáticas mais antigas (fica pelo menos uma): sem esta base, todo lançamento feito
+    // nos dois aparelhos virava a pergunta "qual versão fica"
+    for (;;) {
+      try { localStorage.setItem(Sincro.CHAVE_BASE, '{"em":' + JSON.stringify(em || '') + ',"dados":' + txt + '}'); return; } catch (e) {
+        const L = backupsLista();
+        if (L.length > 1) { L.pop(); try { localStorage.setItem(CHAVE_BKP, JSON.stringify(L)); continue; } catch (e2) { /* */ } }
+        try { localStorage.removeItem(Sincro.CHAVE_BASE); } catch (e2) { /* */ } return;
+      }
+    }
   }
   function lerBaseDados() { let s = null; try { s = localStorage.getItem(Sincro.CHAVE_BASE); } catch (e) { /* */ } return Sincro.lerBase(s, E.baseRemota); }
   // Canal do Supabase Realtime (broadcast): quem sobe avisa "mudou em X" (só o instante, sem dados); quem está com o app
@@ -21031,6 +21121,7 @@ function mexe(el, n) { if (calmo() || !el || !el.animate) return; el.animate(MEX
   // insere (se o outro aparelho inserir antes, também confere de novo). esperado null com forcar = sobrescreve (legado).
   async function enviarAgora(forcar, nivel, esperado) {
     if (!E.supa || !E.usuario) return;
+    if (!forcar && !nivel && !E.pendente) { E.statusSync = 'salvo na nuvem'; renderSync(); return; }   // v1.23 · dois pedidos na fila: o segundo subia tudo de novo
     try {
       let semLinha = false;
       if (esperado === undefined) esperado = forcar ? E.baseRemota || null : null;
@@ -21519,6 +21610,12 @@ function mexe(el, n) { if (calmo() || !el || !el.animate) return; el.animate(MEX
   ['pointerup', 'pointercancel'].forEach((e) => document.addEventListener(e, () => { clearTimeout(tSolta); tSolta = setTimeout(soltarToque, 400); }, true));
   window.addEventListener('click', () => { if (apertou) { clearTimeout(tSolta); tSolta = setTimeout(soltarToque, 0); } });
   // o campo que está com o cursor (pelo id ou pelo data-…): depois do redesenho o foco volta para o mesmo campo
+  // v1.23 · o que só abria com o toque ou o mouse entra na ordem do Tab (o Enter e o espaço estão nos eventos)
+  const TECLA = [['[data-mespick]', 'data-mespick'], ['.kpi[data-acao]', 'data-acao'], ['.ct-item[data-ct]', 'data-ct'], ['.cx-card[data-cx]', 'data-cx'], ['tr[data-selp]', 'data-selp'], ['tr[data-pg]', 'data-pg'], ['td[data-ajuste]', 'data-ajuste'], ['td[data-pago]', 'data-pago']];
+  function comTeclado(root) {
+    TECLA.forEach(([s, at]) => root.querySelectorAll(s).forEach((el) => { if (el.hasAttribute('tabindex') || el.closest('[inert]')) return; el.tabIndex = 0; el.dataset.tec = at; }));
+    root.querySelectorAll('.ct-item[data-ct]').forEach((el) => { el.setAttribute('role', 'checkbox'); el.setAttribute('aria-checked', el.classList.contains('sel') ? 'true' : 'false'); });
+  }
   function campoComFoco(root) {
     const el = document.activeElement; if (!el || !root || !root.contains(el) || !/^(INPUT|SELECT|TEXTAREA)$/.test(el.tagName)) return null;
     let s = ''; if (el.id) s = '#' + CSS.escape(el.id);
@@ -21640,6 +21737,7 @@ function mexe(el, n) { if (calmo() || !el || !el.animate) return; el.animate(MEX
     if (typeof MicroApp !== 'undefined' && E.res) seguro(() => MicroApp.liga(root, ctxVirada()), null);   // v0.79 · microinterações das telas
     // v1.18 · a aba escolhida nunca fica escondida fora da fila (Histórico, Divisão da renda)
     root.querySelectorAll('.ex-vis, .ct-abas, .ex-chs').forEach(mostrarAtiva);
+    seguro(() => comTeclado(root), null);
     if (!trocou) devolverFoco(root, foco);
     Uso.naTela(E.aba);   // v1.19 · anota só o nome da tela
     if (travar && !document.documentElement.classList.contains('com-folha')) {
@@ -22995,6 +23093,8 @@ function mexe(el, n) { if (calmo() || !el || !el.animate) return; el.animate(MEX
       d.atualizadoEm = new Date().toISOString();
       if (E.dados && E.dados.quadro) d.quadro = E.dados.quadro;   // o quadro não existe na planilha: importar não apaga
       if (E.dados && E.dados.rendaPct) d.rendaPct = E.dados.rendaPct;   // v1.20 · nem o % para investir de cada tipo de renda
+      // v1.23 · nem o resto que só existe no app: limites por grupo, dia do cartão, notas do mês, assinaturas mexidas à mão e o registro de uso
+      if (E.dados) ['limitesGrupo', 'cartoesCfg', 'cartoesCiclo', 'notasMes', 'assMexidas', 'usoDesligado', 'uso'].forEach((k) => { if (E.dados[k] !== undefined && d[k] === undefined) d[k] = E.dados[k]; });
       Auto.log(d, 'Importado do xlsm: ' + d.gastos.length + ' gastos, ' + d.renda.length + ' rendas');
       if (E.dados && Sincro.temDados(E.dados)) guardarCopia(E.dados, 'antes de importar o xlsm');   // v1.12 · dá para voltar em Configurações › Cópias
       E.dados = d; salvarEEnviar(); aplicarTema(); recalcular();
@@ -23192,7 +23292,12 @@ function mexe(el, n) { if (calmo() || !el || !el.animate) return; el.animate(MEX
 
   // ---------- eventos ----------
   // v1.02 · o Por dia do celular é um botão: Enter e espaço também abrem
-  document.addEventListener('keydown', (ev) => { if ((ev.key === 'Enter' || ev.key === ' ') && ev.target && ev.target.matches && ev.target.matches('section.hero[role=button]')) { ev.preventDefault(); ev.target.click(); } });
+  // v1.23 · e tudo o que se toca com o dedo: o mês, os cartões do Hoje, as compras do cartão, as caixinhas e as linhas das tabelas
+  document.addEventListener('keydown', (ev) => {
+    const t = ev.target; if ((ev.key !== 'Enter' && ev.key !== ' ') || ev.defaultPrevented || ev.repeat || !t || !t.matches || t.matches('button,a,input,select,textarea,summary') || !t.matches('[role=button],[data-tec]')) return;
+    ev.preventDefault(); const at = t.dataset.tec; t.click();
+    if (at && !document.activeElement.closest('#app,dialog,#pop')) { const v = t.getAttribute(at), n = [...document.querySelectorAll('#app [data-tec]')].find((x) => x.getAttribute(at) === v); if (n) n.focus({ preventScroll: true }); }   // redesenhou: o foco continua na mesma linha
+  });
   document.addEventListener('keydown', (ev) => { if (ev.key === 'Escape' && lequeAberto) { leque(false); const f = document.getElementById('fab'); if (f) f.focus(); } });
   // v0.91 · Esc fecha a folha (quando não há diálogo nem menu aberto por cima)
   document.addEventListener('keydown', (ev) => { if (ev.key !== 'Escape' || lequeAberto || latAberto || ev.defaultPrevented) return; const d = document.getElementById('dlg'); if (d && d.open) return; if (document.querySelector('#app > .folha') && !document.getElementById('pop')) { ev.preventDefault(); voltar(); } });

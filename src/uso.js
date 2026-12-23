@@ -62,7 +62,8 @@
     Object.values(uso || {}).forEach((a) => { if (!a || !a.semanas) return; if (!desde || a.desde < desde) desde = a.desde; ap[a.tipo] = (ap[a.tipo] || 0) + Object.values(a.semanas).reduce((q, s) => q + (s.aberturas || 0), 0); Object.values(a.semanas).forEach((s) => somar(t, s)); });
     const T = t.telas || {}, J = t.janelas || {}, nAc = Object.values(t.acoes || {}).reduce((q, n) => q + n, 0), dias = (t.dias || []).length, corridos = desde ? diasEntre(desde, hoje) + 1 : 0;
     return { desde, dias, corridos, aberturas: t.aberturas || 0, acoes: nAc, aparelhos: ap,
-      usadas: Object.entries(T).sort((a, b) => b[1].n - a[1].n).map(([k, x]) => ({ k, n: x.n, seg: x.seg || 0, voltas: x.voltas || 0 })),
+      // v1.23 · a tela que já estava aberta quando o registro ligou só tem o tempo, sem nenhuma abertura: não é "undefined"
+      usadas: Object.entries(T).filter(([, x]) => x.n).sort((a, b) => b[1].n - a[1].n).map(([k, x]) => ({ k, n: x.n, seg: x.seg || 0, voltas: x.voltas || 0 })),
       nunca: (telas || []).filter((k) => !T[k]),
       desistencias: Object.entries(J).filter(([, x]) => x.desistiu).map(([k, x]) => ({ k, n: x.n, desistiu: x.desistiu })).sort((a, b) => b.desistiu - a.desistiu),
       // o que é muito usado aparece em 2 semanas; "quase nunca" só depois de um mês inteiro (há telas que são de uma vez por mês)
